@@ -5,8 +5,11 @@ import type { WorkflowDefinitionProposalResponse } from "../../api/client.ts";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { ProposalManagedTarget } from "./ProposalManagedTarget.tsx";
 import {
+  type ChangeDetail,
   isChangeToDraft,
+  type ProposalChanges,
   type ProposalPhase,
   type ProposalStep,
   STEPS_SHOWN_FIRST,
@@ -15,6 +18,7 @@ import {
 export type ProposalCardProps = Readonly<{
   proposal: WorkflowDefinitionProposalResponse;
   steps: readonly ProposalStep[];
+  changes: ProposalChanges | null;
   problems: number;
   phase: ProposalPhase;
   mayDecide: boolean;
@@ -22,6 +26,12 @@ export type ProposalCardProps = Readonly<{
   onDecide: (decision: "accept" | "reject") => void;
   onRetry: () => void;
 }>;
+
+const CHANGE_TONE = {
+  added: "success",
+  changed: "information",
+  removed: "neutral",
+} as const;
 
 const BADGE_TONE = {
   waiting: "warning",
@@ -34,6 +44,7 @@ export function ProposalCard(
   {
     proposal,
     steps,
+    changes,
     problems,
     phase,
     mayDecide,
@@ -46,17 +57,39 @@ export function ProposalCard(
   const phone = useShellViewport() === "phone";
   const group = useId();
   const [showAll, setShowAll] = useState(false);
+  const [showAllChanges, setShowAllChanges] = useState(false);
   const [showRejected, setShowRejected] = useState(false);
-  const change = isChangeToDraft(proposal);
+  const managed = proposal.targetManaged === true;
+  const change = isChangeToDraft(proposal) || managed;
   const state = proposal.state;
   const waiting = state === "waiting";
   const locked = phase === "sending" || phase === "unknown";
-  const listed = (state === "rejected" && !showRejected) ||
-      state === "superseded"
+  const collapsed = (state === "rejected" && !showRejected) ||
+    state === "superseded";
+  const diff = changes !== null && changes.items.length > 0 && !showAll;
+  const listed = collapsed || diff
     ? []
     : showAll || steps.length <= STEPS_SHOWN_FIRST
     ? steps
     : steps.slice(0, STEPS_SHOWN_FIRST);
+  const listedChanges = collapsed || !diff
+    ? []
+    : showAllChanges || changes.items.length <= STEPS_SHOWN_FIRST
+    ? changes.items
+    : changes.items.slice(0, STEPS_SHOWN_FIRST);
+  const detailText = (detail: ChangeDetail): string | undefined =>
+    detail.kind === "first"
+      ? t("tasks.conversation.proposal.change.first")
+      : detail.kind === "after"
+      ? t("tasks.conversation.proposal.change.after", { step: detail.step })
+      : detail.kind === "renamed"
+      ? t("tasks.conversation.proposal.change.renamed", {
+        before: detail.before,
+        after: detail.after,
+      })
+      : detail.kind === "other"
+      ? t("tasks.conversation.proposal.change.other")
+      : undefined;
   const decidedWhen =
     proposal.decidedAt === null || proposal.decidedAt === undefined
       ? ""
@@ -134,16 +167,64 @@ export function ProposalCard(
         </UI.Inline>
         {state !== "superseded" && (
           <UI.Text>
-            {steps.length === 0 ? t("tasks.conversation.proposal.noSteps") : t(
-              change
-                ? "tasks.conversation.proposal.summaryChange"
-                : "tasks.conversation.proposal.summaryFirst",
-              {
-                count: String(steps.length),
-                first: steps[0]?.title ?? "",
-              },
-            )}
+            {changes !== null
+              ? changes.items.length === 0
+                ? t("tasks.conversation.proposal.summaryNoChange")
+                : t("tasks.conversation.proposal.summaryChanges", {
+                  count: String(changes.items.length),
+                  kept: String(changes.kept),
+                })
+              : steps.length === 0
+              ? t("tasks.conversation.proposal.noSteps")
+              : t(
+                change
+                  ? "tasks.conversation.proposal.summaryChange"
+                  : "tasks.conversation.proposal.summaryFirst",
+                {
+                  count: String(steps.length),
+                  first: steps[0]?.title ?? "",
+                },
+              )}
           </UI.Text>
+        )}
+        {listedChanges.length > 0 && (
+          <UI.StepList label={t("tasks.conversation.proposal.changesLabel")}>
+            {listedChanges.map((item) => (
+              <UI.StepItem
+                key={`${item.kind}-${item.id}`}
+                status="upcoming"
+                statusLabel={t("tasks.conversation.proposal.stepStatus")}
+                title={
+                  <UI.Inline gap="compact">
+                    {item.title}
+                    <UI.Badge tone={CHANGE_TONE[item.kind]}>
+                      {t(`tasks.conversation.proposal.change.${item.kind}`)}
+                    </UI.Badge>
+                  </UI.Inline>
+                }
+                summary={detailText(item.detail)}
+              />
+            ))}
+          </UI.StepList>
+        )}
+        {diff && !collapsed && changes.items.length > STEPS_SHOWN_FIRST &&
+          !showAllChanges && (
+          <UI.Button
+            variant="outline"
+            onClick={() => setShowAllChanges(true)}
+          >
+            {t("tasks.conversation.proposal.showAllChanges", {
+              count: String(changes.items.length),
+            })}
+          </UI.Button>
+        )}
+        {diff && !collapsed && steps.length > 0 && (
+          <UI.Button
+            variant="outline"
+            onClick={() => setShowAll(true)}
+          >
+            {t("tasks.conversation.proposal.showWhole")}
+          </UI.Button>
         )}
         {listed.length > 0 && (
           <UI.StepList label={t("tasks.conversation.proposal.stepsLabel")}>
@@ -183,7 +264,8 @@ export function ProposalCard(
             </UI.Stack>
           </UI.InlineNotice>
         )}
-        {waiting && mayDecide && (
+        {waiting && managed && <ProposalManagedTarget proposal={proposal} />}
+        {waiting && !managed && mayDecide && (
           <UI.Stack gap="compact">
             <UI.Text variant="caption">
               {t("tasks.conversation.proposal.caption")}
@@ -208,7 +290,7 @@ export function ProposalCard(
             )}
           </UI.Stack>
         )}
-        {waiting && !mayDecide && (
+        {waiting && !managed && !mayDecide && (
           <UI.InlineNotice tone="information">
             {t("tasks.conversation.proposal.notAllowed")}
           </UI.InlineNotice>

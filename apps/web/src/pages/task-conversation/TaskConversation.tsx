@@ -74,7 +74,11 @@ import {
   usePlanRevision,
 } from "./PlanRevisionPanel.tsx";
 import { Participants } from "./Participants.tsx";
-import { ProposalSection } from "./ProposalSection.tsx";
+import {
+  MessageProposals,
+  ProposalsProvider,
+  UnplacedProposals,
+} from "./ProposalSection.tsx";
 import { QuestionAnswer } from "./QuestionAnswer.tsx";
 import { RequestsForYou } from "../task-requests/RequestsForYou.tsx";
 import { rereadRequests } from "../task-requests/reread.ts";
@@ -647,6 +651,7 @@ export function TaskConversation(
       />
     );
   const cardAnchor = revision?.createdAt ?? shownQuestions[0]?.createdAt;
+  const placedMessageIds = new Set(transcript.map((message) => message.id));
   const cardAfter = cardAnchor === undefined ? -1 : transcript.reduce(
     (found, message, index) => message.createdAt <= cardAnchor ? index : found,
     transcript.length - 1,
@@ -715,12 +720,7 @@ export function TaskConversation(
           />
         </UI.PaneSection>
       ))}
-      <ProposalSection
-        conversationId={conversationId}
-        canDecide={canDecideProposals}
-        offline={!online}
-        refetchInterval={poll}
-      />
+      <UnplacedProposals placedMessageIds={placedMessageIds} />
       {plan?.body}
       {!phone && aside}
       <UI.PaneSection>
@@ -736,369 +736,379 @@ export function TaskConversation(
     </>
   );
   return (
-    <NowLineProvider>
-      <ShellFlushMain inset="page" phoneHeader="page" />
-      {!phone && (
-        <ShellSlot name="breadcrumbs">
-          <UI.Breadcrumbs
-            items={[
-              {
-                href: WORK_HOME,
-                label: t("shell.navigation.workspace"),
-              },
-              {
-                href: WORK_HOME,
-                label: (
-                  <>
-                    {t("shell.navigation.work")}
-                    <UI.VisuallyHidden>
-                      {t("tasks.live.back")}
-                    </UI.VisuallyHidden>
-                  </>
-                ),
-              },
-              // The task's title, once it is known (cut with an ellipsis when long).
-              ...(task.title ? [{ label: task.title }] : []),
-            ]}
-          />
-        </ShellSlot>
-      )}
-      {!phone && (
-        <ShellSlot name="actions">
-          <UI.Inline gap="standard">
-            {coordinationLink && (
-              <RouterLink
-                to="/tasks/$taskId/coordination"
-                params={{ taskId: task.id }}
-                variant="button"
-                data-ui-region="coordination-link"
-              >
-                {t("tasks.conversation.coordination.link")}
-              </RouterLink>
-            )}
-          </UI.Inline>
-        </ShellSlot>
-      )}
-      {!phone && renderStepReview?.("rail") && (
-        <ShellSlot name="inspector" size="medium">
-          {renderStepReview("rail")}
-        </ShellSlot>
-      )}
-      {phone && renderStepReview?.("sheet")}
-      {!phone && !renderStepReview?.("rail") && (
-        <ShellSlot name="inspector" size="medium">
-          <UI.SessionPane
-            label={t("tasks.conversation.plan.heading")}
-            layout="sections"
-            header={
-              <>
-                <UI.IconGlyph name="plan" />
-                <UI.Text>
-                  {revision
-                    ? t("tasks.conversation.plan.revision", {
-                      revision: String(revision.revision),
-                    })
-                    : t("tasks.conversation.plan.heading")}
-                </UI.Text>
-              </>
-            }
-            footer={plan?.footer}
+    <ProposalsProvider
+      conversationId={conversationId}
+      canDecide={canDecideProposals}
+      offline={!online}
+      refetchInterval={poll}
+    >
+      <NowLineProvider>
+        <ShellFlushMain inset="page" phoneHeader="page" />
+        {!phone && (
+          <ShellSlot name="breadcrumbs">
+            <UI.Breadcrumbs
+              items={[
+                {
+                  href: WORK_HOME,
+                  label: t("shell.navigation.workspace"),
+                },
+                {
+                  href: WORK_HOME,
+                  label: (
+                    <>
+                      {t("shell.navigation.work")}
+                      <UI.VisuallyHidden>
+                        {t("tasks.live.back")}
+                      </UI.VisuallyHidden>
+                    </>
+                  ),
+                },
+                // The task's title, once it is known (cut with an ellipsis when long).
+                ...(task.title ? [{ label: task.title }] : []),
+              ]}
+            />
+          </ShellSlot>
+        )}
+        {!phone && (
+          <ShellSlot name="actions">
+            <UI.Inline gap="standard">
+              {coordinationLink && (
+                <RouterLink
+                  to="/tasks/$taskId/coordination"
+                  params={{ taskId: task.id }}
+                  variant="button"
+                  data-ui-region="coordination-link"
+                >
+                  {t("tasks.conversation.coordination.link")}
+                </RouterLink>
+              )}
+            </UI.Inline>
+          </ShellSlot>
+        )}
+        {!phone && renderStepReview?.("rail") && (
+          <ShellSlot name="inspector" size="medium">
+            {renderStepReview("rail")}
+          </ShellSlot>
+        )}
+        {phone && renderStepReview?.("sheet")}
+        {!phone && !renderStepReview?.("rail") && (
+          <ShellSlot name="inspector" size="medium">
+            <UI.SessionPane
+              label={t("tasks.conversation.plan.heading")}
+              layout="sections"
+              header={
+                <>
+                  <UI.IconGlyph name="plan" />
+                  <UI.Text>
+                    {revision
+                      ? t("tasks.conversation.plan.revision", {
+                        revision: String(revision.revision),
+                      })
+                      : t("tasks.conversation.plan.heading")}
+                  </UI.Text>
+                </>
+              }
+              footer={plan?.footer}
+            >
+              {paneContent}
+            </UI.SessionPane>
+          </ShellSlot>
+        )}
+        {phone && (
+          <UI.Sheet
+            open={planOpen}
+            onOpenChange={setPlanOpen}
+            title={t("tasks.conversation.plan.heading")}
+            dismissLabel={t("tasks.conversation.sheet.close")}
+            data-ui-region="plan-sheet"
           >
-            {paneContent}
-          </UI.SessionPane>
-        </ShellSlot>
-      )}
-      {phone && (
-        <UI.Sheet
-          open={planOpen}
-          onOpenChange={setPlanOpen}
-          title={t("tasks.conversation.plan.heading")}
-          dismissLabel={t("tasks.conversation.sheet.close")}
-          data-ui-region="plan-sheet"
-        >
-          <UI.PaneSection ruled>
-            {
-              /* The switch says what it does here too (design-ux, #57 item 14):
+            <UI.PaneSection ruled>
+              {
+                /* The switch says what it does here too (design-ux, #57 item 14):
                 the stage strip's hint is shown on the wider layouts, so this
                 sheet carries the same line under its switch. */
-            }
-            <UI.Stack gap="tight">
-              <UI.Switch
-                aria-describedby="stage-planning-only-hint-phone"
-                checked={planningPending ?? task.planningOnly ?? false}
-                disabled={planningPending !== null || !online}
-                onChange={(event) =>
-                  void setPlanningOnly(event.currentTarget.checked)}
-              >
-                {t("tasks.conversation.stage.planningOnly")}
-              </UI.Switch>
-              <UI.Text id="stage-planning-only-hint-phone" variant="hint">
-                {t(planningOnlyHintKey(
-                  planningPending ?? task.planningOnly ?? false,
-                  runActive || runBlocked,
-                ))}
-              </UI.Text>
-            </UI.Stack>
-          </UI.PaneSection>
-          {paneContent}
-          {coordinationLink && (
-            <UI.PaneSection>
-              <RouterLink
-                to="/tasks/$taskId/coordination"
-                params={{ taskId: task.id }}
-                variant="button"
-                data-ui-region="coordination-link"
-              >
-                {t("tasks.conversation.coordination.link")}
-              </RouterLink>
+              }
+              <UI.Stack gap="tight">
+                <UI.Switch
+                  aria-describedby="stage-planning-only-hint-phone"
+                  checked={planningPending ?? task.planningOnly ?? false}
+                  disabled={planningPending !== null || !online}
+                  onChange={(event) =>
+                    void setPlanningOnly(event.currentTarget.checked)}
+                >
+                  {t("tasks.conversation.stage.planningOnly")}
+                </UI.Switch>
+                <UI.Text id="stage-planning-only-hint-phone" variant="hint">
+                  {t(planningOnlyHintKey(
+                    planningPending ?? task.planningOnly ?? false,
+                    runActive || runBlocked,
+                  ))}
+                </UI.Text>
+              </UI.Stack>
             </UI.PaneSection>
-          )}
-          {plan?.footer && (
-            <UI.Inline variant="actions">{plan.footer}</UI.Inline>
-          )}
-        </UI.Sheet>
-      )}
-      <UI.TaskDetail
-        layout="conversation"
-        variant={phone ? "sheet" : "rail"}
-        title={task.title}
-        subtitle={subtitle && (
-          <UI.DataText fit truncate={phone} title={subtitle}>
-            {phone ? compactSubtitle : subtitle}
-          </UI.DataText>
+            {paneContent}
+            {coordinationLink && (
+              <UI.PaneSection>
+                <RouterLink
+                  to="/tasks/$taskId/coordination"
+                  params={{ taskId: task.id }}
+                  variant="button"
+                  data-ui-region="coordination-link"
+                >
+                  {t("tasks.conversation.coordination.link")}
+                </RouterLink>
+              </UI.PaneSection>
+            )}
+            {plan?.footer && (
+              <UI.Inline variant="actions">{plan.footer}</UI.Inline>
+            )}
+          </UI.Sheet>
         )}
-        leading={phone
-          ? (
-            <RouterLink
-              to="/tasks"
-              variant="icon"
-              aria-label={t("tasks.live.back")}
-            >
-              <UI.IconGlyph name="chevron-left" />
-            </RouterLink>
-          )
-          : undefined}
-        trailing={phone ? <NotificationBellControl /> : undefined}
-        state={state}
-        meta={<TaskFromIssue taskId={task.id} />}
-        data-ui-region="task-conversation"
-        aria-label={t("tasks.conversation.heading")}
-        role="region"
-        stages={
-          <>
-            <StageStrip
-              compact={phone}
-              people={people}
-              current={stage}
-              wait={(id) => stageWait(task, id)}
-              planningOnly={planningPending ?? task.planningOnly ?? false}
-              planningOnlyDisabled={planningPending !== null || !online}
-              planningOnlyFailed={planningFailed}
-              runCurrent={runActive || runBlocked}
-              onPlanningOnly={(value) => void setPlanningOnly(value)}
-            />
-            {banner}
-          </>
-        }
-        composer={
-          <>
-            <NowLineOutlet />
-            {liveTurn && (
-              <TurnStatus
-                turn={liveTurn}
-                canceling={canceling}
-                cancelConflict={cancelConflict}
-                offline={!online}
-                onCancel={() => void cancelTurn()}
+        <UI.TaskDetail
+          layout="conversation"
+          variant={phone ? "sheet" : "rail"}
+          title={task.title}
+          subtitle={subtitle && (
+            <UI.DataText fit truncate={phone} title={subtitle}>
+              {phone ? compactSubtitle : subtitle}
+            </UI.DataText>
+          )}
+          leading={phone
+            ? (
+              <RouterLink
+                to="/tasks"
+                variant="icon"
+                aria-label={t("tasks.live.back")}
+              >
+                <UI.IconGlyph name="chevron-left" />
+              </RouterLink>
+            )
+            : undefined}
+          trailing={phone ? <NotificationBellControl /> : undefined}
+          state={state}
+          meta={<TaskFromIssue taskId={task.id} />}
+          data-ui-region="task-conversation"
+          aria-label={t("tasks.conversation.heading")}
+          role="region"
+          stages={
+            <>
+              <StageStrip
+                compact={phone}
+                people={people}
+                current={stage}
+                wait={(id) => stageWait(task, id)}
+                planningOnly={planningPending ?? task.planningOnly ?? false}
+                planningOnlyDisabled={planningPending !== null || !online}
+                planningOnlyFailed={planningFailed}
+                runCurrent={runActive || runBlocked}
+                onPlanningOnly={(value) => void setPlanningOnly(value)}
               />
-            )}
-            {!liveTurn && lastTurn?.status === "failed" && (
-              <UI.InlineNotice layout="bar" tone="error">
-                {t("tasks.conversation.turn.failed", {
-                  detail: lastTurn.failure?.detail ??
-                    lastTurn.failure?.title ?? "",
-                })}
-              </UI.InlineNotice>
-            )}
-            {!liveTurn && lastTurn?.status === "canceled" && (
-              <UI.InlineNotice layout="bar" tone="neutral">
-                {t("tasks.conversation.turn.canceled")}
-              </UI.InlineNotice>
-            )}
-            {conflictNotice && (
-              <UI.InlineNotice
-                layout="bar"
-                icon="refresh"
-                tone="warning"
-                data-ui-region="conflict"
-              >
-                {t("tasks.conversation.conflict")}
-              </UI.InlineNotice>
-            )}
-            <Composer
-              body={draft.body}
-              intent={draft.intent}
-              phase={sendPhase}
-              offline={!online}
-              runActive={runActive}
-              runPaused={runPaused}
-              runBlocked={runBlocked}
-              resultsHint={task.status === "completed" &&
-                task.currentRunId !== null}
-              mentionField={mentionField}
-              onIntent={(intent: DraftIntent) => setDraft({ ...draft, intent })}
-              onSend={() => void send()}
-              onRetry={() => void send()}
-            />
-            {canShare
-              ? (
-                <>
-                  {(added.data?.length ?? 0) > 0 || addedOpen
-                    ? (
-                      <UI.Button
-                        onClick={() => setAddedOpen(true)}
-                        variant="text"
-                      >
-                        {t("mentions.added.link", {
-                          count: added.data?.length ?? 0,
-                        })}
-                      </UI.Button>
-                    )
-                    : null}
-                  <PeopleAddedDialog
-                    subject={{ kind: "conversation", id: conversationId }}
-                    onOpenChange={setAddedOpen}
-                    open={addedOpen}
-                  />
-                </>
-              )
-              : null}
-          </>
-        }
-      >
-        {connectivity === "offline" && (
-          <UI.InlineNotice tone="warning">
-            {t("tasks.conversation.offline")}
-          </UI.InlineNotice>
-        )}
-        {connectivity === "reconnecting" && (
-          <UI.InlineNotice tone="warning">
-            {t("tasks.conversation.reconnecting")}
-          </UI.InlineNotice>
-        )}
-        {live === "lost" && online && (
-          <UI.InlineNotice tone="warning" data-ui-region="live-lost">
-            {t("tasks.conversation.live.lost")}
-          </UI.InlineNotice>
-        )}
-        {stale && (
-          <UI.InlineNotice tone="warning">
-            <UI.Stack gap="compact">
-              <UI.Text>{t("tasks.conversation.stale")}</UI.Text>
-              <UI.Button
-                variant="outline"
-                onClick={() => void messages.refetch()}
-              >
-                {t("tasks.conversation.refresh")}
-              </UI.Button>
-            </UI.Stack>
-          </UI.InlineNotice>
-        )}
-        <RequestsForYou
-          currentRunId={task.currentRunId}
-          online={online}
-          onReviewStep={() => onReviewStep?.()}
-          onShowQuestion={showQuestion}
-          taskId={task.id}
-        />
-        <TaskBrief
-          key={task.id}
-          editable={canWrite && task.status === "draft"}
-          online={online}
-          canMoveToMessage={sendPhase !== "sending" && sendPhase !== "unknown"}
-          onMoveToMessage={moveToMessage}
-          onSaved={refresh}
-          task={task}
-        />
-        {loading
-          ? (
-            <UI.Stack
-              aria-busy="true"
-              aria-label={t("tasks.conversation.loading")}
-              data-testid="conversation-loading"
-              gap="compact"
-              role="status"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
-          )
-          : failed
-          ? (
-            <UI.InlineNotice tone="error">
-              {t("tasks.conversation.forbidden")}
+              {banner}
+            </>
+          }
+          composer={
+            <>
+              <NowLineOutlet />
+              {liveTurn && (
+                <TurnStatus
+                  turn={liveTurn}
+                  canceling={canceling}
+                  cancelConflict={cancelConflict}
+                  offline={!online}
+                  onCancel={() => void cancelTurn()}
+                />
+              )}
+              {!liveTurn && lastTurn?.status === "failed" && (
+                <UI.InlineNotice layout="bar" tone="error">
+                  {t("tasks.conversation.turn.failed", {
+                    detail: lastTurn.failure?.detail ??
+                      lastTurn.failure?.title ?? "",
+                  })}
+                </UI.InlineNotice>
+              )}
+              {!liveTurn && lastTurn?.status === "canceled" && (
+                <UI.InlineNotice layout="bar" tone="neutral">
+                  {t("tasks.conversation.turn.canceled")}
+                </UI.InlineNotice>
+              )}
+              {conflictNotice && (
+                <UI.InlineNotice
+                  layout="bar"
+                  icon="refresh"
+                  tone="warning"
+                  data-ui-region="conflict"
+                >
+                  {t("tasks.conversation.conflict")}
+                </UI.InlineNotice>
+              )}
+              <Composer
+                body={draft.body}
+                intent={draft.intent}
+                phase={sendPhase}
+                offline={!online}
+                runActive={runActive}
+                runPaused={runPaused}
+                runBlocked={runBlocked}
+                resultsHint={task.status === "completed" &&
+                  task.currentRunId !== null}
+                mentionField={mentionField}
+                onIntent={(intent: DraftIntent) =>
+                  setDraft({ ...draft, intent })}
+                onSend={() => void send()}
+                onRetry={() => void send()}
+              />
+              {canShare
+                ? (
+                  <>
+                    {(added.data?.length ?? 0) > 0 || addedOpen
+                      ? (
+                        <UI.Button
+                          onClick={() => setAddedOpen(true)}
+                          variant="text"
+                        >
+                          {t("mentions.added.link", {
+                            count: added.data?.length ?? 0,
+                          })}
+                        </UI.Button>
+                      )
+                      : null}
+                    <PeopleAddedDialog
+                      subject={{ kind: "conversation", id: conversationId }}
+                      onOpenChange={setAddedOpen}
+                      open={addedOpen}
+                    />
+                  </>
+                )
+                : null}
+            </>
+          }
+        >
+          {connectivity === "offline" && (
+            <UI.InlineNotice tone="warning">
+              {t("tasks.conversation.offline")}
             </UI.InlineNotice>
-          )
-          : hardError
-          ? (
+          )}
+          {connectivity === "reconnecting" && (
+            <UI.InlineNotice tone="warning">
+              {t("tasks.conversation.reconnecting")}
+            </UI.InlineNotice>
+          )}
+          {live === "lost" && online && (
+            <UI.InlineNotice tone="warning" data-ui-region="live-lost">
+              {t("tasks.conversation.live.lost")}
+            </UI.InlineNotice>
+          )}
+          {stale && (
             <UI.InlineNotice tone="warning">
               <UI.Stack gap="compact">
-                <UI.Text>{t("tasks.conversation.error")}</UI.Text>
-                <UI.Inline gap="compact">
-                  <UI.Button
-                    variant="outline"
-                    onClick={() => void messages.refetch()}
-                  >
-                    {t("tasks.conversation.retry")}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
-            </UI.InlineNotice>
-          )
-          : transcript.length === 0 && !messages.hasNextPage
-          ? (
-            <UI.EmptyState
-              layout="centered"
-              icon={<UI.IconGlyph name="chat" size="large" />}
-              title={t("tasks.conversation.empty")}
-            />
-          )
-          : (
-            <UI.Stack
-              gap="standard"
-              role="log"
-              aria-label={t("tasks.conversation.transcript")}
-            >
-              {messages.hasNextPage && (
+                <UI.Text>{t("tasks.conversation.stale")}</UI.Text>
                 <UI.Button
                   variant="outline"
-                  disabled={messages.isFetchingNextPage || !online}
-                  loading={messages.isFetchingNextPage}
-                  onClick={() => void messages.fetchNextPage()}
+                  onClick={() => void messages.refetch()}
                 >
-                  {t("tasks.conversation.loadEarlier")}
+                  {t("tasks.conversation.refresh")}
                 </UI.Button>
-              )}
-              {transcript.map((message, index) => (
-                <Fragment key={message.id}>
-                  <UI.ConversationMessage
-                    author={author(message)}
-                    timestamp={time(message.createdAt)}
-                    variant={variant(message)}
-                    data-message-id={message.id}
-                  >
-                    {message.body}
-                  </UI.ConversationMessage>
-                  {phone && index === cardAfter && planCard}
-                </Fragment>
-              ))}
-            </UI.Stack>
+              </UI.Stack>
+            </UI.InlineNotice>
           )}
-        {phone && cardAfter < 0 && planCard}
-        {extras}
-        {phone && aside}
-      </UI.TaskDetail>
-    </NowLineProvider>
+          <RequestsForYou
+            currentRunId={task.currentRunId}
+            online={online}
+            onReviewStep={() => onReviewStep?.()}
+            onShowQuestion={showQuestion}
+            taskId={task.id}
+          />
+          <TaskBrief
+            key={task.id}
+            editable={canWrite && task.status === "draft"}
+            online={online}
+            canMoveToMessage={sendPhase !== "sending" &&
+              sendPhase !== "unknown"}
+            onMoveToMessage={moveToMessage}
+            onSaved={refresh}
+            task={task}
+          />
+          {loading
+            ? (
+              <UI.Stack
+                aria-busy="true"
+                aria-label={t("tasks.conversation.loading")}
+                data-testid="conversation-loading"
+                gap="compact"
+                role="status"
+              >
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            )
+            : failed
+            ? (
+              <UI.InlineNotice tone="error">
+                {t("tasks.conversation.forbidden")}
+              </UI.InlineNotice>
+            )
+            : hardError
+            ? (
+              <UI.InlineNotice tone="warning">
+                <UI.Stack gap="compact">
+                  <UI.Text>{t("tasks.conversation.error")}</UI.Text>
+                  <UI.Inline gap="compact">
+                    <UI.Button
+                      variant="outline"
+                      onClick={() => void messages.refetch()}
+                    >
+                      {t("tasks.conversation.retry")}
+                    </UI.Button>
+                  </UI.Inline>
+                </UI.Stack>
+              </UI.InlineNotice>
+            )
+            : transcript.length === 0 && !messages.hasNextPage
+            ? (
+              <UI.EmptyState
+                layout="centered"
+                icon={<UI.IconGlyph name="chat" size="large" />}
+                title={t("tasks.conversation.empty")}
+              />
+            )
+            : (
+              <UI.Stack
+                gap="standard"
+                role="log"
+                aria-label={t("tasks.conversation.transcript")}
+              >
+                {messages.hasNextPage && (
+                  <UI.Button
+                    variant="outline"
+                    disabled={messages.isFetchingNextPage || !online}
+                    loading={messages.isFetchingNextPage}
+                    onClick={() => void messages.fetchNextPage()}
+                  >
+                    {t("tasks.conversation.loadEarlier")}
+                  </UI.Button>
+                )}
+                {transcript.map((message, index) => (
+                  <Fragment key={message.id}>
+                    <UI.ConversationMessage
+                      author={author(message)}
+                      timestamp={time(message.createdAt)}
+                      variant={variant(message)}
+                      data-message-id={message.id}
+                    >
+                      {message.body}
+                    </UI.ConversationMessage>
+                    <MessageProposals messageId={message.id} />
+                    {phone && index === cardAfter && planCard}
+                  </Fragment>
+                ))}
+              </UI.Stack>
+            )}
+          {phone && cardAfter < 0 && planCard}
+          {extras}
+          {phone && aside}
+        </UI.TaskDetail>
+      </NowLineProvider>
+    </ProposalsProvider>
   );
 }
