@@ -1,0 +1,71 @@
+import type { WorkflowPresetDocument } from "./workflow-presets.ts";
+
+type Json = Readonly<Record<string, unknown>>;
+
+const READ_ONLY_TOOLS = Object.freeze(["read", "grep", "glob"]);
+
+const DRAFT_BUDGET = { maxTurns: 40, timeout: "30m", maxCostUsd: 3 } as const;
+const REVIEW_BUDGET = { maxTurns: 30, timeout: "20m", maxCostUsd: 2 } as const;
+
+function agentStep(
+  id: string,
+  needs: readonly string[],
+  prompt: string,
+  from: readonly (readonly [name: string, ref: string])[],
+  budget: { maxTurns: number; timeout: string; maxCostUsd: number },
+  role: "writer" | "reviewer",
+): Json {
+  return Object.freeze({
+    id,
+    needs: Object.freeze([...needs]),
+    uses: "agent.freeform",
+    role,
+    inputs: Object.freeze(
+      from.map(([name, ref]) => Object.freeze({ name, from: ref })),
+    ),
+    outputs: Object.freeze([Object.freeze({ name: id, kind: id })]),
+    with: Object.freeze({
+      prompt,
+      ...budget,
+      allowedTools: READ_ONLY_TOOLS,
+    }),
+  });
+}
+
+export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
+  .freeze({
+    apiVersion: "bakery.dev/v1" as const,
+    kind: "workflow" as const,
+    name: "content-factory",
+    description:
+      "Turn a written brief into a reviewed, approved document without touching a repository.",
+    inputs: Object.freeze({
+      brief: Object.freeze({ type: "string", required: true }),
+    }),
+    steps: Object.freeze([
+      agentStep(
+        "draft",
+        [],
+        "Write the document the brief asks for. Follow its audience, length and tone.",
+        [["brief", "$input.brief"]],
+        DRAFT_BUDGET,
+        "writer",
+      ),
+      agentStep(
+        "review",
+        ["draft"],
+        "Review the draft against the brief. List every blocking finding with the passage it concerns.",
+        [["brief", "$input.brief"], ["draft", "$step.draft.outputs.draft"]],
+        REVIEW_BUDGET,
+        "reviewer",
+      ),
+      Object.freeze({
+        id: "approve",
+        needs: Object.freeze(["review"]),
+        uses: "human.approval",
+        with: Object.freeze({
+          prompt: "Approve the reviewed draft for publication.",
+        }),
+      }),
+    ]),
+  }) as unknown as WorkflowPresetDocument;
