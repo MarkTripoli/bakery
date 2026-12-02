@@ -8981,5 +8981,6 @@
   "machines.software.confirm.external": "⟪{name} was installed on this machine without Bakery. Updating it lets Bakery update this copy from now on.⟫",
   "machines.software.op.failed.updateFailed": "⟪The updater stopped before the new version was installed.⟫",
   "machines.software.op.failed.versionMismatch": "⟪After the update the machine still reported a different version.⟫",
-  "machines.software.op.failed.unsupportedAfterUpdate": "⟪The new version is not one Bakery supports.⟫"
+  "machines.software.op.failed.unsupportedAfterUpdate": "⟪The new version is not one Bakery supports.⟫",
+  "machines.software.confirm.patience": "⟪If {name} is still busy after 30 minutes, nothing changes and you can try again.⟫"
 }

@@ -183,6 +183,15 @@ export function SoftwareConfirm(
         <UI.Text>
           {message(translate, "machines.software.confirm.body", { machine })}
         </UI.Text>
+        {pending?.agent
+          ? (
+            <UI.Text variant="muted">
+              {message(translate, "machines.software.confirm.patience", {
+                name,
+              })}
+            </UI.Text>
+          )
+          : null}
         {pending?.external
           ? (
             <UI.Text>

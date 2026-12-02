@@ -194,7 +194,8 @@ export function MachineAgents(
         </UI.Button>
       );
     }
-    const target = updateTarget(row, updateOf(row));
+    const failure = updateOf(row);
+    const target = updateTarget(row, failure);
     const offered = status === "updateAvailable" ||
       (status === "unsupported" && detected?.latest !== null) ||
       status === "updateFailed";
@@ -210,6 +211,10 @@ export function MachineAgents(
             name: detected.updateKey,
             version: target,
             external: detected.external,
+            agent: true,
+            ...(failure.kind === "failed" && failure.stuckId !== null
+              ? { replaces: failure.stuckId }
+              : {}),
           })}
       >
         {say(

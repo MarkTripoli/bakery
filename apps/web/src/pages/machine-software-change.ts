@@ -14,6 +14,8 @@ export type PendingChange = Readonly<{
   name: string;
   version: string;
   external?: boolean;
+  agent?: boolean;
+  replaces?: string;
 }>;
 
 export type ChangeNotice = "inProgress" | "failed" | "readFailed" | null;
@@ -82,7 +84,7 @@ export function useSoftwareChange(machineId: string): SoftwareChange {
       setNotice("readFailed");
       return;
     }
-    if (isBusy) {
+    if (isBusy && operation?.id !== change.replaces) {
       setNotice("inProgress");
       return;
     }
@@ -92,6 +94,21 @@ export function useSoftwareChange(machineId: string): SoftwareChange {
   const confirm = async () => {
     if (!organizationId || pending === null) return;
     setBusy(true);
+    if (pending.replaces !== undefined) {
+      const canceled = await api.workerMaintenance.cancel({
+        organizationId,
+        id: machineId,
+        operationId: pending.replaces,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      if (!canceled.ok) {
+        setBusy(false);
+        setPending(null);
+        setNotice("failed");
+        await refresh();
+        return;
+      }
+    }
     const result = await api.workerMaintenance.changeSoftware({
       organizationId,
       id: machineId,

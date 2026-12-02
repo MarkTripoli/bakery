@@ -17,6 +17,7 @@ export type AgentUpdate = Readonly<
     reason: AgentUpdateFailure;
     target: string;
     message: string | null;
+    stuckId: string | null;
   }
 >;
 
@@ -53,6 +54,7 @@ export function agentUpdate(
         reason: "busy",
         target: card.version,
         message: null,
+        stuckId: card.operationId,
       };
     case "failed":
       return {
@@ -60,6 +62,7 @@ export function agentUpdate(
         reason: failureOf(card.reason),
         target: card.version,
         message: card.message,
+        stuckId: null,
       };
     default:
       return NONE;

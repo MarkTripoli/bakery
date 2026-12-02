@@ -76,12 +76,14 @@ Deno.test("a failed update keeps its reason, its diagnostic and its target", () 
     reason: "updateFailed",
     target: "2.2.0",
     message: "disk full",
+    stuckId: null,
   });
   assertEquals(failed("version_mismatch"), {
     kind: "failed",
     reason: "versionMismatch",
     target: "2.2.0",
     message: null,
+    stuckId: null,
   });
   assertEquals(failed("unsupported_after_update").kind, "failed");
   assertEquals(failed("rolled_back"), {
@@ -89,6 +91,7 @@ Deno.test("a failed update keeps its reason, its diagnostic and its target", () 
     reason: "other",
     target: "2.2.0",
     message: null,
+    stuckId: null,
   });
 });
 
@@ -98,7 +101,13 @@ Deno.test("an update that waited too long reads as busy", () => {
       row(),
       operation("needs_attention", { reason: "idle_wait_exceeded" }),
     ),
-    { kind: "failed", reason: "busy", target: "2.2.0", message: null },
+    {
+      kind: "failed",
+      reason: "busy",
+      target: "2.2.0",
+      message: null,
+      stuckId: "00000000-0000-4000-8000-00000000e001",
+    },
   );
 });
 
@@ -128,6 +137,7 @@ Deno.test("Try again aims at the version that failed, Update at the newest", () 
       reason: "other",
       target: "2.2.0",
       message: null,
+      stuckId: null,
     }),
     "2.2.0",
   );

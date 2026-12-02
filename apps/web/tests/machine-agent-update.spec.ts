@@ -15,7 +15,12 @@ const inMinutes = (minutes: number) =>
   new Date(Date.now() + minutes * 60_000).toISOString();
 
 type Operation = {
-  phase: "waiting_for_idle" | "applying" | "failed";
+  phase:
+    | "waiting_for_idle"
+    | "applying"
+    | "failed"
+    | "needs_attention"
+    | "canceled";
   targetVersion: string;
   result: Record<string, unknown> | null;
 };
@@ -25,6 +30,7 @@ type World = {
   external: boolean;
   operations: Operation[];
   creates: Record<string, unknown>[];
+  cancels: string[];
   patches: { body: Record<string, unknown>; ifMatch: string | undefined }[];
   autoUpdate: boolean;
   settingsVersion: number;
@@ -36,6 +42,7 @@ const world = (over: Partial<World> = {}): World => ({
   external: false,
   operations: [],
   creates: [],
+  cancels: [],
   patches: [],
   autoUpdate: false,
   settingsVersion: 1,
@@ -62,6 +69,7 @@ const operationWire = (operation: Operation, index: number) => ({
   id: `00000000-0000-4000-8000-00000000e${String(index).padStart(3, "0")}`,
   workerHostId: MACHINE_ID,
   verb: "update_component",
+  trigger: "manual",
   componentKey: "harness.claude",
   targetVersion: operation.targetVersion,
   targetDigest: null,
@@ -153,6 +161,16 @@ async function open(page: Page, w: World) {
         nextCursor: null,
       }));
     }
+    const canceled = path.match(/\/maintenance\/([^/]+)\/cancellations$/);
+    if (canceled && method === "POST") {
+      w.cancels.push(canceled[1]!);
+      const index = w.operations.findIndex((_, at) =>
+        operationWire(w.operations[at]!, at).id === canceled[1]
+      );
+      w.operations[index]!.phase = "canceled";
+      w.operations[index]!.result = { reason: "operator_canceled" };
+      return route.fulfill(json(operationWire(w.operations[index]!, index)));
+    }
     if (path.endsWith("/maintenance") && method === "POST") {
       const body = route.request().postDataJSON() as Record<string, unknown>;
       w.creates.push(body);
@@ -167,7 +185,7 @@ async function open(page: Page, w: World) {
     }
     if (path.endsWith("/maintenance")) {
       return route.fulfill(json({
-        items: w.operations.map(operationWire),
+        items: w.operations.map(operationWire).reverse(),
         nextCursor: null,
       }));
     }
@@ -243,6 +261,9 @@ test.describe("updating a coding agent from its row", () => {
     await row(page).getByRole("button", { name: "Update", exact: true })
       .click();
     await expect(confirm(page)).toContainText("Update Claude Code to 1.1.0?");
+    await expect(confirm(page)).toContainText(
+      "If Claude Code is still busy after 30 minutes, nothing changes and you can try again.",
+    );
     expect(w.creates).toEqual([]);
     await confirm(page).getByRole("button", { name: "Update", exact: true })
       .click();
@@ -308,6 +329,36 @@ test.describe("updating a coding agent from its row", () => {
     await row(page).getByRole("button", { name: "Try again", exact: true })
       .click();
     await expect(confirm(page)).toContainText("Update Claude Code to 1.1.0?");
+  });
+
+  test("Try again on an update that waited too long cancels it and starts a new one", async ({ page }) => {
+    const w = world({
+      operations: [{
+        phase: "needs_attention",
+        targetVersion: "1.1.0",
+        result: { reason: "idle_wait_exceeded" },
+      }],
+    });
+    await open(page, w);
+    await expect(row(page)).toContainText(
+      "Claude Code was still busy after 30 minutes, so nothing changed.",
+    );
+    await row(page).getByRole("button", { name: "Try again", exact: true })
+      .click();
+    await expect(confirm(page)).toContainText("Update Claude Code to 1.1.0?");
+    expect(w.cancels).toEqual([]);
+    await still(page, "agent-update-stuck-try-again");
+    await confirm(page).getByRole("button", { name: "Update", exact: true })
+      .click();
+    await expect(row(page).getByText("Updating", { exact: true }))
+      .toBeVisible();
+    expect(w.cancels).toHaveLength(1);
+    expect(w.creates).toEqual([
+      expect.objectContaining({
+        verb: "update_component",
+        targetVersion: "1.1.0",
+      }),
+    ]);
   });
 
   test("a developer sees the state but gets no Update and no menu", async ({ page }) => {
