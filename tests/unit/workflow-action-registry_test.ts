@@ -84,7 +84,7 @@ Deno.test("workflow registry exposes the exact documented metadata allowlist", (
       backoff: "0s",
       faults: ["WORKER_UNAVAILABLE"],
     },
-    effectPolicy: "repository_revision",
+    effectPolicy: "workspace_revision",
   });
   assertEquals(WORKFLOW_ACTION_METADATA["delivery.health"], {
     input: "HealthInput",

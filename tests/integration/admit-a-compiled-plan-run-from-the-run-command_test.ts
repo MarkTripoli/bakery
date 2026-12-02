@@ -183,7 +183,7 @@ async function observedRepositoryWithAgent(
           ],
           allowedEffects: [
             "artifact_only",
-            "repository_revision",
+            "workspace_revision",
             "evidence_only",
             "review_evidence",
           ],
