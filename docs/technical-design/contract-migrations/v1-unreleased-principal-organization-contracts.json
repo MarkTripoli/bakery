@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "f7c2c321e26fbb8fbdf6ae0b58ff2dfea01a4914"
+    "c2ba1023e31fda5cb230297aec915b823bc2cd50"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:e93cfb4740fb85317ebb07aa6e0f681b1589b3a42e6fd60180f4a72a3460c864",
-  "reason": "Installation administrators approve Bakery scopes per installation (#21): IntegrationInstallation gains approvedScopes and integrationInstallations.update is added, onto main f7c2c321. The earlier approval for 52123eae is displaced.",
+  "targetCompatibilityDigest": "sha256:de00cc6ed9ea27d6d0d4df0234e813aae68bef61317e2c8493f87c5b9c7941fb",
+  "reason": "Installation administrators approve Bakery scopes per installation (#21): IntegrationInstallation gains approvedScopes and integrationInstallations.update is added, onto main c2ba1023. The earlier approval for 52123eae is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",

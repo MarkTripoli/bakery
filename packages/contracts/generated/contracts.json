@@ -10810,7 +10810,7 @@
         "INTERNAL"
       ],
       "organizationContext": "installation_administrator_scope",
-      "implemented": false
+      "implemented": true
     },
     {
       "group": "Installation administration",
@@ -16393,6 +16393,7 @@
     "integrationDiscoveries.create",
     "integrationInstallations.list",
     "integrationInstallations.get",
+    "integrationInstallations.update",
     "intake.webhook",
     "integrationAuth.slackIdentityCallback",
     "mySlackLink.get",
