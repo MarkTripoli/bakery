@@ -735,10 +735,10 @@ function parallelNode(extra: Def = {}, body: Def = {}): Def {
       join: "all-required",
       failurePolicy: "stop-dependent",
       branches: [
-        { id: "lane_a", repository: "main", steps: [noop("work_a")] },
+        { id: "lane_a", workspace: "main", steps: [noop("work_a")] },
         {
           id: "lane_b",
-          repository: "main",
+          workspace: "main",
           steps: [{ ...noop("work_b"), files: READ_ONLY_FILES }],
         },
       ],
@@ -949,10 +949,10 @@ Deno.test("identifier diagnostics cover invalid, duplicate, reserved, depth and 
       workflow([
         parallelNode({}, {
           branches: [
-            { id: "lane_a", repository: "main", steps: [noop("work_a")] },
+            { id: "lane_a", workspace: "main", steps: [noop("work_a")] },
             {
               id: "lane_a",
-              repository: "main",
+              workspace: "main",
               steps: [{ ...noop("work_b"), files: READ_ONLY_FILES }],
             },
           ],
@@ -987,10 +987,10 @@ Deno.test("identifier diagnostics cover invalid, duplicate, reserved, depth and 
   await accepted(workflow([
     parallelNode({}, {
       branches: [
-        { id: "lane_a", repository: "main", steps: [noop("work")] },
+        { id: "lane_a", workspace: "main", steps: [noop("work")] },
         {
           id: "lane_b",
-          repository: "main",
+          workspace: "main",
           steps: [{ ...noop("work"), files: READ_ONLY_FILES }],
         },
       ],
@@ -1761,10 +1761,10 @@ Deno.test("branch outputs and export-name conflicts", async () => {
       workflow([
         parallelNode({}, {
           branches: [
-            { id: "lane_a", repository: "main", steps: [noop("result")] },
+            { id: "lane_a", workspace: "main", steps: [noop("result")] },
             {
               id: "lane_b",
-              repository: "main",
+              workspace: "main",
               steps: [{ ...noop("work_b"), files: READ_ONLY_FILES }],
             },
           ],
@@ -1824,7 +1824,7 @@ Deno.test("wait and parallel shapes", async () => {
   const waitNode = (wait: unknown): Def => ({ id: "pause", wait });
   const lane = (id: string, extra: Def = {}): Def => ({
     id,
-    repository: "main",
+    workspace: "main",
     steps: [noop(`work_${id}`)],
     ...extra,
   });
@@ -1937,16 +1937,13 @@ Deno.test("wait and parallel shapes", async () => {
       ],
     ],
     [
-      "lane without a repository",
+      "lane with the retired repository field",
       workflow([
         parallelNode({}, {
-          branches: [lane("lane_a", { repository: undefined }), lane("lane_b")],
+          branches: [lane("lane_a", { repository: "main" }), lane("lane_b")],
         }),
       ]),
-      [{
-        path: "/steps/0/parallel/branches/0/repository",
-        code: "lane_repository_invalid",
-      }],
+      [{ path: "/steps/0/parallel/branches/0", code: "field_unknown" }],
     ],
     [
       "lane with a bad repository alias",
@@ -1954,13 +1951,13 @@ Deno.test("wait and parallel shapes", async () => {
         parallelNode({}, {
           branches: [
             lane("lane_a"),
-            lane("lane_b", { repository: "Main Repo" }),
+            lane("lane_b", { workspace: "Main Repo" }),
           ],
         }),
       ]),
       [{
-        path: "/steps/0/parallel/branches/1/repository",
-        code: "lane_repository_invalid",
+        path: "/steps/0/parallel/branches/1/workspace",
+        code: "lane_workspace_invalid",
       }],
     ],
     [
@@ -2036,13 +2033,13 @@ Deno.test("presentation keys are stripped only at the root, node and lane levels
         branches: [
           {
             id: "lane_a",
-            repository: "main",
+            workspace: "main",
             steps: [{ ...noop("work_a"), ...presentation }],
             ...presentation,
           },
           {
             id: "lane_b",
-            repository: "main",
+            workspace: "main",
             steps: [{ ...noop("work_b"), files: READ_ONLY_FILES }],
           },
         ],
@@ -3270,10 +3267,10 @@ Deno.test("parallel exports, lane scope and prerequisite lanes", async () => {
       join: "all-required",
       failurePolicy: "stop-dependent",
       branches: [
-        { id: "lane_a", repository: "main", steps: [chk("a_check")] },
+        { id: "lane_a", workspace: "main", steps: [chk("a_check")] },
         {
           id: "lane_b",
-          repository: "main",
+          workspace: "main",
           needs: ["lane_a"],
           steps: [
             rev("b_check", { revision: "$step.fan.lane_a.sha" }, {
@@ -3396,11 +3393,11 @@ Deno.test("lane exports follow prerequisite order, not authored order", async ()
         branches: [
           {
             id: "lane_a",
-            repository: "main",
+            workspace: "main",
             needs: ["lane_b"],
             steps: [rev("a_check", { revision: "$step.fan.lane_b.sha" })],
           },
-          { id: "lane_b", repository: "main", steps: [chk("b_check")] },
+          { id: "lane_b", workspace: "main", steps: [chk("b_check")] },
         ],
         outputs: { lane_b: { sha: "$step.fan.lane_b.b_check.headSha" } },
       },
@@ -3444,16 +3441,16 @@ Deno.test("needs: unknown, forward, self and lane cycles", async () => {
       join: "all-required",
       failurePolicy: "stop-dependent",
       branches: [
-        { id: "lane_a", repository: "main", needs: a, steps: [noop("work_a")] },
+        { id: "lane_a", workspace: "main", needs: a, steps: [noop("work_a")] },
         {
           id: "lane_b",
-          repository: "main",
+          workspace: "main",
           needs: b,
           steps: [{ ...noop("work_b"), files: READ_ONLY_FILES }],
         },
         {
           id: "lane_c",
-          repository: "main",
+          workspace: "main",
           needs: c,
           steps: [{ ...noop("work_c"), files: READ_ONLY_FILES }],
         },
@@ -3928,10 +3925,10 @@ Deno.test("worst case follows the documented formulas", async () => {
   assertEquals(
     await worstOf([parallelNode({}, {
       branches: [
-        { id: "lane_a", repository: "main", steps: [fast("work_a")] },
+        { id: "lane_a", workspace: "main", steps: [fast("work_a")] },
         {
           id: "lane_b",
-          repository: "main",
+          workspace: "main",
           steps: [
             fast("work_b", { files: READ_ONLY_FILES }),
             fast("work_c", { files: READ_ONLY_FILES }),
@@ -4071,7 +4068,7 @@ Deno.test("nested repeat, parallel and repeat steps get unique round-trip keys",
         maxConcurrency: 3,
         branches: ["lane_a", "lane_b", "lane_c"].map((id, index) => ({
           id,
-          repository: "main",
+          workspace: "main",
           steps: [{ ...(index === 0 ? inner : readOnlyInner), id: "inner" }],
         })),
       }),
@@ -4579,12 +4576,12 @@ Deno.test("two parallel lanes cannot both write one named workspace, but may rea
       branches: [
         {
           id: "lane_a",
-          repository: "main",
+          workspace: "main",
           steps: [{ ...noop("work_a"), files: READ_ONLY_FILES, ...a }],
         },
         {
           id: "lane_b",
-          repository: "other",
+          workspace: "other",
           steps: [{ ...noop("work_b"), files: READ_ONLY_FILES, ...b }],
           ...extra,
         },
@@ -4612,7 +4609,7 @@ Deno.test("two parallel lanes cannot both write one named workspace, but may rea
       branches: [
         {
           id: "lane_a",
-          repository: "main",
+          workspace: "main",
           steps: [{
             ...noop("work_a"),
             files: READ_ONLY_FILES,
@@ -4621,7 +4618,7 @@ Deno.test("two parallel lanes cannot both write one named workspace, but may rea
         },
         {
           id: "lane_b",
-          repository: "other",
+          workspace: "other",
           steps: [{
             ...noop("work_b"),
             files: READ_ONLY_FILES,
@@ -4819,14 +4816,44 @@ Deno.test("a forEach's worst case is max times its body and counts against the l
   );
 });
 
+Deno.test("a lane names a workspace alias, or none (#438)", async () => {
+  const document = (await accepted(workflow([parallelNode({}, {
+    branches: [
+      { id: "lane_a", steps: [{ ...noop("work_a"), files: READ_ONLY_FILES }] },
+      { id: "lane_b", workspace: "main", steps: [noop("work_b")] },
+    ],
+  })]))).document;
+  const node = document.steps[0]!;
+  assert(node.kind === "parallel");
+  assertEquals(node.lanes.map((lane) => lane.workspace), [undefined, "main"]);
+  assert(!("workspace" in node.lanes[0]!));
+});
+
+Deno.test("a lane that names no workspace may be writing any of them (#438)", async () => {
+  const refused = [{
+    path: "/steps/0/parallel/branches/1/steps/0/files",
+    code: "parallel_lanes_workspace_write",
+  }];
+  const group = (first: Def, second: Def) =>
+    workflow([parallelNode({}, {
+      branches: [
+        { id: "lane_a", steps: [noop("work_a")], ...first },
+        { id: "lane_b", steps: [noop("work_b")], ...second },
+      ],
+    })]);
+  assertEquals(await diagnose(group({}, {})), refused);
+  assertEquals(await diagnose(group({ workspace: "main" }, {})), refused);
+  assertEquals(await diagnose(group({}, { workspace: "main" })), refused);
+});
+
 Deno.test("two parallel lanes that can run at once cannot both write the workspace (#430)", async () => {
   await runCases([
     [
       "a step with no files section writes the workspace",
       workflow([parallelNode({}, {
         branches: [
-          { id: "lane_a", repository: "main", steps: [noop("work_a")] },
-          { id: "lane_b", repository: "main", steps: [noop("work_b")] },
+          { id: "lane_a", workspace: "main", steps: [noop("work_a")] },
+          { id: "lane_b", workspace: "main", steps: [noop("work_b")] },
         ],
       })]),
       [{
@@ -4838,10 +4865,10 @@ Deno.test("two parallel lanes that can run at once cannot both write the workspa
       "a writer nested in a branch of the later lane",
       workflow([parallelNode({}, {
         branches: [
-          { id: "lane_a", repository: "main", steps: [noop("work_a")] },
+          { id: "lane_a", workspace: "main", steps: [noop("work_a")] },
           {
             id: "lane_b",
-            repository: "main",
+            workspace: "main",
             steps: [branchNode({}, { then: [noop("nested")], else: [] })],
           },
         ],
@@ -4855,16 +4882,16 @@ Deno.test("two parallel lanes that can run at once cannot both write the workspa
   await accepted(workflow([parallelNode()]));
   await accepted(workflow([parallelNode({}, {
     branches: [
-      { id: "lane_a", repository: "main", steps: [noop("work_a")] },
-      { id: "lane_b", repository: "other", steps: [noop("work_b")] },
+      { id: "lane_a", workspace: "main", steps: [noop("work_a")] },
+      { id: "lane_b", workspace: "other", steps: [noop("work_b")] },
     ],
   })]));
   await accepted(workflow([parallelNode({}, {
     branches: [
-      { id: "lane_a", repository: "main", steps: [noop("work_a")] },
+      { id: "lane_a", workspace: "main", steps: [noop("work_a")] },
       {
         id: "lane_b",
-        repository: "main",
+        workspace: "main",
         needs: ["lane_a"],
         steps: [noop("work_b")],
       },
@@ -4873,8 +4900,8 @@ Deno.test("two parallel lanes that can run at once cannot both write the workspa
   await accepted(workflow([parallelNode({}, {
     maxConcurrency: 1,
     branches: [
-      { id: "lane_a", repository: "main", steps: [noop("work_a")] },
-      { id: "lane_b", repository: "main", steps: [noop("work_b")] },
+      { id: "lane_a", workspace: "main", steps: [noop("work_a")] },
+      { id: "lane_b", workspace: "main", steps: [noop("work_b")] },
     ],
   })]));
 });
@@ -4979,8 +5006,8 @@ Deno.test("a workspace declared inside any container can be read later (#438)", 
       "parallel lane",
       parallelNode({ id: "holder" }, {
         branches: [
-          { id: "lane_a", repository: "main", steps: [declaring("nested")] },
-          { id: "lane_b", repository: "other", steps: [noop("other")] },
+          { id: "lane_a", workspace: "main", steps: [declaring("nested")] },
+          { id: "lane_b", workspace: "other", steps: [noop("other")] },
         ],
       }),
     ],

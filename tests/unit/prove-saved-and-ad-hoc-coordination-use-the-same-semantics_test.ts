@@ -76,7 +76,7 @@ Deno.test("raising a lowered node gives back the node the author wrote (#422)", 
     lanes: n.lanes.map((lane) => ({
       id: lane.id,
       needs: lane.needs,
-      repository: lane.repository,
+      workspace: lane.workspace,
       steps: lane.steps,
     })),
     outputs: n.outputs,
@@ -108,11 +108,11 @@ Deno.test("an authored id and export name that normalization changes survive the
       join: "all-required",
       failurePolicy: "stop-dependent",
       lanes: [
-        { id: "Build_Api", needs: [], repository: "api", steps: [] },
+        { id: "Build_Api", needs: [], workspace: "api", steps: [] },
         {
           id: "web_app",
           needs: ["Build_Api"],
-          repository: "web",
+          workspace: "web",
           steps: [{ kind: "action", id: "go", action: "workflow.noop" }],
         },
       ],
@@ -153,7 +153,7 @@ Deno.test("a lane whose authored steps or exports are over the bound is refused,
         maxConcurrency: 1,
         join: "all-required",
         failurePolicy: "stop-dependent",
-        lanes: [{ id: "a", needs: [], repository: "api", steps }],
+        lanes: [{ id: "a", needs: [], workspace: "api", steps }],
         outputs,
       }],
     }, "p");
@@ -224,7 +224,7 @@ Deno.test("the mapper normalizes ids and export names and refuses what it cannot
   const lane = (id: string, extra: Record<string, unknown> = {}) => ({
     id,
     needs: [],
-    repository: "api",
+    workspace: "api",
     steps: [],
     ...extra,
   });
@@ -241,7 +241,7 @@ Deno.test("the mapper normalizes ids and export names and refuses what it cannot
   const mapped = lowerParallelNode(withLanes(
     [
       lane("Build_Api"),
-      lane("web_app", { needs: ["Build_Api"], repository: "web" }),
+      lane("web_app", { needs: ["Build_Api"], workspace: "web" }),
     ],
     { Build_Api: { Out_Name: {} } },
   ));
@@ -269,7 +269,7 @@ Deno.test("the mapper normalizes ids and export names and refuses what it cannot
   assertEquals(
     code(() =>
       lowerParallelNode(
-        withLanes([lane("a", { repository: "my_repo" })]),
+        withLanes([lane("a", { workspace: "my_repo" })]),
       )
     ),
     "workflow_lane_key_unmappable",
@@ -278,10 +278,17 @@ Deno.test("the mapper normalizes ids and export names and refuses what it cannot
   assertEquals(
     code(() =>
       lowerParallelNode(
-        withLanes([lane("a", { repository: "my.repo" })]),
+        withLanes([lane("a", { workspace: "my.repo" })]),
       )
     ),
     "workflow_lane_key_unmappable",
+  );
+  assertEquals(
+    code(() =>
+      lowerParallelNode(withLanes([lane("a", { workspace: undefined })]))
+    ),
+    "workflow_lane_key_unmappable",
+    "a split gives each lane its own repository, so a lane must name one",
   );
   const manyOutputs = Object.fromEntries(
     Array.from({ length: 17 }, (_, i) => [`out${i}`, {}]),
@@ -331,7 +338,7 @@ Deno.test("the lane instructions render step ids and action names in authored or
       lanes: [{
         id: "only",
         needs: [],
-        repository: "api",
+        workspace: "api",
         steps: [
           { kind: "action", id: "zeta", action: "agent.implement" },
           {

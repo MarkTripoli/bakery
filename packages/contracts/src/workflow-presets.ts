@@ -9,6 +9,7 @@ import {
   deliverTemplateDefinition,
   type DeliverTemplateId,
 } from "./deliver-templates.ts";
+import { CONTENT_FACTORY_DEFINITION } from "./content-factory-template.ts";
 
 export const WORKFLOW_PRESET_IDS = Object.freeze(
   [
@@ -18,6 +19,7 @@ export const WORKFLOW_PRESET_IDS = Object.freeze(
     "deliver-lean",
     "deliver-full",
     "deliver-prd",
+    "content-factory",
   ] as const,
 );
 
@@ -556,12 +558,26 @@ function deliverPreset(id: DeliverTemplateId): WorkflowPresetDefinition {
   });
 }
 
-/** Every preset in display order: `fixed-coding` stays first. */
+function contentFactoryPreset(): WorkflowPresetDefinition {
+  return Object.freeze({
+    id: "content-factory",
+    revision: 1,
+    slug: "preset:content-factory",
+    nameKey: "workflowPresets.contentFactory.name",
+    defaultBudgetLimitUsd: "10.00",
+    digest: "efa87ac2ee96e74fc335ebb95978386bbab76dc90e33326f39944ec3706b62c4",
+    sourceYaml: JSON.stringify(CONTENT_FACTORY_DEFINITION, null, 2),
+    spec: CONTENT_FACTORY_DEFINITION,
+    stages: Object.freeze([]),
+  });
+}
+
 export const WORKFLOW_PRESETS: readonly WorkflowPresetDefinition[] = Object
   .freeze([
     FIXED_CODING_PRESET,
     FIXED_CODING_REVIEWED_PRESET,
     ...DELIVER_TEMPLATE_IDS.map(deliverPreset),
+    contentFactoryPreset(),
   ]);
 
 export function workflowPresetById(

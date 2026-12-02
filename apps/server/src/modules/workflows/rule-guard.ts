@@ -72,7 +72,7 @@ export function repositoryRuleWorkflowStages(
     checks: step.action === CHECK_ACTION && step.condition === undefined
       ? literalChecks(step.input)
       : [],
-    producesRevision: ACTION_EFFECTS[step.action] === "repository_revision",
+    producesRevision: ACTION_EFFECTS[step.action] === "workspace_revision",
   }));
 }
 

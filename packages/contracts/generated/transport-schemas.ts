@@ -3930,7 +3930,8 @@ const transportSchemas = {
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
-            "deliver-prd"
+            "deliver-prd",
+            "content-factory"
           ],
           "description": "Code-owned workflow preset this run starts; the server materializes the organization's published, digest-verified workflow version for it and builds the run inputs from the task. Exactly one of workflowVersionId, presetId and workflowId must be supplied; a preset run rejects inputs with 422 because the server builds them from the task."
         },
@@ -16460,6 +16461,26 @@ const transportSchemas = {
         "Every rule is checked under the machine's row lock: a machine has exactly one default among its enabled agents, or none when no agent is enabled."
       ],
       "description": "Admin change to one coding agent's settings on one machine: on or off, its place in the order, whether it is the default and whether it updates itself. Any field may be left out; nothing else about the agent is writable here."
+    },
+    "AgentDefaultsPut": {
+      "fields": [
+        {
+          "name": "writerAgentId",
+          "type": "uuid|null",
+          "required": true,
+          "description": "Agent that writes in work that has no repository, or null to leave it unchosen."
+        },
+        {
+          "name": "reviewerAgentId",
+          "type": "uuid|null",
+          "required": true,
+          "description": "Agent that reviews in work that has no repository, or null to leave it unchosen."
+        }
+      ],
+      "rules": [
+        "Replaces both choices. Admin only. Idempotency-Key required; If-Match with the current version once defaults were saved. A newly chosen agent must be turned on, with an active version that can pay for a model, otherwise UNPROCESSABLE at that field; an unchanged choice is kept even if the agent has since been turned off. The change is audited as agentDefaults.put."
+      ],
+      "description": "The organization's default agents for work that has no repository."
     }
   },
   "projections": {
@@ -28051,7 +28072,7 @@ const transportSchemas = {
         "capabilities": "enum(model|web|paper|git|shell|browser|reviewer|integration|delivery|storage|secret.identity)[]",
         "cancel": "enum(immediate|cooperative|cooperative_fenced)",
         "retry": "WorkflowActionRetry",
-        "effectPolicy": "enum(artifact_only|repository_revision|evidence_only|review_evidence|external_effect_keyed_reconcile|projection_only|external_prepare|external_effect_keyed|none|memory_write|evaluation_write)",
+        "effectPolicy": "enum(artifact_only|workspace_revision|evidence_only|review_evidence|external_effect_keyed_reconcile|projection_only|external_prepare|external_effect_keyed|none|memory_write|evaluation_write)",
         "modelBillingRequired": "boolean"
       },
       "description": "Declaration of one registered workflow action at one registry version: its input and output schema names, the capabilities it needs, how it cancels, its retry policy, its effect policy, and whether it needs a billed model agent.",
@@ -33377,20 +33398,20 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "status": "enum(ready|setup_required)",
-        "reasons": "enum(no_active_profile|repository_archived|coding_agent_unbound|coding_agent_disabled|coding_agent_unbilled|coding_agent_capability_denied|coding_agent_unpriced|review_agent_unavailable|repair_agent_unavailable|profile_effect_denied|required_check_missing|budget_below_reservation|budget_policy_unavailable|application_archived)[]",
+        "reasons": "enum(no_active_profile|repository_archived|coding_agent_unbound|coding_agent_disabled|coding_agent_unbilled|coding_agent_capability_denied|coding_agent_unpriced|review_agent_unavailable|repair_agent_unavailable|profile_effect_denied|required_check_missing|budget_below_reservation|budget_policy_unavailable|application_archived|default_writer_agent_unset|default_writer_agent_unusable|default_reviewer_agent_unset|default_reviewer_agent_unusable)[]",
         "minimumBudgetLimitUsd": "decimal|null"
       },
       "bounds": {
-        "reasonsMaxItems": 14
+        "reasonsMaxItems": 18
       },
       "nullableFields": [
         "minimumBudgetLimitUsd"
       ],
-      "description": "Whether a preset can be admitted for one repository right now. setup_required lists every admission rule that would reject the run, so the composer can name what is missing before submit.",
+      "description": "Whether a preset can be admitted right now. setup_required lists every admission rule that would reject the run, so the composer can name what is missing before submit.",
       "fieldDescriptions": {
-        "status": "ready when admission would accept the preset for this repository, otherwise setup_required.",
-        "reasons": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset.",
-        "minimumBudgetLimitUsd": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path: the coding step's reservation for fixed-coding, and for fixed-coding-reviewed the implement, review, repair and re-review reservations (one repair cycle); null when a model step has no bound billed agent."
+        "status": "ready when admission would accept the preset, otherwise setup_required.",
+        "reasons": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository.",
+        "minimumBudgetLimitUsd": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent."
       },
       "optionalFields": [
         "minimumBudgetLimitUsd"
@@ -33408,7 +33429,7 @@ const transportSchemas = {
         "definition"
       ],
       "fieldTypes": {
-        "id": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd)",
+        "id": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory)",
         "revision": "integer",
         "digest": "sha256",
         "nameKey": "string",
@@ -33423,7 +33444,7 @@ const transportSchemas = {
       "nullableFields": [
         "availability"
       ],
-      "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and, when a repository was supplied, its availability for that repository.",
+      "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and its availability.",
       "fieldDescriptions": {
         "id": "Stable preset identifier accepted by runs.create presetId.",
         "revision": "Preset revision the digest pins.",
@@ -33431,7 +33452,7 @@ const transportSchemas = {
         "nameKey": "Translation key naming the preset for display.",
         "steps": "Ordered steps the preset runs.",
         "defaultBudgetLimitUsd": "Run budget the preset applies when the caller does not supply one, in US dollars.",
-        "availability": "Availability verdict for the requested repository, or null when no repository was supplied.",
+        "availability": "Availability verdict for the requested repository; a preset that needs no repository is judged without one, and others are null when no repository was supplied.",
         "definition": "The preset's complete workflow definition in the published grammar, the document the digest covers: what the read-only page draws and what Make a copy keeps, approvals, repeats and limits included."
       }
     },
@@ -41732,6 +41753,47 @@ const transportSchemas = {
         "before": "The step as it was; null when added.",
         "after": "The step as proposed; null when removed.",
         "previousStepId": "The proposed step it follows, so an added step can say where it goes; null for the first step and for removals."
+      }
+    },
+    "AgentDefaultChoice": {
+      "fields": [
+        "agentId",
+        "name",
+        "state"
+      ],
+      "fieldTypes": {
+        "agentId": "uuid",
+        "name": "string",
+        "state": "enum(ready|turned_off|cannot_run_model)"
+      },
+      "description": "One chosen default agent and whether it can run a model step now.",
+      "fieldDescriptions": {
+        "agentId": "Chosen agent definition.",
+        "name": "The agent's display name.",
+        "state": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+      }
+    },
+    "AgentDefaults": {
+      "projection": "organization_agent_defaults",
+      "fields": [
+        "writer",
+        "reviewer",
+        "version"
+      ],
+      "fieldTypes": {
+        "writer": "AgentDefaultChoice|null",
+        "reviewer": "AgentDefaultChoice|null",
+        "version": "integer"
+      },
+      "nullableFields": [
+        "writer",
+        "reviewer"
+      ],
+      "description": "The agents that write and review in work that has no repository.",
+      "fieldDescriptions": {
+        "writer": "Chosen writing agent, or null when none is chosen.",
+        "reviewer": "Chosen reviewing agent, or null when none is chosen.",
+        "version": "Version to send as If-Match when saving; 0 when the defaults were never saved."
       }
     }
   },

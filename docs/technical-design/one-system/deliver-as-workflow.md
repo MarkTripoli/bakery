@@ -47,7 +47,7 @@ Doc 06 describes more than `origin/main` runs. The design below builds on what i
 | --- | --- | --- |
 | How chosen | `extractFixedWorkflowSteps` (`apps/server/src/modules/work/run-steps.ts:62-73, 358-366`) | Same function throws `WorkflowNotExecutableError`; admission calls `resolvePlanAdmission`, which recompiles the stored definition (`run-command.ts:1016-1041`; `plan-run-admission.ts:51-66`) |
 | Engine | Lowest open row by position (`workflow-adapter/bakery-postgres-store.ts:538-569`) | Interpreter revision 2, `nextPlanStep` (`plan-state.ts:221-233`; `workflow-interpreter/revisions.ts:25-34`) |
-| Node forms | Steps only | `action`, `sequence`, `branch`, `repeat`, `wait` (duration only), `parallel` (one repository alias) (`plan-admission.ts:122-147`) |
+| Node forms | Steps only | `action`, `sequence`, `branch`, `repeat`, `wait` (duration only), `parallel` (at most one workspace alias) (`plan-admission.ts:122-147`) |
 | `$delivery.*` | Resolved (`packages/persistence/src/repository-admission.ts:379-438`) | **Not passed**: `askPlan` gives the interpreter only inputs and task (`bakery-postgres-store.ts:840-844`), so a `$delivery` read fails `delivery_unresolved` (`workflow-interpreter/interpret.ts:211-214`) |
 | Review loop, decisions, independence | Yes, when the spec matches the loop shape (`review-evidence.ts:277-301`); decisions and the independence check run in the result hook (`delivery/finalize-review.ts:195-225`) | **No**: a plan run freezes no `reviewLoop` (`run-command.ts:1043-1053`), so no delivery decisions and no independence check |
 | Who uses it | `fixed-coding`, `fixed-coding-reviewed` (`packages/contracts/src/workflow-presets.ts:168-302`) | Organization workflows published with container nodes |
@@ -93,7 +93,7 @@ So today the review-and-repair loop lives only in the flat executor and the cont
    - its **named input slots**, each a pinned `ArtifactRef` of a declared kind, or a bounded list of them (section 4.3);
    - its **skills**, pinned versions only (the agent's bindings plus any the step adds, G13);
    - the **repository profile** revision pinned on the run;
-   - the **repository at a pinned commit**, read-only unless the action's effect policy is `repository_revision`.
+   - the **repository at a pinned commit**, read-only unless the action's effect policy is `workspace_revision`.
 
    That list is resolved once at step admission and frozen into `run_steps.input`; retries reuse it (`06-workflows-delivery-and-acceptance.md:88-90`, `14-artifacts.md:73`). Nothing else reaches the session: no earlier conversation, no other step's output stream, no "current" artifact pointer.
 3. **Transcripts are never handed on implicitly.** A step's output stream is archived as a transcript for people and audits (`06-workflows-delivery-and-acceptance.md:2524-2538`), but it is not an artifact kind any step can declare as an input by default, and a reviewer step cannot declare it at all (rule 4). What a later step needs from an earlier one must be in an artifact the earlier step was required to write.
@@ -530,7 +530,7 @@ steps:
       failurePolicy: stop-dependent
       branches:
         - id: verify
-          repository: primary
+          workspace: primary
           steps:
             - id: verification
               uses: agent.freeform
@@ -541,7 +541,7 @@ steps:
               outputs: {verification: {kind: bakery.verification@1}}
               with: {prompt: "Re-run every check and acceptance item; record observed output.", maxTurns: 50, timeout: 60m, maxCostUsd: 6, allowedTools: [read, grep, glob, shell]}
         - id: code
-          repository: primary
+          workspace: primary
           steps:
             - id: code_review
               uses: review.independent
@@ -721,7 +721,7 @@ Every construct in the Deliver template must be something a customer can write i
 | Checks | `quality.check` | Yes | none |
 | For each plan phase | `forEach` | No | A3 |
 | Repair and review loops | `repeat` driven by the decision table; `repeat.allow` | Partly: `repeat` exists; the decision does not reach it in compiled plans; no soft cap | A10, A8 |
-| Final verification beside code review | `parallel`, one repository alias | Yes | none |
+| Final verification beside code review | `parallel`, one workspace alias | Yes | none |
 | Sign-offs with request changes | `human.approval`, decisions ledger, `$run.decisions` | No | A5, A8 |
 | Waiting days for a person | human-wait timeouts outside `wallClock` | No: 24 h ceiling | A9 |
 | Shared build and finish parts | `call` + workflow `outputs` | No | A15 (G14) |

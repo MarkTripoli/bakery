@@ -575,8 +575,8 @@ The machine-readable registry metadata is:
   "rpi.research": {"input":"ResearchInput","output":"ResearchOutput","capabilities":["model","web"],"cancel":"cooperative","retry":{"maxAttempts":2,"backoff":"30s","faults":["DEPENDENCY_TIMEOUT","DEPENDENCY_UNAVAILABLE"]},"effectPolicy":"artifact_only"},
   "rpi.design": {"input":"DesignInput","output":"ArtifactOutput","capabilities":["model","paper"],"cancel":"cooperative","retry":{"maxAttempts":2,"backoff":"30s","faults":["DEPENDENCY_TIMEOUT"]},"effectPolicy":"artifact_only"},
   "rpi.plan": {"input":"PlanInput","output":"ArtifactOutput","capabilities":["model"],"cancel":"cooperative","retry":{"maxAttempts":2,"backoff":"30s","faults":["DEPENDENCY_TIMEOUT"]},"effectPolicy":"artifact_only"},
-  "harness.implement": {"input":"ImplementInput","output":"HarnessOutput","capabilities":["git","shell","web","model"],"cancel":"cooperative_fenced","retry":{"maxAttempts":1,"backoff":"0s","faults":["WORKER_UNAVAILABLE"]},"effectPolicy":"repository_revision"},
-  "harness.repair": {"input":"RepairInput","output":"HarnessOutput","capabilities":["git","shell","model"],"cancel":"cooperative_fenced","retry":{"maxAttempts":1,"backoff":"0s","faults":["WORKER_UNAVAILABLE"]},"effectPolicy":"repository_revision"},
+  "harness.implement": {"input":"ImplementInput","output":"HarnessOutput","capabilities":["git","shell","web","model"],"cancel":"cooperative_fenced","retry":{"maxAttempts":1,"backoff":"0s","faults":["WORKER_UNAVAILABLE"]},"effectPolicy":"workspace_revision"},
+  "harness.repair": {"input":"RepairInput","output":"HarnessOutput","capabilities":["git","shell","model"],"cancel":"cooperative_fenced","retry":{"maxAttempts":1,"backoff":"0s","faults":["WORKER_UNAVAILABLE"]},"effectPolicy":"workspace_revision"},
   "quality.check": {"input":"CheckInput","output":"CheckOutput","capabilities":["git","shell","browser"],"cancel":"cooperative_fenced","retry":{"maxAttempts":2,"backoff":"30s","faults":["WORKER_UNAVAILABLE","DEPENDENCY_TIMEOUT"]},"effectPolicy":"evidence_only"},
   "review.independent": {"input":"ReviewInput","output":"ReviewOutput","capabilities":["model","reviewer"],"cancel":"cooperative","retry":{"maxAttempts":1,"backoff":"0s","faults":["REVIEWER_UNAVAILABLE"]},"effectPolicy":"review_evidence"},
   "tool.call": {"input":"ToolCallInput","output":"ToolCallOutput","capabilities":["integration"],"cancel":"cooperative_fenced","retry":{"maxAttempts":1,"backoff":"0s","faults":["DEPENDENCY_UNAVAILABLE"]},"effectPolicy":"external_effect_keyed_reconcile"},
@@ -1822,7 +1822,7 @@ unrepaired candidate. A step id equal to `delivery_gate` is reserved. The defaul
 the preset's minimum budget is the reservation sum of one mandatory path plus
 one repair cycle (implement, review, repair, review). The profile must pin
 agents for `harness.implement`, `harness.repair` and `review.independent`
-(`agentBindings`), allow the effects `artifact_only`, `repository_revision`,
+(`agentBindings`), allow the effects `artifact_only`, `workspace_revision`,
 `evidence_only` and `review_evidence` (the cap on `allowedEffects` is five
 entries), and carry a v2 fixed policy with at least one command.
 
@@ -2562,7 +2562,7 @@ are distinct questions.
 
 | Group field | Required meaning |
 | --- | --- |
-| `branches` | Bounded list of named lanes. Each has a stable ID, repository alias, sequential steps and explicit prerequisite lane IDs where needed. IDs are unique within the group; dependencies must be acyclic. |
+| `branches` | Bounded list of named lanes. Each has a stable ID, an optional workspace alias, sequential steps and explicit prerequisite lane IDs where needed. IDs are unique within the group; dependencies must be acyclic. |
 | `maxConcurrency` | Positive integer, at most the organization limit. Admission also respects actual worker capacity and the shared parent budget; available lanes can remain queued. |
 | `join` | Initially `all-required`: downstream work starts only after every required lane completes and its typed outputs are available. No “first result wins” default. |
 | `failurePolicy` | Initially `stop-dependent`: failed or blocked lanes stop their dependants; already admitted independent work may finish. The group cannot report success while required work is incomplete. |

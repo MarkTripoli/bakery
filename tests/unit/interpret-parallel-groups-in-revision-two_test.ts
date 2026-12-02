@@ -53,7 +53,7 @@ const group = (
 
 const lane = (id: string, steps: Step[], needs: string[] = []): Step => ({
   id,
-  repository: `repo_${id}`,
+  workspace: `repo_${id}`,
   ...(needs.length === 0 ? {} : { needs }),
   steps,
 });

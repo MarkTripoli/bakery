@@ -376,6 +376,7 @@ function registerPresetShapeCases(): void {
       "deliver-lean",
       "deliver-full",
       "deliver-prd",
+      "content-factory",
     ];
     assertEquals([...WORKFLOW_PRESET_IDS], ids);
     assertEquals(WORKFLOW_PRESETS.map((preset) => preset.id), ids);
@@ -1048,7 +1049,7 @@ function registerProfileAndCopyCases(): void {
   });
   const ALL = [
     "artifact_only",
-    "repository_revision",
+    "workspace_revision",
     "evidence_only",
     "review_evidence",
   ];
@@ -1088,7 +1089,7 @@ function registerProfileAndCopyCases(): void {
     assertFalse(
       denies({
         schemaVersion: 1,
-        fixedPolicy: policy(["artifact_only", "repository_revision"]),
+        fixedPolicy: policy(["artifact_only", "workspace_revision"]),
       }),
     );
     assert(
@@ -1149,7 +1150,7 @@ function registerProfileAndCopyCases(): void {
     );
     assert(reasons.includes("review_agent_unavailable"));
     assert(reasons.includes("repair_agent_unavailable"));
-    assertEquals(reasons.length, 14);
+    assertEquals(reasons.length, 18);
 
     // The web package is a React build the Deno lane cannot import, so the
     // composer's reason list and preset copy are read from its source.

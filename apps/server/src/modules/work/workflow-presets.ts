@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { contractSchemas } from "@bakery/contracts/contracts";
-import { StandardError } from "@bakery/contracts/http";
+import { StandardError, unprocessable } from "@bakery/contracts/http";
 import {
   type RepositoryVersionedProfileConfig,
   RepositoryVersionedProfileConfigSchema,
@@ -31,9 +31,16 @@ import {
   parseMicroUsd,
 } from "./budget.ts";
 import { resolveFrozenStepAgents } from "./agent-run-admission.ts";
+import {
+  type DefaultAgentSite,
+  readDefaultAgents,
+  resolveDefaultAgent,
+  sitesNeedingDefaultAgent,
+} from "./default-agents.ts";
 import { pinEffectiveRepositoryRules } from "../repository-rules/pinned.ts";
 import { assertStepsSatisfyRules } from "../workflows/rule-guard.ts";
 import {
+  deriveRunWorkspaceRequirement,
   extractFixedWorkflowSteps,
   type FixedWorkflowStep,
 } from "./run-steps.ts";
@@ -111,6 +118,10 @@ const REASON_ORDER: readonly AvailabilityReason[] = Object.freeze([
   "repair_agent_unavailable",
   "profile_effect_denied",
   "required_check_missing",
+  "default_writer_agent_unset",
+  "default_writer_agent_unusable",
+  "default_reviewer_agent_unset",
+  "default_reviewer_agent_unusable",
   "budget_below_reservation",
   "budget_policy_unavailable",
 ]);
@@ -344,54 +355,74 @@ type RepositoryRow = {
   application_archived_at: Date | string | null;
 };
 
-/**
- * Evaluates the rules run admission enforces for the preset's steps. Agent
- * selection reuses the admission resolver and pricing and budget checks reuse
- * the budget predicates, so the verdict cannot drift from admission. Every
- * model step (implement, and for a review loop repair and review) is checked
- * with its own reasons, and the minimum budget is the reservation of one
- * mandatory path plus one repair cycle: implement, review, repair, review.
- */
+export function presetNeedsRepository(
+  preset: WorkflowPresetDefinition,
+): boolean {
+  return deriveRunWorkspaceRequirement(preset.spec).required;
+}
+
+async function defaultAgentSites(
+  source: WorkflowPresetSource,
+  profileAgentBindings: Readonly<Record<string, string>> | undefined,
+): Promise<ReadonlyMap<string, DefaultAgentSite>> {
+  const { result, actionSites } = await compileWorkflowDocumentDetailed(
+    source,
+    { catalog: defaultWorkflowCompilerCatalog() },
+  );
+  if (!result.ok) throw new Error("PRESET_DEFINITION_NOT_COMPILABLE");
+  return new Map(
+    sitesNeedingDefaultAgent(result.document, actionSites, profileAgentBindings)
+      .map((site) => [site.qualifiedId, site]),
+  );
+}
+
 export async function presetAvailability(
   transaction: PgTransactionClient,
   organizationId: string,
-  repositoryId: string,
+  repositoryId: string | undefined,
   preset: WorkflowPresetDefinition,
   budgetLimitUsd: string,
   budgetPolicy: BudgetRuntimeConfig | undefined,
 ): Promise<AvailabilityOutput> {
-  const { row, config, activeProfile } = await readRepository(
-    transaction,
-    organizationId,
-    repositoryId,
-  );
+  const needsRepository = presetNeedsRepository(preset);
+  const repository = repositoryId === undefined
+    ? null
+    : await readRepository(transaction, organizationId, repositoryId);
+  const config = repository?.config ?? null;
   const reasons = new Set<AvailabilityReason>();
   let minimumBudgetLimitUsd: string | null = null;
-  if (row.archived_at !== null) reasons.add("repository_archived");
-  if (row.application_archived_at !== null) reasons.add("application_archived");
+  if (repository && repository.row.archived_at !== null) {
+    reasons.add("repository_archived");
+  }
+  if (repository && repository.row.application_archived_at !== null) {
+    reasons.add("application_archived");
+  }
   if (!budgetPolicyUsable(budgetPolicy)) {
     reasons.add("budget_policy_unavailable");
   }
 
-  if (config === null) {
+  if (needsRepository && config === null) {
     reasons.add("no_active_profile");
   } else {
     const steps = await presetActionSteps(preset.spec);
-    if (fixedPolicyDeniesSteps(config, steps)) {
+    if (config !== null && fixedPolicyDeniesSteps(config, steps)) {
       reasons.add("profile_effect_denied");
     }
 
     // The same rule check run admission applies to the run's own steps, over
     // the same pin, so the composer never offers a start admission refuses.
-    if (activeProfile !== null && row.active_profile_id !== null) {
+    if (
+      repositoryId !== undefined && config !== null &&
+      repository?.activeProfile && repository.row.active_profile_id !== null
+    ) {
       const pin = await pinEffectiveRepositoryRules(
         transaction,
         organizationId,
         {
           repositoryId,
-          id: row.active_profile_id,
-          revision: activeProfile.revision,
-          digest: activeProfile.digest,
+          id: repository.row.active_profile_id,
+          revision: repository.activeProfile.revision,
+          digest: repository.activeProfile.digest,
           repositoryRules: config.repositoryRules,
         },
       );
@@ -408,12 +439,42 @@ export async function presetAvailability(
     }
 
     const modelSteps = steps.filter((step) => isModelAction(step.action));
-    if (!modelSteps.some((step) => step.action === "harness.implement")) {
+    if (
+      needsRepository &&
+      !modelSteps.some((step) => step.action === "harness.implement")
+    ) {
       throw new Error("PRESET_CODING_STEP_MISSING");
     }
+    const fromDefaults = needsRepository
+      ? new Map<string, DefaultAgentSite>()
+      : await defaultAgentSites(preset.spec, config?.agentBindings);
+    const defaults = fromDefaults.size === 0
+      ? null
+      : await readDefaultAgents(transaction, organizationId);
     // Micro-USD reserved by each model step whose agent resolved with billing.
     const reservations = new Map<string, bigint>();
     for (const step of modelSteps) {
+      const defaultSite = fromDefaults.get(step.key);
+      if (defaultSite) {
+        const resolved = await resolveDefaultAgent(
+          transaction,
+          organizationId,
+          defaults,
+          defaultSite,
+        );
+        if ("reason" in resolved) {
+          reasons.add(resolved.reason);
+        } else {
+          reservations.set(
+            step.key,
+            parseMicroUsd(
+              resolved.agent.config.billing!.maxUsdReservation,
+              "max_usd_reservation",
+            ),
+          );
+        }
+        continue;
+      }
       const agentReasons = AGENT_REASONS_BY_ACTION[step.action];
       if (agentReasons === undefined) {
         throw new Error("PRESET_AGENT_STEP_UNSUPPORTED");
@@ -425,7 +486,7 @@ export async function presetAvailability(
           workflowAgents: step.workflowAgentVersionId === null
             ? undefined
             : { [step.action]: step.workflowAgentVersionId },
-          profileAgentBindings: config.agentBindings,
+          profileAgentBindings: config?.agentBindings,
         }).source === "none"
       ) {
         reasons.add(agentReasons.unbound);
@@ -436,7 +497,7 @@ export async function presetAvailability(
           transaction,
           organizationId,
           [step],
-          config.agentBindings,
+          config?.agentBindings,
         );
         const billing = agents[step.key]?.config.billing;
         if (billing === undefined) continue;
@@ -514,6 +575,15 @@ export function presetOutput(
   };
 }
 
+function assertSomethingToWrite(
+  preset: WorkflowPresetDefinition,
+  task: Readonly<{ description: string }>,
+): void {
+  if (!presetNeedsRepository(preset) && task.description.trim() === "") {
+    throw unprocessable(["inputs", "brief"], "brief_required");
+  }
+}
+
 function declaredInputs(
   preset: WorkflowPresetDefinition,
 ): Readonly<Record<string, Readonly<{ required: boolean }>>> {
@@ -532,6 +602,7 @@ export function presetRunInputs(
   approvedPlan: ApprovedPlanForInstructions | null | undefined,
   gates: "plan" | "none" | undefined,
 ): ReturnType<typeof presetBriefInputs> & { gates?: "plan" | "none" } {
+  assertSomethingToWrite(preset, task);
   const inputs = presetBriefInputs(task, approvedPlan);
   const declared = declaredInputs(preset);
   const carried = Object.fromEntries(
@@ -653,10 +724,12 @@ export function createWorkflowPresetHandlers(
         ?.repositoryId;
       const items: WorkflowPresetOutput[] = [];
       for (const preset of options.presets ?? WORKFLOW_PRESETS) {
+        const unjudged = repositoryId === undefined &&
+          presetNeedsRepository(preset);
         items.push(presetOutput(
           preset,
           await presetActionSteps(preset.spec),
-          repositoryId === undefined ? null : await presetAvailability(
+          unjudged ? null : await presetAvailability(
             transaction,
             organizationId,
             repositoryId,

@@ -356,6 +356,7 @@ Deno.test("Bakery migrations follow the globally unique migration sequence", asy
       "0404_worker_maintenance_trigger",
       "0405_acp_registry_agents",
       "0406_workspace_revisions",
+      "0407_organization_agent_defaults",
     ],
   );
 });

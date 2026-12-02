@@ -117,7 +117,7 @@ const build = (m: M): WorkflowNode => {
         lanes: m.lanes.map((steps, index) => ({
           id: `lane_${index}`,
           needs: [],
-          repository: "main",
+          workspace: "main",
           steps: steps.map(build),
         })),
         outputs: {},

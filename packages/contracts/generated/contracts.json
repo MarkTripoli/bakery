@@ -2494,6 +2494,53 @@
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/agent-defaults",
+      "action": "agentDefaults.get",
+      "access": "Developer",
+      "permission": "agent:read",
+      "input": "Empty",
+      "output": "AgentDefaults",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "PUT",
+      "path": "/v1/agent-defaults",
+      "action": "agentDefaults.put",
+      "access": "Admin",
+      "permission": "agent:manage",
+      "input": "AgentDefaultsPut",
+      "output": "AgentDefaults",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match with the current version once defaults were saved",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/agents/{id}/versions",
       "action": "agentVersions.create",
@@ -13273,7 +13320,7 @@
         "SCOPE_REQUIRED"
       ],
       "organizationContext": "required_authenticated_context",
-      "implemented": false
+      "implemented": true
     },
     {
       "group": "Integrations",
@@ -13299,7 +13346,7 @@
         "SCOPE_REQUIRED"
       ],
       "organizationContext": "required_authenticated_context",
-      "implemented": false
+      "implemented": true
     },
     {
       "group": "Integrations",
@@ -13325,7 +13372,7 @@
         "SCOPE_REQUIRED"
       ],
       "organizationContext": "required_authenticated_context",
-      "implemented": false
+      "implemented": true
     },
     {
       "group": "Integrations",
@@ -16263,6 +16310,8 @@
     "agents.activateVersion",
     "agentVersions.create",
     "agentVersions.list",
+    "agentDefaults.get",
+    "agentDefaults.put",
     "providerRoutes.list",
     "providerRoutes.get",
     "providerRoutes.health",
@@ -16301,6 +16350,9 @@
     "integrationGrants.delete",
     "integrationConnections.remove",
     "integrationResources.update",
+    "integrationDestinations.create",
+    "integrationDestinations.list",
+    "integrationDestinations.update",
     "integrationConnections.check",
     "integrationConnections.invoke",
     "integrationDiscoveries.create",
@@ -23921,6 +23973,112 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DefinitionUpdate"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/agent-defaults": {
+        "get": {
+          "operationId": "agentDefaults.get",
+          "parameters": [
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AgentDefaults"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          }
+        },
+        "put": {
+          "operationId": "agentDefaults.put",
+          "parameters": [
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/AgentDefaults"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT)."
+            },
+            "412": {
+              "description": "Precondition failed (PRECONDITION_FAILED)."
+            },
+            "422": {
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDefaultsPut"
                 }
               }
             }
@@ -69177,6 +69335,8 @@
                 "agents.get",
                 "agents.create",
                 "agents.update",
+                "agentDefaults.get",
+                "agentDefaults.put",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -70850,7 +71010,7 @@
                             "type": "string",
                             "enum": [
                               "artifact_only",
-                              "repository_revision",
+                              "workspace_revision",
                               "evidence_only",
                               "review_evidence",
                               "projection_only"
@@ -72158,7 +72318,8 @@
                 "deliver-oneshot",
                 "deliver-lean",
                 "deliver-full",
-                "deliver-prd"
+                "deliver-prd",
+                "content-factory"
               ]
             },
             "gates": {
@@ -77744,7 +77905,7 @@
                                             "type": "string",
                                             "enum": [
                                               "artifact_only",
-                                              "repository_revision",
+                                              "workspace_revision",
                                               "evidence_only",
                                               "review_evidence",
                                               "projection_only"
@@ -97399,6 +97560,48 @@
           },
           "additionalProperties": false,
           "description": "Admin change to one coding agent's settings on one machine: on or off, its place in the order, whether it is the default and whether it updates itself. Any field may be left out; nothing else about the agent is writable here."
+        },
+        "AgentDefaultsPut": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "writerAgentId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Agent that writes in work that has no repository, or null to leave it unchosen."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "AgentDefaultsPut.writerAgentId may be null in this transport value."
+            },
+            "reviewerAgentId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Agent that reviews in work that has no repository, or null to leave it unchosen."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "AgentDefaultsPut.reviewerAgentId may be null in this transport value."
+            }
+          },
+          "required": [
+            "writerAgentId",
+            "reviewerAgentId"
+          ],
+          "additionalProperties": false,
+          "description": "The organization's default agents for work that has no repository."
         },
         "applications": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -123744,6 +123947,8 @@
                 "agents.get",
                 "agents.create",
                 "agents.update",
+                "agentDefaults.get",
+                "agentDefaults.put",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -124491,6 +124696,8 @@
                 "agents.get",
                 "agents.create",
                 "agents.update",
+                "agentDefaults.get",
+                "agentDefaults.put",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -125238,6 +125445,8 @@
                 "agents.get",
                 "agents.create",
                 "agents.update",
+                "agentDefaults.get",
+                "agentDefaults.put",
                 "agentVersions.create",
                 "agents.activateVersion",
                 "agentVersions.list",
@@ -173582,6 +173791,8 @@
                       "agents.get",
                       "agents.create",
                       "agents.update",
+                      "agentDefaults.get",
+                      "agentDefaults.put",
                       "agentVersions.create",
                       "agents.activateVersion",
                       "agentVersions.list",
@@ -188399,7 +188610,7 @@
                                 "type": "string",
                                 "enum": [
                                   "artifact_only",
-                                  "repository_revision",
+                                  "workspace_revision",
                                   "evidence_only",
                                   "review_evidence",
                                   "projection_only"
@@ -201640,7 +201851,7 @@
               "type": "string",
               "enum": [
                 "artifact_only",
-                "repository_revision",
+                "workspace_revision",
                 "evidence_only",
                 "review_evidence",
                 "external_effect_keyed_reconcile",
@@ -201806,7 +202017,7 @@
                     "type": "string",
                     "enum": [
                       "artifact_only",
-                      "repository_revision",
+                      "workspace_revision",
                       "evidence_only",
                       "review_evidence",
                       "external_effect_keyed_reconcile",
@@ -208248,7 +208459,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -209468,7 +209679,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -211055,7 +211266,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -211497,7 +211708,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -212717,7 +212928,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -213690,7 +213901,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -214910,7 +215121,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -215882,7 +216093,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -217102,7 +217313,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -218085,7 +218296,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -219305,7 +219516,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -220429,7 +220640,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -221649,7 +221860,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -222640,7 +222851,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -223860,7 +224071,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -224852,7 +225063,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -226072,7 +226283,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -227073,7 +227284,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -228293,7 +228504,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -229269,7 +229480,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -230489,7 +230700,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -231461,7 +231672,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -232681,7 +232892,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -233761,7 +233972,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -234981,7 +235192,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -235947,7 +236158,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -237167,7 +237378,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -238174,7 +238385,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -239394,7 +239605,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -240432,7 +240643,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -241652,7 +241863,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -242677,7 +242888,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -243897,7 +244108,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -244883,7 +245094,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -246103,7 +246314,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -271633,10 +271844,10 @@
                 "ready",
                 "setup_required"
               ],
-              "description": "ready when admission would accept the preset for this repository, otherwise setup_required."
+              "description": "ready when admission would accept the preset, otherwise setup_required."
             },
             "reasons": {
-              "maxItems": 14,
+              "maxItems": 18,
               "type": "array",
               "items": {
                 "type": "string",
@@ -271654,11 +271865,15 @@
                   "required_check_missing",
                   "budget_below_reservation",
                   "budget_policy_unavailable",
-                  "application_archived"
+                  "application_archived",
+                  "default_writer_agent_unset",
+                  "default_writer_agent_unusable",
+                  "default_reviewer_agent_unset",
+                  "default_reviewer_agent_unusable"
                 ],
-                "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. Each array item follows this format."
+                "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. Each array item follows this format."
               },
-              "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. WorkflowPresetAvailability.reasons must contain at most 14 items."
+              "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. WorkflowPresetAvailability.reasons must contain at most 18 items."
             },
             "minimumBudgetLimitUsd": {
               "description": "WorkflowPresetAvailability.minimumBudgetLimitUsd may be null in this transport value.",
@@ -271666,7 +271881,7 @@
                 {
                   "type": "string",
                   "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-                  "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path: the coding step's reservation for fixed-coding, and for fixed-coding-reviewed the implement, review, repair and re-review reservations (one repair cycle); null when a model step has no bound billed agent."
+                  "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent."
                 },
                 {
                   "type": "null",
@@ -271680,7 +271895,7 @@
             "reasons"
           ],
           "additionalProperties": false,
-          "description": "Whether a preset can be admitted for one repository right now. setup_required lists every admission rule that would reject the run, so the composer can name what is missing before submit."
+          "description": "Whether a preset can be admitted right now. setup_required lists every admission rule that would reject the run, so the composer can name what is missing before submit."
         },
         "WorkflowPreset": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -271694,7 +271909,8 @@
                 "deliver-oneshot",
                 "deliver-lean",
                 "deliver-full",
-                "deliver-prd"
+                "deliver-prd",
+                "content-factory"
               ],
               "description": "Stable preset identifier accepted by runs.create presetId."
             },
@@ -271767,10 +271983,10 @@
                         "ready",
                         "setup_required"
                       ],
-                      "description": "ready when admission would accept the preset for this repository, otherwise setup_required."
+                      "description": "ready when admission would accept the preset, otherwise setup_required."
                     },
                     "reasons": {
-                      "maxItems": 14,
+                      "maxItems": 18,
                       "type": "array",
                       "items": {
                         "type": "string",
@@ -271788,11 +272004,15 @@
                           "required_check_missing",
                           "budget_below_reservation",
                           "budget_policy_unavailable",
-                          "application_archived"
+                          "application_archived",
+                          "default_writer_agent_unset",
+                          "default_writer_agent_unusable",
+                          "default_reviewer_agent_unset",
+                          "default_reviewer_agent_unusable"
                         ],
-                        "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. Each array item follows this format."
+                        "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. Each array item follows this format."
                       },
-                      "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. WorkflowPresetAvailability.reasons must contain at most 14 items."
+                      "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. WorkflowPresetAvailability.reasons must contain at most 18 items."
                     },
                     "minimumBudgetLimitUsd": {
                       "description": "WorkflowPresetAvailability.minimumBudgetLimitUsd may be null in this transport value.",
@@ -271800,7 +272020,7 @@
                         {
                           "type": "string",
                           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-                          "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path: the coding step's reservation for fixed-coding, and for fixed-coding-reviewed the implement, review, repair and re-review reservations (one repair cycle); null when a model step has no bound billed agent."
+                          "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent."
                         },
                         {
                           "type": "null",
@@ -271814,7 +272034,7 @@
                     "reasons"
                   ],
                   "additionalProperties": false,
-                  "description": "Availability verdict for the requested repository, or null when no repository was supplied."
+                  "description": "Availability verdict for the requested repository; a preset that needs no repository is judged without one, and others are null when no repository was supplied."
                 },
                 {
                   "type": "null",
@@ -271874,7 +272094,7 @@
             "definition"
           ],
           "additionalProperties": false,
-          "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and, when a repository was supplied, its availability for that repository."
+          "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and its availability."
         },
         "WorkflowPreset____schema0": {
           "anyOf": [
@@ -272005,7 +272225,8 @@
                       "deliver-oneshot",
                       "deliver-lean",
                       "deliver-full",
-                      "deliver-prd"
+                      "deliver-prd",
+                      "content-factory"
                     ],
                     "description": "Stable preset identifier accepted by runs.create presetId."
                   },
@@ -272078,10 +272299,10 @@
                               "ready",
                               "setup_required"
                             ],
-                            "description": "ready when admission would accept the preset for this repository, otherwise setup_required."
+                            "description": "ready when admission would accept the preset, otherwise setup_required."
                           },
                           "reasons": {
-                            "maxItems": 14,
+                            "maxItems": 18,
                             "type": "array",
                             "items": {
                               "type": "string",
@@ -272099,11 +272320,15 @@
                                 "required_check_missing",
                                 "budget_below_reservation",
                                 "budget_policy_unavailable",
-                                "application_archived"
+                                "application_archived",
+                                "default_writer_agent_unset",
+                                "default_writer_agent_unusable",
+                                "default_reviewer_agent_unset",
+                                "default_reviewer_agent_unusable"
                               ],
-                              "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. Each array item follows this format."
+                              "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. Each array item follows this format."
                             },
-                            "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. WorkflowPresetAvailability.reasons must contain at most 14 items."
+                            "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. WorkflowPresetAvailability.reasons must contain at most 18 items."
                           },
                           "minimumBudgetLimitUsd": {
                             "description": "WorkflowPresetAvailability.minimumBudgetLimitUsd may be null in this transport value.",
@@ -272111,7 +272336,7 @@
                               {
                                 "type": "string",
                                 "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-                                "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path: the coding step's reservation for fixed-coding, and for fixed-coding-reviewed the implement, review, repair and re-review reservations (one repair cycle); null when a model step has no bound billed agent."
+                                "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent."
                               },
                               {
                                 "type": "null",
@@ -272125,7 +272350,7 @@
                           "reasons"
                         ],
                         "additionalProperties": false,
-                        "description": "Availability verdict for the requested repository, or null when no repository was supplied."
+                        "description": "Availability verdict for the requested repository; a preset that needs no repository is judged without one, and others are null when no repository was supplied."
                       },
                       {
                         "type": "null",
@@ -272185,7 +272410,7 @@
                   "definition"
                 ],
                 "additionalProperties": false,
-                "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and, when a repository was supplied, its availability for that repository."
+                "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and its availability."
               },
               "description": "WorkflowPreset items in this cursor page. Page<WorkflowPreset>.items must contain at most 100 items."
             },
@@ -313817,6 +314042,140 @@
           ],
           "description": "JSON value node."
         },
+        "AgentDefaultChoice": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "agentId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Chosen agent definition."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The agent's display name."
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "ready",
+                "turned_off",
+                "cannot_run_model"
+              ],
+              "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+            }
+          },
+          "required": [
+            "agentId",
+            "name",
+            "state"
+          ],
+          "additionalProperties": false,
+          "description": "One chosen default agent and whether it can run a model step now."
+        },
+        "AgentDefaults": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "writer": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "agentId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Chosen agent definition."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The agent's display name."
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "turned_off",
+                        "cannot_run_model"
+                      ],
+                      "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                    }
+                  },
+                  "required": [
+                    "agentId",
+                    "name",
+                    "state"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Chosen writing agent, or null when none is chosen."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "AgentDefaults.writer may be null in this transport value."
+            },
+            "reviewer": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "agentId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Chosen agent definition."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The agent's display name."
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "turned_off",
+                        "cannot_run_model"
+                      ],
+                      "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                    }
+                  },
+                  "required": [
+                    "agentId",
+                    "name",
+                    "state"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Chosen reviewing agent, or null when none is chosen."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "AgentDefaults.reviewer may be null in this transport value."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Version to send as If-Match when saving; 0 when the defaults were never saved."
+            }
+          },
+          "required": [
+            "writer",
+            "reviewer",
+            "version"
+          ],
+          "additionalProperties": false,
+          "description": "The agents that write and review in work that has no repository."
+        },
         "ArtifactOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -323216,6 +323575,8 @@
             "agents.get",
             "agents.create",
             "agents.update",
+            "agentDefaults.get",
+            "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -324889,7 +325250,7 @@
                         "type": "string",
                         "enum": [
                           "artifact_only",
-                          "repository_revision",
+                          "workspace_revision",
                           "evidence_only",
                           "review_evidence",
                           "projection_only"
@@ -326201,7 +326562,8 @@
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
-            "deliver-prd"
+            "deliver-prd",
+            "content-factory"
           ]
         },
         "gates": {
@@ -331807,7 +332169,7 @@
                                         "type": "string",
                                         "enum": [
                                           "artifact_only",
-                                          "repository_revision",
+                                          "workspace_revision",
                                           "evidence_only",
                                           "review_evidence",
                                           "projection_only"
@@ -351530,6 +351892,48 @@
       },
       "additionalProperties": false,
       "description": "Admin change to one coding agent's settings on one machine: on or off, its place in the order, whether it is the default and whether it updates itself. Any field may be left out; nothing else about the agent is writable here."
+    },
+    "AgentDefaultsPut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "writerAgentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Agent that writes in work that has no repository, or null to leave it unchosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaultsPut.writerAgentId may be null in this transport value."
+        },
+        "reviewerAgentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Agent that reviews in work that has no repository, or null to leave it unchosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaultsPut.reviewerAgentId may be null in this transport value."
+        }
+      },
+      "required": [
+        "writerAgentId",
+        "reviewerAgentId"
+      ],
+      "additionalProperties": false,
+      "description": "The organization's default agents for work that has no repository."
     },
     "applications": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -377969,6 +378373,8 @@
             "agents.get",
             "agents.create",
             "agents.update",
+            "agentDefaults.get",
+            "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -378716,6 +379122,8 @@
             "agents.get",
             "agents.create",
             "agents.update",
+            "agentDefaults.get",
+            "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -379463,6 +379871,8 @@
             "agents.get",
             "agents.create",
             "agents.update",
+            "agentDefaults.get",
+            "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -427957,6 +428367,8 @@
                   "agents.get",
                   "agents.create",
                   "agents.update",
+                  "agentDefaults.get",
+                  "agentDefaults.put",
                   "agentVersions.create",
                   "agents.activateVersion",
                   "agentVersions.list",
@@ -442800,7 +443212,7 @@
                             "type": "string",
                             "enum": [
                               "artifact_only",
-                              "repository_revision",
+                              "workspace_revision",
                               "evidence_only",
                               "review_evidence",
                               "projection_only"
@@ -456063,7 +456475,7 @@
           "type": "string",
           "enum": [
             "artifact_only",
-            "repository_revision",
+            "workspace_revision",
             "evidence_only",
             "review_evidence",
             "external_effect_keyed_reconcile",
@@ -456229,7 +456641,7 @@
                 "type": "string",
                 "enum": [
                   "artifact_only",
-                  "repository_revision",
+                  "workspace_revision",
                   "evidence_only",
                   "review_evidence",
                   "external_effect_keyed_reconcile",
@@ -462695,7 +463107,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -463915,7 +464327,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -465502,7 +465914,7 @@
                                 "type": "string",
                                 "enum": [
                                   "artifact_only",
-                                  "repository_revision",
+                                  "workspace_revision",
                                   "evidence_only",
                                   "review_evidence",
                                   "projection_only"
@@ -465944,7 +466356,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -467164,7 +467576,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -468137,7 +468549,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -469357,7 +469769,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -470329,7 +470741,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -471549,7 +471961,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -472532,7 +472944,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -473752,7 +474164,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -474876,7 +475288,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -476096,7 +476508,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -477087,7 +477499,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -478307,7 +478719,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -479299,7 +479711,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -480519,7 +480931,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -481520,7 +481932,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -482740,7 +483152,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -483716,7 +484128,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -484936,7 +485348,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -485908,7 +486320,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -487128,7 +487540,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -488208,7 +488620,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -489428,7 +489840,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -490394,7 +490806,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -491614,7 +492026,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -492621,7 +493033,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -493841,7 +494253,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -494879,7 +495291,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -496099,7 +496511,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -497124,7 +497536,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -498344,7 +498756,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -499330,7 +499742,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -500550,7 +500962,7 @@
                                     "type": "string",
                                     "enum": [
                                       "artifact_only",
-                                      "repository_revision",
+                                      "workspace_revision",
                                       "evidence_only",
                                       "review_evidence",
                                       "projection_only"
@@ -526128,10 +526540,10 @@
             "ready",
             "setup_required"
           ],
-          "description": "ready when admission would accept the preset for this repository, otherwise setup_required."
+          "description": "ready when admission would accept the preset, otherwise setup_required."
         },
         "reasons": {
-          "maxItems": 14,
+          "maxItems": 18,
           "type": "array",
           "items": {
             "type": "string",
@@ -526149,11 +526561,15 @@
               "required_check_missing",
               "budget_below_reservation",
               "budget_policy_unavailable",
-              "application_archived"
+              "application_archived",
+              "default_writer_agent_unset",
+              "default_writer_agent_unusable",
+              "default_reviewer_agent_unset",
+              "default_reviewer_agent_unusable"
             ],
-            "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. Each array item follows this format."
+            "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. Each array item follows this format."
           },
-          "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. WorkflowPresetAvailability.reasons must contain at most 14 items."
+          "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. WorkflowPresetAvailability.reasons must contain at most 18 items."
         },
         "minimumBudgetLimitUsd": {
           "description": "WorkflowPresetAvailability.minimumBudgetLimitUsd may be null in this transport value.",
@@ -526161,7 +526577,7 @@
             {
               "type": "string",
               "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-              "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path: the coding step's reservation for fixed-coding, and for fixed-coding-reviewed the implement, review, repair and re-review reservations (one repair cycle); null when a model step has no bound billed agent."
+              "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent."
             },
             {
               "type": "null",
@@ -526175,7 +526591,7 @@
         "reasons"
       ],
       "additionalProperties": false,
-      "description": "Whether a preset can be admitted for one repository right now. setup_required lists every admission rule that would reject the run, so the composer can name what is missing before submit."
+      "description": "Whether a preset can be admitted right now. setup_required lists every admission rule that would reject the run, so the composer can name what is missing before submit."
     },
     "WorkflowPreset": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -526189,7 +526605,8 @@
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
-            "deliver-prd"
+            "deliver-prd",
+            "content-factory"
           ],
           "description": "Stable preset identifier accepted by runs.create presetId."
         },
@@ -526262,10 +526679,10 @@
                     "ready",
                     "setup_required"
                   ],
-                  "description": "ready when admission would accept the preset for this repository, otherwise setup_required."
+                  "description": "ready when admission would accept the preset, otherwise setup_required."
                 },
                 "reasons": {
-                  "maxItems": 14,
+                  "maxItems": 18,
                   "type": "array",
                   "items": {
                     "type": "string",
@@ -526283,11 +526700,15 @@
                       "required_check_missing",
                       "budget_below_reservation",
                       "budget_policy_unavailable",
-                      "application_archived"
+                      "application_archived",
+                      "default_writer_agent_unset",
+                      "default_writer_agent_unusable",
+                      "default_reviewer_agent_unset",
+                      "default_reviewer_agent_unusable"
                     ],
-                    "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. Each array item follows this format."
+                    "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. Each array item follows this format."
                   },
-                  "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. WorkflowPresetAvailability.reasons must contain at most 14 items."
+                  "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. WorkflowPresetAvailability.reasons must contain at most 18 items."
                 },
                 "minimumBudgetLimitUsd": {
                   "description": "WorkflowPresetAvailability.minimumBudgetLimitUsd may be null in this transport value.",
@@ -526295,7 +526716,7 @@
                     {
                       "type": "string",
                       "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-                      "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path: the coding step's reservation for fixed-coding, and for fixed-coding-reviewed the implement, review, repair and re-review reservations (one repair cycle); null when a model step has no bound billed agent."
+                      "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent."
                     },
                     {
                       "type": "null",
@@ -526309,7 +526730,7 @@
                 "reasons"
               ],
               "additionalProperties": false,
-              "description": "Availability verdict for the requested repository, or null when no repository was supplied."
+              "description": "Availability verdict for the requested repository; a preset that needs no repository is judged without one, and others are null when no repository was supplied."
             },
             {
               "type": "null",
@@ -526369,7 +526790,7 @@
         "definition"
       ],
       "additionalProperties": false,
-      "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and, when a repository was supplied, its availability for that repository.",
+      "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and its availability.",
       "$defs": {
         "__schema0": {
           "anyOf": [
@@ -526502,7 +526923,8 @@
                   "deliver-oneshot",
                   "deliver-lean",
                   "deliver-full",
-                  "deliver-prd"
+                  "deliver-prd",
+                  "content-factory"
                 ],
                 "description": "Stable preset identifier accepted by runs.create presetId."
               },
@@ -526575,10 +526997,10 @@
                           "ready",
                           "setup_required"
                         ],
-                        "description": "ready when admission would accept the preset for this repository, otherwise setup_required."
+                        "description": "ready when admission would accept the preset, otherwise setup_required."
                       },
                       "reasons": {
-                        "maxItems": 14,
+                        "maxItems": 18,
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -526596,11 +527018,15 @@
                             "required_check_missing",
                             "budget_below_reservation",
                             "budget_policy_unavailable",
-                            "application_archived"
+                            "application_archived",
+                            "default_writer_agent_unset",
+                            "default_writer_agent_unusable",
+                            "default_reviewer_agent_unset",
+                            "default_reviewer_agent_unusable"
                           ],
-                          "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. Each array item follows this format."
+                          "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. Each array item follows this format."
                         },
-                        "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. WorkflowPresetAvailability.reasons must contain at most 14 items."
+                        "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. WorkflowPresetAvailability.reasons must contain at most 18 items."
                       },
                       "minimumBudgetLimitUsd": {
                         "description": "WorkflowPresetAvailability.minimumBudgetLimitUsd may be null in this transport value.",
@@ -526608,7 +527034,7 @@
                           {
                             "type": "string",
                             "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-                            "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path: the coding step's reservation for fixed-coding, and for fixed-coding-reviewed the implement, review, repair and re-review reservations (one repair cycle); null when a model step has no bound billed agent."
+                            "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent."
                           },
                           {
                             "type": "null",
@@ -526622,7 +527048,7 @@
                       "reasons"
                     ],
                     "additionalProperties": false,
-                    "description": "Availability verdict for the requested repository, or null when no repository was supplied."
+                    "description": "Availability verdict for the requested repository; a preset that needs no repository is judged without one, and others are null when no repository was supplied."
                   },
                   {
                     "type": "null",
@@ -526682,7 +527108,7 @@
               "definition"
             ],
             "additionalProperties": false,
-            "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and, when a repository was supplied, its availability for that repository."
+            "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and its availability."
           },
           "description": "WorkflowPreset items in this cursor page. Page<WorkflowPreset>.items must contain at most 100 items."
         },
@@ -568383,6 +568809,140 @@
           "description": "JSON value node."
         }
       }
+    },
+    "AgentDefaultChoice": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Chosen agent definition."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The agent's display name."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "turned_off",
+            "cannot_run_model"
+          ],
+          "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+        }
+      },
+      "required": [
+        "agentId",
+        "name",
+        "state"
+      ],
+      "additionalProperties": false,
+      "description": "One chosen default agent and whether it can run a model step now."
+    },
+    "AgentDefaults": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "writer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Chosen agent definition."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The agent's display name."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "turned_off",
+                    "cannot_run_model"
+                  ],
+                  "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                }
+              },
+              "required": [
+                "agentId",
+                "name",
+                "state"
+              ],
+              "additionalProperties": false,
+              "description": "Chosen writing agent, or null when none is chosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaults.writer may be null in this transport value."
+        },
+        "reviewer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Chosen agent definition."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The agent's display name."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "turned_off",
+                    "cannot_run_model"
+                  ],
+                  "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                }
+              },
+              "required": [
+                "agentId",
+                "name",
+                "state"
+              ],
+              "additionalProperties": false,
+              "description": "Chosen reviewing agent, or null when none is chosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaults.reviewer may be null in this transport value."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Version to send as If-Match when saving; 0 when the defaults were never saved."
+        }
+      },
+      "required": [
+        "writer",
+        "reviewer",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "The agents that write and review in work that has no repository."
     },
     "ArtifactOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
