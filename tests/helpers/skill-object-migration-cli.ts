@@ -93,7 +93,7 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
     assertEquals(saved.status, 200, await saved.clone().text());
     assertEquals((await saved.json()).backend, "filesystem");
     await pointStorage(context.fixture, { endpoint: s3.endpoint });
-    await context.close(false);
+    await context.close(false, false);
     closed = true;
 
     const run = async (...args: string[]) => {

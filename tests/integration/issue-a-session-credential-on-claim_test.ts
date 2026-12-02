@@ -73,7 +73,7 @@ Deno.test("a real claim hands back a credential bound to its attempt", () =>
     for (const scope of resolved.claim.scopes) {
       assert(
         scope.endsWith(".read") || scope.startsWith("files.read:") ||
-          scope === "runs.ask",
+          scope === "runs.ask" || scope === "memory.suggest",
         `the claim minted ${scope}, which no definition granted`,
       );
     }

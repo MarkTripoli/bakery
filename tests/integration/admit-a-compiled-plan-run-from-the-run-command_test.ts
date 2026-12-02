@@ -923,7 +923,7 @@ Deno.test("a cloud-only plan run with a model agent admits a real job that carri
     const job = (await fixture.pgDatabase.query<Record<string, unknown>>(
       `select application_id, repository_id, repository_profile_id,
               repository_profile_revision, repository_profile_digest,
-              observation_id, observation_digest, base_sha, action, status,
+              observation_id, observation_digest, base_revision, action, status,
               agent_version_id
          from bakery.jobs where id = $1`,
       [jobId],
@@ -936,7 +936,7 @@ Deno.test("a cloud-only plan run with a model agent admits a real job that carri
       repository_profile_digest: null,
       observation_id: null,
       observation_digest: null,
-      base_sha: null,
+      base_revision: null,
       action: "agent.freeform",
       status: "queued",
       agent_version_id: agent,

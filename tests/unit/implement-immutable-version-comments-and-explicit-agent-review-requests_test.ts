@@ -14,8 +14,8 @@ const source = (text: string, media = "text/plain"): AnchorVersion => ({
   content: new TextEncoder().encode(text),
   media_type: media,
   sha256: "a".repeat(64),
-  subject_head_sha: null,
-  subject_base_sha: null,
+  subject_revision: null,
+  subject_base_revision: null,
 });
 Deno.test("text anchors validate exact multibyte lines and map only unique matches", () => {
   const original = source("first\névidence\nlast");
@@ -87,8 +87,8 @@ Deno.test("image and patch anchors reject out of bounds or absent evidence", () 
       "diff --git a/file.ts b/file.ts\n--- a/file.ts\n+++ b/file.ts\n@@ -1 +1 @@\n-old\n+new",
       "text/x-diff",
     ),
-    subject_head_sha: anchor.headSha,
-    subject_base_sha: anchor.baseSha,
+    subject_revision: anchor.headSha,
+    subject_base_revision: anchor.baseSha,
   };
   validateAnchor(anchor, version);
   assertThrows(() =>
@@ -122,8 +122,8 @@ Deno.test("patch content resembling file headers cannot forge the anchor path", 
       "diff --git a/real.ts b/real.ts\n--- a/real.ts\n+++ b/real.ts\n@@ -1 +1 @@\n--- a/forged.ts\n+++ b/forged.ts",
       "text/x-diff",
     ),
-    subject_head_sha: "a".repeat(40),
-    subject_base_sha: "b".repeat(40),
+    subject_revision: "a".repeat(40),
+    subject_base_revision: "b".repeat(40),
   };
   for (const side of ["left", "right"] as const) {
     const anchor = {

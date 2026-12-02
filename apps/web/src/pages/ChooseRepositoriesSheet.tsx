@@ -62,8 +62,9 @@ export function ChooseRepositoriesSheet({ onClose }: { onClose: () => void }) {
   );
   const draftFor = (row: SourceRow) =>
     drafts.get(row.repository.id) ?? draftOf(row);
+  const rereadingSources = sources.isFetching && !sources.isFetchedAfterMount;
   const loading = repositories.isPending || connection.isPending ||
-    sources.isPending;
+    sources.isPending || rereadingSources;
   const loadFailed = repositories.isError || connection.isError ||
     sources.isError;
   const changes = changesOf(rows, drafts);
@@ -87,8 +88,7 @@ export function ChooseRepositoriesSheet({ onClose }: { onClose: () => void }) {
                 resourceId: change.row.resource!.id,
                 applicationId: change.row.repository.applicationId,
                 repositoryId: change.row.repository.id,
-                externalContainerId:
-                  `${change.row.repository.owner}/${change.row.repository.name}`,
+                externalContainerId: change.row.resource!.externalId,
                 policy: policyOf(change.draft, null),
               },
               idempotencyKey: crypto.randomUUID(),

@@ -159,7 +159,7 @@ for (
         1,
       );
 
-      await context.close();
+      await context.close(false, false);
       context = await openPublicationTestContext({ root, identity });
       const retried = await context.publish(skill.id, upload, idempotencyKey);
       assertEquals(retried.status, 201, await retried.clone().text());
@@ -238,7 +238,7 @@ Deno.test("restart reuses exact identity after readback before finalization", as
     await assertOrphanUnreadable(context, skill.id);
     assertEquals(await Deno.readFile(`${root}/${key}`), content);
 
-    await context.close();
+    await context.close(false, false);
     context = await openPublicationTestContext({ root, identity });
     const retried = await context.publish(skill.id, upload, idempotencyKey);
     assertEquals(retried.status, 201, await retried.clone().text());
@@ -286,8 +286,7 @@ Deno.test("lost response restarts into committed replay with no object reads", a
       idempotencyKey,
     );
     assertEquals(lostResponse.status, 201);
-    // Simulate transport loss: close the app without consuming the committed response.
-    await context.close();
+    await context.close(false, false);
 
     const objectCalls: string[] = [];
     const store = {

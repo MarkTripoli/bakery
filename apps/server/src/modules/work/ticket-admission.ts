@@ -29,10 +29,8 @@ import { withPgTransaction } from "../../platform/database.ts";
 import { resolveOrganizationActor } from "../auth/adapters/authority-postgres.ts";
 import type { OrganizationActor } from "../auth/application/authority.ts";
 import { authorize } from "../auth/application/authorize.ts";
-import {
-  authorityVerdict,
-  RouteOutcomeCode,
-} from "../integrations/fact-reads.ts";
+import { authorityVerdict } from "../integrations/fact-reads.ts";
+import { authorityFlags } from "./ticket-source-liveness.ts";
 import { lockAuthority } from "../integrations/write-authority.ts";
 import { ticketBlockerRuleOf } from "../integrations/registry.ts";
 import { createRunCommand } from "./run-command.ts";
@@ -396,13 +394,7 @@ async function sourceAuthority(
   return {
     repositoryFullName: scope.handle.repositoryFullName,
     blockerRule: ticketBlockerRuleOf(scope.handle.provider),
-    connectionEnabled: verdict !== RouteOutcomeCode.ConnectionNotEnabled &&
-      verdict !== RouteOutcomeCode.ConnectionChanged,
-    installationEnabled: verdict !== RouteOutcomeCode.InstallationUnavailable &&
-      verdict !== RouteOutcomeCode.InstallationPending &&
-      verdict !== RouteOutcomeCode.InstallationSuspended &&
-      verdict !== RouteOutcomeCode.InstallationRevoked,
-    resourceSelected: verdict !== RouteOutcomeCode.UnselectedRepository,
+    ...authorityFlags(verdict),
   };
 }
 

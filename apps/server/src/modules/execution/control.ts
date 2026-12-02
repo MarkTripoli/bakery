@@ -96,7 +96,7 @@ import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 const RUN_COLUMNS = "run.id, run.kind, run.task_id, run.workflow_version_id, " +
   "run.skill_source_id, run.repository_profile_id, " +
   "run.repository_profile_revision, run.repository_profile_digest, " +
-  "run.observation_id, run.observation_digest, run.base_sha, " +
+  "run.observation_id, run.observation_digest, run.base_revision, " +
   "run.requested_by, run.inngest_run_id, run.status, run.budget_limit_usd, " +
   "run.environment, " +
   "run.started_at, run.finished_at, run.created_at, run.updated_at, run.version, " +

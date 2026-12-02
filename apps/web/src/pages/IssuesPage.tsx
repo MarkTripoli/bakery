@@ -11,6 +11,7 @@ import {
   connectionRepositoriesQueryOptions,
   effectiveAccessQueryOptions,
   externalTicketsPagesQueryOptions,
+  repositoriesAllQueryOptions,
   ticketSourcesListQueryOptions,
 } from "../api/query.ts";
 import { asyncKindForError, isForbiddenFailure } from "../app/async-state.ts";
@@ -29,7 +30,10 @@ import { issuesInBatch, noticesFor } from "./issues/batch-notice-model.ts";
 import { useLiveBatches } from "./issues/useLiveBatches.ts";
 import { ChooseRepositoriesSheet } from "./ChooseRepositoriesSheet.tsx";
 import { presetOfPolicy } from "./issue-sources.ts";
-import { IssuesTroubleBanner } from "./IssuesTroubleBanner.tsx";
+import {
+  IssuesSourcesUnreadBanner,
+  IssuesTroubleBanner,
+} from "./IssuesTroubleBanner.tsx";
 import { type StartRefusal, StartWorkDialog } from "./StartWorkDialog.tsx";
 import { StartWorkNotices } from "./StartWorkNotices.tsx";
 import {
@@ -42,6 +46,7 @@ import {
   issueSnapshot,
   startOffer,
   troubleOf,
+  unreadableOf,
 } from "./issue-state.ts";
 
 /** Issues are read 25 at a time. */
@@ -70,7 +75,6 @@ export function IssuesPage() {
   const phone = useShellViewport() === "phone";
   const [filter, setFilter] = useState<IssueFilter>("canStart");
   const [sourceId, setSourceId] = useState("");
-  const [started, setStarted] = useState(false);
   // The Choose repositories sheet: opened here, or by an issue that says its repository is off.
   const search = useSearch({ strict: false }) as {
     choose?: boolean;
@@ -102,6 +106,7 @@ export function IssuesPage() {
     }),
   );
   const sources = useQuery(ticketSourcesListQueryOptions(api, scope));
+  const projectRepositories = useQuery(repositoriesAllQueryOptions(api, scope));
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
   // Batches (#58): a live batch in the repository in view is said under the
@@ -126,8 +131,14 @@ export function IssuesPage() {
   );
   const batchRepositories = new Map<string, string>();
   for (const source of sources.data?.items ?? []) {
-    if (source.repositoryId !== null) {
-      batchRepositories.set(source.repositoryId, source.externalContainerId);
+    const repository = projectRepositories.data?.find((entry) =>
+      entry.id === source.repositoryId
+    );
+    if (repository !== undefined) {
+      batchRepositories.set(
+        repository.id,
+        `${repository.owner}/${repository.name}`,
+      );
     }
   }
   // Name the repository only when the list shows more than one.
@@ -137,7 +148,16 @@ export function IssuesPage() {
     () => issues.data?.pages.flatMap((page) => page.items) ?? [],
     [issues.data],
   );
-  const visible = rows.filter((row) => issueMatchesFilter(row, filter));
+  const offSourceIds = new Set(
+    (sources.data?.items ?? []).filter((source) => !source.enabled).map((
+      source,
+    ) => source.id),
+  );
+  const repositoryOff = (row: IssueRow) => offSourceIds.has(row.ticketSourceId);
+  const visible = rows.filter((row) =>
+    issueMatchesFilter(row, filter, repositoryOff(row))
+  );
+  const loading = issues.isPending || sources.isPending;
   const searchable = filter === "canStart" || filter === "inProgress";
   const pagesRead = issues.data?.pages.length ?? 0;
   // Nothing matches yet but more pages exist: keep looking rather than say
@@ -147,7 +167,7 @@ export function IssuesPage() {
     pagesRead < MAX_SEARCH_PAGES;
   // The search gave up at the page limit: say how far it looked.
   const searchedPartly = searchable && visible.length === 0 &&
-    issues.hasNextPage && !searching && !issues.isPending;
+    issues.hasNextPage && !searching && !loading;
   const fetchMore = issues.fetchNextPage;
   const fetchingMore = issues.isFetchingNextPage;
   useEffect(() => {
@@ -181,48 +201,61 @@ export function IssuesPage() {
     if (source !== undefined) setSourceId(source.id);
   }, [sources.data, search.repository, scope.organizationId]);
 
+  const enabledSources =
+    sources.data?.items.filter((source) => source.enabled) ?? [];
   const refresh = useMutation({
     mutationKey: ["ticketSources.sync"],
     mutationFn: async () => {
-      const enabled = sources.data?.items.filter((source) => source.enabled) ??
-        [];
-      for (const source of enabled) {
+      const refusals: unknown[] = [];
+      for (const source of enabledSources) {
         const result = await api.tickets.sync({
           organizationId: scope.organizationId as string,
           sourceId: source.id,
           idempotencyKey: crypto.randomUUID(),
         });
-        if (!result.ok) throw result.error;
+        if (!result.ok) refusals.push(result.error);
       }
+      if (refusals.length > 0) throw refusals[0];
     },
-    onSuccess: () => {
-      setStarted(true);
-      void queryClient.invalidateQueries({ queryKey: ["protected"] });
-    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
   });
 
-  const lastSyncedAt = (sources.data?.items ?? [])
+  const lastSyncedAt = enabledSources
     .map((source) => source.lastSyncedAt)
     .filter((value): value is string => typeof value === "string")
     .sort()
     .at(-1) ?? null;
-  const age = ageOf(lastSyncedAt, Date.now());
-  const health = (sources.data?.items ?? []).map((source) => source.syncHealth);
+  const health = enabledSources.map((source) => source.syncHealth);
   const trouble = troubleOf(health);
+  const unreadable = unreadableOf(trouble);
+  const neverRead = trouble === "unknown";
+  const age = neverRead ? null : ageOf(lastSyncedAt, Date.now());
+  const switchedOff = sourceId === ""
+    ? offSourceIds.size
+    : Number(offSourceIds.has(sourceId));
+  const emptyDescription = [
+    translate(`issues.empty.${filter}.description` as never),
+    ...(filter === "canStart" && switchedOff > 0
+      ? [
+        translate("issues.empty.canStart.switchedOff" as never, {
+          count: switchedOff,
+        }),
+      ]
+      : []),
+  ].join(" ");
 
   // The page's one action: in the top bar on a wide screen, under the title on a
   // phone (the page header hides its actions on a wide one).
   const refreshButton = (
     <UI.Button
       variant="secondary"
-      disabled={refresh.isPending}
+      disabled={refresh.isPending || offline}
       onClick={() => refresh.mutate()}
     >
       {translate("issues.refresh" as never)}
     </UI.Button>
   );
-  const canRefresh = isAdmin && sources.isSuccess &&
-    sources.data.items.length > 0;
+  const canRefresh = isAdmin && sources.isSuccess && enabledSources.length > 0;
   // Administrators also reach Choose repositories from a button beside Refresh.
   const moreMenu = isAdmin && sources.isSuccess
     ? (
@@ -268,8 +301,9 @@ export function IssuesPage() {
     const trouble = troubleOf(
       sourceFor(row) ? [sourceFor(row)!.syncHealth] : [],
     );
-    return startOffer(row) === "start" && !offline &&
-      trouble !== "authRequired" && trouble !== "degraded";
+    return sources.isSuccess && !repositoryOff(row) &&
+      startOffer(row) === "start" && !offline &&
+      unreadableOf(trouble) === null;
   };
   const forbidden = issues.isError && isForbiddenFailure(issues.error);
   const loadOffline = issues.isError &&
@@ -305,34 +339,38 @@ export function IssuesPage() {
               : null}
           />
         ))}
-        {started
-          ? (
-            <UI.InlineNotice tone="success">
-              {translate("issues.refreshing" as never)}
-            </UI.InlineNotice>
-          )
-          : null}
         <StartWorkNotices
           number={workStarted === false ? null : workStarted}
           started={workStarted !== false}
           refusal={refusal}
           onDismiss={() => setRefusal(null)}
         />
-        {refresh.isError
+        {sources.isError
+          ? (
+            <IssuesSourcesUnreadBanner
+              retrying={sources.isFetching}
+              onRetry={() => void sources.refetch()}
+            />
+          )
+          : unreadable !== null
+          ? (
+            <IssuesTroubleBanner
+              trouble={unreadable}
+              admin={isAdmin}
+              refreshRefused={refresh.isError}
+            />
+          )
+          : refresh.isPending
+          ? (
+            <UI.AlertBanner tone="information">
+              {translate("issues.refreshing" as never)}
+            </UI.AlertBanner>
+          )
+          : refresh.isError && enabledSources.length > 0
           ? (
             <UI.InlineNotice tone="error">
               {translate("issues.refreshFailed" as never)}
             </UI.InlineNotice>
-          )
-          : null}
-        {trouble !== null
-          ? (
-            <IssuesTroubleBanner
-              trouble={trouble}
-              admin={isAdmin}
-              refreshing={refresh.isPending}
-              onRefresh={() => refresh.mutate()}
-            />
           )
           : null}
         {forbidden
@@ -343,43 +381,44 @@ export function IssuesPage() {
               variant="firstUse"
             />
           )
-          : noSources
+          : noSources && !connected
           ? (
             <UI.EmptyState
-              title={translate(
-                (connected
-                  ? "issues.noSources.title"
-                  : "issues.noGithub.title") as never,
-              )}
+              title={translate("issues.noGithub.title" as never)}
+              description={translate("issues.noGithub.description" as never)}
+              action={
+                <UI.Button
+                  variant="secondary"
+                  onClick={() =>
+                    void navigate({
+                      to: "/settings/organization/integrations",
+                    })}
+                >
+                  {translate("issues.noGithub.connect" as never)}
+                </UI.Button>
+              }
+              variant="firstUse"
+            />
+          )
+          : sources.isSuccess && enabledSources.length === 0
+          ? (
+            <UI.EmptyState
+              title={translate("issues.notTaking.title" as never)}
               description={translate(
-                (!isAdmin
-                  ? "issues.noSources.adminOnly"
-                  : connected
-                  ? "issues.noSources.description"
-                  : "issues.noGithub.description") as never,
+                (isAdmin
+                  ? "issues.notTaking.description"
+                  : "issues.notTaking.askAdmin") as never,
               )}
               action={isAdmin
-                ? connected
-                  ? (
-                    <UI.Button
-                      variant="primary"
-                      disabled={offline}
-                      onClick={() => setChoosing(true)}
-                    >
-                      {translate("issues.choose.title" as never)}
-                    </UI.Button>
-                  )
-                  : (
-                    <UI.Button
-                      variant="secondary"
-                      onClick={() =>
-                        void navigate({
-                          to: "/settings/organization/integrations",
-                        })}
-                    >
-                      {translate("issues.noGithub.connect" as never)}
-                    </UI.Button>
-                  )
+                ? (
+                  <UI.Button
+                    variant="primary"
+                    disabled={offline}
+                    onClick={() => setChoosing(true)}
+                  >
+                    {translate("issues.choose.title" as never)}
+                  </UI.Button>
+                )
                 : undefined}
               variant="firstUse"
             />
@@ -459,25 +498,35 @@ export function IssuesPage() {
                   </UI.Text>
                 )
                 : null}
-              {visible.length === 0 && !issues.isPending && searching
+              {visible.length === 0 && !loading && searching
                 ? (
                   <UI.Text variant="muted" role="status">
                     {translate(`issues.searching.${filter}` as never)}
                   </UI.Text>
                 )
-                : visible.length === 0 && !issues.isPending && searchedPartly
+                : visible.length === 0 && !loading && searchedPartly
                 ? (
                   <UI.InlineNotice tone="information">
                     {translate(`issues.partial.${filter}` as never)}
                   </UI.InlineNotice>
                 )
-                : visible.length === 0 && !issues.isPending
+                : visible.length === 0 && !loading && neverRead
+                ? refresh.isPending ? null : (
+                  <UI.EmptyState
+                    title={translate("issues.neverRead.title" as never)}
+                    description={translate(
+                      (isAdmin
+                        ? "issues.neverRead.description"
+                        : "issues.neverRead.askAdmin") as never,
+                    )}
+                    variant="firstUse"
+                  />
+                )
+                : visible.length === 0 && !loading
                 ? (
                   <UI.EmptyState
                     title={translate(`issues.empty.${filter}.title` as never)}
-                    description={translate(
-                      `issues.empty.${filter}.description` as never,
-                    )}
+                    description={emptyDescription}
                     action={filter === "canStart"
                       ? (
                         <UI.Button
@@ -495,6 +544,7 @@ export function IssuesPage() {
                   <div data-paged-list="issues">
                     <IssuesList
                       offered={startOffered}
+                      repositoryOff={repositoryOff}
                       inBatch={inBatch}
                       onStart={(row) => {
                         opener.current = document.activeElement instanceof
@@ -505,8 +555,8 @@ export function IssuesPage() {
                         setWorkStarted(false);
                         setStartFor(row);
                       }}
-                      rows={visible}
-                      loading={issues.isPending}
+                      rows={loading ? [] : visible}
+                      loading={loading}
                       phone={phone}
                       translate={translate}
                     />
