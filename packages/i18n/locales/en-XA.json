@@ -8917,7 +8917,6 @@
   "tasks.agentWait.turnedOn": "⟦{agent} ïš ôñ ƒôŕ {machine}. Ŧĥë šŧëþ šŧàŕŧš ŵĥëñ ŧĥë ɱàçĥïñë þïçķš ïŧ ûþ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.agentWait.undo": "⟦Ûñðô⟧",
   "tasks.agentWait.adminOnly": "⟦Ôñļÿ àñ àðɱïñïšŧŕàŧôŕ çàñ ŧûŕñ {agent} ôñ. ŧëšŧ çôþÿ ŧë⟧",
-  "tasks.agentWait.stepRow": "⟦Ŵàïŧïñĝ ƒôŕ {agent} ŧô ƀë ŧûŕñëð ôñ. ŧëšŧ çôþÿŧ⟧",
   "tasks.agentWait.failed": "⟦Ɓàķëŕÿ çôûļð ñôŧ ŧûŕñ {agent} ôñ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.agentWait.undoFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŧûŕñ {agent} ƀàçķ ôƒƒ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.agentWait.conflict": "⟦Šôɱëôñë ëļšë çĥàñĝëð {machine}'š çôðïñĝ àĝëñŧš. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"

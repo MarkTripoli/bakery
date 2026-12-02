@@ -58,11 +58,7 @@ import { useHandoverEvents } from "./task-handover/use-handover-events.ts";
 import { RouteWaiting } from "./task-waiting/RouteWaiting.tsx";
 import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
 import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
-import {
-  agentNameKey,
-  agentWaitOf,
-  waitingStepOf,
-} from "./task-waiting/agent-wait.ts";
+import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
 import { stepRowCopy } from "./task-waiting/model.ts";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
 
@@ -257,7 +253,6 @@ export function TaskRunSection(
   const waitingOnModel = waitingOffers.length > 0 || waiting.failed;
   const agentWait = agentWaitOf(run.data);
   const waitingStep = waitingStepOf(steps.data?.items ?? []);
-  const agentWaitName = agentNameKey(agentWait?.agentKey ?? null);
   const stepApproval = useStepApproval(taskId, runId);
   const waitingOnYou = enabled && stepApproval.approval?.mayDecide === true;
   const waitingOnOthers = enabled && stepApproval.approval !== null &&
@@ -620,19 +615,6 @@ export function TaskRunSection(
               ...waitingOffers.map((offer) =>
                 [offer.runStepId, stepRowCopy(offer, t)] as const
               ),
-              ...(agentWait !== null && waitingStep !== null
-                ? [
-                  [
-                    waitingStep.id,
-                    t("tasks.agentWait.stepRow", {
-                      agent: agentWaitName === null
-                        ? agentWait.agentKey ??
-                          t("tasks.agentWait.agentUnknown")
-                        : t(agentWaitName),
-                    }),
-                  ] as const,
-                ]
-                : []),
             ],
           ),
           (iso) =>

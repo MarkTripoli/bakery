@@ -339,10 +339,22 @@ async function openWaiting(
         })),
       },
     }));
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine*`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  await page.route(
+    `**/v1/tasks/${id}/runs*`,
+    (route) =>
+      route.fulfill({
+        json: page_([{ ...run, waitingOnModel: state.waiting }]),
+      }),
+  );
   const empty = (route: Route) => route.fulfill({ json: page_([]) });
   for (
     const pattern of [
       "**/v1/artifacts?*",
+      "**/v1/conversations/*/workflow-definition-proposals*",
       "**/v1/conversations/*/messages*",
       "**/v1/conversations/*/turns*",
       "**/v1/conversations/*/participants*",
@@ -1085,7 +1097,7 @@ test("a run waiting for a turned-off agent names the agent, the machine and the 
   await expect(page.getByText("Waiting on an agent", { exact: true }))
     .toBeVisible();
   await expect(page.getByText("Waiting for Claude Code to be turned on."))
-    .toBeVisible();
+    .toHaveCount(0);
   await expect(page.getByText("Waiting on a model", { exact: true }))
     .toHaveCount(0);
   const results = await new AxeBuilder({ page })

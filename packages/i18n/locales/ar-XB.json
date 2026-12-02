@@ -8917,7 +8917,6 @@
   "tasks.agentWait.turnedOn": "⟪{agent} is on for {machine}. The step starts when the machine picks it up.⟫",
   "tasks.agentWait.undo": "⟪Undo⟫",
   "tasks.agentWait.adminOnly": "⟪Only an administrator can turn {agent} on.⟫",
-  "tasks.agentWait.stepRow": "⟪Waiting for {agent} to be turned on.⟫",
   "tasks.agentWait.failed": "⟪Bakery could not turn {agent} on. Try again.⟫",
   "tasks.agentWait.undoFailed": "⟪Bakery couldn't turn {agent} back off. Try again.⟫",
   "tasks.agentWait.conflict": "⟪Someone else changed {machine}'s coding agents. Try again.⟫"
