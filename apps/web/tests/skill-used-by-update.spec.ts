@@ -311,6 +311,29 @@ for (
       });
     }
 
+    test("each Update sits nearer its own row than the next row", async ({ page }) => {
+      const { used } = await open(page);
+      const rows = used.getByRole("listitem");
+      const count = await rows.count();
+      let checked = 0;
+      for (let index = 0; index < count - 1; index += 1) {
+        const row = rows.nth(index);
+        const button = row.getByRole("button", { name: /^Update/ });
+        if (await button.count() === 0) continue;
+        const text = await row.locator("p, span").first().boundingBox();
+        const action = await button.boundingBox();
+        const next = await rows.nth(index + 1).boundingBox();
+        if (text === null || action === null || next === null) {
+          throw new Error("a row has no box");
+        }
+        const above = action.y - (text.y + text.height);
+        const below = next.y - (action.y + action.height);
+        expect(below).toBeGreaterThan(above);
+        checked += 1;
+      }
+      expect(checked).toBeGreaterThan(0);
+    });
+
     test("a person who cannot administer sees no Update", async ({ page }) => {
       const { used } = await open(page, { role: "developer" });
       await expect(used.getByRole("button", { name: /^Update/ }))
