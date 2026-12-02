@@ -196,13 +196,7 @@ export function backupNotice(input: NoticeInput): Notice {
           : "installation.backups.notice.waiting.title",
         values: {},
       },
-      lines: status.state === "running" ? [line] : [
-        line,
-        {
-          key: "installation.backups.notice.waiting.starts",
-          values: {},
-        },
-      ],
+      lines: [line],
       holdingWork,
     };
   }

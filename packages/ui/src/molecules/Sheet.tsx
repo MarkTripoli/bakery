@@ -47,7 +47,7 @@ export function Sheet(
     onOpenChange?.(nextOpen);
   };
 
-  useNativeDialogOpen(dialogRef, isOpen);
+  const reopenIfStillOpen = useNativeDialogOpen(dialogRef, isOpen);
 
   return (
     <dialog
@@ -72,7 +72,9 @@ export function Sheet(
       }}
       onClose={(event) => {
         onClose?.(event);
-        if (isOpen) setOpen(false);
+        if (!isOpen) return;
+        setOpen(false);
+        reopenIfStillOpen();
       }}
       ref={dialogRef}
     >
