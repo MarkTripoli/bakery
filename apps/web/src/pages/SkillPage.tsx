@@ -9,6 +9,7 @@ import type {
 } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
+  effectiveAccessQueryOptions,
   skillDraftQueryOptions,
   skillQueryOptions,
   skillSourceQueryOptions,
@@ -32,10 +33,19 @@ import { SkillToast, useSkillActions } from "./library/SkillActions.tsx";
 import { SkillFileView } from "./library/SkillFileView.tsx";
 import { SkillGrantRow } from "./library/SkillGrantRow.tsx";
 import { SkillSourceCheckControl } from "./library/SkillSourceCheckControl.tsx";
+import {
+  UpdateAgentsDialog,
+  type UpdateOutcome,
+  UpdateOutcomeNotice,
+  useAgentVersionsInUse,
+  UsedByName,
+  useUpdateAgents,
+} from "./library/SkillUsedByUpdate.tsx";
 import { SkillUseVersion } from "./library/SkillUseVersion.tsx";
 import { useCanChangeSkill } from "./library/useCanChangeSkill.ts";
 import { useOrganizationInSentence } from "./library/useOrganizationName.ts";
 import {
+  agentsBehind,
   copiedWords,
   fileSize,
   fingerprint,
@@ -430,46 +440,114 @@ function UsedByCard(
   const usedBy = useInfiniteQuery(
     skillUsedByQueryOptions(api, scope, skill.id),
   );
-  const groups = usedByGroups(
-    usedBy.data?.pages.flatMap((page) => page.items) ?? [],
-  );
-  const group = (label: string, rows: SkillUsage[]) =>
-    rows.length === 0 ? null : (
+  const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const items = usedBy.data?.pages.flatMap((page) => page.items) ?? [];
+  const groups = usedByGroups(items);
+  const canUpdate = access.data?.role === "admin";
+  const inUse = useAgentVersionsInUse(items, canUpdate);
+  const behind = canUpdate ? agentsBehind(items, inUse, skill, versions) : [];
+  const [asked, setAsked] = useState<readonly SkillUsage[] | null>(null);
+  const [outcome, setOutcome] = useState<
+    { readonly result: UpdateOutcome; readonly total: number } | null
+  >(null);
+  const [problem, setProblem] = useState<UpdateOutcome["problem"]>(null);
+  const update = useUpdateAgents(skill);
+  const confirm = async () => {
+    if (asked === null) return;
+    const result = await update.mutateAsync(asked);
+    if (result.updated.length === 0 && result.changed.length === 0) {
+      setProblem(result.problem);
+      return;
+    }
+    setProblem(null);
+    setAsked(null);
+    setOutcome({ result, total: asked.length });
+  };
+  const ask = (rows: readonly SkillUsage[]) => {
+    setProblem(null);
+    setOutcome(null);
+    setAsked(rows);
+  };
+  const given = skill.activeRevision ?? 0;
+  const detailOf = (row: SkillUsage) => {
+    const pinned = pinnedRevisions(row, versions);
+    return pinned.length === 0
+      ? translate("library.skill.usedBy.line", { revision: row.revision })
+      : translate("library.skill.usedBy.linePins", {
+        revision: row.revision,
+        count: pinned.length,
+        list: new Intl.ListFormat(locale, {
+          style: "long",
+          type: "conjunction",
+        }).format(pinned.map(String)),
+      });
+  };
+  const group = (kind: "agents" | "workflows", rows: SkillUsage[]) => {
+    const label = translate(
+      kind === "agents"
+        ? "library.skill.usedBy.agents"
+        : "library.skill.usedBy.workflows",
+    );
+    return rows.length === 0 ? null : (
       <UI.DescriptionItem
-        title={label}
+        title={kind === "agents" &&
+            behind.length >= 2
+          ? (
+            <UI.Inline gap="compact">
+              <span>{label}</span>
+              <UI.Button
+                onClick={() => ask(behind)}
+                variant="text"
+              >
+                {translate("library.skill.usedBy.updateAll", {
+                  count: behind.length,
+                  version: given,
+                })}
+              </UI.Button>
+            </UI.Inline>
+          )
+          : label}
         description={
-          <UI.Stack aria-label={label} gap="none" role="list">
+          <UI.Stack aria-label={label} gap="standard" role="list">
             {rows.map((row) => (
               <div key={row.versionId} role="listitem">
-                <UI.Text>
-                  {(() => {
-                    // Which version of this skill the row pins, so "version 4"
-                    // is not read as a version of the skill.
-                    const pinned = pinnedRevisions(row, versions);
-                    return pinned.length === 0
-                      ? translate("library.skill.usedBy.line", {
-                        name: row.definitionName,
-                        revision: row.revision,
-                      })
-                      : translate("library.skill.usedBy.linePins", {
-                        name: row.definitionName,
-                        revision: row.revision,
-                        count: pinned.length,
-                        list: new Intl.ListFormat(locale, {
-                          style: "long",
-                          type: "conjunction",
-                        }).format(pinned.map(String)),
-                      });
-                  })()}
-                </UI.Text>
+                <UI.Inline variant="trailing">
+                  <UI.Stack gap="tight">
+                    <UI.Text>
+                      <UsedByName row={row} />
+                    </UI.Text>
+                    <UI.Text variant="muted">{detailOf(row)}</UI.Text>
+                  </UI.Stack>
+                  {behind.includes(row)
+                    ? (
+                      <UI.Button
+                        aria-label={translate(
+                          "library.skill.usedBy.updateNamed",
+                          { name: row.definitionName },
+                        )}
+                        onClick={() => ask([row])}
+                        variant="secondary"
+                      >
+                        {translate("library.skill.usedBy.update")}
+                      </UI.Button>
+                    )
+                    : null}
+                </UI.Inline>
               </div>
             ))}
           </UI.Stack>
         }
       />
     );
+  };
   return (
     <Card id="skill-used-by" title={translate("library.skill.usedBy.title")}>
+      {outcome === null ? null : (
+        <UpdateOutcomeNotice
+          outcome={outcome.result}
+          total={outcome.total}
+        />
+      )}
       {usedBy.isError
         ? (
           <CardError
@@ -487,11 +565,8 @@ function UsedByCard(
         )
         : (
           <UI.DescriptionList>
-            {group(translate("library.skill.usedBy.agents"), groups.agents)}
-            {group(
-              translate("library.skill.usedBy.workflows"),
-              groups.workflows,
-            )}
+            {group("agents", groups.agents)}
+            {group("workflows", groups.workflows)}
           </UI.DescriptionList>
         )}
       {usedBy.hasNextPage && !usedBy.isError
@@ -505,6 +580,17 @@ function UsedByCard(
           </UI.Button>
         )
         : null}
+      {asked === null ? null : (
+        <UpdateAgentsDialog
+          onClose={() => setAsked(null)}
+          onConfirm={() =>
+            void confirm()}
+          pending={update.isPending}
+          problem={problem}
+          rows={asked}
+          skill={skill}
+        />
+      )}
     </Card>
   );
 }

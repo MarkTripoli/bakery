@@ -242,6 +242,26 @@
     inline-size: 100%;
   }
 }
+.ui-inline--trailing {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--space-4);
+  justify-content: space-between;
+}
+.ui-inline--trailing > :first-child {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+@media (max-width: 743px) {
+  .ui-inline--trailing {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .ui-inline--trailing > .ui-button {
+    inline-size: 100%;
+  }
+}
 @media (max-width: 743px) {
   .ui-inline--stack {
     align-items: stretch;
