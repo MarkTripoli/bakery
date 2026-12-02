@@ -5496,6 +5496,9 @@ test.describe("workflow proposals", () => {
     await expect(list).toContainText("After “Build the change”");
     await expect(list).toContainText("Build it → Build the change");
     await expect(list).toContainText("Polish");
+    await expect(list.getByText("+", { exact: true })).toBeVisible();
+    await expect(list.getByText("~", { exact: true })).toBeVisible();
+    await expect(list.getByText("−", { exact: true })).toBeVisible();
     await expect(list.getByText("Added")).toBeVisible();
     await expect(list.getByText("Changed")).toBeVisible();
     await expect(list.getByText("Removed")).toBeVisible();
@@ -5710,12 +5713,52 @@ test.describe("workflow proposals", () => {
       change: {
         workflowId: "00000000-0000-4000-8000-000000000050",
         targetManaged: true,
-        stepChanges: [],
+        stepChanges: [{
+          stepId: "review",
+          change: "added",
+          before: null,
+          after: proposedSteps[2],
+          previousStepId: "build",
+        }],
       },
     });
+    await expect(card(page)).toContainText(
+      "Built-in workflows cannot be changed. An organization administrator can make a copy to edit.",
+    );
     await expect(card(page).getByRole("button", { name: "Make a copy" }))
       .toHaveCount(0);
     await expect(accept(page)).toHaveCount(0);
+    await still(page, "proposal-member");
+  });
+
+  test("more than eight changes show eight, then all", async ({ page }) => {
+    const added = Array.from({ length: 10 }, (_, index) => ({
+      stepId: `extra${index}`,
+      change: "added",
+      before: null,
+      after: {
+        id: `extra${index}`,
+        uses: "agent.work",
+        name: `Extra step ${index + 1}`,
+      },
+      previousStepId: index === 0 ? "build" : `extra${index - 1}`,
+    }));
+    await openProposal(page, {
+      change: {
+        workflowId: "00000000-0000-4000-8000-000000000040",
+        baseDraftVersion: 2,
+        stepChanges: added,
+      },
+    });
+    const list = card(page).getByRole("list", { name: "Proposed changes" });
+    await expect(list.getByText("Extra step 8")).toBeVisible();
+    await expect(list.getByText("Extra step 9")).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Show all 10 changes" })
+      .click();
+    await expect(list.getByText("Extra step 10")).toBeVisible();
+    await expect(
+      card(page).getByRole("button", { name: "Show all 10 changes" }),
+    ).toHaveCount(0);
   });
 
   test("a long proposal shows eight steps first, then all", async ({ page }) => {

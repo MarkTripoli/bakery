@@ -763,7 +763,6 @@ export function TaskConversation(
                     </>
                   ),
                 },
-                // The task's title, once it is known (cut with an ellipsis when long).
                 ...(task.title ? [{ label: task.title }] : []),
               ]}
             />
@@ -823,11 +822,6 @@ export function TaskConversation(
             data-ui-region="plan-sheet"
           >
             <UI.PaneSection ruled>
-              {
-                /* The switch says what it does here too (design-ux, #57 item 14):
-                the stage strip's hint is shown on the wider layouts, so this
-                sheet carries the same line under its switch. */
-              }
               <UI.Stack gap="tight">
                 <UI.Switch
                   aria-describedby="stage-planning-only-hint-phone"

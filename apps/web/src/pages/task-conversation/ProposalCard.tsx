@@ -33,6 +33,12 @@ const CHANGE_TONE = {
   removed: "neutral",
 } as const;
 
+const CHANGE_MARK = {
+  added: "+",
+  changed: "~",
+  removed: "−",
+} as const;
+
 const BADGE_TONE = {
   waiting: "warning",
   accepted: "success",
@@ -193,6 +199,7 @@ export function ProposalCard(
               <UI.StepItem
                 key={`${item.kind}-${item.id}`}
                 status="upcoming"
+                marker={CHANGE_MARK[item.kind]}
                 statusLabel={t("tasks.conversation.proposal.stepStatus")}
                 title={
                   <UI.Inline gap="compact">
