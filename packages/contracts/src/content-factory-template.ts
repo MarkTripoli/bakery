@@ -4,6 +4,7 @@ type Json = Readonly<Record<string, unknown>>;
 
 const READ_ONLY_TOOLS = Object.freeze(["read", "grep", "glob"]);
 
+const BRIEF_REF = "$step.brief.artifact.versionId";
 const DRAFT_BUDGET = { maxTurns: 40, timeout: "30m", maxCostUsd: 3 } as const;
 const REVIEW_BUDGET = { maxTurns: 30, timeout: "20m", maxCostUsd: 2 } as const;
 
@@ -40,14 +41,19 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
     description:
       "Turn a written brief into a reviewed, approved document without touching a repository.",
     inputs: Object.freeze({
-      brief: Object.freeze({ type: "string", required: true }),
+      brief: Object.freeze({ type: "TaskBrief", required: true }),
     }),
     steps: Object.freeze([
+      Object.freeze({
+        id: "brief",
+        uses: "task.brief",
+        with: Object.freeze({ brief: "$input.brief" }),
+      }),
       agentStep(
         "draft",
-        [],
+        ["brief"],
         "Write the document the brief asks for. Follow its audience, length and tone.",
-        [["brief", "$input.brief"]],
+        [["brief", BRIEF_REF]],
         DRAFT_BUDGET,
         "writer",
       ),
@@ -55,7 +61,7 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
         "review",
         ["draft"],
         "Review the draft against the brief. List every blocking finding with the passage it concerns.",
-        [["brief", "$input.brief"], ["draft", "$step.draft.outputs.draft"]],
+        [["brief", BRIEF_REF], ["draft", "$step.draft.outputs.draft"]],
         REVIEW_BUDGET,
         "reviewer",
       ),

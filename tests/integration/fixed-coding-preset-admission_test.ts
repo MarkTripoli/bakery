@@ -82,6 +82,7 @@ async function availability(
     "deliver-lean",
     "deliver-full",
     "deliver-prd",
+    "content-factory",
   ]);
   assert(page.items[0].availability);
   return page.items[0].availability;
@@ -558,10 +559,13 @@ Deno.test("availability names every failing admission rule from its real cause",
       "deliver-lean",
       "deliver-full",
       "deliver-prd",
+      "content-factory",
     ]);
     assertEquals(
-      list.items.map((item) => item.availability),
-      list.items.map(() => null),
+      list.items.filter((item) => item.availability !== null).map((item) =>
+        item.id
+      ),
+      ["content-factory"],
     );
     assertEquals(list.items[0].digest, FIXED_CODING_PRESET.digest);
     assertEquals(list.items[1].digest, FIXED_CODING_REVIEWED_PRESET.digest);

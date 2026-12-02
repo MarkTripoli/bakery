@@ -3377,6 +3377,15 @@ export function mySlackLinkQueryOptions(
   });
 }
 
+function withoutRepositoryFreePresets(
+  page: WorkflowPresetListResponse,
+): WorkflowPresetListResponse {
+  return {
+    ...page,
+    items: page.items.filter((preset) => preset.id !== "content-factory"),
+  };
+}
+
 export function workflowPresetsQueryOptions(
   client: Pick<BakeryApiClient, "listWorkflowPresets">,
   scope: ApiScope,
@@ -3386,6 +3395,7 @@ export function workflowPresetsQueryOptions(
     queryKey: protectedQueryKey(scope, "workflowPresets.list", {
       repositoryId,
     }),
+    select: withoutRepositoryFreePresets,
     queryFn: async ({ signal }) => {
       if (!scope.organizationId) {
         throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;

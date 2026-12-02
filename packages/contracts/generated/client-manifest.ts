@@ -2447,6 +2447,53 @@ export const clientManifest = {
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/agent-defaults",
+      "action": "agentDefaults.get",
+      "access": "Developer",
+      "permission": "agent:read",
+      "input": "Empty",
+      "output": "AgentDefaults",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "PUT",
+      "path": "/v1/agent-defaults",
+      "action": "agentDefaults.put",
+      "access": "Admin",
+      "permission": "agent:manage",
+      "input": "AgentDefaultsPut",
+      "output": "AgentDefaults",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; If-Match with the current version once defaults were saved",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "POST",
       "path": "/v1/agents/{id}/versions",
       "action": "agentVersions.create",
@@ -21463,6 +21510,8 @@ export const clientManifest = {
             "agents.get",
             "agents.create",
             "agents.update",
+            "agentDefaults.get",
+            "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -23180,7 +23229,8 @@ export const clientManifest = {
             "deliver-oneshot",
             "deliver-lean",
             "deliver-full",
-            "deliver-prd"
+            "deliver-prd",
+            "content-factory"
           ]
         },
         "gates": {
@@ -37855,6 +37905,48 @@ export const clientManifest = {
       },
       "additionalProperties": false,
       "description": "Admin change to one coding agent's settings on one machine: on or off, its place in the order, whether it is the default and whether it updates itself. Any field may be left out; nothing else about the agent is writable here."
+    },
+    "AgentDefaultsPut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "writerAgentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Agent that writes in work that has no repository, or null to leave it unchosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaultsPut.writerAgentId may be null in this transport value."
+        },
+        "reviewerAgentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Agent that reviews in work that has no repository, or null to leave it unchosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaultsPut.reviewerAgentId may be null in this transport value."
+        }
+      },
+      "required": [
+        "writerAgentId",
+        "reviewerAgentId"
+      ],
+      "additionalProperties": false,
+      "description": "The organization's default agents for work that has no repository."
     },
     "PluginState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -53410,6 +53502,8 @@ export const clientManifest = {
                   "agents.get",
                   "agents.create",
                   "agents.update",
+                  "agentDefaults.get",
+                  "agentDefaults.put",
                   "agentVersions.create",
                   "agents.activateVersion",
                   "agentVersions.list",
@@ -80869,6 +80963,8 @@ export const clientManifest = {
             "agents.get",
             "agents.create",
             "agents.update",
+            "agentDefaults.get",
+            "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
             "agentVersions.list",
@@ -103973,7 +104069,8 @@ export const clientManifest = {
                   "deliver-oneshot",
                   "deliver-lean",
                   "deliver-full",
-                  "deliver-prd"
+                  "deliver-prd",
+                  "content-factory"
                 ],
                 "description": "Stable preset identifier accepted by runs.create presetId."
               },
@@ -104046,10 +104143,10 @@ export const clientManifest = {
                           "ready",
                           "setup_required"
                         ],
-                        "description": "ready when admission would accept the preset for this repository, otherwise setup_required."
+                        "description": "ready when admission would accept the preset, otherwise setup_required."
                       },
                       "reasons": {
-                        "maxItems": 14,
+                        "maxItems": 18,
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -104067,11 +104164,15 @@ export const clientManifest = {
                             "required_check_missing",
                             "budget_below_reservation",
                             "budget_policy_unavailable",
-                            "application_archived"
+                            "application_archived",
+                            "default_writer_agent_unset",
+                            "default_writer_agent_unusable",
+                            "default_reviewer_agent_unset",
+                            "default_reviewer_agent_unusable"
                           ],
-                          "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. Each array item follows this format."
+                          "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. Each array item follows this format."
                         },
-                        "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. WorkflowPresetAvailability.reasons must contain at most 14 items."
+                        "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. WorkflowPresetAvailability.reasons must contain at most 18 items."
                       },
                       "minimumBudgetLimitUsd": {
                         "description": "WorkflowPresetAvailability.minimumBudgetLimitUsd may be null in this transport value.",
@@ -104079,7 +104180,7 @@ export const clientManifest = {
                           {
                             "type": "string",
                             "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-                            "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path: the coding step's reservation for fixed-coding, and for fixed-coding-reviewed the implement, review, repair and re-review reservations (one repair cycle); null when a model step has no bound billed agent."
+                            "description": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent."
                           },
                           {
                             "type": "null",
@@ -104093,7 +104194,7 @@ export const clientManifest = {
                       "reasons"
                     ],
                     "additionalProperties": false,
-                    "description": "Availability verdict for the requested repository, or null when no repository was supplied."
+                    "description": "Availability verdict for the requested repository; a preset that needs no repository is judged without one, and others are null when no repository was supplied."
                   },
                   {
                     "type": "null",
@@ -104153,7 +104254,7 @@ export const clientManifest = {
               "definition"
             ],
             "additionalProperties": false,
-            "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and, when a repository was supplied, its availability for that repository."
+            "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and its availability."
           },
           "description": "WorkflowPreset items in this cursor page. Page<WorkflowPreset>.items must contain at most 100 items."
         },
@@ -136997,6 +137098,107 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Cursor page of WorkerAgent."
+    },
+    "AgentDefaults": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "writer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Chosen agent definition."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The agent's display name."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "turned_off",
+                    "cannot_run_model"
+                  ],
+                  "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                }
+              },
+              "required": [
+                "agentId",
+                "name",
+                "state"
+              ],
+              "additionalProperties": false,
+              "description": "Chosen writing agent, or null when none is chosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaults.writer may be null in this transport value."
+        },
+        "reviewer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "agentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Chosen agent definition."
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The agent's display name."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "ready",
+                    "turned_off",
+                    "cannot_run_model"
+                  ],
+                  "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                }
+              },
+              "required": [
+                "agentId",
+                "name",
+                "state"
+              ],
+              "additionalProperties": false,
+              "description": "Chosen reviewing agent, or null when none is chosen."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "AgentDefaults.reviewer may be null in this transport value."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Version to send as If-Match when saving; 0 when the defaults were never saved."
+        }
+      },
+      "required": [
+        "writer",
+        "reviewer",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "The agents that write and review in work that has no repository."
     }
   }
 } as const;
