@@ -38,6 +38,7 @@
     "./repository-profile-config": "./src/repository-profile-config.ts",
     "./repository-rule-preview": "./src/repository-rule-preview.ts",
     "./repository-rules": "./src/repository-rules.ts",
+    "./workspace-contract": "./src/workspace-contract.ts",
     "./review-evidence": "./src/review-evidence.ts",
     "./scope-profiles": "./src/scope-profiles.ts",
     "./secret-identity": "./src/secret-identity.ts",
