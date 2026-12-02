@@ -95,11 +95,10 @@ Deno.test("a database that ran the first 0049 backfill upgrades past the column 
     await migrateProvider(pg, migrations.provider, {
       beforeApply: preserveProviderInvitationState,
     });
-    await migrate(
-      db,
-      migrations.bakery.filter((migration) => migration.version < "0408_"),
-    );
-    await migrateData(db, bakeryDataMigrations);
+    const beforeRename = (migration: { version: string }) =>
+      migration.version < "0408_";
+    await migrate(db, migrations.bakery.filter(beforeRename));
+    await migrateData(db, bakeryDataMigrations.filter(beforeRename));
     await record(FIRST_0049_SOURCE_CHECKSUM);
 
     await migrate(db, migrations.bakery);
