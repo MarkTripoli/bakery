@@ -15,13 +15,14 @@ create table bakery.workspace_revisions (
     foreign key (organization_id, run_id)
     references bakery.workflow_runs (organization_id, id) on delete cascade,
   constraint workspace_revisions_step_fk
-    foreign key (organization_id, run_step_id)
-    references bakery.run_steps (organization_id, id) on delete cascade,
-  constraint workspace_revisions_id_unique
-    unique (organization_id, id),
+    foreign key (organization_id, run_id, run_step_id)
+    references bakery.run_steps (organization_id, run_id, id) on delete cascade,
+  constraint workspace_revisions_chain_unique
+    unique (organization_id, run_id, workspace_name, id),
   constraint workspace_revisions_base_fk
-    foreign key (organization_id, base_id)
-    references bakery.workspace_revisions (organization_id, id) on delete cascade
+    foreign key (organization_id, run_id, workspace_name, base_id)
+    references bakery.workspace_revisions
+      (organization_id, run_id, workspace_name, id) on delete cascade
 );
 
 create unique index workspace_revisions_successor_unique

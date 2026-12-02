@@ -109,15 +109,19 @@ export async function startWorkspaceChain(
     ],
   );
   if (inserted.rows[0]) return { ok: true, id, head: start.revision };
-  const root = await client.query<{ id: string; revision: string }>(
-    `select id, revision from bakery.workspace_revisions
+  const root = await client.query<{ revision: string; workspace_kind: string }>(
+    `select revision, workspace_kind from bakery.workspace_revisions
       where organization_id = $1 and run_id = $2 and workspace_name = $3
         and base_id is null`,
     [start.organizationId, start.runId, start.workspace],
   );
   const existing = root.rows[0];
-  if (existing?.revision === start.revision) {
-    return { ok: true, id: existing.id, head: existing.revision };
+  const head = await headOf(client, start);
+  if (
+    head && existing?.revision === start.revision &&
+    existing.workspace_kind === start.kind
+  ) {
+    return { ok: true, id: head.id, head: head.revision };
   }
   return { ok: false, code: "WORKSPACE_START_DIFFERS" };
 }
