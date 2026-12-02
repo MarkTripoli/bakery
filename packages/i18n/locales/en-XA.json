@@ -8998,5 +8998,7 @@
   "installation.backups.settings.schedule.localWeekly": "⟦{day} {time} ÿôûŕ ŧïɱë. ŧëšŧ ç⟧",
   "installation.restore.finished.next": "⟦Çĥëçķ ŧĥàŧ ëàçĥ ɱàçĥïñë šĥôŵš àš çôññëçŧëð, ŧĥëñ ļôôķ àŧ ŧĥë {count, plural, one {# held outside action} other {# held outside actions}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.plugins.versions.restoreNamed": "⟦Ĝô ƀàçķ àñð ŕëšŧôŕë ïŧš ðàŧà, ṽëŕšïôñ {version} ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "settings.plugins.versions.updateNamed": "⟦Ŕëṽïëŵ ûþðàŧë ŧô {version} ŧëšŧ çô⟧"
+  "settings.plugins.versions.updateNamed": "⟦Ŕëṽïëŵ ûþðàŧë ŧô {version} ŧëšŧ çô⟧",
+  "settings.audit.offline": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥë àûðïŧ ļôĝ ƒôŕ ŧĥïš þëŕïôð ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "shell.states.historyOffline": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥë ĥïšŧôŕÿ ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
 }

@@ -295,6 +295,18 @@ test("the history shows loading rows until the list answers", async ({ page }) =
   await expect(panel(page).getByRole("row")).toHaveCount(3);
 });
 
+test("History first opened offline says so with no loading rows, and loads when back", async ({ page, context }) => {
+  await open(page);
+  await context.setOffline(true);
+  await history.click(page);
+  await expect(panel(page).getByRole("status")).toHaveText(
+    "You’re offline. The history loads when the connection is back.",
+  );
+  await expect(panel(page).locator(".ui-skeleton")).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(panel(page).getByRole("row")).toHaveCount(3);
+});
+
 test("Show older loads the next page and goes when there is no more", async ({ page }) => {
   const many: DraftRevisionRow[] = Array.from({ length: 12 }, (_, index) => ({
     id: uuid(4000 + index),

@@ -5,6 +5,7 @@ import * as UI from "@bakery/ui";
 import type { AuditEventItem } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { isForbiddenFailure } from "../app/async-state.ts";
+import { OfflineRead, waitsForConnection } from "../shell/offline-read.tsx";
 import { focusAfterPaint, usePagedFocus } from "../app/focus.ts";
 import { organizationQueryOptions } from "../api/query.ts";
 import { protectedQueryKey } from "../app/query-scope.ts";
@@ -223,6 +224,7 @@ export function AuditEventsPage({ scope: audience }: {
     enabled: audience === "installation" || organizationId !== null,
     retry: false,
   });
+  const offlineRead = waitsForConnection(events);
   const forbidden = events.isError && isForbiddenFailure(events.error);
   // Names for the people and the organization a row mentions. Neither read is
   // needed to show the list, so a failure of either leaves short identifiers.
@@ -347,7 +349,7 @@ export function AuditEventsPage({ scope: audience }: {
       }
     });
   };
-  const showTable = !events.isError && !(
+  const showTable = !offlineRead && !events.isError && !(
     !events.isPending && rows.length === 0
   );
   return (
@@ -370,7 +372,7 @@ export function AuditEventsPage({ scope: audience }: {
                 {translate("settings.audit.forbidden")}
               </UI.AlertBanner>
             )
-            : events.isPending
+            : events.isPending && !offlineRead
             ? (
               <UI.AlertBanner tone="information">
                 {translate("settings.audit.loading")}
@@ -443,6 +445,9 @@ export function AuditEventsPage({ scope: audience }: {
                     title={translate("settings.audit.error.title")}
                   />
                 )
+                : null}
+              {offlineRead
+                ? <OfflineRead message={translate("settings.audit.offline")} />
                 : null}
               {!events.isPending && !events.isError && rows.length === 0
                 ? (

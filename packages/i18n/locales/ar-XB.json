@@ -8998,5 +8998,7 @@
   "installation.backups.settings.schedule.localWeekly": "⟪{day} {time} your time.⟫",
   "installation.restore.finished.next": "⟪Check that each machine shows as connected, then look at the {count, plural, one {# held outside action} other {# held outside actions}}.⟫",
   "settings.plugins.versions.restoreNamed": "⟪Go back and restore its data, version {version}⟫",
-  "settings.plugins.versions.updateNamed": "⟪Review update to {version}⟫"
+  "settings.plugins.versions.updateNamed": "⟪Review update to {version}⟫",
+  "settings.audit.offline": "⟪You’re offline. The audit log for this period loads when the connection is back.⟫",
+  "shell.states.historyOffline": "⟪You’re offline. The history loads when the connection is back.⟫"
 }

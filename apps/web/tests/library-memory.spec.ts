@@ -551,6 +551,24 @@ for (
       await expect(row(page, 1)).toBeVisible();
     });
 
+    test("a fact first opened offline says its history waits, and loads it when back", async ({ page, context }) => {
+      await memoryFixture(page);
+      await page.goto("/library?tab=memory");
+      await expect(row(page, 1)).toBeVisible();
+      await context.setOffline(true);
+      await row(page, 1).getByRole("button", { name: /^Open fact:/ }).click();
+      const sheet = page.getByTestId("memory-fact");
+      await expect(
+        sheet.getByRole("status").filter({
+          hasText:
+            "You’re offline. The history loads when the connection is back.",
+        }),
+      ).toBeVisible();
+      await context.setOffline(false);
+      await expect(sheet.getByTestId("memory-history").getByRole("listitem"))
+        .toHaveCount(3);
+    });
+
     test("a fact with a deleted source says so and what to do; no access names nothing", async ({ page }) => {
       await memoryFixture(page);
       await page.goto("/library?tab=memory");

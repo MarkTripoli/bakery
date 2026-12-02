@@ -308,6 +308,26 @@ async function organizationAuditFixture(
 }
 
 test.describe("organization audit log", () => {
+  test("offline, a period never read says so instead of loading, and loads when back", async ({ page, context }) => {
+    await organizationAuditFixture(page, { items: [orgRow(3)] });
+    await page.goto("/settings/audit");
+    const rows = page.locator('[data-paged-list="audit"]');
+    await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+    await context.setOffline(true);
+    await page.getByLabel("Period").selectOption("7");
+    await expect(
+      page.getByRole("status").filter({
+        hasText:
+          "You’re offline. The audit log for this period loads when the connection is back.",
+      }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Period")).toHaveValue("7");
+    await expect(page.getByText("Loading the audit log.")).toHaveCount(0);
+    await expect(rows.getByText("Loading…")).toHaveCount(0);
+    await context.setOffline(false);
+    await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+  });
+
   test("filters sit on one row at their natural width and the caption is not shown", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await organizationAuditFixture(page, { items: [orgRow(3)] });
