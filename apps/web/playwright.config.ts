@@ -140,6 +140,10 @@ export const REAL_M1_SPECS: readonly string[] = [
   "**/m1-journey-real.spec.ts",
 ];
 
+export const REAL_INSTALLATION_SPECS: readonly string[] = [
+  "**/installation-settings-real-api.spec.ts",
+];
+
 /**
  * Repository rules (#65) against the real API: a Deno child
  * (tests/helpers/repository-rules-server.child.ts) runs the real Bakery app on a
@@ -222,6 +226,7 @@ export default defineConfig({
         ...REAL_M1_SPECS,
         ...REAL_RULES_SPECS,
         ...REAL_SSO_SPECS,
+        ...REAL_INSTALLATION_SPECS,
       ],
       ...consumerSelection("desktop"),
     },
@@ -235,6 +240,7 @@ export default defineConfig({
         ...REAL_M1_SPECS,
         ...REAL_RULES_SPECS,
         ...REAL_SSO_SPECS,
+        ...REAL_INSTALLATION_SPECS,
       ],
       ...consumerSelection("mobile"),
     },
@@ -290,6 +296,16 @@ export default defineConfig({
       testMatch: process.env.BAKERY_REAL_API === "1" &&
           process.env.BAKERY_REAL_API_M1 === "1"
         ? [...REAL_M1_SPECS]
+        : [],
+      workers: 1,
+      fullyParallel: false,
+    },
+    {
+      name: "desktop-real-installation",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: process.env.BAKERY_REAL_API === "1" &&
+          process.env.BAKERY_REAL_API_INSTALLATION === "1"
+        ? [...REAL_INSTALLATION_SPECS]
         : [],
       workers: 1,
       fullyParallel: false,
