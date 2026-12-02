@@ -3,6 +3,7 @@ import {
   definition,
   libraryFixture,
   type Options,
+  PERSON_ORIGIN,
   uuid,
 } from "./helpers/library-fixture.ts";
 import { repository, repositoryBody } from "./helpers/projects-fixture.ts";
@@ -83,6 +84,7 @@ async function editor(page: Page, setup: Setup = {}) {
       inputs: setup.inputs ?? {},
       steps: [{ id: "brief", uses: "task.brief" }],
     },
+    ...PERSON_ORIGIN,
     digest: String(server.version).padStart(2, "0").repeat(32),
     status: server.status,
     createdBy: uuid(1),
@@ -382,6 +384,7 @@ test.describe("workflow editor: a published workflow", () => {
       revision: 1,
       sourceYaml: "",
       normalizedSpec: { steps: [{ id: "brief", uses: "task.brief" }] },
+      ...PERSON_ORIGIN,
       digest: "01".repeat(32),
       status: "published",
       createdBy: uuid(1),

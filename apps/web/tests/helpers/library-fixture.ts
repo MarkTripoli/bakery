@@ -180,6 +180,12 @@ const digestOf = (steps: unknown): string => {
   }
   return parts.join("");
 };
+export const PERSON_ORIGIN = {
+  originKind: "person",
+  originProposalId: null,
+  originConversationId: null,
+};
+
 const versionBody = (row: VersionRow) => ({
   id: row.id,
   workflowId: row.workflowId,

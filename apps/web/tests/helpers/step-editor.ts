@@ -3,6 +3,7 @@ import {
   definition,
   libraryFixture,
   type Options,
+  PERSON_ORIGIN,
   uuid,
 } from "./library-fixture.ts";
 import { MOCK_ORGANIZATION_ID } from "./mock-session.ts";
@@ -104,6 +105,7 @@ export async function stepEditor(page: Page, setup: Setup = {}) {
     revision: 2,
     sourceYaml: "",
     normalizedSpec: { steps: server.steps },
+    ...PERSON_ORIGIN,
     digest: String(server.version).padStart(2, "0").repeat(32),
     status: "draft",
     createdBy: uuid(1),
