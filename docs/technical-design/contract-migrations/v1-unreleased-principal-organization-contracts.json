@@ -1,13 +1,34 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "62114a75eabaa9bca4bef24fe69516bbad19e251"
+    "c5e6cce0cc9d8951e580f1d592a35ab8b339e730"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:38466e3a579d5c6a9628299e432614ca97cc55f4a1cdbe02739f88fa5dae2f31",
-  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 62114a75. The earlier approval for 23848e3a is displaced.",
+  "targetCompatibilityDigest": "sha256:25270bf19f8cf9a8cea75b993ea54f845f32962ffe818b59d3fa1e3d4ad3ddab",
+  "reason": "Maintenance operations say whether an Admin or auto-update started them (#1136), onto main c5e6cce0. The earlier approval for ce8b4dd3 and 2edb1573 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "2edb157338f7db2c75cbaf3d91fa17223395d3fe",
+        "ce8b4dd36397acdba4e349a6506aed60ec497a29"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:f3416313a7c7195cbcfee73c1762b79858d0bb8e998475ce0ec45511206136aa",
+      "reason": "Maintenance operations say whether an Admin or auto-update started them (#1136), onto main ce8b4dd3. The caseCount approval for 62114a75 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "62114a75eabaa9bca4bef24fe69516bbad19e251"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:38466e3a579d5c6a9628299e432614ca97cc55f4a1cdbe02739f88fa5dae2f31",
+      "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 62114a75. The earlier approval for 23848e3a is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
