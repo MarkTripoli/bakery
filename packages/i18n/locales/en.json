@@ -8722,6 +8722,7 @@
   "machines.software.confirm.title": "Update {name} to {version}?",
   "machines.software.confirm.body": "If {machine} is running work, Bakery waits until it finishes. No new work starts on {machine} until this is done.",
   "machines.software.confirm.offline": "{machine} is offline, so this starts when it is back.",
+  "machines.software.confirm.replaces": "Bakery cancels the stuck update and starts a new one.",
   "machines.software.confirm.patience": "If {name} is still busy after 30 minutes, nothing changes and you can try again.",
   "machines.software.confirm.external": "{name} was installed on this machine without Bakery. Updating it lets Bakery update this copy from now on.",
   "machines.software.confirm.cancel": "Cancel",

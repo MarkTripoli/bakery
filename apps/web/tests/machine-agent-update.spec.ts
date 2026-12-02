@@ -346,6 +346,9 @@ test.describe("updating a coding agent from its row", () => {
     await row(page).getByRole("button", { name: "Try again", exact: true })
       .click();
     await expect(confirm(page)).toContainText("Update Claude Code to 1.1.0?");
+    await expect(confirm(page)).toContainText(
+      "Bakery cancels the stuck update and starts a new one.",
+    );
     expect(w.cancels).toEqual([]);
     await still(page, "agent-update-stuck-try-again");
     await confirm(page).getByRole("button", { name: "Update", exact: true })

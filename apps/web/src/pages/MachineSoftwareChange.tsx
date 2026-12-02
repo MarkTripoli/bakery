@@ -180,6 +180,13 @@ export function SoftwareConfirm(
       }
     >
       <UI.Stack gap="compact">
+        {pending?.replaces !== undefined
+          ? (
+            <UI.Text>
+              {message(translate, "machines.software.confirm.replaces")}
+            </UI.Text>
+          )
+          : null}
         <UI.Text>
           {message(translate, "machines.software.confirm.body", { machine })}
         </UI.Text>
