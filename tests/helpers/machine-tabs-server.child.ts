@@ -68,7 +68,6 @@ console.log(JSON.stringify({
   controlUrl: `http://127.0.0.1:${controller.addr.port}`,
   publicOrigin: authTestOrigin,
   adminCookie: f.adminCookie,
-  developerCookie: f.adminCookie,
   organizationId: f.organizationId,
   workerHostId,
 }));

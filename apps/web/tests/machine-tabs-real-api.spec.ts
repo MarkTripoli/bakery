@@ -1,7 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import { type Page, test } from "@playwright/test";
 import {
-  type ChildServer,
+  type AdminChildServer,
   control,
   expect,
   forwardToApi,
@@ -21,11 +21,11 @@ test.describe("Machine tabs against the real API", () => {
     "set BAKERY_REAL_API=1 and BAKERY_REAL_API_MACHINE_TABS=1 with a test database for the child API",
   );
   let child: ChildProcess | undefined;
-  let server: ChildServer & { workerHostId: string };
+  let server: AdminChildServer & { workerHostId: string };
   test.beforeAll(async () => {
     test.setTimeout(laneBudgetMs(180_000));
     ({ child, server } = await startChild<
-      ChildServer & { workerHostId: string }
+      AdminChildServer & { workerHostId: string }
     >(
       "tests/helpers/machine-tabs-server.child.ts",
     ));
