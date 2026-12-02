@@ -1805,7 +1805,14 @@ export async function deleteSubtree(
   const rows = await subtree(tx, organizationId, id);
   const ids = rows.map((row) => row.id);
   const bytes = await subtreeBytes(tx, organizationId, ids);
-  // The parent key restricts deletes, so the deepest level goes first.
+  await tx.query(
+    "delete from bakery.storage_snapshot_files as pin" +
+      " using bakery.storage_file_versions as version" +
+      " where pin.organization_id = $1 and version.organization_id = $1" +
+      " and pin.file_version_id = version.id" +
+      " and version.entry_id = any($2::uuid[])",
+    [organizationId, ids],
+  );
   const byDepth = new Map<number, string[]>();
   for (const row of rows) {
     byDepth.set(row.depth, [...(byDepth.get(row.depth) ?? []), row.id]);

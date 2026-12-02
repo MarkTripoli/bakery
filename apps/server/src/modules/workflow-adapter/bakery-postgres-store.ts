@@ -45,6 +45,7 @@ import {
 import { canonicalJson } from "../../platform/canonical-json.ts";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
 import { workspaceHeads } from "../work/workspace-revisions.ts";
+import { captureStepWorkspace } from "../work/files-workspaces.ts";
 import { requestHumanApproval, stopRun } from "../work/human-approval-store.ts";
 import {
   budgetContentDigest,
@@ -1353,6 +1354,12 @@ async function finishEngineStep(
     [row.organizationId, row.runStepId, JSON.stringify(output)],
   );
   if (completed.rows[0] === undefined) return { key, terminal: true };
+  if (ending === "completed") {
+    await captureStepWorkspace(transaction, {
+      organizationId: row.organizationId,
+      runStepId: row.runStepId,
+    });
+  }
   const runUpdate = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
         set status = 'running', started_at = coalesce(started_at, now()),

@@ -62,16 +62,54 @@ export async function admitFilesWorkspaces(
     const folderId = input.folders.get(name);
     if (folderId === undefined) continue;
     const permitted = access === "write" ? mayEditAt : mayViewAt;
-    if (
-      !await permitted(tx, input.organizationId, input.principalId, folderId)
+    for (
+      const entryId of await folderTree(tx, input.organizationId, folderId)
     ) {
-      throw new StandardError({
-        code: "STATE_CONFLICT",
-        params: { reason: "workspace_folder_not_permitted" },
-      });
+      if (
+        !await permitted(tx, input.organizationId, input.principalId, entryId)
+      ) {
+        throw new StandardError({
+          code: "STATE_CONFLICT",
+          params: { reason: "workspace_folder_not_permitted" },
+        });
+      }
     }
   }
   return Object.fromEntries(input.folders);
+}
+
+async function folderTree(
+  tx: PgTransactionClient,
+  organizationId: string,
+  folderId: string,
+): Promise<readonly string[]> {
+  const found = await tx.query<{ id: string }>(
+    `with recursive tree as (
+       select id, 0 as depth from bakery.storage_entries
+        where organization_id = $1 and id = $2 and trashed_at is null
+       union all
+       select child.id, tree.depth + 1
+         from bakery.storage_entries child
+         join tree on child.organization_id = $1 and child.parent_id = tree.id
+        where child.kind = 'folder' and child.trashed_at is null
+          and tree.depth < 64)
+     select id from tree`,
+    [organizationId, folderId],
+  );
+  return found.rows.map((row) => row.id);
+}
+
+async function folderIsLive(
+  tx: PgTransactionClient,
+  organizationId: string,
+  folderId: string,
+): Promise<boolean> {
+  const found = await tx.query(
+    `select 1 from bakery.storage_entries
+      where organization_id = $1 and id = $2 and trashed_at is null`,
+    [organizationId, folderId],
+  );
+  return found.rows.length === 1;
 }
 
 export async function startFilesWorkspaces(
@@ -129,6 +167,7 @@ export async function captureStepWorkspace(
   }
   const folderId = row.snapshot.filesWorkspaces[declared.workspace.name];
   if (folderId === undefined) return;
+  if (!await folderIsLive(tx, input.organizationId, folderId)) return;
   const chain = {
     organizationId: input.organizationId,
     runId: row.run_id,

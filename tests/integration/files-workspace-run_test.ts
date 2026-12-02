@@ -26,6 +26,7 @@ import {
   workerRequest,
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { createArtifactPublishStepRunner } from "../../apps/server/src/modules/work/artifact-publish-step.ts";
 
 const briefStep = (id: string, needs: string[]) => ({
   id,
@@ -226,7 +227,7 @@ async function studio(fixture: WorkerFixture) {
       },
     );
   };
-  return { folder, folderId, startRun };
+  return { folder, folderId, startRun, applicationId, versionId };
 }
 
 Deno.test("a project made before folders were created with it can hold a workspace after the backfill (#450)", () =>
@@ -386,4 +387,309 @@ Deno.test("a run grows its files workspace chain by one folder snapshot per writ
     )).rows.map((row) => row.id);
     assertEquals(kept.length, 2);
     assertEquals(kept[0], pinned.fileVersionId);
+  }, { env: presetBudgetEnv }));
+
+async function engineFor(
+  fixture: WorkerFixture,
+  runId: string,
+  engineSteps = false,
+) {
+  const engine = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 1,
+    budgetPolicy: presetBudgetPolicy,
+    ...(engineSteps
+      ? {
+        engineSteps: createArtifactPublishStepRunner({
+          database: fixture.pgDatabase,
+        }),
+      }
+      : {}),
+  });
+  const owner = await engine.acquireEngineOwner(
+    runId,
+    crypto.randomUUID(),
+    600_000,
+  );
+  assert(owner !== undefined);
+  return { engine, owner };
+}
+
+async function takeOver(
+  fixture: WorkerFixture,
+  runId: string,
+  stepKey: string,
+) {
+  const { rows: [run] } = await fixture.pgDatabase.query<{ taskId: string }>(
+    'select task_id as "taskId" from bakery.workflow_runs where id = $1',
+    [runId],
+  );
+  const { rows: [artifact] } = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.artifacts (organization_id, task_id, artifact_type, name)
+     values ($1, $2, 'brief', $3) returning id`,
+    [fixture.organizationId, run!.taskId, `brief-${crypto.randomUUID()}`],
+  );
+  const { rows: [version] } = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.artifact_versions (
+       organization_id, artifact_id, task_id, author_id, revision, content,
+       sha256, size_bytes, media_type
+     ) values ($1, $2, $3, $4, 1, $5, $6, 3, 'application/json') returning id`,
+    [
+      fixture.organizationId,
+      artifact!.id,
+      run!.taskId,
+      fixture.principalId,
+      new Uint8Array([1, 2, 3]),
+      "ab".repeat(32),
+    ],
+  );
+  const response = await apiCall(
+    fixture,
+    fixture,
+    "POST",
+    `/v1/runs/${runId}/steps/${stepKey}/takeover`,
+    {
+      body: {
+        mode: "complete",
+        artifactId: artifact!.id,
+        versionId: version!.id,
+        reason: "Finished by hand.",
+      },
+    },
+  );
+  assertEquals(response.status, 201, await response.clone().text());
+  await response.body?.cancel();
+}
+
+async function chainFiles(fixture: WorkerFixture, runId: string) {
+  const described = [];
+  for (const row of await chain(fixture, runId)) {
+    described.push({
+      step: row.step,
+      files: (await snapshotFiles(fixture, row.revision)).map((file) =>
+        file.path
+      ),
+    });
+  }
+  return described;
+}
+
+Deno.test("a step finished by hand captures the files workspace (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, startRun } = await studio(fixture);
+    const run = await expectJson<{ id: string }>(await startRun(), 201);
+    const { engine, owner } = await engineFor(fixture, run.id);
+    const key = await engine.findNext(run.id, owner);
+    assert(key);
+    assert((await engine.admit(key, owner)).jobId !== undefined);
+    await putFile(fixture, `${folder}/by-hand.txt`, "hand");
+    await takeOver(fixture, run.id, key.stepKey);
+    const described = await chainFiles(fixture, run.id);
+    assertEquals(described.length, 2, JSON.stringify(described));
+    assertEquals(described[1], { step: key.stepKey, files: ["by-hand.txt"] });
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a writing step the engine settles captures the files workspace (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, applicationId } = await studio(fixture);
+    const publishing = {
+      ...definition,
+      name: "files-publish",
+      steps: [
+        briefStep("first", []),
+        {
+          id: "publish",
+          needs: ["first"],
+          uses: "artifact.publish",
+          workspace: { name: "raw_footage", access: "write" },
+          with: { artifact: "$step.first.artifact" },
+        },
+        {
+          id: "approve",
+          needs: ["publish"],
+          uses: "human.approval",
+          with: { prompt: "$workspace.raw_footage.revision" },
+        },
+      ],
+    };
+    const { versionId } = await publishWorkflow(
+      fixture,
+      fixture,
+      "files-publish",
+      publishing,
+    );
+    const task = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+        body: {
+          applicationId,
+          taskType: "maintenance",
+          title: "Publish",
+          description: "Publish.",
+        },
+      }),
+      201,
+    );
+    const run = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+        body: {
+          workflowVersionId: versionId,
+          executionMode: "cloud_only",
+          budgetLimitUsd: "5.00",
+          inputs: {
+            brief: {
+              title: "Publish",
+              description: "Publish.",
+              taskType: "maintenance",
+            },
+          },
+        },
+      }),
+      201,
+    );
+    const { engine, owner } = await engineFor(fixture, run.id, true);
+    const worker = await registeredWorker(fixture, { slots: 1 });
+    const first = await engine.findNext(run.id, owner);
+    assert(first);
+    assert((await engine.admit(first, owner)).jobId !== undefined);
+    await writeThenCompleteBrief(fixture, worker, `${folder}/a.txt`);
+    await putFile(fixture, `${folder}/added-before-publish.txt`, "late");
+    const publish = await engine.findNext(run.id, owner);
+    assert(publish);
+    await engine.admit(publish, owner);
+    const described = await chainFiles(fixture, run.id);
+    const last = described.at(-1)!;
+    assertEquals(last.step, publish.stepKey, JSON.stringify(described));
+    assert(
+      last.files.includes("added-before-publish.txt"),
+      JSON.stringify(described),
+    );
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a step that finishes after its workspace folder was trashed adds no empty revision (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, folderId, startRun } = await studio(fixture);
+    await putFile(fixture, `${folder}/notes.txt`, "first cut");
+    const run = await expectJson<{ id: string }>(await startRun(), 201);
+    const { engine, owner } = await engineFor(fixture, run.id);
+    const key = await engine.findNext(run.id, owner);
+    assert(key);
+    assert((await engine.admit(key, owner)).jobId !== undefined);
+    await fixture.pgDatabase.query(
+      "update bakery.storage_entries set trashed_at = now() where id = $1",
+      [folderId],
+    );
+    await takeOver(fixture, run.id, key.stepKey);
+    assertEquals(await chainFiles(fixture, run.id), [
+      { step: null, files: ["notes.txt"] },
+    ]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("starting a writing run needs access to every folder under the workspace (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, startRun } = await studio(fixture);
+    const { id: innerId } = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/storage/folders", {
+        body: { path: `${folder}/inner` },
+      }),
+      201,
+    );
+    await putFile(fixture, `${folder}/inner/inner.txt`, "inner");
+    const member = await addMember(fixture, "dave", "developer");
+    await expectJson(await startRun(member.cookie), 201);
+    await expectJson(
+      await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/storage/folders/${innerId}/restriction`,
+        { body: { restricted: true } },
+      ),
+      200,
+    );
+    const problem = await expectJson<{ code: string }>(
+      await startRun(member.cookie),
+      409,
+    );
+    assertEquals(problem.code, "STATE_CONFLICT", JSON.stringify(problem));
+  }, { env: presetBudgetEnv }));
+
+Deno.test("purging a file removes it from every workspace snapshot (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, folderId, startRun } = await studio(fixture);
+    await putFile(fixture, `${folder}/notes.txt`, "first cut");
+    await putFile(fixture, `${folder}/keep.txt`, "keep");
+    await expectJson(await startRun(), 201);
+    const { rows: [entry] } = await fixture.pgDatabase.query<{ id: string }>(
+      "select id from bakery.storage_entries where parent_id = $1 and name = 'notes.txt'",
+      [folderId],
+    );
+    const purged = await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/storage/entries/${entry!.id}/purge`,
+      {},
+    );
+    assert(purged.status < 300, await purged.clone().text());
+    await purged.body?.cancel();
+    const pinned = await fixture.pgDatabase.query<{ path: string }>(
+      "select path from bakery.storage_snapshot_files where organization_id = $1 order by path",
+      [fixture.organizationId],
+    );
+    assertEquals(pinned.rows.map((row) => row.path), ["keep.txt"]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("an automation of a workflow that writes a project folder needs no repository (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { applicationId, versionId } = await studio(fixture);
+    const elsewhere = {
+      ...definition,
+      name: "files-elsewhere",
+      steps: [{
+        id: "flow",
+        steps: [{
+          ...briefStep("first", []),
+          workspace: { name: "no_such_folder", access: "write" },
+        }],
+      }],
+    };
+    const { versionId: elsewhereId } = await publishWorkflow(
+      fixture,
+      fixture,
+      "files-elsewhere",
+      elsewhere,
+    );
+    const automation = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/automations", {
+        body: { slug: "footage", name: "Footage", description: "Footage." },
+      }),
+      201,
+    );
+    const create = (workflowVersionId: string) =>
+      apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/automations/${automation.id}/versions`,
+        {
+          body: {
+            trigger: { type: "schedule", cron: "0 3 * * *", timezone: "UTC" },
+            workflowVersionId,
+            inputs: {
+              brief: {
+                title: "Cut",
+                description: "Cut.",
+                taskType: "maintenance",
+              },
+            },
+            applicationId,
+            budgetLimitUsd: "5",
+            brief: "Cut.",
+            misfirePolicy: "coalesce",
+            overlapPolicy: "skip",
+          },
+        },
+      );
+    await expectJson(await create(elsewhereId), 422);
+    await expectJson(await create(versionId), 201);
   }, { env: presetBudgetEnv }));
