@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
+import { FieldErrorContext } from "../atoms/field-error.ts";
 import "../controls.css";
 
 export type FieldProps = {
@@ -46,6 +47,12 @@ export function Field(
     variant = "input",
   }: FieldProps,
 ) {
+  const errorId = useId();
+  const control = (
+    <FieldErrorContext.Provider value={error ? errorId : undefined}>
+      {children}
+    </FieldErrorContext.Provider>
+  );
   const counterLine = counter === undefined ? null : (
     <div
       className="ui-field__counter"
@@ -88,9 +95,13 @@ export function Field(
       {layout === "inline"
         ? (
           <div className="ui-field__body">
-            {children}
+            {control}
             {error
-              ? <div className="ui-field__error" role="alert">{error}</div>
+              ? (
+                <div className="ui-field__error" id={errorId} role="alert">
+                  {error}
+                </div>
+              )
               : null}
             {!error && hint
               ? <div className="ui-field__hint">{hint}</div>
@@ -100,9 +111,13 @@ export function Field(
         )
         : (
           <>
-            {children}
+            {control}
             {error
-              ? <div className="ui-field__error" role="alert">{error}</div>
+              ? (
+                <div className="ui-field__error" id={errorId} role="alert">
+                  {error}
+                </div>
+              )
               : null}
             {!error && hint
               ? <div className="ui-field__hint">{hint}</div>

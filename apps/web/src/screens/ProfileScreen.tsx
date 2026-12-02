@@ -88,9 +88,6 @@ export function ProfileScreen(
   ) => (
     <UI.TextInput
       autoComplete={options.autoComplete}
-      describedBy={errors[name]
-        ? `${PROFILE_FIELD_IDS[name]}-error`
-        : undefined}
       disabled={false}
       id={PROFILE_FIELD_IDS[name]}
       inputMode={options.inputMode}

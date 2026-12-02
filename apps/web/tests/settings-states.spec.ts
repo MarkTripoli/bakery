@@ -663,9 +663,15 @@ test.describe("security suite keyboard-only completion", () => {
     await tabTo(page, password);
     await page.keyboard.type("wrong-password");
     await page.keyboard.press("Enter");
+    await expect(page.getByText("We couldn’t verify that password."))
+      .toBeVisible();
+    await expect(password).toHaveAccessibleDescription(
+      "We couldn’t verify that password.",
+    );
+    await expect(password).toHaveAttribute("aria-invalid", "true");
     await expect(
       page.getByRole("alert").filter({ hasText: "We couldn’t complete that" }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(password).toBeFocused();
     await page.keyboard.press("Control+A");
     await page.keyboard.type("correct-horse");

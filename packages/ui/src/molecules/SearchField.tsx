@@ -3,6 +3,7 @@ import {
   type SemanticNativeProps,
   withoutSemanticOwnerProps,
 } from "../foundations/semantic-native-props.ts";
+import { useDescribedBy } from "../atoms/field-error.ts";
 import "../controls.css";
 
 export type SearchFieldProps =
@@ -29,8 +30,10 @@ export function SearchField(
 ) {
   const props = withoutSemanticOwnerProps(unsafeProps);
   const messageId = useId();
-  const describedBy = [ariaDescribedBy, message ? messageId : undefined]
-    .filter(Boolean).join(" ") || undefined;
+  const describedBy = useDescribedBy(
+    [ariaDescribedBy, message ? messageId : undefined].filter(Boolean)
+      .join(" ") || undefined,
+  );
   return (
     <div
       className={`ui-search-field ui-search-field--${variant}`}

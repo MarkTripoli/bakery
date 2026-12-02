@@ -126,7 +126,6 @@ function OptionInput(
     >
       <UI.TextInput
         autoComplete="off"
-        describedBy={message ? messageId : undefined}
         id={id}
         inputMode={field.kind === "integer" ? "numeric" : "text"}
         invalid={Boolean(message)}
