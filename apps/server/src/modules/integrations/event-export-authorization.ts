@@ -32,7 +32,8 @@ export type ExportRefusal =
   /** The source resource is no longer selected, or is no longer available. */
   | "source_not_exportable"
   /** The destination is disabled, tombstoned or unhealthy for delivery. */
-  | "destination_not_exportable";
+  | "destination_not_exportable"
+  | "sender_not_authorized";
 
 export type ExportDecision =
   | { readonly ok: true }

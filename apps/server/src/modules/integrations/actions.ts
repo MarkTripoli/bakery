@@ -4,6 +4,13 @@ import {
   WEBHOOK_ENDPOINT_KIND,
 } from "./destinations.ts";
 import {
+  authorizeSubscriptionRead,
+  createSubscription,
+  createSubscriptionListHandler,
+  getSubscription,
+  updateSubscription,
+} from "./subscriptions.ts";
+import {
   type ActionAuthorityRunner,
   type ActionContext,
   type ActionDefinition,
@@ -872,6 +879,11 @@ export function createIntegrationsActionRegistry(
     access: ActionAccess.DeveloperAndResourceRead,
     authorize: authorizeEffectRead,
   } as const;
+  const subscriptionQuery = {
+    ...memberQuery,
+    access: ActionAccess.DeveloperAndSourceRead,
+    authorize: authorizeSubscriptionRead,
+  } as const;
   registry.register({
     name: IntegrationsImplementedAction.IntegrationConnectionsList,
     method: HttpMethod.Get,
@@ -923,6 +935,22 @@ export function createIntegrationsActionRegistry(
     output: contractSchemas.ExternalEffect,
     policy: effectQuery,
     handler: getIntegrationEffect,
+  }).register({
+    name: IntegrationsImplementedAction.IntegrationSubscriptionsList,
+    method: HttpMethod.Get,
+    path: "/v1/integration-connections/:id/subscriptions",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas["Page<IntegrationEventSubscription>"],
+    policy: subscriptionQuery,
+    handler: createSubscriptionListHandler(dependencies.cursorSecret),
+  }).register({
+    name: IntegrationsImplementedAction.IntegrationSubscriptionsGet,
+    method: HttpMethod.Get,
+    path: "/v1/integration-connections/:id/subscriptions/:subscriptionId",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.IntegrationEventSubscription,
+    policy: subscriptionQuery,
+    handler: getSubscription,
   });
   // Admin edits: Idempotency-Key and a strong If-Match naming the
   // connection version are both required; the check needs the key only.
@@ -1015,6 +1043,24 @@ export function createIntegrationsActionRegistry(
     policy: adminEdit,
     explicitIdempotency: "key-and-if-match",
     handler: updateDestination,
+  }).register({
+    name: IntegrationsImplementedAction.IntegrationSubscriptionsCreate,
+    method: HttpMethod.Post,
+    path: "/v1/integration-connections/:id/subscriptions",
+    input: contractSchemas.IntegrationSubscriptionCreate,
+    output: contractSchemas.IntegrationEventSubscription,
+    policy: adminEdit,
+    explicitIdempotency: "key",
+    handler: createSubscription,
+  }).register({
+    name: IntegrationsImplementedAction.IntegrationSubscriptionsUpdate,
+    method: HttpMethod.Patch,
+    path: "/v1/integration-connections/:id/subscriptions/:subscriptionId",
+    input: contractSchemas.IntegrationSubscriptionUpdate,
+    output: contractSchemas.IntegrationEventSubscription,
+    policy: adminEdit,
+    explicitIdempotency: "key-and-if-match",
+    handler: updateSubscription,
   }).register({
     name: IntegrationsImplementedAction.IntegrationConnectionsCheck,
     method: HttpMethod.Post,

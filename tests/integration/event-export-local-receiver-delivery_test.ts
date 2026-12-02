@@ -61,6 +61,7 @@ async function deliver(
     resolve: () => Promise.resolve(["127.0.0.1"]),
     localReceiver,
     reloadAuthority: () => Promise.resolve(snapshot()),
+    senderAuthorized: () => Promise.resolve(true),
     ledger: {
       record: () => Promise.resolve({ deliveryId: crypto.randomUUID() }),
       settle: () => Promise.resolve(),
