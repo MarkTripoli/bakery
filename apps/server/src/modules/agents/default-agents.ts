@@ -1,0 +1,131 @@
+import type { z } from "zod";
+import type { ActionContext } from "@bakery/contracts/action-registry";
+import type { contractSchemas } from "@bakery/contracts/contracts";
+import {
+  requireCommandMetadata,
+  StandardError,
+  unprocessable,
+} from "@bakery/contracts/http";
+import { appendAudit } from "@bakery/persistence";
+import type { PgTransactionClient } from "../../platform/database.ts";
+import {
+  DEFAULT_AGENT_ROLES,
+  defaultAgentId,
+  type DefaultAgentRole,
+  judgeDefaultAgent,
+  readDefaultAgents,
+  type StoredDefaultAgents,
+} from "../work/default-agents.ts";
+import { requireWorkTransaction } from "../work/work-transaction.ts";
+
+async function choice(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  stored: StoredDefaultAgents | null,
+  role: DefaultAgentRole,
+) {
+  const agentId = defaultAgentId(stored, role);
+  if (agentId === null) return null;
+  const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
+  if (verdict === null) return null;
+  return { agentId, name: verdict.name, state: verdict.state };
+}
+
+async function projection(
+  transaction: PgTransactionClient,
+  organizationId: string,
+) {
+  const stored = await readDefaultAgents(transaction, organizationId);
+  return {
+    writer: await choice(transaction, organizationId, stored, "writer"),
+    reviewer: await choice(transaction, organizationId, stored, "reviewer"),
+    version: stored?.version ?? 0,
+  };
+}
+
+export async function getAgentDefaults(context: ActionContext) {
+  const { transaction, organizationId } = requireWorkTransaction(context);
+  return await projection(transaction, organizationId);
+}
+
+async function assertNewChoiceUsable(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  role: DefaultAgentRole,
+  agentId: string,
+): Promise<void> {
+  const verdict = await judgeDefaultAgent(transaction, organizationId, agentId);
+  const path = [`${role}AgentId`];
+  if (verdict === null) throw unprocessable(path, "agent_unknown");
+  if (verdict.state !== "ready") {
+    throw unprocessable(path, `agent_${verdict.state}`);
+  }
+}
+
+function assertExpectedVersion(
+  stored: StoredDefaultAgents | null,
+  expectedVersion: number | undefined,
+): void {
+  if (stored !== null && expectedVersion === undefined) {
+    throw new StandardError({ code: "PRECONDITION_REQUIRED" });
+  }
+  if (expectedVersion !== undefined && expectedVersion !== stored?.version) {
+    throw new StandardError({ code: "PRECONDITION_FAILED" });
+  }
+}
+
+export async function putAgentDefaults(
+  context: ActionContext,
+  input: z.output<typeof contractSchemas.AgentDefaultsPut>,
+) {
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
+  const stored = await readDefaultAgents(transaction, organizationId, {
+    lock: true,
+  });
+  assertExpectedVersion(
+    stored,
+    requireCommandMetadata(context).expectedVersion,
+  );
+  for (const role of DEFAULT_AGENT_ROLES) {
+    const agentId = input[`${role}AgentId`];
+    if (agentId !== null && agentId !== defaultAgentId(stored, role)) {
+      await assertNewChoiceUsable(transaction, organizationId, role, agentId);
+    }
+  }
+  const saved = await transaction.query<{ version: number }>(
+    `insert into bakery.organization_agent_defaults as defaults (
+       organization_id, writer_agent_id, reviewer_agent_id,
+       updated_by_principal_id
+     ) values ($1, $2, $3, $4)
+     on conflict (organization_id) do update
+       set writer_agent_id = excluded.writer_agent_id,
+           reviewer_agent_id = excluded.reviewer_agent_id,
+           updated_by_principal_id = excluded.updated_by_principal_id,
+           updated_at = now(),
+           version = defaults.version + 1
+       where defaults.version = $5
+     returning version`,
+    [
+      organizationId,
+      input.writerAgentId,
+      input.reviewerAgentId,
+      principalId,
+      stored?.version ?? 0,
+    ],
+  );
+  if (saved.rows.length === 0) {
+    throw new StandardError({ code: "PRECONDITION_FAILED" });
+  }
+  await appendAudit(transaction, {
+    organizationId,
+    principalId,
+    operation: "agentDefaults.put",
+    resourceType: "organization_agent_defaults",
+    resourceId: organizationId,
+    requestId: context.requestId,
+    traceId: context.traceId,
+  });
+  return await projection(transaction, organizationId);
+}

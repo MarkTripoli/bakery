@@ -8983,6 +8983,13 @@
   "machines.software.op.failed.versionMismatch": "⟦Àƒŧëŕ ŧĥë ûþðàŧë ŧĥë ɱàçĥïñë šŧïļļ ŕëþôŕŧëð à ðïƒƒëŕëñŧ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "machines.software.op.failed.unsupportedAfterUpdate": "⟦Ŧĥë ñëŵ ṽëŕšïôñ ïš ñôŧ ôñë Ɓàķëŕÿ šûþþôŕŧš. ŧëšŧ çôþÿ ŧëš⟧",
   "machines.software.confirm.replaces": "⟦Ɓàķëŕÿ çàñçëļš ŧĥë šŧûçķ ûþðàŧë àñð šŧàŕŧš à ñëŵ ôñë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.preset.contentFactory.title": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ŧëš⟧",
+  "tasks.preset.contentFactory.description": "⟦Àñ àĝëñŧ ðŕàƒŧš ŧĥë þïëçë ƒŕôɱ ÿôûŕ ðëšçŕïþŧïôñ, à šëçôñð àĝëñŧ ŕëṽïëŵš ïŧ, àñð ÿôû àþþŕôṽë ïŧ. Ñô ŕëþôšïŧôŕÿ ïš ñëëðëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.composer.setup.default_writer_agent_unset": "⟦Ñô ŵŕïŧïñĝ àĝëñŧ ïš çĥôšëñ ƒôŕ ŵôŕķ ŵïŧĥôûŧ à ŕëþôšïŧôŕÿ. Àñ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕ çàñ çĥôôšë ôñë ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.composer.setup.default_writer_agent_unusable": "⟦Ŧĥë ŵŕïŧïñĝ àĝëñŧ çĥôšëñ ïñ {defaultAgents} ïš ŧûŕñëð ôƒƒ ôŕ ĥàš ñô ŵàÿ ŧô þàÿ ƒôŕ ïŧš ɱôðëļ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.composer.setup.default_reviewer_agent_unset": "⟦Ñô ŕëṽïëŵïñĝ àĝëñŧ ïš çĥôšëñ ƒôŕ ŵôŕķ ŵïŧĥôûŧ à ŕëþôšïŧôŕÿ. Àñ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕ çàñ çĥôôšë ôñë ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.composer.setup.default_reviewer_agent_unusable": "⟦Ŧĥë ŕëṽïëŵïñĝ àĝëñŧ çĥôšëñ ïñ {defaultAgents} ïš ŧûŕñëð ôƒƒ ôŕ ĥàš ñô ŵàÿ ŧô þàÿ ƒôŕ ïŧš ɱôðëļ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.composer.setup.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧",
   "settings.plugins.versions.restoreNamed": "⟦Ĝô ƀàçķ àñð ŕëšŧôŕë ïŧš ðàŧà, ṽëŕšïôñ {version} ŧëšŧ çôþÿ ŧëšŧ⟧",
   "settings.plugins.versions.updateNamed": "⟦Ŕëṽïëŵ ûþðàŧë ŧô {version} ŧëšŧ çô⟧"
 }

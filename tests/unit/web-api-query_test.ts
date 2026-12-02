@@ -11,6 +11,7 @@ import {
   runStepsListQueryOptions,
   syncQueryOptions,
   tasksListQueryOptions,
+  workflowPresetsQueryOptions,
 } from "../../apps/web/src/api/query.ts";
 
 const client: Pick<
@@ -453,4 +454,19 @@ Deno.test("the app's artifact versions query keeps current versions only", async
   );
   assertEquals(page.items.map((item) => item.id), ["v-current", "v-legacy"]);
   assertEquals(page.nextCursor, "next");
+});
+
+Deno.test("the preset list the web reads leaves out the repository-free workflow until the composer can start it (#442)", () => {
+  const options = workflowPresetsQueryOptions(
+    {} as Parameters<typeof workflowPresetsQueryOptions>[0],
+    {} as Parameters<typeof workflowPresetsQueryOptions>[1],
+    null,
+  );
+  const page = {
+    items: [{ id: "fixed-coding" }, { id: "content-factory" }],
+    nextCursor: null,
+  } as unknown as Parameters<NonNullable<typeof options.select>>[0];
+  assertEquals(options.select?.(page).items.map((item) => item.id), [
+    "fixed-coding",
+  ]);
 });

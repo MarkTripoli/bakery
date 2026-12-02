@@ -44,6 +44,7 @@ Deno.test("the preset read lists the Deliver templates after the coding presets,
       "deliver-lean",
       "deliver-full",
       "deliver-prd",
+      "content-factory",
     ]);
     for (const item of page.items) {
       const preset = WORKFLOW_PRESETS.find((p) => p.id === item.id)!;

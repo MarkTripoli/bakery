@@ -50,11 +50,11 @@ Deno.test("workspace declares the server, worker, contracts, and config packages
   }
 });
 
-Deno.test("the integration lane may read network interfaces for the DNS helper", async () => {
+Deno.test("the lanes that run the DNS helper may read network interfaces", async () => {
   const runner = await read("scripts/run-tests.ts");
   assert(
     runner.includes(
-      'lane === "integration"\n    ? ["--allow-sys=uid,statfs,osRelease,networkInterfaces"]',
+      'lane === "integration" || lane === "security"\n    ? ["--allow-sys=uid,statfs,osRelease,networkInterfaces"]',
     ),
   );
   assert(
