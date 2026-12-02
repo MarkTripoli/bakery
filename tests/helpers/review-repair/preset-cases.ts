@@ -376,6 +376,7 @@ function registerPresetShapeCases(): void {
       "deliver-lean",
       "deliver-full",
       "deliver-prd",
+      "content-factory",
     ];
     assertEquals([...WORKFLOW_PRESET_IDS], ids);
     assertEquals(WORKFLOW_PRESETS.map((preset) => preset.id), ids);
@@ -1149,7 +1150,7 @@ function registerProfileAndCopyCases(): void {
     );
     assert(reasons.includes("review_agent_unavailable"));
     assert(reasons.includes("repair_agent_unavailable"));
-    assertEquals(reasons.length, 14);
+    assertEquals(reasons.length, 18);
 
     // The web package is a React build the Deno lane cannot import, so the
     // composer's reason list and preset copy are read from its source.

@@ -29,6 +29,14 @@ export type AgentsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.IdPath>,
   ) => Promise<z.output<typeof contractSchemas.AgentDefinition>>;
+  getDefaults: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.Empty>,
+  ) => Promise<z.output<typeof contractSchemas.AgentDefaults>>;
+  putDefaults: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.AgentDefaultsPut>,
+  ) => Promise<z.output<typeof contractSchemas.AgentDefaults>>;
   createAgent: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.NamedDefinitionCreate>,
@@ -134,6 +142,26 @@ export function createAgentsActionRegistry(
     output: contractSchemas["Page<AgentVersion>"],
     policy: queryPolicy,
     handler: handlers.listVersions,
+  });
+
+  registry.register({
+    name: AgentImplementedAction.AgentDefaultsGet,
+    method: HttpMethod.Get,
+    path: "/v1/agent-defaults",
+    input: contractSchemas.Empty,
+    output: contractSchemas.AgentDefaults,
+    policy: queryPolicy,
+    handler: handlers.getDefaults,
+  });
+  registry.register({
+    name: AgentImplementedAction.AgentDefaultsPut,
+    method: HttpMethod.Put,
+    path: "/v1/agent-defaults",
+    input: contractSchemas.AgentDefaultsPut,
+    output: contractSchemas.AgentDefaults,
+    policy: commandPolicy,
+    explicitIdempotency: "key",
+    handler: handlers.putDefaults,
   });
 
   assertRegisteredActions(registry);

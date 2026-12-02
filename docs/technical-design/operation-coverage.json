@@ -753,6 +753,10 @@
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/provider/0001_better_auth.sql"
       },
+      "organization_agent_defaults": {
+        "module": "agents",
+        "migration": "apps/server/src/modules/agents/migrations/bakery/0407_organization_agent_defaults.sql"
+      },
       "organization_group_members": {
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0243_organization_groups.sql"
