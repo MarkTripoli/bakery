@@ -1,4 +1,3 @@
-import { useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import {
@@ -9,6 +8,7 @@ import {
   startWorkerCommand,
   workerEnvironment,
 } from "./machine-wizard.ts";
+import { useCopiedFlash } from "../app/use-copied-flash.ts";
 
 /**
  * The numbered instructions for putting the Bakery worker on a Linux machine
@@ -36,7 +36,7 @@ function Copyable(
     secret?: boolean;
   },
 ) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useCopiedFlash();
   return (
     <UI.Stack gap="compact">
       {secret ? <UI.SetupKey>{code}</UI.SetupKey> : (

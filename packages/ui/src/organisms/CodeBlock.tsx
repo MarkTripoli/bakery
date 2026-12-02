@@ -2,6 +2,7 @@ import type { HTMLAttributes } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../data.css";
 import { CodeDiff } from "../code-diff-view.tsx";
+import { VisuallyHidden } from "../atoms/VisuallyHidden.tsx";
 
 export type CodeBlockProps =
   & SemanticNativeProps<Omit<HTMLAttributes<HTMLElement>, "children">>
@@ -33,6 +34,8 @@ export function CodeBlock(
       data-state={state}
       data-variant={variant}
       data-ui-component="codeBlock"
-    ><code data-language={language}>{language === "diff" ? <CodeDiff code={code} /> : code}</code>{copied ? <span aria-live="polite" className="ui-code-block__copied">Copied</span> : null}</pre>
+    ><code data-language={language}>{language === "diff" ? <CodeDiff code={code} /> : code}</code>{copied
+      ? <VisuallyHidden aria-live="polite">Copied</VisuallyHidden>
+      : null}</pre>
   );
 }

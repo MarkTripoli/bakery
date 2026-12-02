@@ -1,8 +1,8 @@
-import { useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { clockText } from "./machine-add.ts";
 import { supportedRows } from "./machine-systems.ts";
+import { useCopiedFlash } from "../app/use-copied-flash.ts";
 
 function systemsText(translate: Translator): string {
   return supportedRows().map((row) =>
@@ -13,7 +13,7 @@ function systemsText(translate: Translator): string {
 function CommandBox(
   { command, translate }: { command: string; translate: Translator },
 ) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useCopiedFlash();
   return (
     <UI.Stack gap="compact">
       <UI.CodeBlock

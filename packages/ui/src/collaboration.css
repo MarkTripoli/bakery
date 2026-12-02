@@ -371,6 +371,23 @@
   flex: 0 0 auto;
   max-inline-size: 55%;
 }
+.ui-task-inbox--sheet .ui-task-inbox__filters > .ui-inline:has(> .ui-icon-button) {
+  flex: 1 1 0;
+  position: relative;
+}
+.ui-task-inbox--sheet .ui-task-inbox__filters > .ui-inline:has(> .ui-icon-button) > .ui-popover {
+  flex: 1 1 0;
+}
+.ui-task-inbox--sheet .ui-task-inbox__filters > .ui-inline:has(> .ui-icon-button) > .ui-popover > .ui-popover__trigger {
+  inline-size: 100%;
+  justify-content: flex-start;
+  padding-inline-end: var(--target-coarse);
+  text-align: start;
+}
+.ui-task-inbox--sheet .ui-task-inbox__filters > .ui-inline > .ui-icon-button {
+  inset-inline-end: var(--space-0);
+  position: absolute;
+}
 .ui-task-inbox--sheet .ui-task-inbox__results {
   padding-inline: var(--space-0);
 }

@@ -499,7 +499,7 @@ test("the Work list says each thing once and has no empty tabs", async ({ page }
   await expect(inspector).not.toContainText("No artifacts to show.");
 });
 
-test("on a phone an applied search shows the icon and the term on one row, with Clear beside it", async ({ page }) => {
+test("on a phone an applied search shows the icon and the term on one row, with Clear inside it", async ({ page }) => {
   test.skip(
     (page.viewportSize()?.width ?? 1280) > 743,
     "on a wider screen the field itself is in the toolbar",
@@ -556,10 +556,11 @@ test("on a phone an applied search shows the icon and the term on one row, with 
       }
       await expect(clear).toBeVisible();
       const [a, b] = [await trigger.boundingBox(), await clear.boundingBox()];
-      // One row: Clear is beside the button, never under it, inside the screen.
       expect(Math.abs((a!.y + a!.height / 2) - (b!.y + b!.height / 2)))
         .toBeLessThan(4);
-      expect(b!.x).toBeGreaterThanOrEqual(a!.x + a!.width - 1);
+      expect(b!.x + b!.width).toBeLessThanOrEqual(a!.x + a!.width + 1);
+      const text = (await drawn.boundingBox())!;
+      expect(text.x + text.width).toBeLessThanOrEqual(b!.x + 1);
       expect(b!.x + b!.width).toBeLessThanOrEqual(width);
       expect(Math.min(b!.width, b!.height)).toBeGreaterThanOrEqual(44);
       expect(
@@ -3276,4 +3277,36 @@ test("Work returns to the same scroll position after Back from a task", async ({
     .toBeGreaterThan(
       300,
     );
+});
+
+test("a search applied on a phone fills the row, with its clear button inside it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(
+    "**/v1/tasks?*",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [{ ...task, title: "Reconnected task" }],
+          nextCursor: null,
+        },
+      }),
+  );
+  await page.goto("/tasks");
+  await expect(page.getByRole("link", { name: "Reconnected task" }))
+    .toBeVisible();
+  const search = await searchField(page);
+  await search.fill("health");
+  await page.keyboard.press("Escape");
+  const field = await page.getByRole("button", { name: "Search: health" })
+    .boundingBox();
+  const clear = await page.getByRole("button", { name: "Clear search" })
+    .boundingBox();
+  const row = await page.locator("[data-search-filter]").locator("..")
+    .boundingBox();
+  expect(field!.x + field!.width).toBeGreaterThan(row!.x + row!.width - 24);
+  expect(clear!.x).toBeGreaterThan(field!.x);
+  expect(clear!.x + clear!.width).toBeLessThanOrEqual(
+    field!.x + field!.width + 1,
+  );
+  expect(clear!.width).toBeGreaterThanOrEqual(44);
 });
