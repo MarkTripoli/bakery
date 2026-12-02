@@ -735,6 +735,10 @@ export function deriveRepositoryInspectionConfig(
   }
   const unreadablePaths: string[] = [];
   const unsupportedPaths: string[] = [];
+  const skippedScriptPaths = new Set<string>();
+  const skippedPaths = new Set(
+    envelope.source.skipped.entries.map((entry) => entry.path),
+  );
   const supportedChecks: RepositoryInspectionCheck[] = [];
   for (let index = 0; index < manifests.length; index++) {
     const manifest = manifests[index];
@@ -795,6 +799,11 @@ export function deriveRepositoryInspectionConfig(
             return false;
           }
         });
+      const skippedTargets = paths.filter((path) => skippedPaths.has(path));
+      if (tool && skippedTargets.length > 0) {
+        for (const path of skippedTargets) skippedScriptPaths.add(path);
+        continue;
+      }
       if (!valid) {
         if (!unsupportedRecorded) unsupportedPaths.push(manifest.path);
         unsupportedRecorded = true;
@@ -816,6 +825,7 @@ export function deriveRepositoryInspectionConfig(
     ) unreadablePaths.push(entry.path);
   }
   unreadablePaths.sort();
+  const skippedScripts = [...skippedScriptPaths].sort();
   const groupChecks: RepositoryInspectionCheck[] = [
     ...(unreadablePaths.length === 0 ? [] : [{
       id: "manifest.unreadable",
@@ -832,6 +842,14 @@ export function deriveRepositoryInspectionConfig(
       paths: listedGroupPaths(unsupportedPaths),
       required: false,
       count: unsupportedPaths.length,
+    }]),
+    ...(skippedScripts.length === 0 ? [] : [{
+      id: "manifest.skipped",
+      template: "unsupported.v1" as const,
+      tool: null,
+      paths: listedGroupPaths(skippedScripts),
+      required: false,
+      count: skippedScripts.length,
     }]),
   ];
   const room = INSPECTION_CHECK_LIMIT - checks.length - groupChecks.length;

@@ -5634,7 +5634,7 @@ const transportSchemas = {
             "acp_known",
             "acp_registry"
           ],
-          "description": "Which list the agent came from: builtin for claude_code, codex and pi, acp_known for an ACP agent on the list shipped with the worker. acp_registry is reserved for the public ACP registry. Only with agentKey; omitted reads builtin for a built-in key and is refused for an acp: key."
+          "description": "Which list the agent came from: builtin for claude_code, codex and pi, acp_known for an ACP agent on the list shipped with the worker, acp_registry for an ACP agent from the public ACP registry that the server sent in the heartbeat. Only with agentKey; omitted reads builtin for a built-in key and is refused for an acp: key."
         },
         {
           "name": "featureSteering",
@@ -28551,6 +28551,27 @@ const transportSchemas = {
         "version": "Optimistic-concurrency version of the enrollment record."
       }
     },
+    "WorkerAcpRegistryAgent": {
+      "fields": [
+        "agentKey",
+        "displayName",
+        "program",
+        "launchArgs"
+      ],
+      "fieldTypes": {
+        "agentKey": "string",
+        "displayName": "string",
+        "program": "string",
+        "launchArgs": "string[]"
+      },
+      "description": "One agent from the public Agent Client Protocol registry, reduced to the command a machine can look for locally and the arguments that start its ACP session.",
+      "fieldDescriptions": {
+        "agentKey": "Agent key, acp: followed by the registry id.",
+        "displayName": "The registry's display name, or the command name when the registry gives none.",
+        "program": "Command name the machine looks for on its PATH; never a path or a download.",
+        "launchArgs": "Up to 8 fixed arguments that start the agent's ACP session, passed without a shell."
+      }
+    },
     "WorkerHeartbeatResult": {
       "fields": [
         "workerHostId",
@@ -28563,14 +28584,16 @@ const transportSchemas = {
         "workerSessionGeneration",
         "serverTime",
         "inventoryRevision",
-        "maintenanceAssignments"
+        "maintenanceAssignments",
+        "acpRegistryAgents"
       ],
       "optionalFields": [
         "reconciledAttemptIds",
         "workerSessionId",
         "workerSessionGeneration",
         "serverTime",
-        "maintenanceAssignments"
+        "maintenanceAssignments",
+        "acpRegistryAgents"
       ],
       "fieldTypes": {
         "workerHostId": "uuid",
@@ -28583,13 +28606,15 @@ const transportSchemas = {
         "workerSessionGeneration": "decimalString",
         "serverTime": "timestamp",
         "inventoryRevision": "integer",
-        "maintenanceAssignments": "WorkerMaintenanceAssignment[]"
+        "maintenanceAssignments": "WorkerMaintenanceAssignment[]",
+        "acpRegistryAgents": "WorkerAcpRegistryAgent[]"
       },
       "bounds": {
         "maintenanceAssignmentsMaxItems": 20,
         "pendingCommandsMaxItems": 100,
         "commandAcksMaxItems": 100,
-        "reconciledAttemptIdsMaxItems": 100
+        "reconciledAttemptIdsMaxItems": 100,
+        "acpRegistryAgentsMaxItems": 64
       },
       "description": "Server's response to one worker heartbeat, including the server-issued session fence, PostgreSQL receipt time, and the exact protocol-v2 attempts it successfully rebound under a live lease and matching job fence.",
       "fieldDescriptions": {
@@ -28603,7 +28628,8 @@ const transportSchemas = {
         "workerSessionGeneration": "Monotonic server fence for the worker process session.",
         "serverTime": "PostgreSQL-authoritative receipt time for deriving monotonic client deadlines.",
         "inventoryRevision": "Host inventory revision (always at least 1) after this heartbeat applied; the worker bases its next inventory/check report on it and holds claims until a report for this revision is accepted. A replayed heartbeat returns the revision stored with the original response.",
-        "maintenanceAssignments": "Up to 20 maintenance operations this machine must run or keep reporting on (assigned, applying or reconciling), oldest first; always present in new responses, and an empty list means nothing to do. A replayed heartbeat repeats the stored list."
+        "maintenanceAssignments": "Up to 20 maintenance operations this machine must run or keep reporting on (assigned, applying or reconciling), oldest first; always present in new responses, and an empty list means nothing to do. A replayed heartbeat repeats the stored list.",
+        "acpRegistryAgents": "Up to 64 agents from the public Agent Client Protocol registry that the machine may look for on its PATH; it lists one only after that program answers an ACP handshake. Bakery never downloads or installs them."
       }
     },
     "WorkerCommand": {

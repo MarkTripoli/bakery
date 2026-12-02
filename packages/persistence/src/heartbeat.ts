@@ -53,6 +53,7 @@ export type HeartbeatRepository = {
      * with the response so a duplicate delivery replays the same assignments.
      */
     maintenanceAssignments?: (heartbeatTime: Date) => Promise<unknown[]>;
+    acpRegistryAgents?: () => Promise<unknown[]>;
   }): Promise<HeartbeatResult>;
 };
 
@@ -532,6 +533,9 @@ export function createHeartbeatRepository(
       const maintenanceAssignments = options.maintenanceAssignments
         ? await options.maintenanceAssignments(heartbeatTime)
         : undefined;
+      const acpRegistryAgents = options.acpRegistryAgents
+        ? await options.acpRegistryAgents()
+        : undefined;
       const response = options.makeResponse({
         workerHostId: identity.host.id,
         status: "accepted",
@@ -551,6 +555,7 @@ export function createHeartbeatRepository(
         ...(maintenanceAssignments === undefined
           ? {}
           : { maintenanceAssignments }),
+        ...(acpRegistryAgents === undefined ? {} : { acpRegistryAgents }),
       });
       await transaction.query(
         `insert into bakery.worker_heartbeat_replays (

@@ -25,6 +25,7 @@ const observation = (
   checks: unknown[],
   readiness = "eligible",
   tools: unknown[] = [],
+  skipped: unknown[] = [],
 ) =>
   ({
     id: "o",
@@ -36,6 +37,7 @@ const observation = (
     baseSha: "s",
     payload: {
       checks,
+      source: { skipped: { count: skipped.length, entries: skipped } },
       readiness,
       observedAt: "2026-01-01T00:00:00.000Z",
       host: { workerHostId: "h", os: "linux", architecture: "x64", tools },
@@ -111,6 +113,20 @@ Deno.test("a completed check waits for its result, and a result that cannot be r
     checkView({ ...base, onboarding: onboarding({}), observationFailed: true }),
     { kind: "unreadable" },
   );
+});
+
+Deno.test("the files the check skipped are kept with their reasons, by path", () => {
+  const outcome = outcomeOf(
+    observation([check("a")], "eligible", [], [
+      { path: "a/scripts/x.mjs", reason: "too_large" },
+      { path: "b/scripts/y.mjs", reason: "symlink" },
+    ]),
+  );
+  assertEquals(
+    [...outcome.skipped],
+    [["a/scripts/x.mjs", "too_large"], ["b/scripts/y.mjs", "symlink"]],
+  );
+  assertEquals(outcomeOf(observation([check("a")])).skipped.size, 0);
 });
 
 Deno.test("required checks decide Ready; optional ones never block", () => {
