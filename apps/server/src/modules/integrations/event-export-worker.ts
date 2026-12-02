@@ -35,6 +35,19 @@ const INTERRUPTED_SEND_AFTER = "15 minutes";
 
 const ROW_ALREADY_SETTLED = "authority_changed";
 
+const DISPATCH_ERROR = "dispatch_error";
+
+const PASSING_FAILURES: ReadonlySet<string> = new Set([
+  "unresolved",
+  "signing_failed",
+  DISPATCH_ERROR,
+]);
+
+export function deferUntilFor(reason: string, attempt: number): Date | null {
+  if (!PASSING_FAILURES.has(reason)) return null;
+  return new Date(Date.now() + retryDelayMs(attempt));
+}
+
 export type SourceEventRecorded = {
   readonly organizationId: string;
   readonly sourceEventId: string;
@@ -119,16 +132,9 @@ export async function exportSourceEvent(
   let dispatched = 0;
   let refused = 0;
 
-  for (const row of subscriptions.rows) {
-    const attempt = await nextAttempt(
-      dependencies.database,
-      row.subscription_id,
-      event.sourceEventId,
-    );
-
+  const dispatchOne = async (row: SubscriptionRow, attempt: number) => {
     const secret = await dependencies.secretFor(row.secret_version_id);
-
-    const result = await dispatchEventExport({
+    return await dispatchEventExport({
       snapshot: await loadAuthority(dependencies, event, row),
       subscription: {
         id: row.subscription_id,
@@ -168,6 +174,19 @@ export async function exportSourceEvent(
       transport: dependencies.transport,
       now: () => new Date(),
     });
+  };
+
+  for (const row of subscriptions.rows) {
+    const attempt = await nextAttempt(
+      dependencies.database,
+      row.subscription_id,
+      event.sourceEventId,
+    );
+
+    const result = await dispatchOne(row, attempt).catch(() => ({
+      ok: false as const,
+      reason: DISPATCH_ERROR,
+    }));
 
     if (result.ok) {
       dispatched += 1;
@@ -192,6 +211,7 @@ export async function exportSourceEvent(
         }),
         payloadDigest,
         outcomeCode: result.reason,
+        deferUntil: deferUntilFor(result.reason, attempt),
       });
     }
   }
@@ -346,10 +366,12 @@ export async function retryDueUncertainAttempts(
            and route.resource_id = subscription.source_resource_id
       )
         and (
-          (latest.status = 'uncertain'
+          (latest.status in ('uncertain', 'deferred')
             and (latest.not_before is null or latest.not_before <= now()))
           or (latest.status = 'pending'
             and latest.attempted_at < now() - $2::interval)
+          or (latest.status = 'superseded'
+            and latest.updated_at < now() - $2::interval)
         )
         and subscription.status = 'active'
       order by latest.source_event_id, latest.subscription_id
@@ -397,13 +419,36 @@ export async function retryDueUncertainAttempts(
         payload: row.payload,
       },
       { retrySubscriptionId: row.subscription_id },
-    );
-    if (result.dispatched === 0) {
-      await settleSupersededRefusal(
-        dependencies.database,
-        row.delivery_id,
-        Object.keys(result.reasons)[0] ?? "subscription_not_offered",
-      );
+    ).catch(() => null);
+    if (result === null || result.dispatched === 0) {
+      const reason = result === null
+        ? DISPATCH_ERROR
+        : Object.keys(result.reasons)[0] ?? "subscription_not_offered";
+      const nextAttemptNumber = Number(row.attempt) + 1;
+      const deferUntil = deferUntilFor(reason, nextAttemptNumber);
+      if (deferUntil === null) {
+        await settleSupersededRefusal(
+          dependencies.database,
+          row.delivery_id,
+          reason,
+        );
+        continue;
+      }
+      await recordRefusal(dependencies.database, {
+        organizationId: row.organization_id,
+        subscriptionId: row.subscription_id,
+        destinationId: row.destination_id,
+        sourceEventId: row.source_event_id,
+        eventKind: row.event_kind,
+        attempt: nextAttemptNumber,
+        deliveryIdentity: await deliveryIdentity({
+          subscriptionId: row.subscription_id,
+          sourceEventId: row.source_event_id,
+        }),
+        payloadDigest: row.payload_digest,
+        outcomeCode: reason,
+        deferUntil,
+      });
       continue;
     }
     retried += 1;

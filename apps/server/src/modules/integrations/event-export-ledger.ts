@@ -70,6 +70,7 @@ export async function recordRefusal(
     readonly deliveryIdentity: string;
     readonly payloadDigest: string;
     readonly outcomeCode: string;
+    readonly deferUntil: Date | null;
   },
 ): Promise<void> {
   await database.query(
@@ -77,9 +78,10 @@ export async function recordRefusal(
        (id, organization_id, subscription_id, destination_id,
         source_event_id, event_kind, attempt, delivery_identity,
         payload_digest, status, acknowledgement_state, outcome_code,
-        settled_at, created_at, updated_at, version)
+        not_before, settled_at, created_at, updated_at, version)
      values (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8,
-             'failed', 'refused', $9, now(), now(), now(), 1)
+             case when $10::timestamptz is null then 'failed' else 'deferred' end,
+             'refused', $9, $10, now(), now(), now(), 1)
      on conflict (subscription_id, source_event_id, attempt) do nothing`,
     [
       input.organizationId,
@@ -91,6 +93,7 @@ export async function recordRefusal(
       input.deliveryIdentity,
       input.payloadDigest,
       input.outcomeCode,
+      input.deferUntil,
     ],
   );
 }
@@ -102,7 +105,8 @@ export async function claimForRetry(
   const claimed = await database.query<{ id: string }>(
     `update bakery.integration_deliveries
         set status = 'superseded', updated_at = now(), version = version + 1
-      where id = $1 and status in ('uncertain', 'pending')
+      where id = $1 and status in ('uncertain', 'pending', 'deferred', 'superseded')
+        and (status <> 'superseded' or updated_at < now() - interval '15 minutes')
       returning id`,
     [deliveryId],
   );

@@ -1065,14 +1065,24 @@ Deno.test("an uncertain attempt is retried, but not before its backoff", async (
   }
 });
 
+type DependencyOverrides = {
+  resolve?: (host: string) => Promise<readonly string[]>;
+  secretFor?: (secretVersionId: string) => Promise<string>;
+  authority?: { load: () => Promise<never> };
+};
+
 async function withRetryHarness(
   body: (harness: {
     admin: Db;
     eventId: string;
-    exportOnce: (outcome: DeliveryOutcome) => Promise<void>;
+    exportOnce: (
+      outcome: DeliveryOutcome,
+      overrides?: DependencyOverrides,
+    ) => Promise<void>;
     makeDue: () => Promise<void>;
     retry: (
       authority?: "lapsed",
+      overrides?: DependencyOverrides,
     ) => Promise<{ retried: number; sent: number }>;
     rows: () => Promise<
       {
@@ -1101,7 +1111,11 @@ async function withRetryHarness(
         where status = 'uncertain' and source_event_id <> $1`,
       [eventId],
     );
-    const deps = (transport: DeliveryTransport, authority?: "lapsed") => ({
+    const deps = (
+      transport: DeliveryTransport,
+      authority?: "lapsed",
+      overrides: DependencyOverrides = {},
+    ) => ({
       database: app,
       authority: {
         load: () =>
@@ -1115,18 +1129,22 @@ async function withRetryHarness(
       transport,
       resolve: () => Promise.resolve(["93.184.216.34"]),
       secretFor: () => Promise.resolve("a".repeat(32)),
+      ...overrides,
     });
     await body({
       admin,
       eventId,
-      exportOnce: async (outcome) => {
-        await exportSourceEvent(deps(recordingTransport(outcome)), {
-          organizationId,
-          sourceEventId: eventId,
-          eventKind: "issue.opened",
-          sourceResourceId: resourceId,
-          payload: '{"event": "issue.opened"}',
-        });
+      exportOnce: async (outcome, overrides) => {
+        await exportSourceEvent(
+          deps(recordingTransport(outcome), undefined, overrides),
+          {
+            organizationId,
+            sourceEventId: eventId,
+            eventKind: "issue.opened",
+            sourceResourceId: resourceId,
+            payload: '{"event": "issue.opened"}',
+          },
+        );
       },
       makeDue: async () => {
         await q(
@@ -1138,10 +1156,10 @@ async function withRetryHarness(
           [organizationId, eventId],
         );
       },
-      retry: async (authority) => {
+      retry: async (authority, overrides) => {
         const transport = recordingTransport();
         const result = await retryDueUncertainAttempts(
-          deps(transport, authority),
+          deps(transport, authority, overrides),
           10,
         );
         return { retried: result.retried, sent: transport.sent };
@@ -1338,6 +1356,88 @@ Deno.test("a send interrupted before it settled is retried under the same delive
       `update bakery.integration_deliveries
           set status = 'pending', not_before = null, settled_at = null,
               attempted_at = now() - interval '1 hour'
+        where organization_id = $1 and source_event_id = $2`,
+      [organizationId, h.eventId],
+    );
+    assertEquals(await h.retry(), { retried: 1, sent: 1 });
+    assertEquals((await h.rows()).map((row) => row.status), [
+      "superseded",
+      "delivered",
+    ]);
+  });
+});
+
+Deno.test("a destination that does not resolve once is deferred and then delivered", async () => {
+  await withRetryHarness(async (h) => {
+    await h.exportOnce({ kind: "acknowledged", status: 202 }, {
+      resolve: () => Promise.resolve([]),
+    });
+    const deferred = await h.rows();
+    assertEquals(deferred.map((row) => [row.status, row.outcome_code]), [[
+      "deferred",
+      "unresolved",
+    ]]);
+    assertEquals(await h.retry(), { retried: 0, sent: 0 });
+    await h.makeDue();
+    assertEquals(await h.retry(), { retried: 1, sent: 1 });
+    assertEquals((await h.rows()).map((row) => row.status), [
+      "superseded",
+      "delivered",
+    ]);
+  });
+});
+
+Deno.test("a secret that cannot sign once is deferred and then delivered", async () => {
+  await withRetryHarness(async (h) => {
+    await h.exportOnce({ kind: "acknowledged", status: 202 }, {
+      secretFor: () => Promise.resolve(""),
+    });
+    assertEquals((await h.rows()).map((row) => row.outcome_code), [
+      "signing_failed",
+    ]);
+    await h.makeDue();
+    assertEquals(await h.retry(), { retried: 1, sent: 1 });
+    assertEquals((await h.rows()).map((row) => row.status), [
+      "superseded",
+      "delivered",
+    ]);
+  });
+});
+
+Deno.test("a retry that throws after its claim is deferred, not orphaned", async () => {
+  await withRetryHarness(async (h) => {
+    await h.exportOnce({ kind: "uncertain", reason: "no_response" });
+    await h.makeDue();
+    assertEquals(
+      await h.retry(undefined, {
+        authority: { load: () => Promise.reject(new Error("down")) },
+      }),
+      { retried: 0, sent: 0 },
+    );
+    assertEquals(
+      (await h.rows()).map((row) => [row.status, row.outcome_code]),
+      [
+        ["superseded", "no_response"],
+        ["deferred", "dispatch_error"],
+      ],
+    );
+    await h.makeDue();
+    assertEquals(await h.retry(), { retried: 1, sent: 1 });
+    assertEquals((await h.rows()).map((row) => row.status), [
+      "superseded",
+      "superseded",
+      "delivered",
+    ]);
+  });
+});
+
+Deno.test("a claim left behind by a crashed retry is picked up again", async () => {
+  await withRetryHarness(async (h) => {
+    await h.exportOnce({ kind: "uncertain", reason: "no_response" });
+    await q(
+      h.admin,
+      `update bakery.integration_deliveries
+          set status = 'superseded', updated_at = now() - interval '1 hour'
         where organization_id = $1 and source_event_id = $2`,
       [organizationId, h.eventId],
     );
