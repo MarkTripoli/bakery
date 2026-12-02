@@ -5,6 +5,7 @@ import type {
   AuthoritySnapshotPort,
 } from "../catalog/integration-gate.ts";
 import {
+  deliveryIdentity,
   type DeliveryTransport,
   dispatchEventExport,
   retryDelayMs,
@@ -15,7 +16,12 @@ import {
   signWebhookDelivery,
   TIMESTAMP_HEADER,
 } from "./webhook-signature.ts";
-import { createPostgresDeliveryLedger } from "./event-export-ledger.ts";
+import {
+  claimForRetry,
+  createPostgresDeliveryLedger,
+  recordRefusal,
+  settleSupersededRefusal,
+} from "./event-export-ledger.ts";
 
 const EXPORT_FUNCTION_ID = "bakery-integration-event-export";
 
@@ -24,6 +30,10 @@ const EXPORT_SWEEP_CRON = "*/2 * * * *";
 const EXPORT_MAX_ATTEMPTS = 8;
 
 export const EXPORT_FAN_OUT_LIMIT = 50;
+
+const INTERRUPTED_SEND_AFTER = "15 minutes";
+
+const ROW_ALREADY_SETTLED = "authority_changed";
 
 export type SourceEventRecorded = {
   readonly organizationId: string;
@@ -165,6 +175,25 @@ export async function exportSourceEvent(
     }
     refused += 1;
     reasons[result.reason] = (reasons[result.reason] ?? 0) + 1;
+    if (
+      options?.retrySubscriptionId === undefined &&
+      result.reason !== ROW_ALREADY_SETTLED
+    ) {
+      await recordRefusal(dependencies.database, {
+        organizationId: event.organizationId,
+        subscriptionId: row.subscription_id,
+        destinationId: row.destination_id,
+        sourceEventId: event.sourceEventId,
+        eventKind: event.eventKind,
+        attempt,
+        deliveryIdentity: await deliveryIdentity({
+          subscriptionId: row.subscription_id,
+          sourceEventId: event.sourceEventId,
+        }),
+        payloadDigest,
+        outcomeCode: result.reason,
+      });
+    }
   }
 
   return {
@@ -316,12 +345,16 @@ export async function retryDueUncertainAttempts(
            and route.organization_id = latest.organization_id
            and route.resource_id = subscription.source_resource_id
       )
-        and latest.status = 'uncertain'
-        and (latest.not_before is null or latest.not_before <= now())
+        and (
+          (latest.status = 'uncertain'
+            and (latest.not_before is null or latest.not_before <= now()))
+          or (latest.status = 'pending'
+            and latest.attempted_at < now() - $2::interval)
+        )
         and subscription.status = 'active'
       order by latest.source_event_id, latest.subscription_id
       limit $1`,
-    [limit],
+    [limit, INTERRUPTED_SEND_AFTER],
   );
 
   let retried = 0;
@@ -351,7 +384,10 @@ export async function retryDueUncertainAttempts(
       });
       continue;
     }
-    await exportSourceEvent(
+    if (!await claimForRetry(dependencies.database, row.delivery_id)) {
+      continue;
+    }
+    const result = await exportSourceEvent(
       dependencies,
       {
         organizationId: row.organization_id,
@@ -362,6 +398,14 @@ export async function retryDueUncertainAttempts(
       },
       { retrySubscriptionId: row.subscription_id },
     );
+    if (result.dispatched === 0) {
+      await settleSupersededRefusal(
+        dependencies.database,
+        row.delivery_id,
+        Object.keys(result.reasons)[0] ?? "subscription_not_offered",
+      );
+      continue;
+    }
     retried += 1;
   }
   return { retried };
