@@ -223,6 +223,8 @@ export type Options = {
   secondSource?: boolean | "unread";
   sourcesOff?: boolean;
   firstSourceOff?: boolean;
+  secondSourceOff?: boolean;
+  firstSourceReadMinutesAgo?: number;
   work?: WorkSeed;
   /** The work that exists once somebody else's start has been refused (start: "alreadyRunning"). */
   workWhenRunning?: WorkSeed;
@@ -339,7 +341,7 @@ export async function issuesFixture(page: Page, options: Options = {}) {
                 applicationId: uuid(904),
                 repositoryId: uuid(913),
                 externalContainerId: "5002",
-                enabled: !seen.sourcesOff,
+                enabled: !seen.sourcesOff && options.secondSourceOff !== true,
                 policy: {},
                 policyRevision: 1,
                 syncHealth: options.secondSource === "unread"
@@ -374,9 +376,9 @@ export async function issuesFixture(page: Page, options: Options = {}) {
                 : sourcesMode === "unknown"
                 ? "unknown"
                 : "healthy",
-              lastSyncedAt: sourcesMode === "unknown"
-                ? null
-                : new Date(Date.now() - 5 * 60_000).toISOString(),
+              lastSyncedAt: sourcesMode === "unknown" ? null : new Date(
+                Date.now() - (options.firstSourceReadMinutesAgo ?? 5) * 60_000,
+              ).toISOString(),
               lastProblemCode: null,
               createdAt: "2026-01-01T00:00:00.000Z",
               updatedAt: "2026-01-01T00:00:00.000Z",

@@ -141,6 +141,29 @@ for (
       page.getByRole("complementary", { name: "Can Bakery start this?" })
         .or(page.getByRole("region", { name: "Can Bakery start this?" }));
 
+    test("a failed read of the repositories offers Try again and claims no workflow or start", async ({ page }) => {
+      await issuesFixture(page, { open: SEEDS });
+      await page.route(
+        (url) => url.pathname === "/v1/ticket-sources",
+        (route) =>
+          route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "INTERNAL" } }),
+          }),
+      );
+      await page.goto(`/issues/${uuid(READY.number)}`);
+      await expect(page.getByText(
+        "Bakery could not read which repositories it takes issues from",
+        { exact: false },
+      )).toBeVisible();
+      await expect(page.getByRole("button", { name: "Try again" }))
+        .toBeVisible();
+      await expect(page.getByRole("button", { name: "Start work" }))
+        .toHaveCount(0);
+      await expect(page.getByText(/No workflow is set/)).toHaveCount(0);
+    });
+
     test("an issue that can start shows its description, what it depends on and Start work", async ({ page }) => {
       await open(page, READY);
       await expect(page.getByText("Customers want to download")).toBeVisible();

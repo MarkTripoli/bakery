@@ -39,3 +39,25 @@ export function IssuesTroubleBanner(
     </UI.AlertBanner>
   );
 }
+
+export function IssuesSourcesUnreadBanner(
+  { onRetry, retrying }: {
+    readonly onRetry: () => void;
+    readonly retrying: boolean;
+  },
+) {
+  const { translate } = useI18n();
+  return (
+    <UI.AlertBanner
+      tone="error"
+      actionLayout="stretch"
+      action={
+        <UI.Button variant="secondary" disabled={retrying} onClick={onRetry}>
+          {translate("issues.retry" as never)}
+        </UI.Button>
+      }
+    >
+      {translate("issues.sourcesUnread" as never)}
+    </UI.AlertBanner>
+  );
+}

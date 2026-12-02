@@ -30,7 +30,10 @@ import { issuesInBatch, noticesFor } from "./issues/batch-notice-model.ts";
 import { useLiveBatches } from "./issues/useLiveBatches.ts";
 import { ChooseRepositoriesSheet } from "./ChooseRepositoriesSheet.tsx";
 import { presetOfPolicy } from "./issue-sources.ts";
-import { IssuesTroubleBanner } from "./IssuesTroubleBanner.tsx";
+import {
+  IssuesSourcesUnreadBanner,
+  IssuesTroubleBanner,
+} from "./IssuesTroubleBanner.tsx";
 import { type StartRefusal, StartWorkDialog } from "./StartWorkDialog.tsx";
 import { StartWorkNotices } from "./StartWorkNotices.tsx";
 import {
@@ -217,7 +220,7 @@ export function IssuesPage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
   });
 
-  const lastSyncedAt = (sources.data?.items ?? [])
+  const lastSyncedAt = enabledSources
     .map((source) => source.lastSyncedAt)
     .filter((value): value is string => typeof value === "string")
     .sort()
@@ -298,7 +301,8 @@ export function IssuesPage() {
     const trouble = troubleOf(
       sourceFor(row) ? [sourceFor(row)!.syncHealth] : [],
     );
-    return !repositoryOff(row) && startOffer(row) === "start" && !offline &&
+    return sources.isSuccess && !repositoryOff(row) &&
+      startOffer(row) === "start" && !offline &&
       unreadableOf(trouble) === null;
   };
   const forbidden = issues.isError && isForbiddenFailure(issues.error);
@@ -341,7 +345,14 @@ export function IssuesPage() {
           refusal={refusal}
           onDismiss={() => setRefusal(null)}
         />
-        {unreadable !== null
+        {sources.isError
+          ? (
+            <IssuesSourcesUnreadBanner
+              retrying={sources.isFetching}
+              onRetry={() => void sources.refetch()}
+            />
+          )
+          : unreadable !== null
           ? (
             <IssuesTroubleBanner
               trouble={unreadable}

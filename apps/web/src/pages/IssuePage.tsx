@@ -24,7 +24,10 @@ import { ShellSlot } from "../shell/shell-slots.tsx";
 import { presetOfPolicy } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { reasonSentence } from "./IssuesList.tsx";
-import { IssuesTroubleBanner } from "./IssuesTroubleBanner.tsx";
+import {
+  IssuesSourcesUnreadBanner,
+  IssuesTroubleBanner,
+} from "./IssuesTroubleBanner.tsx";
 import { IssueWork } from "./IssueWork.tsx";
 import { IssueWorkBanner } from "./IssueWorkBanner.tsx";
 import { type StartRefusal, StartWorkDialog } from "./StartWorkDialog.tsx";
@@ -351,7 +354,8 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   const trouble = source?.enabled
     ? unreadableOf(troubleOf([source.syncHealth]))
     : null;
-  const guarded = trouble !== null;
+  const sourcesUnread = sources.isError;
+  const guarded = trouble !== null || sourcesUnread;
   const verdict = issueStatus(row, repositoryOff);
   const status: IssueStatus = guarded && verdict.status !== "closed" &&
       verdict.status !== "inProgress"
@@ -683,7 +687,14 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
         {headerRefresh !== null && phone
           ? <UI.Inline gap="compact">{headerRefresh}</UI.Inline>
           : null}
-        {trouble !== null
+        {sourcesUnread
+          ? (
+            <IssuesSourcesUnreadBanner
+              retrying={sources.isFetching}
+              onRetry={() => void sources.refetch()}
+            />
+          )
+          : trouble !== null
           ? (
             <IssuesTroubleBanner
               trouble={trouble}

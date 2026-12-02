@@ -413,6 +413,53 @@ for (
       await expect(page.getByText(/^Updated from GitHub/)).toHaveCount(0);
     });
 
+    test("the age comes only from repositories that are on", async ({ page }) => {
+      await issuesFixture(page, {
+        secondSource: true,
+        secondSourceOff: true,
+        sources: "degraded",
+        firstSourceReadMinutesAgo: 180,
+      });
+      await page.goto("/issues");
+      await expect(page.getByText(/^Updated from GitHub 3 hours ago/))
+        .toBeVisible();
+      await expect(page.getByText(/^Updated from GitHub 5 minutes ago/))
+        .toHaveCount(0);
+    });
+
+    test("a failed read of the repositories says so, offers Try again and starts nothing", async ({ page }) => {
+      await issuesFixture(page);
+      let failing = true;
+      await page.route(
+        (url) => url.pathname === "/v1/ticket-sources",
+        (route) =>
+          failing
+            ? route.fulfill({
+              status: 500,
+              contentType: "application/json",
+              body: JSON.stringify({ error: { code: "INTERNAL" } }),
+            })
+            : route.fallback(),
+      );
+      await page.goto("/issues");
+      const banner = page.getByText(
+        "Bakery could not read which repositories it takes issues from",
+        { exact: false },
+      );
+      await expect(banner).toBeVisible();
+      await expect(
+        row(page, 201).getByRole("button", { name: /^Start work/ }),
+      ).toHaveCount(0);
+      failing = false;
+      await page.getByRole("button", { name: "Try again" }).click();
+      await expect(banner).toHaveCount(0);
+      await expect(
+        row(page, 201).getByRole("button", {
+          name: "Start work on #201 Add invoice export",
+        }),
+      ).toBeVisible();
+    });
+
     test("a member is told who can read a repository never read", async ({ page }) => {
       await issuesFixture(page, {
         sources: "unknown",
