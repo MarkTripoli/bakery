@@ -1685,3 +1685,125 @@ async function deliveryRowsFor(database: Db, sourceEventId: string) {
   );
   return Number(rows[0]!.count);
 }
+
+async function eventsOldestLastById(admin: Db, count: number) {
+  const route = { resourceId, status: "completed" };
+  const ids: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    ids.push(await recordEvent(admin, route));
+  }
+  const oldestFirst = ids.sort().reverse();
+  for (const [age, id] of oldestFirst.entries()) {
+    await q(
+      admin,
+      "update bakery.inbound_events set received_at = now() - make_interval(hours => $2) where id = $1",
+      [id, count - age],
+    );
+  }
+  return oldestFirst;
+}
+
+function exportDependencies(app: Db, transport: DeliveryTransport) {
+  return {
+    database: app,
+    authority: { load: () => Promise.resolve(snapshot()) },
+    registry: {} as never,
+    transport,
+    resolve: () => Promise.resolve(["93.184.216.34"]),
+    secretFor: () => Promise.resolve("a".repeat(32)),
+  };
+}
+
+async function sentEventIds(app: Db, status: string): Promise<string[]> {
+  const rows = await q<{ source_event_id: string }>(
+    app,
+    `select distinct source_event_id from bakery.integration_deliveries
+      where organization_id = $1 and status = $2
+      order by source_event_id`,
+    [organizationId, status],
+  );
+  return rows.map((row) => row.source_event_id);
+}
+
+const oldestFirstBounds = [
+  { bound: "the batch limit", limit: 2, perDestination: 10 },
+  { bound: "the destination share", limit: 10, perDestination: 2 },
+];
+
+for (const { bound, limit, perDestination } of oldestFirstBounds) {
+  Deno.test(`first sends cut at ${bound} keep the oldest events, not the lowest ids`, async () => {
+    const admin = openPgDatabase(adminUrl);
+    const app = openPgDatabase(appUrl);
+    await ensureMigrated();
+    try {
+      await seed(admin);
+      const oldestFirst = await eventsOldestLastById(admin, 4);
+      const tick = await exportPendingIntakeEvents(
+        exportDependencies(app, recordingTransport()),
+        limit,
+        perDestination,
+      );
+      assertEquals(tick.events, 2);
+      assertEquals(
+        await sentEventIds(app, "delivered"),
+        oldestFirst.slice(0, 2).sort(),
+      );
+    } finally {
+      await cleanup(admin);
+      await admin.end();
+      await app.end();
+    }
+  });
+
+  Deno.test(`retries cut at ${bound} keep the oldest due, not the lowest ids`, async () => {
+    const admin = openPgDatabase(adminUrl);
+    const app = openPgDatabase(appUrl);
+    await ensureMigrated();
+    try {
+      await seed(admin);
+      const oldestFirst = await eventsOldestLastById(admin, 4);
+      const uncertain = recordingTransport({
+        kind: "uncertain",
+        reason: "no_response",
+      });
+      for (const eventId of oldestFirst) {
+        await exportSourceEvent(exportDependencies(app, uncertain), {
+          organizationId,
+          sourceEventId: eventId,
+          eventKind: "issue.opened",
+          sourceResourceId: resourceId,
+          payload: '{"event": "issue.opened"}',
+        });
+      }
+      const oldestDueFirst = await q<{ id: string; source_event_id: string }>(
+        admin,
+        `select id, source_event_id from bakery.integration_deliveries
+          where organization_id = $1 order by id desc`,
+        [organizationId],
+      );
+      for (const [age, delivery] of oldestDueFirst.entries()) {
+        await q(
+          admin,
+          `update bakery.integration_deliveries
+              set not_before = now() - make_interval(mins => $2)
+            where id = $1`,
+          [delivery.id, 10 * (4 - age)],
+        );
+      }
+      const result = await retryDueUncertainAttempts(
+        exportDependencies(app, recordingTransport()),
+        limit,
+        perDestination,
+      );
+      assertEquals(result.retried, 2);
+      assertEquals(
+        await sentEventIds(app, "delivered"),
+        oldestDueFirst.slice(0, 2).map((row) => row.source_event_id).sort(),
+      );
+    } finally {
+      await cleanup(admin);
+      await admin.end();
+      await app.end();
+    }
+  });
+}
