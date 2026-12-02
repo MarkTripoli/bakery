@@ -5,6 +5,7 @@ import type { PreparedSecretInvoker } from "./prepared-secret-invoker.ts";
 import type { SkillMaterializer } from "./skill-materializer.ts";
 import type { RegistrationStore } from "./registration.ts";
 import type { EventSpool } from "./spool.ts";
+import type { RegistryAgentOffer } from "./agent-detection.ts";
 import type {
   ActiveAssignment,
   PendingHeartbeat,
@@ -41,6 +42,7 @@ export type SupervisorAgentDetection = {
   inventoryComponents(): WorkerInventoryComponent[];
   detectWhenDue(): Promise<void> | null;
   firstDetection(): Promise<void>;
+  setRegistryAgents?(agents: readonly RegistryAgentOffer[]): void;
 };
 export type SupervisorAccountFolders = {
   sync(signal: AbortSignal): Promise<boolean>;

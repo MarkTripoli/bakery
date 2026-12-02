@@ -6,7 +6,11 @@ import {
   test,
 } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
+import { still } from "./helpers/stills.ts";
+import {
+  MOCK_ORGANIZATION_ID,
+  mockAuthenticatedSession,
+} from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 
@@ -226,21 +230,89 @@ type Waiting = {
   reply?: (route: Route) => Promise<void>;
   /** The offers read answers 500 while this is true. */
   failRead?: boolean;
+  runOver: Record<string, unknown>;
+  agentChanges: {
+    host: string;
+    ifMatch: string | undefined;
+    enabled: unknown;
+  }[];
+  agentReply?: (route: Route) => Promise<void>;
+  role: string;
 };
 
 /** Serves the task and its run waiting on a model. */
 async function openWaiting(
   page: Page,
   offers: Offer[],
-  options: { failRead?: boolean } = {},
+  options: {
+    failRead?: boolean;
+    role?: string;
+    runOver?: Record<string, unknown>;
+  } = {},
 ): Promise<Waiting> {
   const state: Waiting = {
     offers,
     waiting: offers.length > 0,
     admits: [],
     failRead: options.failRead,
+    runOver: options.runOver ?? {},
+    agentChanges: [],
+    role: options.role ?? "admin",
   };
   await mockAuthenticatedSession(page);
+  await page.route(
+    `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId: MOCK_ORGANIZATION_ID,
+          role: state.role,
+          capabilities: ["task:read"],
+        },
+      }),
+  );
+  const agentRow = (enabled: boolean) => ({
+    agentKey: "claude_code",
+    displayName: "Claude Code",
+    source: "builtin",
+    version: "2.1.0",
+    latestVersion: null,
+    support: null,
+    supportedRange: null,
+    signIn: null,
+    status: "ready",
+    features: { steering: null, toolGateway: true, usage: null },
+    enabled,
+    position: 1,
+    isDefault: false,
+    autoUpdate: false,
+    autoUpdateSetBy: null,
+    autoUpdateSetAt: null,
+    lastDetectedAt: null,
+    settingsVersion: enabled ? 8 : 7,
+  });
+  await page.route(
+    /\/v1\/workers\/[^/]+\/agents(\/[^/?]+)?(\?.*)?$/,
+    (route) => {
+      const request = route.request();
+      const host = new URL(request.url()).pathname.split("/")[3];
+      if (request.method() === "GET") {
+        return route.fulfill({ json: page_([agentRow(false)]) });
+      }
+      const body = request.postDataJSON() as Record<string, unknown>;
+      state.agentChanges.push({
+        host,
+        ifMatch: request.headers()["if-match"],
+        enabled: body.enabled,
+      });
+      if (state.agentReply) return state.agentReply(route);
+      if (body.enabled === true) state.runOver = {};
+      return route.fulfill({
+        json: agentRow(body.enabled === true),
+        headers: { etag: body.enabled === true ? '"v8"' : '"v9"' },
+      });
+    },
+  );
   await page.route(
     `**/v1/tasks/${id}`,
     (route) => route.fulfill({ json: task }),
@@ -248,7 +320,9 @@ async function openWaiting(
   await page.route(
     `**/v1/runs/${runId}`,
     (route) =>
-      route.fulfill({ json: { ...run, waitingOnModel: state.waiting } }),
+      route.fulfill({
+        json: { ...run, waitingOnModel: state.waiting, ...state.runOver },
+      }),
   );
   await page.route(
     `**/v1/runs/${runId}/steps*`,
@@ -265,10 +339,22 @@ async function openWaiting(
         })),
       },
     }));
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine*`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  await page.route(
+    `**/v1/tasks/${id}/runs*`,
+    (route) =>
+      route.fulfill({
+        json: page_([{ ...run, waitingOnModel: state.waiting }]),
+      }),
+  );
   const empty = (route: Route) => route.fulfill({ json: page_([]) });
   for (
     const pattern of [
       "**/v1/artifacts?*",
+      "**/v1/conversations/*/workflow-definition-proposals*",
       "**/v1/conversations/*/messages*",
       "**/v1/conversations/*/turns*",
       "**/v1/conversations/*/participants*",
@@ -980,3 +1066,162 @@ for (const scheme of SCHEMES) {
     }
   }
 }
+
+const HOSTS = [
+  { workerHostId: uuid(80), name: "Mac mini" },
+  { workerHostId: uuid(81), name: "Build box" },
+  { workerHostId: uuid(82), name: "Linux runner" },
+  { workerHostId: uuid(83), name: "Old laptop" },
+  { workerHostId: uuid(84), name: "Spare tower" },
+];
+const agentWait = (machines = HOSTS.slice(0, 1)) => ({
+  agentWaitReason: "agent_not_enabled",
+  agentWaitAgentKey: "claude_code",
+  agentWaitMachines: machines,
+});
+const agentCard = (page: Page) => page.getByTestId("agent-wait-card");
+const turnOn = (page: Page) => page.getByTestId("agent-wait-turn-on");
+
+test("a run waiting for a turned-off agent names the agent, the machine and the step", async ({ page }) => {
+  await openWaiting(page, [], { runOver: agentWait() });
+  await expect(agentCard(page)).toContainText(
+    "Waiting: Claude Code is turned off",
+  );
+  await expect(agentCard(page)).toContainText(
+    'The step "Implement" runs on Claude Code. Claude Code is turned off on Mac mini, the only machine that has it.',
+  );
+  await expect(agentCard(page)).toContainText(
+    "The step starts as soon as Claude Code is turned on. Bakery has not moved this work to another agent.",
+  );
+  await expect(turnOn(page)).toHaveText("Turn on Claude Code on Mac mini");
+  await expect(page.getByText("Waiting on an agent", { exact: true }))
+    .toBeVisible();
+  await expect(page.getByText("Waiting for Claude Code to be turned on."))
+    .toHaveCount(0);
+  await expect(page.getByText("Waiting on a model", { exact: true }))
+    .toHaveCount(0);
+  const results = await new AxeBuilder({ page })
+    .include('[data-testid="agent-wait"]')
+    .analyze();
+  expect(results.violations).toEqual([]);
+  await page.mouse.move(700, 700);
+  await still(page, "agent-wait-one-machine");
+});
+
+test("turning the agent on sends one change with the settings version, and a notice replaces the card", async ({ page }) => {
+  const state = await openWaiting(page, [], { runOver: agentWait() });
+  await turnOn(page).click();
+  await expect(page.getByTestId("agent-wait-notice")).toContainText(
+    "Claude Code is on for Mac mini. The step starts when the machine picks it up.",
+  );
+  await expect(agentCard(page)).toHaveCount(0);
+  expect(state.agentChanges).toEqual([
+    { host: HOSTS[0].workerHostId, ifMatch: '"v7"', enabled: true },
+  ]);
+  await page.mouse.move(700, 700);
+  await still(page, "agent-wait-turned-on");
+});
+
+test("Undo turns the agent off again with the settings version it read", async ({ page }) => {
+  const state = await openWaiting(page, [], { runOver: agentWait() });
+  await turnOn(page).click();
+  const notice = page.getByTestId("agent-wait-notice");
+  await notice.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => state.agentChanges.length).toBe(2);
+  expect(state.agentChanges[1]).toEqual({
+    host: HOSTS[0].workerHostId,
+    ifMatch: '"v7"',
+    enabled: false,
+  });
+  await expect(notice).toHaveCount(0);
+});
+
+test("with several machines the first three are named, the rest are counted, and a menu picks one", async ({ page }) => {
+  const state = await openWaiting(page, [], { runOver: agentWait(HOSTS) });
+  await expect(agentCard(page)).toContainText(
+    "Claude Code is turned off on all 5 machines that have it:",
+  );
+  await expect(agentCard(page)).toContainText(
+    "Mac mini, Build box, and Linux runner and 2 more",
+  );
+  await expect(agentCard(page).getByRole("link", { name: "Mac mini" }))
+    .toHaveAttribute("href", `/machines/${HOSTS[0].workerHostId}`);
+  await expect(agentCard(page).getByRole("link", { name: "and 2 more" }))
+    .toHaveAttribute("href", "/machines");
+  await expect(turnOn(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Turn on Claude Code on…" }).click();
+  await expect(page.getByRole("button", { name: "Old laptop", exact: true }))
+    .toBeVisible();
+  const card = await agentCard(page).boundingBox();
+  const item = await page.getByRole("button", {
+    name: "Old laptop",
+    exact: true,
+  }).boundingBox();
+  expect(item!.x + item!.width).toBeLessThanOrEqual(card!.x + card!.width);
+  expect(item!.x).toBeGreaterThanOrEqual(card!.x);
+  await page.mouse.move(700, 700);
+  await still(page, "agent-wait-menu");
+  await page.getByRole("button", { name: "Old laptop", exact: true }).click();
+  await expect.poll(() => state.agentChanges.length).toBe(1);
+  expect(state.agentChanges[0].host).toBe(HOSTS[3].workerHostId);
+});
+
+test("a developer sees who can turn the agent on and gets no button", async ({ page }) => {
+  await openWaiting(page, [], { runOver: agentWait(), role: "developer" });
+  await expect(agentCard(page)).toContainText(
+    "Only an administrator can turn Claude Code on.",
+  );
+  await expect(turnOn(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Turn on Claude Code/ }))
+    .toHaveCount(0);
+  await page.mouse.move(700, 700);
+  await still(page, "agent-wait-developer");
+});
+
+test("a change someone else made first says so, and any other failure says it could not turn the agent on", async ({ page }) => {
+  const state = await openWaiting(page, [], { runOver: agentWait() });
+  state.agentReply = (route) =>
+    problemReply(route, problemBody(412, "PRECONDITION_FAILED"));
+  await turnOn(page).click();
+  await expect(page.getByTestId("agent-wait-error")).toHaveText(
+    "Someone else changed Mac mini's coding agents. Try again.",
+  );
+  await expect(agentCard(page)).toBeVisible();
+  state.agentReply = (route) =>
+    problemReply(route, problemBody(500, "INTERNAL_ERROR"));
+  await turnOn(page).click();
+  await expect(page.getByTestId("agent-wait-error")).toHaveText(
+    "Bakery could not turn Claude Code on. Try again.",
+  );
+});
+
+test("an Undo that fails says the agent could not be turned back off", async ({ page }) => {
+  const state = await openWaiting(page, [], { runOver: agentWait() });
+  await turnOn(page).click();
+  const notice = page.getByTestId("agent-wait-notice");
+  await expect(notice).toContainText("Claude Code is on for Mac mini");
+  state.agentReply = (route) =>
+    problemReply(route, problemBody(500, "INTERNAL_ERROR"));
+  await notice.getByRole("button", { name: "Undo" }).click();
+  await expect(notice).toContainText(
+    "Bakery couldn't turn Claude Code back off. Try again.",
+  );
+});
+
+test("a run that waits on an agent and a model says agent, because the step cannot start at all", async ({ page }) => {
+  await openWaiting(page, [offerRow()], { runOver: agentWait() });
+  await expect(page.getByText("Waiting on an agent", { exact: true }))
+    .toBeVisible();
+  await expect(page.getByText("Waiting on a model", { exact: true }))
+    .toHaveCount(0);
+});
+
+test("when the run names no machine the card says every machine and links to Machines", async ({ page }) => {
+  await openWaiting(page, [], { runOver: agentWait([]) });
+  await expect(agentCard(page)).toContainText(
+    "This step runs on Claude Code, which is turned off on every machine that has it.",
+  );
+  await expect(agentCard(page).getByRole("link", { name: "Open Machines" }))
+    .toHaveAttribute("href", "/machines");
+  await expect(turnOn(page)).toHaveCount(0);
+});

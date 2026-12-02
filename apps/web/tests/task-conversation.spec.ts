@@ -241,8 +241,12 @@ const proposal = (extra: Record<string, unknown> = {}) => ({
   id: proposalId,
   conversationId,
   turnId: "00000000-0000-4000-8000-000000000032",
+  messageId: message(2, "assistant", "").id,
   workflowId: null,
   baseDraftVersion: null,
+  stepChanges: null as unknown[] | null,
+  targetManaged: false,
+  targetCopyWorkflowId: null as string | null,
   name: "Release checklist",
   definition: { steps: proposedSteps },
   digest: "sha256:0001",
@@ -313,6 +317,7 @@ type World = {
   proposals: ReturnType<typeof proposal>[];
   proposalsStatus: number;
   canManageWorkflows: boolean;
+  role: string;
   proposalChecks: { path: string; code: string; message: string }[];
   proposalDecisions: {
     id: string;
@@ -400,6 +405,7 @@ function world(overrides: Partial<World> = {}): World {
     proposals: [],
     proposalsStatus: 200,
     canManageWorkflows: true,
+    role: "developer",
     proposalChecks: [],
     proposalDecisions: [],
     ...overrides,
@@ -415,7 +421,7 @@ async function mockWorld(page: Page, state: World) {
       route.fulfill({
         json: {
           organizationId,
-          role: "developer",
+          role: state.role,
           capabilities: [
             ...state.canShare ? ["conversation:share"] : [],
             ...state.canWrite ? ["task:write"] : [],
@@ -5408,7 +5414,6 @@ test.describe("workflow proposals", () => {
       ...rest,
     });
     await open(page, state);
-    await showPlan(page);
     await expect(card(page)).toBeVisible();
     return state;
   }
@@ -5452,6 +5457,315 @@ test.describe("workflow proposals", () => {
     await expect(
       card(page).getByRole("button", { name: "Accept the change" }),
     ).toBeEnabled();
+  });
+
+  test("a change to a draft lists the steps it touches and says what stays", async ({ page }) => {
+    await openProposal(page, {
+      change: {
+        workflowId: "00000000-0000-4000-8000-000000000040",
+        baseDraftVersion: 2,
+        stepChanges: [
+          {
+            stepId: "review",
+            change: "added",
+            before: null,
+            after: proposedSteps[2],
+            previousStepId: "build",
+          },
+          {
+            stepId: "build",
+            change: "changed",
+            before: { id: "build", uses: "agent.work", name: "Build it" },
+            after: proposedSteps[1],
+            previousStepId: "brief",
+          },
+          {
+            stepId: "polish",
+            change: "removed",
+            before: { id: "polish", uses: "agent.work", name: "Polish" },
+            after: null,
+            previousStepId: "review",
+          },
+        ],
+      },
+    });
+    await expect(card(page)).toContainText("3 changes to the draft.");
+    await expect(card(page)).toContainText("The other 1 step stays as it is.");
+    const list = card(page).getByRole("list", { name: "Proposed changes" });
+    await expect(list).toContainText("Review it");
+    await expect(list).toContainText("After “Build the change”");
+    await expect(list).toContainText("Build it → Build the change");
+    await expect(list).toContainText("Polish");
+    await expect(list.getByText("+", { exact: true })).toBeVisible();
+    await expect(list.getByText("~", { exact: true })).toBeVisible();
+    await expect(list.getByText("−", { exact: true })).toBeVisible();
+    await expect(list.getByText("Added")).toBeVisible();
+    await expect(list.getByText("Changed")).toBeVisible();
+    await expect(list.getByText("Removed")).toBeVisible();
+    await expect(card(page).getByRole("list", { name: "Proposed steps" }))
+      .toHaveCount(0);
+    await still(page, "proposal-diff");
+    await card(page).getByRole("button", { name: "Show the whole workflow" })
+      .click();
+    await expect(card(page).getByRole("list", { name: "Proposed steps" }))
+      .toContainText("Write the brief");
+    await expect(card(page).getByRole("list", { name: "Proposed changes" }))
+      .toHaveCount(0);
+  });
+
+  test("a proposal sits under the message that made it", async ({ page }) => {
+    await openProposal(page);
+    const owner = await page.getByText("I reviewed the repository profile")
+      .boundingBox();
+    const next = await page.getByText("Please show missing checks together.")
+      .boundingBox();
+    const placed = await card(page).boundingBox();
+    expect(placed?.y).toBeGreaterThan(owner?.y ?? Infinity);
+    expect(placed?.y).toBeLessThan(next?.y ?? -Infinity);
+  });
+
+  test("a proposal for a Bakery-managed workflow offers a copy instead of accepting", async ({ page }) => {
+    const copies: unknown[] = [];
+    const stepChanges = [{
+      stepId: "review",
+      change: "added",
+      before: null,
+      after: proposedSteps[2],
+      previousStepId: "build",
+    }];
+    const state = world({
+      role: "admin",
+      proposals: [proposal({
+        workflowId: "00000000-0000-4000-8000-000000000050",
+        baseDraftVersion: null,
+        targetManaged: true,
+        stepChanges,
+      })],
+    });
+    await page.route(
+      (url) =>
+        url.pathname === "/v1/workflows/00000000-0000-4000-8000-000000000050",
+      (route) =>
+        route.fulfill({
+          json: {
+            id: "00000000-0000-4000-8000-000000000050",
+            slug: "release-train",
+            name: "Release train",
+            description: "Ships a release.",
+            activeVersionId: "00000000-0000-4000-8000-000000000052",
+            enabled: true,
+            createdAt: stamp(1),
+            updatedAt: stamp(1),
+            version: 1,
+            origin: {
+              kind: "catalog",
+              catalogKey: "release-train",
+              catalogVersion: 1,
+              sourceWorkflowId: null,
+              sourceVersionId: null,
+              sourceDigest: null,
+            },
+          },
+        }),
+    );
+    await page.route(
+      (url) =>
+        url.pathname ===
+          "/v1/workflows/00000000-0000-4000-8000-000000000050/versions",
+      (route) =>
+        route.fulfill({
+          json: page_([{
+            id: "00000000-0000-4000-8000-000000000052",
+            workflowId: "00000000-0000-4000-8000-000000000050",
+            revision: 3,
+            sourceYaml: "",
+            normalizedSpec: { kind: "fixed", steps: proposedSteps.slice(0, 2) },
+            originKind: "person",
+            originProposalId: null,
+            originConversationId: null,
+            digest: "03".repeat(32),
+            status: "published",
+            createdBy: principalId,
+            createdAt: stamp(1),
+            updatedAt: stamp(1),
+            version: 1,
+            starts: [],
+          }]),
+        }),
+    );
+    await page.route(
+      (url) => url.pathname === "/v1/workflows",
+      (route) => {
+        if (route.request().method() === "POST") {
+          const input = route.request().postDataJSON() as { name: string };
+          copies.push(input);
+          return route.fulfill({
+            status: 201,
+            json: {
+              id: "00000000-0000-4000-8000-000000000051",
+              slug: "release-train-copy",
+              name: input.name,
+              description: "Ships a release.",
+              activeVersionId: null,
+              enabled: true,
+              createdAt: stamp(6),
+              updatedAt: stamp(6),
+              version: 1,
+              origin: {
+                kind: "authored",
+                catalogKey: null,
+                catalogVersion: null,
+                sourceWorkflowId: null,
+                sourceVersionId: null,
+                sourceDigest: null,
+              },
+            },
+          });
+        }
+        return route.fulfill({ json: page_([]) });
+      },
+    );
+    await page.route(
+      (url) =>
+        url.pathname ===
+          "/v1/workflows/00000000-0000-4000-8000-000000000051/versions",
+      (route) => {
+        state.proposals = [proposal({
+          workflowId: "00000000-0000-4000-8000-000000000050",
+          targetManaged: true,
+          targetCopyWorkflowId: "00000000-0000-4000-8000-000000000051",
+          stepChanges,
+        })];
+        return route.fulfill({
+          status: 201,
+          json: {
+            id: "00000000-0000-4000-8000-000000000053",
+            workflowId: "00000000-0000-4000-8000-000000000051",
+            revision: 1,
+            sourceYaml: "",
+            normalizedSpec: { kind: "fixed", steps: proposedSteps.slice(0, 2) },
+            originKind: "person",
+            originProposalId: null,
+            originConversationId: null,
+            digest: "01".repeat(32),
+            status: "draft",
+            createdBy: principalId,
+            createdAt: stamp(6),
+            updatedAt: stamp(6),
+            version: 1,
+            starts: [],
+          },
+        });
+      },
+    );
+    await page.route(
+      (url) =>
+        url.pathname === "/v1/workflows/00000000-0000-4000-8000-000000000051",
+      (route) =>
+        route.fulfill({
+          json: {
+            id: "00000000-0000-4000-8000-000000000051",
+            slug: "release-train-copy",
+            name: "Release train (copy)",
+            description: "Ships a release.",
+            activeVersionId: null,
+            enabled: true,
+            createdAt: stamp(6),
+            updatedAt: stamp(6),
+            version: 1,
+            origin: {
+              kind: "authored",
+              catalogKey: null,
+              catalogVersion: null,
+              sourceWorkflowId: null,
+              sourceVersionId: null,
+              sourceDigest: null,
+            },
+          },
+        }),
+    );
+    await open(page, state);
+    await expect(card(page)).toBeVisible();
+    await expect(card(page)).toContainText(
+      "Bakery maintains “Release train”, so this change can’t be made to it.",
+    );
+    await expect(card(page)).toContainText(
+      "1 change compared with the published version. The other 2 steps are the same.",
+    );
+    await expect(card(page)).not.toContainText("to the draft");
+    await expect(accept(page)).toHaveCount(0);
+    await expect(reject(page)).toHaveCount(0);
+    await still(page, "proposal-managed");
+    await card(page).getByRole("button", { name: "Make a copy" }).click();
+    const dialog = page.getByRole("dialog", { name: "Make a copy" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Make a copy" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(copies).toHaveLength(1);
+    await expect(card(page)).toContainText("already has a copy");
+    await expect(card(page)).toContainText("Release train (copy)");
+    await expect(card(page).getByRole("link", { name: "Open the copy" }))
+      .toHaveAttribute(
+        "href",
+        "/library/workflows/00000000-0000-4000-8000-000000000051",
+      );
+    await still(page, "proposal-has-copy");
+  });
+
+  test("a member who cannot copy is told to ask an admin", async ({ page }) => {
+    await openProposal(page, {
+      change: {
+        workflowId: "00000000-0000-4000-8000-000000000050",
+        targetManaged: true,
+        stepChanges: [{
+          stepId: "review",
+          change: "added",
+          before: null,
+          after: proposedSteps[2],
+          previousStepId: "build",
+        }],
+      },
+    });
+    await expect(card(page)).toContainText(
+      "Built-in workflows cannot be changed. An organization administrator can make a copy to edit.",
+    );
+    await expect(card(page)).toContainText(
+      "1 change compared with the published version.",
+    );
+    await expect(card(page).getByRole("button", { name: "Make a copy" }))
+      .toHaveCount(0);
+    await expect(accept(page)).toHaveCount(0);
+    await still(page, "proposal-member");
+  });
+
+  test("more than eight changes show eight, then all", async ({ page }) => {
+    const added = Array.from({ length: 10 }, (_, index) => ({
+      stepId: `extra${index}`,
+      change: "added",
+      before: null,
+      after: {
+        id: `extra${index}`,
+        uses: "agent.work",
+        name: `Extra step ${index + 1}`,
+      },
+      previousStepId: index === 0 ? "build" : `extra${index - 1}`,
+    }));
+    await openProposal(page, {
+      change: {
+        workflowId: "00000000-0000-4000-8000-000000000040",
+        baseDraftVersion: 2,
+        stepChanges: added,
+      },
+    });
+    const list = card(page).getByRole("list", { name: "Proposed changes" });
+    await expect(list.getByText("Extra step 8")).toBeVisible();
+    await expect(list.getByText("Extra step 9")).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Show all 10 changes" })
+      .click();
+    await expect(list.getByText("Extra step 10")).toBeVisible();
+    await expect(
+      card(page).getByRole("button", { name: "Show all 10 changes" }),
+    ).toHaveCount(0);
   });
 
   test("a long proposal shows eight steps first, then all", async ({ page }) => {

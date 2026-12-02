@@ -129,7 +129,19 @@ Deno.test("each known ACP agent has a fixed argv, a version probe and a supporte
     }
   }
   assertEquals(supportedAgentRange("acp:not-listed"), null);
-  assertEquals(agentVersionSupport("acp:not-listed", "9.9.9"), "unsupported");
+});
+
+Deno.test("an ACP agent from the registry is supported at any readable release version", () => {
+  assertEquals(agentVersionSupport("acp:not-listed", "9.9.9"), "supported");
+  assertEquals(agentVersionSupport("acp:not-listed", "0.1.0"), "supported");
+  assertEquals(
+    agentVersionSupport("acp:not-listed", "1.0.0-beta.1"),
+    "unsupported",
+  );
+  assertEquals(
+    agentVersionSupport("acp:not-listed", "not a version"),
+    "unsupported",
+  );
 });
 
 function acpComponent(overrides: Record<string, unknown> = {}) {

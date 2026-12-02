@@ -804,6 +804,11 @@ export async function runHeartbeatLoop(
             }
           }
           callbacks.markSessionReady();
+          if (result.result.acpRegistryAgents !== undefined) {
+            state.agentDetection?.setRegistryAgents?.(
+              result.result.acpRegistryAgents,
+            );
+          }
           if (state.healthy) {
             await refreshReadiness(state, {
               inventoryRevision: result.result.inventoryRevision,

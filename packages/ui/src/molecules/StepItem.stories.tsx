@@ -70,6 +70,28 @@ export const Contract: StoryObj = {
           title="Review the changes"
         />
       </StepList>
+      <StepList label="Changed steps (marked, nothing running)">
+        <StepItem
+          marker="+"
+          status="upcoming"
+          statusLabel="Not started"
+          summary="After “Build the change”"
+          title="Review it"
+        />
+        <StepItem
+          marker="~"
+          status="upcoming"
+          statusLabel="Not started"
+          summary="Build it → Build the change"
+          title="Build the change"
+        />
+        <StepItem
+          marker="−"
+          status="upcoming"
+          statusLabel="Not started"
+          title="Polish"
+        />
+      </StepList>
       <StepList label="Grouped steps">
         <StepItem
           status="done"
