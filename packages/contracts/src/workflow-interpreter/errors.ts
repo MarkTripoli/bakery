@@ -12,6 +12,8 @@ export const WORKFLOW_INTERPRETER_ERRORS = {
     "A reference names a value that the run has not recorded. The run cannot continue.",
   delivery_unresolved:
     "A reference reads delivery state that the host has not resolved yet.",
+  workspace_unresolved:
+    "A reference reads the revision of a workspace that the host has not resolved yet.",
   parallel_unsupported:
     "This workflow contains a parallel group, which this interpreter revision does not run.",
   for_each_unsupported:
