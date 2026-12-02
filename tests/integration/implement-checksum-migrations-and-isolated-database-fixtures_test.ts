@@ -128,6 +128,7 @@ Deno.test("checksum migrations and tenant context use real Postgres", async () =
         "0308_backup_point_in_time",
         "0319_installation_update_policy",
         "0334_audit_events_resource_index",
+        "0397_update_checkpoints",
       ],
     );
     await migrateProvider(authDb, providerMigrations);
