@@ -4,6 +4,7 @@ import {
   checkLocalReceiverAddresses,
   isLocalReceiverOrigin,
 } from "../../apps/server/src/modules/integrations/destination-safety.ts";
+import { resolveHostAddresses } from "../../apps/server/src/modules/integrations/event-export-resolver.ts";
 
 Deno.test("an unset local receiver stays off", () => {
   assertEquals(
@@ -74,4 +75,13 @@ Deno.test("the local receiver may resolve only to loopback addresses", () => {
     ok: false,
     reason: "resolves_to_private_address",
   });
+});
+
+Deno.test("an IP literal host resolves to itself without a DNS lookup", async () => {
+  assertEquals(await resolveHostAddresses("127.0.0.1"), ["127.0.0.1"]);
+  assertEquals(await resolveHostAddresses("[::1]"), ["::1"]);
+  assertEquals(await resolveHostAddresses("::1"), ["::1"]);
+  assertEquals(await resolveHostAddresses("93.184.215.14"), [
+    "93.184.215.14",
+  ]);
 });

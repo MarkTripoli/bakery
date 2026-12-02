@@ -9,9 +9,10 @@ import {
   decodeCursor,
   encodeCursor,
 } from "../../platform/cursor.ts";
-import { githubIntegration } from "../catalog/integration-providers/github.ts";
+import { deployedIntegrations } from "../catalog/integration-gate-registry.ts";
 import { GITHUB_PROVIDER_ID, installationActor } from "./postgres.ts";
 import { requireExpectedVersion } from "./updates.ts";
+import { recordAuthAudit } from "../auth/application/audit.ts";
 
 type Installation = z.output<typeof contractSchemas.IntegrationInstallation>;
 type InstallationUpdate = z.output<
@@ -155,10 +156,12 @@ export function createInstallationListHandler(cursorSecret: string) {
   };
 }
 
-const DECLARED_SCOPES: ReadonlySet<string> = new Set([
-  ...githubIntegration.manifest.bakery.required,
-  ...githubIntegration.manifest.bakery.optional,
-]);
+const DECLARED_SCOPES: ReadonlySet<string> = new Set(
+  deployedIntegrations.flatMap((integration) => [
+    ...integration.manifest.bakery.required,
+    ...integration.manifest.bakery.optional,
+  ]),
+);
 
 export async function updateInstallation(
   context: ActionContext,
@@ -202,6 +205,14 @@ export async function updateInstallation(
       where id = $1`,
     [id],
   );
+  await recordAuthAudit(value.transaction, value, {
+    organizationId: null,
+    principalId: actor.subject.principalId,
+    operation: Action.IntegrationInstallationsUpdate,
+    resourceType: "integration_installation",
+    resourceId: id,
+    details: { approvedScopes: scopes },
+  });
   const result = await value.transaction.query<InstallationRow>(
     `${installationProjection} where installation.id = $1`,
     [id],

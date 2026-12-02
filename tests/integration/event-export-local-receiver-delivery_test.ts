@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { dispatchEventExport } from "../../apps/server/src/modules/integrations/event-export-dispatch.ts";
 import { createPinnedHttpsTransport } from "../../apps/server/src/modules/integrations/event-export-transport.ts";
+import { resolveHostAddresses } from "../../apps/server/src/modules/integrations/event-export-resolver.ts";
 import type { AuthoritySnapshot } from "../../apps/server/src/modules/catalog/integration-gate.ts";
 
 function snapshot(): AuthoritySnapshot {
@@ -58,7 +59,7 @@ async function deliver(
     raw: new TextEncoder().encode('{"event":"issue.opened"}'),
     payloadDigest: "digest-1",
     sign: (identity) => Promise.resolve({ "x-bakery-delivery": identity }),
-    resolve: () => Promise.resolve(["127.0.0.1"]),
+    resolve: resolveHostAddresses,
     localReceiver,
     reloadAuthority: () => Promise.resolve(snapshot()),
     senderAuthorized: () => Promise.resolve(true),
