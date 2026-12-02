@@ -15,17 +15,27 @@ export type SoftwareFailure =
   | "rolledBack"
   | "notVerified"
   | "authorityEnded"
+  | "updateFailed"
+  | "versionMismatch"
+  | "unsupportedAfterUpdate"
   | "other";
 
 export type OperationCard =
   & Readonly<{ operationId: string; name: string }>
   & (
     | Readonly<{ kind: "working"; version: string; canCancel: boolean }>
-    | Readonly<{ kind: "waitingForIdle" }>
-    | Readonly<{ kind: "waitedTooLong"; since: string }>
-    | Readonly<{ kind: "unknown" }>
+    | Readonly<{ kind: "waitingForIdle"; version: string }>
+    | Readonly<{ kind: "waitedTooLong"; since: string; version: string }>
+    | Readonly<{ kind: "unknown"; version: string }>
     | Readonly<{ kind: "succeeded"; version: string }>
-    | Readonly<{ kind: "failed"; reason: SoftwareFailure }>
+    | Readonly<
+      {
+        kind: "failed";
+        reason: SoftwareFailure;
+        version: string;
+        message: string | null;
+      }
+    >
     | Readonly<{ kind: "canceledRetired" }>
     | Readonly<{ kind: "canceled"; at: string }>
     | Readonly<{ kind: "expired" }>
@@ -56,8 +66,22 @@ function reasonOf(result: unknown): string | null {
   return typeof reason === "string" ? reason : null;
 }
 
+function messageOf(result: unknown): string | null {
+  if (typeof result !== "object" || result === null) return null;
+  const diagnostic = (result as { diagnostic?: unknown }).diagnostic;
+  return typeof diagnostic === "string" && diagnostic.trim() !== ""
+    ? diagnostic.trim()
+    : null;
+}
+
 function failureOf(reason: string | null): SoftwareFailure {
   switch (reason) {
+    case "update_failed":
+      return "updateFailed";
+    case "version_mismatch":
+      return "versionMismatch";
+    case "unsupported_after_update":
+      return "unsupportedAfterUpdate";
     case "rolled_back":
       return "rolledBack";
     case "installed_digest_mismatch":
@@ -86,17 +110,28 @@ export function operationCard(
     case "applying":
       return { ...base, kind: "working", version, canCancel: false };
     case "waiting_for_idle":
-      return { ...base, kind: "waitingForIdle" };
+      return { ...base, kind: "waitingForIdle", version };
     case "needs_attention":
       return reason === "idle_wait_exceeded"
-        ? { ...base, kind: "waitedTooLong", since: operation.createdAt }
-        : { ...base, kind: "unknown" };
+        ? {
+          ...base,
+          kind: "waitedTooLong",
+          since: operation.createdAt,
+          version,
+        }
+        : { ...base, kind: "unknown", version };
     case "reconciling":
-      return { ...base, kind: "unknown" };
+      return { ...base, kind: "unknown", version };
     case "succeeded":
       return { ...base, kind: "succeeded", version };
     case "failed":
-      return { ...base, kind: "failed", reason: failureOf(reason) };
+      return {
+        ...base,
+        kind: "failed",
+        reason: failureOf(reason),
+        version,
+        message: messageOf(operation.result),
+      };
     case "canceled":
       return reason === "host_revoked"
         ? { ...base, kind: "canceledRetired" }

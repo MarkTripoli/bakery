@@ -347,6 +347,7 @@ function operation(fields: Record<string, unknown> = {}) {
     id: OPERATION_ID,
     workerHostId: MACHINE_ID,
     verb: "update_component",
+    trigger: "manual",
     componentKey: "worker-supervisor",
     targetVersion: "3.1.0",
     targetDigest: null,

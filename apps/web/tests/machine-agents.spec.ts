@@ -275,6 +275,7 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
         id: "00000000-0000-4000-8000-00000000e001",
         workerHostId: MACHINE_ID,
         verb: "refresh_inventory",
+        trigger: "manual",
         componentKey: null,
         targetVersion: null,
         targetDigest: null,
@@ -600,10 +601,11 @@ test.describe("the Coding agents rows", () => {
     );
     await expect(row(page, "pi")).toContainText("Update available");
     await expect(row(page, "pi")).toContainText("1.1.0 is out");
-    await expect(
-      page.getByTestId("machine-agents").getByRole("table")
-        .getByRole("button"),
-    ).toHaveCount(0);
+    await expect(row(page, "claude").getByRole("button")).toHaveCount(0);
+    await expect(row(page, "codex").getByRole("button")).toHaveCount(0);
+    await expect(row(page, "pi").getByRole("button")).toHaveCount(1);
+    await expect(row(page, "pi").getByRole("button", { name: "Update" }))
+      .toBeVisible();
     await shot(page, "machine-agents-cannot-work");
   });
 
