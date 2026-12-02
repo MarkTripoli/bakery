@@ -480,3 +480,26 @@ Deno.test("a compose stack a killed run left running for a day goes whole, a you
   ]);
   assertStringIncludes(left.log, "removed stale stack bakery-e2e-leaked");
 });
+
+Deno.test("the guard's main sweeps stale stacks before it prunes", async () => {
+  const run = await onStubHost(
+    { volumes: [] },
+    "main",
+    {
+      bins: HOST_USERS,
+      env: {
+        STUB_THIS_UID: THIS_RUNNER_UID,
+        STUB_OTHER_UID: OTHER_RUNNER_UID,
+        STALE_STACK_HOURS: "24",
+      },
+      prepare: bothUsersHaveADocker,
+    },
+  );
+  const calls = run.dockerCalls.split("\n");
+  const stackSweep = calls.findIndex((line) =>
+    line.includes('ps -a --format {{.Label "com.docker.compose.project"}}')
+  );
+  const prune = calls.findIndex((line) => line.includes("container prune"));
+  assertEquals(stackSweep >= 0, true, "main lists compose projects");
+  assertEquals(stackSweep < prune, true, "stacks go before the prune");
+});
