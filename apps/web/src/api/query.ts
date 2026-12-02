@@ -181,6 +181,7 @@ import type {
   UserPreferences,
   UserProfile,
   ValidationReportResponse,
+  WorkerAgentListResponse,
   WorkerAttemptListResponse,
   WorkerAttemptState,
   WorkerComponentListResponse,
@@ -926,6 +927,29 @@ export function workerAttemptsQueryOptions(
     retry: retryNetworkOnce,
     staleTime: 5_000,
     refetchInterval: 15_000,
+  });
+}
+
+export function workerAgentsListQueryOptions(
+  client: Pick<BakeryApiClient, "workerAgents">,
+  scope: ApiScope,
+  workerId: string,
+) {
+  return queryOptions<WorkerAgentListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workerAgents.list", { workerId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.workerAgents.list({
+          organizationId: scope.organizationId,
+          id: workerId,
+          limit: 100,
+          signal,
+        }),
+      );
+    },
   });
 }
 

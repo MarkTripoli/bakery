@@ -144,6 +144,10 @@ export const REAL_ISSUES_SPECS: readonly string[] = [
   "**/issues-real-api.spec.ts",
 ];
 
+export const REAL_INSTALLATION_SPECS: readonly string[] = [
+  "**/installation-settings-real-api.spec.ts",
+];
+
 /**
  * Repository rules (#65) against the real API: a Deno child
  * (tests/helpers/repository-rules-server.child.ts) runs the real Bakery app on a
@@ -174,6 +178,10 @@ export const REAL_RULES_SPECS: readonly string[] = [
  */
 export const REAL_SSO_SPECS: readonly string[] = [
   "**/sso-real-api.spec.ts",
+];
+
+export const REAL_LIBRARY_SPECS: readonly string[] = [
+  "**/library-real-api.spec.ts",
 ];
 
 export default defineConfig({
@@ -227,6 +235,8 @@ export default defineConfig({
         ...REAL_RULES_SPECS,
         ...REAL_SSO_SPECS,
         ...REAL_ISSUES_SPECS,
+        ...REAL_INSTALLATION_SPECS,
+        ...REAL_LIBRARY_SPECS,
       ],
       ...consumerSelection("desktop"),
     },
@@ -241,6 +251,8 @@ export default defineConfig({
         ...REAL_RULES_SPECS,
         ...REAL_SSO_SPECS,
         ...REAL_ISSUES_SPECS,
+        ...REAL_INSTALLATION_SPECS,
+        ...REAL_LIBRARY_SPECS,
       ],
       ...consumerSelection("mobile"),
     },
@@ -289,6 +301,16 @@ export default defineConfig({
       fullyParallel: false,
     },
     {
+      name: "desktop-real-library",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: process.env.BAKERY_REAL_API === "1" &&
+          process.env.BAKERY_REAL_API_LIBRARY === "1"
+        ? [...REAL_LIBRARY_SPECS]
+        : [],
+      workers: 1,
+      fullyParallel: false,
+    },
+    {
       // Every phase shares the one stack, the one worker and the one funded
       // spend, so the project runs the serial journey on one worker.
       name: "desktop-real-m1",
@@ -306,6 +328,16 @@ export default defineConfig({
       testMatch: process.env.BAKERY_REAL_API === "1" &&
           process.env.BAKERY_REAL_API_ISSUES === "1"
         ? [...REAL_ISSUES_SPECS]
+        : [],
+      workers: 1,
+      fullyParallel: false,
+    },
+    {
+      name: "desktop-real-installation",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: process.env.BAKERY_REAL_API === "1" &&
+          process.env.BAKERY_REAL_API_INSTALLATION === "1"
+        ? [...REAL_INSTALLATION_SPECS]
         : [],
       workers: 1,
       fullyParallel: false,

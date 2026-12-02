@@ -180,9 +180,34 @@ export function SoftwareConfirm(
       }
     >
       <UI.Stack gap="compact">
+        {pending?.replaces !== undefined
+          ? (
+            <UI.Text>
+              {message(translate, "machines.software.confirm.replaces")}
+            </UI.Text>
+          )
+          : null}
         <UI.Text>
           {message(translate, "machines.software.confirm.body", { machine })}
         </UI.Text>
+        {pending?.agent
+          ? (
+            <UI.Text variant="muted">
+              {message(translate, "machines.software.confirm.patience", {
+                name,
+              })}
+            </UI.Text>
+          )
+          : null}
+        {pending?.external
+          ? (
+            <UI.Text>
+              {message(translate, "machines.software.confirm.external", {
+                name,
+              })}
+            </UI.Text>
+          )
+          : null}
         {offline
           ? (
             <UI.Text>

@@ -1,0 +1,121 @@
+import { assert, assertEquals } from "@std/assert";
+import type { JsonValue } from "../../packages/contracts/src/workflow-interpreter/mod.ts";
+import {
+  type ActionDispatch,
+  pinWorkflowRuntime,
+} from "../../packages/contracts/src/workflow-interpreter/mod.ts";
+import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
+import {
+  nextPlanStep,
+  planRuntimeFromSnapshot,
+  type PlanStepRow,
+} from "../../apps/server/src/modules/workflow-adapter/plan-state.ts";
+import { CONTENT_FACTORY_DEFINITION } from "../../packages/contracts/src/content-factory-template.ts";
+import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
+import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
+import { workflowActionBinding } from "../../packages/persistence/src/action-admission.ts";
+import { FIXED_CODING_DEFINITION } from "../../packages/contracts/src/workflow-presets.ts";
+import { deriveRunWorkspaceRequirement } from "../../apps/server/src/modules/work/run-steps.ts";
+
+const compile = async () => {
+  const { result } = await compileWorkflowDocumentDetailed(
+    CONTENT_FACTORY_DEFINITION,
+    { catalog: defaultWorkflowCompilerCatalog() },
+  );
+  assert(result.ok, result.ok ? "" : JSON.stringify(result.diagnostics));
+  return result;
+};
+
+const actionsOf = (): string[] =>
+  (CONTENT_FACTORY_DEFINITION.steps as readonly { uses: string }[]).map((
+    step,
+  ) => step.uses);
+
+Deno.test("the content factory compiles in the published grammar (#442)", async () => {
+  const compiled = await compile();
+  assertEquals(typeof compiled.digest, "string");
+});
+
+Deno.test("the content factory needs no repository, unlike fixed-coding (#442, O23)", () => {
+  assertEquals(
+    deriveRunWorkspaceRequirement(CONTENT_FACTORY_DEFINITION).required,
+    false,
+  );
+  assertEquals(
+    deriveRunWorkspaceRequirement(FIXED_CODING_DEFINITION).required,
+    true,
+  );
+});
+
+Deno.test("the content factory uses only actions a run can admit (#442)", () => {
+  assertEquals(actionsOf(), [
+    "agent.freeform",
+    "agent.freeform",
+    "human.approval",
+    "artifact.publish",
+  ]);
+  for (const action of new Set(actionsOf())) {
+    workflowActionBinding(action);
+  }
+});
+
+Deno.test("publish receives the draft's artifact reference out of a freeform step's output (#442)", async () => {
+  const { document } = await compile();
+  const draft = {
+    artifactId: crypto.randomUUID(),
+    versionId: crypto.randomUUID(),
+    sha256: "a".repeat(64),
+  };
+  const outputs: Record<string, JsonValue> = {
+    draft: {
+      sessionId: crypto.randomUUID(),
+      status: "completed",
+      artifacts: [draft],
+    },
+    review: {
+      sessionId: crypto.randomUUID(),
+      status: "completed",
+      artifacts: [],
+    },
+    approve: {
+      decision: "approve",
+      decidedBy: crypto.randomUUID(),
+      decidedAt: "2026-12-02T00:00:00.000Z",
+      approvalId: crypto.randomUUID(),
+    },
+  };
+  const runtime = await planRuntimeFromSnapshot(
+    JSON.parse(
+      JSON.stringify({
+        schemaVersion: 1,
+        inputs: {},
+        runtime: { pin: await pinWorkflowRuntime(document), document },
+      }),
+    ),
+  );
+  assert(runtime !== null);
+  const rows: PlanStepRow[] = [];
+  let publishInput: unknown;
+  for (let guard = 0; guard < 10 && publishInput === undefined; guard += 1) {
+    const next = nextPlanStep(runtime, {
+      inputs: { brief: "A short post." },
+      task: {},
+      rows: JSON.parse(JSON.stringify(rows)),
+    });
+    assert(next.kind === "dispatch");
+    const key = next.step.key;
+    if (key === "publish") {
+      publishInput = (next.step as ActionDispatch).input;
+      break;
+    }
+    rows.push({
+      stepKey: key,
+      iteration: 0,
+      status: "completed",
+      output: outputs[key] ?? null,
+    });
+  }
+  const parsed = contractSchemas.ArtifactPublishInput.safeParse(publishInput);
+  assert(parsed.success, JSON.stringify(publishInput));
+  assertEquals<unknown>(parsed.data.artifact, draft);
+});
