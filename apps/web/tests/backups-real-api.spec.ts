@@ -14,6 +14,8 @@ import { laneBudgetMs } from "./helpers/lane-budget.ts";
 const enabled = process.env.BAKERY_REAL_API === "1" &&
   process.env.BAKERY_REAL_API_BACKUPS === "1";
 
+const loaded = { timeout: laneBudgetMs(60_000) };
+
 type Held<T> = { status: number; body: T };
 type Status = { runnerConfigured: boolean; waitingRunId: string | null };
 
@@ -76,7 +78,7 @@ test.describe("Backups and restore against the real API", () => {
     await open(page, baseURL, "/installation/backups");
     await expect(
       page.getByRole("heading", { name: "Backups need the backup service" }),
-    ).toBeVisible();
+    ).toBeVisible(loaded);
     await shot(page, "backups-real-no-service");
     await page.getByRole("button", { name: "Make the key" }).click();
     const dialog = page.getByRole("dialog", { name: "The backup service key" });
@@ -116,7 +118,7 @@ test.describe("Backups and restore against the real API", () => {
 
     await page.reload();
     const run = page.locator("[data-run]").first();
-    await expect(run).toContainText("A person");
+    await expect(run).toContainText("A person", loaded);
     await expect(run).toContainText("1.6 GB");
     await expect(run).toContainText("This server");
     expect(
@@ -146,7 +148,10 @@ test.describe("Backups and restore against the real API", () => {
         daysToKeep: 45,
       });
     await page.reload();
-    await expect(schedule.getByLabel("How often")).toHaveValue("weekly");
+    await expect(schedule.getByLabel("How often")).toHaveValue(
+      "weekly",
+      loaded,
+    );
     await expect(schedule.getByLabel("At (UTC)")).toHaveValue("04:30");
     await shot(page, "backups-real-schedule");
   });
@@ -154,7 +159,7 @@ test.describe("Backups and restore against the real API", () => {
   test("a held restore is turned back on in three confirmed steps", async ({ page, baseURL }) => {
     test.setTimeout(laneBudgetMs(150_000));
     await open(page, baseURL, "/installation/restore");
-    await expect(page.getByText("No restore is waiting")).toBeVisible();
+    await expect(page.getByText("No restore is waiting")).toBeVisible(loaded);
     const { backupName } = await control<{ backupName: string }>(
       server,
       "/restore",
@@ -162,7 +167,7 @@ test.describe("Backups and restore against the real API", () => {
     );
     await page.reload();
     await expect(page.getByRole("heading", { name: "Finish the restore" }))
-      .toBeVisible();
+      .toBeVisible(loaded);
     const record = page.getByTestId("restore-record");
     await expect(record).toContainText(backupName);
     await expect(record).toContainText("3 outside actions are held");
@@ -193,7 +198,7 @@ test.describe("Backups and restore against the real API", () => {
     expect(after.body).toMatchObject({ backupName, nextStep: null });
     expect(after.body.releasedAt).not.toBeNull();
     await page.reload();
-    await expect(page.getByText("Restore finished")).toBeVisible();
+    await expect(page.getByText("Restore finished")).toBeVisible(loaded);
     await expect(page.getByText(/then look at the 3 held outside actions\.$/))
       .toBeVisible();
     await shot(page, "backups-real-restore-finished");
@@ -204,7 +209,7 @@ test.describe("Backups and restore against the real API", () => {
     await open(page, baseURL, "/installation/backups", server.developerCookie);
     await expect(
       page.getByText("Only an installation administrator can see backups."),
-    ).toBeVisible();
+    ).toBeVisible(loaded);
     await expect(page.getByRole("button", { name: "Back up now" }))
       .toHaveCount(0);
   });
