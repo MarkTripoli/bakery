@@ -102,9 +102,14 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 /** Deterministic canonical JSON for the frozen brief and its profile pin. */
+export type RepositoryBinding = Readonly<{
+  repositoryId: string;
+  profile: BriefProfile;
+}>;
+
 export function renderTaskBrief(
-  input: BriefInput,
-  profile: BriefProfile | null,
+  input: Pick<BriefInput, "brief">,
+  binding: RepositoryBinding | null,
 ): RenderedTaskBrief {
   const text = encodeValue({
     schema: TASK_BRIEF_SCHEMA,
@@ -114,14 +119,14 @@ export function renderTaskBrief(
     ...(input.brief.approvedPlan === undefined
       ? {}
       : { approvedPlan: input.brief.approvedPlan }),
-    ...(input.repositoryId === undefined || profile === null ? {} : {
-      repositoryId: input.repositoryId,
+    ...(binding === null ? {} : {
+      repositoryId: binding.repositoryId,
       profile: {
-        id: profile.id,
-        revision: profile.revision,
-        digest: profile.digest,
+        id: binding.profile.id,
+        revision: binding.profile.revision,
+        digest: binding.profile.digest,
       },
-      baseSha: profile.baseSha,
+      baseSha: binding.profile.baseSha,
     }),
   });
   return Object.freeze({
@@ -261,12 +266,15 @@ export async function executeTaskBrief(
   }
   const rendered = renderTaskBrief(
     input,
-    bound && profile.success
+    bound && profile.success && input.repositoryId !== undefined
       ? {
-        id: profile.data.id,
-        revision: profile.data.revision,
-        digest: profile.data.digest,
-        baseSha: profile.data.baseSha,
+        repositoryId: input.repositoryId,
+        profile: {
+          id: profile.data.id,
+          revision: profile.data.revision,
+          digest: profile.data.digest,
+          baseSha: profile.data.baseSha,
+        },
       }
       : null,
   );

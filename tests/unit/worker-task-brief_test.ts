@@ -22,6 +22,7 @@ const profile = {
   baseSha: null,
 };
 const repositoryId = crypto.randomUUID();
+const binding = { repositoryId, profile };
 const decoder = new TextDecoder();
 
 async function bytesDigest(bytes: Uint8Array): Promise<string> {
@@ -59,11 +60,11 @@ function forbiddenByte(byte: number): boolean {
 Deno.test("task brief rendering is byte-stable and round-trips", () => {
   const first = renderTaskBrief(
     input("<script>", HOSTILE_DESCRIPTION),
-    profile,
+    binding,
   );
   const second = renderTaskBrief(
     input("<script>", HOSTILE_DESCRIPTION),
-    profile,
+    binding,
   );
   assertEquals(first.bytes, second.bytes);
   assertEquals(first.mediaType, "application/json");
@@ -85,7 +86,7 @@ Deno.test("task brief rendering is byte-stable and round-trips", () => {
 Deno.test("task brief bytes hold no tag opener, DEL or C0 control byte", () => {
   const rendered = renderTaskBrief(
     input("<!doctype html><form>", HOSTILE_DESCRIPTION),
-    profile,
+    binding,
   );
   const offenders = [...rendered.bytes].filter(forbiddenByte);
   assertEquals(offenders, []);
@@ -116,7 +117,7 @@ Deno.test("tag-like briefs pass the server media sniffer as safe JSON", () => {
       "<html><body>",
     ]
   ) {
-    const rendered = renderTaskBrief(input(tag, tag.repeat(5000)), profile);
+    const rendered = renderTaskBrief(input(tag, tag.repeat(5000)), binding);
     assert(rendered.bytes.byteLength > 4096);
     assert(!rendered.bytes.subarray(0, 4096).includes(0x3c));
     const decision = classifyArtifactMedia({
@@ -312,8 +313,8 @@ Deno.test("task brief renders the approved plan and stays byte-stable", () => {
     },
     repositoryId,
   };
-  const first = renderTaskBrief(withPlan, profile);
-  assertEquals(first.bytes, renderTaskBrief(withPlan, profile).bytes);
+  const first = renderTaskBrief(withPlan, binding);
+  assertEquals(first.bytes, renderTaskBrief(withPlan, binding).bytes);
   const parsed = JSON.parse(decoder.decode(first.bytes));
   assertEquals(parsed.approvedPlan, withPlan.brief.approvedPlan);
   assertEquals(forbiddenByteCount(first.bytes), 0);
