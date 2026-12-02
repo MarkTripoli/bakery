@@ -42,6 +42,25 @@ Deno.test("the list answers an empty page when every built-in is removed", async
   });
 });
 
+Deno.test("the list answers every built-in without a repository, with no verdict and no database read (#442)", async () => {
+  const handlers = createWorkflowPresetHandlers();
+  const context = {
+    transaction: {},
+    authority: { organizationId: "org", subject: { principalId: "person" } },
+  } as unknown as ActionContext;
+  const page = await handlers.workflowPresetsList(context, {});
+  const items: unknown = Reflect.get(Object(page), "items");
+  assert(Array.isArray(items));
+  assertEquals(
+    items.map((item) => Reflect.get(Object(item), "id")),
+    WORKFLOW_PRESETS.map((preset) => preset.id),
+  );
+  for (const item of items) {
+    assertEquals(Reflect.get(Object(item), "availability"), null);
+  }
+  assertEquals(Reflect.get(Object(page), "nextCursor"), null);
+});
+
 Deno.test("the check catches a marker field when one is added, and ignores the budget key", () => {
   assertEquals(
     choiceKeys({

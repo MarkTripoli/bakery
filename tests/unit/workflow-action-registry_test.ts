@@ -289,6 +289,7 @@ Deno.test("workflow runtime registers the exact runtime set with strict schemas"
     runtime.list().map(({ action }) => action).sort(),
     [
       "agent.freeform",
+      "artifact.publish",
       "coordination.split",
       "delivery.deploy",
       "delivery.health",

@@ -10767,8 +10767,8 @@ const transportSchemas = {
         {
           "name": "repositoryId",
           "type": "uuid",
-          "required": true,
-          "description": "Repository the task targets, used to bind the brief to the admitted repository context."
+          "required": false,
+          "description": "Repository the task targets, used to bind the brief to the admitted repository context; omit for a work item that runs without a repository."
         }
       ]
     },

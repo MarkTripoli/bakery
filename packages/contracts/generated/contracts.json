@@ -89141,15 +89141,14 @@
               "description": "Task brief the worker renders into an immutable artifact."
             },
             "repositoryId": {
+              "description": "Repository the task targets, used to bind the brief to the admitted repository context; omit for a work item that runs without a repository.",
               "type": "string",
               "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "Repository the task targets, used to bind the brief to the admitted repository context."
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           "required": [
-            "brief",
-            "repositoryId"
+            "brief"
           ],
           "additionalProperties": false,
           "description": "Input to the task.brief workflow action: the frozen task brief to render and publish as the plan artifact for the next step."
@@ -233577,10 +233576,10 @@
                       "description": "Task brief the worker renders into an immutable artifact."
                     },
                     "repositoryId": {
+                      "description": "Repository the task targets, used to bind the brief to the admitted repository context; omit for a work item that runs without a repository.",
                       "type": "string",
                       "format": "uuid",
-                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                      "description": "Repository the task targets, used to bind the brief to the admitted repository context."
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     },
                     "repositoryProfile": {
                       "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
@@ -235760,8 +235759,7 @@
                     }
                   },
                   "required": [
-                    "brief",
-                    "repositoryId"
+                    "brief"
                   ],
                   "additionalProperties": false,
                   "description": "Input to the task.brief workflow action: the frozen task brief to render and publish as the plan artifact for the next step."
@@ -343246,15 +343244,14 @@
           "description": "Task brief the worker renders into an immutable artifact."
         },
         "repositoryId": {
+          "description": "Repository the task targets, used to bind the brief to the admitted repository context; omit for a work item that runs without a repository.",
           "type": "string",
           "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Repository the task targets, used to bind the brief to the admitted repository context."
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [
-        "brief",
-        "repositoryId"
+        "brief"
       ],
       "additionalProperties": false,
       "description": "Input to the task.brief workflow action: the frozen task brief to render and publish as the plan artifact for the next step."
@@ -488026,10 +488023,10 @@
                   "description": "Task brief the worker renders into an immutable artifact."
                 },
                 "repositoryId": {
+                  "description": "Repository the task targets, used to bind the brief to the admitted repository context; omit for a work item that runs without a repository.",
                   "type": "string",
                   "format": "uuid",
-                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                  "description": "Repository the task targets, used to bind the brief to the admitted repository context."
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 },
                 "repositoryProfile": {
                   "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
@@ -490209,8 +490206,7 @@
                 }
               },
               "required": [
-                "brief",
-                "repositoryId"
+                "brief"
               ],
               "additionalProperties": false,
               "description": "Input to the task.brief workflow action: the frozen task brief to render and publish as the plan artifact for the next step."
