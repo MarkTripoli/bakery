@@ -28,9 +28,12 @@ function KeyDialogBody(props: RunnerKeyDialogProps) {
   return (
     <UI.Dialog
       data-dialog="runner-key"
+      dismissDisabled={credential === null}
       dismissLabel={translate("installation.backups.key.dismiss")}
       onOpenChange={(next) => {
-        if (!next && copied) props.onDone();
+        if (next || credential === null) return;
+        if (copied) props.onDone();
+        else setTickMissing(true);
       }}
       open
       state={runnerKey.phase === "issuing" ? "submitting" : "open"}

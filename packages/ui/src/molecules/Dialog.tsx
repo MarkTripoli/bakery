@@ -9,6 +9,7 @@ export type DialogProps =
   & {
     children: ReactNode;
     defaultOpen?: boolean;
+    dismissDisabled?: boolean;
     dismissLabel?: string;
     onOpenChange?: (open: boolean) => void;
     open?: boolean;
@@ -22,6 +23,7 @@ export function Dialog(
   {
     children,
     defaultOpen = false,
+    dismissDisabled = false,
     dismissLabel = "Close dialog",
     onClose,
     onCancel,
@@ -83,6 +85,7 @@ export function Dialog(
         <button
           aria-label={dismissLabel}
           className="ui-feedback-dismiss"
+          disabled={dismissDisabled}
           onClick={() => setOpen(false)}
           type="button"
         >

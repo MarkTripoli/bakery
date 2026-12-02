@@ -1043,13 +1043,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-app-shell__drawer .ui-dialog__header {
-  /* The drawer title is short; keep its dismiss control on the same row. */
   align-items: center;
-  flex-wrap: nowrap;
-}
-
-.bakery-app-shell__drawer .ui-dialog__title {
-  flex-basis: 0;
 }
 
 .bakery-app-shell__drawer .ui-sheet--side {

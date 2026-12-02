@@ -879,6 +879,64 @@ for (
         .toContain("It has not signed in for the first time yet.");
     });
 
+    test("while the key is made the close button stays on the title line and waits", async ({ page }) => {
+      await fixture(page, {
+        status: {
+          runnerConfigured: false,
+          runnerLastUsedAt: null,
+          state: "failed",
+          lastGoodBackupAt: null,
+        },
+        runs: [],
+      });
+      const answer = Promise.withResolvers<void>();
+      await page.route(
+        (url) => url.pathname === "/v1/installation/backup-runner/credential",
+        async (route) => {
+          await answer.promise;
+          await route.fallback();
+        },
+      );
+      await page.goto("/installation/backups");
+      await page.getByRole("button", { name: "Make the key" }).click();
+      const dialog = page.getByRole("dialog", {
+        name: "The backup service key",
+      });
+      const title = dialog.getByRole("heading", {
+        name: "The backup service key",
+      });
+      const dismiss = dialog.locator(".ui-feedback-dismiss");
+      await expect(dialog).toHaveAttribute("aria-busy", "true");
+      await expect(dismiss).toBeDisabled();
+      const [heading, close] = [
+        (await title.boundingBox())!,
+        (await dismiss.boundingBox())!,
+      ];
+      expect(
+        Math.abs(
+          close.y + close.height / 2 - (heading.y + heading.height / 2),
+        ),
+      ).toBeLessThanOrEqual(4);
+      expect(close.x).toBeGreaterThanOrEqual(heading.x + heading.width);
+      await page.mouse.move(5, 5);
+      await still(page, "backups-key-making", dialog);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeVisible();
+      answer.resolve();
+      await expect(dialog.locator("[data-value='runner-key']")).toBeVisible();
+      await expect(dialog).not.toContainText(
+        "Tick this once you have copied the key.",
+      );
+      await expect(dismiss).toBeEnabled();
+      await dismiss.click();
+      await expect(dialog).toContainText(
+        "Tick this once you have copied the key.",
+      );
+      await dialog.getByRole("checkbox", { name: "I have copied it" }).check();
+      await dismiss.click();
+      await expect(dialog).toHaveCount(0);
+    });
+
     test("not an administrator: only the sentence, no page", async ({ page }) => {
       await fixture(page, { statusCode: 403 });
       await page.goto("/installation/backups");
