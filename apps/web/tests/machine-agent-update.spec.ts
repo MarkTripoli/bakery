@@ -172,6 +172,27 @@ async function open(page: Page, w: World) {
       return route.fulfill(json(operationWire(w.operations[index]!, index)));
     }
     if (path.endsWith("/maintenance") && method === "POST") {
+      const open = w.operations.some((operation) =>
+        ["waiting_for_idle", "applying", "needs_attention"].includes(
+          operation.phase,
+        )
+      );
+      if (open) {
+        return route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "https://bakery.example/problems/state_conflict",
+            title: "STATE_CONFLICT",
+            status: 409,
+            code: "STATE_CONFLICT",
+            retryable: false,
+            detail: "maintenance_in_progress",
+            requestId: "00000000-0000-4000-8000-00000000f002",
+            traceId: "00000000000000000000000000000002",
+          }),
+        });
+      }
       const body = route.request().postDataJSON() as Record<string, unknown>;
       w.creates.push(body);
       w.operations.push({

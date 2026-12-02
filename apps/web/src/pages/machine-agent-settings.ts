@@ -61,12 +61,7 @@ export function useAgentSettings(
       setNotice({ kind: stale ? "conflict" : "failed", agent: row.agent });
     } else if (!autoUpdate) setNotice({ kind: "off", agent: row.agent });
     await cache.invalidateQueries({
-      queryKey: [
-        "protected",
-        scope.sessionGeneration,
-        organizationId,
-        "workerAgents.list",
-      ],
+      queryKey: workerAgentsListQueryOptions(api, scope, machineId).queryKey,
     });
   };
 

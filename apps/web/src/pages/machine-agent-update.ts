@@ -1,5 +1,5 @@
 import type { AgentRow } from "./machine-agents.ts";
-import type { OperationCard } from "./machine-maintenance.ts";
+import type { OperationCard, SoftwareFailure } from "./machine-maintenance.ts";
 
 export type AgentUpdateFailure =
   | "updateFailed"
@@ -23,9 +23,7 @@ export type AgentUpdate = Readonly<
 
 const NONE: AgentUpdate = { kind: "none" };
 
-function failureOf(
-  reason: "rolledBack" | "notVerified" | "authorityEnded" | "other" | string,
-): AgentUpdateFailure {
+function failureOf(reason: SoftwareFailure): AgentUpdateFailure {
   switch (reason) {
     case "updateFailed":
     case "versionMismatch":
