@@ -278,12 +278,8 @@ export function deriveRunWorkspaceRequirement(
   }
 }
 
-export function workflowRequiresRepository(
-  normalizedSpec: unknown,
-  folderWorkspaces?: ReadonlySet<string>,
-): boolean {
-  return deriveRunWorkspaceRequirement(normalizedSpec, folderWorkspaces)
-    .required;
+export function workflowRequiresRepository(normalizedSpec: unknown): boolean {
+  return deriveRunWorkspaceRequirement(normalizedSpec).required;
 }
 
 /**

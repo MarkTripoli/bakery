@@ -55,10 +55,7 @@ import {
   toIso,
   toTask,
 } from "./postgres.ts";
-import {
-  deriveRunWorkspaceRequirement,
-  type FixedWorkflowStep,
-} from "./run-steps.ts";
+import { type FixedWorkflowStep } from "./run-steps.ts";
 import {
   resolveScopeProfileDefaults,
   type ScopeProfileDefaults,
@@ -1136,13 +1133,6 @@ export async function createRunCommand(
     );
   }
 
-  // One derivation of what the run needs (O23): the steps decide, not the
-  // work type. A run whose steps need no repository runs without one.
-  try {
-    deriveRunWorkspaceRequirement(workflow.normalized_spec);
-  } catch (error) {
-    throw new Error("WORKFLOW_VERSION_INVALID", { cause: error });
-  }
   const { folders, requirement: workspaceRequirement } =
     await resolveProjectWorkspaces(transaction, {
       organizationId,

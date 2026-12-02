@@ -1,9 +1,15 @@
 import { assert, assertEquals } from "@std/assert";
+import { projectWorkspaceFoldersBackfill } from "../../apps/server/src/modules/knowledge/migrations/data/0411_project_workspace_folders.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { executeTaskBrief } from "../../apps/worker/src/task-brief.ts";
 import type { WorkerResultRequest } from "../../apps/worker/src/types.ts";
+import { readDatabaseConfig } from "../../packages/config/src/env.ts";
 import { filesWorkspaceRevision } from "../../packages/contracts/src/workspace-contract.ts";
+import {
+  closeDatabase,
+  openDatabase,
+} from "../../packages/persistence/src/postgres.ts";
 import {
   apiCall,
   expectJson,
@@ -222,6 +228,46 @@ async function studio(fixture: WorkerFixture) {
   };
   return { folder, folderId, startRun };
 }
+
+Deno.test("a project made before folders were created with it can hold a workspace after the backfill (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    await seedPresetRepository(fixture.pgDatabase, fixture, {});
+    const { rows: [project] } = await fixture.pgDatabase.query<
+      { slug: string }
+    >(
+      `select slug from bakery.applications application
+        where organization_id = $1 and not exists (
+          select 1 from bakery.storage_entries entry
+           where entry.system_key =
+             'project:' || application.id || ':workspaces')`,
+      [fixture.organizationId],
+    );
+    assert(project);
+    const createFolder = () =>
+      apiCall(fixture, fixture, "POST", "/v1/storage/folders", {
+        body: { path: `/projects/${project.slug}/workspaces/raw_footage` },
+      });
+    await expectJson(await createFolder(), 404);
+
+    const database = openDatabase(
+      readDatabaseConfig(Deno.env.toObject(), "owner").url,
+      1,
+    );
+    const connection = await database.reserve();
+    try {
+      assertEquals(
+        await projectWorkspaceFoldersBackfill.run(connection, {
+          maxBatches: 50,
+        }),
+        true,
+      );
+    } finally {
+      connection.release();
+      await closeDatabase(database);
+    }
+
+    await expectJson(await createFolder(), 201);
+  }, { env: presetBudgetEnv }));
 
 Deno.test("starting a run that writes a files workspace needs edit access to its folder (#450)", () =>
   withWorkerFixture(async (fixture) => {
