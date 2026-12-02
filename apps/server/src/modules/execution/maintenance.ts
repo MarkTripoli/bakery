@@ -168,7 +168,7 @@ function assertVerbShape(input: {
   }
 }
 
-async function appendMaintenanceEvent(
+export async function appendMaintenanceEvent(
   transaction: MachineTransactionClient,
   organizationId: string,
   row: OperationRow,

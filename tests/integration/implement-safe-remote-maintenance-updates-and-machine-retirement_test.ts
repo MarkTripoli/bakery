@@ -401,6 +401,60 @@ Deno.test("auto-update queues one automatic update to a newer supported release 
     });
   }));
 
+Deno.test("an automatic update publishes a maintenance event for its row", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await codexAutoUpdateHost(
+      fixture,
+      "issue1136-auto-event",
+      true,
+    );
+    const hostId = worker.registration.workerHostId;
+    await withCodexRelease(fixture, async () => {
+      assertEquals(await queueAutomaticAgentUpdates(fixture.pgDatabase), 1);
+      const events = await fixture.pgDatabase.query<{ matches: boolean }>(
+        `select event.aggregate_id = operation.id as matches
+           from bakery.worker_maintenance_operations as operation
+           join bakery.domain_events as event
+             on event.aggregate_id = operation.id
+            and event.event_type = 'worker.maintenance_updated'
+          where operation.worker_host_id = $1 and operation.trigger = 'auto'`,
+        [hostId],
+      );
+      assertEquals(events.rows, [{ matches: true }]);
+    });
+  }));
+
+Deno.test("an automatic update waits for the machine's scheduling lock", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await codexAutoUpdateHost(
+      fixture,
+      "issue1136-auto-lock",
+      true,
+    );
+    const hostId = worker.registration.workerHostId;
+    await withCodexRelease(fixture, async () => {
+      const holder = await fixture.pgDatabase.connect();
+      let settled = false;
+      let queuing: Promise<number> | undefined;
+      try {
+        await holder.query("begin");
+        await holder.query(
+          "select 1 from bakery.worker_hosts where id = $1 for no key update",
+          [hostId],
+        );
+        queuing = queueAutomaticAgentUpdates(fixture.pgDatabase).finally(() => {
+          settled = true;
+        });
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        assertEquals(settled, false);
+        await holder.query("commit");
+      } finally {
+        holder.release();
+      }
+      assertEquals(await queuing, 1);
+    });
+  }));
+
 Deno.test("an automatic update on a busy machine waits for its running work", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await codexAutoUpdateHost(

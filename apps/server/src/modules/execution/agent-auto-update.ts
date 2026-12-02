@@ -3,8 +3,13 @@ import {
   agentVersionSupport,
   isMachineAgentKey,
 } from "@bakery/contracts/coding-agents";
-import type { PgDatabase } from "@bakery/persistence";
-import { ACTIVE_ATTEMPT_STATUSES } from "./maintenance.ts";
+import { type PgDatabase, withPgTransaction } from "@bakery/persistence";
+import {
+  ACTIVE_ATTEMPT_STATUSES,
+  appendMaintenanceEvent,
+  OPERATION_COLUMNS,
+  type OperationRow,
+} from "./maintenance.ts";
 
 export const AUTO_UPDATE_IDLE_WAIT_SECONDS = 7 * 24 * 60 * 60;
 const AUTO_UPDATE_OFFLINE_EXPIRY_SECONDS = 24 * 60 * 60;
@@ -75,8 +80,15 @@ export async function queueAutomaticAgentUpdates(
         latestVersion: candidate.latest_version,
       })
     ) continue;
-    const inserted = await database.query(
-      `insert into bakery.worker_maintenance_operations (
+    queued += await withPgTransaction(database, async (transaction) => {
+      await transaction.query(
+        `select 1 from bakery.worker_hosts
+          where organization_id = $1 and id = $2
+          for update`,
+        [candidate.organization_id, candidate.worker_host_id],
+      );
+      const inserted = await transaction.query<OperationRow>(
+        `insert into bakery.worker_maintenance_operations (
          organization_id, worker_host_id, verb, component_key,
          target_version, requested_by, expected_inventory_revision,
          expected_credential_generation, captured_desired_mode, phase,
@@ -98,22 +110,32 @@ export async function queueAutomaticAgentUpdates(
             and verb not in ('refresh_inventory', 'verify')
             and phase not in ('succeeded', 'failed', 'canceled', 'expired')
        )
-       on conflict do nothing`,
-      [
-        candidate.organization_id,
-        candidate.worker_host_id,
-        candidate.component_key,
-        candidate.latest_version,
-        candidate.auto_update_set_by,
-        candidate.inventory_revision,
-        candidate.credential_generation,
-        candidate.desired_mode,
-        ACTIVE_ATTEMPT_STATUSES,
-        AUTO_UPDATE_IDLE_WAIT_SECONDS,
-        AUTO_UPDATE_OFFLINE_EXPIRY_SECONDS,
-      ],
-    );
-    queued += inserted.rowCount ?? 0;
+       on conflict do nothing
+       returning ${OPERATION_COLUMNS}`,
+        [
+          candidate.organization_id,
+          candidate.worker_host_id,
+          candidate.component_key,
+          candidate.latest_version,
+          candidate.auto_update_set_by,
+          candidate.inventory_revision,
+          candidate.credential_generation,
+          candidate.desired_mode,
+          ACTIVE_ATTEMPT_STATUSES,
+          AUTO_UPDATE_IDLE_WAIT_SECONDS,
+          AUTO_UPDATE_OFFLINE_EXPIRY_SECONDS,
+        ],
+      );
+      for (const row of inserted.rows) {
+        await appendMaintenanceEvent(
+          transaction,
+          candidate.organization_id,
+          row,
+          crypto.randomUUID().replaceAll("-", ""),
+        );
+      }
+      return inserted.rows.length;
+    });
   }
   return queued;
 }
