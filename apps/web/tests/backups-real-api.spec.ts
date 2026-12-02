@@ -21,6 +21,7 @@ type Status = { runnerConfigured: boolean; waitingRunId: string | null };
 
 test.describe("Backups and restore against the real API", () => {
   test.describe.configure({ mode: "serial" });
+  test.use({ timezoneId: "America/Bogota" });
   test.skip(
     !enabled,
     "set BAKERY_REAL_API=1 and BAKERY_REAL_API_BACKUPS=1 with a test database for the child API",
@@ -153,6 +154,7 @@ test.describe("Backups and restore against the real API", () => {
       loaded,
     );
     await expect(schedule.getByLabel("At (UTC)")).toHaveValue("04:30");
+    await expect(schedule).toContainText("Sunday 23:30 your time.");
     await shot(page, "backups-real-schedule");
   });
 
