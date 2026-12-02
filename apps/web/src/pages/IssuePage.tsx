@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
@@ -69,7 +69,22 @@ const DEPENDENCY_TONE = {
   unknown: "neutral",
 } as const;
 
-/** The sentence's next step: a link to where the fix lives, or a control, or nothing. */
+function ReasonButton(
+  { children, disabled, onClick }: {
+    children: ReactNode;
+    disabled?: boolean;
+    onClick: () => void;
+  },
+) {
+  return (
+    <UI.Inline gap="compact">
+      <UI.Button variant="secondary" disabled={disabled} onClick={onClick}>
+        {children}
+      </UI.Button>
+    </UI.Inline>
+  );
+}
+
 function RepositorySetupButton({ repositoryId }: { repositoryId: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -80,8 +95,7 @@ function RepositorySetupButton({ repositoryId }: { repositoryId: string }) {
     enabled: scope.organizationId !== null,
   });
   return (
-    <UI.Button
-      variant="quiet"
+    <ReasonButton
       onClick={() =>
         void navigate({
           to: "/projects/repositories/$repositoryId",
@@ -94,7 +108,7 @@ function RepositorySetupButton({ repositoryId }: { repositoryId: string }) {
         : translate("issues.next.openRepositorySetup" as never, {
           name: `${repository.data.owner}/${repository.data.name}`,
         })}
-    </UI.Button>
+    </ReasonButton>
   );
 }
 
@@ -103,7 +117,6 @@ function ReasonNext(
     code: string;
     disabled: boolean;
     isAdmin: boolean;
-    /** The repository the issue's source reads, when it is known. */
     repositoryId: string | null;
     row: IssueRow;
     onCheck: () => void;
@@ -116,30 +129,27 @@ function ReasonNext(
   if (action.kind === "none") return null;
   if (action.kind === "checkAgain") {
     return (
-      <UI.Button variant="quiet" disabled={disabled} onClick={onCheck}>
+      <ReasonButton disabled={disabled} onClick={onCheck}>
         {translate("issues.card.checkAgain" as never)}
-      </UI.Button>
+      </ReasonButton>
     );
   }
   if (action.kind === "startAgain") {
     return (
-      <UI.Button variant="quiet" disabled={disabled} onClick={onStart}>
+      <ReasonButton disabled={disabled} onClick={onStart}>
         {translate("issues.start.button" as never)}
-      </UI.Button>
+      </ReasonButton>
     );
   }
-  // Issue settings: an administrator is taken to the Choose repositories sheet;
-  // everyone else is told who can change it.
   if (action.kind === "issueSettings") {
     return isAdmin
       ? (
-        <UI.Button
-          variant="quiet"
+        <ReasonButton
           onClick={() =>
             void navigate({ to: "/issues", search: { choose: true } })}
         >
           {translate("issues.choose.title" as never)}
-        </UI.Button>
+        </ReasonButton>
       )
       : (
         <UI.Text variant="muted">
@@ -174,16 +184,13 @@ function ReasonNext(
     ? "/settings/organization/integrations" as const
     : "/projects" as const;
   return (
-    <UI.Button
-      variant="quiet"
-      onClick={() => void navigate({ to })}
-    >
+    <ReasonButton onClick={() => void navigate({ to })}>
       {translate(
         (action.kind === "integrations"
           ? "issues.next.openIntegrations"
           : "issues.next.openProjects") as never,
       )}
-    </UI.Button>
+    </ReasonButton>
   );
 }
 

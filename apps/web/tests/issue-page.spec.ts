@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   chooseFilter,
   issuesFixture,
@@ -105,6 +105,16 @@ const NO_PROFILE: Seed = {
   ],
   body: "Run the export as a background job.",
   links: { parent: null, subIssuesTotal: 0, blockedBy: [], blockingTotal: 0 },
+};
+
+const expectReasonButton = async (button: Locator, reason: Locator) => {
+  await expect(button).toHaveAttribute("data-variant", "secondary");
+  const [buttonBox, reasonBox] = await Promise.all([
+    button.boundingBox(),
+    reason.boundingBox(),
+  ]);
+  expect(Math.round(buttonBox!.x)).toBe(Math.round(reasonBox!.x));
+  expect(buttonBox!.width).toBeLessThan(reasonBox!.width);
 };
 
 for (
@@ -343,6 +353,7 @@ for (
         name: "Open acme/web's setup",
       });
       await expect(button).toBeVisible();
+      await expect(button).toHaveAttribute("data-variant", "secondary");
       await page.mouse.move(700, 700);
       await shot(page, "issue-cannot-start-known-repository");
       await button.click();
@@ -688,6 +699,11 @@ for (
         side.getByText("Bakery is not taking issues from this repository."),
       )
         .toBeVisible();
+      await expectReasonButton(
+        side.getByRole("button", { name: "Choose repositories" }),
+        side.getByText("Bakery is not taking issues from this repository."),
+      );
+      await shot(page, "issue-repository-off-reason");
       await side.getByRole("button", { name: "Choose repositories" }).click();
       await expect(page).toHaveURL(/\/issues\?choose=true$/);
       await expect(page.getByRole("dialog", { name: "Choose repositories" }))
