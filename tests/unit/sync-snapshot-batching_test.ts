@@ -31,7 +31,7 @@ function taskRow(index: number): TaskRow & { cursorCreatedAt: string } {
     repository_profile_digest: null,
     observation_id: null,
     observation_digest: null,
-    base_sha: null,
+    base_revision: null,
     approval_policy: null,
     planning_only: false,
     cursorCreatedAt: createdAt.toISOString(),

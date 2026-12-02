@@ -162,6 +162,11 @@ type Context = {
   requirements: string | null;
 };
 
+export type SourceLiveness = Pick<
+  ReadinessSourceFacts,
+  "enabled" | "connectionEnabled" | "installationEnabled" | "resourceSelected"
+>;
+
 type Outcome = Pick<TicketReadinessCheck, "status" | "reason" | "evidence">;
 type Evidence = TicketReadinessCheck["evidence"][number];
 
@@ -314,12 +319,27 @@ function isListItem(line: string): boolean {
   return marker[1].replace(/^\[[ xX]\](?:[ \t]+|$)/, "").trim().length > 0;
 }
 
-function sourceLive({ source }: ReadinessInput): Outcome {
+function sourceLive(source: SourceLiveness): Outcome {
   if (!source.enabled) return waiting("source_disabled");
   if (!source.connectionEnabled) return waiting("connection_not_enabled");
   if (!source.installationEnabled) return waiting("installation_not_enabled");
   if (!source.resourceSelected) return waiting("resource_not_selected");
   return passed();
+}
+
+export function takesIssues(source: SourceLiveness): boolean {
+  return sourceLive(source).status === "pass";
+}
+
+export function withSourceLiveness(
+  report: Pick<TicketReadinessReport, "checks">,
+  source: SourceLiveness,
+): Pick<TicketReadinessReport, "verdict" | "checks"> {
+  const live = sourceLive(source);
+  const checks = report.checks.map((check) =>
+    check.id === "source_live" ? { id: check.id, ...live } : check
+  );
+  return { verdict: ticketVerdictFromChecks(checks), checks };
 }
 
 /** Runs `evaluate` on a present issue; null when the issue cannot supply the check. */
@@ -746,7 +766,7 @@ function requirementsUnchanged(context: Context): Outcome | null {
 function evaluateChecks(context: Context): TicketReadinessCheck[] {
   const { input } = context;
   const outcomes: [TicketReadinessCheck["id"], Outcome | null][] = [
-    ["source_live", sourceLive(input)],
+    ["source_live", sourceLive(input.source)],
     ["ticket_supported", ticketSupported(context)],
     ["not_held", notHeld(context)],
     ["intent_authorized", intentAuthorized(context)],

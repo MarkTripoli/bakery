@@ -14,6 +14,8 @@ import {
   type TicketRequest,
 } from "./ticket-store.ts";
 import { deliveryFor } from "./ticket-delivery-line.ts";
+import { withSourceLiveness } from "./ticket-readiness.ts";
+import { readSourceLiveness } from "./ticket-source-liveness.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
 /**
@@ -280,7 +282,6 @@ async function openQuestionsFor(
   );
 }
 
-/** The ticket rows with the newest report and the nonterminal request each owns. */
 async function projectTickets(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -300,8 +301,15 @@ async function projectTickets(
     requests,
   );
   const deliveries = await deliveryFor(transaction, organizationId, ids);
+  const liveness = await readSourceLiveness(
+    transaction,
+    organizationId,
+    rows.map((row) => row.ticket_source_id),
+  );
   return rows.map((row) => {
     const stored = reports.get(row.id);
+    const current = stored &&
+      withSourceLiveness(stored.report, liveness.get(row.ticket_source_id)!);
     const linked = links.get(row.id);
     return {
       id: row.id,
@@ -320,8 +328,8 @@ async function projectTickets(
       latestReadiness: stored === undefined ? null : {
         id: stored.id,
         version: stored.sequence,
-        verdict: stored.report.verdict,
-        checks: stored.report.checks,
+        verdict: current!.verdict,
+        checks: current!.checks,
         requirementsDigest: stored.report.requirementsDigest,
         dependencyDigest: stored.report.dependencyDigest,
         basisDigest: stored.report.basisDigest,

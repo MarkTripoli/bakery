@@ -309,7 +309,13 @@ select created_at, operation, details ->> 'reason' as reason,
 `ticket_readiness_reports` is insert-only: a report is stored only when its
 basis digest changed, so a repeat of the same verdict adds no row. The API shows
 the newest report and the nonterminal request on `externalTickets.get`
-(`latestReadiness`, `activeRequest`). The source projection omits
+(`latestReadiness`, `activeRequest`). `latestReadiness` shows `source_live` as
+the source stands when read, with the verdict derived again: a switched-off
+source, or one whose connection, installation or repository selection is lost,
+waits on that reason, and one that can take issues is not blamed even when the
+report was made while it could not. `batches.startable` lists none of a source's
+issues while it cannot take them. Nothing is written on read. The source
+projection omits
 `sync_checkpoint`, so `attemptedAt` and `notBefore` are visible only in query 1.
 
 ## Sync behavior

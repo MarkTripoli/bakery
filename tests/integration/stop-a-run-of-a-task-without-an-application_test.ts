@@ -16,7 +16,7 @@ async function appLessWaitingRun(
         set application_id = null, repository_id = null,
             repository_profile_id = null, repository_profile_revision = null,
             repository_profile_digest = null, observation_id = null,
-            observation_digest = null, base_sha = null
+            observation_digest = null, base_revision = null
        from bakery.workflow_runs as run
       where run.id = $1
         and task.organization_id = run.organization_id

@@ -13,6 +13,7 @@ export type DataMigrationConnection = Awaited<
 export type DataMigration = {
   readonly version: string;
   readonly source: URL;
+  readonly replacedSourceChecksums?: readonly string[];
   run(
     connection: DataMigrationConnection,
     options: {
@@ -280,7 +281,10 @@ export async function migrateData(
     const latest = applied.at(-1)?.version;
     for (const migration of available) {
       const checksum = known.get(migration.version);
-      if (checksum && checksum !== migration.checksum) {
+      if (
+        checksum && checksum !== migration.checksum &&
+        !migration.replacedSourceChecksums?.includes(checksum)
+      ) {
         throw new Error(
           `DATA_MIGRATION_CHECKSUM_MISMATCH:${migration.version}`,
         );

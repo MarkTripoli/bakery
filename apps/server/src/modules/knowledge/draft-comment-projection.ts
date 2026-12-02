@@ -249,8 +249,8 @@ export async function projectDraftThreads(
       content: version.content,
       media_type: version.mediaType,
       sha256: version.sha256,
-      subject_head_sha: null,
-      subject_base_sha: null,
+      subject_revision: null,
+      subject_base_revision: null,
     });
     return anchor;
   });
