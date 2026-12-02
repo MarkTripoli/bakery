@@ -890,7 +890,9 @@ Deno.test("the worker refuses a subscription whose authority lapsed", async () =
     assertEquals(result.refused, 1);
     assertEquals(result.dispatched, 0);
     assertEquals(transport.sent, 0);
-    assertEquals(await deliveryRows(app), 0);
+    assertEquals(await settledRefusals(app, "evt-worker-3"), [
+      "connection_not_active",
+    ]);
     assertEquals(Object.keys(result.reasons), ["connection_not_active"]);
   } finally {
     await cleanup(admin);
@@ -926,7 +928,9 @@ Deno.test("the worker does not send to a private address either", async () => {
 
     assertEquals(result.refused, 1);
     assertEquals(transport.sent, 0);
-    assertEquals(await deliveryRows(app), 0);
+    assertEquals(await settledRefusals(app, "evt-worker-4"), [
+      "resolves_to_private_address",
+    ]);
     assertEquals(Object.keys(result.reasons), ["resolves_to_private_address"]);
   } finally {
     await cleanup(admin);
@@ -1067,7 +1071,9 @@ async function withRetryHarness(
     eventId: string;
     exportOnce: (outcome: DeliveryOutcome) => Promise<void>;
     makeDue: () => Promise<void>;
-    retry: () => Promise<{ retried: number; sent: number }>;
+    retry: (
+      authority?: "lapsed",
+    ) => Promise<{ retried: number; sent: number }>;
     rows: () => Promise<
       {
         subscription_id: string;
@@ -1095,9 +1101,16 @@ async function withRetryHarness(
         where status = 'uncertain' and source_event_id <> $1`,
       [eventId],
     );
-    const deps = (transport: DeliveryTransport) => ({
+    const deps = (transport: DeliveryTransport, authority?: "lapsed") => ({
       database: app,
-      authority: { load: () => Promise.resolve(snapshot()) },
+      authority: {
+        load: () =>
+          Promise.resolve(
+            authority === "lapsed"
+              ? snapshot({ connectionState: "disabled" })
+              : snapshot(),
+          ),
+      },
       registry: {} as never,
       transport,
       resolve: () => Promise.resolve(["93.184.216.34"]),
@@ -1125,9 +1138,12 @@ async function withRetryHarness(
           [organizationId, eventId],
         );
       },
-      retry: async () => {
+      retry: async (authority) => {
         const transport = recordingTransport();
-        const result = await retryDueUncertainAttempts(deps(transport), 10);
+        const result = await retryDueUncertainAttempts(
+          deps(transport, authority),
+          10,
+        );
         return { retried: result.retried, sent: transport.sent };
       },
       rows: () =>
@@ -1155,7 +1171,7 @@ Deno.test("an uncertain attempt is not resent once a later attempt is acknowledg
     await h.makeDue();
     assertEquals(await h.retry(), { retried: 0, sent: 0 });
     assertEquals((await h.rows()).map((row) => row.status), [
-      "uncertain",
+      "superseded",
       "delivered",
     ]);
   });
@@ -1280,6 +1296,113 @@ Deno.test("a recorded source event becomes exactly one delivery through the swee
     assertEquals(second.events, 0);
     assertEquals(transport.sent, 1);
     assertEquals(await deliveryRowsFor(app, eventId), 1);
+  } finally {
+    await cleanup(admin);
+    await admin.end();
+    await app.end();
+  }
+});
+
+async function settledRefusals(
+  database: Db,
+  sourceEventId: string,
+): Promise<string[]> {
+  const rows = await q<{ status: string; outcome_code: string }>(
+    database,
+    `select status, outcome_code from bakery.integration_deliveries
+      where organization_id = $1 and source_event_id = $2`,
+    [organizationId, sourceEventId],
+  );
+  assertEquals(rows.every((row) => row.status === "failed"), true);
+  return rows.map((row) => row.outcome_code);
+}
+
+Deno.test("a retry whose authority lapsed settles instead of staying due", async () => {
+  await withRetryHarness(async (h) => {
+    await h.exportOnce({ kind: "uncertain", reason: "no_response" });
+    await h.makeDue();
+    assertEquals(await h.retry("lapsed"), { retried: 0, sent: 0 });
+    assertEquals(await h.retry(), { retried: 0, sent: 0 });
+    const rows = await h.rows();
+    assertEquals(rows.length, 1);
+    assertEquals(rows[0]!.status, "failed");
+    assertEquals(rows[0]!.outcome_code, "connection_not_active");
+  });
+});
+
+Deno.test("a send interrupted before it settled is retried under the same delivery", async () => {
+  await withRetryHarness(async (h) => {
+    await h.exportOnce({ kind: "uncertain", reason: "no_response" });
+    await q(
+      h.admin,
+      `update bakery.integration_deliveries
+          set status = 'pending', not_before = null, settled_at = null,
+              attempted_at = now() - interval '1 hour'
+        where organization_id = $1 and source_event_id = $2`,
+      [organizationId, h.eventId],
+    );
+    assertEquals(await h.retry(), { retried: 1, sent: 1 });
+    assertEquals((await h.rows()).map((row) => row.status), [
+      "superseded",
+      "delivered",
+    ]);
+  });
+});
+
+Deno.test("two overlapping retry passes send a due delivery once", async () => {
+  await withRetryHarness(async (h) => {
+    await h.exportOnce({ kind: "uncertain", reason: "no_response" });
+    await h.makeDue();
+    const [first, second] = await Promise.all([h.retry(), h.retry()]);
+    assertEquals(first.sent + second.sent, 1);
+    assertEquals((await h.rows()).map((row) => row.status), [
+      "superseded",
+      "delivered",
+    ]);
+  });
+});
+
+Deno.test("refused deliveries leave the due set, so a later event still goes out", async () => {
+  const admin = openPgDatabase(adminUrl);
+  const app = openPgDatabase(appUrl);
+  await ensureMigrated();
+  try {
+    await seed(admin);
+    const route = { resourceId, status: "completed" };
+    const refusedEvents = [
+      await recordEvent(admin, route),
+      await recordEvent(admin, route),
+      await recordEvent(admin, route),
+    ];
+    const transport = recordingTransport();
+    const dependencies = (address: string) => ({
+      database: app,
+      authority: { load: () => Promise.resolve(snapshot()) },
+      registry: {} as never,
+      transport,
+      resolve: () => Promise.resolve([address]),
+      secretFor: () => Promise.resolve("a".repeat(32)),
+    });
+    const refusedTick = await exportPendingIntakeEvents(
+      dependencies("10.0.0.1"),
+      3,
+    );
+    assertEquals(refusedTick.events, 3);
+    assertEquals(transport.sent, 0);
+
+    const healthy = await recordEvent(admin, route);
+    const tick = await exportPendingIntakeEvents(
+      dependencies("93.184.216.34"),
+      3,
+    );
+    assertEquals(tick.events, 1);
+    assertEquals(transport.sent, 1);
+    assertEquals(await deliveryRowsFor(app, healthy), 1);
+    for (const eventId of refusedEvents) {
+      assertEquals(await settledRefusals(app, eventId), [
+        "resolves_to_private_address",
+      ]);
+    }
   } finally {
     await cleanup(admin);
     await admin.end();
