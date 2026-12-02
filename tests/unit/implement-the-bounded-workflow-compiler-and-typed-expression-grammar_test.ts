@@ -4236,6 +4236,23 @@ Deno.test("step skills, roles and slots each report their own code", async () =>
     ],
     // #436: a step's tools must reference the workflow tools section.
     [{ ...noop("aa"), tools: ["docs"] }, "action_tools_invalid"],
+    [
+      { ...noop("aa"), workspace: { name: "Project", access: "write" } },
+      "action_workspace_invalid",
+    ],
+    [
+      { ...noop("aa"), workspace: { name: "project", access: "admin" } },
+      "action_workspace_invalid",
+    ],
+    [
+      { ...noop("aa"), workspace: { name: "project", access: "read", x: 1 } },
+      "action_workspace_invalid",
+    ],
+    [{ ...noop("aa"), workspace: "project" }, "action_workspace_invalid"],
+    [
+      { ...rev("aa"), workspace: { name: "project", access: "write" } },
+      "action_workspace_reviewer_write",
+    ],
   ];
   for (const [step, code] of cases) {
     const result = await compileWorkflowDocument(workflow([step]));
@@ -4551,6 +4568,100 @@ Deno.test("every forEach shape and scope code reports its exact path", async () 
   ]);
 });
 
+const writes = (name: string): Def => ({
+  workspace: { name, access: "write" },
+});
+const reads = (name: string): Def => ({ workspace: { name, access: "read" } });
+
+Deno.test("two parallel lanes cannot both write one named workspace, but may read it or write others (#438)", async () => {
+  const lanes = (a: Def, b: Def, extra: Def = {}): Def =>
+    parallelNode({}, {
+      branches: [
+        {
+          id: "lane_a",
+          repository: "main",
+          steps: [{ ...noop("work_a"), files: READ_ONLY_FILES, ...a }],
+        },
+        {
+          id: "lane_b",
+          repository: "other",
+          steps: [{ ...noop("work_b"), files: READ_ONLY_FILES, ...b }],
+          ...extra,
+        },
+      ],
+    });
+  await runCases([
+    [
+      "both lanes write the same workspace",
+      workflow([lanes(writes("project"), writes("project"))]),
+      [{
+        path: "/steps/0/parallel/branches/1/steps/0/workspace",
+        code: "parallel_lanes_workspace_write",
+      }],
+    ],
+  ]);
+  await accepted(workflow([lanes(writes("project"), writes("assets"))]));
+  await accepted(workflow([lanes(reads("project"), writes("project"))]));
+  await accepted(workflow([lanes(reads("project"), reads("project"))]));
+  await accepted(workflow([
+    lanes(writes("project"), writes("project"), { needs: ["lane_a"] }),
+  ]));
+  await accepted(workflow([
+    parallelNode({}, {
+      maxConcurrency: 1,
+      branches: [
+        {
+          id: "lane_a",
+          repository: "main",
+          steps: [{
+            ...noop("work_a"),
+            files: READ_ONLY_FILES,
+            ...writes("project"),
+          }],
+        },
+        {
+          id: "lane_b",
+          repository: "other",
+          steps: [{
+            ...noop("work_b"),
+            files: READ_ONLY_FILES,
+            ...writes("project"),
+          }],
+        },
+      ],
+    }),
+  ]));
+});
+
+Deno.test("a parallel forEach refuses a named workspace write (#438)", async () => {
+  const body = (workspace: Def) =>
+    workflow([
+      BUILD,
+      forEachNode({}, {
+        items: "$step.build.artifacts",
+        maxConcurrency: 2,
+        steps: [{ ...noop("work"), files: READ_ONLY_FILES, ...workspace }],
+      }),
+    ]);
+  const refused = await compileWorkflowDocument(
+    plain(body(writes("project"))),
+    { catalog: createDesignCatalog() },
+  );
+  assert(!refused.ok);
+  assertEquals(
+    refused.diagnostics.map(({ path, code }) => ({ path, code })),
+    [{
+      path: "/steps/1/forEach/steps/0/workspace",
+      code: "for_each_parallel_workspace_write",
+    }],
+  );
+  const reader = await compileWorkflowDocument(
+    plain(body(reads("project"))),
+    { catalog: createDesignCatalog() },
+  );
+  assert(reader.ok);
+});
+
 Deno.test("a parallel forEach refuses workspace writes", async () => {
   const result = await compileWorkflowDocument(
     plain(workflow([
@@ -4766,6 +4877,138 @@ Deno.test("two parallel lanes that can run at once cannot both write the workspa
       { id: "lane_b", repository: "main", steps: [noop("work_b")] },
     ],
   })]));
+});
+
+Deno.test("a step declares a named workspace and later steps read its revision", async () => {
+  const declared: Def = {
+    ...noop("edit"),
+    workspace: { name: "project", access: "write" },
+  };
+  const reader = (revision: string): Def => ({
+    ...chk("verify"),
+    needs: ["edit"],
+    with: { repositoryId: "$input.repositoryId", revision },
+  });
+  const accepted = await compileWorkflowDocument(
+    workflow([declared, reader("$workspace.project.revision")]),
+  );
+  assert(accepted.ok, accepted.ok ? "" : JSON.stringify(accepted.diagnostics));
+  const node = accepted.document.steps[0];
+  assert(node !== undefined && node.kind === "action");
+  assertEquals(node.workspace, { name: "project", access: "write" });
+  assertEquals(
+    accepted.plan.steps.find((step) => step.qualifiedId === "edit")?.workspace,
+    { name: "project", access: "write" },
+  );
+  const reviewerFlow = (workspace: Def) =>
+    workflow([
+      declared,
+      { ...chk("verify"), needs: ["edit"] },
+      {
+        ...rev("look", { revision: "$workspace.project.revision" }),
+        needs: ["verify"],
+        ...workspace,
+      },
+    ]);
+  const reviewer = await compileWorkflowDocument(
+    reviewerFlow({ workspace: { name: "project", access: "read" } }),
+  );
+  assert(reviewer.ok, reviewer.ok ? "" : JSON.stringify(reviewer.diagnostics));
+  const refusedReviewer = await compileWorkflowDocument(
+    reviewerFlow({ workspace: { name: "project", access: "write" } }),
+  );
+  assert(!refusedReviewer.ok);
+  assertEquals(
+    refusedReviewer.diagnostics[0]?.code,
+    "action_workspace_reviewer_write",
+  );
+  const namedReviewer = await compileWorkflowDocument(
+    workflow([{
+      ...noop("look"),
+      role: "reviewer",
+      workspace: { name: "project", access: "write" },
+    }]),
+  );
+  assert(!namedReviewer.ok);
+  assertEquals(
+    namedReviewer.diagnostics[0]?.code,
+    "action_workspace_reviewer_write",
+  );
+  const unknown = await compileWorkflowDocument(
+    workflow([declared, reader("$workspace.other.revision")]),
+  );
+  assert(!unknown.ok);
+  assertEquals(unknown.diagnostics[0]?.code, "reference_workspace_unknown");
+  const wrongField = await compileWorkflowDocument(
+    workflow([declared, reader("$workspace.project.path")]),
+  );
+  assert(!wrongField.ok);
+  assertEquals(wrongField.diagnostics[0]?.code, "reference_field_unknown");
+  const bare = await compileWorkflowDocument(
+    workflow([declared, reader("$workspace.project")]),
+  );
+  assert(!bare.ok);
+  assertEquals(bare.diagnostics[0]?.code, "reference_field_unknown");
+  const none = await compileWorkflowDocument(
+    workflow([noop("edit"), reader("$workspace.project.revision")]),
+  );
+  assert(!none.ok);
+  assertEquals(none.diagnostics[0]?.code, "reference_workspace_unknown");
+});
+
+Deno.test("a workspace declared inside any container can be read later (#438)", async () => {
+  const declaring = (name: string): Def => ({
+    ...noop("inner"),
+    workspace: { name, access: "write" },
+  });
+  const reader: Def = {
+    ...chk("verify"),
+    needs: ["holder"],
+    with: {
+      repositoryId: "$input.repositoryId",
+      revision: "$workspace.nested.revision",
+    },
+  };
+  const holders: Array<[string, Def]> = [
+    ["sequence", { id: "holder", steps: [declaring("nested")] }],
+    [
+      "branch",
+      branchNode({ id: "holder" }, { then: [declaring("nested")], else: [] }),
+    ],
+    [
+      "parallel lane",
+      parallelNode({ id: "holder" }, {
+        branches: [
+          { id: "lane_a", repository: "main", steps: [declaring("nested")] },
+          { id: "lane_b", repository: "other", steps: [noop("other")] },
+        ],
+      }),
+    ],
+    [
+      "forEach",
+      forEachNode({ id: "holder" }, {
+        items: "$step.prepare.cases",
+        steps: [{
+          ...noop("inner"),
+          files: READ_ONLY_FILES,
+          workspace: { name: "nested", access: "read" },
+        }],
+      }),
+    ],
+  ];
+  for (const [name, holder] of holders) {
+    const result = await compileWorkflowDocument(
+      plain(workflow([noop("prepare"), holder, reader])),
+      { catalog: createDesignCatalog() },
+    );
+    assert(
+      result.ok ||
+        !result.diagnostics.some((d) =>
+          d.code === "reference_workspace_unknown"
+        ),
+      `${name}: ${result.ok ? "" : JSON.stringify(result.diagnostics)}`,
+    );
+  }
 });
 
 Deno.test("every closed diagnostic code is exercised by this suite", () => {

@@ -585,6 +585,18 @@ The kernel rules:
 Many non-code factories need no workspace: their evolving output is a named
 document on the work item, already versioned with compare-and-swap.
 
+**As shipped (#438).** A step's `workspace: {name, access}` is parsed by the
+compiler into the compiled step and the plan step. A reviewer-capability step
+that declares `write` is refused (`action_workspace_reviewer_write`).
+`$workspace.<name>.revision` reads the revision of a workspace some step
+declares; a name no step declares is `reference_workspace_unknown`, and any
+field but `revision` is `reference_field_unknown`. The interpreter answers it
+from the host's `workspaces` state and refuses with `workspace_unresolved` while
+the host has not resolved it. The contract rules (`judgeCapture`, the files
+manifest and revision, `conflictingWriters`) live in
+`packages/contracts/src/workspace-contract.ts`. The revision chain table and the
+compile-time one-writer check across parallel lanes are the next slices.
+
 ### 15.3 Kernel, review loop module and packs
 
 | Layer                                     | Owns                                                                                                                                                                                                                                               |
