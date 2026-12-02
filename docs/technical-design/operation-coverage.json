@@ -1181,6 +1181,10 @@
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0405_acp_registry_agents.sql"
       },
+      "workspace_revisions": {
+        "module": "work",
+        "migration": "apps/server/src/modules/work/migrations/bakery/0406_workspace_revisions.sql"
+      },
       "workflow_draft_revisions": {
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0399_workflow_draft_revisions.sql"

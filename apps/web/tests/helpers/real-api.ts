@@ -24,18 +24,20 @@ import { canvasSettled } from "./canvas-settled.ts";
  */
 export const expect = baseExpect.configure({ timeout: 20_000 });
 
-/** What every child prints on its first line, plus whatever it adds. */
-export type ChildServer = {
+export type AdminChildServer = {
   readonly apiUrl: string;
   readonly controlUrl: string;
   readonly publicOrigin: string;
   readonly adminCookie: string;
-  readonly developerCookie: string;
   readonly organizationId: string;
 };
 
+export type ChildServer = AdminChildServer & {
+  readonly developerCookie: string;
+};
+
 /** Starts the Deno child at `script` (repo-relative) and waits for its JSON line. */
-export async function startChild<T extends ChildServer>(
+export async function startChild<T extends AdminChildServer>(
   script: string,
 ): Promise<{ readonly child: ChildProcess; readonly server: T }> {
   const root = new URL("../../../../", import.meta.url);
@@ -66,7 +68,7 @@ export async function stopChild(child: ChildProcess | undefined) {
 
 /** Calls the child's control URL: GET without a body, POST with one. */
 export async function control<T>(
-  server: ChildServer,
+  server: AdminChildServer,
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -84,7 +86,7 @@ export async function control<T>(
 export async function forwardToApi(
   page: Page,
   baseURL: string,
-  server: ChildServer,
+  server: AdminChildServer,
   cookie: string,
 ) {
   const forward = async (route: Route) => {
