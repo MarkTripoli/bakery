@@ -502,7 +502,7 @@ function registerStopCases(): void {
   }
 
   loopTest(
-    "a blocker that survives its repair stops the run as a repeated blocker, with a failed delivery_gate step",
+    "a blocker that survives its repair stops the run as a repeated blocker, with no delivery_gate step",
     () =>
       withReviewedRun(async (world) => {
         const blocker = (line: number) =>

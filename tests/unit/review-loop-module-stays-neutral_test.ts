@@ -87,8 +87,6 @@ Deno.test("the review loop module exports what chapter 25 says it owns, and noth
     "REVIEW_NOT_INDEPENDENT_REASON",
     "REVIEW_REPORT_INVALID_REASON",
     "ReportFindingSchema",
-    "appendIteration",
-    "appendStopGate",
     "assertFindingsLimits",
     "assertIndependentReviewer",
     "decideDelivery",
