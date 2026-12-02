@@ -35,9 +35,8 @@
     "apps/web/src/pages/IssuePage.tsx\tgithub": 2,
     "apps/web/src/pages/integrations/ConnectionView.tsx\tgithub": 1,
     "apps/web/src/pages/integrations/IntegrationsHomeView.tsx\tgithub": 1,
-    "apps/web/src/pages/issue-state.ts\tgithub": 9,
+    "apps/web/src/pages/issue-state.ts\tgithub": 7,
     "apps/web/src/pages/IssuesPage.tsx\tgithub": 3,
-    "apps/web/src/pages/IssuesTroubleBanner.tsx\tgithub": 2,
     "packages/contracts/src/integrations.ts\tgithub": 2,
     "packages/contracts/src/ticket-admission.ts\tgithub": 19,
     "packages/i18n/locales/en.json\tgithub": 18
