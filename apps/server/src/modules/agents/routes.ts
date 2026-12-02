@@ -14,6 +14,7 @@ export function createAgentsRoutes(options: {
   const app = new Hono<{ Variables: AuthVariables }>();
   app.use("/v1/agents", options.browserSession);
   app.use("/v1/agents/*", options.browserSession);
+  app.use("/v1/agent-defaults", options.browserSession);
   app.route(
     "/",
     createApiRouter({

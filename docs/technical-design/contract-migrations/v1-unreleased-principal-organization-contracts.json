@@ -1,13 +1,33 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "b330ea76202d73bf30ed62891e766d070d3c3c78"
+    "52123eaec678e5bed4a665a192c3fc5be242713e"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:5b5d71ab1a40233588e0f99fa4f9bd279831a460f237c5014142522eee031a98",
-  "reason": "Rename the effect policy repository_revision to workspace_revision (#438), onto main b330ea76. The earlier approval for c5e6cce0 is displaced.",
+  "targetCompatibilityDigest": "sha256:f0621aca7c83114016cb0c573ffeced16c4e942d617636525679709e84111f5b",
+  "reason": "Written content runs without a repository (#442): availability gains four default-agent reasons and the preset lists gain content-factory, onto main 52123eae. The earlier approval for dacd3c45 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "dacd3c4557692fbfbe00abc1d87d0eded9bbf1c6"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:84dad3f29f78a0fa6f34c7dbc48a50b8629f555d6b022968ab7c246c1d5f8852",
+      "reason": "Written content runs without a repository (#442): availability gains four default-agent reasons and the preset lists gain content-factory, onto main dacd3c45. The earlier approval for b330ea76 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "b330ea76202d73bf30ed62891e766d070d3c3c78"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:5b5d71ab1a40233588e0f99fa4f9bd279831a460f237c5014142522eee031a98",
+      "reason": "Rename the effect policy repository_revision to workspace_revision (#438), onto main b330ea76. The earlier approval for c5e6cce0 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
