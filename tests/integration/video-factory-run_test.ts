@@ -770,6 +770,39 @@ Deno.test("the video read shows spend against the cap, the six stages, each scen
         shown,
       );
       assert(read.cuts.every((cut) => cut.sizeBytes > 0), shown);
+      await probeTick(fixture, 30_000);
+      const entry = (await fixture.pgDatabase.query<
+        { parent_id: string; artifact_id: string }
+      >(
+        "select e.parent_id, e.artifact_id from bakery.storage_entries e join bakery.artifacts a on a.organization_id = e.organization_id and a.id = e.artifact_id where a.task_id = $1 and a.artifact_type = 'video' and a.name = 'cut'",
+        [taskId],
+      )).rows[0];
+      assert(entry !== undefined, "the cut has no Files entry");
+      const listing = await expectJson<{
+        items: {
+          artifactId: string | null;
+          mediaType: string | null;
+          durationMs: number | null;
+          madeByStepKey: string | null;
+        }[];
+      }>(
+        await apiCall(
+          fixture,
+          fixture,
+          "GET",
+          `/v1/storage/folders/${entry.parent_id}/entries`,
+        ),
+        200,
+      );
+      const row = listing.items.find((item) =>
+        item.artifactId === entry.artifact_id
+      );
+      const listed = JSON.stringify(listing.items);
+      assert(row !== undefined, listed);
+      assertEquals(row.mediaType, "video/mp4", listed);
+      assertEquals(row.durationMs, 30_000, listed);
+      assert(row.madeByStepKey !== null, listed);
+      assert(/render/.test(row.madeByStepKey), listed);
     } finally {
       await media.close();
     }

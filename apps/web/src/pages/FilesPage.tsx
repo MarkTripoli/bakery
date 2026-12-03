@@ -480,7 +480,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                         role="listitem"
                         data-entry-id={row.id}
                       >
-                        <UI.StackedRow title={name(row)} titleLines="clamp">
+                        <UI.StackedRow title={named(row)} titleLines="clamp">
                           <UI.Text variant="caption">
                             {atTop
                               ? (() => {
@@ -493,6 +493,17 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                                   : row.kindName ??
                                     translate("files.kind.none"),
                                 row.kind === "file" ? size(row) : "",
+                                row.durationMs === null ||
+                                  row.durationMs === undefined
+                                  ? ""
+                                  : durationText(row.durationMs),
+                                row.madeByStepKey === null ||
+                                  row.madeByStepKey === undefined
+                                  ? ""
+                                  : unplacedStepTitle(
+                                    translate,
+                                    row.madeByStepKey,
+                                  ),
                                 formatDate(new Date(row.updatedAt), locale, {
                                   dateStyle: "medium",
                                   timeZone,

@@ -17,6 +17,7 @@ import { firstRender } from "./helpers/first-render.ts";
 import { createHash } from "node:crypto";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
+import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 
 registerPageHealth(test);
 
@@ -6498,5 +6499,111 @@ test.describe("a video task", () => {
   test("written content shows no video panel (#442)", async ({ page }) => {
     await openContentRun(page, [["brief", "completed"]]);
     await expect(videoPanel(page)).toHaveCount(0);
+  });
+});
+
+test.describe("a video task's approval", () => {
+  test("plays the latest cut above Approve and lists the earlier cut (#442)", async ({ page }) => {
+    const videoArtifactId = "00000000-0000-4000-8000-000000000791";
+    const cut2 = "00000000-0000-4000-8000-000000000792";
+    const cut1 = "00000000-0000-4000-8000-000000000793";
+    const cutDigest = createHash("sha256").update(DEMO_WEBM).digest("hex");
+    const cut = (number: number, id: string) => ({
+      number,
+      artifactId: videoArtifactId,
+      artifactVersionId: id,
+      publicationStatus: "current",
+      durationMs: number === 2 ? 30_000 : 28_000,
+      sizeBytes: number === 2 ? 4_200_000 : 3_900_000,
+      mediaType: "video/webm",
+      createdAt: stamp(20 + number),
+    });
+    const done = (key: string) => ({ key, state: "done" });
+    await openContentRun(
+      page,
+      [["brief", "completed"], ["approve", "waiting"]],
+      {
+        task: { ...videoTask, status: "active", currentRunId: runId },
+        approvals: [
+          approval(1, {
+            prompt: "Approve the cut before it is published.",
+            subjectType: "run_step",
+            subjectId: runId,
+            runId,
+            scope: { stage: "step" },
+            expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+          }),
+        ],
+      },
+      videoRead({
+        spentUsd: "6.400000",
+        stages: [
+          done("script"),
+          done("storyboard"),
+          done("scenes"),
+          done("cut"),
+          { key: "approve", state: "running" },
+          { key: "publish", state: "waiting" },
+        ],
+        scenes: [],
+        cuts: [cut(2, cut2), cut(1, cut1)],
+      }),
+    );
+    await page.route(
+      `**/v1/artifacts/${videoArtifactId}/versions*`,
+      (route) =>
+        route.fulfill({
+          json: page_([{
+            ...versionFixture(
+              { ...notesArtifact, id: videoArtifactId },
+              cut2,
+              2,
+              "video/webm",
+              DEMO_WEBM.length,
+            ),
+            sha256: cutDigest,
+          }]),
+        }),
+    );
+    await page.route(
+      `**/v1/artifact-versions/${cut2}/probe`,
+      (route) =>
+        route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          json: problem(404, "RESOURCE_NOT_FOUND"),
+        }),
+    );
+    await page.route(
+      `**/v1/artifact-versions/${cut2}/content*`,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          headers: {
+            "content-type": "video/webm",
+            "content-length": String(DEMO_WEBM.length),
+            etag: `"${cutDigest}"`,
+          },
+          body: DEMO_WEBM,
+        }),
+    );
+    await page.getByRole("button", { name: "Review the draft" }).click();
+    const pane = page.locator('[data-ui-region="step-approval"]');
+    await expect(pane).toBeVisible();
+    const player = pane.locator("[data-video-cut]");
+    await expect(player).toContainText("Cut 2");
+    await expect(pane.locator("video")).toBeVisible();
+    await expect(player).toContainText("0:30");
+    await expect(pane.locator("[data-earlier-cuts]")).toContainText(
+      "Cut 1 · 0:28",
+    );
+    const video = (await pane.locator("video").boundingBox())!;
+    const approve = (await page.getByRole("button", {
+      name: "Approve",
+      exact: true,
+    }).boundingBox())!;
+    expect(video.y).toBeLessThan(approve.y);
+    await page.mouse.move(5, 5);
+    await still(page, "task-video-cut");
   });
 });

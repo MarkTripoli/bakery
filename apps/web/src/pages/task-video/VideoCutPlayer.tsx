@@ -36,9 +36,6 @@ export function VideoCutPlayer({ runId }: { readonly runId: string }) {
   const earlier = read.data!.cuts.slice(1);
   return (
     <UI.Stack gap="compact" data-video-cut={latest.number}>
-      <UI.Heading level="subsection-compact">
-        {t("tasks.video.cut", { number: latest.number })}
-      </UI.Heading>
       {version.data
         ? (
           <ArtifactPreviewBody

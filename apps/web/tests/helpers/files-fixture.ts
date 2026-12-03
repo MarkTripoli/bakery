@@ -92,6 +92,8 @@ export type Entry = {
   artifactId?: number | null;
   contentRemoved?: boolean;
   pinned?: boolean;
+  durationMs?: number | null;
+  madeByStepKey?: string | null;
 };
 
 export type Version = {
@@ -359,6 +361,8 @@ const item = (entry: Entry) => ({
   pinned: entry.pinned ?? false,
   contentRemoved: entry.contentRemoved ?? false,
   updatedAt: entry.updatedAt ?? STAMP,
+  durationMs: entry.durationMs ?? null,
+  madeByStepKey: entry.madeByStepKey ?? null,
 });
 
 /** Stubs the session and the four files reads; returns what was asked. */
