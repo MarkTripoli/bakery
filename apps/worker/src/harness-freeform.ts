@@ -325,7 +325,7 @@ export function renderFreeformAnswer(options: {
   return kept;
 }
 
-function isRefusedDocument(error: unknown): boolean {
+function isRefusedDocument(error: unknown): error is WorkerRequestError {
   return error instanceof WorkerRequestError && error.status === 422 &&
     error.serverProblem;
 }
@@ -363,7 +363,10 @@ export async function freeformOutcome(options: {
     if (isRefusedDocument(error)) {
       return harnessFault(
         "FREEFORM_DOCUMENT_REFUSED",
-        "The answer does not fit the document kind this step has to write, so it was not saved.",
+        [
+          "The answer does not fit the document kind this step has to write, so it was not saved.",
+          error.kindRefusal,
+        ].filter(Boolean).join(" "),
         422,
         false,
       );

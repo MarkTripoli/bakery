@@ -193,7 +193,7 @@ export async function exportPackage(
         path: ["artifactKindKeys", index],
         code: "artifact_kind_package_source_unavailable",
         message:
-          "Bakery's own kinds exist in every organization, so a package leaves them out.",
+          "Bakery's own kinds exist in every organization and are never packaged. Remove this key.",
       });
       continue;
     }

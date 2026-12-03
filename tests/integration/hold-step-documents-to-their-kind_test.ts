@@ -227,9 +227,17 @@ const publishKind = (fixture: WorkerFixture, key: string) =>
     },
   );
 
-function refusedForGood(outcome: Awaited<ReturnType<typeof answer>>) {
+function refusedForGood(
+  outcome: Awaited<ReturnType<typeof answer>>,
+  refusal: string,
+) {
   assert(outcome.status === "failed", JSON.stringify(outcome));
-  const fault = outcome.fault as { code: string; retryable: boolean };
+  const fault = outcome.fault as {
+    code: string;
+    detail: string;
+    retryable: boolean;
+  };
+  assert(fault.detail.endsWith(` ${refusal}`), fault.detail);
   assertEquals(
     [fault.code, fault.retryable],
     ["FREEFORM_DOCUMENT_REFUSED", false],
@@ -285,6 +293,7 @@ Deno.test("an organization's own kind holds a step whose output slot names it (#
     const draft = await contentDraftStep(fixture);
     refusedForGood(
       await answer(draft, "A note far longer than twenty characters."),
+      'The document kind "draft" refused it under its maxLength rule.',
     );
     const outcome = await answer(draft, "A short note.");
     assert(outcome.status === "completed", JSON.stringify(outcome));

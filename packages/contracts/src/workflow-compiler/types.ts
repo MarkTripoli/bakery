@@ -414,16 +414,6 @@ function convert(
   }
 }
 
-/**
- * Converts the supported JSON Schema subset to a `ValueType`. Returns
- * `undefined` for any unsupported construct (open objects, `$ref`, `allOf`,
- * heterogeneous unions, numeric enums, an untyped `{}`): the compiler never
- * silently widens an unrepresentable schema.
- *
- * `format: uuid` becomes the uuid string subtype. `anyOf` of closed
- * objects (or any members) that differ only in runtime constraints collapse
- * to one type, and the recursive JSON-value union maps to `json`.
- */
 export function schemaToValueType(schema: unknown): ValueType | undefined {
   return convert(schema, 0, { nodes: 0 });
 }
