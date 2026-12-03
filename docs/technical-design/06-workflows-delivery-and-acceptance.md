@@ -8,8 +8,8 @@ managed application repository.
 
 **One engine (14 November 2026).** [Chapter 25](25-one-engine.md) supersedes
 this chapter where they differ. The compiled interpreter is the only engine and
-the flat preset executor is retired (O1): the presets are republished as
-compiled definitions and existing flat runs drain. Deliver is a workflow built
+the flat preset executor is gone (O1): the presets are compiled definitions.
+Deliver is a workflow built
 only from public primitives, with no private engine path. In the editor,
 Publish is never disabled: pressed with problems, it lists them with "Show me".
 This replaces the earlier disabled-with-reason Publish. Bakery is agent-first: agents draft, edit and validate workflows through the same operations as people; publishing and "Use this version" are off by default for agents and granted per workflow or seat (chapter 25, O52).
@@ -1662,11 +1662,9 @@ Status: accepted. Source: [chapter 25](25-one-engine.md) sections 2, 3 and 5;
    (`packages/contracts/src/workflow-interpreter/`) is the only thing that
    decides what runs next in a run. No new code path may pick a next step any
    other way.
-2. **The flat preset executor is frozen (O1).** The flat loop that runs
-   `fixed-coding` and `fixed-coding-reviewed` (the "Fixed coding preset" section
-   below) gets no new features: only fixes that keep its existing runs correct.
-   The presets are republished as compiled definitions (#399) and the flat
-   executor is deleted once its runs drain (#400).
+2. **The flat preset executor is gone (O1).** `fixed-coding` and
+   `fixed-coding-reviewed` are compiled definitions (#399), and the flat
+   executor is deleted (#400).
 3. **Coordination plans are the engine's split primitive (O2).** A coordination
    plan is the stored form of a split: child work items joined by typed
    artifacts. New work extends it as split (chapter 25 section 5; lanes run
@@ -2008,7 +2006,7 @@ takes the same hook, verification and evidence rows (#397). What differs is how
 the loop reads the run and what a decision does to it.
 
 - **Bounds.** A plan that holds a `review.independent` step freezes `reviewLoop`
-  at admission, as a flat spec does. `maxRepairCycles` is the largest
+  at admission. `maxRepairCycles` is the largest
   `repeat.max` of a repeat that review sits in (the plan's own bound), capped at
   the contract ceiling; the duration and findings bounds are the server
   defaults. A plan with no review step freezes none, and its reviews, if any,
@@ -2028,7 +2026,7 @@ the loop reads the run and what a decision does to it.
   where it builds the engine.
 - **Decisions.** `repair` appends nothing: the plan's `repeat` runs the next
   round and its `max` bounds it. `proceed` opens the run-stage approval exactly
-  as for a flat run. `stop` appends no `delivery_gate` row (a plan's rows are
+  as for any run. `stop` appends no `delivery_gate` row (a plan's rows are
   all stored at iteration 0); the engine halts the run with
   `delivery_loop_stopped` on its next pass, whatever the plan would have run
   next, and the gate reports `decision_stop:<reason>`. A terminal reviewer

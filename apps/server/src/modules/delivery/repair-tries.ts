@@ -54,7 +54,6 @@ export type TryStep = {
   readonly costUsd: string | null;
 };
 
-/** Which try a step belongs to: `repair@2.check` is try 2; a flat run's iteration is its try. */
 export function tryOfStep(
   step: Pick<TryStep, "stepKey" | "iteration">,
 ): number {
