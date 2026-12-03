@@ -1210,6 +1210,40 @@ export async function openTicketFixture(
   }
 }
 
+export async function seedDefaultAgents(
+  fx: Pick<TicketFixture, "f" | "owner" | "organizationId" | "adminId">,
+): Promise<{ writerVersionId: string; reviewerVersionId: string }> {
+  const scope = {
+    organizationId: fx.organizationId,
+    principalId: fx.adminId,
+    adminCookie: fx.f.adminCookie,
+  };
+  const versions = [
+    await seedFundedCodingAgent(fx.f, scope, "default-writer"),
+    await seedFundedCodingAgent(fx.f, scope, "default-reviewer"),
+  ];
+  const agentIds: string[] = [];
+  for (const versionId of versions) {
+    const found = await fx.owner.query<{ agent_id: string }>(
+      `update bakery.agent_definitions definition
+          set active_version_id = version.id, enabled = true
+         from bakery.agent_versions version
+        where version.id = $1 and definition.id = version.agent_id
+        returning definition.id as agent_id`,
+      [versionId],
+    );
+    agentIds.push(found.rows[0]!.agent_id);
+  }
+  await fx.owner.query(
+    `insert into bakery.organization_agent_defaults (
+       organization_id, writer_agent_id, reviewer_agent_id,
+       updated_by_principal_id
+     ) values ($1, $2, $3, $4)`,
+    [fx.organizationId, agentIds[0], agentIds[1], fx.adminId],
+  );
+  return { writerVersionId: versions[0]!, reviewerVersionId: versions[1]! };
+}
+
 /** A delegated, automatic-admission source policy: the labeler may admit as the Developer. */
 export function automaticPolicy(
   fx: TicketFixture,

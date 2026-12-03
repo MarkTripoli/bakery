@@ -49,6 +49,38 @@ import {
   SYNC_OPERATION_LIMIT,
 } from "./ticket-sync.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
+import {
+  DEFAULT_AGENT_ROLES,
+  readDefaultAgents,
+  resolveDefaultAgent,
+} from "./default-agents.ts";
+import { workflowPresetById } from "@bakery/contracts/workflow-presets";
+import { presetNeedsRepository } from "./workflow-presets.ts";
+
+export const DEFAULT_AGENTS_REQUIRED = "default_agents_required";
+
+async function requireDefaultAgentsForPreset(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  policy: TicketSourcePolicy,
+): Promise<void> {
+  const preset = policy.preset === undefined
+    ? undefined
+    : workflowPresetById(policy.preset);
+  if (preset === undefined || presetNeedsRepository(preset)) return;
+  const stored = await readDefaultAgents(transaction, organizationId);
+  for (const role of DEFAULT_AGENT_ROLES) {
+    const resolved = await resolveDefaultAgent(
+      transaction,
+      organizationId,
+      stored,
+      { role, required: ["model"] },
+    );
+    if ("reason" in resolved) {
+      throw unprocessable(["policy", "preset"], DEFAULT_AGENTS_REQUIRED);
+    }
+  }
+}
 
 /**
  * Ticket source commands: create, update, preview and sync. Each commits its
@@ -224,6 +256,7 @@ export async function createTicketSource(
     throw unprocessable(["repositoryId"], "repository_not_in_application");
   }
   await requireDelegationPrincipal(transaction, organizationId, policy);
+  await requireDefaultAgentsForPreset(transaction, organizationId, policy);
 
   const id = crypto.randomUUID();
   const inserted = await transaction.query(
@@ -317,6 +350,7 @@ export async function updateTicketSource(
       policy,
     );
     await requireDelegationPrincipal(transaction, organizationId, policy);
+    await requireDefaultAgentsForPreset(transaction, organizationId, policy);
   }
   await transaction.query(
     `update bakery.ticket_sources

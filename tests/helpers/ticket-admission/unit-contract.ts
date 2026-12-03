@@ -380,8 +380,14 @@ Deno.test("issue 61 contract: the policy and the preset pin accept exactly the b
     const preset =
       (z.toJSONSchema(schema) as { properties: Record<string, object> })
         .properties.preset as { enum?: string[] };
-    assertEquals(preset.enum, ["fixed-coding", "fixed-coding-reviewed"]);
-    for (const id of ["fixed-coding", "fixed-coding-reviewed"]) {
+    assertEquals(preset.enum, [
+      "fixed-coding",
+      "fixed-coding-reviewed",
+      "content-factory",
+    ]);
+    for (
+      const id of ["fixed-coding", "fixed-coding-reviewed", "content-factory"]
+    ) {
       assertEquals(
         schema.safeParse({ ...validPolicy(), preset: id }).success,
         true,
@@ -401,11 +407,16 @@ Deno.test("issue 61 contract: the policy and the preset pin accept exactly the b
     TicketPresetPinSchema.safeParse({ id, revision: 1, digest: SHA }).success;
   assertEquals(pin("fixed-coding"), true);
   assertEquals(pin("fixed-coding-reviewed"), true);
+  assertEquals(pin("content-factory"), true);
   assertEquals(pin("other-preset"), false);
   const pinId = (z.toJSONSchema(TicketPresetPinSchema) as {
     properties: Record<string, { enum?: string[] } & object>;
   }).properties.id;
-  assertEquals(pinId.enum, ["fixed-coding", "fixed-coding-reviewed"]);
+  assertEquals(pinId.enum, [
+    "fixed-coding",
+    "fixed-coding-reviewed",
+    "content-factory",
+  ]);
 });
 
 Deno.test("issue 82 contract: the migration's one-nonterminal predicate lists exactly the nonterminal dispositions", async () => {
