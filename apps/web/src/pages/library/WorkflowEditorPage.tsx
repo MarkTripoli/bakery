@@ -1638,7 +1638,7 @@ export function WorkflowEditorPage(
       }
       return {
         kind: "codeOnly",
-        name: translate(GROUP_LABEL[group.label] as never),
+        name: group.named ?? translate(GROUP_LABEL[group.label] as never),
         problem: undefined,
         ...(group.label === "each"
           ? { help: translate("library.editor.group.eachHelp" as never) }

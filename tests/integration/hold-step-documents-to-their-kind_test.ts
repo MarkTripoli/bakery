@@ -282,4 +282,28 @@ Deno.test("a Deliver build takes one phase of the published plan at a time (#429
         "phases@2.build_the_phase",
       ],
     );
+    const listed = await expectJson<
+      { items: { stepKey: string; passes?: unknown }[] }
+    >(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        `/v1/runs/${runId}/steps?limit=100`,
+      ),
+      200,
+    );
+    assertEquals(
+      listed.items.filter((step) => step.stepKey.startsWith("phases@"))
+        .map((step) => [step.stepKey, step.passes]),
+      [first, check, review, second].map((step, index) => [
+        step.stepKey,
+        [{
+          loop: "forEach",
+          pass: index < 3 ? 1 : 2,
+          max: 12,
+          phase: index < 3 ? first.phase : second.phase,
+        }],
+      ]),
+    );
   }, { env: presetBudgetEnv }));

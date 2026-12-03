@@ -557,6 +557,14 @@ export function WorkflowDiagram(
     }) + ask;
   };
   const limitOf = (group: TreeGroup): string | undefined => {
+    if (group.perPhase && group.label === "each") {
+      return translate("library.editor.group.eachPhase" as never);
+    }
+    if (group.perPhase && group.max !== undefined) {
+      return translate("library.editor.group.fixRounds" as never, {
+        max: group.max,
+      });
+    }
     if (
       group.loop !== undefined && group.loop.fix === (group.label === "fix")
     ) {
@@ -577,6 +585,8 @@ export function WorkflowDiagram(
   };
   const wordFor = (label: GroupLabel): string =>
     translate(GROUP_LABEL[label] as never);
+  const headingOf = (group: TreeGroup): string =>
+    group.named ?? wordFor(group.label);
   const groupName = (
     label: string,
     limit: string | undefined,
@@ -684,13 +694,13 @@ export function WorkflowDiagram(
               ? emptyWords(group.label)
               : undefined}
             icon={arm ? undefined : glyphOf(group.label)}
-            label={wordFor(group.label)}
+            label={headingOf(group)}
             limit={limit}
             onSelect={canManage ? () => onSelect(group.id) : undefined}
             selectLabel={group.label === "call"
               ? wordFor(group.label)
               : groupName(
-                wordFor(group.label),
+                headingOf(group),
                 limit,
                 stepsInside(group.children),
                 inCode,
@@ -840,14 +850,14 @@ export function WorkflowDiagram(
         key={node.id}
         onSelect={canManage ? () => onSelect(node.id) : undefined}
         selectLabel={node.label === "call" ? wordFor(node.label) : groupName(
-          wordFor(node.label),
+          headingOf(node),
           limit,
           stepsInside(node.children),
           !inCode,
         )}
         selected={selectedId === node.id}
         summary={limit}
-        title={wordFor(node.label)}
+        title={headingOf(node)}
       >
         {node.children.length === 0
           ? (

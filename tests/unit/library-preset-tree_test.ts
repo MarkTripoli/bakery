@@ -3,6 +3,8 @@ import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.
 import {
   groupsOfTree,
   stepsOfTree,
+  type TreeGroup,
+  type TreeNode,
   treeOf,
 } from "../../apps/web/src/pages/library/workflow-tree.ts";
 import {
@@ -51,6 +53,21 @@ Deno.test("a preset's repair loop is drawn as one Fix until it passes block with
   assertEquals(tree.stepCount, 7);
 });
 
+Deno.test("a Deliver template draws its phase loop by name, and its repair block as rounds of a phase (#429)", () => {
+  const groups = (nodes: readonly TreeNode[]): TreeGroup[] =>
+    nodes.flatMap((node) =>
+      node.kind === "group" ? [node, ...groups(node.children)] : []
+    );
+  const drawn = groups(treeOf(preset("deliver-lean")).nodes)
+    .filter((group) => group.perPhase);
+  assertEquals(
+    drawn.map((group) => [group.label, group.named, group.max]),
+    [["each", "Build each phase", 12], ["fix", undefined, 3]],
+  );
+  const coding = groups(treeOf(preset("fixed-coding-reviewed")).nodes);
+  assertEquals(coding.some((group) => group.perPhase), false);
+});
+
 Deno.test("a flat preset is the same straight line it always was", () => {
   const tree = treeOf(preset("fixed-coding"));
   assertEquals(tree.nodes.map((node) => node.kind), ["step", "step"]);
@@ -94,7 +111,11 @@ Deno.test("a sign-off on gates: plan is one approval card, and the run's last st
       assert(approval.name?.startsWith("Approve "), `${id}: ${approval.id}`);
       assert(approval.description?.includes("Skipped if"), id);
     }
-    assertEquals(groupsOfTree(tree).map((group) => group.label), ["fix"], id);
+    assertEquals(
+      groupsOfTree(tree).map((group) => group.label),
+      ["each", "fix"],
+      id,
+    );
     const last = steps[steps.length - 1]!;
     assertEquals([last.uses, last.end], ["workflow.stop", true], id);
   }

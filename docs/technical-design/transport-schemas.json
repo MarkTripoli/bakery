@@ -23666,19 +23666,25 @@
       "fields": [
         "loop",
         "pass",
-        "max"
+        "max",
+        "phase"
       ],
       "fieldTypes": {
         "loop": "enum(repeat|forEach|route)",
         "pass": "integer",
-        "max": "integer"
+        "max": "integer",
+        "phase": "DocumentPhase"
       },
+      "optionalFields": [
+        "phase"
+      ],
       "nullableFields": [],
       "description": "One loop a run step sits in and which time round it this is.",
       "fieldDescriptions": {
         "loop": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats.",
         "pass": "Which round, item or turn this is, counted from 1.",
-        "max": "The most this loop can run; in a team the turn equal to it is the deciding one."
+        "max": "The most this loop can run; in a team the turn equal to it is the deciding one.",
+        "phase": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop."
       }
     },
     "RunStepHandoffManifest": {

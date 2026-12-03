@@ -1,4 +1,8 @@
 import {
+  type DocumentPhase,
+  DocumentPhaseSchema,
+} from "@bakery/contracts/artifact-kinds";
+import {
   buildWorkflowPlan,
   parseStepKey,
   type WorkflowSemanticDocument,
@@ -9,7 +13,13 @@ export type StepPass = {
   loop: "repeat" | "forEach" | "route";
   pass: number;
   max: number;
+  phase?: DocumentPhase;
 };
+
+type PhasesByStep = ReadonlyMap<string, DocumentPhase>;
+
+const itemOf = (stepKey: string, loop: string) =>
+  stepKey.split(".").slice(0, loop.split(".").length).join(".");
 
 type Keyed = Readonly<{ stepKey: string | null }>;
 
@@ -18,6 +28,7 @@ const inLoop = (stepKey: string | null): stepKey is string =>
 
 export function stepPassesOf(
   snapshot: unknown,
+  builtPhases: PhasesByStep = new Map(),
 ): (stepKey: string | null) => StepPass[] {
   const document = (snapshot as { runtime?: { document?: unknown } } | null)
     ?.runtime?.document;
@@ -26,17 +37,58 @@ export function stepPassesOf(
   const loops = new Map(
     plan.steps.map((step) => [step.qualifiedId, step.loops]),
   );
-  return (stepKey) => {
-    if (!inLoop(stepKey)) return [];
+  const placed = (stepKey: string) => {
     const { qualifiedId, iterationPath } = parseStepKey(stepKey);
     const enclosing = loops.get(qualifiedId);
-    if (enclosing?.length !== iterationPath.length) return [];
-    return enclosing.map((loop, index) => ({
-      loop: loop.kind,
-      pass: iterationPath[index]!,
-      max: loop.max,
-    })).filter((pass) => pass.pass > 0);
+    return enclosing?.length === iterationPath.length
+      ? { enclosing, iterationPath }
+      : { enclosing: [], iterationPath };
   };
+  const phases = new Map(
+    [...builtPhases].flatMap(([stepKey, phase]) => {
+      const each = placed(stepKey).enclosing.findLast((loop) =>
+        loop.kind === "forEach"
+      );
+      return each === undefined
+        ? []
+        : [[itemOf(stepKey, each.repeat), phase] as const];
+    }),
+  );
+  return (stepKey) => {
+    if (!inLoop(stepKey)) return [];
+    const { enclosing, iterationPath } = placed(stepKey);
+    return enclosing.map((loop, index): StepPass => {
+      const phase = loop.kind === "forEach"
+        ? phases.get(itemOf(stepKey, loop.repeat))
+        : undefined;
+      return {
+        loop: loop.kind,
+        pass: iterationPath[index]!,
+        max: loop.max,
+        ...(phase === undefined ? {} : { phase }),
+      };
+    }).filter((pass) => pass.pass > 0);
+  };
+}
+
+async function readBuiltPhases(
+  transaction: Pick<PgTransactionClient, "query">,
+  input: Readonly<{ organizationId: string; runId: string }>,
+): Promise<PhasesByStep> {
+  const built = await transaction.query<{ stepKey: string; phase: unknown }>(
+    `select step.step_key as "stepKey", job.input -> 'phase' as phase
+       from bakery.run_steps step
+       join bakery.jobs job
+         on job.organization_id = step.organization_id
+        and job.run_step_id = step.id
+      where step.organization_id = $1 and step.run_id = $2
+        and job.input -> 'phase' is not null`,
+    [input.organizationId, input.runId],
+  );
+  return new Map(built.rows.flatMap(({ stepKey, phase }) => {
+    const parsed = DocumentPhaseSchema.safeParse(phase);
+    return parsed.success ? [[stepKey, parsed.data] as const] : [];
+  }));
 }
 
 export async function withStepPasses<Item extends Keyed>(
@@ -50,7 +102,10 @@ export async function withStepPasses<Item extends Keyed>(
       where organization_id = $1 and id = $2`,
     [input.organizationId, input.runId],
   )).rows[0];
-  const passesOf = stepPassesOf(row?.snapshot);
+  const passesOf = stepPassesOf(
+    row?.snapshot,
+    await readBuiltPhases(transaction, input),
+  );
   return items.map((item) => {
     const passes = passesOf(item.stepKey);
     return passes.length === 0 ? item : { ...item, passes };
