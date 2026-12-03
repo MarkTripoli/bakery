@@ -222,7 +222,7 @@ export function checkSent(
   record: CheckRecord,
   input: CheckedInput,
 ): CheckRecord {
-  return { ...record, sent: input };
+  return { ...record, sent: input, failed: null };
 }
 
 export function checkAnswered(

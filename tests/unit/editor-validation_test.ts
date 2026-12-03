@@ -182,6 +182,19 @@ Deno.test("the check state follows the steps and loops it was sent for", () => {
   );
 });
 
+Deno.test("check again after a failure reads as checking until it answers", () => {
+  const input = { steps: [], loops: {} };
+  const failed = checkFailed(checkSent(NO_CHECK, input), input);
+  assertEquals(checkStateOf(failed, input), "failed");
+  const retried = checkSent(failed, input);
+  assertEquals(checkStateOf(retried, input), "pending");
+  assertEquals(problemChipOf(0, false, checkStateOf(retried, input)), "hidden");
+  assertEquals(
+    publishCheckLineOf(checkStateOf(retried, input), 0, false),
+    "checking",
+  );
+});
+
 Deno.test("the publish dialog claims no problems only once the check answered", () => {
   assertEquals(publishCheckLineOf("answered", 0, false), "clean");
   assertEquals(publishCheckLineOf("pending", 0, false), "checking");
