@@ -4,6 +4,7 @@ import {
   skillMdFrontMatterProblems,
   SkillMdManifestInvalid,
 } from "../../apps/server/src/modules/catalog/skill-md-manifest.ts";
+import { bundledSkills } from "../../apps/server/src/modules/catalog/bundled-skills/index.ts";
 
 const found = (text: string) =>
   skillMdFrontMatterProblems(text).map(({ line, code, message }) => ({
@@ -166,18 +167,16 @@ Deno.test("no message spans more than one line", () => {
   }
 });
 
-Deno.test("a complete front matter has no problems, and the built-in skill passes", async () => {
+Deno.test("a complete front matter has no problems, and every built-in skill passes under its own name", async () => {
   assertEquals(
     codes("---\nname: my-skill\ndescription: Does things.\n---\n# Body\n"),
     [],
   );
-  const builtIn = await Deno.readTextFile(
-    new URL(
-      "../../apps/server/src/modules/catalog/bundled-skills/bakery-authoring/SKILL.md",
-      import.meta.url,
-    ),
-  );
-  assertEquals(codes(builtIn), []);
+  for (const skill of await bundledSkills()) {
+    const text = new TextDecoder().decode(skill.files[0]!.content);
+    assertEquals(codes(text), [], skill.slug);
+    assertEquals(parseSkillMdFrontMatter(text).name, skill.slug);
+  }
 });
 
 Deno.test("a value that opens a list or group and never closes says so at the bracket", () => {

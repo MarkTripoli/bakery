@@ -16,7 +16,25 @@ import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { validateLocalSkillVersion } from "../../apps/server/src/modules/catalog/validation.ts";
 
-type Page = { items: { id: string; slug: string; scope: string }[] };
+type Page = {
+  items: { id: string; slug: string; name: string; scope: string }[];
+};
+
+const BUNDLED = [
+  ["bakery-list-research-questions", "List the research questions"],
+  ["bakery-research-the-code", "Research the code"],
+  ["bakery-compare-design-options", "Compare the design options"],
+  ["bakery-outline-the-change", "Outline the change"],
+  ["bakery-write-the-plan", "Write the plan"],
+  ["bakery-review-the-plan", "Review the plan"],
+  ["bakery-verify-the-build", "Verify the build"],
+  ["bakery-authoring", "Writing a Bakery skill"],
+];
+
+const ownAuthoringBesideTheRest = [
+  ...BUNDLED.slice(0, -1).map(([slug]) => [slug, "global"]),
+  ["bakery-authoring", "organization"],
+];
 
 /** Calls the real app as the fixture organization's owner. */
 function caller(f: Awaited<ReturnType<typeof openPersonalSkillFixture>>) {
@@ -68,11 +86,12 @@ Deno.test("an organization gets Bakery's skills on its first list, once, locked 
 
     // Two lists at once on a fresh organization install it exactly once.
     const [a, b] = await Promise.all([list(), list()]);
-    assertEquals(a.items.map((s) => s.slug), ["bakery-authoring"]);
-    assertEquals(b.items.map((s) => s.slug), ["bakery-authoring"]);
-    assertEquals((await list("?scope=global")).items.map((s) => s.scope), [
-      "global",
-    ]);
+    assertEquals(a.items.map((s) => [s.slug, s.name]), BUNDLED);
+    assertEquals(b.items.map((s) => [s.slug, s.name]), BUNDLED);
+    assertEquals(
+      (await list("?scope=global")).items.map((s) => s.scope),
+      BUNDLED.map(() => "global"),
+    );
     assertEquals((await list("?scope=organization")).items, []);
     await list();
     assertEquals(
@@ -80,13 +99,15 @@ Deno.test("an organization gets Bakery's skills on its first list, once, locked 
         "select 1 from bakery.skill_versions where organization_id = $1",
         [f.organizationId],
       )).length,
-      1,
+      BUNDLED.length,
       "a later list installs nothing more",
     );
 
     // Bakery is the publisher; the version is the bundled package's digest.
-    const [pkg] = await bundledSkills();
-    const skill = a.items[0];
+    const pkg = (await bundledSkills()).find((entry) =>
+      entry.slug === "bakery-authoring"
+    )!;
+    const skill = a.items.find((item) => item.slug === pkg.slug)!;
     const digest = (await validateLocalSkillVersion(
       await bundledSkillUpload(pkg, skill.id, 1),
       { computeDigest: true },
@@ -103,8 +124,8 @@ Deno.test("an organization gets Bakery's skills on its first list, once, locked 
          join bakery.skill_sources source
            on source.organization_id = skill.organization_id
           and source.id = skill.source_id
-        where skill.organization_id = $1`,
-      [f.organizationId],
+        where skill.organization_id = $1 and skill.id = $2`,
+      [f.organizationId, skill.id],
     ))[0];
     assertEquals(installed, {
       digest,
@@ -159,7 +180,7 @@ Deno.test("an organization skill that already holds the slug is not replaced by 
     assertEquals(response.status, 200, await response.clone().text());
     assertEquals(
       (await response.json() as Page).items.map((s) => [s.slug, s.scope]),
-      [["bakery-authoring", "organization"]],
+      ownAuthoringBesideTheRest,
     );
   } finally {
     await f.close();
@@ -196,7 +217,10 @@ Deno.test("a skill that takes the slug between the passes is kept, and the list 
     } catch (error) {
       if (!(error instanceof PreflightRollback)) throw error;
     }
-    assert(preparation !== undefined && preparation.installs.length === 1);
+    assert(
+      preparation !== undefined &&
+        preparation.installs.length === BUNDLED.length,
+    );
     const proofs = await storeGlobalSkillInstall(
       preparation,
       new SkillFileStore(root),
@@ -222,7 +246,7 @@ Deno.test("a skill that takes the slug between the passes is kept, and the list 
     assertEquals(response.status, 200, await response.clone().text());
     assertEquals(
       (await response.json() as Page).items.map((s) => [s.slug, s.scope]),
-      [["bakery-authoring", "organization"]],
+      ownAuthoringBesideTheRest,
     );
   } finally {
     await f.close();
@@ -250,8 +274,12 @@ Deno.test("rolling Bakery's skill back to an earlier package after an upgrade li
         [f.organizationId],
       )).rows;
 
-    const [skill] = (await list()).items;
-    const [shipped] = await bundledSkills();
+    const authoring = (page: Page) =>
+      page.items.filter((item) => item.slug === "bakery-authoring");
+    const [skill] = authoring(await list());
+    const shipped = (await bundledSkills()).find((entry) =>
+      entry.slug === "bakery-authoring"
+    )!;
     const shippedDigest = (await validateLocalSkillVersion(
       await bundledSkillUpload(shipped, skill.id, 1),
       { computeDigest: true },
@@ -314,15 +342,13 @@ Deno.test("rolling Bakery's skill back to an earlier package after an upgrade li
         [f.organizationId, skill.id],
       )).rows.length;
     const eventsBeforeRollback = await updatedEvents();
-    assertEquals((await list()).items.map((s) => [s.id, s.slug]), [
-      [skill.id, "bakery-authoring"],
-    ]);
+    assertEquals(authoring(await list()).map((s) => s.id), [skill.id]);
     assertEquals(await updatedEvents(), eventsBeforeRollback + 1);
     assertEquals(await activeVersion(), [{
       revision: 1,
       digest: shippedDigest,
     }]);
-    assertEquals((await list()).items.map((s) => s.slug), ["bakery-authoring"]);
+    assertEquals(authoring(await list()).map((s) => s.id), [skill.id]);
     assertEquals(await updatedEvents(), eventsBeforeRollback + 1);
   } finally {
     await f.close();
@@ -350,7 +376,7 @@ Deno.test("many first lists at once on a fresh organization all succeed and inst
         "select 1 from bakery.skill_versions where organization_id = $1",
         [f.organizationId],
       )).rows.length,
-      1,
+      BUNDLED.length,
     );
   } finally {
     await f.close();

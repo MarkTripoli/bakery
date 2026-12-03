@@ -21,14 +21,31 @@ export type BundledSkill = Readonly<{
   }>[];
 }>;
 
-const PACKAGES = [
-  {
-    slug: "bakery-authoring",
-    name: "Writing a Bakery skill",
+function instructionsOnly(slug: string, name: string) {
+  return {
+    slug,
+    name,
     license: "Apache-2.0",
     entryPath: "SKILL.md",
     files: [{ path: "SKILL.md", mediaType: "text/markdown" }],
-  },
+  } as const;
+}
+
+const PACKAGES = [
+  instructionsOnly(
+    "bakery-list-research-questions",
+    "List the research questions",
+  ),
+  instructionsOnly("bakery-research-the-code", "Research the code"),
+  instructionsOnly(
+    "bakery-compare-design-options",
+    "Compare the design options",
+  ),
+  instructionsOnly("bakery-outline-the-change", "Outline the change"),
+  instructionsOnly("bakery-write-the-plan", "Write the plan"),
+  instructionsOnly("bakery-review-the-plan", "Review the plan"),
+  instructionsOnly("bakery-verify-the-build", "Verify the build"),
+  instructionsOnly("bakery-authoring", "Writing a Bakery skill"),
 ] as const;
 
 let loaded: Promise<readonly BundledSkill[]> | undefined;

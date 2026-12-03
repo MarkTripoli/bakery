@@ -23,6 +23,7 @@ const KNOWN_EVIDENCE: readonly RegExp[] = [
   /^decision_stop:/,
   /^decision_repair_pending$/,
   /^candidate_moved$/,
+  /^phases_remaining$/,
   /^checks_blocked$/,
   /^review_missing$/,
   /^approval_/,

@@ -215,13 +215,25 @@ Deno.test("the build step reads the approved plan's document, not only the brief
     const steps = definition.steps as readonly Record<string, unknown>[];
     const planStep = planStepOf[id];
     assert(steps.some((step) => step.id === planStep), `${id}: ${planStep}`);
-    const build = steps.find((step) => step.id === "build") as {
-      steps: readonly { id: string; with: Record<string, unknown> }[];
+    const phases = steps.find((step) => step.id === "phases") as {
+      forEach: {
+        items: string;
+        as: string;
+        steps: readonly { id: string; with: Record<string, unknown> }[];
+      };
     };
-    const implement = build.steps.find((step) => step.id === "implement")!;
     assertEquals(
-      implement.with.planArtifact,
-      `$step.${planStep}.outputs.${planStep}.versionId`,
+      phases.forEach.items,
+      `$step.${planStep}.outputs.${planStep}.facts.phases`,
+      id,
+    );
+    assertEquals(phases.forEach.as, "phase", id);
+    const build = phases.forEach.steps.find((step) =>
+      step.id === "build_the_phase"
+    )!;
+    assertEquals(
+      [build.with.planArtifact, build.with.phase],
+      [`$step.${planStep}.outputs.${planStep}.versionId`, "$each.phase"],
       id,
     );
   }
