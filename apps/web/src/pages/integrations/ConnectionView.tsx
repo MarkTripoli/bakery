@@ -3,6 +3,7 @@ import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { NoAccess } from "../../app/no-access.tsx";
 import { ShellSlot } from "../../shell/shell-slots.tsx";
 import {
   type ConnectionStatus,
@@ -215,11 +216,7 @@ export function ConnectionView(props: ConnectionViewProps) {
           </UI.Stack>
         )
         : state === "forbidden"
-        ? (
-          <UI.AlertBanner tone="information">
-            {translate("settings.connections.forbidden")}
-          </UI.AlertBanner>
-        )
+        ? <NoAccess page={translate("settings.connections.title")} />
         : state === "notFound"
         ? (
           <UI.EmptyState

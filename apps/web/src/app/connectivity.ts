@@ -58,7 +58,7 @@ export function useConnectivity(
     dispatch(refetching ? "refetch-started" : "refetch-settled");
   }, [refetching]);
   useEffect(() => {
-    if (dataUpdatedAt !== undefined) dispatch("data-updated");
+    if (dataUpdatedAt) dispatch("data-updated");
   }, [dataUpdatedAt]);
   return state.connectivity;
 }

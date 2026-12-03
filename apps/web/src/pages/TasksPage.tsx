@@ -36,6 +36,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 
 import { useConnectivity } from "../app/connectivity.ts";
 import { useShellViewport } from "../app/responsive.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import { NewTaskComposer } from "./NewTaskComposer.tsx";
@@ -257,8 +258,8 @@ function InboxResults(
     refetching: query.isFetching,
     dataUpdatedAt: query.dataUpdatedAt,
   });
-  const forbidden = query.error?.kind === "problem" &&
-    query.error.problem.status === 403;
+  const refuses = useAccessRefusal();
+  const forbidden = query.isError && refuses(query.error);
   const refusedPage = cursors.length > 1 && query.error?.kind === "problem" &&
     [400, 404, 422].includes(query.error.problem.status);
   useEffect(() => {
@@ -360,13 +361,7 @@ function InboxResults(
       />
     )
     : state === "forbidden"
-    ? (
-      <UI.EmptyState
-        title={t("tasks.error.forbidden.title")}
-        description={t("tasks.error.forbidden.body")}
-        variant="firstUse"
-      />
-    )
+    ? <NoAccess page={t("tasks.queue.title")} />
     : state === "offline" || state === "reconnecting"
     ? hasRows
       ? (

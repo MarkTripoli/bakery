@@ -11,11 +11,7 @@ import {
   repositoryProfilesListQueryOptions,
   repositoryQueryOptions,
 } from "../api/query.ts";
-import {
-  asyncKindForError,
-  failureStatus,
-  isForbiddenFailure,
-} from "../app/async-state.ts";
+import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -23,6 +19,7 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { PROJECTS_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { useCursorPages } from "../app/cursor-pages/useCursorPages.ts";
 import { NamesCard } from "./projects/NamesCard.tsx";
@@ -157,6 +154,7 @@ export function RepositoryPage(
       />
     </ShellSlot>
   );
+  const refuses = useAccessRefusal();
   const title = current === undefined
     ? translate("projects.repository.breadcrumb" as never)
     : `${current.owner}/${current.name}`;
@@ -167,8 +165,8 @@ export function RepositoryPage(
     ? profilesQuery.error
     : undefined;
   if (current === undefined || loadFailure !== undefined) {
-    const notFound = failureStatus(loadFailure) === 404;
-    const forbidden = isForbiddenFailure(loadFailure);
+    const forbidden = refuses(loadFailure);
+    const notFound = !forbidden && failureStatus(loadFailure) === 404;
     return (
       <>
         {breadcrumbs}
@@ -184,18 +182,14 @@ export function RepositoryPage(
                 <UI.Skeleton shape="row" />
               </UI.Stack>
             )
-            : notFound || forbidden
+            : forbidden
+            ? <NoAccess page={translate("projects.list.title" as never)} />
+            : notFound
             ? (
               <UI.EmptyState
-                title={translate(
-                  (notFound
-                    ? "projects.repository.notFound.title"
-                    : "projects.repository.forbidden.title") as never,
-                )}
+                title={translate("projects.repository.notFound.title" as never)}
                 description={translate(
-                  (notFound
-                    ? "projects.repository.notFound.description"
-                    : "projects.repository.forbidden.description") as never,
+                  "projects.repository.notFound.description" as never,
                 )}
                 action={
                   <UI.Button

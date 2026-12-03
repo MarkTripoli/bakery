@@ -12,11 +12,7 @@ import {
   agentVersionsQueryOptions,
   effectiveAccessQueryOptions,
 } from "../api/query.ts";
-import {
-  asyncKindForError,
-  failureStatus,
-  isForbiddenFailure,
-} from "../app/async-state.ts";
+import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
 import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
@@ -25,6 +21,7 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import {
   defaultVersion,
@@ -163,10 +160,10 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
   };
 
   const loadFailure = agent.isError ? agent.error : undefined;
-  const notFound = loadFailure !== undefined &&
+  const refuses = useAccessRefusal();
+  const forbidden = loadFailure !== undefined && refuses(loadFailure);
+  const notFound = !forbidden && loadFailure !== undefined &&
     failureStatus(loadFailure) === 404;
-  const forbidden = loadFailure !== undefined &&
-    isForbiddenFailure(loadFailure);
   const loading = loadFailure === undefined && agent.isPending;
   const versionsRegion = (id: string, title: string) =>
     versions.isPending
@@ -415,15 +412,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               />
             )
             : forbidden
-            ? (
-              <UI.EmptyState
-                title={translate("library.forbidden.title" as never)}
-                description={translate(
-                  "library.forbidden.description" as never,
-                )}
-                variant="firstUse"
-              />
-            )
+            ? <NoAccess page={translate("library.title" as never)} />
             : (
               <UI.ErrorState
                 title={translate(

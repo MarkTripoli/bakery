@@ -244,7 +244,8 @@ for (
 
     test("a member who cannot see the library is told so", async ({ page }) => {
       await open(page, { ...WORLD, forbidden: true });
-      await expect(page.getByText("You cannot see the library")).toBeVisible();
+      await expect(page.getByText("You don’t have access to Library"))
+        .toBeVisible();
       await expect(page.locator("[data-library-id]")).toHaveCount(0);
     });
 

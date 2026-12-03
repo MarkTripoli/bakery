@@ -39,6 +39,7 @@ import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { MACHINES_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { formatMachineDate } from "./MachinesPage.tsx";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { MachineLoading } from "./MachineLoading.tsx";
 import {
@@ -276,7 +277,8 @@ export function MachineDetailPage(
   const nextComponentCursor = componentContinuation.data?.nextCursor ??
     components.data?.nextCursor;
   const providerItems = providers.data?.items ?? [];
-  const forbidden = worker.isError && isForbiddenFailure(worker.error);
+  const refuses = useAccessRefusal();
+  const forbidden = worker.isError && refuses(worker.error);
   const workerErrorKind = worker.isError
     ? asyncKindForError(worker.error)
     : null;
@@ -290,7 +292,7 @@ export function MachineDetailPage(
       0;
   const needsLookHasMore = attention.hasNextPage;
   const missing = !isUuid(machineId) ||
-    (worker.isError && failureStatus(worker.error) === 404);
+    (!forbidden && worker.isError && failureStatus(worker.error) === 404);
   const blocking = worker.data && worker.data.status !== "revoked"
     ? checkCounts(worker.data)
     : { failed: 0, unchecked: 0 };
@@ -614,12 +616,7 @@ export function MachineDetailPage(
         {worker.isPending
           ? <MachineLoading label={message(translate, "machines.loading")} />
           : forbidden
-          ? (
-            <UI.EmptyState
-              title={message(translate, "machines.forbidden.title")}
-              description={message(translate, "machines.forbidden.description")}
-            />
-          )
+          ? <NoAccess page={message(translate, "machines.title")} />
           : missing
           ? (
             <UI.ErrorState
