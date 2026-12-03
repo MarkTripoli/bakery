@@ -26989,7 +26989,7 @@ const transportSchemas = {
         "updatedAt": "timestamp",
         "version": "integer",
         "applicationId": "uuid",
-        "provider": "enum(github|anthropic|openai|openrouter)",
+        "provider": "enum(github|anthropic|openai|openrouter|signing)",
         "verifiedProviderAccountId": "decimalString|null",
         "verifiedLogin": "githubLogin|null",
         "activeVersionRevision": "positiveInteger",

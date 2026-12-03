@@ -5,7 +5,7 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:e0514486f575238059c660319bf073871f34d12801a198443eb7c7f5b5dd3de2",
+  "targetCompatibilityDigest": "sha256:f01c2d59a99ca76043fe2ecab9c35ac1e416b7d7cae44db045f8a700a4e41039",
   "reason": "Installation administrators approve Bakery scopes per installation (#21): IntegrationInstallation gains approvedScopes and integrationInstallations.update is added, and SecretCreate.provider gains signing, onto main c2ba1023. The earlier approval for 52123eae is displaced.",
   "priorApprovals": [
     {

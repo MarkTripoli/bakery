@@ -54711,7 +54711,8 @@ export const clientManifest = {
                   "github",
                   "anthropic",
                   "openai",
-                  "openrouter"
+                  "openrouter",
+                  "signing"
                 ],
                 "description": "Credential verifier the secret was checked by: github, or anthropic, openai or openrouter for a coding agent's model API key."
               },
@@ -82053,7 +82054,8 @@ export const clientManifest = {
             "github",
             "anthropic",
             "openai",
-            "openrouter"
+            "openrouter",
+            "signing"
           ],
           "description": "Credential verifier the secret was checked by: github, or anthropic, openai or openrouter for a coding agent's model API key."
         },
