@@ -8,13 +8,16 @@ import {
   selectClaudeResumeSession,
 } from "../../apps/worker/src/claude-harness.ts";
 import type { ToolGatewayFactory } from "../../apps/worker/src/tool-gateway.ts";
-import { outcomeResult } from "../../apps/worker/src/supervisor-support.ts";
+import {
+  outcomeResult,
+  parseActionOutput,
+} from "../../apps/worker/src/supervisor-support.ts";
 import {
   contractSchemas,
   workerActionOutputSchema,
 } from "../../packages/contracts/src/contracts.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
-import type { JobAssignment } from "../../apps/worker/src/types.ts";
+import type { JobAssignment, JsonValue } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 
@@ -1007,6 +1010,10 @@ Deno.test({
     const result = freeformResult(run.outcome);
     assertEquals(result.status, "completed");
     assertEquals(result.sessionId, run.value.agentSessionId);
+    assertEquals<unknown>(
+      parseActionOutput(run.value, result as unknown as JsonValue),
+      result,
+    );
     assertEquals(result.artifacts.length, 1);
     assertEquals(run.published, ["the final answer"]);
     assert(run.prompt.includes(FREEFORM_INPUT.prompt));

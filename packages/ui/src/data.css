@@ -468,12 +468,6 @@
 .ui-code-diff__line[data-change="note"] {
   opacity: 0.7;
 }
-.ui-code-block__copied {
-  color: var(--color-syntax-success);
-  inset-block-start: var(--space-2);
-  inset-inline-end: var(--space-2);
-  position: absolute;
-}
 .ui-log-viewer {
   background: var(--color-surface);
   border: var(--border-default) solid var(--color-border);

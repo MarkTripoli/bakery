@@ -12,7 +12,6 @@ export type { Connectivity } from "./connectivity-state.ts";
 export type UseConnectivityOptions = Readonly<{
   /** The caller's read is in flight; pass it to get `reconnecting`. */
   refetching?: boolean;
-  /** `dataUpdatedAt` of the caller's read; a new value settles `reconnecting`. */
   dataUpdatedAt?: number;
   /**
    * Re-reads the caller's data. Called once when the browser comes back, so
@@ -57,8 +56,13 @@ export function useConnectivity(
     if (refetching === undefined) return;
     dispatch(refetching ? "refetch-started" : "refetch-settled");
   }, [refetching]);
+  const newestData = useRef(0);
   useEffect(() => {
-    if (dataUpdatedAt !== undefined) dispatch("data-updated");
+    if (dataUpdatedAt === undefined || dataUpdatedAt <= newestData.current) {
+      return;
+    }
+    newestData.current = dataUpdatedAt;
+    dispatch("data-updated");
   }, [dataUpdatedAt]);
   return state.connectivity;
 }

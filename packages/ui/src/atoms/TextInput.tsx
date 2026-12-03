@@ -1,4 +1,5 @@
 import type { ChangeEvent, KeyboardEvent } from "react";
+import { useDescribedBy } from "./field-error.ts";
 import "../controls.css";
 
 const LONG_COPY_THRESHOLD = 64;
@@ -55,6 +56,7 @@ export function TextInput(
     value,
   }: TextInputProps,
 ) {
+  const description = useDescribedBy(describedBy);
   const state = disabled
     ? "disabled"
     : readOnly
@@ -71,7 +73,7 @@ export function TextInput(
       data-variant={type}
     >
       <input
-        aria-describedby={describedBy}
+        aria-describedby={description}
         aria-invalid={invalid || undefined}
         autoComplete={autoComplete}
         className="ui-text-input"

@@ -499,7 +499,7 @@ test("the Work list says each thing once and has no empty tabs", async ({ page }
   await expect(inspector).not.toContainText("No artifacts to show.");
 });
 
-test("on a phone an applied search shows the icon and the term on one row, with Clear beside it", async ({ page }) => {
+test("on a phone an applied search shows the icon and the term on one row, with Clear inside it", async ({ page }) => {
   test.skip(
     (page.viewportSize()?.width ?? 1280) > 743,
     "on a wider screen the field itself is in the toolbar",
@@ -556,10 +556,11 @@ test("on a phone an applied search shows the icon and the term on one row, with 
       }
       await expect(clear).toBeVisible();
       const [a, b] = [await trigger.boundingBox(), await clear.boundingBox()];
-      // One row: Clear is beside the button, never under it, inside the screen.
       expect(Math.abs((a!.y + a!.height / 2) - (b!.y + b!.height / 2)))
         .toBeLessThan(4);
-      expect(b!.x).toBeGreaterThanOrEqual(a!.x + a!.width - 1);
+      expect(b!.x + b!.width).toBeLessThanOrEqual(a!.x + a!.width + 1);
+      const text = (await drawn.boundingBox())!;
+      expect(text.x + text.width).toBeLessThanOrEqual(b!.x + 1);
       expect(b!.x + b!.width).toBeLessThanOrEqual(width);
       expect(Math.min(b!.width, b!.height)).toBeGreaterThanOrEqual(44);
       expect(
@@ -1082,6 +1083,43 @@ test("inbox keeps results visible through reconnecting refresh", async ({ page, 
   await expect(inbox).toHaveAttribute("data-state", "offline");
   await search.fill("reconnect");
   await context.setOffline(false);
+  await expect(inbox).toHaveAttribute("data-state", "reconnecting");
+  await expect(page.getByRole("link", { name: "Reconnected task" }))
+    .toBeVisible();
+  release();
+  await expect(inbox).toHaveAttribute("data-state", "ready");
+});
+
+test("a search typed while reconnecting keeps the results and the reconnecting state", async ({ page, context }) => {
+  let holdRefresh = false;
+  let release!: () => void;
+  const refresh = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/v1/tasks?*", async (route) => {
+    if (holdRefresh) await refresh;
+    await route.fulfill({
+      json: {
+        items: [{ ...task, title: "Reconnected task" }],
+        nextCursor: null,
+      },
+    });
+  });
+  await page.goto("/tasks");
+  const inbox = page.locator('[data-ui-component="taskInbox"]');
+  await expect(page.getByRole("link", { name: "Reconnected task" }))
+    .toBeVisible();
+  holdRefresh = true;
+  const search = await searchField(page);
+  await context.setOffline(true);
+  await expect(inbox).toHaveAttribute("data-state", "offline");
+  await context.setOffline(false);
+  await expect(inbox).toHaveAttribute("data-state", "reconnecting");
+  const searched = page.waitForRequest((request) =>
+    new URL(request.url()).searchParams.get("search") === "reconnect"
+  );
+  await search.fill("reconnect");
+  await searched;
   await expect(inbox).toHaveAttribute("data-state", "reconnecting");
   await expect(page.getByRole("link", { name: "Reconnected task" }))
     .toBeVisible();
@@ -2801,15 +2839,14 @@ test("an artifact published outside this run never becomes the aside card", asyn
     },
   ]);
   await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByLabel("Task artifacts").getByText("Prior run patch"),
+  ).toBeVisible();
   const pane = page.getByRole("complementary", {
     name: "Artifact",
     exact: true,
   });
-  await expect(pane.getByRole("heading", { name: "Prior run patch" }))
-    .toHaveCount(0);
-  // Nothing of this run to show: the pane is not drawn at all.
   await expect(pane).toHaveCount(0);
-  await expect(page.getByText("Prior run patch")).toHaveCount(0);
 });
 
 test("a transcript log owned by this run never becomes the aside card", async ({ page }) => {
@@ -3239,4 +3276,36 @@ test("Work returns to the same scroll position after Back from a task", async ({
     .toBeGreaterThan(
       300,
     );
+});
+
+test("a search applied on a phone fills the row, with its clear button inside it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(
+    "**/v1/tasks?*",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [{ ...task, title: "Reconnected task" }],
+          nextCursor: null,
+        },
+      }),
+  );
+  await page.goto("/tasks");
+  await expect(page.getByRole("link", { name: "Reconnected task" }))
+    .toBeVisible();
+  const search = await searchField(page);
+  await search.fill("health");
+  await page.keyboard.press("Escape");
+  const field = await page.getByRole("button", { name: "Search: health" })
+    .boundingBox();
+  const clear = await page.getByRole("button", { name: "Clear search" })
+    .boundingBox();
+  const row = await page.locator("[data-search-filter]").locator("..")
+    .boundingBox();
+  expect(field!.x + field!.width).toBeGreaterThan(row!.x + row!.width - 24);
+  expect(clear!.x).toBeGreaterThan(field!.x);
+  expect(clear!.x + clear!.width).toBeLessThanOrEqual(
+    field!.x + field!.width + 1,
+  );
+  expect(clear!.width).toBeGreaterThanOrEqual(44);
 });

@@ -4,6 +4,7 @@ import {
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
+import { goOffline } from "./helpers/go-offline.ts";
 
 /** The phone draws events as a list of rows; a wide screen draws a table. */
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 744;
@@ -308,6 +309,103 @@ async function organizationAuditFixture(
 }
 
 test.describe("organization audit log", () => {
+  test("offline, a period never read says so instead of loading, and loads when back", async ({ page, context }) => {
+    await organizationAuditFixture(page, { items: [orgRow(3)] });
+    await page.goto("/settings/audit");
+    const rows = page.locator('[data-paged-list="audit"]');
+    await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+    await goOffline(page);
+    await page.getByLabel("Period").selectOption("7");
+    await expect(
+      page.getByRole("status").filter({
+        hasText:
+          "You’re offline. The audit log for this period loads when the connection is back.",
+      }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Period")).toHaveValue("7");
+    await expect(page.getByText("Loading the audit log.")).toHaveCount(0);
+    await expect(rows.getByText("Loading…")).toHaveCount(0);
+    await context.setOffline(false);
+    await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+  });
+
+  test("offline with another read unanswered, a new period keeps the page and the choice", async ({ page, context }) => {
+    await organizationAuditFixture(page, { items: [orgRow(3)] });
+    await page.route("**/v1/plugin-pages**", () => {});
+    await page.goto("/settings/audit");
+    await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+    await goOffline(page);
+    await page.getByLabel("Period").selectOption("7");
+    await expect(
+      page.getByRole("status").filter({
+        hasText:
+          "You’re offline. The audit log for this period loads when the connection is back.",
+      }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Period")).toHaveValue("7");
+    await expect(page.getByTestId("status-offline")).toHaveCount(0);
+    await context.setOffline(false);
+    await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+    await expect(page.getByLabel("Period")).toHaveValue("7");
+  });
+
+  test("losing the connection during the first read shows one offline page that stays until it is back", async ({ page, context }) => {
+    await organizationAuditFixture(page, { items: [orgRow(3)] });
+    const unanswered = () => {};
+    await page.route("**/v1/audit-events?**", unanswered);
+    await page.goto("/settings/audit");
+    await expect(page.getByText("Loading the audit log.")).toBeVisible();
+    await page.evaluate(() => {
+      const seen = new WeakSet<Element>();
+      new MutationObserver(() => {
+        const offline = document.querySelector(
+          '[data-testid="status-offline"]',
+        );
+        if (!offline || seen.has(offline)) return;
+        seen.add(offline);
+        const root = document.documentElement.dataset;
+        root.offlinePages = String(Number(root.offlinePages ?? 0) + 1);
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await goOffline(page);
+    await page.getByLabel("Period").selectOption("7");
+    await expect(page.getByTestId("status-offline")).toBeVisible();
+    await page.waitForTimeout(1_500);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-offline-pages",
+      "1",
+    );
+    await page.unroute("**/v1/audit-events?**", unanswered);
+    await context.setOffline(false);
+    await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+  });
+
+  test("offline, a read being asked again after it failed does not swap the page away", async ({ page }) => {
+    const state = await organizationAuditFixture(page, { items: [orgRow(3)] });
+    await page.goto("/settings/audit");
+    await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+    state.failing = true;
+    await page.getByLabel("Period").selectOption("7");
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    let asked!: () => void;
+    const held = new Promise<void>((resolve) => {
+      asked = resolve;
+    });
+    await page.route("**/v1/audit-events?**", () => asked());
+    await retry.click();
+    await held;
+    await goOffline(page);
+    await page.getByLabel("Period").selectOption("90");
+    await expect(
+      page.getByRole("status").filter({
+        hasText:
+          "You’re offline. The audit log for this period loads when the connection is back.",
+      }),
+    ).toBeVisible();
+    await expect(page.getByTestId("status-offline")).toHaveCount(0);
+  });
+
   test("filters sit on one row at their natural width and the caption is not shown", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await organizationAuditFixture(page, { items: [orgRow(3)] });

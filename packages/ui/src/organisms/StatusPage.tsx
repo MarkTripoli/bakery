@@ -45,6 +45,8 @@ export function StatusPage(
       className="ui-status-page"
       data-ui-component="statusPage"
       data-scene={sceneId}
+      data-state="default"
+      data-variant={sceneId}
     >
       {failedSource === art.src ? null : (
         <img

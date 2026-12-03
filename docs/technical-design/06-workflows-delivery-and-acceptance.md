@@ -8,8 +8,8 @@ managed application repository.
 
 **One engine (14 November 2026).** [Chapter 25](25-one-engine.md) supersedes
 this chapter where they differ. The compiled interpreter is the only engine and
-the flat preset executor is retired (O1): the presets are republished as
-compiled definitions and existing flat runs drain. Deliver is a workflow built
+the flat preset executor is gone (O1): the presets are compiled definitions.
+Deliver is a workflow built
 only from public primitives, with no private engine path. In the editor,
 Publish is never disabled: pressed with problems, it lists them with "Show me".
 This replaces the earlier disabled-with-reason Publish. Bakery is agent-first: agents draft, edit and validate workflows through the same operations as people; publishing and "Use this version" are off by default for agents and granted per workflow or seat (chapter 25, O52).
@@ -624,7 +624,8 @@ DeployOutput         = {deploymentId: uuid, commitSha: string minLength=1, statu
 HealthInput          = {deploymentId: uuid}
 HealthOutput         = {deploymentId: uuid, status: enum(healthy|degraded|failed), checkedAt: datetime, evidenceArtifact: ArtifactRef}
 FreeformInput        = {prompt: string minLength=1, maxTurns: integer 1..50, timeout: duration, maxCostUsd: number 0..100, allowedTools: string[] maxItems=20}
-FreeformOutput       = {sessionId: uuid, artifacts: ArtifactRef[], status: enum(completed|failed|canceled|timed_out)}
+FreeformOutput       = {sessionId: uuid, artifacts: ArtifactRef[], status: enum(completed|failed|canceled|timed_out), claudeCodeVersion?: string|null, codexVersion?: string|null, piVersion?: string|null, model?: string|null, telemetry?: FreeformTelemetry}
+FreeformTelemetry    = {total_cost_usd?: number|null >= 0, tokens?: integer >= 0, cost_usd?: number >= 0, unpriced_tokens?: integer >= 0}
 EmptyInput           = {}
 EmptyOutput          = {}
 ArtifactPublishInput = {artifact: ArtifactRef}
@@ -2010,7 +2011,7 @@ loop reads it.
   where it builds the engine.
 - **Decisions.** `repair` appends nothing: the plan's `repeat` runs the next
   round and its `max` bounds it. `proceed` opens the run-stage approval exactly
-  as for a flat run. `stop` appends no `delivery_gate` row (a plan's rows are
+  as for any run. `stop` appends no `delivery_gate` row (a plan's rows are
   all stored at iteration 0); the engine halts the run with
   `delivery_loop_stopped` on its next pass, whatever the plan would have run
   next, and the gate reports `decision_stop:<reason>`. A terminal reviewer

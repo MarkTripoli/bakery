@@ -22,6 +22,7 @@ export function LoadingScreen({ message, ...props }: LoadingScreenProps) {
       {...props}
       data-ui-component="loadingScreen"
       data-state="loading"
+      data-variant="default"
     >
       <img
         alt=""
