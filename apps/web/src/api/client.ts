@@ -112,6 +112,7 @@ export type RouteContinuationAdmit = ClientInputMap["RouteContinuationAdmit"];
 export type RouteContinuationResponse = ClientOutputMap["RouteContinuation"];
 export type HandoffManifestResponse = ClientOutputMap["HandoffManifestRecord"];
 export type StepGivenResponse = ClientOutputMap["StepGiven"];
+export type VideoRunResponse = ClientOutputMap["VideoRun"];
 export type HandoffContinueInput = ClientInputMap["HandoffContinue"];
 export type HandoffContinuationResponse =
   ClientOutputMap["HandoffContinuation"];
@@ -2326,6 +2327,11 @@ export type BakeryApiClient = {
     readonly runId: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<RunRequestsResponse>>;
+  readonly readVideoRun: (options: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<VideoRunResponse>>;
   readonly readStepGiven: (options: {
     readonly organizationId: string;
     readonly runId: string;
@@ -7789,6 +7795,24 @@ export function createBakeryApiClient({
             idempotencyKey: options.idempotencyKey,
             signal: options.signal,
           },
+        );
+        if (data.runId !== options.runId) {
+          throw new ApiTransportError("protocol", 200);
+        }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async readVideoRun(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["runs.video"](
+          { id: options.runId },
+          { signal: options.signal },
         );
         if (data.runId !== options.runId) {
           throw new ApiTransportError("protocol", 200);

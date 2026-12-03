@@ -6041,6 +6041,7 @@ async function openContentRun(
   page: Page,
   reached: readonly (readonly [key: string, status: string])[],
   overrides: Partial<World> = {},
+  video: Record<string, unknown> | null = null,
 ) {
   const state = world({
     task: { ...contentTask, status: "active", currentRunId: runId },
@@ -6097,6 +6098,17 @@ async function openContentRun(
   await page.route(
     `**/v1/runs/${runId}/requests/mine`,
     (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/video`,
+    (route) =>
+      video === null
+        ? route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          json: problem(409, "STATE_CONFLICT", false, "run_not_video"),
+        })
+        : route.fulfill({ json: video }),
   );
   await page.route(
     (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
@@ -6360,5 +6372,131 @@ test.describe("a written content task", () => {
     await expect(page.getByText("What you were asked did not load."))
       .toHaveCount(0);
     await still(page, "content-task-publish");
+  });
+});
+
+const videoTask = {
+  ...contentTask,
+  title: "Launch video",
+  description: "A 30 second launch video for operators.",
+};
+
+const videoRead = (overrides: Record<string, unknown> = {}) => ({
+  runId,
+  capUsd: "20.000000",
+  spentUsd: "3.100000",
+  stages: [
+    { key: "script", state: "done" },
+    { key: "storyboard", state: "done" },
+    { key: "scenes", state: "running" },
+    { key: "cut", state: "waiting" },
+    { key: "approve", state: "waiting" },
+    { key: "publish", state: "waiting" },
+  ],
+  scenes: [
+    {
+      number: 1,
+      shows: "Operator opens the dashboard",
+      state: "ready",
+      startedAt: stamp(10),
+      reason: null,
+      durationMs: 6000,
+      costUsd: "0.400000",
+    },
+    {
+      number: 2,
+      shows: "Upload resumes after a drop",
+      state: "rendering",
+      startedAt: stamp(12),
+      reason: null,
+      durationMs: null,
+      costUsd: "0.500000",
+    },
+    {
+      number: 3,
+      shows: "The retry badge turns green",
+      state: "failed",
+      startedAt: stamp(11),
+      reason: "The provider rejected the prompt.",
+      durationMs: null,
+      costUsd: "0.400000",
+    },
+    {
+      number: 4,
+      shows: null,
+      state: "waiting",
+      startedAt: null,
+      reason: null,
+      durationMs: null,
+      costUsd: null,
+    },
+  ],
+  cuts: [],
+  ...overrides,
+});
+
+const videoPanel = (page: Page) => page.getByRole("region", { name: "Video" });
+
+test.describe("a video task", () => {
+  test("shows six stages, spend against the cap and each scene's state (#442)", async ({ page }) => {
+    await openContentRun(page, [["brief", "completed"]], {
+      task: { ...videoTask, status: "active", currentRunId: runId },
+    }, videoRead());
+    if (isPhone(page)) {
+      await expect(stageStrip(page)).toContainText("Scenes · Automatic");
+    } else {
+      await expect(stageStrip(page)).toContainText(
+        "3 · Scenes · Current stage",
+      );
+      for (const name of ["Script", "Storyboard", "Cut", "Publish"]) {
+        await expect(stageStrip(page)).toContainText(name);
+      }
+    }
+    const panel = videoPanel(page);
+    await expect(panel.getByText("Spent $3.10 of $20.00")).toBeVisible();
+    await expect(panel.getByText("1 of 4 scenes ready")).toBeVisible();
+    const row = (n: number) => panel.locator(`[data-scene="${n}"]`);
+    await expect(row(1)).toContainText("Ready");
+    await expect(row(1)).toContainText("0:06");
+    await expect(row(2)).toContainText("Rendering");
+    await expect(row(2)).toContainText("Started");
+    await expect(row(3)).toContainText("Failed");
+    await expect(row(3)).toContainText("The provider rejected the prompt.");
+    await expect(row(4)).toContainText("Waiting");
+    await expect(row(4)).toContainText("Not named yet");
+    await expect(
+      panel.getByText(
+        "Clips render on the provider and can take a few minutes. This page updates by itself.",
+      ),
+    ).toBeVisible();
+    await page.mouse.move(5, 5);
+    await still(page, "task-video-scenes");
+  });
+
+  test("close to the cap it warns, and at the cap it says the run stopped (#442)", async ({ page }) => {
+    await openContentRun(page, [["brief", "completed"]], {
+      task: { ...videoTask, status: "active", currentRunId: runId },
+    }, videoRead({ spentUsd: "17.000000" }));
+    await expect(
+      videoPanel(page).getByText(
+        "Close to the cap. The run stops if it reaches $20.00.",
+      ),
+    ).toBeVisible();
+    await page.unroute(`**/v1/runs/${runId}/video`);
+    await page.route(
+      `**/v1/runs/${runId}/video`,
+      (route) => route.fulfill({ json: videoRead({ spentUsd: "20.000000" }) }),
+    );
+    await page.reload();
+    await expect(
+      videoPanel(page).getByText(
+        "Stopped at the cost cap. Raise the budget, then send a message with Ask agent to start a new run.",
+      ),
+    ).toBeVisible();
+  });
+
+  test("written content shows no video panel (#442)", async ({ page }) => {
+    await openContentRun(page, [["brief", "completed"]]);
+    await expect(videoPanel(page)).toHaveCount(0);
   });
 });

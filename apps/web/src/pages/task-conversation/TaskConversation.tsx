@@ -77,6 +77,7 @@ import {
   questionOptions,
   stagesOf,
   stageWait,
+  videoStage,
 } from "./model.ts";
 import {
   type PlanDecision,
@@ -95,6 +96,7 @@ import { rereadRequests } from "../task-requests/reread.ts";
 
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
 import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
+import { useVideoRun } from "../task-video/VideoRunPanel.tsx";
 import { TurnStatus } from "./TurnStatus.tsx";
 
 const POLL_MS = 3_000;
@@ -499,7 +501,13 @@ export function TaskConversation(
     enabled: enabled && content && task.currentRunId !== null,
     refetchInterval: poll,
   });
-  const stage = content
+  const videoRead = useVideoRun(
+    content && enabled ? task.currentRunId : null,
+  );
+  const video = videoRead.data !== undefined;
+  const stage = videoRead.data !== undefined
+    ? videoStage(videoRead.data.stages)
+    : content
     ? contentStage(
       task,
       (contentSteps.data?.items ?? []).map((step) => step.stepKey),
@@ -946,7 +954,7 @@ export function TaskConversation(
               <StageStrip
                 compact={phone}
                 people={people}
-                stages={stagesOf(task)}
+                stages={stagesOf(task, video)}
                 current={stage}
                 wait={(id) => stageWait(task, id)}
                 planning={content ? undefined : {

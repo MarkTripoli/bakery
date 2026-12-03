@@ -44,6 +44,7 @@ import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
+import { VideoRunPanel } from "./task-video/VideoRunPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { TaskStartRun } from "./TaskStartRun.tsx";
 import { RunPreviewCard } from "./RunPreviewCard.tsx";
@@ -662,6 +663,15 @@ function Detail(
         aside={task.currentRunId
           ? (
             <UI.Stack gap="standard">
+              {isContentTask(task)
+                ? (
+                  <VideoRunPanel
+                    key={`video-${task.currentRunId}`}
+                    taskId={id}
+                    runId={task.currentRunId}
+                  />
+                )
+                : null}
               <RunPreviewCard
                 key={`preview-${task.currentRunId}`}
                 runId={task.currentRunId}

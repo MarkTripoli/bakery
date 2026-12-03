@@ -184,6 +184,7 @@ import type {
   UserPreferences,
   UserProfile,
   ValidationReportResponse,
+  VideoRunResponse,
   WorkerAgentListResponse,
   WorkerAttemptListResponse,
   WorkerAttemptState,
@@ -1597,6 +1598,34 @@ export function runQueryOptions(
     },
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
+  });
+}
+
+export function videoRunQueryOptions(
+  client: Pick<BakeryApiClient, "readVideoRun">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<VideoRunResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runs.video", { runId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.readVideoRun({
+          organizationId: scope.organizationId,
+          runId,
+          signal,
+        }),
+      );
+    },
+    enabled: Boolean(scope.organizationId) && runId !== "",
+    retry: retryNetworkOnce,
+    refetchInterval: (query) =>
+      query.state.data?.stages.some((stage) => stage.state === "running")
+        ? 5000
+        : false,
   });
 }
 
