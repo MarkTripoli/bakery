@@ -95,9 +95,16 @@ import { DraftHistoryPanel } from "./DraftHistoryPanel.tsx";
 import { useEscapeClosesPanel } from "./use-escape-closes-panel.ts";
 import {
   answerOrder,
+  checkAnswered,
+  checkFailed,
+  type CheckRecord,
+  checkSent,
+  checkStateOf,
+  NO_CHECK,
   problemChipOf,
   problemSentence,
   problemsOf,
+  publishCheckLineOf,
   SKILL_PROBLEM_CODES,
   SKILL_PROBLEM_SENTENCE,
   stepProblemLine,
@@ -845,9 +852,7 @@ export function WorkflowEditorPage(
     readonly unmapped: readonly string[];
     readonly workflow: readonly string[];
     readonly unboundActions: ReadonlySet<string>;
-    readonly checkedSteps: readonly EditorStep[] | null;
   }>({
-    checkedSteps: null,
     byStep: new Map(),
     skillOnly: new Set(),
     refused: new Set(),
@@ -856,16 +861,32 @@ export function WorkflowEditorPage(
     workflow: [],
     unboundActions: new Set(),
   });
+  const [checkRecord, setCheckRecord] = useState<CheckRecord>(NO_CHECK);
   const checkOrder = useRef(answerOrder()).current;
+  const checkNow = (
+    held: readonly EditorStep[],
+    loops: typeof editor.loops,
+  ) => {
+    setCheckRecord((now) => checkSent(now, { steps: held, loops }));
+    check.mutate({ held, loops, request: checkOrder.send() });
+  };
+  const checkState = checkStateOf(checkRecord, {
+    steps,
+    loops: editor.loops,
+  });
   const check = useMutation({
     mutationKey: ["workflows.validate"],
     mutationFn: async (
-      { held }: { held: readonly EditorStep[]; request: number },
+      { held, loops }: {
+        held: readonly EditorStep[];
+        loops: typeof editor.loops;
+        request: number;
+      },
     ) => {
       const definition = definitionOf(
         draft === null ? null : record(draft.normalizedSpec),
         held,
-        editor.loops,
+        loops,
       );
       const result = await api.validateWorkflow({
         organizationId: scope.organizationId as string,
@@ -874,8 +895,13 @@ export function WorkflowEditorPage(
       if (!result.ok) throw result.error;
       return { report: result.data, definition };
     },
-    onSuccess: ({ report, definition }, { held, request }) => {
+    onError: (_error, { held, loops, request }) => {
       if (!checkOrder.isLatest(request)) return;
+      setCheckRecord((now) => checkFailed(now, { steps: held, loops }));
+    },
+    onSuccess: ({ report, definition }, { held, loops, request }) => {
+      if (!checkOrder.isLatest(request)) return;
+      setCheckRecord((now) => checkAnswered(now, { steps: held, loops }));
       const found = [...(report.errors ?? []), ...(report.warnings ?? [])];
       const sorted = problemsOf(withoutUnboundAgent(found), definition);
       const byStep = new Map<string, string>();
@@ -891,7 +917,6 @@ export function WorkflowEditorPage(
         definition,
       );
       setChecker({
-        checkedSteps: held,
         byStep,
         skillOnly,
         refused: new Set(refused.byStep.keys()),
@@ -910,8 +935,10 @@ export function WorkflowEditorPage(
   useEffect(() => {
     if (steps.length === 0) {
       checkOrder.send();
+      setCheckRecord((now) =>
+        checkAnswered(now, { steps, loops: editor.loops })
+      );
       setChecker({
-        checkedSteps: steps,
         byStep: new Map(),
         skillOnly: new Set(),
         refused: new Set(),
@@ -923,7 +950,7 @@ export function WorkflowEditorPage(
       return;
     }
     const timer = setTimeout(
-      () => check.mutate({ held: steps, request: checkOrder.send() }),
+      () => checkNow(steps, editor.loops),
       SAVE_AFTER_MS,
     );
     return () => clearTimeout(timer);
@@ -1425,6 +1452,7 @@ export function WorkflowEditorPage(
       automatic,
       blocked,
       problemCount,
+      checkLine: publishCheckLineOf(checkState, problemCount, blocked),
     }
     : {
       changes: publishChanges(
@@ -1440,6 +1468,7 @@ export function WorkflowEditorPage(
       automatic: automaticStarts(startsOfVersion(otherUnused.starts)),
       blocked: false,
       problemCount: 0,
+      checkLine: "clean" as const,
     };
   const cleanWord = unused !== undefined
     ? translate("library.editor.publishedUnused", { version: unused.revision })
@@ -2102,13 +2131,23 @@ export function WorkflowEditorPage(
       : null
   );
   const notSaved = unsent;
-  const chip = problemChipOf(
-    problemCount,
-    notSaved,
-    checker.checkedSteps === steps,
-  );
+  const chip = problemChipOf(problemCount, notSaved, checkState);
+  const checkAgain = () => checkNow(steps, editor.loops);
   const problems = chip === "hidden"
     ? null
+    : chip === "unchecked"
+    ? (
+      <UI.Inline gap="compact" data-testid="editor-unchecked">
+        <span data-testid="editor-problems">
+          <UI.Badge tone="neutral">
+            {translate("library.editor.check.notChecked")}
+          </UI.Badge>
+        </span>
+        <UI.Button variant="quiet" onClick={checkAgain}>
+          {translate("library.editor.check.again")}
+        </UI.Button>
+      </UI.Inline>
+    )
     : chip === "clean"
     ? (
       <span data-testid="editor-problems">
@@ -2546,10 +2585,10 @@ export function WorkflowEditorPage(
                     </UI.Text>
                   )}
                   <PublishSummary
-                    blocked={shown.blocked}
                     changes={shown.changes}
+                    checkLine={shown.checkLine}
+                    onCheckAgain={checkAgain}
                     inUseRevision={inUse?.revision ?? null}
-                    problemCount={shown.problemCount}
                     publishedBefore={versions.data?.items.some((item) =>
                       item.status === "published"
                     ) ?? false}

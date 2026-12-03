@@ -9029,5 +9029,9 @@
   "library.editor.publish.teamHops": "⟪{name}: Up to {max, plural, one {# handoff} other {# handoffs}}. Before: {was}.⟫",
   "library.editor.publish.teamExits": "⟪{name}: Ends when: {exits}. Before: {was}.⟫",
   "library.editor.publish.teamEntry": "⟪{name}: Starts with {seat}. Before: {was}.⟫",
-  "library.editor.publish.teamEscalation": "⟪{name}: {seat} decides at the limit. Before: {was}.⟫"
+  "library.editor.publish.teamEscalation": "⟪{name}: {seat} decides at the limit. Before: {was}.⟫",
+  "library.editor.check.notChecked": "⟪Not checked⟫",
+  "library.editor.check.again": "⟪Check again⟫",
+  "library.editor.publish.checking": "⟪Checking for problems…⟫",
+  "library.editor.publish.checkFailed": "⟪Bakery couldn't check this draft. Publishing checks it again.⟫"
 }
