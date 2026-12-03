@@ -1,36 +1,8 @@
-/**
- * Reviewer isolation (chapter 25 section 17.6, O47, issue #448 S8b). A
- * reviewer-role agent session never receives, in a read, a listing or a
- * search result, a version a writer step of the same run tree wrote outside
- * its declared outputs, nor a transcript of another step. The filter reads the
- * provenance each version recorded at its write (#448 S8a), never the folder
- * a file sits in or its name, so a folder grant to the workflow does not
- * reopen what it hides.
- *
- * The rule, for a session whose attempt runs the review action:
- * - its run tree is the reviewer's run, its spawn ancestors to the root, and
- *   every run spawned below that root (workflow_runs.spawned_by_run_id);
- * - a working-area version (bakery.storage_file_versions) is hidden when the
- *   run that wrote it is in that tree and the step that wrote it is not the
- *   reviewer's own. A version written before migration 0300 names no run:
- *   its step write set row names the attempt, and the attempt's job names the
- *   step and run;
- * - a record-area version (bakery.artifact_versions) is a declared output,
- *   the only way a step writes there, and stays visible; except a transcript
- *   (a `log` artifact under `output-transcript/`), which is hidden unless the
- *   reviewer's own step wrote it;
- * - a version a person or a service wrote outside a step names no run and is
- *   never hidden.
- * A person's own request, and every session whose step is not a reviewer's,
- * passes untouched. A hidden file answers 404, the same as one that is not
- * there, so its existence does not leak either.
- */
-
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "@bakery/persistence";
+import { stepRoleOf } from "../mcp/tool-gateway.ts";
 
-/** The job action of a review step: a session running it is a reviewer's. */
 export const REVIEW_ACTION = "review.independent";
 
 /** What hides versions from one reviewer session. */
@@ -65,13 +37,31 @@ export function reviewerIsolationOf(
   return found;
 }
 
+type AttemptStep = Readonly<{
+  run_id: string;
+  run_step_id: string;
+  step_key: string;
+  action: string;
+  definition: unknown;
+}>;
+
+async function isReviewerStep(step: AttemptStep): Promise<boolean> {
+  if (step.action === REVIEW_ACTION) return true;
+  if (step.action !== "agent.freeform" || step.definition === null) {
+    return false;
+  }
+  const rootKey = step.step_key.replace(/@\d+/g, "");
+  return (await stepRoleOf(step.definition, rootKey)).role === "reviewer";
+}
+
 async function lookUp(
   tx: Query,
   organizationId: string,
   attemptId: string,
 ): Promise<ReviewerIsolation | null> {
-  const step = await tx.query<{ run_id: string; run_step_id: string }>(
-    `select step.run_id, step.id as run_step_id
+  const step = await tx.query<AttemptStep>(
+    `select step.run_id, step.id as run_step_id, step.step_key, job.action,
+            version.normalized_spec as definition
        from bakery.job_attempts attempt
        join bakery.jobs job
          on job.organization_id = attempt.organization_id
@@ -79,12 +69,17 @@ async function lookUp(
        join bakery.run_steps step
          on step.organization_id = job.organization_id
         and step.id = job.run_step_id
-      where attempt.organization_id = $1 and attempt.id = $2
-        and job.action = $3`,
-    [organizationId, attemptId, REVIEW_ACTION],
+       join bakery.workflow_runs run
+         on run.organization_id = step.organization_id
+        and run.id = step.run_id
+       left join bakery.workflow_versions version
+         on version.organization_id = run.organization_id
+        and version.id = run.workflow_version_id
+      where attempt.organization_id = $1 and attempt.id = $2`,
+    [organizationId, attemptId],
   );
   const own = step.rows[0];
-  if (own === undefined) return null;
+  if (own === undefined || !await isReviewerStep(own)) return null;
   // Up the spawn chain to the root, then every run below it. Both walks are
   // bounded and read with the organization predicate on every row.
   const tree = await tx.query<{ id: string }>(
