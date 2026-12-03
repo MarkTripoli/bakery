@@ -4,6 +4,7 @@ import {
   ActionKind,
   type TransactionIsolation,
 } from "@bakery/contracts/action-registry";
+import { transactionWithSignal } from "@bakery/persistence";
 import {
   type PgDatabase,
   type PgTransactionClient,
@@ -32,7 +33,7 @@ export function withActionTransaction<T>(
 ): Promise<T> {
   const joined = (context as CallTransactionContext)[callTransaction];
   if (joined !== undefined && action.policy.type === ActionKind.Command) {
-    return work(joined);
+    return work(transactionWithSignal(joined, context.signal));
   }
   return withPgTransaction(database, work, context.signal, isolation);
 }

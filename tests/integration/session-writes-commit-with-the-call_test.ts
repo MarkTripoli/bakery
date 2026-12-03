@@ -229,3 +229,50 @@ Deno.test("session writes commit with the call: a refused steer keeps its refusa
     assertEquals(await steerLedger(fixture, session.own.runId), 0);
     assertEquals(await gatewayOutcomes(fixture, "runSteps.note"), ["denied"]);
   }));
+
+Deno.test("session writes commit with the call: a call the caller abandons keeps no write", () =>
+  withWorkerFixture(async (fixture) => {
+    const session = await agentSession(fixture, { granted: "steer" });
+    const target = await spawnedTarget(fixture, session);
+    const abort = new AbortController();
+    const fetch = fixture.app.fetch;
+    fixture.app.fetch = ((request: Request) =>
+      fetch.call(
+        fixture.app,
+        new Request(request, { signal: abort.signal }),
+      )) as typeof fetch;
+    const holder = await fixture.pgDatabase.connect();
+    try {
+      await holder.query("begin");
+      await holder.query(
+        "lock table bakery.decisions_ledger in share row exclusive mode",
+      );
+      let answered = false;
+      const pending = note(session, target).then(async (response) => {
+        answered = true;
+        await response.body?.cancel();
+        return response.status;
+      });
+      await waitForBlockedWrite(
+        fixture,
+        "bakery.decisions_ledger",
+        () => undefined,
+      );
+      abort.abort();
+      const deadline = Date.now() + 4000;
+      while (!answered && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assertEquals(answered, true, "the abandoned call still waits");
+      assertEquals(await pending, 500);
+      await holder.query("commit");
+      assertEquals(await steerLedger(fixture, target.target.runId), 0);
+      assertEquals(await gatewayOutcomes(fixture, "runSteps.note"), [
+        "unknown",
+      ]);
+    } finally {
+      fixture.app.fetch = fetch;
+      await holder.query("rollback");
+      holder.release();
+    }
+  }));
