@@ -99,7 +99,6 @@ export function isCoherentDeliveryDecision(
 }
 
 /** Error code of the pre-failed gate step that records a stopped loop. */
-export const DELIVERY_LOOP_STOPPED_CODE = "DELIVERY_LOOP_STOPPED";
 
 /** Step key of the pre-failed gate step inserted when a loop stops. */
 export const DELIVERY_GATE_STEP_KEY = "delivery_gate";

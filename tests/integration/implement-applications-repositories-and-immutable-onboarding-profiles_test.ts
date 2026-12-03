@@ -3048,17 +3048,13 @@ Deno.test(
             traceId: "issue46-observed-v2-trace",
           }),
       );
-      const v2Logical = await repository.findNext(v2RunId);
-      if (!v2Logical) throw new Error("V2_RUN_LOGICAL_KEY_MISSING");
-      assertEquals(
-        v2Logical,
-        {
-          runId: v2RunId,
-          stepKey: "step_1",
-          iteration: 0,
-          actionVersion: workflowVersionId,
-        } satisfies LogicalInvocationKey,
-      );
+      assertEquals(await repository.findNext(v2RunId), undefined);
+      const v2Logical = {
+        runId: v2RunId,
+        stepKey: "step_1",
+        iteration: 0,
+        actionVersion: workflowVersionId,
+      } satisfies LogicalInvocationKey;
       const v2Owner = await repository.acquireEngineOwner(
         v2RunId,
         "issue46-v2-admit-owner",

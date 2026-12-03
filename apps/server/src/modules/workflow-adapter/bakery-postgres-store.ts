@@ -188,7 +188,6 @@ type LogicalRow = {
   stepStatus: string;
   stepOutput: unknown;
   stepError: unknown;
-  /** What the engine decided for a compiled-plan step; null for a flat run's. */
   stepDispatch: unknown;
   jobId: string | null;
   action: string | null;

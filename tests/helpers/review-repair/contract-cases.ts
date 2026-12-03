@@ -32,7 +32,6 @@ import {
   DELIVERY_DECISION_REASONS,
   DELIVERY_DECISIONS,
   DELIVERY_GATE_STEP_KEY,
-  DELIVERY_LOOP_STOPPED_CODE,
   DELIVERY_REASON_DECISIONS,
   findingFingerprint,
   fitFindingsToBudget,
@@ -192,7 +191,6 @@ function registerVocabularyCases(): void {
       REVIEW_LOOP_LIMITS.maxRepairCycles <=
         REVIEW_LOOP_LIMITS.maxRepairCyclesCeiling,
     );
-    assertEquals(DELIVERY_LOOP_STOPPED_CODE, "DELIVERY_LOOP_STOPPED");
     assertEquals(DELIVERY_GATE_STEP_KEY, "delivery_gate");
   });
 

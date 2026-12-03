@@ -123,30 +123,31 @@ Deno.test("the run read says whether a release step follows its merge", async ()
       schemaVersion: 1,
       runtime: { document: await compiled(steps as never, inputs) },
     });
-    const flat = (uses: readonly string[]) => ({
-      schemaVersion: 1,
-      workflow: {
-        normalizedSpec: {
-          steps: uses.map((use, index) => ({ id: `step_${index}`, uses: use })),
-        },
-      },
-    });
 
     const cases = {
       releasesAfterMerge: await insertRun(
         await plan([noop("seed"), mergeStep, deployStep]),
       ),
       mergesAndStops: await insertRun(await plan([noop("seed"), mergeStep])),
-      flatRelease: await insertRun(
-        flat(["workflow.noop", "delivery.merge", "delivery.deploy"]),
-      ),
+      specWithoutPlan: await insertRun({
+        schemaVersion: 1,
+        workflow: {
+          normalizedSpec: {
+            steps: [
+              { id: "step_0", uses: "workflow.noop" },
+              { id: "step_1", uses: "delivery.merge" },
+              { id: "step_2", uses: "delivery.deploy" },
+            ],
+          },
+        },
+      }),
       noMerge: await insertRun(await plan([noop("seed"), noop("after")])),
       unreadable: await insertRun({ schemaVersion: 1 }),
     };
     const expected: Record<keyof typeof cases, string> = {
       releasesAfterMerge: "yes",
       mergesAndStops: "no",
-      flatRelease: "yes",
+      specWithoutPlan: "unknown",
       noMerge: "no",
       unreadable: "unknown",
     };
