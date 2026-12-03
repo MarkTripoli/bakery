@@ -12,6 +12,8 @@ import {
 } from "../../apps/server/src/platform/canonical-json.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { orgHeader } from "../helpers/account-settings.ts";
+import { seedLiveAttempt } from "../helpers/durable-questions.ts";
+import { publishCoordinatorVersion } from "../helpers/coordinator-turns.ts";
 import {
   adminJson,
   bearerCall,
@@ -833,6 +835,164 @@ Deno.test("task reads follow the repository binding", async () => {
       assertEquals(response.status, 404, `${path} ${await response.text()}`);
     }
   } finally {
+    await f.finish();
+  }
+});
+
+async function seedSessionAndStream(
+  f: InstallationFixture,
+  taskId: string,
+  revision: number,
+) {
+  const task = (await f.pgDatabase.query<
+    { conversationId: string; applicationId: string }
+  >(
+    `select conversation_id as "conversationId",
+      application_id as "applicationId"
+    from bakery.tasks where organization_id = $1 and id = $2`,
+    [f.organizationId, taskId],
+  )).rows[0];
+  const harness = f as unknown as Parameters<typeof seedLiveAttempt>[0];
+  const agentVersionId = await publishCoordinatorVersion(
+    harness,
+    f.organizationId,
+    f.adminId,
+    revision,
+  );
+  const ids = await seedLiveAttempt(
+    harness,
+    {
+      organizationId: f.organizationId,
+      principalId: f.adminId,
+      conversationId: task.conversationId,
+      agentVersionId,
+    } as Parameters<typeof seedLiveAttempt>[1],
+    taskId,
+    [],
+  );
+  await f.pgDatabase.query(
+    `update bakery.jobs as job
+      set application_id = task.application_id,
+        repository_id = task.repository_id,
+        repository_profile_id = task.repository_profile_id,
+        repository_profile_revision = task.repository_profile_revision,
+        repository_profile_digest = task.repository_profile_digest
+    from bakery.tasks as task
+    where job.organization_id = $1 and job.id = $2
+      and task.organization_id = $1 and task.id = $3`,
+    [f.organizationId, ids.jobId, taskId],
+  );
+  const streamId = crypto.randomUUID();
+  const scope = {
+    organizationId: f.organizationId,
+    applicationId: task.applicationId,
+    jobId: ids.jobId,
+    taskId,
+    runStepId: ids.stepId,
+    conversationId: task.conversationId,
+    logicalActor: "harness.implement:native",
+  };
+  await f.pgDatabase.query(
+    `insert into bakery.session_output_streams
+      (id, organization_id, job_id, scope_digest, scope)
+    values ($1, $2, $3, $4, $5::jsonb)`,
+    [
+      streamId,
+      f.organizationId,
+      ids.jobId,
+      `digest-${streamId}`,
+      JSON.stringify(scope),
+    ],
+  );
+  await f.pgDatabase.query(
+    `insert into bakery.session_output_finalizations
+      (id, organization_id, application_id, repository_id, task_id,
+        conversation_id, run_step_id, job_id, attempt_id, worker_host_id,
+        author_id, session_id, scope_digest, frozen_highwater, capture,
+        capture_reason, authority_identity, grant_expires_at,
+        transient_expires_at)
+    select $1, $2, task.application_id, task.repository_id, task.id,
+      task.conversation_id, $4, $5, $6, $7, $8, $9, $10, 0, 'complete',
+      'complete', 'binding-test', now() + interval '1 hour',
+      now() + interval '1 hour'
+    from bakery.tasks as task
+    where task.organization_id = $2 and task.id = $3`,
+    [
+      crypto.randomUUID(),
+      f.organizationId,
+      taskId,
+      ids.stepId,
+      ids.jobId,
+      ids.attemptId,
+      ids.hostId,
+      f.adminId,
+      streamId,
+      `digest-${streamId}`,
+    ],
+  );
+  return [
+    `/v1/conversations/${task.conversationId}/turns`,
+    `/v1/sessions?runStepId=${ids.stepId}`,
+    `/v1/sessions/${ids.agentSessionId}/feed`,
+    `/v1/output-streams?taskId=${taskId}`,
+    `/v1/output-streams/${streamId}/transcript?sessionId=${streamId}`,
+  ];
+}
+
+Deno.test("a task's session and output reads follow the repository binding", async () => {
+  const f = await openInstallationFixture();
+  try {
+    const w = await buildWorld(f);
+    await setMemberRole(f, f.developerId!, "guest");
+    const base = 100_000 + Math.floor(Math.random() * 100_000);
+    const own = await seedSessionAndStream(f, w.taskA1, base);
+    const sibling = await seedSessionAndStream(f, w.taskA2, base + 1);
+    const elsewhere = await seedSessionAndStream(f, w.taskB1, base + 2);
+    const expect = async (paths: string[], status: number) => {
+      for (const path of paths) {
+        const response = await asDeveloper(f, "GET", path);
+        assertEquals(
+          response.status,
+          status,
+          `${path} ${await response.text()}`,
+        );
+      }
+    };
+    const binding = await bind(
+      f,
+      f.developerId!,
+      "developer",
+      "repository",
+      w.repoA1,
+    );
+    await expect(own, 200);
+    await expect(sibling, 404);
+    await expect(elsewhere, 404);
+    await unbind(f, binding);
+    await expect(own, 404);
+    const siblingBinding = await bind(
+      f,
+      f.developerId!,
+      "developer",
+      "repository",
+      w.repoA2,
+    );
+    await expect(own, 404);
+    await unbind(f, siblingBinding);
+    const otherApplication = await bind(
+      f,
+      f.developerId!,
+      "developer",
+      "application",
+      w.appB,
+    );
+    await expect(own, 404);
+    await unbind(f, otherApplication);
+  } finally {
+    await f.pgDatabase.query(
+      "delete from bakery.session_output_finalizations where organization_id = $1",
+      [f.organizationId],
+    );
     await f.finish();
   }
 });
