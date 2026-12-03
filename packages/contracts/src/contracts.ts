@@ -2025,9 +2025,15 @@ const actionSpecs: Record<
   FreeformTelemetry: {
     fields: {
       total_cost_usd: "number|null?",
-      tokens: "number?",
+      tokens: "integer?",
       cost_usd: "number?",
-      unpriced_tokens: "number?",
+      unpriced_tokens: "integer?",
+    },
+    bounds: {
+      total_cost_usd: { minimum: 0 },
+      tokens: { minimum: 0 },
+      cost_usd: { minimum: 0 },
+      unpriced_tokens: { minimum: 0 },
     },
     meanings: {
       total_cost_usd:
@@ -2154,18 +2160,23 @@ function actionOutput(name: string): Schema {
     const optional = type.endsWith("?");
     const fieldType = optional ? type.slice(0, -1) : type;
     const meaning = spec.meanings?.[field];
+    const bounds = spec.bounds?.[field] ?? {};
+    const nullable = fieldType.includes("|null");
     let schema = bounded(
       described(
         primitive(
           fieldType,
           `${name}.${field}`,
-          { description: `${name}.${field} emitted by the worker action.` },
+          {
+            description: `${name}.${field} emitted by the worker action.`,
+            ...(nullable ? { bounds } : {}),
+          },
           transport as unknown as JsonObject,
           [],
         ),
         meaning ?? `${name}.${field} output.`,
       ),
-      spec.bounds?.[field] ?? {},
+      nullable ? {} : bounds,
       `${name}.${field}`,
     );
     if (meaning !== undefined && !schema.description?.startsWith(meaning)) {

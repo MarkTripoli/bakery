@@ -79543,7 +79543,8 @@
                               "anyOf": [
                                 {
                                   "type": "number",
-                                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+                                  "minimum": 0,
+                                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
                                 },
                                 {
                                   "type": "null",
@@ -79552,16 +79553,21 @@
                               ]
                             },
                             "tokens": {
-                              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
-                              "type": "number"
+                              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
                             },
                             "cost_usd": {
-                              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
-                              "type": "number"
+                              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                              "type": "number",
+                              "minimum": 0
                             },
                             "unpriced_tokens": {
-                              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
-                              "type": "number"
+                              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
                             }
                           },
                           "additionalProperties": false
@@ -315942,7 +315948,8 @@
               "anyOf": [
                 {
                   "type": "number",
-                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+                  "minimum": 0,
+                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
                 },
                 {
                   "type": "null",
@@ -315951,16 +315958,21 @@
               ]
             },
             "tokens": {
-              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
-              "type": "number"
+              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             },
             "cost_usd": {
-              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
-              "type": "number"
+              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+              "type": "number",
+              "minimum": 0
             },
             "unpriced_tokens": {
-              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
-              "type": "number"
+              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "additionalProperties": false,
@@ -316084,7 +316096,8 @@
                   "anyOf": [
                     {
                       "type": "number",
-                      "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+                      "minimum": 0,
+                      "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
                     },
                     {
                       "type": "null",
@@ -316093,16 +316106,21 @@
                   ]
                 },
                 "tokens": {
-                  "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
-                  "type": "number"
+                  "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
                 },
                 "cost_usd": {
-                  "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
-                  "type": "number"
+                  "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "unpriced_tokens": {
-                  "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
-                  "type": "number"
+                  "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
                 }
               },
               "additionalProperties": false
@@ -334065,7 +334083,8 @@
                           "anyOf": [
                             {
                               "type": "number",
-                              "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+                              "minimum": 0,
+                              "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
                             },
                             {
                               "type": "null",
@@ -334074,16 +334093,21 @@
                           ]
                         },
                         "tokens": {
-                          "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
-                          "type": "number"
+                          "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
                         },
                         "cost_usd": {
-                          "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
-                          "type": "number"
+                          "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                          "type": "number",
+                          "minimum": 0
                         },
                         "unpriced_tokens": {
-                          "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
-                          "type": "number"
+                          "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
                         }
                       },
                       "additionalProperties": false
@@ -570972,7 +570996,8 @@
           "anyOf": [
             {
               "type": "number",
-              "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+              "minimum": 0,
+              "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
             },
             {
               "type": "null",
@@ -570981,16 +571006,21 @@
           ]
         },
         "tokens": {
-          "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
-          "type": "number"
+          "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "cost_usd": {
-          "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
-          "type": "number"
+          "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+          "type": "number",
+          "minimum": 0
         },
         "unpriced_tokens": {
-          "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
-          "type": "number"
+          "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "additionalProperties": false,
@@ -571114,7 +571144,8 @@
               "anyOf": [
                 {
                   "type": "number",
-                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+                  "minimum": 0,
+                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
                 },
                 {
                   "type": "null",
@@ -571123,16 +571154,21 @@
               ]
             },
             "tokens": {
-              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
-              "type": "number"
+              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             },
             "cost_usd": {
-              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
-              "type": "number"
+              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+              "type": "number",
+              "minimum": 0
             },
             "unpriced_tokens": {
-              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
-              "type": "number"
+              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "additionalProperties": false
