@@ -308,6 +308,38 @@ test("History first opened offline says so with no loading rows, and loads when 
   await expect(panel(page).getByRole("row")).toHaveCount(3);
 });
 
+test("History opened offline stays open while a queued check goes first on reconnect", async ({ page, context }) => {
+  await open(page);
+  let asked = () => {};
+  const checkAsked = new Promise<void>((resolve) => asked = resolve);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => release = resolve);
+  await page.route(
+    (url) => url.pathname === "/v1/workflow-validations",
+    async (route) => {
+      asked();
+      await held;
+      await route.fallback();
+    },
+  );
+  await goOffline(page);
+  await page.locator("[data-card='implement']").getByRole("button").first()
+    .focus();
+  await page.keyboard.press("Delete");
+  await expect(page.locator("[data-card='implement']")).toHaveCount(0);
+  await page.waitForTimeout(1_000);
+  await history.click(page);
+  await expect(panel(page).getByRole("status")).toHaveText(
+    "You’re offline. The history loads when the connection is back.",
+  );
+  await context.setOffline(false);
+  await checkAsked;
+  await page.waitForTimeout(500);
+  await expect(panel(page)).toBeVisible();
+  release();
+  await expect(panel(page).getByRole("row").first()).toBeVisible();
+});
+
 test("Show older loads the next page and goes when there is no more", async ({ page }) => {
   const many: DraftRevisionRow[] = Array.from({ length: 12 }, (_, index) => ({
     id: uuid(4000 + index),

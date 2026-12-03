@@ -44,6 +44,11 @@ import {
 } from "@bakery/contracts/workflow-interpreter";
 import { canonicalJson } from "../../platform/canonical-json.ts";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
+import { workspaceHeads } from "../work/workspace-revisions.ts";
+import {
+  captureStepWorkspace,
+  workspaceRefusalError,
+} from "../work/files-workspaces.ts";
 import { requestHumanApproval, stopRun } from "../work/human-approval-store.ts";
 import {
   budgetContentDigest,
@@ -188,7 +193,6 @@ type LogicalRow = {
   stepStatus: string;
   stepOutput: unknown;
   stepError: unknown;
-  /** What the engine decided for a compiled-plan step; null for a flat run's. */
   stepDispatch: unknown;
   jobId: string | null;
   action: string | null;
@@ -314,8 +318,6 @@ export type BakeryPostgresWorkflowRepository = Readonly<{
     runId: string,
     owner?: EngineOwner,
   ): Promise<LogicalInvocationKey | undefined>;
-  /** Whether the run is a compiled plan (its end is decided by its interpreter). */
-  isPlanRun(runId: string, owner?: EngineOwner): Promise<boolean>;
   /**
    * The steps that may run now: for a compiled-plan run under interpreter
    * revision 2 inside a parallel group, one next step for each running lane
@@ -967,7 +969,6 @@ async function askPlan(
   repeatExtra?: Readonly<Record<string, number>>,
 ) {
   const runtime = await planRuntimeFromSnapshot(run.runSnapshot);
-  if (runtime === null) throw new PlanStateError("plan_snapshot_invalid");
   const rows = await transaction.query<
     { stepKey: string; iteration: number; status: string; output: unknown }
   >(
@@ -982,38 +983,22 @@ async function askPlan(
     task: planTaskFromSnapshot(run.runSnapshot),
     ...(delivery === undefined ? {} : { delivery }),
     ...(repeatExtra === undefined ? {} : { repeatExtra }),
+    workspaces: await workspaceHeads(transaction, {
+      organizationId: run.organizationId,
+      runId: run.runId,
+    }),
     rows: rows.rows,
   });
 }
 
-/**
- * What the engine does next for a compiled-plan run, or `null` for a flat run,
- * which keeps the row-order loop. The run's own interpreter revision answers
- * from the frozen document and the stored rows: a dispatch gets its step row
- * appended on demand (idempotent, so a replay finds the same row) and the key
- * goes to the engine; inside a parallel group the answer is a set of steps,
- * each appended the same way; finished or halted ends the run; anything else
- * the plan asks for, or a plan that cannot be read, ends it failed with a
- * stable code. `undefined` means there is nothing more to run.
- */
 async function findNextPlanKeys(
   transaction: PgTransactionClient,
   runId: string,
   owner: EngineOwner | undefined,
   planHost?: PlanHostReader,
-): Promise<readonly LogicalInvocationKey[] | undefined | null> {
-  // A flat run is served by the row-order loop and must not queue behind a lock
-  // on its run or task row, which only deciding a plan run needs. A run's
-  // snapshot never changes after admission, so a plain read says which kind it
-  // is; only a plan run is then read again, locked.
-  const kind = await transaction.query<{ runtime: boolean }>(
-    `select snapshot ? 'runtime' as runtime
-       from bakery.workflow_runs where id = $1`,
-    [runId],
-  );
-  if (kind.rows[0]?.runtime !== true) return null;
+): Promise<readonly LogicalInvocationKey[] | undefined> {
   const context = await loadRunEndContext(transaction, runId);
-  if (!context || !carriesPlanRuntime(context.runSnapshot)) return null;
+  if (!context || !carriesPlanRuntime(context.runSnapshot)) return undefined;
   if (context.runStatus !== "queued" && context.runStatus !== "running") {
     return undefined;
   }
@@ -1313,6 +1298,7 @@ async function completeProjectionStep(
     output,
     WORKFLOW_PROJECTION_OPERATION,
     "completed",
+    owner,
   );
 }
 
@@ -1336,7 +1322,31 @@ async function finishEngineStep(
   output: unknown,
   operation: string,
   ending: EngineStepEnding,
+  owner: EngineOwner | undefined,
 ): Promise<AdmissionRecord> {
+  const pending = await transaction.query(
+    `select 1 from bakery.run_steps
+      where organization_id = $1 and id = $2 and status = 'pending'
+      for update`,
+    [row.organizationId, row.runStepId],
+  );
+  if (pending.rows[0] === undefined) return { key, terminal: true };
+  if (ending === "completed") {
+    const captured = await captureStepWorkspace(transaction, {
+      organizationId: row.organizationId,
+      runStepId: row.runStepId,
+    });
+    if (captured.kind === "refused") {
+      const error = workspaceRefusalError(captured.code);
+      await projectFailure(
+        transaction,
+        row,
+        `${error.code}:${error.message}`,
+        owner,
+      );
+      return { key, terminal: true };
+    }
+  }
   const completed = await transaction.query<{ version: number }>(
     `update bakery.run_steps
         set status = '${ENGINE_STEP_END_STATUS[ending]}', output = $3::jsonb,
@@ -1870,6 +1880,7 @@ async function admitEngineStep(
         result.output,
         WORKFLOW_ENGINE_STEP_OPERATION,
         result.kind,
+        owner,
       );
     }
     if (result.kind === "failed") {
@@ -2170,19 +2181,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
           owner,
           options.planHost,
         );
-        if (planKeys !== null) return planKeys?.[0];
-        return await loadNext(transaction, runId);
-      });
-    },
-    async isPlanRun(runId, owner) {
-      return await withPgTransaction(options.database, async (transaction) => {
-        await requireEngineOwner(transaction, runId, owner);
-        const kind = await transaction.query<{ runtime: boolean }>(
-          `select snapshot ? 'runtime' as runtime
-             from bakery.workflow_runs where id = $1`,
-          [runId],
-        );
-        return kind.rows[0]?.runtime === true;
+        return planKeys?.[0];
       });
     },
     async findNextSet(runId, owner) {
@@ -2194,9 +2193,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
           owner,
           options.planHost,
         );
-        if (planKeys !== null) return planKeys ?? [];
-        const key = await loadNext(transaction, runId);
-        return key === undefined ? [] : [key];
+        return planKeys ?? [];
       });
     },
     async admitSet(keys, owner) {
@@ -3137,13 +3134,6 @@ export function createBakeryFixedWorkflow(options: {
         );
         if (!acquiredOwner) return { status: "superseded" };
         owner = acquiredOwner;
-        // A plan run's end is decided by its interpreter from the rows, so a
-        // failed step does not end the function run: the next answer projects
-        // the halt (and the other lanes go on). A flat run ends at the failure.
-        const planRun = await step.run(
-          "read-run-kind",
-          () => repository.isPlanRun(runId, owner),
-        );
         let checkpoint = 0;
         /**
          * Drives one step of the answer to its end. A returned value ends the
@@ -3300,11 +3290,7 @@ export function createBakeryFixedWorkflow(options: {
             }
             if (outcome.decision.kind === "waiting") continue;
             if (outcome.decision.kind === "failed") {
-              // A plan run goes on: the rows say the step failed and the next
-              // answer projects the halt. Not for a cancel the worker has not
-              // acted on yet: the row is not over, the same step would be
-              // found again at once, so the run is left to the cancel as before.
-              if (planRun && outcome.decision.reason !== CANCEL_REQUESTED) {
+              if (outcome.decision.reason !== CANCEL_REQUESTED) {
                 return undefined;
               }
               await releaseOwner();

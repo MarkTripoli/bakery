@@ -191,7 +191,7 @@ export function MachineModelNewPage(
     : reading
     ? (
       <LoadingArea>
-        <UI.AlertBanner tone="information">
+        <UI.AlertBanner aria-busy="true" tone="information">
           {say("machines.loading")}
         </UI.AlertBanner>
       </LoadingArea>

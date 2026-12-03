@@ -76,20 +76,19 @@ async function snapshotFor(document: Awaited<ReturnType<typeof looping>>) {
 const stored = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 async function runtimeOf(document: Awaited<ReturnType<typeof looping>>) {
-  const runtime = await planRuntimeFromSnapshot(
-    stored(await snapshotFor(document)),
-  );
-  assert(runtime !== null);
-  return runtime;
+  return await planRuntimeFromSnapshot(stored(await snapshotFor(document)));
 }
 
 // --- the snapshot
 
-Deno.test("a run admitted before plans has no runtime and stays on the flat loop", async () => {
-  assertEquals(
-    await planRuntimeFromSnapshot({ schemaVersion: 1, inputs: {} }),
-    null,
-  );
+Deno.test("a snapshot without a runtime section is refused by name", async () => {
+  for (const snapshot of [{ schemaVersion: 1, inputs: {} }, {}]) {
+    const refused = await assertRejects(
+      () => planRuntimeFromSnapshot(snapshot),
+      PlanStateError,
+    );
+    assertEquals(refused.code, "plan_snapshot_invalid");
+  }
 });
 
 Deno.test("the frozen $task is the snapshot's own task object, and a snapshot without one is refused by name", () => {
@@ -118,7 +117,10 @@ Deno.test("the persistence marker and the adapter agree on which snapshots belon
   ];
   for (const snapshot of flat) {
     assertEquals(carriesPlanRuntime(snapshot), false);
-    assertEquals(await planRuntimeFromSnapshot(snapshot), null);
+    await assertRejects(
+      () => planRuntimeFromSnapshot(snapshot),
+      PlanStateError,
+    );
   }
   const plan: [string, unknown][] = [
     ["a valid runtime", valid],
@@ -128,14 +130,20 @@ Deno.test("the persistence marker and the adapter agree on which snapshots belon
   ];
   for (const [name, snapshot] of plan) {
     assertEquals(carriesPlanRuntime(snapshot), true, name);
-    const outcome = await planRuntimeFromSnapshot(snapshot).then(
-      (runtime) => runtime,
-      (error) => error,
-    );
-    // Never read as a flat run: it resolves, or it is refused by name.
-    assert(outcome !== null, name);
   }
-  // Not an object: persistence calls it flat, the adapter refuses it by name.
+  const [, ...broken] = plan;
+  assertEquals(
+    typeof (await planRuntimeFromSnapshot(valid)).document,
+    "object",
+  );
+  for (const [name, snapshot] of broken) {
+    await assertRejects(
+      () => planRuntimeFromSnapshot(snapshot),
+      PlanStateError,
+      undefined,
+      name,
+    );
+  }
   for (const snapshot of [null, [], "runtime", 3]) {
     assertEquals(carriesPlanRuntime(snapshot), false);
     await assertRejects(
@@ -149,7 +157,6 @@ Deno.test("a plan's runtime survives storage and resolves to the pinned revision
   const document = await looping();
   const snapshot = await snapshotFor(document);
   const runtime = await planRuntimeFromSnapshot(stored(snapshot));
-  assert(runtime !== null);
   assertEquals(runtime.pin, snapshot.runtime.pin);
   assertEquals(runtime.document, document);
   assert(
