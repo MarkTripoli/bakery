@@ -34,6 +34,25 @@ Deno.test("a plan lists its phases by numbered headings, ignoring headings insid
   assertEquals(titles("## Phase 1: Only"), ["Only"]);
 });
 
+Deno.test("a title keeps a # that is part of its last word; only a spaced run of # closes the heading (#429)", () => {
+  assertEquals(titles("## Phase 1: Port the parser to C#"), [
+    "Port the parser to C#",
+  ]);
+  assertEquals(titles("## Phase 1: Move to F# ##"), ["Move to F#"]);
+});
+
+Deno.test("a fence line with an info string does not close a code block, so a phase inside it stays out (#429)", () => {
+  const text = [
+    "## Phase 1: Real",
+    "```md",
+    "```ts",
+    "## Phase 2: Inside the example",
+    "```",
+    "## Phase 2: After the example",
+  ].join("\n");
+  assertEquals(titles(text), ["Real", "After the example"]);
+});
+
 Deno.test("a plan with no, gapped or too many numbered phases lists none (#429)", () => {
   const thirteen = Array.from(
     { length: 13 },
