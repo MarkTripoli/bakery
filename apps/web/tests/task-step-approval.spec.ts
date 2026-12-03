@@ -1,5 +1,6 @@
 import {
   expect,
+  type Locator,
   type Page,
   type Route,
   test,
@@ -425,6 +426,15 @@ test("Close is an icon button in the header, not a footer button", async ({ page
   await review(page);
   const close = page.getByRole("button", { name: "Close", exact: true });
   await expect(close).toHaveCount(1);
+  const edge = async (box: Locator) => {
+    const held = (await box.boundingBox())!;
+    return held.x + held.width;
+  };
+  const holder = page.locator(
+    '[data-ui-component="sessionPane"], [data-ui-region="step-approval-sheet"]',
+  ).filter({ has: close }).last();
+  expect(await edge(holder) - await edge(close)).toBeLessThanOrEqual(32);
+  expect((await close.boundingBox())!.width).toBeLessThanOrEqual(48);
   await close.click();
   await expect(pane(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Review the signoff" }))

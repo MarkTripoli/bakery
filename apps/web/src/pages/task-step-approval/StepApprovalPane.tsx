@@ -267,6 +267,7 @@ export function StepApprovalPane(
         layout="sections"
         header={
           <>
+            <UI.IconGlyph name="check" />
             <UI.Text>{title}</UI.Text>
             {closeButton}
           </>
