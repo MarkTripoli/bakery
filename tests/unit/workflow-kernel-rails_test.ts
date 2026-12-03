@@ -269,7 +269,7 @@ const TICKET_ALLOWED: readonly Allowed[] = Object.freeze([
     },
     {
       file: "apps/server/src/modules/work/ticket-source-command.ts",
-      line: 'import { presetNeedsRepository } from "./workflow-presets.ts";',
+      line: '} from "./workflow-presets.ts";',
     },
     {
       file: "apps/server/src/modules/work/ticket-source-command.ts",

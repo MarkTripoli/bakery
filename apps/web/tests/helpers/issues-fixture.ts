@@ -56,7 +56,11 @@ export const ticket = (seed: Seed) => {
       state,
       stateReason: null,
       locked: false,
-      repositoryFullName: "acme/web",
+      container: {
+        kind: "repository",
+        externalId: "acme/web",
+        displayName: "acme/web",
+      },
       links: seed.links ?? null,
     },
     requirementsDigest: "0".repeat(64),
