@@ -37,7 +37,9 @@ import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import { LibraryListingNotice } from "./library/LibraryListingNotice.tsx";
 import { MakeCopyDialog } from "./library/MakeCopyDialog.tsx";
+import { useLibraryListing } from "./library/use-library-listing.ts";
 import { versionSource } from "./library/copy-workflow.ts";
 import {
   agentBindings,
@@ -243,6 +245,8 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
     (workflow.isPending || versions.isPending);
   const current = workflow.data;
   const all = newestFirst(versions.data?.items ?? []);
+  const unlisted = current?.visibility === "unlisted";
+  const library = useLibraryListing(current, versions.data?.items);
   const versionsTruncated = versions.data?.truncated === true;
   const activeId = current?.activeVersionId ?? null;
   const shown = all.find((version) => version.id === viewing) ??
@@ -284,9 +288,9 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
     });
   };
   const newestPublished = published[0] ?? null;
-  const noneInUse = current !== undefined && current.enabled &&
+  const noneInUse = !unlisted && current !== undefined && current.enabled &&
     activeId === null && newestPublished !== null;
-  const draftOnly = current !== undefined && current.enabled &&
+  const draftOnly = !unlisted && current !== undefined && current.enabled &&
     activeId === null && newestPublished === null && all.length > 0;
 
   const exportVersion = (version: WorkflowVersionResponse) => {
@@ -429,7 +433,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               )
               : null}
             <UI.Inline gap="compact">
-              {canManage && canUse(version, activeId)
+              {canManage && !unlisted && canUse(version, activeId)
                 ? (
                   <UI.Button
                     variant="secondary"
@@ -610,7 +614,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
       </UI.Badge>
     )
     : activeId === null
-    ? (
+    ? unlisted ? null : (
       <UI.Badge tone="warning">
         {translate("library.badge.noVersionInUse" as never)}
       </UI.Badge>
@@ -755,7 +759,9 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               {current.description !== null && current.description !== ""
                 ? <UI.Text variant="muted">{current.description}</UI.Text>
                 : null}
-              <UI.Inline gap="compact">{badge}</UI.Inline>
+              {badge === null
+                ? null
+                : <UI.Inline gap="compact">{badge}</UI.Inline>}
             </UI.Stack>
           }
           actions={phone ? moreMenu : null}
@@ -794,6 +800,10 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               </UI.Toast>
             )}
           {dialog === null ? failureNotice : null}
+          <LibraryListingNotice
+            conversationId={current.origin?.conversationId ?? null}
+            listing={library.listing}
+          />
           {noneInUse
             ? (
               <UI.AlertBanner

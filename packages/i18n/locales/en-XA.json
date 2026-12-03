@@ -9122,5 +9122,9 @@
   "library.workflow.editor.unlisted.failure.changed": "⟦Ŧĥïš ŵôŕķƒļôŵ çĥàñĝëð šïñçë ÿôû ôþëñëð ïŧ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "library.workflow.editor.unlisted.failure.forbidden": "⟦Ôñļÿ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕš çàñ šàṽë ŧô ŧĥë Ļïƀŕàŕÿ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.workflow.editor.unlisted.failure.offline": "⟦Ÿôû àŕë ôƒƒļïñë. Ŧŕÿ àĝàïñ ŵĥëñ ÿôû àŕë ƀàçķ ôñļïñë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "library.workflow.editor.unlisted.failure.failed": "⟦Ïŧ çôûļð ñôŧ ƀë šàṽëð. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëš⟧"
+  "library.workflow.editor.unlisted.failure.failed": "⟦Ïŧ çôûļð ñôŧ ƀë šàṽëð. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëš⟧",
+  "library.editor.publish.bodyUnlisted": "⟦Ŧĥïš šàṽëš ŧĥë šŧëþš àš à ñëŵ ṽëŕšïôñ. Ïŧ šŧàÿš ŵïŧĥ ŧĥë çôñṽëŕšàŧïôñ ûñŧïļ ÿôû šàṽë ïŧ ŧô ŧĥë Ļïƀŕàŕÿ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "library.editor.published.unlisted": "⟦Ṽëŕšïôñ {version} ïš þûƀļïšĥëð. ŧëšŧ çôþ⟧",
+  "library.editor.start.scopeUnlisted": "⟦Ŧàķëš ëƒƒëçŧ àƒŧëŕ ÿôû šàṽë ïŧ ŧô ŧĥë Ļïƀŕàŕÿ àñð ûšë ïŧ ŧĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "library.editor.publishedUnlisted": "⟦Ṽëŕšïôñ {version} þûƀļïšĥëð ŧëšŧ çô⟧"
 }

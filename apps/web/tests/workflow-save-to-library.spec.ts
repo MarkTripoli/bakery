@@ -240,3 +240,82 @@ test("a Library workflow shows no notice and no Save", async ({ page }) => {
   await expect(page.getByText("came from a conversation")).toHaveCount(0);
   await offersNoSave(page);
 });
+
+const USE = /^(Publish and use|Publish only|Use this version|Use version \d+)$/;
+const PAGE = `/library/workflows/${WORKFLOW.id}`;
+const publish = (page: Page) =>
+  page.getByRole("button", { name: "Publish", exact: true });
+const useControls = (page: Page) => page.getByRole("button", { name: USE });
+
+test("publishing from a conversation offers publishing only, and nothing after it offers use", async ({ page }) => {
+  const seen = await open(page, {
+    versions: [
+      { ...version(2, "draft"), steps: STEPS.slice(0, 1) },
+      version(1),
+    ],
+  });
+  await publish(page).click();
+  const asked = page.getByRole("alertdialog", { name: "Publish version 2" });
+  await expect(asked).toContainText(
+    "This saves the steps as a new version. It stays with the conversation until you save it to the Library.",
+  );
+  await expect(asked).toContainText("Changes since version 1");
+  await expect(asked).not.toContainText("new tasks");
+  await expect(useControls(page)).toHaveCount(0);
+  await still(page, "unlisted-publish-dialog");
+  await asked.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(asked).toBeHidden();
+  await expect(page.getByText("Version 2 is published.", { exact: true }))
+    .toBeVisible();
+  await expect(page.getByText("Version 2 published", { exact: true }))
+    .toBeVisible();
+  await expect(useControls(page)).toHaveCount(0);
+  await still(page, "unlisted-published");
+  expect(seen.activations).toHaveLength(0);
+});
+
+test("a published conversation workflow with no edits has nothing to publish or use", async ({ page }) => {
+  await open(page);
+  await expect(page.getByText("Version 1 published", { exact: true }))
+    .toBeVisible();
+  await expect(page.getByText(/not in use|in use yet/)).toHaveCount(0);
+  await publish(page).click();
+  await expect(page.getByRole("alertdialog", { name: "Nothing to publish" }))
+    .toBeVisible();
+  await expect(useControls(page)).toHaveCount(0);
+});
+
+test("the workflow page of a conversation workflow points to the Library and offers no use", async ({ page }) => {
+  await open(page);
+  await page.goto(PAGE);
+  await expect(page.getByTestId("workflow-steps")).toBeVisible();
+  await expect(page.getByText(PUBLISHED_NOT_SAVED)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Open the conversation" }),
+  ).toBeVisible();
+  await expect(useControls(page)).toHaveCount(0);
+  await expect(page.getByText("No version in use")).toHaveCount(0);
+  await expect(page.getByText("new tasks")).toHaveCount(0);
+  await still(page, "unlisted-page");
+});
+
+test("the workflow page of an unpublished conversation workflow says to publish, then save", async ({ page }) => {
+  await open(page, { versions: [version(1, "draft")] });
+  await page.goto(PAGE);
+  await expect(page.getByTestId("workflow-steps")).toBeVisible();
+  await expect(page.getByText(NOT_SAVED)).toBeVisible();
+  await expect(page.getByText("publish a version in the editor")).toHaveCount(
+    0,
+  );
+});
+
+test("the workflow page of a saved conversation workflow offers the copy", async ({ page }) => {
+  await open(page, { workflows: [{ ...WORKFLOW }, savedCopy(1)] });
+  await page.goto(PAGE);
+  await expect(page.getByText(SAVED)).toBeVisible();
+  await expect(openIt(page)).toHaveAttribute(
+    "href",
+    `/library/workflows/${uuid(20)}`,
+  );
+  await expect(useControls(page)).toHaveCount(0);
+});

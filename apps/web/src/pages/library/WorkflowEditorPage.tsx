@@ -155,7 +155,7 @@ import {
   SuggestedEditPanel,
   useSuggestedEdits,
 } from "./SuggestedEdits.tsx";
-import { ACTION_TITLES, stepName } from "./workflow-state.ts";
+import { ACTION_TITLES, newestPublished, stepName } from "./workflow-state.ts";
 import {
   type GroupLabel,
   groupsOfTree,
@@ -731,11 +731,17 @@ export function WorkflowEditorPage(
   });
 
   const steps = editor.steps;
-  const inUseStarts = useMemo(
-    () => startsOfVersion(inUse?.starts),
-    [inUse],
+  const unlisted = workflow.data?.visibility === "unlisted";
+  const comparedWith = useMemo(
+    () => unlisted ? newestPublished(versions.data?.items ?? []) : inUse,
+    [unlisted, versions.data, inUse],
   );
-  const publishedUnused = draft !== null && draft.status === "published" &&
+  const comparedStarts = useMemo(
+    () => startsOfVersion(comparedWith?.starts),
+    [comparedWith],
+  );
+  const publishedUnused = !unlisted && draft !== null &&
+    draft.status === "published" &&
     draft.id !== workflow.data?.activeVersionId && writeTarget() === null;
   const publishRevision = draft?.status === "draft" ? draft.revision : Math.max(
     0,
@@ -744,16 +750,16 @@ export function WorkflowEditorPage(
   const changes = useMemo(
     () =>
       publishChanges(
-        inUse?.normalizedSpec,
+        comparedWith?.normalizedSpec,
         draft === null
           ? null
           : definitionOf(record(draft.normalizedSpec), steps, editor.loops),
         (key, values) => translate(key, values),
         locale,
       ),
-    [inUse, draft, steps, editor.loops, translate, locale],
+    [comparedWith, draft, steps, editor.loops, translate, locale],
   );
-  const startsChanged = !sameStarts(editor.starts, inUseStarts);
+  const startsChanged = !sameStarts(editor.starts, comparedStarts);
   const pendingChanges = draft !== null && (changes.differs || startsChanged);
   const newerUnused = inUse === null ? undefined : (versions.data?.items ?? [])
     .filter((item) =>
@@ -1454,14 +1460,14 @@ export function WorkflowEditorPage(
     }
     : {
       changes: publishChanges(
-        inUse?.normalizedSpec,
+        comparedWith?.normalizedSpec,
         record(otherUnused.normalizedSpec),
         (key, values) => translate(key, values),
         locale,
       ),
       startsChanged: !sameStarts(
         startsOfVersion(otherUnused.starts),
-        inUseStarts,
+        comparedStarts,
       ),
       automatic: automaticStarts(startsOfVersion(otherUnused.starts)),
       blocked: false,
@@ -1472,6 +1478,10 @@ export function WorkflowEditorPage(
     ? translate("library.editor.publishedUnused", { version: unused.revision })
     : draftDiffers
     ? translate("library.editor.ready")
+    : unlisted && comparedWith !== null
+    ? translate("library.editor.publishedUnlisted", {
+      version: comparedWith.revision,
+    })
     : translate("library.editor.noChanges");
   const problemWord = problemCount === 0
     ? cleanWord
@@ -1554,6 +1564,7 @@ export function WorkflowEditorPage(
         kind: "start",
         starts: {
           starts: editor.starts,
+          unlisted,
           needs,
           problems: startIssues,
           repositories: {
@@ -1897,6 +1908,7 @@ export function WorkflowEditorPage(
     members.status,
     focusRequest,
     editor.starts,
+    unlisted,
     needs,
     startIssues,
     repositories.data,
@@ -2295,15 +2307,17 @@ export function WorkflowEditorPage(
           translate("library.editor.title" as never)}
         subtitle={
           <UI.Stack gap="compact">
-            {versions.data === undefined ? null : (
-              <UI.Text variant="muted">
-                {inUse === null
-                  ? translate("library.editor.version.draft" as never)
-                  : translate("library.editor.version.inUse" as never, {
-                    version: inUse.revision,
-                  })}
-              </UI.Text>
-            )}
+            {versions.data === undefined || unlisted
+              ? null
+              : (
+                <UI.Text variant="muted">
+                  {inUse === null
+                    ? translate("library.editor.version.draft" as never)
+                    : translate("library.editor.version.inUse" as never, {
+                      version: inUse.revision,
+                    })}
+                </UI.Text>
+              )}
             {shownSave.kind !== "conflict" ? null : (
               <UI.AlertBanner
                 action={
@@ -2393,6 +2407,7 @@ export function WorkflowEditorPage(
         : (
           <EditorToast
             notice={notice}
+            usable={!unlisted}
             onUndoDelete={() => dispatch({ kind: "undo" })}
             onUse={(version) =>
               away
@@ -2566,25 +2581,31 @@ export function WorkflowEditorPage(
                 <UI.Inline gap="compact">
                   {unused !== undefined ? null : (
                     <UI.Button
-                      variant="secondary"
+                      variant={unlisted ? "primary" : "secondary"}
                       disabled={publish.isPending}
                       loading={publish.isPending}
                       onClick={() => publish.mutate(false)}
                     >
-                      {translate("library.editor.publish.only")}
+                      {translate(
+                        unlisted
+                          ? "library.editor.publish.confirm"
+                          : "library.editor.publish.only",
+                      )}
                     </UI.Button>
                   )}
-                  <UI.Button
-                    variant="primary"
-                    disabled={publish.isPending}
-                    onClick={() => publish.mutate(true)}
-                  >
-                    {publish.error instanceof ActivationFailed
-                      ? translate("library.editor.save.tryAgain")
-                      : unused !== undefined
-                      ? translate("library.workflow.versions.use")
-                      : translate("library.editor.publish.andUse")}
-                  </UI.Button>
+                  {unlisted ? null : (
+                    <UI.Button
+                      variant="primary"
+                      disabled={publish.isPending}
+                      onClick={() => publish.mutate(true)}
+                    >
+                      {publish.error instanceof ActivationFailed
+                        ? translate("library.editor.save.tryAgain")
+                        : unused !== undefined
+                        ? translate("library.workflow.versions.use")
+                        : translate("library.editor.publish.andUse")}
+                    </UI.Button>
+                  )}
                 </UI.Inline>
               )
               : undefined}
@@ -2601,26 +2622,32 @@ export function WorkflowEditorPage(
                       ? translate("library.editor.publish.useBody", {
                         version: String(unused.revision),
                       })
-                      : translate("library.editor.publish.body")}
+                      : translate(
+                        unlisted
+                          ? "library.editor.publish.bodyUnlisted"
+                          : "library.editor.publish.body",
+                      )}
                   </UI.Text>
                   <UI.Text variant="muted">
                     {translate("library.workflow.steps.never" as never)}
                   </UI.Text>
-                  {shown.blocked || shown.automatic === 0 ? null : (
-                    <UI.Text>
-                      {translate(
-                        unused !== undefined
-                          ? "library.editor.start.useNote"
-                          : "library.editor.start.publishNote",
-                        { count: shown.automatic },
-                      )}
-                    </UI.Text>
-                  )}
+                  {shown.blocked || unlisted || shown.automatic === 0
+                    ? null
+                    : (
+                      <UI.Text>
+                        {translate(
+                          unused !== undefined
+                            ? "library.editor.start.useNote"
+                            : "library.editor.start.publishNote",
+                          { count: shown.automatic },
+                        )}
+                      </UI.Text>
+                    )}
                   <PublishSummary
                     changes={shown.changes}
                     checkLine={shown.checkLine}
                     onCheckAgain={checkAgain}
-                    inUseRevision={inUse?.revision ?? null}
+                    inUseRevision={comparedWith?.revision ?? null}
                     publishedBefore={versions.data?.items.some((item) =>
                       item.status === "published"
                     ) ?? false}

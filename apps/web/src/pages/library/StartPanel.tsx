@@ -48,6 +48,7 @@ export type StartRepositories = {
 
 export type StartPanelProps = {
   readonly starts: readonly WorkflowStart[];
+  readonly unlisted: boolean;
   readonly needs: readonly StartNeed[];
   readonly problems: readonly StartProblem[];
   readonly repositories: StartRepositories;
@@ -143,7 +144,13 @@ export function StartPanelBody(props: StartPanelProps) {
         </UI.Stack>
       ))}
       <UI.Text variant="caption">
-        {copy(starts.length === 0 ? "none" : "scope")}
+        {copy(
+          starts.length === 0
+            ? "none"
+            : props.unlisted
+            ? "scopeUnlisted"
+            : "scope",
+        )}
       </UI.Text>
       {onChange === undefined ? null : (
         <UI.Button

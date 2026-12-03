@@ -39,6 +39,14 @@ export function newestFirst(
   );
 }
 
+export function newestPublished(
+  versions: readonly WorkflowVersionResponse[],
+): WorkflowVersionResponse | null {
+  return newestFirst(versions).find((version) =>
+    version.status === "published"
+  ) ?? null;
+}
+
 /** The version a page shows by default: the one in use, else the newest published, else the newest. */
 export function defaultVersion(
   versions: readonly WorkflowVersionResponse[],

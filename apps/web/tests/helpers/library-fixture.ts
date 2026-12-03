@@ -674,6 +674,19 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     },
   );
   await page.route(
+    (url) =>
+      /^\/v1\/workflows\/[^/]+\/versions\/[^/]+\/publish$/.test(url.pathname),
+    (route) => {
+      const parts = new URL(route.request().url()).pathname.split("/");
+      const row = versions.find((one) => one.id === parts[5]);
+      if (row === undefined) {
+        return route.fulfill(problem(404, "RESOURCE_NOT_FOUND"));
+      }
+      row.status = "published";
+      return route.fulfill(json(versionBody(row)));
+    },
+  );
+  await page.route(
     (url) => /^\/v1\/workflows\/[^/]+\/activations$/.test(url.pathname),
     (route) => {
       const id = new URL(route.request().url()).pathname.split("/")[3] ?? "";
