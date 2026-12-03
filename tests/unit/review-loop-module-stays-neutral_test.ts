@@ -92,7 +92,6 @@ Deno.test("the review loop module exports what chapter 25 says it owns, and noth
     "decideDelivery",
     "planReviewLoopLimits",
     "planReviewRepeatKey",
-    "reviewLoopSteps",
     "verifyFindings",
   ]);
   for (const name of Object.keys(reviewLoop)) {

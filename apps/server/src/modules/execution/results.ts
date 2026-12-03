@@ -51,6 +51,10 @@ import {
   usageAttributes,
 } from "./telemetry.ts";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
+import {
+  captureStepWorkspace,
+  workspaceRefusalError,
+} from "../work/files-workspaces.ts";
 
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { createResultsRepository } from "@bakery/persistence/results";
@@ -236,7 +240,15 @@ async function finalizeRunStep(
   input: Record<string, unknown>,
   principalId: string,
   metadata: RequestMetadata,
+  runStepId: string | null,
 ): Promise<FinalizedRunStep> {
+  const captured = status === "completed" && runStepId !== null
+    ? await captureStepWorkspace(transaction, {
+      organizationId: attempt.organization_id,
+      runStepId,
+    })
+    : undefined;
+  const refused = captured?.kind === "refused";
   const finalized = await createResultsRepository(transaction).finalizeRunStep({
     attempt: {
       id: attempt.id,
@@ -253,8 +265,10 @@ async function finalizeRunStep(
       status: attempt.status,
       lastEventSeq: attempt.last_event_seq,
     },
-    status,
-    input,
+    status: refused ? "failed" : status,
+    input: refused
+      ? { ...input, fault: workspaceRefusalError(captured.code) }
+      : input,
     principalId,
     metadata,
   }) as FinalizedRunStep;
@@ -715,6 +729,7 @@ export async function resultRoute(
             resultInput as unknown as Record<string, unknown>,
             identity.host.principal_id,
             metadata,
+            jobRow.runStepId,
           );
         }
         return { ack, replayed: false, grantIds: transcriptGrantIds };

@@ -40,4 +40,3 @@ export {
   type ReviewIndependenceViolation,
 } from "./independence.ts";
 export { planReviewLoopLimits, planReviewRepeatKey } from "./limits.ts";
-export { type ReviewLoopSteps, reviewLoopSteps } from "./loop-steps.ts";
