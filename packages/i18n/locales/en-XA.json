@@ -9106,5 +9106,8 @@
   "shell.states.areaOfflineMachines": "⟦Ÿôû’ŕë ôƒƒļïñë. Ṁàçĥïñëš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "shell.states.areaOfflineLibrary": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥë ļïƀŕàŕÿ ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "shell.states.areaOfflineFiles": "⟦Ÿôû’ŕë ôƒƒļïñë. Ƒïļëš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "shell.states.areaOfflineTask": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥïš ŧàšķ ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "shell.states.areaOfflineTask": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥïš ŧàšķ ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "issues.settings.workflow.contentFactoryHint": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ ëàçĥ ïššûë. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "issues.settings.workflow.needsDefaultAgents": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš. Šëŧ ŧĥëɱ ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧"
 }

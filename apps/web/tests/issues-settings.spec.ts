@@ -107,7 +107,7 @@ type SettingsOptions = {
   /** The saved source, or null for a repository that never took issues. */
   saved?: Record<string, unknown> | null;
   /** What PATCH answers: ok (default), or a conflict. */
-  save?: "ok" | "conflict";
+  save?: "ok" | "conflict" | "agentsRequired";
   /** What the preview answers: ok (default), or unavailable. */
   preview?: "ok" | "unavailable";
   /** Issues the preview says only wait because their label was on before automatic starts; omitted by an older server. */
@@ -348,6 +348,27 @@ async function settingsFixture(page: Page, options: SettingsOptions = {}) {
         settings.patches.push(body);
         if (options.save === "conflict") {
           return route.fulfill(problem(412, "PRECONDITION_FAILED"));
+        }
+        if (options.save === "agentsRequired") {
+          return route.fulfill({
+            status: 422,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "https://bakery.example/problems/test",
+              title: "Request refused",
+              detail: "Request refused.",
+              status: 422,
+              code: "UNPROCESSABLE",
+              retryable: false,
+              requestId: crypto.randomUUID(),
+              traceId: crypto.randomUUID(),
+              issues: [{
+                path: "policy.preset",
+                code: "default_agents_required",
+                message: "default agents required",
+              }],
+            }),
+          });
         }
         const sent = body.policy as Record<string, unknown>;
         const automatic = sent.automatic as { enabled: boolean };
@@ -600,7 +621,7 @@ for (
           "The steps Bakery follows for issues from this repository.",
         ),
       ).toBeVisible();
-      await expect(choice.getByRole("option")).toHaveCount(3);
+      await expect(choice.getByRole("option")).toHaveCount(4);
       await expect(choice).toHaveValue("fixed-coding");
       await still(page, "issue-settings-workflow", undefined, {
         scrollTo: workflowBox(page),
@@ -614,6 +635,32 @@ for (
       expect(seen.patches).toHaveLength(1);
       const sent = seen.patches[0].policy as Record<string, unknown>;
       expect(sent.preset).toBe("fixed-coding-reviewed");
+    });
+
+    test("Written content is offered in name order, says it changes no code, and a save without default agents says where to set them", async ({ page }) => {
+      await settingsFixture(page, { save: "agentsRequired" });
+      await openSettings(page);
+      const choice = workflowBox(page).getByLabel("Workflow");
+      await expect(choice.getByRole("option")).toHaveText([
+        "No workflow",
+        "Coding with independent review",
+        "Fixed coding",
+        "Written content",
+      ]);
+      await choice.selectOption("content-factory");
+      await expect(workflowBox(page)).toContainText(
+        "Bakery writes a document from each issue. It doesn't change code in acme/web.",
+      );
+      await page.getByRole("button", { name: "Save" }).click();
+      const refusal = workflowBox(page).getByRole("alert");
+      await expect(refusal).toHaveText(
+        "Written content needs default agents. Set them in Default agents.",
+      );
+      await expect(refusal.getByRole("link", { name: "Default agents" }))
+        .toHaveAttribute("href", "/settings/organization/default-agents");
+      await expect(choice).toHaveAttribute("aria-invalid", "true");
+      await choice.selectOption("fixed-coding");
+      await expect(workflowBox(page).getByRole("alert")).toHaveCount(0);
     });
 
     test("a repository set to the reviewed workflow shows it chosen", async ({ page }) => {

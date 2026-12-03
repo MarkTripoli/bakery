@@ -9106,5 +9106,8 @@
   "shell.states.areaOfflineMachines": "⟪You’re offline. Machines load when the connection is back.⟫",
   "shell.states.areaOfflineLibrary": "⟪You’re offline. The library loads when the connection is back.⟫",
   "shell.states.areaOfflineFiles": "⟪You’re offline. Files load when the connection is back.⟫",
-  "shell.states.areaOfflineTask": "⟪You’re offline. This task loads when the connection is back.⟫"
+  "shell.states.areaOfflineTask": "⟪You’re offline. This task loads when the connection is back.⟫",
+  "issues.settings.workflow.contentFactoryHint": "⟪Bakery writes a document from each issue. It doesn't change code in {repository}.⟫",
+  "issues.settings.workflow.needsDefaultAgents": "⟪Written content needs default agents. Set them in {defaultAgents}.⟫",
+  "issues.settings.workflow.defaultAgentsPage": "⟪Default agents⟫"
 }

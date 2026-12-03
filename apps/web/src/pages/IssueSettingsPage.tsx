@@ -42,8 +42,9 @@ import {
   ruleSetOf,
 } from "./issues/routing-model.ts";
 import { RoutingRules } from "./issues/RoutingRules.tsx";
-import { TICKET_PRESETS } from "./issue-sources.ts";
+import { DEFAULT_AGENTS_REQUIRED, SOURCE_PRESETS } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
+import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** The pages that share one repository's draft. */
@@ -159,6 +160,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
   >(null);
   const [confirming, setConfirming] = useState(false);
   const [workflowError, setWorkflowError] = useState(false);
+  const [needsDefaultAgents, setNeedsDefaultAgents] = useState(false);
   const needsWorkflowId = useId();
   const [turnedOff, setTurnedOff] = useState(false);
   const [showingIssues, setShowingIssues] = useState(false);
@@ -251,9 +253,13 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
       void queryClient.invalidateQueries({ queryKey: ["protected"] });
     },
     onError: (error) => {
-      const status = (error as { problem?: { status?: number } })?.problem
-        ?.status;
-      setConflict(status === 409 || status === 412);
+      const problem = (error as {
+        problem?: { status?: number; issueCodes?: readonly string[] };
+      })?.problem;
+      setConflict(problem?.status === 409 || problem?.status === 412);
+      setNeedsDefaultAgents(
+        problem?.issueCodes?.includes(DEFAULT_AGENTS_REQUIRED) === true,
+      );
     },
   });
 
@@ -616,10 +622,11 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                         labelHidden
                         onChange={(event) => {
                           const chosen =
-                            TICKET_PRESETS.find((id) =>
+                            SOURCE_PRESETS.find((id) =>
                               id === event.currentTarget.value
                             ) ?? null;
                           setWorkflowError(false);
+                          setNeedsDefaultAgents(false);
                           if (chosen === null && shown.automatic) {
                             setTurnedOff(true);
                             edit({ preset: null, automatic: false });
@@ -633,16 +640,38 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                             label: translate("issues.settings.workflow.none"),
                             value: "",
                           },
-                          ...TICKET_PRESETS.map((id) => ({
+                          ...SOURCE_PRESETS.map((id) => ({
                             label: presetCopy(translate, id).title,
                             value: id,
-                          })),
+                          })).sort((a, b) => a.label.localeCompare(b.label)),
                         ]}
                         value={shown.preset ?? ""}
+                        error={needsDefaultAgents &&
+                            shown.preset === "content-factory"
+                          ? withLink(
+                            translate(
+                              "issues.settings.workflow.needsDefaultAgents",
+                              { defaultAgents: LINK_SLOT },
+                            ),
+                            <UI.Link
+                              variant="sentence"
+                              href="/settings/organization/default-agents"
+                            >
+                              {translate(
+                                "issues.settings.workflow.defaultAgentsPage",
+                              )}
+                            </UI.Link>,
+                          )
+                          : undefined}
                       />
                       <UI.Text variant="hint">
                         {shown.preset === null
                           ? translate("issues.settings.workflow.noneHint")
+                          : shown.preset === "content-factory"
+                          ? translate(
+                            "issues.settings.workflow.contentFactoryHint",
+                            { repository: snapshotName },
+                          )
                           : presetCopy(translate, shown.preset).description}
                       </UI.Text>
                     </>
@@ -849,8 +878,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                 <UI.Inline gap="compact">
                   <UI.Button
                     disabled={offline || dirty || preview.isPending}
-                    onClick={() =>
-                      preview.mutate()}
+                    onClick={() => preview.mutate()}
                     type="button"
                     variant="secondary"
                   >

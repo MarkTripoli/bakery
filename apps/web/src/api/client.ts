@@ -334,7 +334,10 @@ export type TicketRequestResponse = ClientOutputMap["TicketRequest"];
 export type TicketRequestIntent = "start" | "plan";
 
 /** The built-in workflows a start request can run (#61): the same two the source policy names. */
-export type TicketPresetId = "fixed-coding" | "fixed-coding-reviewed";
+export type TicketPresetId =
+  | "fixed-coding"
+  | "fixed-coding-reviewed"
+  | "content-factory";
 export type TicketTaskLinkResponse = ClientOutputMap["TicketTaskLink"];
 export type TicketTaskLinkListResponse =
   ClientOutputMap["Page<TicketTaskLink>"];
