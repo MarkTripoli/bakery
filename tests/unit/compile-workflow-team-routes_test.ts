@@ -8,6 +8,7 @@ import {
   workflowWorstCase,
 } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import { compiled, noop, workflow } from "../helpers/workflow-interpreter.ts";
+import { deriveRunWorkspaceRequirement } from "../../apps/server/src/modules/work/run-steps.ts";
 
 type Raw = Record<string, unknown>;
 
@@ -304,3 +305,78 @@ Deno.test("the handoff contract carries a target and a bounded summary", () => {
 
 const DIGEST_WITHOUT_ROUTE =
   "98bbf924ce20e7ec63b22e138ffe19c6c6f0724b56db20b34a743dec542a9176";
+
+Deno.test("a route seat's action and workspace count toward what the run needs", () => {
+  const onlySeat = (extra: Raw) => ({
+    steps: [team({
+      seats: [seat("writer", ["done"], extra)],
+    })],
+  });
+  assertEquals(deriveRunWorkspaceRequirement(onlySeat({})), {
+    required: false,
+    workspaces: [],
+    reason: "no_step_declares_a_workspace",
+  });
+  assertEquals(
+    deriveRunWorkspaceRequirement(onlySeat({ uses: "harness.implement" }))
+      .required,
+    true,
+  );
+  assertEquals(
+    deriveRunWorkspaceRequirement(
+      onlySeat({ workspace: { name: "notes", access: "write" } }),
+    ).workspaces,
+    [{ name: "notes", access: "write" }],
+  );
+});
+
+Deno.test("a finding on a called workflow's route seat points at the call", async () => {
+  const child = "11111111-1111-4111-8111-111111111111";
+  const writer = {
+    id: "write",
+    uses: "workflow.noop",
+    files: { write: ["workspace"] },
+  };
+  const parent = {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    steps: [noop("first"), {
+      id: "each",
+      forEach: {
+        items: ["a", "b"],
+        as: "item",
+        max: 3,
+        maxConcurrency: 2,
+        steps: [{ id: "research", call: { workflow: child } }],
+      },
+    }],
+  };
+  const childWith = (steps: Raw[]) => ({
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    steps,
+  });
+  for (
+    const steps of [
+      [writer],
+      [{
+        id: "team",
+        route: {
+          entry: "write",
+          maxHops: 2,
+          exits: ["done"],
+          seats: [{ ...writer, handsTo: ["done"] }],
+        },
+      }],
+    ]
+  ) {
+    const result = await compileWorkflowDocument(parent, {
+      workflows: new Map([[child, childWith(steps)]]),
+    });
+    assert(!result.ok);
+    assertEquals(
+      result.diagnostics.map((item) => [item.code, item.path]),
+      [["for_each_parallel_workspace_write", "/steps/1/forEach/steps/0/files"]],
+    );
+  }
+});

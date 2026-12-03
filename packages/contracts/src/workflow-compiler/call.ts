@@ -717,6 +717,9 @@ export function inlineWorkflowCalls(
       const kids: WorkflowNode[] = [];
       if ("steps" in node) kids.push(...node.steps);
       if (node.kind === "branch") kids.push(...node.then, ...node.else);
+      if (node.kind === "route") {
+        kids.push(...node.seats.map((seat) => seat.step));
+      }
       if (node.kind === "repeat" && node.seed.form === "sequence") {
         kids.push(...node.seed.steps);
       }
