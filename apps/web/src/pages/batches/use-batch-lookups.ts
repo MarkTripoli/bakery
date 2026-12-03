@@ -7,6 +7,7 @@ import {
   ticketSourcesAllQueryOptions,
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import { useAccessRefusal } from "../../app/no-access.tsx";
 import { waitsForConnection } from "../../shell/offline-read.tsx";
 import { presetOfPolicy } from "../issue-sources.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -35,6 +36,10 @@ export function useBatchLookups() {
   const sources = useQuery(ticketSourcesAllQueryOptions(api, scope, true));
   const members = useQuery(organizationMembersQueryOptions(api, scope));
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const refuses = useAccessRefusal();
+  const refused = [repositories, sources, access].some((read) =>
+    read.isError && refuses(read.error)
+  );
 
   // The repository list is the authority on a name; a source's own copy fills in what it lacks.
   const names = new Map<string, string>();
@@ -106,6 +111,7 @@ export function useBatchLookups() {
     canRead: capabilities.includes("batch:read"),
     accessReady: access.isSuccess,
     accessSettled: !access.isPending,
+    refused,
     isAdmin: access.data?.role === "admin",
     time,
     money,

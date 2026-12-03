@@ -21,12 +21,9 @@ import {
   memoryQueryOptions,
   workflowPresetsQueryOptions,
 } from "../api/query.ts";
-import {
-  asyncKindForError,
-  failureStatus,
-  isForbiddenFailure,
-} from "../app/async-state.ts";
+import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
@@ -133,7 +130,9 @@ export function LibraryPage() {
     ? [memories]
     : [agents];
   const failure = active.find((query) => query.isError)?.error;
-  const forbidden = failure !== undefined && isForbiddenFailure(failure);
+  const refuses = useAccessRefusal();
+  const forbidden = failure !== undefined && refuses(failure);
+  const refused = forbidden || (access.isError && refuses(access.error));
   const offline = failure !== undefined && !forbidden &&
     asyncKindForError(failure) === "offline";
   const regionsLoadAlone = tab === "workflows";
@@ -396,13 +395,7 @@ export function LibraryPage() {
     : tab === "skills"
     ? <SkillsTab onNewSkill={openNewSkill} offline={offlineNow} />
     : forbidden
-    ? (
-      <UI.EmptyState
-        title={translate("library.forbidden.title" as never)}
-        description={translate("library.forbidden.description" as never)}
-        variant="firstUse"
-      />
-    )
+    ? <NoAccess page={translate("library.title" as never)} />
     : loading
     ? (
       <LoadingArea>
@@ -613,7 +606,7 @@ export function LibraryPage() {
       </UI.Button>
     )
     : null;
-  const importButton = newSkillButton ?? startRunButton ??
+  const importButton = refused ? null : newSkillButton ?? startRunButton ??
     (canManage && tab === "workflows"
       ? (
         <UI.Button

@@ -342,9 +342,10 @@ test.describe("machines list states", () => {
 
   test("a refused read, a failed read and a slow read each say so", async ({ page }) => {
     await open(page, { workersStatus: 403 });
-    await expect(page.getByText("You cannot see machines")).toBeVisible();
+    await expect(page.getByText("You don’t have access to Machines"))
+      .toBeVisible();
     await expect(
-      page.getByText("Only organization members can see machines."),
+      page.getByText("Your role in this organization doesn’t include it."),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Add machine", exact: true }))
       .toHaveCount(0);

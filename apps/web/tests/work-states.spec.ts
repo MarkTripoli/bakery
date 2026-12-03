@@ -222,9 +222,9 @@ test("a Work list the person cannot read says so, with no button and no filters"
   );
   await page.goto("/tasks");
   const empty = page.locator('[data-ui-component="emptyState"]');
-  await expect(empty).toContainText("You do not have access to Work");
+  await expect(empty).toContainText("You don’t have access to Work");
   await expect(empty).toContainText(
-    "Ask an organization administrator for access.",
+    "Your role in this organization doesn’t include it.",
   );
   await expect(empty.getByRole("button")).toHaveCount(0);
   // The header shows only the title: no New task, no tabs.
