@@ -713,7 +713,7 @@ export function WorkflowEditorPage(
         draft === null
           ? null
           : definitionOf(record(draft.normalizedSpec), steps, editor.loops),
-        (key) => translate(key),
+        (key, values) => translate(key, values),
       ),
     [inUse, draft, steps, editor.loops, translate],
   );
@@ -1415,7 +1415,7 @@ export function WorkflowEditorPage(
       changes: publishChanges(
         inUse?.normalizedSpec,
         record(otherUnused.normalizedSpec),
-        (key) => translate(key),
+        (key, values) => translate(key, values),
       ),
       startsChanged: !sameStarts(
         startsOfVersion(otherUnused.starts),
