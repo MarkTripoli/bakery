@@ -18926,7 +18926,7 @@ const transportSchemas = {
       "fieldTypes": {
         "id": "uuid",
         "taskId": "uuid",
-        "artifactType": "enum(research|plan|design|check|review|log|image|patch|other)",
+        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|other)",
         "name": "string",
         "currentVersionId": "uuid|null",
         "createdAt": "timestamp",
@@ -23000,7 +23000,7 @@ const transportSchemas = {
         "id": "uuid",
         "taskTitle": "string|null",
         "taskId": "uuid",
-        "artifactType": "enum(research|plan|design|check|review|log|image|patch|other)",
+        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|other)",
         "name": "string",
         "currentVersionId": "uuid|null",
         "createdAt": "timestamp",

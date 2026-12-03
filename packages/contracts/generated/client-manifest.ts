@@ -43486,6 +43486,7 @@ export const clientManifest = {
                   "review",
                   "log",
                   "image",
+                  "video",
                   "patch",
                   "other"
                 ],
@@ -63395,6 +63396,7 @@ export const clientManifest = {
             "review",
             "log",
             "image",
+            "video",
             "patch",
             "other"
           ],

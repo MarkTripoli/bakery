@@ -127997,6 +127997,7 @@
                 "review",
                 "log",
                 "image",
+                "video",
                 "patch",
                 "other"
               ],
@@ -128080,6 +128081,7 @@
                 "review",
                 "log",
                 "image",
+                "video",
                 "patch",
                 "other"
               ],
@@ -128177,6 +128179,7 @@
                 "review",
                 "log",
                 "image",
+                "video",
                 "patch",
                 "other"
               ],
@@ -163857,6 +163860,7 @@
                       "review",
                       "log",
                       "image",
+                      "video",
                       "patch",
                       "other"
                     ],
@@ -385324,6 +385328,7 @@
             "review",
             "log",
             "image",
+            "video",
             "patch",
             "other"
           ],
@@ -385407,6 +385412,7 @@
             "review",
             "log",
             "image",
+            "video",
             "patch",
             "other"
           ],
@@ -385504,6 +385510,7 @@
             "review",
             "log",
             "image",
+            "video",
             "patch",
             "other"
           ],
@@ -421306,6 +421313,7 @@
                   "review",
                   "log",
                   "image",
+                  "video",
                   "patch",
                   "other"
                 ],

@@ -803,6 +803,21 @@ Deno.test("the video read shows spend against the cap, the six stages, each scen
       assertEquals(row.durationMs, 30_000, listed);
       assert(row.madeByStepKey !== null, listed);
       assert(/render/.test(row.madeByStepKey), listed);
+      const outputs = await expectJson<
+        { items: { artifactType: string; name: string }[] }
+      >(
+        await apiCall(
+          fixture,
+          fixture,
+          "GET",
+          "/v1/artifacts?taskId=" + taskId + "&limit=25",
+        ),
+        200,
+      );
+      assert(
+        outputs.items.some((item) => item.artifactType === "video"),
+        JSON.stringify(outputs.items),
+      );
     } finally {
       await media.close();
     }
