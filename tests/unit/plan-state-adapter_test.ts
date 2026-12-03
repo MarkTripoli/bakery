@@ -134,14 +134,20 @@ Deno.test("the persistence marker and the adapter agree on which snapshots belon
   ];
   for (const [name, snapshot] of plan) {
     assertEquals(carriesPlanRuntime(snapshot), true, name);
-    const outcome = await planRuntimeFromSnapshot(snapshot).then(
-      (runtime) => runtime,
-      (error) => error,
-    );
-    // Never read as a flat run: it resolves, or it is refused by name.
-    assert(outcome !== null, name);
   }
-  // Not an object: persistence calls it flat, the adapter refuses it by name.
+  const [, ...broken] = plan;
+  assertEquals(
+    typeof (await planRuntimeFromSnapshot(valid)).document,
+    "object",
+  );
+  for (const [name, snapshot] of broken) {
+    await assertRejects(
+      () => planRuntimeFromSnapshot(snapshot),
+      PlanStateError,
+      undefined,
+      name,
+    );
+  }
   for (const snapshot of [null, [], "runtime", 3]) {
     assertEquals(carriesPlanRuntime(snapshot), false);
     await assertRejects(
