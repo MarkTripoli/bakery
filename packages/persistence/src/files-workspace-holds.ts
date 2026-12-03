@@ -76,6 +76,25 @@ export async function takeFilesFolder(
   });
 }
 
+export async function waitForFilesFolder(
+  transaction: Pick<PgTransactionClient, "query">,
+  input: Readonly<{
+    organizationId: string;
+    folderId: string;
+    runStepId: string;
+  }>,
+): Promise<boolean> {
+  await transaction.query(
+    `select pg_advisory_xact_lock(${folderLockKeySql("$1::text")})`,
+    [input.folderId],
+  );
+  return !await otherStepWritesFolders(transaction, {
+    organizationId: input.organizationId,
+    folderIds: [input.folderId],
+    runStepId: input.runStepId,
+  });
+}
+
 export async function takeStepFilesFolder(
   transaction: Pick<PgTransactionClient, "query">,
   input: Readonly<{ organizationId: string; runStepId: string }>,

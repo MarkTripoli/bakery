@@ -172,6 +172,7 @@ export {
   shareFilesFoldersForAttempt,
   takeFilesFolder,
   takeStepFilesFolder,
+  waitForFilesFolder,
   writtenFolderSql,
 } from "./files-workspace-holds.ts";
 export type {

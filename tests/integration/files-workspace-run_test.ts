@@ -662,6 +662,25 @@ Deno.test("a writing step the engine settles adds no revision while another run'
     );
   }, { env: presetBudgetEnv }));
 
+Deno.test("no run can take the folder while an engine-settled capture is open (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folderId, applicationId, run, engine, owner, worker } =
+      await publishingRun(fixture);
+    await queuedRun(fixture, applicationId, "claiming-mid-capture");
+    const publish = await engine.findNext(run.id, owner);
+    assert(publish);
+    await whileFileIsHeld(
+      fixture,
+      folderId,
+      "a.txt",
+      () => engine.admit(publish, owner),
+      async () => assertEquals(await claimStep(fixture, worker), null),
+    );
+    const described = await chainFiles(fixture, run.id);
+    assertEquals(described.at(-1)!.step, publish.stepKey);
+    assert(await claimStep(fixture, worker) !== null);
+  }, { env: presetBudgetEnv }));
+
 Deno.test("a writing step the engine settles fails once its workspace folder was trashed (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId, run, engine, owner } = await publishingRun(fixture);

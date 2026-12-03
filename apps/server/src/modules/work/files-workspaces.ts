@@ -6,7 +6,7 @@ import {
 import type { WorkspaceRequirement } from "@bakery/contracts/scope-profiles";
 import type { WorkspaceDeclaration } from "@bakery/contracts/workspace-contract";
 import { StandardError } from "@bakery/contracts/http";
-import { otherStepWritesFolders } from "@bakery/persistence";
+import { waitForFilesFolder } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
   accessAt,
@@ -288,9 +288,9 @@ export async function captureStepWorkspace(
     return { kind: "refused", code: "workspace_folder_trashed" };
   }
   if (
-    await otherStepWritesFolders(tx, {
+    !await waitForFilesFolder(tx, {
       organizationId: input.organizationId,
-      folderIds: [folderId],
+      folderId,
       runStepId: input.runStepId,
     })
   ) return UNCHANGED;
