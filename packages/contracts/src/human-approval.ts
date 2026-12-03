@@ -72,6 +72,9 @@ export const HumanApprovalInputSchema = z.object({
   allowRequestChanges: z.boolean().optional().describe(
     "Whether the step also offers request changes. Defaults to true, matching the three shipped approval decisions.",
   ),
+  onRequestChanges: z.enum(["end_run", "continue"]).optional().describe(
+    "What request changes does to the run. end_run, the default, ends it with the changes_requested outcome; continue completes the step with that decision so a later step, such as a re-cut loop, acts on the note.",
+  ),
 }).strict().describe(
   "Input of a human.approval step: what the approver is asked, who may answer, and how the choices are labelled.",
 );

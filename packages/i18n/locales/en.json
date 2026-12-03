@@ -1787,6 +1787,8 @@
   "tasks.composer.setup.repair_agent_unavailable": "This workflow fixes problems it finds, and no agent is available to do that. An organization administrator can choose an agent for fixes that is turned on and has a way to pay for its model.",
   "tasks.composer.setup.budget_below_reservation": "The budget for this task is lower than the amount Bakery must set aside to start. Raise the budget.",
   "tasks.composer.setup.budget_policy_unavailable": "Bakery could not read your organization's budget settings, so it cannot set money aside for this task. Try again in a moment; if it continues, ask whoever runs your Bakery server.",
+  "tasks.composer.setup.media_connection_missing": "No media connection offers the clip, voiceover and render tools this video needs. Ask an Admin to add and turn one on.",
+  "tasks.composer.setup.media_connection_ambiguous": "More than one media connection offers the tools this video needs. Ask an Admin to turn off all but one.",
   "tasks.composer.setup.unknown": "Something in this repository's setup is not ready, and Bakery could not tell what. Check the repository in {projects}, or ask an organization administrator.",
   "tasks.composer.setupHeading": "This workflow cannot start here yet",
   "tasks.composer.repositoryPlaceholder": "Choose a repository",

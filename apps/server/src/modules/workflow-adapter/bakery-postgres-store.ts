@@ -76,6 +76,7 @@ import { runFixedWorkflow } from "./fixed-workflow.ts";
 import { isEngineSettledStepAction } from "@bakery/contracts/implemented-actions";
 import type { EngineStepRunner } from "./engine-steps.ts";
 import {
+  declaredDocumentOutputOf,
   nextPlanStep,
   planActionAgentsFromSnapshot,
   planInputsFromSnapshot,
@@ -1249,11 +1250,21 @@ async function appendApprovalWait(
        dispatch, started_at
      )
      select $1, $2, $3, coalesce(max(position), 0) + 1, 0, 'waiting',
-            '{}'::jsonb, $4::jsonb, clock_timestamp()
+            $5::jsonb, $4::jsonb, clock_timestamp()
        from bakery.run_steps
       where organization_id = $1 and run_id = $2
      on conflict (run_id, step_key, iteration) do nothing`,
-    [context.organizationId, context.runId, planned.key, JSON.stringify(wait)],
+    [
+      context.organizationId,
+      context.runId,
+      planned.key,
+      JSON.stringify(wait),
+      JSON.stringify(
+        input.data.onRequestChanges === undefined
+          ? {}
+          : { onRequestChanges: input.data.onRequestChanges },
+      ),
+    ],
   );
   return key;
 }
@@ -1736,11 +1747,18 @@ async function admitEngineStep(
         action,
       });
     }
+    const declaredOutput = action === "tool.call"
+      ? declaredDocumentOutputOf(
+        (await planRuntimeFromSnapshot(row.runSnapshot)).document,
+        row.stepKey,
+      )
+      : undefined;
     return {
       row,
       action,
       input,
       limits: dispatch.limits,
+      declaredOutput,
       eligible: eligible === true,
     };
   });
@@ -1849,6 +1867,9 @@ async function admitEngineStep(
     iteration: due.row.iteration,
     action: due.action,
     input: due.input,
+    ...(due.declaredOutput === undefined
+      ? {}
+      : { declaredOutput: due.declaredOutput }),
   });
   return await withPgTransaction(database, async (transaction) => {
     await requireEngineOwner(transaction, key.runId, owner);

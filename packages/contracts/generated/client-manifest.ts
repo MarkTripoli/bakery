@@ -23528,7 +23528,8 @@ export const clientManifest = {
             "deliver-lean",
             "deliver-full",
             "deliver-prd",
-            "content-factory"
+            "content-factory",
+            "video-factory"
           ]
         },
         "gates": {
@@ -87864,6 +87865,39 @@ export const clientManifest = {
             }
           ],
           "description": "ActionResult.result may be null in this transport value."
+        },
+        "artifacts": {
+          "description": "The artifact version a tool.call step saved the file its tool returned as, under the step's one declared output; present only on such a step.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "artifactId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "ActionResult.artifacts[].artifactId immutable artifact identifier."
+              },
+              "versionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "ActionResult.artifacts[].versionId immutable artifact-version identifier."
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "ActionResult.artifacts[].sha256 lowercase content digest."
+              }
+            },
+            "required": [
+              "artifactId",
+              "versionId",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "description": "The artifact version a tool.call step saved the file its tool returned as, under the step's one declared output; present only on such a step. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -105462,7 +105496,8 @@ export const clientManifest = {
                   "deliver-lean",
                   "deliver-full",
                   "deliver-prd",
-                  "content-factory"
+                  "content-factory",
+                  "video-factory"
                 ],
                 "description": "Stable preset identifier accepted by runs.create presetId."
               },
@@ -105560,7 +105595,9 @@ export const clientManifest = {
                             "default_writer_agent_unset",
                             "default_writer_agent_unusable",
                             "default_reviewer_agent_unset",
-                            "default_reviewer_agent_unusable"
+                            "default_reviewer_agent_unusable",
+                            "media_connection_missing",
+                            "media_connection_ambiguous"
                           ],
                           "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. Each array item follows this format."
                         },

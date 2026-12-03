@@ -3931,7 +3931,8 @@ const transportSchemas = {
             "deliver-lean",
             "deliver-full",
             "deliver-prd",
-            "content-factory"
+            "content-factory",
+            "video-factory"
           ],
           "description": "Code-owned workflow preset this run starts; the server materializes the organization's published, digest-verified workflow version for it and builds the run inputs from the task. Exactly one of workflowVersionId, presetId and workflowId must be supplied; a preset run rejects inputs with 422 because the server builds them from the task."
         },
@@ -9696,6 +9697,12 @@ const transportSchemas = {
           "type": "boolean",
           "required": false,
           "description": "Whether the step also offers request changes. Defaults to true, matching the three shipped approval decisions."
+        },
+        {
+          "name": "onRequestChanges",
+          "type": "enum(end_run|continue)",
+          "required": false,
+          "description": "What request changes does to the run. end_run, the default, ends it with the changes_requested outcome; continue completes the step with that decision so a later step, such as a re-cut loop, acts on the note."
         }
       ]
     },
@@ -28486,14 +28493,19 @@ const transportSchemas = {
         "accepted",
         "operation",
         "externalEffectId",
-        "result"
+        "result",
+        "artifacts"
       ],
       "fieldTypes": {
         "accepted": "boolean",
         "operation": "string",
         "externalEffectId": "uuid|null",
-        "result": "json|null"
+        "result": "json|null",
+        "artifacts": "ArtifactRef[]"
       },
+      "optionalFields": [
+        "artifacts"
+      ],
       "bounds": {
         "resultMaxBytes": 32000
       },
@@ -28502,7 +28514,8 @@ const transportSchemas = {
         "accepted": "Whether the requested action was accepted.",
         "operation": "Operation name associated with the record.",
         "externalEffectId": "Stable UUID linking this record to the related external effect entity.",
-        "result": "Result produced by processing the record."
+        "result": "Result produced by processing the record.",
+        "artifacts": "The artifact version a tool.call step saved the file its tool returned as, under the step's one declared output; present only on such a step."
       }
     },
     "ConnectionCheck": {
@@ -33686,7 +33699,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "status": "enum(ready|setup_required)",
-        "reasons": "enum(no_active_profile|repository_archived|coding_agent_unbound|coding_agent_disabled|coding_agent_unbilled|coding_agent_capability_denied|coding_agent_unpriced|review_agent_unavailable|repair_agent_unavailable|profile_effect_denied|required_check_missing|budget_below_reservation|budget_policy_unavailable|application_archived|default_writer_agent_unset|default_writer_agent_unusable|default_reviewer_agent_unset|default_reviewer_agent_unusable)[]",
+        "reasons": "enum(no_active_profile|repository_archived|coding_agent_unbound|coding_agent_disabled|coding_agent_unbilled|coding_agent_capability_denied|coding_agent_unpriced|review_agent_unavailable|repair_agent_unavailable|profile_effect_denied|required_check_missing|budget_below_reservation|budget_policy_unavailable|application_archived|default_writer_agent_unset|default_writer_agent_unusable|default_reviewer_agent_unset|default_reviewer_agent_unusable|media_connection_missing|media_connection_ambiguous)[]",
         "minimumBudgetLimitUsd": "decimal|null"
       },
       "bounds": {
@@ -33717,7 +33730,7 @@ const transportSchemas = {
         "definition"
       ],
       "fieldTypes": {
-        "id": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory)",
+        "id": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)",
         "revision": "integer",
         "digest": "sha256",
         "nameKey": "string",

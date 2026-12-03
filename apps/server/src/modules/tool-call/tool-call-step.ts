@@ -25,6 +25,8 @@ import type {
   EngineStepResult,
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { saveReturnedFile, splitReturnedFile } from "./returned-file.ts";
 
 /**
  * The `tool.call` step (#435, docs/technical-design/25-one-engine.md 15.4): one
@@ -72,6 +74,7 @@ export type ToolCallStepDeps = Readonly<{
     organizationId: string,
     connectionId: string,
   ) => Promise<ToolConnectionKind | null>;
+  blobStore?: OrganizationBlobStore;
 }>;
 
 export const TOOL_CALL_ACTION = "tool.call";
@@ -513,18 +516,59 @@ export function createToolCallStepRunner(
     }
   }
 
+  async function keepReturnedFile(
+    request: EngineStepRequest,
+    result: EngineStepResult,
+  ): Promise<EngineStepResult> {
+    const declared = request.declaredOutput;
+    if (declared === undefined || result.kind !== "completed") return result;
+    const output = result.output as Record<string, unknown>;
+    const split = splitReturnedFile(output.result);
+    if (split === null) {
+      return failed(
+        "TOOL_CALL_FILE_MISSING",
+        "The step saves the tool's file, and the tool returned none.",
+      );
+    }
+    try {
+      const saved = await saveReturnedFile(
+        {
+          database: deps.database,
+          ...(deps.blobStore === undefined
+            ? {}
+            : { blobStore: deps.blobStore }),
+        },
+        request,
+        declared,
+        split.file,
+      );
+      return {
+        kind: "completed",
+        output: actionResultSchema().parse({
+          ...output,
+          result: { ...split.rest, file: saved.summary },
+          artifacts: [saved.ref],
+        }),
+      };
+    } catch (error) {
+      if (!(error instanceof StandardError)) throw error;
+      return failed(
+        `TOOL_CALL_FILE_REFUSED_${refusalCode(error).toUpperCase()}`,
+        "The file the tool returned could not be saved.",
+      );
+    }
+  }
+
   return {
     handles: (action) => action === TOOL_CALL_ACTION,
-    run(request) {
+    async run(request) {
       if (request.action !== TOOL_CALL_ACTION) {
-        return Promise.resolve(
-          failed(
-            "TOOL_CALL_ACTION_UNKNOWN",
-            "This runner does not own that action.",
-          ),
+        return failed(
+          "TOOL_CALL_ACTION_UNKNOWN",
+          "This runner does not own that action.",
         );
       }
-      return run(request);
+      return await keepReturnedFile(request, await run(request));
     },
   };
 }

@@ -9106,5 +9106,7 @@
   "shell.states.areaOfflineMachines": "⟪You’re offline. Machines load when the connection is back.⟫",
   "shell.states.areaOfflineLibrary": "⟪You’re offline. The library loads when the connection is back.⟫",
   "shell.states.areaOfflineFiles": "⟪You’re offline. Files load when the connection is back.⟫",
-  "shell.states.areaOfflineTask": "⟪You’re offline. This task loads when the connection is back.⟫"
+  "shell.states.areaOfflineTask": "⟪You’re offline. This task loads when the connection is back.⟫",
+  "tasks.composer.setup.media_connection_missing": "⟪No media connection offers the clip, voiceover and render tools this video needs. Ask an Admin to add and turn one on.⟫",
+  "tasks.composer.setup.media_connection_ambiguous": "⟪More than one media connection offers the tools this video needs. Ask an Admin to turn off all but one.⟫"
 }

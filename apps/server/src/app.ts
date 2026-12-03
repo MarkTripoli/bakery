@@ -866,6 +866,9 @@ export function createApp(options: {
           database: options.pgDatabase,
           registry: integrationRegistry,
           providerRequests,
+          ...(skillFileStore
+            ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+            : {}),
           // A remote MCP tool is called by this server's own broker, through the
           // pinned-tool door; the credential never leaves the server.
           mcp: {

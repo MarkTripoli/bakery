@@ -10,6 +10,7 @@ import {
   type DeliverTemplateId,
 } from "./deliver-templates.ts";
 import { CONTENT_FACTORY_DEFINITION } from "./content-factory-template.ts";
+import { VIDEO_FACTORY_DEFINITION } from "./video-factory-template.ts";
 
 export const WORKFLOW_PRESET_IDS = Object.freeze(
   [
@@ -20,6 +21,7 @@ export const WORKFLOW_PRESET_IDS = Object.freeze(
     "deliver-full",
     "deliver-prd",
     "content-factory",
+    "video-factory",
   ] as const,
 );
 
@@ -572,12 +574,27 @@ function contentFactoryPreset(): WorkflowPresetDefinition {
   });
 }
 
+function videoFactoryPreset(): WorkflowPresetDefinition {
+  return Object.freeze({
+    id: "video-factory",
+    revision: 1,
+    slug: "preset:video-factory",
+    nameKey: "workflowPresets.videoFactory.name",
+    defaultBudgetLimitUsd: "20.00",
+    digest: "ba4e24c8042d849f6cd943d623d95ca64e56d00804c9e5a6d9571bae6463f683",
+    sourceYaml: JSON.stringify(VIDEO_FACTORY_DEFINITION, null, 2),
+    spec: VIDEO_FACTORY_DEFINITION,
+    stages: Object.freeze([]),
+  });
+}
+
 export const WORKFLOW_PRESETS: readonly WorkflowPresetDefinition[] = Object
   .freeze([
     FIXED_CODING_PRESET,
     FIXED_CODING_REVIEWED_PRESET,
     ...DELIVER_TEMPLATE_IDS.map(deliverPreset),
     contentFactoryPreset(),
+    videoFactoryPreset(),
   ]);
 
 export function workflowPresetById(

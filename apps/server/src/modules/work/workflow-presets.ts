@@ -18,6 +18,8 @@ import {
 } from "@bakery/contracts/workflow-presets";
 import { compileWorkflowDocumentDetailed } from "@bakery/contracts/workflow-compiler";
 import { defaultWorkflowCompilerCatalog } from "@bakery/contracts/workflow-compiler/default-catalog";
+import { toolCostCeilingMicroUsd } from "./tool-cost-ceiling.ts";
+import { findMediaConnection, presetDeclaresMedia } from "./preset-media.ts";
 import type { BudgetRuntimeConfig } from "@bakery/config";
 import { selectStepAgentVersion } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
@@ -122,6 +124,8 @@ const REASON_ORDER: readonly AvailabilityReason[] = Object.freeze([
   "default_writer_agent_unusable",
   "default_reviewer_agent_unset",
   "default_reviewer_agent_unusable",
+  "media_connection_missing",
+  "media_connection_ambiguous",
   "budget_below_reservation",
   "budget_policy_unavailable",
 ]);
@@ -231,6 +235,17 @@ export function repeatAround(
  * they read for a flat spec. A code-owned preset that no longer compiles is a
  * fault in the preset, not in the caller, so it fails as one.
  */
+async function presetToolCostCeilingMicroUsd(
+  source: WorkflowPresetSource,
+): Promise<bigint> {
+  if (!isPresetDocument(source)) return 0n;
+  const { result } = await compileWorkflowDocumentDetailed(source, {
+    catalog: defaultWorkflowCompilerCatalog(),
+  });
+  if (!result.ok) throw new Error("PRESET_DEFINITION_NOT_COMPILABLE");
+  return toolCostCeilingMicroUsd(result.document);
+}
+
 export async function presetActionSteps(
   source: WorkflowPresetSource,
 ): Promise<readonly FixedWorkflowStep[]> {
@@ -400,6 +415,14 @@ export async function presetAvailability(
   if (!budgetPolicyUsable(budgetPolicy)) {
     reasons.add("budget_policy_unavailable");
   }
+  if (presetDeclaresMedia(preset)) {
+    const media = await findMediaConnection(
+      transaction,
+      organizationId,
+      preset,
+    );
+    if (typeof media === "string") reasons.add(media);
+  }
 
   if (needsRepository && config === null) {
     reasons.add("no_active_profile");
@@ -525,7 +548,7 @@ export async function presetAvailability(
       }
     }
     if (reservations.size === modelSteps.length) {
-      let minimum = 0n;
+      let minimum = await presetToolCostCeilingMicroUsd(preset.spec);
       for (const reservation of reservations.values()) minimum += reservation;
       // A flat review loop reviews once on its mandatory path and again after
       // the repair step, which the flat spec does not list as its own review.

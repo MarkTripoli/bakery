@@ -17,6 +17,7 @@ export type EngineStepRequest = Readonly<{
   iteration: number;
   action: string;
   input: unknown;
+  declaredOutput?: Readonly<{ name: string; kind: string }>;
 }>;
 
 /** Done, refused with a stable code, or not yet (the engine looks again later). */

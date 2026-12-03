@@ -143,14 +143,44 @@ export type PlanStepRow = Readonly<{
 export function documentSlotsOf(
   document: WorkflowSemanticDocument,
 ): ReadonlyMap<string, string> {
-  const slots = new Map<string, string>();
+  return new Map(
+    [...declaredDocumentOutputsOf(document)].map((
+      [id, slot],
+    ) => [id, slot.name]),
+  );
+}
+
+export type DeclaredDocumentOutput = Readonly<{ name: string; kind: string }>;
+
+export function declaredDocumentOutputOf(
+  document: WorkflowSemanticDocument,
+  stepKey: string,
+): DeclaredDocumentOutput | undefined {
+  let qualifiedId: string;
+  try {
+    qualifiedId = parseStepKey(stepKey).qualifiedId;
+  } catch {
+    return undefined;
+  }
+  return declaredDocumentOutputsOf(document).get(qualifiedId);
+}
+
+function declaredDocumentOutputsOf(
+  document: WorkflowSemanticDocument,
+): ReadonlyMap<string, DeclaredDocumentOutput> {
+  const slots = new Map<string, DeclaredDocumentOutput>();
   const visit = (nodes: readonly WorkflowNode[], prefix: readonly string[]) => {
     for (const node of nodes) {
       const qualified = [...prefix, node.id];
       switch (node.kind) {
         case "action": {
           const slot = documentOutputSlot(node.action, node.outputs);
-          if (slot !== undefined) slots.set(qualified.join("."), slot);
+          if (slot !== undefined) {
+            slots.set(qualified.join("."), {
+              name: slot,
+              kind: node.outputs?.[0]?.kind ?? slot,
+            });
+          }
           break;
         }
         case "sequence":

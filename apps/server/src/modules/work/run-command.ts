@@ -91,6 +91,8 @@ import {
   type PlanAdmission,
   resolvePlanAdmission,
 } from "./plan-run-admission.ts";
+import { assertBudgetCoversToolCosts } from "./tool-cost-ceiling.ts";
+import { bindPresetMedia, presetDeclaresMedia } from "./preset-media.ts";
 import {
   assertConnectionsBindable,
   ingestConnectionInput,
@@ -1080,8 +1082,20 @@ export async function createRunCommand(
       : validateBudgetLimitUsd(namedBudgetUsd),
     workflowCeilingUsd(workflow),
   );
+  const presetMedia = preset && presetDeclaresMedia(preset)
+    ? await bindPresetMedia(transaction, {
+      organizationId,
+      principalId,
+      workflowId: workflow.workflow_id,
+      workflowVersionId,
+      preset,
+    })
+    : undefined;
   const suppliedInputs = preset
-    ? presetRunInputs(preset, task, approvedPlan, input.gates)
+    ? {
+      ...presetRunInputs(preset, task, approvedPlan, input.gates),
+      ...(presetMedia === undefined ? {} : { media: presetMedia }),
+    }
     : input.inputs === undefined
     ? null
     : input.inputs;
@@ -1239,6 +1253,7 @@ export async function createRunCommand(
     planAdmission.stepAgents,
     budgetLimitUsd,
   );
+  assertBudgetCoversToolCosts(planAdmission.document, budgetLimitUsd);
 
   const dependencies = await loadDependencies(
     transaction,

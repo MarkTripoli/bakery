@@ -2093,7 +2093,7 @@ const actionSpecs: Record<
     bounds: { note: { maxLength: 4000 } },
     meanings: {
       decision:
-        "The decision the approver made. Only approve lets the step continue; the other two end the run with that named outcome.",
+        "The decision the approver made. Approve lets the step continue and reject ends the run with that named outcome; request changes ends it too unless the step's input set onRequestChanges to continue, when the step completes with that decision.",
       note:
         "Note the approver attached, recorded verbatim in the decisions ledger.",
       decidedBy:
