@@ -2173,8 +2173,10 @@ function actionOutput(name: string): Schema {
       schema = described(schema, `${meaning} ${schema.description}`);
     }
     if (optional) {
+      const omitted =
+        `${name}.${field} output may be omitted by adapters that do not expose it.`;
       schema = schema.optional().describe(
-        `${name}.${field} output may be omitted by adapters that do not expose it.`,
+        meaning === undefined ? omitted : `${schema.description} ${omitted}`,
       );
     }
     shape[field] = schema;

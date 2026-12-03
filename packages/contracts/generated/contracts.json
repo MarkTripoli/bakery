@@ -79479,7 +79479,7 @@
                           "description": "FreeformOutput.status output."
                         },
                         "claudeCodeVersion": {
-                          "description": "FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+                          "description": "Version of Claude Code that ran the session, as the session reported it; sent by the Claude harness. FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
                           "anyOf": [
                             {
                               "type": "string",
@@ -79493,7 +79493,7 @@
                           ]
                         },
                         "codexVersion": {
-                          "description": "FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+                          "description": "Version of Codex the worker found before the session; sent by the Codex harness. FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
                           "anyOf": [
                             {
                               "type": "string",
@@ -79507,7 +79507,7 @@
                           ]
                         },
                         "piVersion": {
-                          "description": "FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+                          "description": "Version of Pi the worker found before the session; sent by the Pi harness. FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
                           "anyOf": [
                             {
                               "type": "string",
@@ -79521,7 +79521,7 @@
                           ]
                         },
                         "model": {
-                          "description": "FreeformOutput.model output may be omitted by adapters that do not expose it.",
+                          "description": "Model the session reported it ran on. FreeformOutput.model output may be omitted by adapters that do not expose it.",
                           "anyOf": [
                             {
                               "type": "string",
@@ -79535,11 +79535,11 @@
                           ]
                         },
                         "telemetry": {
-                          "description": "FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+                          "description": "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle. FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
                           "type": "object",
                           "properties": {
                             "total_cost_usd": {
-                              "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+                              "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
                               "anyOf": [
                                 {
                                   "type": "number",
@@ -79552,15 +79552,15 @@
                               ]
                             },
                             "tokens": {
-                              "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
                               "type": "number"
                             },
                             "cost_usd": {
-                              "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
                               "type": "number"
                             },
                             "unpriced_tokens": {
-                              "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
                               "type": "number"
                             }
                           },
@@ -314829,19 +314829,19 @@
               "description": "How the one fixed identity read ended: completed, denied before the provider was asked, or uncertain."
             },
             "accountId": {
-              "description": "SecretIdentityOutput.accountId output may be omitted by adapters that do not expose it.",
+              "description": "Provider account number of the identity; present only when status is completed. Provider account number of the identity; present only when status is completed. SecretIdentityOutput.accountId must contain at least 1 characters. SecretIdentityOutput.accountId must contain at most 16 characters. SecretIdentityOutput.accountId output may be omitted by adapters that do not expose it.",
               "type": "string",
               "minLength": 1,
               "maxLength": 16
             },
             "login": {
-              "description": "SecretIdentityOutput.login output may be omitted by adapters that do not expose it.",
+              "description": "Provider login of the identity; present only when status is completed. Provider login of the identity; present only when status is completed. SecretIdentityOutput.login must contain at least 1 characters. SecretIdentityOutput.login must contain at most 39 characters. SecretIdentityOutput.login output may be omitted by adapters that do not expose it.",
               "type": "string",
               "minLength": 1,
               "maxLength": 39
             },
             "code": {
-              "description": "SecretIdentityOutput.code output may be omitted by adapters that do not expose it.",
+              "description": "Safe reason code; present only when status is denied or uncertain. Safe reason code; present only when status is denied or uncertain. SecretIdentityOutput.code must contain at least 1 characters. SecretIdentityOutput.code must contain at most 64 characters. SecretIdentityOutput.code output may be omitted by adapters that do not expose it.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -315938,7 +315938,7 @@
           "type": "object",
           "properties": {
             "total_cost_usd": {
-              "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+              "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
               "anyOf": [
                 {
                   "type": "number",
@@ -315951,15 +315951,15 @@
               ]
             },
             "tokens": {
-              "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
               "type": "number"
             },
             "cost_usd": {
-              "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
               "type": "number"
             },
             "unpriced_tokens": {
-              "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
               "type": "number"
             }
           },
@@ -316020,7 +316020,7 @@
               "description": "FreeformOutput.status output."
             },
             "claudeCodeVersion": {
-              "description": "FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+              "description": "Version of Claude Code that ran the session, as the session reported it; sent by the Claude harness. FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
               "anyOf": [
                 {
                   "type": "string",
@@ -316034,7 +316034,7 @@
               ]
             },
             "codexVersion": {
-              "description": "FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+              "description": "Version of Codex the worker found before the session; sent by the Codex harness. FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
               "anyOf": [
                 {
                   "type": "string",
@@ -316048,7 +316048,7 @@
               ]
             },
             "piVersion": {
-              "description": "FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+              "description": "Version of Pi the worker found before the session; sent by the Pi harness. FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
               "anyOf": [
                 {
                   "type": "string",
@@ -316062,7 +316062,7 @@
               ]
             },
             "model": {
-              "description": "FreeformOutput.model output may be omitted by adapters that do not expose it.",
+              "description": "Model the session reported it ran on. FreeformOutput.model output may be omitted by adapters that do not expose it.",
               "anyOf": [
                 {
                   "type": "string",
@@ -316076,11 +316076,11 @@
               ]
             },
             "telemetry": {
-              "description": "FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+              "description": "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle. FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
               "type": "object",
               "properties": {
                 "total_cost_usd": {
-                  "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+                  "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
                   "anyOf": [
                     {
                       "type": "number",
@@ -316093,15 +316093,15 @@
                   ]
                 },
                 "tokens": {
-                  "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                  "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
                   "type": "number"
                 },
                 "cost_usd": {
-                  "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                  "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
                   "type": "number"
                 },
                 "unpriced_tokens": {
-                  "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                  "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
                   "type": "number"
                 }
               },
@@ -316130,7 +316130,7 @@
               "description": "The decision the approver made. Only approve lets the step continue; the other two end the run with that named outcome."
             },
             "note": {
-              "description": "HumanApprovalOutput.note output may be omitted by adapters that do not expose it.",
+              "description": "Note the approver attached, recorded verbatim in the decisions ledger. Note the approver attached, recorded verbatim in the decisions ledger. HumanApprovalOutput.note must contain at most 4000 characters. HumanApprovalOutput.note output may be omitted by adapters that do not expose it.",
               "type": "string",
               "maxLength": 4000
             },
@@ -316219,7 +316219,7 @@
               "description": "How many people the tag asked, one request each. How many people the tag asked, one request each. PeopleTagOutput.asked must be at least 1. PeopleTagOutput.asked must be at most 50."
             },
             "respondedBy": {
-              "description": "PeopleTagOutput.respondedBy output may be omitted by adapters that do not expose it.",
+              "description": "The person whose response completed a waiting step; absent unless the outcome is responded. PeopleTagOutput.respondedBy output may be omitted by adapters that do not expose it.",
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -316243,7 +316243,7 @@
               "description": "The named outcome the run ended with, after defaulting an unnamed stop to stopped. The named outcome the run ended with, after defaulting an unnamed stop to stopped. WorkflowStopOutput.outcome must contain at least 1 characters. WorkflowStopOutput.outcome must contain at most 100 characters."
             },
             "reason": {
-              "description": "WorkflowStopOutput.reason output may be omitted by adapters that do not expose it.",
+              "description": "The reason recorded with the stop, absent when the caller gave none. The reason recorded with the stop, absent when the caller gave none. WorkflowStopOutput.reason must contain at most 2000 characters. WorkflowStopOutput.reason output may be omitted by adapters that do not expose it.",
               "type": "string",
               "maxLength": 2000
             }
@@ -334001,7 +334001,7 @@
                       "description": "FreeformOutput.status output."
                     },
                     "claudeCodeVersion": {
-                      "description": "FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+                      "description": "Version of Claude Code that ran the session, as the session reported it; sent by the Claude harness. FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
                       "anyOf": [
                         {
                           "type": "string",
@@ -334015,7 +334015,7 @@
                       ]
                     },
                     "codexVersion": {
-                      "description": "FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+                      "description": "Version of Codex the worker found before the session; sent by the Codex harness. FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
                       "anyOf": [
                         {
                           "type": "string",
@@ -334029,7 +334029,7 @@
                       ]
                     },
                     "piVersion": {
-                      "description": "FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+                      "description": "Version of Pi the worker found before the session; sent by the Pi harness. FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
                       "anyOf": [
                         {
                           "type": "string",
@@ -334043,7 +334043,7 @@
                       ]
                     },
                     "model": {
-                      "description": "FreeformOutput.model output may be omitted by adapters that do not expose it.",
+                      "description": "Model the session reported it ran on. FreeformOutput.model output may be omitted by adapters that do not expose it.",
                       "anyOf": [
                         {
                           "type": "string",
@@ -334057,11 +334057,11 @@
                       ]
                     },
                     "telemetry": {
-                      "description": "FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+                      "description": "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle. FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
                       "type": "object",
                       "properties": {
                         "total_cost_usd": {
-                          "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+                          "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
                           "anyOf": [
                             {
                               "type": "number",
@@ -334074,15 +334074,15 @@
                           ]
                         },
                         "tokens": {
-                          "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                          "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
                           "type": "number"
                         },
                         "cost_usd": {
-                          "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                          "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
                           "type": "number"
                         },
                         "unpriced_tokens": {
-                          "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                          "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
                           "type": "number"
                         }
                       },
@@ -569855,19 +569855,19 @@
           "description": "How the one fixed identity read ended: completed, denied before the provider was asked, or uncertain."
         },
         "accountId": {
-          "description": "SecretIdentityOutput.accountId output may be omitted by adapters that do not expose it.",
+          "description": "Provider account number of the identity; present only when status is completed. Provider account number of the identity; present only when status is completed. SecretIdentityOutput.accountId must contain at least 1 characters. SecretIdentityOutput.accountId must contain at most 16 characters. SecretIdentityOutput.accountId output may be omitted by adapters that do not expose it.",
           "type": "string",
           "minLength": 1,
           "maxLength": 16
         },
         "login": {
-          "description": "SecretIdentityOutput.login output may be omitted by adapters that do not expose it.",
+          "description": "Provider login of the identity; present only when status is completed. Provider login of the identity; present only when status is completed. SecretIdentityOutput.login must contain at least 1 characters. SecretIdentityOutput.login must contain at most 39 characters. SecretIdentityOutput.login output may be omitted by adapters that do not expose it.",
           "type": "string",
           "minLength": 1,
           "maxLength": 39
         },
         "code": {
-          "description": "SecretIdentityOutput.code output may be omitted by adapters that do not expose it.",
+          "description": "Safe reason code; present only when status is denied or uncertain. Safe reason code; present only when status is denied or uncertain. SecretIdentityOutput.code must contain at least 1 characters. SecretIdentityOutput.code must contain at most 64 characters. SecretIdentityOutput.code output may be omitted by adapters that do not expose it.",
           "type": "string",
           "minLength": 1,
           "maxLength": 64
@@ -570968,7 +570968,7 @@
       "type": "object",
       "properties": {
         "total_cost_usd": {
-          "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+          "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
           "anyOf": [
             {
               "type": "number",
@@ -570981,15 +570981,15 @@
           ]
         },
         "tokens": {
-          "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+          "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
           "type": "number"
         },
         "cost_usd": {
-          "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+          "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
           "type": "number"
         },
         "unpriced_tokens": {
-          "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+          "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
           "type": "number"
         }
       },
@@ -571050,7 +571050,7 @@
           "description": "FreeformOutput.status output."
         },
         "claudeCodeVersion": {
-          "description": "FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+          "description": "Version of Claude Code that ran the session, as the session reported it; sent by the Claude harness. FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
           "anyOf": [
             {
               "type": "string",
@@ -571064,7 +571064,7 @@
           ]
         },
         "codexVersion": {
-          "description": "FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+          "description": "Version of Codex the worker found before the session; sent by the Codex harness. FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
           "anyOf": [
             {
               "type": "string",
@@ -571078,7 +571078,7 @@
           ]
         },
         "piVersion": {
-          "description": "FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+          "description": "Version of Pi the worker found before the session; sent by the Pi harness. FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
           "anyOf": [
             {
               "type": "string",
@@ -571092,7 +571092,7 @@
           ]
         },
         "model": {
-          "description": "FreeformOutput.model output may be omitted by adapters that do not expose it.",
+          "description": "Model the session reported it ran on. FreeformOutput.model output may be omitted by adapters that do not expose it.",
           "anyOf": [
             {
               "type": "string",
@@ -571106,11 +571106,11 @@
           ]
         },
         "telemetry": {
-          "description": "FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+          "description": "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle. FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
           "type": "object",
           "properties": {
             "total_cost_usd": {
-              "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+              "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
               "anyOf": [
                 {
                   "type": "number",
@@ -571123,15 +571123,15 @@
               ]
             },
             "tokens": {
-              "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
               "type": "number"
             },
             "cost_usd": {
-              "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
               "type": "number"
             },
             "unpriced_tokens": {
-              "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
               "type": "number"
             }
           },
@@ -571160,7 +571160,7 @@
           "description": "The decision the approver made. Only approve lets the step continue; the other two end the run with that named outcome."
         },
         "note": {
-          "description": "HumanApprovalOutput.note output may be omitted by adapters that do not expose it.",
+          "description": "Note the approver attached, recorded verbatim in the decisions ledger. Note the approver attached, recorded verbatim in the decisions ledger. HumanApprovalOutput.note must contain at most 4000 characters. HumanApprovalOutput.note output may be omitted by adapters that do not expose it.",
           "type": "string",
           "maxLength": 4000
         },
@@ -571249,7 +571249,7 @@
           "description": "How many people the tag asked, one request each. How many people the tag asked, one request each. PeopleTagOutput.asked must be at least 1. PeopleTagOutput.asked must be at most 50."
         },
         "respondedBy": {
-          "description": "PeopleTagOutput.respondedBy output may be omitted by adapters that do not expose it.",
+          "description": "The person whose response completed a waiting step; absent unless the outcome is responded. PeopleTagOutput.respondedBy output may be omitted by adapters that do not expose it.",
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -571273,7 +571273,7 @@
           "description": "The named outcome the run ended with, after defaulting an unnamed stop to stopped. The named outcome the run ended with, after defaulting an unnamed stop to stopped. WorkflowStopOutput.outcome must contain at least 1 characters. WorkflowStopOutput.outcome must contain at most 100 characters."
         },
         "reason": {
-          "description": "WorkflowStopOutput.reason output may be omitted by adapters that do not expose it.",
+          "description": "The reason recorded with the stop, absent when the caller gave none. The reason recorded with the stop, absent when the caller gave none. WorkflowStopOutput.reason must contain at most 2000 characters. WorkflowStopOutput.reason output may be omitted by adapters that do not expose it.",
           "type": "string",
           "maxLength": 2000
         }
