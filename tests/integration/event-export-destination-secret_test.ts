@@ -129,3 +129,60 @@ Deno.test("a signing secret shorter than 32 bytes is refused before anything is 
     await f.cleanup();
   }
 });
+
+Deno.test("a signing secret takes no allowed actions and has its own size limit", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const value = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+    for (const action of ["model.inference", "identity.read"]) {
+      const refused = await f.request("/v1/secrets", {
+        applicationId: f.applicationId,
+        name: `Granted ${action}`,
+        provider: "signing",
+        value,
+        allowedPrincipalIds: [f.principalId],
+        allowedActions: [action],
+      }, crypto.randomUUID());
+      assertEquals(refused.status, 422, await refused.clone().text());
+      await refused.body?.cancel();
+    }
+    const stored = await storedFor(f);
+    for (const action of ["model.inference", "identity.read"]) {
+      const patched = await f.request(
+        `/v1/secrets/${stored.id}`,
+        {
+          applicationId: f.applicationId,
+          allowedPrincipalIds: [f.principalId],
+          allowedActions: [action],
+        },
+        crypto.randomUUID(),
+        f.organizationId,
+        {
+          method: "PATCH",
+          ifMatch: '"v1"',
+        },
+      );
+      assertEquals(patched.status, 422, await patched.clone().text());
+      await patched.body?.cancel();
+    }
+    const tooLong = await f.request(
+      `/v1/secrets/${stored.id}/versions`,
+      {
+        applicationId: f.applicationId,
+        value: "z1".repeat(2500),
+      },
+      crypto.randomUUID(),
+      f.organizationId,
+      { ifMatch: '"v1"' },
+    );
+    const problem = await tooLong.json() as {
+      issues?: { code: string }[];
+    };
+    assertEquals(problem.issues?.map((issue) => issue.code), [
+      "signing_secret_too_long",
+    ]);
+    assertEquals(f.calls(), 0);
+  } finally {
+    await f.cleanup();
+  }
+});

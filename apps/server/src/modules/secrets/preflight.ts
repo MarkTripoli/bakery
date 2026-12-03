@@ -352,20 +352,24 @@ function assertModelKeyFits(
   value: string,
 ) {
   if (
-    provider !== null && provider !== undefined && provider !== "github" &&
-    new TextEncoder().encode(value).byteLength > MODEL_KEY_MAX_BYTES
+    provider === null || provider === undefined || provider === "github" ||
+    new TextEncoder().encode(value).byteLength <= MODEL_KEY_MAX_BYTES
   ) {
-    throw new StandardError({
-      code: "VALIDATION_FAILED",
-      params: {
-        issues: [{
-          path: ["value"],
-          code: "model_key_too_long",
-          message: "A model API key can be at most 4096 bytes.",
-        }],
-      },
-    });
+    return;
   }
+  const signing = provider === SIGNING_SECRET_KIND;
+  throw new StandardError({
+    code: "VALIDATION_FAILED",
+    params: {
+      issues: [{
+        path: ["value"],
+        code: signing ? "signing_secret_too_long" : "model_key_too_long",
+        message: signing
+          ? `A signing secret can be at most ${MODEL_KEY_MAX_BYTES} bytes.`
+          : `A model API key can be at most ${MODEL_KEY_MAX_BYTES} bytes.`,
+      }],
+    },
+  });
 }
 
 export async function requireSecretRotationPreparation(
