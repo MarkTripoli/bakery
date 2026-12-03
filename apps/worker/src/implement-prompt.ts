@@ -17,7 +17,7 @@ function phaseScope(value: unknown): string | undefined {
   ].join(" ");
 }
 
-export function implementPrompt(
+export function implementGoal(
   planArtifact: unknown,
   input: Readonly<Record<string, unknown>> | null | undefined,
 ): string {
@@ -28,7 +28,14 @@ export function implementPrompt(
     "Edit files in place. Do not push, publish, or contact external services",
     "other than the model provider itself.",
   ].join(" ");
-  const scoped = [base, phaseScope(input?.phase)].filter(Boolean).join("\n\n");
+  return [base, phaseScope(input?.phase)].filter(Boolean).join("\n\n");
+}
+
+export function implementPrompt(
+  planArtifact: unknown,
+  input: Readonly<Record<string, unknown>> | null | undefined,
+): string {
+  const scoped = implementGoal(planArtifact, input);
   const instructions = input?.instructions;
   return typeof instructions === "string" && instructions.length > 0 &&
       instructions.length <= INSTRUCTIONS_MAX

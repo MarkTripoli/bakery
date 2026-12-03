@@ -59,7 +59,7 @@ import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment } from "./types.ts";
 import type { JudgeCallUsage, JudgeTransport } from "./bounded-judge.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
-import { implementPrompt } from "./implement-prompt.ts";
+import { implementGoal, implementPrompt } from "./implement-prompt.ts";
 import {
   type AccountHomeFor,
   accountSourceDir,
@@ -332,7 +332,7 @@ async function executeCodexHarness(
       attemptRoot: dirs.root,
       goal: repair !== undefined
         ? "Repair the blocking findings named in the prompt."
-        : basePrompt,
+        : implementGoal(planArtifact, input),
       workDir: worktree,
       readAttemptContext: options.readAttemptContext,
     });

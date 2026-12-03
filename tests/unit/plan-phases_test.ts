@@ -1,0 +1,147 @@
+import { assert, assertEquals, assertThrows } from "@std/assert";
+import { implementPrompt } from "../../apps/worker/src/implement-prompt.ts";
+import {
+  BUILT_IN_ARTIFACT_KINDS,
+  documentPhases,
+  withDocumentPhases,
+} from "../../packages/contracts/src/artifact-kinds.ts";
+import { deliverTemplateDefinition } from "../../packages/contracts/src/deliver-templates.ts";
+import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
+import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
+import { pinWorkflowRuntime } from "../../packages/contracts/src/workflow-interpreter/mod.ts";
+import {
+  nextPlanStep,
+  planRuntimeFromSnapshot,
+  PlanStateError,
+  type PlanStepRow,
+  recordsFromRows,
+} from "../../apps/server/src/modules/workflow-adapter/plan-state.ts";
+
+const encoder = new TextEncoder();
+const titles = (text: string) =>
+  documentPhases(text)?.map((phase) => phase.title);
+
+Deno.test("a plan lists its phases by numbered headings, ignoring headings inside code (#429)", () => {
+  assertEquals(
+    documentPhases(
+      "# Plan\n\n## Phase 1: Retry uploads\n\n```md\n## Phase 9: not a phase\n```\n\n## Phase 2: Show retries ##\n",
+    ),
+    [
+      { number: 1, total: 2, title: "Retry uploads" },
+      { number: 2, total: 2, title: "Show retries" },
+    ],
+  );
+  assertEquals(titles("## Phase 1: Only"), ["Only"]);
+});
+
+Deno.test("a plan with no, gapped or too many numbered phases lists none (#429)", () => {
+  const thirteen = Array.from(
+    { length: 13 },
+    (_, at) => `## Phase ${at + 1}: Step`,
+  ).join("\n");
+  for (
+    const text of [
+      "# Plan\n\nDo it all.",
+      "## Phase 2: Starts late",
+      "## Phase 1: One\n## Phase 3: Gap",
+      thirteen,
+      `## Phase 1: ${"x".repeat(201)}`,
+    ]
+  ) assertEquals(documentPhases(text), null, text.slice(0, 40));
+});
+
+Deno.test("published phases come from the document, never from what the publisher claims (#429)", () => {
+  const claimed = {
+    source: "test",
+    documentPhases: [{ number: 1, total: 1, title: "Claimed" }],
+  };
+  const content = encoder.encode("## Phase 1: Real");
+  assertEquals(
+    withDocumentPhases(
+      claimed,
+      BUILT_IN_ARTIFACT_KINDS.get("bakery-plan"),
+      content,
+    ),
+    {
+      source: "test",
+      documentPhases: [{ number: 1, total: 1, title: "Real" }],
+    },
+  );
+  assertEquals(withDocumentPhases(claimed, undefined, content), {
+    source: "test",
+  });
+});
+
+async function snapshot() {
+  const { result } = await compileWorkflowDocumentDetailed(
+    deliverTemplateDefinition("deliver-oneshot"),
+    { catalog: defaultWorkflowCompilerCatalog() },
+  );
+  assert(result.ok);
+  return await planRuntimeFromSnapshot(JSON.parse(JSON.stringify({
+    schemaVersion: 1,
+    inputs: {},
+    runtime: {
+      pin: await pinWorkflowRuntime(result.document),
+      document: result.document,
+    },
+  })));
+}
+
+const planRow = (extra: Partial<PlanStepRow>): PlanStepRow => ({
+  stepKey: "plan",
+  iteration: 0,
+  status: "completed",
+  output: {
+    artifacts: [{ versionId: "v", facts: { phases: ["claimed"] } }],
+  },
+  ...extra,
+});
+
+Deno.test("a step's output carries the phases the server read, and drops any the worker sent (#429)", () => {
+  const slots = new Map([["plan", "plan"]]);
+  const output = (row: PlanStepRow) => {
+    const record = recordsFromRows([row], slots).get("plan");
+    assert(record?.status === "completed");
+    return (record.output as { outputs: { plan: unknown } }).outputs.plan;
+  };
+  assertEquals(output(planRow({})), { versionId: "v" });
+  assertEquals(output(planRow({ documentPhases: ["read"] })), {
+    versionId: "v",
+    facts: { phases: ["read"] },
+  });
+});
+
+Deno.test("a run whose plan step listed no phases fails instead of skipping the build (#429)", async () => {
+  const runtime = await snapshot();
+  const error = assertThrows(
+    () =>
+      nextPlanStep(runtime, {
+        inputs: {},
+        task: {},
+        rows: [planRow({})],
+      }),
+    PlanStateError,
+  );
+  assertEquals(error.code, "plan_phases_missing");
+});
+
+Deno.test("the coding prompt names the one phase to build (#429)", () => {
+  const middle = implementPrompt("artifact-1", {
+    phase: { number: 2, total: 3, title: "Show retries" },
+    instructions: "Keep it small.",
+  });
+  assert(
+    middle.includes('Build only phase 2 of 3 of that plan: "Show retries".'),
+  );
+  assert(
+    middle.includes("Earlier phases are already committed on this branch."),
+  );
+  assert(middle.includes("Leave later phases for later steps."));
+  assert(middle.endsWith("Task instructions:\nKeep it small."));
+  const only = implementPrompt("artifact-1", {
+    phase: { number: 1, total: 1, title: "All of it" },
+  });
+  assert(!only.includes("Earlier phases") && !only.includes("later phases"));
+  assert(!implementPrompt("artifact-1", {}).includes("Build only phase"));
+});

@@ -68,7 +68,7 @@ import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
 import { WORKER_RESULT_MAX_BYTES } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
-import { implementPrompt } from "./implement-prompt.ts";
+import { implementGoal, implementPrompt } from "./implement-prompt.ts";
 import {
   type AccountHomeFor,
   accountSourceDir,
@@ -1619,7 +1619,7 @@ async function executePiHarness(
       attemptRoot: config.root,
       goal: repair !== undefined
         ? "Repair the blocking findings named in the prompt."
-        : basePrompt,
+        : implementGoal(planArtifact, input),
       workDir: worktree,
       readAttemptContext: options.readAttemptContext,
     });

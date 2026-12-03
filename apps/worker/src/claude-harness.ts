@@ -87,7 +87,7 @@ import type {
   WorkerInventoryCheck,
 } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
-import { implementPrompt } from "./implement-prompt.ts";
+import { implementGoal, implementPrompt } from "./implement-prompt.ts";
 import { COORDINATOR_TURN_ACTION } from "../../../packages/contracts/src/coordinator-turn.ts";
 import {
   type AccountHomeFor,
@@ -1467,7 +1467,7 @@ async function executeClaudeHarness(
       attemptRoot: config.root,
       goal: repair !== undefined
         ? "Repair the blocking findings named in the prompt."
-        : basePrompt,
+        : implementGoal(planArtifact, input),
       workDir: worktree,
       readAttemptContext: options.readAttemptContext,
     });
