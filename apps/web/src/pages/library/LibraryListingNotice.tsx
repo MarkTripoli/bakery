@@ -3,6 +3,17 @@ import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { LibraryListing } from "./use-library-listing.ts";
 
+function unsavedNotice(published: boolean, canSave: boolean) {
+  if (published) {
+    return canSave
+      ? "library.workflow.editor.unlisted.published"
+      : "library.workflow.editor.unlisted.member";
+  }
+  return canSave
+    ? "library.workflow.editor.unlisted.notice"
+    : "library.workflow.editor.unlisted.memberDraft";
+}
+
 export function LibraryListingNotice(
   { canSave, conversationId, listing }: {
     readonly canSave: boolean;
@@ -18,11 +29,7 @@ export function LibraryListingNotice(
         <UI.Text>
           {translate(
             listing.kind === "unsaved"
-              ? !canSave
-                ? "library.workflow.editor.unlisted.member"
-                : listing.published
-                ? "library.workflow.editor.unlisted.published"
-                : "library.workflow.editor.unlisted.notice"
+              ? unsavedNotice(listing.published, canSave)
               : listing.kind === "saved"
               ? "library.workflow.editor.unlisted.saved"
               : "library.workflow.editor.unlisted.earlier",

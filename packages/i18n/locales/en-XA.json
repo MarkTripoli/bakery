@@ -9174,5 +9174,6 @@
   "library.workflow.editor.unlisted.failure.failed": "⟦Ïŧ çôûļð ñôŧ ƀë šàṽëð. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëš⟧",
   "library.editor.published.unlisted": "⟦Ṽëŕšïôñ {version} ïš þûƀļïšĥëð. ŧëšŧ çôþ⟧",
   "library.editor.start.scopeUnlisted": "⟦Ŧàķëš ëƒƒëçŧ àƒŧëŕ ÿôû šàṽë ïŧ ŧô ŧĥë Ļïƀŕàŕÿ àñð ûšë ïŧ ŧĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "library.editor.publishedUnlisted": "⟦Ṽëŕšïôñ {version} þûƀļïšĥëð ŧëšŧ çô⟧"
+  "library.editor.publishedUnlisted": "⟦Ṽëŕšïôñ {version} þûƀļïšĥëð ŧëšŧ çô⟧",
+  "library.workflow.editor.unlisted.memberDraft": "⟦Ŧĥïš ŵôŕķƒļôŵ çàɱë ƒŕôɱ à çôñṽëŕšàŧïôñ àñð ïš ñôŧ ïñ ŧĥë Ļïƀŕàŕÿ ÿëŧ. Àñ àðɱïñïšŧŕàŧôŕ çàñ þûƀļïšĥ ïŧ àñð šàṽë ïŧ ŧô ŧĥë Ļïƀŕàŕÿ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧"
 }

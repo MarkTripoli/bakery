@@ -55,6 +55,8 @@ const EARLIER = "An earlier version is in the Library.";
 const SAVE = "Save to the Library…";
 const MEMBER_NOT_SAVED =
   "This workflow came from a conversation and is not in the Library yet. An administrator can save it to the Library.";
+const MEMBER_NOT_PUBLISHED =
+  "This workflow came from a conversation and is not in the Library yet. An administrator can publish it and save it to the Library.";
 
 async function open(page: Page, options: Options = {}) {
   const seen = await libraryFixture(page, {
@@ -243,10 +245,11 @@ test("someone who cannot manage workflows is told an administrator can save it",
   await expect(menuEntry(page, SAVE)).toHaveCount(0);
 });
 
-test("someone who cannot manage workflows is not told to publish", async ({ page }) => {
+test("someone who cannot manage workflows is told an administrator publishes and saves a draft", async ({ page }) => {
   await open(page, { role: "developer", versions: [version(1, "draft")] });
-  await expect(page.getByText(MEMBER_NOT_SAVED)).toBeVisible();
+  await expect(page.getByText(MEMBER_NOT_PUBLISHED)).toBeVisible();
   await expect(page.getByText("Publish it, then")).toHaveCount(0);
+  await still(page, "unlisted-member-draft");
 });
 
 test("the workflow page saves a published conversation workflow to the Library", async ({ page }) => {
