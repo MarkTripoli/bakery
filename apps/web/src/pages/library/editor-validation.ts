@@ -192,3 +192,16 @@ export function problemChipOf(
   if (problemCount > 0) return "problems";
   return unsent || !checked ? "hidden" : "clean";
 }
+
+export type AnswerOrder = Readonly<{
+  send: () => number;
+  isLatest: (request: number) => boolean;
+}>;
+
+export function answerOrder(): AnswerOrder {
+  let sent = 0;
+  return {
+    send: () => ++sent,
+    isLatest: (request) => request === sent,
+  };
+}

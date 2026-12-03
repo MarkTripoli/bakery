@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import {
+  answerOrder,
   nodeIdAt,
   problemChipOf,
   problemSentence,
@@ -147,4 +148,12 @@ Deno.test("the header claims no clean draft before the checker has answered for 
   assertEquals(problemChipOf(0, true, true), "hidden");
   assertEquals(problemChipOf(1, false, false), "problems");
   assertEquals(problemChipOf(2, true, true), "problems");
+});
+
+Deno.test("a late answer to an older draft check is ignored, the newest one is kept", () => {
+  const order = answerOrder();
+  const older = order.send();
+  const newer = order.send();
+  assertEquals(order.isLatest(older), false);
+  assertEquals(order.isLatest(newer), true);
 });

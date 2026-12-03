@@ -94,6 +94,7 @@ import { useStepKeys } from "./use-step-keys.ts";
 import { DraftHistoryPanel } from "./DraftHistoryPanel.tsx";
 import { useEscapeClosesPanel } from "./use-escape-closes-panel.ts";
 import {
+  answerOrder,
   problemChipOf,
   problemSentence,
   problemsOf,
@@ -855,9 +856,12 @@ export function WorkflowEditorPage(
     workflow: [],
     unboundActions: new Set(),
   });
+  const checkOrder = useRef(answerOrder()).current;
   const check = useMutation({
     mutationKey: ["workflows.validate"],
-    mutationFn: async (held: readonly EditorStep[]) => {
+    mutationFn: async (
+      { held }: { held: readonly EditorStep[]; request: number },
+    ) => {
       const definition = definitionOf(
         draft === null ? null : record(draft.normalizedSpec),
         held,
@@ -870,7 +874,8 @@ export function WorkflowEditorPage(
       if (!result.ok) throw result.error;
       return { report: result.data, definition };
     },
-    onSuccess: ({ report, definition }, held) => {
+    onSuccess: ({ report, definition }, { held, request }) => {
+      if (!checkOrder.isLatest(request)) return;
       const found = [...(report.errors ?? []), ...(report.warnings ?? [])];
       const sorted = problemsOf(withoutUnboundAgent(found), definition);
       const byStep = new Map<string, string>();
@@ -904,6 +909,7 @@ export function WorkflowEditorPage(
 
   useEffect(() => {
     if (steps.length === 0) {
+      checkOrder.send();
       setChecker({
         checkedSteps: steps,
         byStep: new Map(),
@@ -916,7 +922,10 @@ export function WorkflowEditorPage(
       });
       return;
     }
-    const timer = setTimeout(() => check.mutate(steps), SAVE_AFTER_MS);
+    const timer = setTimeout(
+      () => check.mutate({ held: steps, request: checkOrder.send() }),
+      SAVE_AFTER_MS,
+    );
     return () => clearTimeout(timer);
   }, [steps, editor.loops]);
 
