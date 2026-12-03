@@ -83,6 +83,7 @@ async function writeThenCompleteBrief(
   fixture: WorkerFixture,
   worker: Worker,
   path: string,
+  beforeResult: () => Promise<unknown> = () => Promise.resolve(),
 ) {
   const client = new WorkerApiClient({
     baseUrl: fixture.config.publicBaseUrl,
@@ -134,6 +135,7 @@ async function writeThenCompleteBrief(
       }),
   );
   assert(outcome.status === "completed", JSON.stringify(outcome));
+  await beforeResult();
   await client.postResult(
     assignment.attemptId,
     { ...proof, localSeq: "1", ...outcome } as unknown as WorkerResultRequest,
@@ -424,6 +426,7 @@ async function takeOver(
   fixture: WorkerFixture,
   runId: string,
   stepKey: string,
+  expectedStatus = 201,
 ) {
   const { rows: [run] } = await fixture.pgDatabase.query<{ taskId: string }>(
     'select task_id as "taskId" from bakery.workflow_runs where id = $1',
@@ -462,9 +465,36 @@ async function takeOver(
       },
     },
   );
-  assertEquals(response.status, 201, await response.clone().text());
-  await response.body?.cancel();
+  assertEquals(response.status, expectedStatus, await response.clone().text());
+  return await response.json() as {
+    code?: string;
+    reason?: string;
+  };
 }
+
+async function stepState(
+  fixture: WorkerFixture,
+  runId: string,
+  stepKey: string,
+) {
+  const { rows: [step] } = await fixture.pgDatabase.query<
+    { status: string; code: string | null; runStatus: string }
+  >(
+    `select step.status, step.error->>'code' as code, run.status as "runStatus"
+       from bakery.run_steps step
+       join bakery.workflow_runs run on run.id = step.run_id
+      where step.run_id = $1 and step.step_key = $2`,
+    [runId, stepKey],
+  );
+  assert(step);
+  return step;
+}
+
+const trashFolder = (fixture: WorkerFixture, folderId: string) =>
+  fixture.pgDatabase.query(
+    "update bakery.storage_entries set trashed_at = now() where id = $1",
+    [folderId],
+  );
 
 async function chainFiles(fixture: WorkerFixture, runId: string) {
   const described = [];
@@ -494,69 +524,74 @@ Deno.test("a step finished by hand captures the files workspace (#450)", () =>
     assertEquals(described[1], { step: key.stepKey, files: ["by-hand.txt"] });
   }, { env: presetBudgetEnv }));
 
-Deno.test("a writing step the engine settles captures the files workspace (#450)", () =>
-  withWorkerFixture(async (fixture) => {
-    const { folder, applicationId } = await studio(fixture);
-    const publishing = {
-      ...definition,
-      name: "files-publish",
-      steps: [
-        briefStep("first", []),
-        {
-          id: "publish",
-          needs: ["first"],
-          uses: "artifact.publish",
-          workspace: { name: "raw_footage", access: "write" },
-          with: { artifact: "$step.first.artifact" },
-        },
-        {
-          id: "approve",
-          needs: ["publish"],
-          uses: "human.approval",
-          with: { prompt: "$workspace.raw_footage.revision" },
-        },
-      ],
-    };
-    const { versionId } = await publishWorkflow(
-      fixture,
-      fixture,
-      "files-publish",
-      publishing,
-    );
-    const task = await expectJson<{ id: string }>(
-      await apiCall(fixture, fixture, "POST", "/v1/tasks", {
-        body: {
-          applicationId,
-          taskType: "maintenance",
-          title: "Publish",
-          description: "Publish.",
-        },
-      }),
-      201,
-    );
-    const run = await expectJson<{ id: string }>(
-      await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
-        body: {
-          workflowVersionId: versionId,
-          executionMode: "cloud_only",
-          budgetLimitUsd: "5.00",
-          inputs: {
-            brief: {
-              title: "Publish",
-              description: "Publish.",
-              taskType: "maintenance",
-            },
+async function publishingRun(fixture: WorkerFixture) {
+  const { folder, folderId, applicationId } = await studio(fixture);
+  const publishing = {
+    ...definition,
+    name: "files-publish",
+    steps: [
+      briefStep("first", []),
+      {
+        id: "publish",
+        needs: ["first"],
+        uses: "artifact.publish",
+        workspace: { name: "raw_footage", access: "write" },
+        with: { artifact: "$step.first.artifact" },
+      },
+      {
+        id: "approve",
+        needs: ["publish"],
+        uses: "human.approval",
+        with: { prompt: "$workspace.raw_footage.revision" },
+      },
+    ],
+  };
+  const { versionId } = await publishWorkflow(
+    fixture,
+    fixture,
+    "files-publish",
+    publishing,
+  );
+  const task = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+      body: {
+        applicationId,
+        taskType: "maintenance",
+        title: "Publish",
+        description: "Publish.",
+      },
+    }),
+    201,
+  );
+  const run = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+      body: {
+        workflowVersionId: versionId,
+        executionMode: "cloud_only",
+        budgetLimitUsd: "5.00",
+        inputs: {
+          brief: {
+            title: "Publish",
+            description: "Publish.",
+            taskType: "maintenance",
           },
         },
-      }),
-      201,
-    );
-    const { engine, owner } = await engineFor(fixture, run.id, true);
-    const worker = await registeredWorker(fixture, { slots: 1 });
-    const first = await engine.findNext(run.id, owner);
-    assert(first);
-    assert((await engine.admit(first, owner)).jobId !== undefined);
-    await writeThenCompleteBrief(fixture, worker, `${folder}/a.txt`);
+      },
+    }),
+    201,
+  );
+  const { engine, owner } = await engineFor(fixture, run.id, true);
+  const worker = await registeredWorker(fixture, { slots: 1 });
+  const first = await engine.findNext(run.id, owner);
+  assert(first);
+  assert((await engine.admit(first, owner)).jobId !== undefined);
+  await writeThenCompleteBrief(fixture, worker, `${folder}/a.txt`);
+  return { folder, folderId, run, engine, owner };
+}
+
+Deno.test("a writing step the engine settles captures the files workspace (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, run, engine, owner } = await publishingRun(fixture);
     await putFile(fixture, `${folder}/added-before-publish.txt`, "late");
     const publish = await engine.findNext(run.id, owner);
     assert(publish);
@@ -570,7 +605,27 @@ Deno.test("a writing step the engine settles captures the files workspace (#450)
     );
   }, { env: presetBudgetEnv }));
 
-Deno.test("a step that finishes after its workspace folder was trashed adds no empty revision (#450)", () =>
+Deno.test("a writing step the engine settles fails once its workspace folder was trashed (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folderId, run, engine, owner } = await publishingRun(fixture);
+    const before = await chainFiles(fixture, run.id);
+    await trashFolder(fixture, folderId);
+    const publish = await engine.findNext(run.id, owner);
+    assert(publish);
+    await engine.admit(publish, owner);
+    const step = await stepState(fixture, run.id, publish.stepKey);
+    assertEquals(
+      { status: step.status, code: step.code, runStatus: step.runStatus },
+      {
+        status: "failed",
+        code: "WORKSPACE_FOLDER_TRASHED",
+        runStatus: "failed",
+      },
+    );
+    assertEquals(await chainFiles(fixture, run.id), before);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("finishing a step by hand is refused once its workspace folder was trashed (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId, startRun } = await studio(fixture);
     await putFile(fixture, `${folder}/notes.txt`, "first cut");
@@ -579,11 +634,44 @@ Deno.test("a step that finishes after its workspace folder was trashed adds no e
     const key = await engine.findNext(run.id, owner);
     assert(key);
     assert((await engine.admit(key, owner)).jobId !== undefined);
-    await fixture.pgDatabase.query(
-      "update bakery.storage_entries set trashed_at = now() where id = $1",
-      [folderId],
+    await trashFolder(fixture, folderId);
+    const problem = await takeOver(fixture, run.id, key.stepKey, 409);
+    assertEquals(problem.code, "STATE_CONFLICT", JSON.stringify(problem));
+    assertEquals(problem.reason, "workspace_folder_trashed");
+    assert(
+      (await stepState(fixture, run.id, key.stepKey)).status !== "completed",
     );
-    await takeOver(fixture, run.id, key.stepKey);
+    assertEquals(await chainFiles(fixture, run.id), [
+      { step: null, files: ["notes.txt"] },
+    ]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a worker result fails the step once its workspace folder was trashed (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, folderId, startRun } = await studio(fixture);
+    await putFile(fixture, `${folder}/notes.txt`, "first cut");
+    const run = await expectJson<{ id: string }>(await startRun(), 201);
+    const { engine, owner } = await engineFor(fixture, run.id);
+    const worker = await registeredWorker(fixture, { slots: 1 });
+    const key = await engine.findNext(run.id, owner);
+    assert(key);
+    assert((await engine.admit(key, owner)).jobId !== undefined);
+    await writeThenCompleteBrief(
+      fixture,
+      worker,
+      `${folder}/a.txt`,
+      () => trashFolder(fixture, folderId),
+    );
+    const step = await stepState(fixture, run.id, key.stepKey);
+    assertEquals(
+      { status: step.status, code: step.code },
+      { status: "failed", code: "WORKSPACE_FOLDER_TRASHED" },
+    );
+    assertEquals(await engine.findNext(run.id, owner), undefined);
+    assertEquals(
+      (await stepState(fixture, run.id, key.stepKey)).runStatus,
+      "failed",
+    );
     assertEquals(await chainFiles(fixture, run.id), [
       { step: null, files: ["notes.txt"] },
     ]);
@@ -723,7 +811,7 @@ const pinnedPaths = async (fixture: WorkerFixture) =>
     [fixture.organizationId],
   )).rows.map((row) => row.path);
 
-Deno.test("a capture adds no revision once the starter cannot open a folder in the workspace (#450)", () =>
+Deno.test("finishing a step by hand is refused once the starter cannot open a folder in the workspace (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, startRun } = await studio(fixture);
     const privateId = await makeFolder(fixture, `${folder}/private`);
@@ -742,7 +830,11 @@ Deno.test("a capture adds no revision once the starter cannot open a folder in t
     const lateId = await makeFolder(fixture, `${folder}/late`);
     await restrictFolder(fixture, lateId);
     await putFile(fixture, `${folder}/late/secret.txt`, "late");
-    await takeOver(fixture, run.id, key.stepKey);
+    const problem = await takeOver(fixture, run.id, key.stepKey, 409);
+    assertEquals(problem.reason, "workspace_folder_not_permitted");
+    assert(
+      (await stepState(fixture, run.id, key.stepKey)).status !== "completed",
+    );
     const described = await chainFiles(fixture, run.id);
     assertEquals(described, [{ step: null, files: ["private/before.txt"] }]);
     assertEquals(await pinnedPaths(fixture), ["private/before.txt"]);
@@ -807,7 +899,7 @@ Deno.test("a capture waiting on a busy file checks the starter's access after it
       fixture,
       folderId,
       "keep.txt",
-      () => takeOver(fixture, run.id, key.stepKey),
+      () => takeOver(fixture, run.id, key.stepKey, 409),
       () => restrictedLateFolder(fixture, folder),
     );
     assertEquals(await chainFiles(fixture, run.id), [

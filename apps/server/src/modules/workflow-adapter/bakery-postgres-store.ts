@@ -45,7 +45,10 @@ import {
 import { canonicalJson } from "../../platform/canonical-json.ts";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
 import { workspaceHeads } from "../work/workspace-revisions.ts";
-import { captureStepWorkspace } from "../work/files-workspaces.ts";
+import {
+  captureStepWorkspace,
+  workspaceRefusalError,
+} from "../work/files-workspaces.ts";
 import { requestHumanApproval, stopRun } from "../work/human-approval-store.ts";
 import {
   budgetContentDigest,
@@ -1319,6 +1322,7 @@ async function completeProjectionStep(
     output,
     WORKFLOW_PROJECTION_OPERATION,
     "completed",
+    owner,
   );
 }
 
@@ -1342,7 +1346,31 @@ async function finishEngineStep(
   output: unknown,
   operation: string,
   ending: EngineStepEnding,
+  owner: EngineOwner | undefined,
 ): Promise<AdmissionRecord> {
+  const pending = await transaction.query(
+    `select 1 from bakery.run_steps
+      where organization_id = $1 and id = $2 and status = 'pending'
+      for update`,
+    [row.organizationId, row.runStepId],
+  );
+  if (pending.rows[0] === undefined) return { key, terminal: true };
+  if (ending === "completed") {
+    const captured = await captureStepWorkspace(transaction, {
+      organizationId: row.organizationId,
+      runStepId: row.runStepId,
+    });
+    if (captured.kind === "refused") {
+      const error = workspaceRefusalError(captured.code);
+      await projectFailure(
+        transaction,
+        row,
+        `${error.code}:${error.message}`,
+        owner,
+      );
+      return { key, terminal: true };
+    }
+  }
   const completed = await transaction.query<{ version: number }>(
     `update bakery.run_steps
         set status = '${ENGINE_STEP_END_STATUS[ending]}', output = $3::jsonb,
@@ -1354,12 +1382,6 @@ async function finishEngineStep(
     [row.organizationId, row.runStepId, JSON.stringify(output)],
   );
   if (completed.rows[0] === undefined) return { key, terminal: true };
-  if (ending === "completed") {
-    await captureStepWorkspace(transaction, {
-      organizationId: row.organizationId,
-      runStepId: row.runStepId,
-    });
-  }
   const runUpdate = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
         set status = 'running', started_at = coalesce(started_at, now()),
@@ -1882,6 +1904,7 @@ async function admitEngineStep(
         result.output,
         WORKFLOW_ENGINE_STEP_OPERATION,
         result.kind,
+        owner,
       );
     }
     if (result.kind === "failed") {

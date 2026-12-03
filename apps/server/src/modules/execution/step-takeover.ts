@@ -220,10 +220,11 @@ export async function takeOverRunStep(
   );
   const completed = settled.rows[0];
   if (!completed) conflict("step_finished");
-  await captureStepWorkspace(transaction, {
+  const captured = await captureStepWorkspace(transaction, {
     organizationId,
     runStepId: stepRow.id,
   });
+  if (captured.kind === "refused") conflict(captured.code);
 
   // A run that has not left `queued` is now running, as when a worker's first
   // result lands. The engine decides everything else from the step rows.

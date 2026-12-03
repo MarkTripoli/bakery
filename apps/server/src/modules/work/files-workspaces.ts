@@ -193,10 +193,38 @@ export async function startFilesWorkspaces(
   }
 }
 
+export type WorkspaceRefusal =
+  | "workspace_folder_trashed"
+  | "workspace_folder_not_permitted";
+
+export type StepWorkspaceCapture =
+  | { readonly kind: "captured" }
+  | { readonly kind: "unchanged" }
+  | { readonly kind: "refused"; readonly code: WorkspaceRefusal };
+
+const UNCHANGED: StepWorkspaceCapture = { kind: "unchanged" };
+
+const WORKSPACE_REFUSAL_MESSAGE: Readonly<Record<WorkspaceRefusal, string>> = {
+  workspace_folder_trashed:
+    "The step's workspace folder was moved to the trash, so its changes cannot be kept.",
+  workspace_folder_not_permitted:
+    "The person who started the run can no longer open every folder in the workspace.",
+};
+
+export function workspaceRefusalError(
+  code: WorkspaceRefusal,
+): { code: string; message: string; retryable: false } {
+  return {
+    code: code.toUpperCase(),
+    message: WORKSPACE_REFUSAL_MESSAGE[code],
+    retryable: false,
+  };
+}
+
 export async function captureStepWorkspace(
   tx: PgTransactionClient,
   input: Readonly<{ organizationId: string; runStepId: string }>,
-): Promise<void> {
+): Promise<StepWorkspaceCapture> {
   const found = await tx.query<
     {
       run_id: string;
@@ -213,19 +241,21 @@ export async function captureStepWorkspace(
     [input.organizationId, input.runStepId],
   );
   const row = found.rows[0];
-  if (!row?.snapshot.filesWorkspaces) return;
+  if (!row?.snapshot.filesWorkspaces) return UNCHANGED;
   const runtime = await planRuntimeFromSnapshot(row.snapshot);
-  if (runtime === null) return;
+  if (runtime === null) return UNCHANGED;
   const { qualifiedId } = parseStepKey(row.step_key);
   const declared = buildWorkflowPlan(runtime.document).steps.find((step) =>
     step.qualifiedId === qualifiedId
   );
   if (declared?.kind !== "action" || declared.workspace?.access !== "write") {
-    return;
+    return UNCHANGED;
   }
   const folderId = row.snapshot.filesWorkspaces[declared.workspace.name];
-  if (folderId === undefined) return;
-  if (!await folderIsLive(tx, input.organizationId, folderId)) return;
+  if (folderId === undefined) return UNCHANGED;
+  if (!await folderIsLive(tx, input.organizationId, folderId)) {
+    return { kind: "refused", code: "workspace_folder_trashed" };
+  }
   const chain = {
     organizationId: input.organizationId,
     runId: row.run_id,
@@ -244,7 +274,10 @@ export async function captureStepWorkspace(
         need: "view",
       }),
   });
-  if (revision === null || revision === head) return;
+  if (revision === null) {
+    return { kind: "refused", code: "workspace_folder_not_permitted" };
+  }
+  if (revision === head) return UNCHANGED;
   const appended = await appendWorkspaceRevision(tx, {
     ...chain,
     runStepId: input.runStepId,
@@ -252,4 +285,5 @@ export async function captureStepWorkspace(
     access: "write",
   });
   if (!appended.ok) throw new Error(appended.code);
+  return { kind: "captured" };
 }
