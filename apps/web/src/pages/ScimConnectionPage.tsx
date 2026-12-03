@@ -334,6 +334,7 @@ export function ScimConnectionPage() {
         {notice
           ? (
             <UI.AlertBanner
+              aria-busy={connection.isPending && !forbidden}
               tone={forbidden || connection.isPending ||
                   connection.isSuccess && !failure
                 ? "information"

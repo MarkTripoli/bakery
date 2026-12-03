@@ -10,7 +10,7 @@ test("rows jump, fix and hide behind one status line", async ({ page }) => {
   await expect(list.getByRole("status")).toHaveText(
     "Fix 2 problems to publish.",
   );
-  await expect(list.getByRole("listitem")).toHaveCount(3);
+  await expect(list.getByRole("listitem")).toHaveCount(4);
   await list.getByRole("button", { name: /^SKILL.md · line 2/ }).press("Enter");
   await expect(jumped).toHaveText("line 2");
   await list.getByRole("button", { name: "Use release-notes" }).click();
@@ -23,7 +23,7 @@ test("rows jump, fix and hide behind one status line", async ({ page }) => {
   ).toEqual([]);
   await list.getByRole("button", { name: "Hide list" }).click();
   await expect(list.getByRole("listitem")).toHaveCount(0);
-  await expect(list.getByRole("button", { name: "Show all (3)" }))
+  await expect(list.getByRole("button", { name: "Show all (4)" }))
     .toHaveAttribute("aria-expanded", "false");
 });
 

@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "efbed25ed2f437d46a36c88a7cd1a09338bc854e"
+    "31b20eda50f0311cbc195a9eb19f8a79cdd66c19"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:2df77c2ee36a0b719eaba8abc6199d70395182a3e7cc5ed425cdf3969a02a4dd",
-  "reason": "Evaluation pin definitions say which built-in workflow they stand for (#442): EvaluationPinDefinition gains a required, nullable catalogKey, onto main efbed25e. The earlier approval for 33bdddc5 is displaced.",
+  "targetCompatibilityDigest": "sha256:d9a02800f2609d67448ee5dd81832a763810cc9ca133e34982e2f003a3d5e66c",
+  "reason": "Evaluation pin definitions say which built-in workflow they stand for (#442): EvaluationPinDefinition gains a required, nullable catalogKey, onto main 31b20eda. The earlier approval for efbed25e is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "efbed25ed2f437d46a36c88a7cd1a09338bc854e"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:2df77c2ee36a0b719eaba8abc6199d70395182a3e7cc5ed425cdf3969a02a4dd",
+      "reason": "Evaluation pin definitions say which built-in workflow they stand for (#442): EvaluationPinDefinition gains a required, nullable catalogKey, onto main efbed25e. The earlier approval for 33bdddc5 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -90,7 +90,7 @@ function Attempts(
   }
   if (attempts.isPending) {
     return (
-      <UI.Text variant="caption" role="status">
+      <UI.Text aria-busy="true" variant="caption" role="status">
         {translate("library.evaluation.attempts.loading")}
       </UI.Text>
     );

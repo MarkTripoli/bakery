@@ -17,6 +17,7 @@ export type EmptyStateProps =
     span?: "content" | "column";
     /** `centered` fills its container with a quiet centered message. */
     layout?: "block" | "centered";
+    headingLevel?: 1 | 2;
     /** `heading` makes the centered title a headline; `quiet` is the default. */
     titleStyle?: "quiet" | "heading";
     title: ReactNode;
@@ -30,6 +31,7 @@ export function EmptyState(
     action,
     align = "center",
     description,
+    headingLevel = 2,
     icon,
     inset = "none",
     layout = "block",
@@ -41,6 +43,7 @@ export function EmptyState(
     ...props
   }: EmptyStateProps,
 ) {
+  const Title = headingLevel === 1 ? "h1" : "h2";
   return (
     <section
       className={[
@@ -58,13 +61,13 @@ export function EmptyState(
       data-variant={variant}
     >
       {icon ? <div className="ui-empty-state__icon">{icon}</div> : null}
-      <h2
+      <Title
         className="ui-feedback-title"
         ref={titleRef}
         tabIndex={titleRef ? -1 : undefined}
       >
         {title}
-      </h2>
+      </Title>
       {description
         ? <div className="ui-feedback-description">{description}</div>
         : null}

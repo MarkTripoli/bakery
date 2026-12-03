@@ -11,14 +11,8 @@ import {
   type ReviewLoopLimits,
 } from "@bakery/persistence/repository-admission";
 import type { PgTransactionClient } from "../../platform/database.ts";
-import { formatMicroUsd, parseMicroUsd } from "../work/budget.ts";
 import { activeLoopElapsedMs } from "../work/human-approval-store.ts";
-import { reviewLoopSteps } from "../review-loop/loop-steps.ts";
-import {
-  isPlanRunSnapshot,
-  loopSnapshotOf,
-  planNextCycleUsd,
-} from "./plan-run-view.ts";
+import { loopSnapshotOf, planNextCycleUsd } from "./plan-run-view.ts";
 import type {
   DecisionBudget,
   DecisionReviewStatus,
@@ -325,8 +319,6 @@ export async function loadRunLoopFacts(
   );
   const runRow = run.rows[0];
   if (!runRow) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  // A plan run is read through the steps it dispatched; a flat run through
-  // its frozen spec. Both answer the same questions below.
   const snapshot = await loopSnapshotOf(transaction, {
     organizationId,
     runId,
@@ -476,26 +468,6 @@ export async function loopElapsedMs(
   });
 }
 
-/** The reservation a step's frozen agent holds, as micro-USD; 0 when unbilled. */
-function frozenReservation(snapshot: unknown, stepKey: string): bigint {
-  const agents = (snapshot as Record<string, unknown> | null)?.stepAgents;
-  const agent = agents !== null && typeof agents === "object"
-    ? (agents as Record<string, unknown>)[stepKey]
-    : undefined;
-  const config = agent !== null && typeof agent === "object"
-    ? (agent as Record<string, unknown>).config
-    : undefined;
-  const billing = config !== null && typeof config === "object"
-    ? (config as Record<string, unknown>).billing
-    : undefined;
-  const amount = billing !== null && typeof billing === "object"
-    ? (billing as Record<string, unknown>).maxUsdReservation
-    : undefined;
-  return amount === undefined
-    ? 0n
-    : parseMicroUsd(amount, "max_usd_reservation");
-}
-
 /**
  * What the run can still spend and what one more repair and review would
  * reserve, as decimal USD strings, or null when the run has no budget account
@@ -522,16 +494,10 @@ export async function readRunBudgetHeadroom(
   );
   const remaining = account.rows[0]?.remaining;
   if (remaining === undefined) return null;
-  if (isPlanRunSnapshot(input.snapshot)) {
-    return {
-      remainingUsd: remaining,
-      nextCycleUsd: planNextCycleUsd(input.snapshot),
-    };
-  }
-  const steps = reviewLoopSteps(input.snapshot);
-  const next = frozenReservation(input.snapshot, steps.repair.key) +
-    frozenReservation(input.snapshot, steps.review.key);
-  return { remainingUsd: remaining, nextCycleUsd: formatMicroUsd(next) };
+  return {
+    remainingUsd: remaining,
+    nextCycleUsd: planNextCycleUsd(input.snapshot),
+  };
 }
 
 /** The latest decision of a run, as stored. */

@@ -60,7 +60,11 @@ export function OrganizationRolesPage() {
         )}
         {loading
           ? (
-            <UI.AlertBanner tone="information" data-testid="org-roles-loading">
+            <UI.AlertBanner
+              aria-busy="true"
+              tone="information"
+              data-testid="org-roles-loading"
+            >
               {translate("settings.roles.loading")}
             </UI.AlertBanner>
           )

@@ -41,6 +41,25 @@ Deno.test("a step naming a workspace alias contributes that workspace", () => {
   ]);
 });
 
+Deno.test("a workspace backed by a folder needs no repository", () => {
+  const steps = [
+    { uses: "tool.call", workspace: { name: "raw_footage", access: "write" } },
+  ];
+  const folder = deriveWorkspaceRequirement(steps, {
+    folderWorkspaces: new Set(["raw_footage"]),
+  });
+  assertFalse(folder.required);
+  assertEquals(folder.reason, "declared_workspaces_are_folders");
+  assertEquals(folder.workspaces, [{ name: "raw_footage", access: "write" }]);
+  assert(deriveWorkspaceRequirement(steps).required);
+  assert(
+    deriveWorkspaceRequirement([...steps, { uses: "harness.implement" }], {
+      folderWorkspaces: new Set(["raw_footage"]),
+      stepRequiresWorkspace: (step) => step.uses === "harness.implement",
+    }).required,
+  );
+});
+
 Deno.test("one read and one write mount of a name keep the writable access", () => {
   const requirement = deriveWorkspaceRequirement([
     { uses: "tool.call", workspace: { name: "media", access: "read" } },
@@ -116,6 +135,7 @@ Deno.test("a malformed workspace declaration is refused, not ignored", () => {
       { access: "read" },
       { name: "", access: "read" },
       { name: "a b", access: "read" },
+      { name: "raw-footage", access: "read" },
       { name: "media", access: "append" },
     ]
   ) {

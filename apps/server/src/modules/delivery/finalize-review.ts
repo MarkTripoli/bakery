@@ -12,10 +12,8 @@ import type {
   RequestMetadata,
   WorkerIdentity,
 } from "../execution/shared.ts";
-import { appendIteration, appendStopGate } from "../review-loop/rounds.ts";
 import { requestRunStageApproval } from "../conversation/approvals.ts";
 import { evaluateReviewedChecks } from "./candidate.ts";
-import { isPlanRunSnapshot } from "./plan-run-view.ts";
 import {
   assertIndependentReviewer,
   REVIEW_NOT_INDEPENDENT_REASON,
@@ -384,14 +382,6 @@ function storedFailedChecks(
   }));
 }
 
-/**
- * Applies a decision to the run: `repair` appends the next iteration, `stop`
- * appends the pre-failed gate step, `proceed` appends nothing, which is how a
- * clean seed candidate keeps its original check rows and review as the only
- * evidence. When the task's policy makes the review stage wait for a person,
- * `proceed` also opens a run-stage approval for that exact candidate; merge
- * eligibility then requires it approved (#37).
- */
 async function applyDecision(
   transaction: PgTransactionClient,
   input: {
@@ -404,23 +394,7 @@ async function applyDecision(
   },
 ): Promise<void> {
   const { outcome } = input;
-  // A plan run decides its own shape: its `repeat` runs the next repair and its
-  // bound ends the loop, and the engine halts the run on a recorded stop (see
-  // `planHostFacts`). Nothing is appended to its rows, which also keeps the
-  // rows the interpreter reads free of any iteration other than 0.
-  const plan = isPlanRunSnapshot(input.snapshot);
-  if (outcome.decision === "repair") {
-    if (!plan) await appendIteration(transaction, input);
-  } else if (outcome.decision === "stop") {
-    if (plan) return;
-    await appendStopGate(transaction, {
-      organizationId: input.organizationId,
-      runId: input.runId,
-      ordinal: input.ordinal,
-      reason: outcome.reason,
-      decisionId: input.decisionId,
-    });
-  } else if (outcome.decision === "proceed") {
+  if (outcome.decision === "proceed") {
     await requestRunStageApproval(transaction, {
       organizationId: input.organizationId,
       runId: input.runId,
@@ -506,21 +480,6 @@ function auditedFaultCode(faultCode: string): string | null {
   return Object.hasOwn(FAULTS, faultCode) ? faultCode : null;
 }
 
-/**
- * Records the stop that a terminal `review.independent` failure means. It runs
- * only once the result route has decided the failure is final (the job was not
- * requeued), so a retryable fault that gets another attempt records nothing.
- * The decision has no cycle, because a review that did not complete leaves
- * none; its head is the run's candidate, and its base and policy come from the
- * job's pins when those are readable. The `delivery_gate` step is appended
- * beside the failed review step so the run reads the same on every stop path.
- *
- * Returns null for a run with no review loop. A refusal here must not keep a
- * failed result from being recorded, so a `StandardError` rolls back to a
- * savepoint, leaves one `delivery.review.stop` audit entry of outcome `failed`
- * and lets the failure complete; the run still fails because its review step
- * did. Any other error is rethrown.
- */
 export async function recordReviewJobFailure(
   transaction: PgTransactionClient,
   input: StopInput,
@@ -575,15 +534,6 @@ export async function recordReviewJobFailure(
       blockingFingerprints: [],
       limits,
     });
-    if (!isPlanRunSnapshot(facts.snapshot)) {
-      await appendStopGate(transaction, {
-        organizationId,
-        runId: job.runId,
-        ordinal,
-        reason,
-        decisionId,
-      });
-    }
     const audited = await appendAudit(transaction, {
       organizationId,
       principalId: identity.host.principal_id,

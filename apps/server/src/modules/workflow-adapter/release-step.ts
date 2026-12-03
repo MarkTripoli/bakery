@@ -29,20 +29,10 @@ function planRunActions(frozen: JsonRecord): readonly string[] | null {
   }
 }
 
-function flatRunActions(frozen: JsonRecord): readonly string[] | null {
-  const steps = recordOf(frozen.workflow)?.normalizedSpec;
-  const list = recordOf(steps)?.steps;
-  if (!Array.isArray(list)) return null;
-  return list.flatMap((entry) => {
-    const uses = recordOf(entry)?.uses;
-    return typeof uses === "string" && uses.length > 0 ? [uses] : [];
-  });
-}
-
 export function releaseStepOf(snapshot: unknown): RunReleaseStep {
   const frozen = recordOf(snapshot);
   if (frozen === undefined) return "unknown";
-  const actions = planRunActions(frozen) ?? flatRunActions(frozen);
+  const actions = planRunActions(frozen);
   if (actions === null) return "unknown";
   const mergeAt = actions.indexOf(MERGE_STEP);
   if (mergeAt === -1) return "no";
