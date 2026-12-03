@@ -97,8 +97,8 @@ import {
 } from "./intake-receipts.ts";
 import {
   createInstallationListHandler,
+  createUpdateInstallation,
   getInstallation,
-  updateInstallation,
 } from "./installations.ts";
 import {
   authorizeEffectRead,
@@ -1147,7 +1147,7 @@ export function createIntegrationsActionRegistry(
     output: contractSchemas.IntegrationInstallation,
     explicitIdempotency: "key-and-if-match",
     policy: { ...policy, type: ActionKind.Command, sessionOnly: true },
-    handler: updateInstallation,
+    handler: createUpdateInstallation(dependencies.integrationRegistry),
   });
 
   // GitHub's signed webhook: no session and no organization; the raw-body

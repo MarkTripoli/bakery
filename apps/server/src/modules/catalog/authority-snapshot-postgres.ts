@@ -12,6 +12,7 @@ import {
 import { resolveOrganizationActor } from "../auth/adapters/authority-postgres.ts";
 import { organizationPermissions } from "../auth/application/authorize.ts";
 import type {
+  ActiveIntegration,
   ActiveIntegrationRegistry,
   AuthoritySnapshot,
   AuthoritySnapshotPort,
@@ -27,6 +28,16 @@ import type { HostResourceKind } from "./integration-gate-profiles.ts";
 const PROVIDER_IDS: Readonly<Record<string, string>> = Object.freeze({
   github: "bakery.github",
 });
+
+export function installationIntegration(
+  registry: ActiveIntegrationRegistry,
+  provider: string,
+): ActiveIntegration | undefined {
+  const providerId = Object.hasOwn(PROVIDER_IDS, provider)
+    ? PROVIDER_IDS[provider]
+    : registry.getProvider(provider)?.integrationId;
+  return providerId ? registry.get(providerId) : undefined;
+}
 
 /** Stored resource kinds as the gate's provider resource kinds. */
 const RESOURCE_KINDS: Readonly<Record<string, string>> = Object.freeze({
@@ -169,11 +180,12 @@ export async function loadSnapshot(
   const row = result.rows[0];
   if (!row || row.resource_archived) return null;
 
-  const providerId = Object.hasOwn(PROVIDER_IDS, row.installation_provider)
-    ? PROVIDER_IDS[row.installation_provider]
-    : registry.getProvider(row.installation_provider)?.integrationId;
-  const integration = providerId ? registry.get(providerId) : undefined;
-  if (!providerId || !integration) return null;
+  const integration = installationIntegration(
+    registry,
+    row.installation_provider,
+  );
+  if (!integration) return null;
+  const providerId = integration.providerId;
   const kind = Object.hasOwn(RESOURCE_KINDS, row.resource_kind)
     ? RESOURCE_KINDS[row.resource_kind]
     : Object.hasOwn(integration.profile.resourceKinds, row.resource_kind)

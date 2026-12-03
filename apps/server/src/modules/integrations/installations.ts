@@ -9,7 +9,8 @@ import {
   decodeCursor,
   encodeCursor,
 } from "../../platform/cursor.ts";
-import { deployedIntegrations } from "../catalog/integration-gate-registry.ts";
+import type { ActiveIntegrationRegistry } from "../catalog/integration-gate.ts";
+import { installationIntegration } from "../catalog/authority-snapshot-postgres.ts";
 import { GITHUB_PROVIDER_ID, installationActor } from "./postgres.ts";
 import { requireExpectedVersion } from "./updates.ts";
 import { recordAuthAudit } from "../auth/application/audit.ts";
@@ -156,19 +157,28 @@ export function createInstallationListHandler(cursorSecret: string) {
   };
 }
 
-function declaredScopes(provider: string): ReadonlySet<string> {
-  const integration = deployedIntegrations.find((candidate) =>
-    candidate.manifest.id === `bakery.${provider}`
-  );
+function declaredScopes(
+  registry: ActiveIntegrationRegistry,
+  provider: string,
+): ReadonlySet<string> {
+  const integration = installationIntegration(registry, provider);
   return new Set(
     integration === undefined ? [] : [
-      ...integration.manifest.bakery.required,
-      ...integration.manifest.bakery.optional,
+      ...integration.definition.manifest.bakery.required,
+      ...integration.definition.manifest.bakery.optional,
     ],
   );
 }
 
-export async function updateInstallation(
+export function createUpdateInstallation(
+  registry: ActiveIntegrationRegistry,
+) {
+  return (context: ActionContext, input: InstallationUpdate) =>
+    updateInstallation(registry, context, input);
+}
+
+async function updateInstallation(
+  registry: ActiveIntegrationRegistry,
   context: ActionContext,
   input: InstallationUpdate,
 ): Promise<Installation> {
@@ -187,7 +197,7 @@ export async function updateInstallation(
   if (row === undefined) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
-  const declared = declaredScopes(row.provider);
+  const declared = declaredScopes(registry, row.provider);
   if (scopes.some((scope) => !declared.has(scope))) {
     throw new StandardError({ code: "UNPROCESSABLE" });
   }
