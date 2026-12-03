@@ -13,6 +13,7 @@ import {
   sharedUnavailableCopy,
 } from "../pages/shared/SharedUnavailable.tsx";
 import { landingDestination } from "./landing.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 type Destination = NonNullable<ReturnType<typeof landingDestination>>;
 
@@ -136,15 +137,17 @@ export function NotificationOpening(
           />
         )
         : (
-          <UI.Stack
-            aria-busy="true"
-            aria-label={translate("notifications.loading")}
-            gap="compact"
-          >
-            {Array.from({ length: 3 }).map((_, index) => (
-              <UI.Skeleton key={index} shape="text" />
-            ))}
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("notifications.loading")}
+              gap="compact"
+            >
+              {Array.from({ length: 3 }).map((_, index) => (
+                <UI.Skeleton key={index} shape="text" />
+              ))}
+            </UI.Stack>
+          </LoadingArea>
         )}
       {gone && marking === "done"
         ? (

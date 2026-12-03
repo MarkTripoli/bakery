@@ -38,7 +38,7 @@ export function InstallationRestorePage() {
   const forbidden = read.isError && isForbiddenFailure(read.error as never);
   const state: RestoreScreenState = forbidden
     ? "forbidden"
-    : read.isLoading
+    : read.isPending
     ? "loading"
     : read.isError
     ? "error"

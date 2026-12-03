@@ -19,6 +19,7 @@ import {
   USAGE_PERIODS,
   type UsagePeriod,
 } from "./usage/usage-window.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * Installation-wide usage, for installation administrators.
@@ -404,20 +405,22 @@ export function InstallationUsageScreen(
           )
           : state === "loading"
           ? (
-            <UI.Stack
-              aria-label={translate("installation.usage.loading")}
-              role="status"
-            >
-              <UI.Inline gap="standard" variant="thirds">
-                <UI.Skeleton shape="surface" />
-                <UI.Skeleton shape="surface" />
-                <UI.Skeleton shape="surface" />
-              </UI.Inline>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea>
+              <UI.Stack
+                aria-label={translate("installation.usage.loading")}
+                role="status"
+              >
+                <UI.Inline gap="standard" variant="thirds">
+                  <UI.Skeleton shape="surface" />
+                  <UI.Skeleton shape="surface" />
+                  <UI.Skeleton shape="surface" />
+                </UI.Inline>
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )
           : state === "error"
           ? (

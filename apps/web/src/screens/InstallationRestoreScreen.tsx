@@ -6,6 +6,7 @@ import type {
 } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { CopyValueButton } from "../pages/CopyValueButton.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** The three steps of the ordered re-enable, in the order they are taken. */
 export const RESTORE_STEPS: readonly {
@@ -99,15 +100,17 @@ export function InstallationRestoreScreen(
         </UI.Heading>
         {state === "loading"
           ? (
-            <UI.Stack
-              aria-busy="true"
-              aria-label={translate("installation.restore.loading")}
-              gap="standard"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea>
+              <UI.Stack
+                aria-busy="true"
+                aria-label={translate("installation.restore.loading")}
+                gap="standard"
+              >
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )
           : state === "error"
           ? (

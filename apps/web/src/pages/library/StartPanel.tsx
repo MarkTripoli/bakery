@@ -8,6 +8,7 @@ import {
 } from "@bakery/contracts/workflow-starts";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import {
   briefInput,
   budgetText,
@@ -169,6 +170,7 @@ function ReadOnlyStart(
   },
 ) {
   const copy = useStartCopy();
+  const offline = useOffline();
   const need = start.on.kind === "schedule"
     ? SCHEDULE_REPOSITORY
     : repositoryNeed(needs);
@@ -193,11 +195,13 @@ function ReadOnlyStart(
             timezone: start.on.timezone,
           })}
       </UI.Text>
-      <UI.Text>
-        {chosen === undefined
-          ? copy("anyRepository")
-          : copy("readRepository", { name: chosen.name })}
-      </UI.Text>
+      {offline && repositories.state === "loading" ? <OfflineRead /> : (
+        <UI.Text>
+          {chosen === undefined
+            ? copy("anyRepository")
+            : copy("readRepository", { name: chosen.name })}
+        </UI.Text>
+      )}
       <UI.Text>{copy("readBudget", { amount: start.budgetUsd ?? 0 })}</UI.Text>
     </>
   );
@@ -444,6 +448,7 @@ function RepositoryField(
   },
 ) {
   const copy = useStartCopy();
+  const offline = useOffline();
   const value = chosenRepository(start, need, repositories.list);
   const choosable = need === undefined
     ? repositories.list.filter((one) => one.eventRepositoryId !== null)
@@ -456,27 +461,33 @@ function RepositoryField(
     : "chooseRepository";
   return (
     <UI.Stack gap="tight">
-      <UI.Combobox
-        disabled={repositories.state !== "ready"}
-        error={problem === undefined ? undefined : copy("problem.repository")}
-        id={`${base}-repository`}
-        label={copy("repository")}
-        onChange={(event) => {
-          const id = event.currentTarget.value;
-          onChange(
-            withRepository(
-              start,
-              need,
-              repositories.list.find((one) => one.id === id),
-            ),
-          );
-        }}
-        options={[
-          { value: "", label: copy(placeholder) },
-          ...choosable.map((one) => ({ value: one.id, label: one.name })),
-        ]}
-        value={value}
-      />
+      {offline && repositories.state === "loading"
+        ? <OfflineRead />
+        : (
+          <UI.Combobox
+            disabled={repositories.state !== "ready"}
+            error={problem === undefined
+              ? undefined
+              : copy("problem.repository")}
+            id={`${base}-repository`}
+            label={copy("repository")}
+            onChange={(event) => {
+              const id = event.currentTarget.value;
+              onChange(
+                withRepository(
+                  start,
+                  need,
+                  repositories.list.find((one) => one.id === id),
+                ),
+              );
+            }}
+            options={[
+              { value: "", label: copy(placeholder) },
+              ...choosable.map((one) => ({ value: one.id, label: one.name })),
+            ]}
+            value={value}
+          />
+        )}
       {repositories.state === "failed"
         ? (
           <UI.InlineNotice

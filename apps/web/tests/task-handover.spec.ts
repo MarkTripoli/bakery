@@ -1103,9 +1103,10 @@ test.describe("hand over a running step to a new session", () => {
     await openSettled(page, world());
     await goOffline(page);
     await button(page).click();
-    await expect(page.getByTestId("handover-read-failed")).toHaveText(
-      "The saved point is read again by itself when you are back online.",
+    await expect(card(page).getByTestId("offline-read")).toHaveText(
+      "You’re offline. This loads when the connection is back.",
     );
+    await expect(page.getByTestId("handover-read-failed")).toHaveCount(0);
     await expect(page.getByTestId("handover-retry")).toHaveCount(0);
     await expect(card(page).getByRole("progressbar")).toHaveCount(0);
     await still(page, "read-offline");
@@ -1117,7 +1118,7 @@ test.describe("hand over a running step to a new session", () => {
     await openSettled(page, world());
     await goOffline(page);
     await button(page).click();
-    await expect(page.getByTestId("handover-read-failed")).toBeVisible();
+    await expect(card(page).getByTestId("offline-read")).toBeVisible();
     const composer = page.getByPlaceholder("Message this task…");
     await composer.focus();
     await context.setOffline(false);

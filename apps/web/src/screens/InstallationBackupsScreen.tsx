@@ -41,6 +41,7 @@ import {
   startedByKey,
   takenAt,
 } from "./backups/backups-model.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const DETAIL_SEPARATOR = " \u00b7 ";
 
@@ -260,18 +261,20 @@ export function InstallationBackupsScreen(
         />
         {state === "loading"
           ? (
-            <UI.Stack
-              aria-busy="true"
-              aria-label={translate("installation.backups.loading")}
-              gap="standard"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea>
+              <UI.Stack
+                aria-busy="true"
+                aria-label={translate("installation.backups.loading")}
+                gap="standard"
+              >
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )
           : state === "error" || status === null
           ? (
@@ -577,10 +580,12 @@ function RunList(props: InstallationBackupsScreenProps) {
     >
       {runs.state === "loading"
         ? (
-          <UI.Stack aria-busy="true" gap="standard">
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack aria-busy="true" gap="standard">
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )
         : phone
         ? (
@@ -739,7 +744,11 @@ function DrillList(props: InstallationBackupsScreenProps) {
       variant="stack"
     >
       {drills.state === "loading"
-        ? <UI.Skeleton shape="row" />
+        ? (
+          <LoadingArea>
+            <UI.Skeleton shape="row" />
+          </LoadingArea>
+        )
         : drills.rows.length === 0 && drills.state === "ready"
         ? (
           <UI.Text data-result="no-drills" variant="muted">
