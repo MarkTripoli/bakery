@@ -34,6 +34,7 @@ import {
 } from "../../platform/cursor.ts";
 import type { PgDatabase } from "../../platform/database.ts";
 import {
+  isPostgresForeignKeyRefusal,
   POSTGRES_UNIQUE_VIOLATION,
   postgresErrorCode,
 } from "../../platform/postgres-errors.ts";
@@ -70,7 +71,6 @@ type TestResult = z.output<typeof contractSchemas.SandboxProviderTestResult>;
 
 export const SANDBOX_PROVIDER_TEST_TIMEOUT_MS = 60_000;
 const SECRET_PROVIDER = "sandbox";
-const POSTGRES_FOREIGN_KEY_VIOLATION = "23503";
 
 type Row = {
   id: string;
@@ -247,14 +247,13 @@ export async function createSandboxProviderSettings(
       ],
     )).rows[0];
   } catch (error) {
-    const code = postgresErrorCode(error);
-    if (code === POSTGRES_UNIQUE_VIOLATION) {
+    if (postgresErrorCode(error) === POSTGRES_UNIQUE_VIOLATION) {
       throw new StandardError({
         code: "STATE_CONFLICT",
         params: { reason: "provider_taken" },
       });
     }
-    if (code === POSTGRES_FOREIGN_KEY_VIOLATION) {
+    if (isPostgresForeignKeyRefusal(error)) {
       throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
     }
     throw error;
