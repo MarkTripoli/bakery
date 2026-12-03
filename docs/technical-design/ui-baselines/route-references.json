@@ -1600,6 +1600,27 @@
       "frames": []
     },
     {
+      "routeId": "installation-sandbox-providers",
+      "path": "/installation/sandbox-providers",
+      "status": "no-mock",
+      "rationale": "The sandbox providers table, with its empty state and Add provider. The design is the UX design comment on issue 866; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-sandbox-providers spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-sandbox-provider-new",
+      "path": "/installation/sandbox-providers/new",
+      "status": "no-mock",
+      "rationale": "Adding a sandbox provider on its own page. The design is the UX design comment on issue 866; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-sandbox-providers spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-sandbox-provider",
+      "path": "/installation/sandbox-providers/$providerId",
+      "status": "no-mock",
+      "rationale": "One sandbox provider on its own page, with its settings and Test connection. The design is the UX design comment on issue 866; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-sandbox-providers spec.",
+      "frames": []
+    },
+    {
       "routeId": "organization-storage",
       "path": "/organization/storage",
       "status": "no-mock",

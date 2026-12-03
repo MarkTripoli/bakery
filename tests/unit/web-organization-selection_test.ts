@@ -219,6 +219,12 @@ function fakeApi(
       test: rejecting,
       rotateSecret: rejecting,
     },
+    sandboxProviders: {
+      list: rejecting,
+      create: rejecting,
+      update: rejecting,
+      test: rejecting,
+    },
     alerts: { list: rejecting },
     installationRestore: { get: rejecting, step: rejecting },
     backups: {

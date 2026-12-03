@@ -87,6 +87,11 @@ export function InstallationSettingsNavigation(
           label: translate("shell.navigation.monitoring"),
         },
         {
+          id: "installation-sandbox-providers",
+          href: "/installation/sandbox-providers",
+          label: translate("installation.sandbox.title"),
+        },
+        {
           // Below the settings it reports on, above the audit trail: usage is
           // what the installation spent, and an administrator looking for it
           // looks here first.
