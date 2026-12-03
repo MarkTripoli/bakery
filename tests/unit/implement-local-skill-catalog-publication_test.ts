@@ -360,6 +360,7 @@ Deno.test("Bakery migrations follow the globally unique migration sequence", asy
       "0408_neutral_revision_columns",
       "0409_event_subscription_admin",
       "0412_installation_scope_approvals",
+      "0413_storage_snapshot_files",
     ],
   );
 });

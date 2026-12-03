@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  type WorkspaceAccess,
+  type WorkspaceDeclaration,
+  WorkspaceDeclarationSchema,
+} from "./workspace-contract.ts";
 
 /**
  * Slice A of the one-engine design (chapter 25 §15.1, O23): the kernel is
@@ -15,17 +20,13 @@ import { z } from "zod";
 /** Longest accepted work type label; bounds the stored text column. */
 export const WORK_TYPE_LABEL_MAX_LENGTH = 40;
 
-/**
- * Lowercase kebab-case token. Shared by work type labels and workspace aliases
- * so both are stable identifiers rather than free display text.
- */
 const LABEL_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 const labelSchema = (what: string) =>
   z.string().min(1).max(WORK_TYPE_LABEL_MAX_LENGTH).regex(LABEL_PATTERN, {
     message: `A ${what} is a lowercase kebab-case token.`,
   }).describe(
-    `Organization ${what} naming this kind of work or workspace, one to ${WORK_TYPE_LABEL_MAX_LENGTH} characters of lowercase letters, digits and single hyphens.`,
+    `Organization ${what} as a stable identifier, one to ${WORK_TYPE_LABEL_MAX_LENGTH} characters of lowercase letters, digits and single hyphens.`,
   );
 
 /**
@@ -38,31 +39,12 @@ export function isWorkTypeLabel(value: unknown): value is string {
     .success;
 }
 
-/** Access a step asks for on a workspace mount. */
-export const WORKSPACE_ACCESS = Object.freeze(["read", "write"] as const);
-export type WorkspaceAccess = typeof WORKSPACE_ACCESS[number];
-
-/**
- * One `workspace: {name, access}` declaration on a step. A name is an alias the
- * workflow uses; the workspace kind behind the alias is the pack's business.
- */
-export const StepWorkspaceDeclarationSchema = z.object({
-  name: labelSchema("workspace name"),
-  access: z.enum(WORKSPACE_ACCESS).describe(
-    "Whether the step reads the workspace only or may change it; a write mount is what makes the step a writer for the one-writer rule.",
-  ),
-}).strict().describe(
-  "One workspace a step declares: the alias it refers to and whether the step reads or writes it.",
-);
-export type StepWorkspaceDeclaration = z.output<
-  typeof StepWorkspaceDeclarationSchema
->;
-
 /** Why a run needs a workspace, or does not. */
 export const WORKSPACE_REQUIREMENT_REASONS = Object.freeze(
   [
     "no_step_declares_a_workspace",
     "a_step_requires_a_workspace",
+    "declared_workspaces_are_folders",
   ] as const,
 );
 export type WorkspaceRequirementReason =
@@ -70,7 +52,7 @@ export type WorkspaceRequirementReason =
 
 export type WorkspaceRequirement = {
   required: boolean;
-  workspaces: StepWorkspaceDeclaration[];
+  workspaces: WorkspaceDeclaration[];
   reason: WorkspaceRequirementReason;
 };
 
@@ -85,6 +67,7 @@ export type StepWorkspacePredicate = (step: Record<string, unknown>) => boolean;
 
 export type WorkspaceRequirementOptions = {
   readonly stepRequiresWorkspace?: StepWorkspacePredicate;
+  readonly folderWorkspaces?: ReadonlySet<string>;
 };
 
 /** Thrown when a step's workspace declaration cannot be read. */
@@ -167,7 +150,7 @@ function collectWorkspaceDeclarations(
   }
 
   if (step.workspace !== undefined) {
-    const parsed = StepWorkspaceDeclarationSchema.safeParse(step.workspace);
+    const parsed = WorkspaceDeclarationSchema.safeParse(step.workspace);
     if (!parsed.success) {
       throw new WorkspaceDeclarationError(
         `A step's workspace declaration is invalid: ${
@@ -182,7 +165,7 @@ function collectWorkspaceDeclarations(
       parsed.data.name,
       previous === "write" || parsed.data.access === "write" ? "write" : "read",
     );
-    required = true;
+    if (!options.folderWorkspaces?.has(parsed.data.name)) required = true;
   }
 
   for (const key of NESTED_STEP_KEYS) {
@@ -241,6 +224,8 @@ export function deriveWorkspaceRequirement(
     workspaces,
     reason: required
       ? "a_step_requires_a_workspace"
+      : workspaces.length > 0
+      ? "declared_workspaces_are_folders"
       : "no_step_declares_a_workspace",
   };
 }
