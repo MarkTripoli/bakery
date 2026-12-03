@@ -6,7 +6,7 @@ import { runRequestsQueryOptions } from "../../api/query.ts";
 import { failureStatus } from "../../app/async-state.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { stepTitle } from "../task-timeline.ts";
+import { stepTitleAmong } from "../task-timeline.ts";
 import {
   expiryOutcome,
   fallbackLines,
@@ -94,7 +94,7 @@ export function WaitingFor(
           {lines.length > 1
             ? (
               <UI.Text variant="caption">
-                {stepTitle(translate, line.stepKey)}
+                {stepTitleAmong(translate, steps, line.stepKey)}
               </UI.Text>
             )
             : null}

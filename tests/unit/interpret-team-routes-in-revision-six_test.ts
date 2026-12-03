@@ -84,11 +84,16 @@ Deno.test("revision 6 sends an escalation to the escalation seat", async () => {
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 6 halts for a person when the hop limit is reached with a seat still to visit", async () => {
+Deno.test("revision 6 has the escalation seat pick an exit once the handoffs are used up", async () => {
   const document = await compiled([team(3), noop("after")]);
   const run = drive(
     document,
-    scripted(["reviewer", "writer", "reviewer"]),
+    (_step, trace) =>
+      trace.length === 5 ? completed({}) : handoff(
+        ["reviewer", "writer", "reviewer", "dropped"][
+          trace.length - 1
+        ]!,
+      ),
     {},
     revisionSix,
   );
@@ -96,12 +101,30 @@ Deno.test("revision 6 halts for a person when the hop limit is reached with a se
     "team@1.writer",
     "team@2.reviewer",
     "team@3.writer",
+    "team@4.lead",
+    "after",
   ]);
-  assertEquals(run.next, {
-    kind: "halted",
-    outcome: "needs_human",
-    key: "team",
+  assertEquals(inputOf(run.dispatched[3]!), {
+    route: {
+      seat: "lead",
+      handsTo: ["done", "dropped"],
+      deciding: true,
+      fromSeat: "writer",
+      fromSummary: "to reviewer",
+    },
   });
+  assertEquals(run.next, { kind: "finished" });
+});
+
+Deno.test("revision 6 refuses a deciding visit that hands the work to another seat", async () => {
+  const document = await compiled([team(1)]);
+  for (const target of ["writer", "escalate"]) {
+    const error = assertThrows(() =>
+      drive(document, scripted(["reviewer", target]), {}, revisionSix)
+    );
+    assert(error instanceof WorkflowInterpreterError);
+    assertEquals(error.code, "route_handoff_invalid");
+  }
 });
 
 Deno.test("revision 6 halts a route on a visit that does not complete", async () => {
@@ -139,6 +162,49 @@ Deno.test("revision 6 refuses a handoff off the seat's declared paths or missing
     assert(error instanceof WorkflowInterpreterError);
     assertEquals(error.code, "route_handoff_invalid");
   }
+});
+
+Deno.test("revision 6 tells each visit its seat, where it may hand the work and what the last seat said", async () => {
+  const document = await compiled([team()]);
+  const run = drive(document, scripted(["reviewer", "done"]), {}, revisionSix);
+  assertEquals(run.dispatched.map(inputOf), [
+    { route: { seat: "writer", handsTo: ["reviewer", "escalate"] } },
+    {
+      route: {
+        seat: "reviewer",
+        handsTo: ["done", "writer", "escalate"],
+        fromSeat: "writer",
+        fromSummary: "to reviewer",
+      },
+    },
+  ]);
+});
+
+Deno.test("revision 6 gives every seat visit a second attempt and keeps a larger retry", async () => {
+  const document = await compiled([{
+    id: "team",
+    route: {
+      entry: "writer",
+      maxHops: 2,
+      exits: ["done"],
+      seats: [
+        seat("writer", ["reviewer"]),
+        {
+          ...seat("reviewer", ["done"]),
+          uses: "delivery.health",
+          with: { deploymentId: "00000000-0000-4000-8000-0000000000d1" },
+          retry: { maxAttempts: 3 },
+        },
+      ],
+    },
+  }]);
+  const run = drive(document, scripted(["reviewer", "done"]), {}, revisionSix);
+  assertEquals(
+    run.dispatched.map((step) =>
+      step.kind === "action" ? step.retry.maxAttempts : null
+    ),
+    [2, 3],
+  );
 });
 
 Deno.test("revision 6 lets a later step read the route's exit, hops and summary", async () => {

@@ -8,7 +8,11 @@ import { rememberAuthoredOrder } from "./authored-order.ts";
 import type { WorkflowCallNode } from "../call.ts";
 import { parseReferenceText } from "../reference.ts";
 import { HUMAN_APPROVAL_EVENT as HUMAN_APPROVAL_COMPILER_EVENT } from "../../human-approval.ts";
-import { parseDuration, WORKFLOW_COMPILER_LIMITS } from "../limits.ts";
+import {
+  parseDuration,
+  routeVisits,
+  WORKFLOW_COMPILER_LIMITS,
+} from "../limits.ts";
 import {
   KNOWN_CAPABILITIES,
   REGISTERED_ACTION_NAMES,
@@ -1773,7 +1777,8 @@ function shapeRoute(
   }
   if (
     maxHops > 0 && seats.length > 0 &&
-    seats.length * maxHops > WORKFLOW_COMPILER_LIMITS.expandedSteps
+    seats.length * routeVisits(maxHops) >
+      WORKFLOW_COMPILER_LIMITS.expandedSteps
   ) {
     report(context, [...bodyPath, "maxHops"], "route_expansion_exceeded");
     failed = true;

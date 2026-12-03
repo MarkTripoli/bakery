@@ -30,7 +30,11 @@ import {
   readRunsWaitingOnAgent,
 } from "../execution/worker-agents.ts";
 import { readRunReleaseStep } from "../workflow-adapter/release-step.ts";
-import { readLimitStop } from "../workflow-adapter/limit-stop.ts";
+import { withStepPasses } from "../workflow-adapter/step-passes.ts";
+import {
+  readLimitStop,
+  readSeatLimitStop,
+} from "../workflow-adapter/limit-stop.ts";
 
 const RUN_ORDERING = "createdAt:desc,id:desc";
 const RUN_STEP_ORDERING = "position:asc,iteration:asc,id:asc";
@@ -430,6 +434,8 @@ export function createRunQueryHandlers(secret: string) {
         limitStop: run.status === "failed"
           ? await readLimitStop(transaction, organizationId, run.id) ?? null
           : null,
+        seatLimitStop: run.status === "failed" &&
+          await readSeatLimitStop(transaction, organizationId, run.id),
       };
     },
 
@@ -506,7 +512,11 @@ export function createRunQueryHandlers(secret: string) {
       );
       const visible = result.rows.slice(0, limit);
       const last = visible.at(-1);
-      const items = visible.map(toRunStep);
+      const items = await withStepPasses(
+        transaction,
+        { organizationId, runId },
+        visible.map(toRunStep),
+      );
       const terminalStep = items.find((step) =>
         terminalRunStepStatuses[step.status] === true
       );

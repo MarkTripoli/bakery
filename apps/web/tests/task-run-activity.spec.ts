@@ -244,6 +244,21 @@ const rows = (page: Page) => page.locator(".ui-run-timeline__event");
 const row = (page: Page, text: string) => rows(page).filter({ hasText: text });
 
 test.describe("what agents did, in the run record", () => {
+  test("a team turn is named in the activity as it is on its step", async ({ page }) => {
+    const stepKey = "team@2.lead_reviewer";
+    await open(page, {
+      steps: [{
+        ...step(21, stepKey, "running"),
+        passes: [{ loop: "route", pass: 2, max: 3 }],
+      }],
+      activity: [
+        entry(1, { kind: "steered", stepKey, message: "Look again." }),
+      ],
+    });
+    await expect(row(page, "Agent steered Lead reviewer · turn 2"))
+      .toContainText("Look again.");
+  });
+
   test("steers, started tasks and refusals are rows with the actor's name", async ({ page }) => {
     await open(page);
 

@@ -258,3 +258,23 @@ Deno.test("a team route is one box with its seats in a row, entry first, joined 
   );
   assertEquals(columns, [0, 344]);
 });
+
+Deno.test("a team of agent seats leaves no room for a notice", () => {
+  const graph = canvasGraph(treeOf({
+    steps: [{
+      id: "team",
+      route: {
+        entry: "writer",
+        maxHops: 2,
+        exits: ["done"],
+        seats: [{ id: "writer", uses: "agent.freeform", handsTo: ["done"] }],
+      },
+    }],
+  }));
+  const box = graph.blocks.find((block) => block.label === "team")!;
+  const laid = elkGraph(graph).children!.find((node) => node.id === box.id)!;
+  assertEquals(
+    laid.layoutOptions!["elk.padding"],
+    "[top=64,left=16,bottom=48,right=16]",
+  );
+});

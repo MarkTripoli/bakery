@@ -29,6 +29,10 @@ import {
 } from "../integrations/discovery-workflow.ts";
 import { createIntegrationIntakeRetention } from "../integrations/intake-retention.ts";
 import { createBlobUploadReaper } from "../knowledge/blob-upload-reaper.ts";
+import {
+  createSandboxReaper,
+  registrySandboxDependencies,
+} from "./sandbox-ledger.ts";
 import { createStorageRetentionReaper } from "../knowledge/storage-retention-reaper.ts";
 import {
   createStorageConnectionSyncWorkflow,
@@ -296,6 +300,13 @@ export function createDefaultInngestFunctions(options: {
         createBlobUploadReaper({
           client: options.client,
           database: options.database,
+        }),
+        createSandboxReaper({
+          client: options.client,
+          database: options.database,
+          dependencies: registrySandboxDependencies(
+            options.integrations.secretsKey,
+          ),
         }),
         createStorageRetentionReaper({
           client: options.client,

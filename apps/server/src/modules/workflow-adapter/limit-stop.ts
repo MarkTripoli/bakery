@@ -40,3 +40,19 @@ export async function readLimitStop(
     max: max as number,
   };
 }
+
+export async function readSeatLimitStop(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<boolean> {
+  const found = await transaction.query<{ stopped: boolean }>(
+    `select exists (
+       select 1 from bakery.run_steps
+        where organization_id = $1 and run_id = $2 and status = 'failed'
+          and error->>'code' = 'FREEFORM_HANDOFF_CAPPED'
+     ) as stopped`,
+    [organizationId, runId],
+  );
+  return found.rows[0]!.stopped;
+}

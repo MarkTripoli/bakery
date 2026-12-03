@@ -691,7 +691,7 @@ Deno.test({
       20_000,
     );
     assertEquals(freeformResult(run.outcome).status, "failed");
-    assert(run.published[0].includes("limit of 1 turns after 2 turns"));
+    assert(run.published[0].includes("limit of 1 turn after 2 turns"));
   },
 });
 

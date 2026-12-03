@@ -623,9 +623,11 @@ DeployInput          = {releaseId: string minLength=1, environment: string minLe
 DeployOutput         = {deploymentId: uuid, commitSha: string minLength=1, status: enum(accepted|queued|deploying), providerEffectId: string minLength=1}
 HealthInput          = {deploymentId: uuid}
 HealthOutput         = {deploymentId: uuid, status: enum(healthy|degraded|failed), checkedAt: datetime, evidenceArtifact: ArtifactRef}
-FreeformInput        = {prompt: string minLength=1, maxTurns: integer 1..50, timeout: duration, maxCostUsd: number 0..100, allowedTools: string[] maxItems=20}
-FreeformOutput       = {sessionId: uuid, artifacts: ArtifactRef[], status: enum(completed|failed|canceled|timed_out), claudeCodeVersion?: string|null, codexVersion?: string|null, piVersion?: string|null, model?: string|null, telemetry?: FreeformTelemetry}
+FreeformInput        = {prompt: string minLength=1, maxTurns: integer 1..50, timeout: duration, maxCostUsd: number 0..100, allowedTools: string[] maxItems=20, route?: RouteVisit}
+FreeformOutput       = {sessionId: uuid, artifacts: ArtifactRef[], status: enum(completed|failed|canceled|timed_out), handoff?: RouteHandoff, claudeCodeVersion?: string|null, codexVersion?: string|null, piVersion?: string|null, model?: string|null, telemetry?: FreeformTelemetry}
 FreeformTelemetry    = {total_cost_usd?: number|null >= 0, tokens?: integer >= 0, cost_usd?: number >= 0, unpriced_tokens?: integer >= 0}
+RouteVisit           = {seat: string 1..64, handsTo: string[] 1..33, deciding?: boolean, fromSeat?: string 0..64, fromSummary?: string 0..1200}
+RouteHandoff         = {to: string 1..64, summary: string 1..1200}
 EmptyInput           = {}
 EmptyOutput          = {}
 ArtifactPublishInput = {artifact: ArtifactRef}
@@ -639,6 +641,15 @@ DeliveryDecision     = {id: uuid, runId: uuid, ordinal: integer min=0, reviewCyc
 DeliveryLoopLimits   = {maxRepairCycles: integer 0..8, maxLoopDurationMs: integer 1..86400000, maxFindings: integer 1..25}
 BillingConfig         = {provider: string minLength=1, billingAccountId: string minLength=1, model: string minLength=1, billingRoute: enum(api|subscription), maxTokens: integer 1..200000, maxUsdReservation: number 0..1000, pricingMetadataSnapshot: string minLength=1}
 ```
+
+A team visit tells the session its seat, the names it may hand to and the
+previous seat's summary. The session ends its answer with a `handoff` block that
+becomes `RouteHandoff`; a session stopped by its turn, cost or time limit
+before writing a valid block fails once, naming the limit. Otherwise a missing
+or invalid block is a retryable fault, and
+each seat visit gets at least two attempts. Once the team's `maxHops` handoffs
+are used up, the escalation seat gets one more, deciding visit whose only names
+are the exits. A run starts only a team whose seats are all `agent.freeform`.
 
 `CheckOutput.failedCheckIds` is empty when all required checks pass and
 otherwise lists the check run IDs of the required observations that did not

@@ -51,6 +51,7 @@ Deno.test("export matches the list for the window, bounds the window and carries
   const key = await matrixSecretsKey();
   const f = await openInstallationFixture(true, {
     secretsKey: key.secretsKey,
+    sandboxes: key.sandboxes,
     githubAppClient: key.githubAppClient,
     backupDestinationProbe: key.backupDestinationProbe,
   });

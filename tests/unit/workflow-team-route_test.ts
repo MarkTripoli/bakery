@@ -4,6 +4,7 @@ import {
   exitsLine,
   filledBy,
   handsToLine,
+  holdsSeatRunsCannotStart,
   type Say,
   teamExitRows,
   teamLimitLines,
@@ -76,6 +77,29 @@ Deno.test("the team box says its name, its limit and who decides", () => {
     "Up to 4 handoffs, then Lead decides.",
   );
   assertEquals(exitsLine(route, say), "Ends when: done, dropped");
+});
+
+Deno.test("only a team with a seat that is not an agent session cannot be started", () => {
+  const agent = { id: "writer", uses: "agent.freeform", handsTo: ["done"] };
+  const team = (...seats: Record<string, unknown>[]) =>
+    routeOf({ ...authored, seats });
+  assertEquals(
+    holdsSeatRunsCannotStart(team(agent, { ...agent, id: "reviewer" })),
+    false,
+  );
+  for (
+    const other of [
+      { id: "lead", uses: "human.approval", handsTo: [] },
+      { id: "lead", uses: "task.brief", handsTo: [] },
+      { id: "lead", call: { workflow: "release-check" }, handsTo: [] },
+    ]
+  ) {
+    assertEquals(
+      holdsSeatRunsCannotStart(team(agent, other)),
+      true,
+      JSON.stringify(other),
+    );
+  }
 });
 
 Deno.test("without an escalation the entry seat decides, and without any seat to ask only the limit shows", () => {

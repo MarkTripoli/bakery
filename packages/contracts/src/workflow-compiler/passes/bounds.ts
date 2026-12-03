@@ -1,5 +1,5 @@
 import { type DiagnosticCollector, pointerOf } from "../diagnostics.ts";
-import { WORKFLOW_COMPILER_LIMITS } from "../limits.ts";
+import { routeVisits, WORKFLOW_COMPILER_LIMITS } from "../limits.ts";
 import type {
   WorkflowLane,
   WorkflowNode,
@@ -118,7 +118,7 @@ export function nodeWorstCase(node: WorkflowNode, depth = 1): WorstCase {
       for (const seat of node.seats) {
         visit = maximum(visit, nodeWorstCase(seat.step, depth + 1));
       }
-      return scale(visit, node.maxHops);
+      return scale(visit, routeVisits(node.maxHops));
     }
     case "parallel": {
       let total = zero();

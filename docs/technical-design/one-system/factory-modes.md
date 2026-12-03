@@ -154,7 +154,7 @@ seats: [...]
 
 ### 2.4 The route node, and why it is still a workflow
 
-**Semantics, defined by lowering.** A `route` with seats S1..Sn, entry E, exits X and `maxHops` H means exactly this, written in today's constructs:
+**Semantics, defined by lowering.** A `route` with seats S1..Sn, entry E, exits X and `maxHops` H means this, written in today's constructs, followed when the H rounds run out by one deciding visit of the escalation seat that must name an exit:
 
 ```yaml
 - id: team
@@ -298,7 +298,7 @@ handsTo:
 | **Gates before exits**: e.g. `done` requires a passing QA report and an approving review on the current candidate head | The QA verdict and the review findings themselves |
 | **WIP limits** from a closed counter set: open pull requests created by the team, items held per seat, items waiting for people. A move into a limited seat waits in the inbox while the limit is reached (back-pressure, never failure). Example: `open_pull_requests <= 8` blocks dispatch to the four developer seats. | Triage priority suggestions (a human sets priority) |
 | **Ping-pong limits**: at most N moves between the same two seats for one item (default 3), then escalate | Whether to send work back |
-| **Hop limit**: at most `maxHops` visits per item; the per-item worst case cost is `maxHops` x the most expensive seat visit, so the compiler's worst-case guarantee still holds | |
+| **Hop limit**: at most `maxHops` handoffs per item, then one deciding visit; the per-item worst case cost is `maxHops + 1` x the most expensive seat visit, so the compiler's worst-case guarantee still holds | |
 | **Budgets**: per visit (seat agent limits), per item (`limits`), per team per day (new) | How to spend the visit's budget |
 | Concurrency: seat `capacity`, team `maxActiveItems`, team `maxSessions` | |
 | Reviewer isolation for `role: reviewer` seats (deliver doc section 3.1 rule 4) | |

@@ -179,6 +179,7 @@ export async function openAuthFixture(options: {
   >[0]["telemetryDestinations"];
   /** Alert channel dependencies; tests share a fetch and an address policy. */
   alertChannels?: Parameters<typeof createApp>[0]["alertChannels"];
+  sandboxes?: Parameters<typeof createApp>[0]["sandboxes"];
   /** Extra runtime environment, such as the server budget policy. */
   env?: Record<string, string>;
 } = {}) {
@@ -303,6 +304,7 @@ export async function openAuthFixture(options: {
       mcpToolTransport: options.mcpToolTransport,
       telemetryDestinations: options.telemetryDestinations,
       alertChannels: options.alertChannels,
+      sandboxes: options.sandboxes,
     });
     const originalFetch = app.fetch.bind(app);
     app.fetch = (
@@ -559,6 +561,11 @@ export async function cleanupAuthFixture(
     `select id from bakery.principals where provider_user_id = any($1::uuid[])`,
     [userIds],
   );
+  await deleteSandboxProviderRows(
+    pgDatabase,
+    `select id from bakery.principals where provider_user_id = any($1::uuid[])`,
+    [userIds],
+  );
   await pgDatabase.query(
     `delete from bakery.principals
      where provider_user_id = any($1::uuid[])`,
@@ -804,11 +811,38 @@ export async function deleteAlertChannelRows(
       where updated_by in (${principals})`,
     values,
   );
+  await deleteInstallationSecretsBy(pgDatabase, "alerts", principals, values);
+}
+
+export async function deleteSandboxProviderRows(
+  pgDatabase: Awaited<ReturnType<typeof openAuthFixture>>["pgDatabase"],
+  principals: string,
+  values: unknown[],
+): Promise<void> {
+  await pgDatabase.query(
+    `delete from bakery.sandbox_environments
+      where owner_principal_id in (${principals})`,
+    values,
+  );
+  await pgDatabase.query(
+    `delete from bakery.sandbox_providers
+      where created_by in (${principals}) or updated_by in (${principals})`,
+    values,
+  );
+  await deleteInstallationSecretsBy(pgDatabase, "sandbox", principals, values);
+}
+
+async function deleteInstallationSecretsBy(
+  pgDatabase: Awaited<ReturnType<typeof openAuthFixture>>["pgDatabase"],
+  provider: string,
+  principals: string,
+  values: unknown[],
+): Promise<void> {
   const stray = await pgDatabase.query<{ id: string }>(
     `select distinct secret_id as id from bakery.secret_versions
       where created_by in (${principals})
         and secret_id in (select id from bakery.secrets
-          where organization_id is null and provider = 'alerts')`,
+          where organization_id is null and provider = '${provider}')`,
     values,
   );
   const secretIds = stray.rows.map((row) => row.id);

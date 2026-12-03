@@ -40,8 +40,10 @@ import {
   passName,
   repeatedStepKeys,
   stepLabels,
+  stepPhrase,
   stepTimelineEvents,
   stepTitle,
+  stepTitleAmong,
   type TimelineRow,
 } from "./task-timeline.ts";
 import { focusAfterPaint } from "../app/focus.ts";
@@ -270,7 +272,7 @@ export function TaskRunSection(
   const approvalStepName = stepApproval.step
     ? passName(
       t,
-      stepName(stepApproval.step.stepKey),
+      stepPhrase(t, stepApproval.step),
       stepApproval.step,
       repeated,
     )
@@ -329,7 +331,7 @@ export function TaskRunSection(
         setStepUpdate({
           name: passName(
             t,
-            stepName(latest.stepKey),
+            stepPhrase(t, latest),
             latest,
             repeatedStepKeys(steps.data.items),
           ),
@@ -416,7 +418,7 @@ export function TaskRunSection(
   });
   const stepNames = new Map(
     (steps.data?.items ?? []).map((step) =>
-      [step.id, passName(t, stepName(step.stepKey), step, repeated)] as const
+      [step.id, passName(t, stepPhrase(t, step), step, repeated)] as const
     ),
   );
   const showRulesDetails = () => {
@@ -499,7 +501,11 @@ export function TaskRunSection(
           ? null
           : (
             <UI.Text data-placement="line">
-              {t("tasks.run.line.failed")}
+              {t(
+                current.seatLimitStop
+                  ? "tasks.run.line.seatCapped"
+                  : "tasks.run.line.failed",
+              )}
             </UI.Text>
           );
       case "canceled":
@@ -572,7 +578,12 @@ export function TaskRunSection(
       dateStyle: "medium",
       timeStyle: "short",
     });
-  const activityEvents = runActivityEvents(activity, t, formatRowTime);
+  const activityEvents = runActivityEvents(
+    activity,
+    steps.data?.items ?? [],
+    t,
+    formatRowTime,
+  );
   const steeredReviews = steeredReviewStepKeys(activity);
   const withSteered = (row: UI.RunTimelineEvent): UI.RunTimelineEvent => {
     const step = steps.data?.items.find((item) => item.id === row.id);
@@ -758,7 +769,7 @@ export function TaskRunSection(
                 stepName={waitingStep === null
                   ? null
                   : labels.get(waitingStep.id) ??
-                    stepTitle(t, waitingStep.stepKey)}
+                    stepTitle(t, waitingStep)}
               />
             )
             : null}
@@ -769,6 +780,7 @@ export function TaskRunSection(
                 taskId={taskId}
                 runId={runId}
                 offers={waitingOffers}
+                steps={steps.data?.items ?? []}
                 failed={waiting.failed}
                 retrying={waiting.retrying}
                 onRetry={waiting.retry}
@@ -940,7 +952,11 @@ export function TaskRunSection(
               offer={givenOffer}
               onClose={closeGiven}
               stepName={labels.get(givenOffer.step.id) ??
-                stepTitle(t, givenOffer.step.stepKey)}
+                stepTitleAmong(
+                  t,
+                  steps.data?.items ?? [],
+                  givenOffer.step.stepKey,
+                )}
             />
           )}
         </>
@@ -1042,7 +1058,11 @@ export function TaskRunSection(
                           source={selectedThread}
                           // With one step there is no Step select to say which step this is.
                           stepName={steps.data.items.length === 1
-                            ? stepTitle(t, steps.data.items[0]!.stepKey)
+                            ? stepTitleAmong(
+                              t,
+                              steps.data.items,
+                              steps.data.items[0]!.stepKey,
+                            )
                             : undefined}
                           highlightedItemId={itemParam ?? undefined}
                           rawOutput={
