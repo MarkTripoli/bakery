@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "c2ba1023e31fda5cb230297aec915b823bc2cd50",
+    "33bdddc5e6cf3d2ff92453e9954320abc9b1502d",
   ];
+  const scopeApprovalBase = "c2ba1023e31fda5cb230297aec915b823bc2cd50";
+  const scopeApprovalDigest =
+    "sha256:de00cc6ed9ea27d6d0d4df0234e813aae68bef61317e2c8493f87c5b9c7941fb";
   const contentPresetBase = "52123eaec678e5bed4a665a192c3fc5be242713e";
   const contentPresetDigest =
     "sha256:f0621aca7c83114016cb0c573ffeced16c4e942d617636525679709e84111f5b";
@@ -1425,6 +1428,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    scopeApproval,
     contentPreset,
     repoFree,
     effectRename,
@@ -1460,6 +1464,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      scopeApproval,
       contentPreset,
       repoFree,
       effectRename,
@@ -1498,6 +1503,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[scopeApprovalBase], scopeApprovalDigest],
       [[contentPresetBase], contentPresetDigest],
       [[repoFreeBase], repoFreeDigest],
       [[effectRenameBase], effectRenameDigest],

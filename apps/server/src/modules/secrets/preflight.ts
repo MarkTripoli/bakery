@@ -201,7 +201,7 @@ export function createSecretsAuthorityRunner(
           { expiresAt: parsed.expiresAt },
           parsed.value,
         );
-        assertModelKeyFits(probe.provider, parsed.value);
+        assertSecretValueFits(probe.provider, parsed.value);
         context.signal.throwIfAborted();
         const key = await loadSecretKey(config);
         const identity = await verifySecretCredential(
@@ -297,7 +297,7 @@ export function createSecretsAuthorityRunner(
       if (probe.replay) return probe.replay;
       const { value, ...safeInput } = parsed;
       rejectCredentialMetadataFields(safeInput, value);
-      assertModelKeyFits(parsed.provider, value);
+      assertSecretValueFits(parsed.provider, value);
       context.signal.throwIfAborted();
       const key = await loadSecretKey(config);
       const identity = await verifySecretCredential(
@@ -345,15 +345,15 @@ export function createSecretsAuthorityRunner(
   };
 }
 
-const MODEL_KEY_MAX_BYTES = 4_096;
+const SECRET_VALUE_MAX_BYTES = 4_096;
 
-function assertModelKeyFits(
+function assertSecretValueFits(
   provider: string | null | undefined,
   value: string,
 ) {
   if (
     provider === null || provider === undefined || provider === "github" ||
-    new TextEncoder().encode(value).byteLength <= MODEL_KEY_MAX_BYTES
+    new TextEncoder().encode(value).byteLength <= SECRET_VALUE_MAX_BYTES
   ) {
     return;
   }
@@ -365,8 +365,8 @@ function assertModelKeyFits(
         path: ["value"],
         code: signing ? "signing_secret_too_long" : "model_key_too_long",
         message: signing
-          ? `A signing secret can be at most ${MODEL_KEY_MAX_BYTES} bytes.`
-          : `A model API key can be at most ${MODEL_KEY_MAX_BYTES} bytes.`,
+          ? `A signing secret can be at most ${SECRET_VALUE_MAX_BYTES} bytes.`
+          : `A model API key can be at most ${SECRET_VALUE_MAX_BYTES} bytes.`,
       }],
     },
   });
