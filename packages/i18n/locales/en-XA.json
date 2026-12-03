@@ -9140,5 +9140,8 @@
   "installation.sandbox.run.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
   "installation.sandbox.run.running": "⟦Ŕûñš ïñ à šàñðƀôẋ ƒŕôɱ {provider}. Ïŧ šŧôþš àŧ {time} ôŕ àƒŧëŕ {cost}, ŵĥïçĥëṽëŕ çôɱëš ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "installation.sandbox.empty.title": "⟦Ñô šàñðƀôẋ þŕôṽïðëŕ ÿëŧ ŧëšŧ ç⟧",
-  "installation.sandbox.empty.noneToAdd": "⟦Ŧĥïš ṽëŕšïôñ ôƒ Ɓàķëŕÿ ĥàš ñô šàñðƀôẋ þŕôṽïðëŕ ŧô àðð. Ŵôŕķ ŕûñš ôñ ÿôûŕ ôŵñ ɱàçĥïñëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "installation.sandbox.empty.noneToAdd": "⟦Ŧĥïš ṽëŕšïôñ ôƒ Ɓàķëŕÿ ĥàš ñô šàñðƀôẋ þŕôṽïðëŕ ŧô àðð. Ŵôŕķ ŕûñš ôñ ÿôûŕ ôŵñ ɱàçĥïñëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "installation.sandbox.form.allAdded.title": "⟦Ëṽëŕÿ šàñðƀôẋ þŕôṽïðëŕ ïš àļŕëàðÿ àððëð ŧëšŧ çôþÿ ŧ⟧",
+  "installation.sandbox.form.allAdded.body": "⟦Ôþëñ ôñë ƒŕôɱ ŧĥë ļïšŧ ŧô çĥàñĝë ïŧš ķëÿ ôŕ ļïɱïŧš. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "installation.sandbox.test.testing": "⟦Ŧëšŧïñĝ. Šŧàŕŧïñĝ àñð šŧôþþïñĝ à šàñðƀôẋ çàñ ŧàķë ûþ ŧô 90 šëçôñðš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
 }

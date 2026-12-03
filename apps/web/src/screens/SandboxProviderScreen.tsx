@@ -36,7 +36,13 @@ export type SandboxTest =
   | null;
 
 export type SandboxProviderScreenProps = {
-  readonly state: "loading" | "error" | "notFound" | "nothingToAdd" | "ready";
+  readonly state:
+    | "loading"
+    | "error"
+    | "notFound"
+    | "nothingToAdd"
+    | "allAdded"
+    | "ready";
   readonly editing: SandboxProvider | null;
   readonly choices: readonly ProviderChoice[];
   readonly draft: SandboxDraft;
@@ -54,9 +60,28 @@ export type SandboxProviderScreenProps = {
   readonly onBack: () => void;
 };
 
+const EMPTY_COPY = {
+  notFound: {
+    title: `${S}provider.notFound.title`,
+    body: `${S}provider.notFound.body`,
+  },
+  nothingToAdd: { title: `${S}empty.title`, body: `${S}empty.noneToAdd` },
+  allAdded: {
+    title: `${S}form.allAdded.title`,
+    body: `${S}form.allAdded.body`,
+  },
+} as const;
+
 function TestLine({ test }: { readonly test: SandboxTest }) {
   const { translate } = useI18n();
-  if (test === null || test.state === "testing") return null;
+  if (test === null) return null;
+  if (test.state === "testing") {
+    return (
+      <UI.Text aria-live="polite" variant="muted">
+        {translate(`${S}test.testing`)}
+      </UI.Text>
+    );
+  }
   if (test.state === "failed") {
     return (
       <UI.InlineNotice tone="error">
@@ -84,8 +109,8 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
   const { translate } = useI18n();
   const { state, editing, draft, issues } = props;
 
-  if (state === "notFound" || state === "nothingToAdd") {
-    const missing = state === "notFound";
+  if (state !== "loading" && state !== "error" && state !== "ready") {
+    const copy = EMPTY_COPY[state];
     return (
       <UI.EmptyState
         action={
@@ -94,14 +119,10 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
           </UI.Button>
         }
         align="start"
-        description={translate(
-          missing ? `${S}provider.notFound.body` : `${S}empty.noneToAdd`,
-        )}
+        description={translate(copy.body)}
         inset="page"
         layout="centered"
-        title={translate(
-          missing ? `${S}provider.notFound.title` : `${S}empty.title`,
-        )}
+        title={translate(copy.title)}
         titleStyle="heading"
         variant="filtered"
       />

@@ -179,6 +179,8 @@ export function SandboxProviderPage() {
     ? "notFound"
     : providerId === undefined && allChoices.length === 0
     ? "nothingToAdd"
+    : providerId === undefined && choices.length === 0
+    ? "allAdded"
     : "ready";
 
   return (

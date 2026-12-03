@@ -64,6 +64,7 @@ async function sandboxFixture(
     providers?: Provider[];
     choices?: typeof CHOICES;
     testResult?: Record<string, unknown>;
+    testHeld?: Promise<void>;
   } = {},
 ) {
   await mockAuthenticatedSession(page);
@@ -134,10 +135,11 @@ async function sandboxFixture(
   );
   await page.route(
     (url) => url.pathname === "/v1/installation/sandbox-provider-tests",
-    (route) => {
+    async (route) => {
       seen.tests.push(
         route.request().postDataJSON() as Record<string, unknown>,
       );
+      await options.testHeld;
       return route.fulfill(json(
         options.testResult ??
           { ok: true, seconds: 2, reason: null, status: "ready" },
@@ -190,6 +192,32 @@ for (
       await expect(page.getByLabel("Spend cap per sandbox (USD)"))
         .toHaveCount(0);
       await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Back to sandbox providers" })
+        .click();
+      await expect(page).toHaveURL(/\/installation\/sandbox-providers$/);
+    });
+
+    test("with every offered provider already added the new page says so instead of an empty select", async ({ page }) => {
+      await sandboxFixture(page, {
+        providers: [
+          provider(),
+          provider({
+            id: "00000000-0000-4000-8000-000000008603",
+            provider: "local-fake",
+            providerName: "Local sandbox",
+          }),
+        ],
+      });
+      await page.goto(`${LIST}/new`);
+      await expect(
+        page.getByText("Every sandbox provider is already added"),
+      ).toBeVisible();
+      await expect(
+        page.getByText("Open one from the list to change its key or limits."),
+      ).toBeVisible();
+      await expect(page.locator("#sandbox-provider")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+      await still(page, "sandbox-all-added");
       await page.getByRole("button", { name: "Back to sandbox providers" })
         .click();
       await expect(page).toHaveURL(/\/installation\/sandbox-providers$/);
@@ -284,6 +312,26 @@ for (
       await expect(page.getByText("Worked in 2 seconds.")).toBeVisible();
       await still(page, "sandbox-test-worked");
       expect(seen.tests).toEqual([{ id: E2B_ID }]);
+    });
+
+    test("while a connection test runs the page says it can take up to 90 seconds", async ({ page }) => {
+      let release = () => {};
+      const testHeld = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await sandboxFixture(page, { providers: [provider()], testHeld });
+      await page.goto(`${LIST}/${E2B_ID}`);
+      await page.getByRole("button", { name: "Test connection" }).click();
+      await expect(
+        page.getByText(
+          "Testing. Starting and stopping a sandbox can take up to 90 seconds.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: "Test connection" }))
+        .toBeDisabled();
+      await still(page, "sandbox-testing");
+      release();
+      await expect(page.getByText("Worked in 2 seconds.")).toBeVisible();
     });
 
     test("a rejected key shows the provider's reason", async ({ page }) => {
