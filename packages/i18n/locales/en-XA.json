@@ -2334,7 +2334,6 @@
   "tasks.delivery.error.title": "⟦Ðëļïṽëŕÿ šŧàŧûš çôûļð ñôŧ ƀë ļôàðëð. ŧëšŧ çôþÿŧ⟧",
   "tasks.delivery.error.description": "⟦Çĥëçķ ÿôûŕ çôññëçŧïôñ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧ⟧",
   "tasks.delivery.error.retry": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
-  "tasks.delivery.forbidden": "⟦Ÿôû ðô ñôŧ ĥàṽë àççëšš ŧô ŧĥïš ŕûñ'š ðëļïṽëŕÿ šŧàŧûš. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.delivery.offline": "⟦Ÿôû àŕë ôƒƒļïñë. ŧëš⟧",
   "tasks.delivery.lastUpdated": "⟦Ļàšŧ ûþðàŧëð {time} ŧëšŧ⟧",
   "tasks.delivery.now.nextStep": "⟦Šëñð à ɱëššàĝë ŧô šàÿ ŵĥàŧ ŧô ðô ñëẋŧ. ŧëšŧ çôþÿ ŧ⟧",
@@ -9028,5 +9027,6 @@
   "tasks.stepApproval.content.changesTitle": "⟦Àšķ ƒôŕ çĥàñĝëš ŧô ŧĥë ðŕàƒŧ? ŧëšŧ çôþ⟧",
   "tasks.stepApproval.content.rejectTitle": "⟦Ŕëĵëçŧ ŧĥë ðŕàƒŧ? ŧëš⟧",
   "tasks.stepApproval.content.rejectBody": "⟦Ŧĥïš ëñðš ŧĥë ŕûñ, àñð ñôŧĥïñĝ ïš þûƀļïšĥëð. Ÿôûŕ ðëçïšïôñ ïš ŕëçôŕðëð ôñ ŧĥë ŧàšķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "tasks.stepApproval.content.rejected": "⟦{name} ŕëĵëçŧëð ŧĥë ðŕàƒŧ. ŧëšŧ çô⟧"
+  "tasks.stepApproval.content.rejected": "⟦{name} ŕëĵëçŧëð ŧĥë ðŕàƒŧ. ŧëšŧ çô⟧",
+  "tasks.outputs.noAccess": "⟦Ÿôû ðôñ'ŧ ĥàṽë àççëšš ŧô ŧĥïš ŧàšķ'š ôûŧþûŧš. Àšķ àñ àðɱïñïšŧŕàŧôŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
 }

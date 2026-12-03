@@ -15,18 +15,21 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { textContent, useMarkdownLabels } from "../app/text-content.ts";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { FingerprintRow } from "./FingerprintRow.tsx";
+import { OutputsNoAccess, useAccessRefusal } from "../app/no-access.tsx";
 
 export function TaskRunRevision(
-  { taskId, runId, baseSha, onFiles }: {
+  { taskId, runId, baseSha, onFiles, refusalShownBeside = false }: {
     readonly taskId: string;
     readonly runId: string;
     readonly baseSha: string | null;
     readonly onFiles?: (files: number | null) => void;
+    readonly refusalShownBeside?: boolean;
   },
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t } = useI18n();
+  const refuses = useAccessRefusal();
   const [cursor, setCursor] = useState<string | undefined>();
   const [artifactId, setArtifactId] = useState<string | undefined>();
   const steps = useQuery(runOutputStepIdsQueryOptions(api, scope, runId));
@@ -107,9 +110,10 @@ export function TaskRunRevision(
           </>
         )
         : null}
-      {(artifacts.isError || steps.isError) && (
-        <UI.Text>{t("tasks.run.revision.unavailable")}</UI.Text>
-      )}
+      {(artifacts.isError || steps.isError) &&
+        (refuses(artifacts.error ?? steps.error)
+          ? refusalShownBeside ? null : <OutputsNoAccess />
+          : <UI.Text>{t("tasks.run.revision.unavailable")}</UI.Text>)}
       {cursor && (
         <UI.Button onClick={() => setCursor(undefined)}>
           {t("tasks.run.revision.first")}

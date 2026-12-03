@@ -2331,7 +2331,6 @@
   "tasks.delivery.error.title": "⟪Delivery status could not be loaded.⟫",
   "tasks.delivery.error.description": "⟪Check your connection, then try again.⟫",
   "tasks.delivery.error.retry": "⟪Try again⟫",
-  "tasks.delivery.forbidden": "⟪You do not have access to this run's delivery status.⟫",
   "tasks.delivery.offline": "⟪You are offline.⟫",
   "tasks.delivery.lastUpdated": "⟪Last updated {time}⟫",
   "tasks.delivery.now.nextStep": "⟪Send a message to say what to do next.⟫",
@@ -9028,5 +9027,6 @@
   "tasks.stepApproval.content.changesTitle": "⟪Ask for changes to the draft?⟫",
   "tasks.stepApproval.content.rejectTitle": "⟪Reject the draft?⟫",
   "tasks.stepApproval.content.rejectBody": "⟪This ends the run, and nothing is published. Your decision is recorded on the task.⟫",
-  "tasks.stepApproval.content.rejected": "⟪{name} rejected the draft.⟫"
+  "tasks.stepApproval.content.rejected": "⟪{name} rejected the draft.⟫",
+  "tasks.outputs.noAccess": "⟪You don't have access to this task's outputs. Ask an administrator.⟫"
 }

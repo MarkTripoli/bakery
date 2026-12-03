@@ -4710,7 +4710,7 @@
   "tasks.delivery.error.title": "Delivery status could not be loaded.",
   "tasks.delivery.error.description": "Check your connection, then try again.",
   "tasks.delivery.error.retry": "Try again",
-  "tasks.delivery.forbidden": "You do not have access to this run's delivery status.",
+  "tasks.outputs.noAccess": "You don't have access to this task's outputs. Ask an administrator.",
   "tasks.delivery.offline": "You are offline.",
   "tasks.delivery.lastUpdated": "Last updated {time}",
   "tasks.delivery.now.nextStep": "Send a message to say what to do next.",

@@ -15,7 +15,7 @@ import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { protectedQueryKey } from "../app/query-scope.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { OutputsNoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { formatFileSize } from "./file-size.ts";
 import {
   isDiffMediaType,
@@ -276,7 +276,11 @@ export function TaskArtifactPane(
   // first artifact (the run section design, "Removed").
   if (state === "empty") return null;
   if (failure && refuses(failure)) {
-    return <NoAccess page={t("tasks.artifactPane.label")} />;
+    return (
+      <UI.PaneSection data-testid="outputs-no-access-pane">
+        <OutputsNoAccess />
+      </UI.PaneSection>
+    );
   }
   const labels: UI.ArtifactPaneLabels = {
     paneTitle: t("tasks.artifactPane.label"),

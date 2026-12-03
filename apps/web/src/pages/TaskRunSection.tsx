@@ -900,6 +900,7 @@ export function TaskRunSection(
           !steps.isPending && !steps.isError && !invalidSteps
         ? (
           <TaskRunRevision
+            refusalShownBeside={artifacts !== undefined}
             onFiles={reportFiles}
             taskId={taskId}
             runId={runId}

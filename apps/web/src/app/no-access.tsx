@@ -23,6 +23,15 @@ export function useAccessRefusal(): (error: unknown) => boolean {
     isForbiddenFailure(error) || (guest && failureStatus(error) === NOT_FOUND);
 }
 
+export function OutputsNoAccess() {
+  const { translate } = useI18n();
+  return (
+    <UI.Text data-testid="outputs-no-access" variant="muted">
+      {translate("tasks.outputs.noAccess")}
+    </UI.Text>
+  );
+}
+
 export function NoAccess({ page }: { readonly page: string }) {
   const { translate } = useI18n();
   return (

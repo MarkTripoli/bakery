@@ -37,7 +37,11 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 
 import { useConnectivity } from "../app/connectivity.ts";
 import { useShellViewport } from "../app/responsive.ts";
-import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import {
+  NoAccess,
+  OutputsNoAccess,
+  useAccessRefusal,
+} from "../app/no-access.tsx";
 import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import { type ComposerDraft, NewTaskComposer } from "./NewTaskComposer.tsx";
@@ -1007,21 +1011,19 @@ function TaskArtifacts(
           </UI.Stack>
         )
         : query.isError
-        ? forbidden
-          ? <NoAccess page={t("tasks.artifactPane.label")} />
-          : (
-            <UI.ErrorState
-              title={t("tasks.live.artifactsError")}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => void query.refetch()}
-                >
-                  {t("tasks.live.retry")}
-                </UI.Button>
-              }
-            />
-          )
+        ? forbidden ? <OutputsNoAccess /> : (
+          <UI.ErrorState
+            title={t("tasks.live.artifactsError")}
+            action={
+              <UI.Button
+                variant="secondary"
+                onClick={() => void query.refetch()}
+              >
+                {t("tasks.live.retry")}
+              </UI.Button>
+            }
+          />
+        )
         : (
           <>
             {query.data.items.length === 0 && (

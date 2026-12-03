@@ -6363,7 +6363,7 @@ test.describe("a written content task", () => {
   });
 });
 
-test("a guest whose artifact and live reads are refused sees the card in the panel and no connection badge", async ({ page }) => {
+test("a guest whose output reads are refused sees one muted line per panel and no connection badge", async ({ page }) => {
   await openRun(page, "running", { role: "guest" });
   await page.route(
     "**/v1/artifacts?*",
@@ -6402,16 +6402,27 @@ test("a guest whose artifact and live reads are refused sees the card in the pan
       },
     }));
   await page.reload();
-  const cards = page.getByTestId("no-access");
-  await expect(cards.first()).toContainText(
-    "You don’t have access to Artifact",
+  const lines = page.getByTestId("outputs-no-access");
+  const runSection = page.getByRole("region", { name: "Current run" });
+  await expect(runSection.getByTestId("outputs-no-access")).toHaveCount(1);
+  await expect(lines.first()).toHaveText(
+    "You don't have access to this task's outputs. Ask an administrator.",
   );
+  await expect(page.getByTestId("no-access")).toHaveCount(0);
+  await expect(page.getByText(/You don.t have access to Artifact/))
+    .toHaveCount(0);
+  await expect(page.getByText("The changes could not be loaded."))
+    .toHaveCount(0);
   await expect(page.getByText("Artifacts could not be loaded")).toHaveCount(0);
-  const card = cards.first();
-  await expect(card.getByRole("button")).toHaveCount(0);
   await expect(page.getByText("The artifact could not be read.")).toHaveCount(
     0,
   );
+  const pane = page.getByTestId("outputs-no-access-pane");
+  await expect(pane).toBeVisible();
+  const lineBox = await pane.getByTestId("outputs-no-access").boundingBox();
+  const headingBox = await page.getByRole("heading", { name: "Current run" })
+    .boundingBox();
+  expect(lineBox?.x ?? 0).toBeGreaterThanOrEqual(headingBox?.x ?? Infinity);
   await expect(page.getByRole("heading", { name: "Current run" }))
     .toBeVisible();
   await expect(page.getByText(/Connection unknown/)).toHaveCount(0);
