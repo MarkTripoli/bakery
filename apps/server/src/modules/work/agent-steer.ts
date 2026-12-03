@@ -7,6 +7,7 @@ import {
   AgentPower,
   attemptOrigin,
 } from "../auth/application/agent-power-grants.ts";
+import { AgentActionRefused } from "./agent-refusal.ts";
 import { spawnAuthority } from "./agent-spawn.ts";
 import { REVIEW_ACTION } from "../knowledge/reviewer-isolation.ts";
 
@@ -195,7 +196,12 @@ export async function admitAgentSteer(
   if (refused === "not_found") {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
-  if (refused !== null) throw refusal(refused);
+  if (refused !== null) {
+    throw refusal(
+      refused,
+      refused === SteerRefusal.CountExceeded ? input.limits.maxSteers : null,
+    );
+  }
   return { fromRunId: origin.runId, sessionId: origin.agentSessionId };
 }
 
@@ -224,11 +230,15 @@ export function steerRecordDetail(
   };
 }
 
-function refusal(reason: SteerRefusal): StandardError {
-  return new StandardError({
+function refusal(
+  reason: SteerRefusal,
+  limit: number | null = null,
+): StandardError {
+  return new AgentActionRefused({
     code: reason === SteerRefusal.CountExceeded
       ? "STATE_CONFLICT"
       : "AUTH_FORBIDDEN",
-    params: { reason },
+    reason,
+    limit,
   });
 }

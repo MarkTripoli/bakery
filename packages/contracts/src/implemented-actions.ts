@@ -91,6 +91,7 @@ export const TaskImplementedAction = Object.freeze(
     RunsList: "runs.list",
     RunsGet: "runs.get",
     RunStepsList: "runSteps.list",
+    RunActivityList: "runActivity.list",
     WorkflowPresetsList: "workflowPresets.list",
     SyncSnapshot: "sync.snapshot",
     UsageList: "usage.list",

@@ -428,6 +428,7 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
     runsCreate: () => null as never,
     runsList: () => null as never,
     runsGet: () => null as never,
+    runActivityList: () => null as never,
     runStepsList: () => null as never,
     workflowPresetsList: () => null as never,
     usageList: () => {
@@ -497,6 +498,7 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
     ],
     ["runs.list", new Request(`http://test/v1/tasks/${id}/runs`)],
     ["runs.get", new Request(`http://test/v1/runs/${id}`)],
+    ["runActivity.list", new Request(`http://test/v1/runs/${id}/activity`)],
     ["runSteps.list", new Request(`http://test/v1/runs/${id}/steps`)],
     [
       "workflowPresets.list",
