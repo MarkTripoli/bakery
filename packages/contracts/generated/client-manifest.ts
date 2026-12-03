@@ -947,6 +947,29 @@ export const clientManifest = {
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/runs/{id}/activity",
+      "action": "runActivity.list",
+      "access": "Developer",
+      "permission": "runStep:read",
+      "input": "CursorQuery",
+      "output": "Page<RunActivityEntry>",
+      "event": "",
+      "mcp": "bakery_runActivity_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/runs/{id}/steps/{stepKey}/given",
       "action": "runSteps.given",
       "access": "Developer",
@@ -21597,6 +21620,7 @@ export const clientManifest = {
             "handoffManifests.get",
             "handoffManifests.continue",
             "runSteps.list",
+            "runActivity.list",
             "runSteps.given",
             "output.streams.list",
             "output.streams.read",
@@ -45051,6 +45075,233 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Cursor page of Run."
     },
+    "Page<RunActivityEntry>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable id of the record this entry reads, used to order and de-duplicate entries."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "steered",
+                  "started_task",
+                  "started_by_agent",
+                  "refused_steer",
+                  "refused_start_task"
+                ],
+                "description": "steered: someone steered this run. started_task: an agent in this run started a task. started_by_agent: an agent started this run. refused_steer and refused_start_task: an agent in this run asked and Bakery did not allow it."
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "UTC time the steer, start or first refusal was recorded."
+              },
+              "actorKind": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "agent"
+                ],
+                "description": "Whether a person or an agent acted."
+              },
+              "actorName": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The person's name, or null for an agent or a person who can no longer be named."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunActivityEntry.actorName may be null in this transport value."
+              },
+              "stepKey": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The step steered, or the step a refused steer named inside the agent's own tree; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunActivityEntry.stepKey may be null in this transport value."
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The steer's text, shortened to the decision ledger's limit; null for other kinds."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunActivityEntry.message may be null in this transport value."
+              },
+              "steersReviewer": {
+                "type": "boolean",
+                "description": "True when the steered step is a reviewer's."
+              },
+              "taskId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task an agent started, or the parent task that started this run, when the reader can open it; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunActivityEntry.taskId may be null in this transport value."
+              },
+              "taskTitle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The current title of taskId; null when taskId is null."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunActivityEntry.taskTitle may be null in this transport value."
+              },
+              "refusalReason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "spawn_requires_grant",
+                      "spawn_depth_exceeded",
+                      "spawn_count_exceeded",
+                      "spawn_budget_required",
+                      "spawn_budget_exceeded",
+                      "steer_requires_grant",
+                      "steer_own_run",
+                      "steer_reviewer_unavailable",
+                      "steer_count_exceeded"
+                    ],
+                    "description": "Why Bakery refused; null unless the entry is a refusal."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunActivityEntry.refusalReason may be null in this transport value."
+              },
+              "limit": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "The bound that was reached, for a depth or count refusal; null otherwise. RunActivityEntry.limit must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunActivityEntry.limit may be null in this transport value."
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "at",
+              "actorKind",
+              "actorName",
+              "stepKey",
+              "message",
+              "steersReviewer",
+              "taskId",
+              "taskTitle",
+              "refusalReason",
+              "limit"
+            ],
+            "additionalProperties": false,
+            "description": "One line of a run's record of steering and agent-started work: who steered, which tasks an agent started, what started this run, and what Bakery refused an agent."
+          },
+          "description": "RunActivityEntry items in this cursor page. Page<RunActivityEntry>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<RunActivityEntry>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<RunActivityEntry>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<RunActivityEntry>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<RunActivityEntry>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of RunActivityEntry."
+    },
     "Page<RunStep>": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -53879,6 +54130,7 @@ export const clientManifest = {
                   "handoffManifests.get",
                   "handoffManifests.continue",
                   "runSteps.list",
+                  "runActivity.list",
                   "runSteps.given",
                   "output.streams.list",
                   "output.streams.read",
@@ -81381,6 +81633,7 @@ export const clientManifest = {
             "handoffManifests.get",
             "handoffManifests.continue",
             "runSteps.list",
+            "runActivity.list",
             "runSteps.given",
             "output.streams.list",
             "output.streams.read",

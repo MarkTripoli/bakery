@@ -2,6 +2,7 @@ import { assertEquals } from "@std/assert";
 import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
 import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
+  mergeByTime,
   stepLabels,
   stepTimelineEvents,
   stepTitle,
@@ -22,6 +23,22 @@ const step = (id: string, over: Record<string, unknown> = {}) =>
     ...over,
     // deno-lint-ignore no-explicit-any
   }) as any;
+
+Deno.test("other rows sit among the steps by time and the steps keep their order", () => {
+  const at = (id: string, time: string) => ({ id, time });
+  const merged = mergeByTime(
+    [at("first", "02"), at("second", "04"), at("waiting", "00")],
+    [at("late", "05"), at("early", "01"), at("middle", "03")],
+  );
+  assertEquals(merged.map((row) => row.id), [
+    "early",
+    "first",
+    "middle",
+    "second",
+    "waiting",
+    "late",
+  ]);
+});
 
 Deno.test("a step row keeps the record's time and shows a person's reading of it", () => {
   const [row] = stepTimelineEvents(

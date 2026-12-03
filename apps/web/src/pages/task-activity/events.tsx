@@ -1,0 +1,70 @@
+import type * as UI from "@bakery/ui";
+import type { Translator } from "@bakery/i18n";
+import { RouterLink } from "../../app/router-link.tsx";
+import { type PlacedStep, stepTitleAmong } from "../task-timeline.ts";
+import { LINK_SLOT, withLink } from "../with-link.tsx";
+import { actorLabel, refusalSentence, type RunActivity } from "./model.ts";
+
+export function runActivityEvents(
+  entries: readonly RunActivity[],
+  steps: readonly PlacedStep[],
+  t: Translator,
+  formatTime: (iso: string) => string,
+): UI.RunTimelineEvent[] {
+  return entries.flatMap((entry): UI.RunTimelineEvent[] => {
+    const row = {
+      id: `activity:${entry.kind}:${entry.id}`,
+      scope: "control" as const,
+      time: entry.at,
+      timeLabel: formatTime(entry.at),
+    };
+    const step = entry.stepKey === null
+      ? null
+      : stepTitleAmong(t, steps, entry.stepKey);
+    switch (entry.kind) {
+      case "started_by_agent":
+        return [];
+      case "steered":
+        return [{
+          ...row,
+          title: step === null
+            ? t("tasks.run.activity.steeredRun", {
+              actor: actorLabel(t, entry),
+            })
+            : t("tasks.run.activity.steered", {
+              actor: actorLabel(t, entry),
+              step,
+            }),
+          description: entry.message ?? undefined,
+        }];
+      case "started_task":
+        return [{
+          ...row,
+          title: entry.taskId === null
+            ? t("tasks.run.activity.startedUnlinked", {
+              actor: actorLabel(t, entry),
+            })
+            : withLink(
+              t("tasks.run.activity.started", {
+                actor: actorLabel(t, entry),
+                task: LINK_SLOT,
+              }),
+              <RouterLink
+                params={{ taskId: entry.taskId }}
+                to="/tasks/$taskId"
+                variant="sentence"
+              >
+                {entry.taskTitle}
+              </RouterLink>,
+            ),
+        }];
+      case "refused_steer":
+      case "refused_start_task":
+        return [{
+          ...row,
+          tone: "muted",
+          title: refusalSentence(t, entry, step),
+        }];
+    }
+  });
+}
