@@ -1,0 +1,131 @@
+import { assertEquals } from "@std/assert";
+import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import {
+  type AgentFixture,
+  agentSession,
+  type Power,
+} from "../helpers/agent-session.ts";
+
+async function seedVersion(fixture: AgentFixture, taskId: string) {
+  const artifactId = crypto.randomUUID();
+  const versionId = crypto.randomUUID();
+  const content = new TextEncoder().encode("document text");
+  const digest = Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", content)),
+  ).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  await fixture.pgDatabase.query(
+    "insert into bakery.artifacts(id,organization_id,task_id,artifact_type,name) values($1,$2,$3,'document','QA comments')",
+    [artifactId, fixture.organizationId, taskId],
+  );
+  await fixture.pgDatabase.query(
+    "insert into bakery.artifact_versions(id,organization_id,artifact_id,task_id,author_id,revision,content,sha256,size_bytes,media_type) values($1,$2,$3,$4,$5,1,$6,$7,$8,'text/plain')",
+    [versionId, fixture.organizationId, artifactId, taskId, fixture.principalId, content, digest, content.length],
+  );
+  return versionId;
+}
+
+const n = async (fixture: AgentFixture, from: string) =>
+  (await fixture.pgDatabase.query<{ n: number }>(
+    "select count(*)::int as n from " + from + " where organization_id = $1",
+    [fixture.organizationId],
+  )).rows[0].n;
+
+const outcomes = async (fixture: AgentFixture) =>
+  (await fixture.pgDatabase.query<{ outcome: string }>(
+    "select outcome from bakery.session_operation_audits where organization_id = $1 and operation = 'artifactComments.create' order by 1",
+    [fixture.organizationId],
+  )).rows.map((row) => row.outcome);
+
+const waiters = async (fixture: AgentFixture) =>
+  (await fixture.pgDatabase.query<{ n: number }>(
+    "select count(*)::int as n from pg_locks where relation = 'bakery.artifact_comments'::regclass and not granted",
+  )).rows[0].n;
+
+async function blocked(fixture: AgentFixture) {
+  for (let i = 0; i < 300; i++) {
+    if (await waiters(fixture) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("never reached the write");
+}
+
+const clear = async (fixture: AgentFixture) => {
+  await fixture.pgDatabase.query("delete from bakery.artifact_comment_mentions where organization_id = $1", [fixture.organizationId]);
+  await fixture.pgDatabase.query("delete from bakery.artifact_comments where organization_id = $1", [fixture.organizationId]);
+};
+
+const say = (label: string, value: unknown) =>
+  console.log("QAR " + label + " " + JSON.stringify(value));
+
+Deno.test("qa lapsed comment then retry", () =>
+  withWorkerFixture(async (fixture) => {
+    const session = await agentSession(fixture, { granted: "comment" as Power });
+    const versionId = await seedVersion(fixture, session.own.taskId);
+    const comment = () => session.call("artifactComments.create", { id: versionId, body: "qa" });
+    await fixture.pgDatabase.query("update bakery.job_attempts set lease_expires_at = clock_timestamp() + interval '12 seconds' where id = $1", [session.attemptId]);
+    const holder = await fixture.pgDatabase.connect();
+    try {
+      await holder.query("begin");
+      await holder.query("lock table bakery.artifact_comments in share row exclusive mode");
+      const pending = comment();
+      await blocked(fixture);
+      await holder.query("select pg_sleep(greatest(0, extract(epoch from lease_expires_at - clock_timestamp()) + 0.5)) from bakery.job_attempts where id = $1", [session.attemptId]);
+      await holder.query("commit");
+      const response = await pending;
+      say("lapse response", [response.status, (await response.json() as { code?: string }).code]);
+      say("lapse comments", await n(fixture, "bakery.artifact_comments"));
+      say("lapse outcomes", await outcomes(fixture));
+      await fixture.pgDatabase.query("update bakery.job_attempts set lease_expires_at = clock_timestamp() + interval '60 seconds' where id = $1", [session.attemptId]);
+      const again = await comment();
+      say("retry response", [again.status, (await again.text()).slice(0, 80)]);
+      say("retry comments", await n(fixture, "bakery.artifact_comments"));
+      const third = await comment();
+      say("replay response", third.status);
+      await third.body?.cancel();
+      say("replay comments", await n(fixture, "bakery.artifact_comments"));
+      say("final outcomes", await outcomes(fixture));
+    } finally {
+      await holder.query("rollback");
+      holder.release();
+      await clear(fixture);
+    }
+    assertEquals(1, 1);
+  }));
+
+Deno.test("qa caller gives up while the write is blocked", () =>
+  withWorkerFixture(async (fixture) => {
+    const session = await agentSession(fixture, { granted: "comment" as Power });
+    const versionId = await seedVersion(fixture, session.own.taskId);
+    const abort = new AbortController();
+    const original = fixture.app.fetch;
+    const holder = await fixture.pgDatabase.connect();
+    try {
+      await holder.query("begin");
+      await holder.query("lock table bakery.artifact_comments in share row exclusive mode");
+      fixture.app.fetch = ((request: Request) =>
+        original.call(fixture.app, new Request(request, { signal: abort.signal }))) as typeof original;
+      let answered = "no";
+      const pending = session.call("artifactComments.create", { id: versionId, body: "qa abort" })
+        .then(async (response) => {
+          answered = response.status + " " + (await response.text()).slice(0, 120);
+        }, (error) => {
+          answered = "threw " + String(error).slice(0, 120);
+        });
+      await blocked(fixture);
+      abort.abort();
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      say("abort after 4s, lock still held: answered", answered);
+      say("abort after 4s, writes still waiting", await waiters(fixture));
+      await holder.query("commit");
+      await pending;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      say("abort answered", answered);
+      say("abort comments", await n(fixture, "bakery.artifact_comments"));
+      say("abort outcomes", await outcomes(fixture));
+    } finally {
+      fixture.app.fetch = original;
+      await holder.query("rollback");
+      holder.release();
+      await clear(fixture);
+    }
+  }));

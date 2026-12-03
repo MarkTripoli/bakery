@@ -1,0 +1,21 @@
+head a73a96055f0432df055efb9b7e025f6932a7c030, agx64 aarch64, Postgres 18
+QAR lapse response [409,"LEASE_EXPIRED"]
+QAR lapse comments 0
+QAR lapse outcomes ["unknown"]
+QAR retry response [200,"{\"outcome\":\"allowed\",\"result\":{\"id\":\"daf89d6a-f007-4b9f-873e-356d1c028dfb\",\"arti"]
+QAR retry comments 1
+QAR replay response 200
+QAR replay comments 1
+QAR final outcomes ["allowed","allowed","unknown"]
+QAR abort after 4s, lock still held: answered "no"
+QAR abort after 4s, writes still waiting 1
+QAR abort answered "200 {\"outcome\":\"allowed\",\"result\":{\"id\":\"ecf285db-e430-4bdf-b6f1-4f285c6818d6\",\"artifactVersionId\":\"195d7833-0275-44c7-b044-"
+QAR abort comments 1
+QAR abort outcomes ["allowed"]
+
+cancelled call only, apps/server at dc482f70c
+QAR abort after 4s, lock still held: answered "500 {\"type\":\"http://127.0.0.1:8788/problems/internal\",\"title\":\"Internal server error\",\"status\":500,\"detail\":\"Bakery could no"
+QAR abort after 4s, writes still waiting 0
+QAR abort answered "500 {\"type\":\"http://127.0.0.1:8788/problems/internal\",\"title\":\"Internal server error\",\"status\":500,\"detail\":\"Bakery could no"
+QAR abort comments 0
+QAR abort outcomes ["unknown"]
