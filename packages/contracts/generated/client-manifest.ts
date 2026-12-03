@@ -11464,6 +11464,27 @@ export const clientManifest = {
     },
     {
       "group": "Blobs",
+      "method": "GET",
+      "path": "/v1/blobs/upload-limits",
+      "action": "blobUploads.limits",
+      "access": "Developer",
+      "permission": "artifact:create",
+      "input": "Empty",
+      "output": "BlobUploadLimits",
+      "event": "",
+      "mcp": "bakery_blobUploads_limits",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Blobs",
       "method": "POST",
       "path": "/v1/blobs/uploads",
       "action": "blobUploads.start",
@@ -11480,6 +11501,7 @@ export const clientManifest = {
         "SCOPE_REQUIRED",
         "MALFORMED_REQUEST",
         "UNPROCESSABLE",
+        "STORAGE_FILE_TOO_LARGE",
         "BODY_TOO_LARGE"
       ],
       "organizationContext": "required_authenticated_context",
@@ -22192,6 +22214,7 @@ export const clientManifest = {
             "alertRules.update",
             "alerts.list",
             "alerts.sendTest",
+            "blobUploads.limits",
             "blobUploads.start",
             "blobUploads.part",
             "blobUploads.complete",
@@ -55006,6 +55029,7 @@ export const clientManifest = {
                   "alertRules.update",
                   "alerts.list",
                   "alerts.sendTest",
+                  "blobUploads.limits",
                   "blobUploads.start",
                   "blobUploads.part",
                   "blobUploads.complete",
@@ -82517,6 +82541,7 @@ export const clientManifest = {
             "alertRules.update",
             "alerts.list",
             "alerts.sendTest",
+            "blobUploads.limits",
             "blobUploads.start",
             "blobUploads.part",
             "blobUploads.complete",
@@ -114330,6 +114355,30 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "What one reconciliation read settled for a pull request: the number of unknown attempts moved, split by whether GitHub reports the pull request merged."
+    },
+    "BlobUploadLimits": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "maxFileBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Largest file one upload may declare: the server's upload ceiling or the organization's maxFileBytes, whichever is lower."
+        },
+        "partBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Bytes to put in each part before base64; every part but the last is this size."
+        }
+      },
+      "required": [
+        "maxFileBytes",
+        "partBytes"
+      ],
+      "additionalProperties": false,
+      "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client."
     },
     "BlobUploadSession": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

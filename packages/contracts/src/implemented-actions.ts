@@ -902,6 +902,7 @@ export const alertRuleImplementedActions = Object.freeze(
 
 export const BlobUploadImplementedAction = Object.freeze(
   {
+    BlobUploadLimits: "blobUploads.limits",
     BlobUploadStart: "blobUploads.start",
     BlobUploadPart: "blobUploads.part",
     BlobUploadComplete: "blobUploads.complete",

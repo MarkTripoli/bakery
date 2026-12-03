@@ -644,3 +644,55 @@ Deno.test("a completion racing a reaper never corrupts a legitimate upload", () 
       );
     }
   }));
+
+Deno.test("the upload limit is read before sending bytes, and a larger declaration is refused (#446)", () => {
+  const store = memoryStore();
+  return withWorkerFixture(async (fixture) => {
+    const limits = async () => {
+      const response = await call(fixture, "/v1/blobs/upload-limits", {
+        method: "GET",
+      });
+      assertEquals(response.status, 200, await response.clone().text());
+      return await response.json();
+    };
+    const start = (sizeBytes: number) =>
+      call(fixture, "/v1/blobs/uploads", {
+        method: "POST",
+        body: {
+          sha256: "a".repeat(64),
+          sizeBytes,
+          mediaType: "video/mp4",
+        },
+      });
+
+    assertEquals(await limits(), {
+      maxFileBytes: 4 * 1_048_576,
+      partBytes: 3 * 1_048_576,
+    });
+    const refused = await start(4 * 1_048_576 + 1);
+    assertEquals(refused.status, 422);
+    assertEquals((await refused.json()).code, "STORAGE_FILE_TOO_LARGE");
+    const opened = await start(4 * 1_048_576);
+    assertEquals(opened.status, 201, await opened.text());
+
+    const saved = await call(fixture, "/v1/storage/settings", {
+      method: "GET",
+    });
+    const {
+      organizationUsedBytes: _used,
+      organizationQuotaState: _state,
+      customized: _customized,
+      version: _version,
+      ...settings
+    } = await saved.json();
+    const lowered = await call(fixture, "/v1/storage/settings", {
+      method: "PUT",
+      body: { ...settings, maxFileBytes: 2 * 1_048_576 },
+    });
+    assertEquals(lowered.status, 200, await lowered.text());
+    assertEquals((await limits()).maxFileBytes, 2 * 1_048_576);
+  }, {
+    skillFileStore: store,
+    env: { BAKERY_UPLOAD_MAX_BYTES: String(4 * 1_048_576) },
+  });
+});

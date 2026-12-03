@@ -35480,6 +35480,22 @@ const transportSchemas = {
         "refused": "Attempts settled as refused because GitHub reports the pull request not merged."
       }
     },
+    "BlobUploadLimits": {
+      "fields": [
+        "maxFileBytes",
+        "partBytes"
+      ],
+      "fieldTypes": {
+        "maxFileBytes": "integer",
+        "partBytes": "integer"
+      },
+      "nullableFields": [],
+      "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client.",
+      "fieldDescriptions": {
+        "maxFileBytes": "Largest file one upload may declare: the server's upload ceiling or the organization's maxFileBytes, whichever is lower.",
+        "partBytes": "Bytes to put in each part before base64; every part but the last is this size."
+      }
+    },
     "BlobUploadSession": {
       "projection": "blob_upload_sessions",
       "fields": [

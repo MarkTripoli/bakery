@@ -157,6 +157,7 @@ export type ArtifactResourceRouteOptions = {
   artifactActions?: ArtifactActions;
   /** Where completed uploads put their bytes; absent fails completion closed. */
   blobStore?: OrganizationBlobStore;
+  uploadMaxBytes?: number;
 };
 
 const readPolicy = {
@@ -375,7 +376,10 @@ export function createArtifactActions(
     storageReader(context, ArtifactImplementedAction.FilesFacts).isAdmin
   );
   const listLibrary = createLibraryFolderHandler(options.secret);
-  const blobUploads = createBlobUploadHandlers(options.blobStore);
+  const blobUploads = createBlobUploadHandlers(
+    options.blobStore,
+    options.uploadMaxBytes,
+  );
   const trustedRepositoryResolver = createTrustedRepositoryResolver();
   const postgresAuthority = new PostgresAuthorityRunner(options.database);
   const postgresCommandRunner = createPostgresCommandRunner();
@@ -764,6 +768,18 @@ export function createArtifactActions(
     // Blob uploads: the session names what it promises, parts are keyed by
     // ordinal, and completion verifies before recording. The client supplies
     // bytes and the digest it claims for them; the server checks the claim.
+    .register({
+      name: BlobUploadImplementedAction.BlobUploadLimits,
+      method: HttpMethod.Get,
+      path: "/v1/blobs/upload-limits",
+      input: contractSchemas.Empty,
+      output: contractSchemas.BlobUploadLimits,
+      policy: { ...blobWritePolicy, type: ActionKind.Query },
+      handler: async (context) =>
+        contractSchemas.BlobUploadLimits.parse(
+          await blobUploads.readLimits(context),
+        ),
+    })
     .register({
       name: BlobUploadImplementedAction.BlobUploadStart,
       method: HttpMethod.Post,

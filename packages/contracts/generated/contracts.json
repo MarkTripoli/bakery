@@ -12301,6 +12301,27 @@
     },
     {
       "group": "Blobs",
+      "method": "GET",
+      "path": "/v1/blobs/upload-limits",
+      "action": "blobUploads.limits",
+      "access": "Developer",
+      "permission": "artifact:create",
+      "input": "Empty",
+      "output": "BlobUploadLimits",
+      "event": "",
+      "mcp": "bakery_blobUploads_limits",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Blobs",
       "method": "POST",
       "path": "/v1/blobs/uploads",
       "action": "blobUploads.start",
@@ -12317,6 +12338,7 @@
         "SCOPE_REQUIRED",
         "MALFORMED_REQUEST",
         "UNPROCESSABLE",
+        "STORAGE_FILE_TOO_LARGE",
         "BODY_TOO_LARGE"
       ],
       "organizationContext": "required_authenticated_context",
@@ -16856,6 +16878,7 @@
     "batches.stop",
     "batches.startNext",
     "batches.finish",
+    "blobUploads.limits",
     "blobUploads.start",
     "blobUploads.part",
     "blobUploads.complete",
@@ -50773,6 +50796,49 @@
           }
         }
       },
+      "/v1/blobs/upload-limits": {
+        "get": {
+          "operationId": "blobUploads.limits",
+          "parameters": [
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/BlobUploadLimits"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          }
+        }
+      },
       "/v1/blobs/uploads": {
         "post": {
           "operationId": "blobUploads.start",
@@ -50814,7 +50880,7 @@
               "description": "Content too large (BODY_TOO_LARGE)."
             },
             "422": {
-              "description": "Unprocessable request (UNPROCESSABLE)."
+              "description": "Unprocessable request (UNPROCESSABLE, STORAGE_FILE_TOO_LARGE)."
             },
             "500": {
               "description": "Internal server error."
@@ -70369,6 +70435,7 @@
                 "alertRules.update",
                 "alerts.list",
                 "alerts.sendTest",
+                "blobUploads.limits",
                 "blobUploads.start",
                 "blobUploads.part",
                 "blobUploads.complete",
@@ -125611,6 +125678,7 @@
                 "alertRules.update",
                 "alerts.list",
                 "alerts.sendTest",
+                "blobUploads.limits",
                 "blobUploads.start",
                 "blobUploads.part",
                 "blobUploads.complete",
@@ -126367,6 +126435,7 @@
                 "alertRules.update",
                 "alerts.list",
                 "alerts.sendTest",
+                "blobUploads.limits",
                 "blobUploads.start",
                 "blobUploads.part",
                 "blobUploads.complete",
@@ -127123,6 +127192,7 @@
                 "alertRules.update",
                 "alerts.list",
                 "alerts.sendTest",
+                "blobUploads.limits",
                 "blobUploads.start",
                 "blobUploads.part",
                 "blobUploads.complete",
@@ -175848,6 +175918,7 @@
                       "alertRules.update",
                       "alerts.list",
                       "alerts.sendTest",
+                      "blobUploads.limits",
                       "blobUploads.start",
                       "blobUploads.part",
                       "blobUploads.complete",
@@ -283320,6 +283391,30 @@
           "additionalProperties": false,
           "description": "What one reconciliation read settled for a pull request: the number of unknown attempts moved, split by whether GitHub reports the pull request merged."
         },
+        "BlobUploadLimits": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "maxFileBytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Largest file one upload may declare: the server's upload ceiling or the organization's maxFileBytes, whichever is lower."
+            },
+            "partBytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Bytes to put in each part before base64; every part but the last is this size."
+            }
+          },
+          "required": [
+            "maxFileBytes",
+            "partBytes"
+          ],
+          "additionalProperties": false,
+          "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client."
+        },
         "BlobUploadSession": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -326809,6 +326904,7 @@
             "alertRules.update",
             "alerts.list",
             "alerts.sendTest",
+            "blobUploads.limits",
             "blobUploads.start",
             "blobUploads.part",
             "blobUploads.complete",
@@ -382237,6 +382333,7 @@
             "alertRules.update",
             "alerts.list",
             "alerts.sendTest",
+            "blobUploads.limits",
             "blobUploads.start",
             "blobUploads.part",
             "blobUploads.complete",
@@ -382993,6 +383090,7 @@
             "alertRules.update",
             "alerts.list",
             "alerts.sendTest",
+            "blobUploads.limits",
             "blobUploads.start",
             "blobUploads.part",
             "blobUploads.complete",
@@ -383749,6 +383847,7 @@
             "alertRules.update",
             "alerts.list",
             "alerts.sendTest",
+            "blobUploads.limits",
             "blobUploads.start",
             "blobUploads.part",
             "blobUploads.complete",
@@ -432624,6 +432723,7 @@
                   "alertRules.update",
                   "alerts.list",
                   "alerts.sendTest",
+                  "blobUploads.limits",
                   "blobUploads.start",
                   "blobUploads.part",
                   "blobUploads.complete",
@@ -540237,6 +540337,30 @@
       ],
       "additionalProperties": false,
       "description": "What one reconciliation read settled for a pull request: the number of unknown attempts moved, split by whether GitHub reports the pull request merged."
+    },
+    "BlobUploadLimits": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "maxFileBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Largest file one upload may declare: the server's upload ceiling or the organization's maxFileBytes, whichever is lower."
+        },
+        "partBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Bytes to put in each part before base64; every part but the last is this size."
+        }
+      },
+      "required": [
+        "maxFileBytes",
+        "partBytes"
+      ],
+      "additionalProperties": false,
+      "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client."
     },
     "BlobUploadSession": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

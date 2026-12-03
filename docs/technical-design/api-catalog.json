@@ -11805,6 +11805,26 @@
     },
     {
       "group": "Blobs",
+      "method": "GET",
+      "path": "/v1/blobs/upload-limits",
+      "action": "blobUploads.limits",
+      "access": "Developer",
+      "permission": "artifact:create",
+      "organizationContext": "required_authenticated_context",
+      "input": "Empty",
+      "output": "BlobUploadLimits",
+      "event": "",
+      "mcp": "bakery_blobUploads_limits",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Blobs",
       "method": "POST",
       "path": "/v1/blobs/uploads",
       "action": "blobUploads.start",
@@ -11822,6 +11842,7 @@
         "SCOPE_REQUIRED",
         "MALFORMED_REQUEST",
         "UNPROCESSABLE",
+        "STORAGE_FILE_TOO_LARGE",
         "BODY_TOO_LARGE"
       ]
     },

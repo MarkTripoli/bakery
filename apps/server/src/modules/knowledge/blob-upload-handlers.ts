@@ -34,6 +34,7 @@ import {
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { sha256Bytes } from "./bytes.ts";
 import { enqueueProbeSubject } from "./probe-runner.ts";
+import { readStorageLimits } from "./storage-working-areas.ts";
 
 export type StartInput = Readonly<{
   sha256: string;
@@ -79,8 +80,23 @@ async function withCompletionSlot<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
+const DEFAULT_UPLOAD_MAX_BYTES = 512 * 1_048_576;
+const UPLOAD_PART_BYTES = 3 * 1_048_576;
+
+export function createBlobUploadHandlers(
+  blobStore?: OrganizationBlobStore,
+  uploadMaxBytes = DEFAULT_UPLOAD_MAX_BYTES,
+) {
   return {
+    async readLimits(context: ActionContext) {
+      const { transaction, organizationId } = requireWorkTransaction(context);
+      const storage = await readStorageLimits(transaction, organizationId);
+      return {
+        maxFileBytes: Math.min(uploadMaxBytes, storage.maxFileBytes),
+        partBytes: UPLOAD_PART_BYTES,
+      };
+    },
+
     /**
      * Opens an upload session that names the digest and size it promises.
      *
@@ -91,6 +107,9 @@ export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
       const { transaction, organizationId, principalId } =
         requireWorkTransaction(context);
       await assertNotQuiesced(transaction, "intake");
+      if (input.sizeBytes > uploadMaxBytes) {
+        throw new StandardError({ code: "STORAGE_FILE_TOO_LARGE" });
+      }
       const session = await startUploadSession(transaction, {
         organizationId,
         principalId,
