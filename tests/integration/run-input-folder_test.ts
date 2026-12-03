@@ -1,11 +1,13 @@
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts";
+import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import {
   apiCall,
   expectJson,
   presetBudgetEnv,
+  presetBudgetPolicy,
   seedPresetRepository,
 } from "../helpers/fixed-coding-preset.ts";
 import { publishWorkflow } from "../helpers/pinned-rules.ts";
@@ -34,7 +36,7 @@ const definition = {
         id: "first",
         needs: [],
         uses: "task.brief",
-        files: { read: ["workspaces"] },
+        files: { read: ["inputs", "project"] },
         inputs: [{ name: "docs", from: "$input.docs" }],
         with: { brief: "$input.brief" },
       },
@@ -129,6 +131,23 @@ async function desk(fixture: WorkerFixture) {
   return { startRun };
 }
 
+async function admitFirstStep(fixture: WorkerFixture, runId: string) {
+  const engine = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 1,
+    budgetPolicy: presetBudgetPolicy,
+  });
+  const owner = await engine.acquireEngineOwner(
+    runId,
+    crypto.randomUUID(),
+    600_000,
+  );
+  assert(owner !== undefined);
+  const key = await engine.findNext(runId, owner);
+  assert(key);
+  assert((await engine.admit(key, owner)).jobId !== undefined);
+}
+
 async function claimStep(fixture: WorkerFixture) {
   const worker = await registeredWorker(fixture, { name: "folder-reader" });
   const client = new WorkerApiClient({
@@ -182,6 +201,7 @@ Deno.test("a folder input is frozen at admission: later edits and new files reac
     );
     await putFile(fixture, `${folder}/added.txt`, "added later");
 
+    await admitFirstStep(fixture, run.id);
     const { assignment, client, readAsAgent } = await claimStep(fixture);
     const [pin] = assignment.contextInputs ?? [];
     assert(pin?.entryKind === "folder", JSON.stringify(pin));
