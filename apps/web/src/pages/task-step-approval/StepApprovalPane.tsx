@@ -20,7 +20,7 @@ export function StepApprovalPane(
     layout: "rail" | "sheet";
     online: boolean;
     onClose: () => void;
-    onDecided: (decision: Decision) => void;
+    onDecided: (decision: Decision, announcement: string | null) => void;
   },
 ) {
   const { translate: t, locale, timeZone } = useI18n();
@@ -34,7 +34,14 @@ export function StepApprovalPane(
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
   const approval = read.approval ?? read.latest;
-  const video = useVideoRun(content ? runId : null).data !== undefined;
+  const open = read.approval !== null;
+  const videoRead = useVideoRun(content ? runId : null).data;
+  const video = videoRead !== undefined;
+  const shownCut = videoRead?.cuts[0];
+  const recutting = shownCut !== undefined && !open &&
+      shownCut.decision === "request_changes"
+    ? shownCut.number + 1
+    : null;
   const copy = approvalCopy(
     t,
     approvalSubject(content, video),
@@ -42,7 +49,6 @@ export function StepApprovalPane(
   );
   const title = copy.title;
   const locked = phase === "deciding" || phase === "unknown";
-  const open = read.approval !== null;
   const mine = read.approval?.mayDecide === true;
   const timeOf = (iso: string) =>
     formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
@@ -50,7 +56,13 @@ export function StepApprovalPane(
     formatDate(new Date(iso), locale, { timeZone, dateStyle: "medium" });
   const send = async (choice: Decision, comment: string) => {
     const result = await decide(choice, comment);
-    if (result === "idle") onDecided(choice);
+    if (result !== "idle") return;
+    onDecided(
+      choice,
+      choice === "request_changes" && shownCut !== undefined
+        ? t("tasks.video.recutAnnounce", { next: shownCut.number + 1 })
+        : null,
+    );
   };
   const confirmAsk = async () => {
     if (asking === null) return;
@@ -108,6 +120,11 @@ export function StepApprovalPane(
     }
     : phase === "conflict" || phase === "error"
     ? { tone: "error" as const, text: refusalText() }
+    : recutting !== null
+    ? {
+      tone: "information" as const,
+      text: t("tasks.video.recutting", { next: recutting }),
+    }
     : earlier !== null
     ? { tone: "information" as const, text: refusalText() }
     : !mine && open
@@ -135,7 +152,7 @@ export function StepApprovalPane(
           </UI.Text>
         )}
         {approval && <UI.Text>{approval.prompt}</UI.Text>}
-        {content ? <VideoCutPlayer runId={runId} /> : null}
+        {content ? <VideoCutPlayer runId={runId} nameOf={read.nameOf} /> : null}
         <UI.Link
           href="#task-run-artifacts"
           variant="sentence"

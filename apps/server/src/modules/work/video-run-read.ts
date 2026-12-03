@@ -188,6 +188,23 @@ export async function readVideoRun(
       order by version.created_at, version.id`,
     [organizationId, runId],
   )).rows;
+  const decisions = (await transaction.query<{
+    decision: "approve" | "request_changes" | "reject";
+    decided_by: string | null;
+    decided_at: Date;
+    decision_comment: string | null;
+  }>(
+    `select question.decision, question.decided_by, question.decided_at,
+            question.decision_comment
+       from bakery.questions question
+      where question.organization_id = $1 and question.run_id = $2
+        and question.kind = 'approval'
+        and question.subject_type = 'run_step'
+        and question.decision is not null
+        and question.decided_at is not null
+      order by question.decided_at, question.id`,
+    [organizationId, runId],
+  )).rows;
   return contractSchemas.VideoRun.parse({
     runId,
     capUsd: run.budget_limit_usd,
@@ -220,6 +237,10 @@ export async function readVideoRun(
       sizeBytes: Number(cut.size_bytes),
       mediaType: cut.media_type,
       createdAt: cut.created_at.toISOString(),
+      decision: decisions[index]?.decision ?? null,
+      decidedBy: decisions[index]?.decided_by ?? null,
+      decidedAt: decisions[index]?.decided_at.toISOString() ?? null,
+      decisionNote: decisions[index]?.decision_comment || null,
     })).reverse(),
   });
 }

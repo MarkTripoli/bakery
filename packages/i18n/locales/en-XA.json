@@ -9225,5 +9225,11 @@
   "tasks.stepApproval.video.changesField": "⟦Ŵĥàŧ ŧô çĥàñĝë ŧë⟧",
   "tasks.stepApproval.video.changesRequired": "⟦Šàÿ ŵĥàŧ ŧô çĥàñĝë. ŧëšŧ⟧",
   "tasks.stepApproval.video.rejectTitle": "⟦Ŕëĵëçŧ ŧĥë ṽïðëô? ŧëš⟧",
-  "tasks.stepApproval.video.rejected": "⟦{name} ŕëĵëçŧëð ŧĥë ṽïðëô. ŧëšŧ çô⟧"
+  "tasks.stepApproval.video.rejected": "⟦{name} ŕëĵëçŧëð ŧĥë ṽïðëô. ŧëšŧ çô⟧",
+  "tasks.video.cutApproved": "⟦{name} àþþŕôṽëð çûŧ {number}, {time}. ŧëšŧ çôþÿŧ⟧",
+  "tasks.video.cutChangesAsked": "⟦{name} àšķëð ƒôŕ çĥàñĝëš ŧô çûŧ {number}, {time}. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.video.cutRejected": "⟦{name} ŕëĵëçŧëð çûŧ {number}, {time}. ŧëšŧ çôþÿŧ⟧",
+  "tasks.video.cutNote": "⟦“{note}”…⟧",
+  "tasks.video.recutting": "⟦Ṁàķïñĝ çûŧ {next}… ŧëšŧ⟧",
+  "tasks.video.recutAnnounce": "⟦Çĥàñĝëš àšķëð ƒôŕ. Àñ ëðïŧôŕ àĝëñŧ ïš ɱàķïñĝ çûŧ {next} ƒŕôɱ ÿôûŕ ñôŧë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
 }

@@ -295,7 +295,12 @@ export function TaskRunSection(
       repeated,
     )
     : stepName(null);
-  const video = useVideoRun(content ? runId : null).data !== undefined;
+  const videoRead = useVideoRun(content ? runId : null).data;
+  const video = videoRead !== undefined;
+  const recutCut = videoRead?.cuts[0];
+  const recutting = recutCut?.decision === "request_changes"
+    ? recutCut.number + 1
+    : null;
   const copy = approvalCopy(
     t,
     approvalSubject(content, video),
@@ -471,6 +476,13 @@ export function TaskRunSection(
               name: outcomePerson,
               note: outcome.note,
             })}
+        </UI.Text>
+      );
+    }
+    if (recutting !== null && current.status === "running") {
+      return (
+        <UI.Text data-placement="line">
+          {t("tasks.video.recutAnnounce", { next: recutting })}
         </UI.Text>
       );
     }

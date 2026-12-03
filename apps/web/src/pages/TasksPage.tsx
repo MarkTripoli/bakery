@@ -650,10 +650,11 @@ function Detail(
                 layout={layout}
                 online={online}
                 onClose={() => setReviewingStep(false)}
-                onDecided={(decision) => {
+                onDecided={(decision, announcement) => {
                   setReviewingStep(false);
                   setDecisionNote(
-                    t(`tasks.stepApproval.announce.${decision}`),
+                    announcement ??
+                      t(`tasks.stepApproval.announce.${decision}`),
                   );
                   globalThis.setTimeout(
                     () => document.getElementById("task-run-heading")?.focus(),

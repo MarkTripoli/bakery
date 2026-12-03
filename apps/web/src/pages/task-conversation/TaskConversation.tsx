@@ -505,6 +505,8 @@ export function TaskConversation(
     content && enabled ? task.currentRunId : null,
   );
   const video = videoRead.data !== undefined;
+  const stagesUnknown = content && enabled && task.currentRunId !== null &&
+    videoRead.isPending;
   const stage = videoRead.data !== undefined
     ? videoStage(videoRead.data.stages)
     : content
@@ -951,20 +953,22 @@ export function TaskConversation(
           role="region"
           stages={
             <>
-              <StageStrip
-                compact={phone}
-                people={people}
-                stages={stagesOf(task, video)}
-                current={stage}
-                wait={(id) => stageWait(task, id)}
-                planning={content ? undefined : {
-                  on: planningPending ?? task.planningOnly ?? false,
-                  disabled: planningPending !== null || !online,
-                  failed: planningFailed,
-                  runCurrent: runActive || runBlocked,
-                  onChange: (value) => void setPlanningOnly(value),
-                }}
-              />
+              {stagesUnknown ? null : (
+                <StageStrip
+                  compact={phone}
+                  people={people}
+                  stages={stagesOf(task, video)}
+                  current={stage}
+                  wait={(id) => stageWait(task, id)}
+                  planning={content ? undefined : {
+                    on: planningPending ?? task.planningOnly ?? false,
+                    disabled: planningPending !== null || !online,
+                    failed: planningFailed,
+                    runCurrent: runActive || runBlocked,
+                    onChange: (value) => void setPlanningOnly(value),
+                  }}
+                />
+              )}
               {banner}
             </>
           }

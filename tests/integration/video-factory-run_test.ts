@@ -506,6 +506,34 @@ Deno.test("request changes sends the cut to an editor, renders a new version and
         )?.status,
         "completed",
       );
+      const read = await expectJson<{
+        cuts: {
+          number: number;
+          decision: string | null;
+          decidedBy: string | null;
+          decidedAt: string | null;
+          decisionNote: string | null;
+        }[];
+      }>(
+        await apiCall(fixture, fixture, "GET", "/v1/runs/" + run.id + "/video"),
+        200,
+      );
+      const decided = JSON.stringify(read.cuts);
+      assertEquals(
+        read.cuts.map((cut) => [cut.number, cut.decision, cut.decisionNote]),
+        [[2, "approve", null], [
+          1,
+          "request_changes",
+          "Cut the second scene shorter.",
+        ]],
+        decided,
+      );
+      assert(
+        read.cuts.every((cut) =>
+          cut.decidedBy === fixture.principalId && cut.decidedAt !== null
+        ),
+        decided,
+      );
     } finally {
       await media.close();
     }

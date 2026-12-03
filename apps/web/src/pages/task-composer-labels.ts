@@ -79,7 +79,7 @@ export function presetCopy(t: Translator, id: string) {
         title: t("tasks.preset.contentFactory.title"),
         description: t("tasks.preset.contentFactory.description"),
       };
-    case VIDEO_PRESET_ID:
+    case "video-factory":
       return {
         title: t("tasks.preset.videoFactory.title"),
         description: t("tasks.preset.videoFactory.description"),

@@ -42399,7 +42399,11 @@ const transportSchemas = {
         "durationMs",
         "sizeBytes",
         "mediaType",
-        "createdAt"
+        "createdAt",
+        "decision",
+        "decidedBy",
+        "decidedAt",
+        "decisionNote"
       ],
       "fieldTypes": {
         "number": "integer",
@@ -42409,11 +42413,19 @@ const transportSchemas = {
         "durationMs": "integer|null",
         "sizeBytes": "integer",
         "mediaType": "string|null",
-        "createdAt": "timestamp"
+        "createdAt": "timestamp",
+        "decision": "enum(approve|request_changes|reject)|null",
+        "decidedBy": "uuid|null",
+        "decidedAt": "timestamp|null",
+        "decisionNote": "string|null"
       },
       "nullableFields": [
         "durationMs",
-        "mediaType"
+        "mediaType",
+        "decision",
+        "decidedBy",
+        "decidedAt",
+        "decisionNote"
       ],
       "fieldBounds": {
         "number": {
@@ -42427,6 +42439,9 @@ const transportSchemas = {
         },
         "mediaType": {
           "maxLength": 200
+        },
+        "decisionNote": {
+          "maxLength": 8000
         }
       },
       "fieldDescriptions": {
@@ -42437,7 +42452,11 @@ const transportSchemas = {
         "durationMs": "The cut's length in milliseconds as the probe measured it, or null before it has.",
         "sizeBytes": "The cut's size in bytes.",
         "mediaType": "The cut's media type, for example video/mp4.",
-        "createdAt": "When the cut was rendered."
+        "createdAt": "When the cut was rendered.",
+        "decision": "The approver's decision on this cut, or null while nobody has decided.",
+        "decidedBy": "The principal who decided on this cut, or null while nobody has decided.",
+        "decidedAt": "When the approver decided on this cut, or null while nobody has decided.",
+        "decisionNote": "The note the approver left with the decision, such as what to change, or null when there is none."
       },
       "description": "One rendered cut of a video run."
     }
