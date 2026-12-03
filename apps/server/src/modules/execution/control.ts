@@ -75,6 +75,7 @@ import {
 } from "./sessions.ts";
 import { createRunStepNote } from "./step-notes.ts";
 import { readStepGiven } from "../knowledge/step-given.ts";
+import { readVideoRun } from "../work/video-run-read.ts";
 import { readerMayReadArtifactVersions } from "../knowledge/memory-source-state.ts";
 import { getHandoffManifest } from "./handoff-manifests.ts";
 import { admitHandoffContinuation } from "./handoff-continuations.ts";
@@ -719,6 +720,25 @@ export function createRunControlRegistry(
         OrganizationContextPolicy.RequiredAuthenticatedContext,
     },
     handler: (context, input) => createRunStepNote(context, input, limits),
+  });
+  registry.register({
+    name: ExecutionImplementedAction.RunsVideo,
+    method: HttpMethod.Get,
+    path: "/v1/runs/:id/video",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.VideoRun,
+    policy: {
+      type: ActionKind.Query,
+      access: ActionAccess.Developer,
+      organizationContext:
+        OrganizationContextPolicy.RequiredAuthenticatedContext,
+    },
+    handler: async (context) => {
+      const { transaction, organizationId } = requireWorkTransaction(context);
+      const runId = context.params.id;
+      if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      return await readVideoRun(transaction, organizationId, runId);
+    },
   });
   registry.register({
     name: ExecutionImplementedAction.RunStepsGiven,

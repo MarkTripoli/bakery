@@ -1,0 +1,223 @@
+import type { z } from "zod";
+import { contractSchemas } from "@bakery/contracts/contracts";
+import {
+  VIDEO_FACTORY_STAGES,
+  VIDEO_FACTORY_STEP_STAGES,
+  type VideoFactoryStage,
+} from "@bakery/contracts/video-factory-template";
+import type { PgTransactionClient } from "../../platform/database.ts";
+import { StandardError } from "@bakery/contracts/http";
+import {
+  formatMicroUsd,
+  parseMicroUsd,
+  readRunBudgetSummary,
+} from "./budget.ts";
+
+type VideoRun = z.output<typeof contractSchemas.VideoRun>;
+type StageState = VideoRun["stages"][number]["state"];
+type SceneState = VideoRun["scenes"][number]["state"];
+
+type StepRow = Readonly<{
+  id: string;
+  step_key: string;
+  status: string;
+  input: unknown;
+  output: unknown;
+  error: unknown;
+  started_at: Date | null;
+  cost_usd: string | null;
+}>;
+
+const VIDEO_WORKFLOW_NAME = "video-factory";
+const CLIP_KEY = /^scenes@(\d+)\.clip$/;
+
+export function baseStepKey(stepKey: string): string {
+  return (stepKey.split(".").at(-1) ?? stepKey).replace(/@\d+$/, "");
+}
+
+export function stageState(
+  statuses: readonly string[],
+  runFinished: boolean,
+): StageState {
+  if (statuses.includes("failed")) return "failed";
+  if (statuses.some((status) => status === "running" || status === "waiting")) {
+    return "running";
+  }
+  const settled = statuses.filter((status) => status !== "skipped");
+  if (settled.length > 0 && settled.every((status) => status === "completed")) {
+    return "done";
+  }
+  if (statuses.length > 0 && settled.length === 0) return "skipped";
+  return runFinished ? "skipped" : "waiting";
+}
+
+export function sceneState(status: string): SceneState {
+  if (status === "completed") return "ready";
+  if (status === "failed" || status === "canceled") return "failed";
+  if (status === "running" || status === "waiting") return "rendering";
+  return "waiting";
+}
+
+function field(value: unknown, path: readonly string[]): unknown {
+  let current = value;
+  for (const key of path) {
+    if (typeof current !== "object" || current === null) return undefined;
+    current = (current as Record<string, unknown>)[key];
+  }
+  return current;
+}
+
+function findNumber(value: unknown, key: string, depth = 0): number | null {
+  if (typeof value !== "object" || value === null || depth > 5) return null;
+  const own = (value as Record<string, unknown>)[key];
+  if (typeof own === "number" && Number.isInteger(own) && own >= 0) return own;
+  for (const child of Object.values(value)) {
+    const found = findNumber(child, key, depth + 1);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+function sceneArtifactId(input: unknown): string | null {
+  const id = field(input, ["arguments", "scene", "artifactId"]) ??
+    field(input, ["with", "arguments", "scene", "artifactId"]) ??
+    field(input, ["scene", "artifactId"]);
+  return typeof id === "string" ? id : null;
+}
+
+function failureReason(error: unknown): string | null {
+  const message = field(error, ["message"]);
+  return typeof message === "string" ? message.slice(0, 2000) : null;
+}
+
+export async function readVideoRun(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<VideoRun> {
+  const run = (await transaction.query<
+    { status: string; budget_limit_usd: string; name: string | null }
+  >(
+    `select run.status, run.budget_limit_usd::text as budget_limit_usd,
+            version.normalized_spec ->> 'name' as name
+       from bakery.workflow_runs run
+       left join bakery.workflow_versions version
+         on version.organization_id = run.organization_id
+        and version.id = run.workflow_version_id
+      where run.organization_id = $1 and run.id = $2`,
+    [organizationId, runId],
+  )).rows[0];
+  if (!run) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  if (run.name !== VIDEO_WORKFLOW_NAME) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "run_not_video" },
+    });
+  }
+  const steps = (await transaction.query<StepRow>(
+    `select distinct on (step.step_key)
+            step.id, step.step_key, step.status, step.input, step.output,
+            step.error, step.started_at,
+            (select sum(coalesce(r.settled_usd, r.reserved_usd))::text
+               from bakery.budget_reservations r
+              where r.organization_id = step.organization_id
+                and r.run_step_id = step.id
+                and (r.settled_usd is not null or r.status = 'held'))
+              as cost_usd
+       from bakery.run_steps step
+      where step.organization_id = $1 and step.run_id = $2
+      order by step.step_key, step.iteration desc, step.created_at desc`,
+    [organizationId, runId],
+  )).rows;
+  const budget = (await readRunBudgetSummary(transaction, {
+    organizationId,
+    runId,
+    limitUsd: run.budget_limit_usd,
+  })).run;
+  const spent = formatMicroUsd(
+    parseMicroUsd(budget.settledUsd, "run_settled") +
+      parseMicroUsd(budget.reservedUsd, "run_reserved"),
+  );
+  const finished = ["completed", "failed", "canceled"].includes(run.status);
+  const byStage = new Map<VideoFactoryStage, string[]>();
+  for (const step of steps) {
+    const stage = VIDEO_FACTORY_STEP_STAGES[baseStepKey(step.step_key)];
+    if (stage === undefined) continue;
+    byStage.set(stage, [...(byStage.get(stage) ?? []), step.status]);
+  }
+  const clips = steps
+    .map((step) => ({ step, match: CLIP_KEY.exec(step.step_key) }))
+    .filter((entry) => entry.match !== null)
+    .map((entry) => ({ number: Number(entry.match![1]), step: entry.step }))
+    .sort((a, b) => a.number - b.number);
+  const sceneIds = clips.map((clip) => sceneArtifactId(clip.step.input))
+    .filter((id): id is string => id !== null);
+  const names = new Map(
+    (await transaction.query<{ id: string; name: string }>(
+      `select id, name from bakery.artifacts
+        where organization_id = $1 and id = any($2::uuid[])`,
+      [organizationId, sceneIds],
+    )).rows.map((row) => [row.id, row.name]),
+  );
+  const cuts = (await transaction.query<{
+    id: string;
+    publication_status: string;
+    duration_ms: string | null;
+    size_bytes: string;
+    media_type: string | null;
+    created_at: Date;
+  }>(
+    `select version.id, version.publication_status,
+            probe.duration_ms::text as duration_ms,
+            version.size_bytes::text as size_bytes, version.media_type,
+            version.created_at
+       from bakery.artifact_versions version
+       join bakery.artifacts artifact
+         on artifact.organization_id = version.organization_id
+        and artifact.id = version.artifact_id
+       left join bakery.blob_probes probe
+         on probe.organization_id = version.organization_id
+        and probe.artifact_version_id = version.id
+       join bakery.run_steps step
+         on step.organization_id = version.organization_id
+        and step.id = version.run_step_id
+      where version.organization_id = $1 and step.run_id = $2
+        and artifact.artifact_type = 'video'
+        and version.publication_status in ('current', 'staged', 'refused')
+      order by version.created_at, version.id`,
+    [organizationId, runId],
+  )).rows;
+  return contractSchemas.VideoRun.parse({
+    runId,
+    capUsd: run.budget_limit_usd,
+    spentUsd: spent,
+    stages: VIDEO_FACTORY_STAGES.map((key) => ({
+      key,
+      state: stageState(byStage.get(key) ?? [], finished),
+    })),
+    scenes: clips.map(({ number, step }) => {
+      const sceneId = sceneArtifactId(step.input);
+      const state = sceneState(step.status);
+      return {
+        number,
+        shows: sceneId === null ? null : names.get(sceneId) ?? null,
+        state,
+        startedAt: step.started_at?.toISOString() ?? null,
+        reason: state === "failed" ? failureReason(step.error) : null,
+        durationMs: state === "ready"
+          ? findNumber(step.output, "durationMs")
+          : null,
+        costUsd: step.cost_usd,
+      };
+    }),
+    cuts: cuts.map((cut, index) => ({
+      number: index + 1,
+      artifactVersionId: cut.id,
+      publicationStatus: cut.publication_status,
+      durationMs: cut.duration_ms === null ? null : Number(cut.duration_ms),
+      sizeBytes: Number(cut.size_bytes),
+      mediaType: cut.media_type,
+      createdAt: cut.created_at.toISOString(),
+    })).reverse(),
+  });
+}

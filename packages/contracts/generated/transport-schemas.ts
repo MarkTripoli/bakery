@@ -42269,6 +42269,147 @@ const transportSchemas = {
         "reason": "The provider's reason and the fix in plain words when it did not work, or null.",
         "status": "The provider's status after the test."
       }
+    },
+    "VideoRun": {
+      "fields": [
+        "runId",
+        "capUsd",
+        "spentUsd",
+        "stages",
+        "scenes",
+        "cuts"
+      ],
+      "fieldTypes": {
+        "runId": "uuid",
+        "capUsd": "decimal",
+        "spentUsd": "decimal",
+        "stages": "VideoRunStage[]",
+        "scenes": "VideoRunScene[]",
+        "cuts": "VideoRunCut[]"
+      },
+      "fieldDescriptions": {
+        "runId": "The video run this describes.",
+        "capUsd": "The run's budget cap in US dollars; the run stops before spending past it.",
+        "spentUsd": "What the run has spent so far in US dollars: settled media and agent costs, plus what open calls still hold.",
+        "stages": "The six stages a person follows, in order, each with its state now.",
+        "scenes": "One row per storyboard scene, in scene order, each with its clip's state.",
+        "cuts": "Every rendered cut of the video, newest first."
+      },
+      "description": "A video run read for its task page: spend against the cap, the six stages, each scene's clip and every rendered cut."
+    },
+    "VideoRunStage": {
+      "fields": [
+        "key",
+        "state"
+      ],
+      "fieldTypes": {
+        "key": "enum(script|storyboard|scenes|cut|approve|publish)",
+        "state": "enum(waiting|running|done|failed|skipped)"
+      },
+      "fieldDescriptions": {
+        "key": "Which stage this is.",
+        "state": "waiting before any of its steps start; running while one runs or waits; done when they all finished; failed when one failed; skipped when the run will not reach it."
+      },
+      "description": "One stage of a video run and its state."
+    },
+    "VideoRunScene": {
+      "fields": [
+        "number",
+        "shows",
+        "state",
+        "startedAt",
+        "reason",
+        "durationMs",
+        "costUsd"
+      ],
+      "fieldTypes": {
+        "number": "integer",
+        "shows": "string|null",
+        "state": "enum(waiting|rendering|ready|failed)",
+        "startedAt": "timestamp|null",
+        "reason": "string|null",
+        "durationMs": "integer|null",
+        "costUsd": "decimal|null"
+      },
+      "nullableFields": [
+        "shows",
+        "startedAt",
+        "reason",
+        "durationMs",
+        "costUsd"
+      ],
+      "fieldBounds": {
+        "number": {
+          "min": 1
+        },
+        "shows": {
+          "maxLength": 200
+        },
+        "reason": {
+          "maxLength": 2000
+        },
+        "durationMs": {
+          "min": 0
+        }
+      },
+      "fieldDescriptions": {
+        "number": "The scene's place in the storyboard, from 1.",
+        "shows": "What the scene shows: its storyboard file name, or null before the storyboard names it.",
+        "state": "waiting before its clip starts; rendering while the provider makes it; ready once the clip is back; failed when the clip failed.",
+        "startedAt": "When the clip started, or null before it has.",
+        "reason": "Why the clip failed, or null unless it did.",
+        "durationMs": "The clip's length in milliseconds when the provider reported it, else null.",
+        "costUsd": "What the clip cost in US dollars once settled, else what it holds, or null before it reserves anything."
+      },
+      "description": "One storyboard scene of a video run and the state of its clip."
+    },
+    "VideoRunCut": {
+      "fields": [
+        "number",
+        "artifactVersionId",
+        "publicationStatus",
+        "durationMs",
+        "sizeBytes",
+        "mediaType",
+        "createdAt"
+      ],
+      "fieldTypes": {
+        "number": "integer",
+        "artifactVersionId": "uuid",
+        "publicationStatus": "enum(current|staged|refused)",
+        "durationMs": "integer|null",
+        "sizeBytes": "integer",
+        "mediaType": "string|null",
+        "createdAt": "timestamp"
+      },
+      "nullableFields": [
+        "durationMs",
+        "mediaType"
+      ],
+      "fieldBounds": {
+        "number": {
+          "min": 1
+        },
+        "durationMs": {
+          "min": 0
+        },
+        "sizeBytes": {
+          "min": 0
+        },
+        "mediaType": {
+          "maxLength": 200
+        }
+      },
+      "fieldDescriptions": {
+        "number": "Which cut this is, from 1 for the first render.",
+        "artifactVersionId": "The artifact version holding the cut; read its bytes at /v1/artifact-versions/{id}/content.",
+        "publicationStatus": "current once its checks passed; staged while the probe has not answered; refused when a check refused it.",
+        "durationMs": "The cut's length in milliseconds as the probe measured it, or null before it has.",
+        "sizeBytes": "The cut's size in bytes.",
+        "mediaType": "The cut's media type, for example video/mp4.",
+        "createdAt": "When the cut was rendered."
+      },
+      "description": "One rendered cut of a video run."
     }
   },
   "pageEnvelope": {

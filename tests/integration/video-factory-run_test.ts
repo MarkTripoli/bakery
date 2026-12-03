@@ -29,6 +29,7 @@ import {
   workerFixtureCapabilities,
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { seedOrganization } from "../helpers/coordinator-turns.ts";
 import { readRuntimeConfig } from "@bakery/config";
 import { forgetSandboxPreflight } from "../../apps/server/src/modules/knowledge/probe.ts";
 import { runProbeTick } from "../../apps/server/src/modules/knowledge/probe-runner.ts";
@@ -702,4 +703,108 @@ Deno.test("a video preset stays pinned to its first media connection and a swap 
       [refused.code, refused.reason],
       ["STATE_CONFLICT", "media_connection_changed"],
     );
+  }, { env: presetBudgetEnv }));
+
+Deno.test("the video read shows spend against the cap, the six stages, each scene and every cut (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      await driveRun(fixture, media, taskId, run.id, [
+        "request_changes",
+        "approve",
+      ]);
+      const read = await expectJson<{
+        runId: string;
+        capUsd: string;
+        spentUsd: string;
+        stages: { key: string; state: string }[];
+        scenes: {
+          number: number;
+          shows: string | null;
+          state: string;
+          startedAt: string | null;
+          costUsd: string | null;
+        }[];
+        cuts: {
+          number: number;
+          publicationStatus: string;
+          sizeBytes: number;
+        }[];
+      }>(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${run.id}/video`),
+        200,
+      );
+      const shown = JSON.stringify(read);
+      assertEquals(read.runId, run.id);
+      assertEquals(Number(read.capUsd), 20, shown);
+      assert(Number(read.spentUsd) > 0, shown);
+      assert(Number(read.spentUsd) <= 20, shown);
+      assertEquals(
+        read.stages.map((stage) => [stage.key, stage.state]),
+        [
+          ["script", "done"],
+          ["storyboard", "done"],
+          ["scenes", "done"],
+          ["cut", "done"],
+          ["approve", "done"],
+          ["publish", "done"],
+        ],
+        shown,
+      );
+      assertEquals(read.scenes.map((scene) => scene.number), [1, 2], shown);
+      for (const scene of read.scenes) {
+        assertEquals(scene.state, "ready", shown);
+        assert(scene.shows !== null, shown);
+        assert(scene.startedAt !== null, shown);
+        assert(Number(scene.costUsd) > 0, shown);
+      }
+      assertEquals(
+        read.cuts.map((cut) => [cut.number, cut.publicationStatus]),
+        [[2, "current"], [1, "current"]],
+        shown,
+      );
+      assert(read.cuts.every((cut) => cut.sizeBytes > 0), shown);
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("the video read is not found to another organization and to a non-member (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    await registerMediaConnection(fixture);
+    const taskId = await videoWorld(fixture);
+    const run = await expectJson<{ id: string }>(
+      await startVideo(fixture, taskId, "20"),
+      201,
+    );
+    const stranger = await seedOrganization(fixture, "stranger", {
+      role: "admin",
+    });
+    const path = `/v1/runs/${run.id}/video`;
+    const fromOtherOrganization = await apiCall(
+      fixture,
+      {
+        ...fixture,
+        organizationId: stranger.organizationId,
+      },
+      "GET",
+      path,
+      { cookie: stranger.cookie },
+    );
+    assertEquals(fromOtherOrganization.status, 404);
+    await fromOtherOrganization.body?.cancel();
+    const nonMember = await apiCall(fixture, fixture, "GET", path, {
+      cookie: stranger.cookie,
+    });
+    assertEquals(nonMember.status, 404);
+    await nonMember.body?.cancel();
+    const member = await apiCall(fixture, fixture, "GET", path);
+    assertEquals(member.status, 200, await member.clone().text());
+    await member.body?.cancel();
   }, { env: presetBudgetEnv }));

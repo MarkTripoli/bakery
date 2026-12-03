@@ -991,6 +991,29 @@
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/runs/{id}/video",
+      "action": "runs.video",
+      "access": "Developer",
+      "permission": "run:read",
+      "input": "IdPath",
+      "output": "VideoRun",
+      "event": "",
+      "mcp": "bakery_runs_video",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/output-streams",
       "action": "output.streams.list",
       "access": "Developer",
@@ -16397,6 +16420,7 @@
     "runSteps.takeOver",
     "runSteps.revertWrites",
     "runSteps.given",
+    "runs.video",
     "handoffManifests.get",
     "handoffManifests.continue",
     "outputStreams.transcript",
@@ -19667,6 +19691,66 @@
             },
             "404": {
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          }
+        }
+      },
+      "/v1/runs/{id}/video": {
+        "get": {
+          "operationId": "runs.video",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/VideoRun"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT)."
             },
             "500": {
               "description": "Internal server error."
@@ -69917,6 +70001,7 @@
                 "runSteps.list",
                 "runActivity.list",
                 "runSteps.given",
+                "runs.video",
                 "output.streams.list",
                 "output.streams.read",
                 "runs.controlCapabilities",
@@ -125017,6 +125102,7 @@
                 "runSteps.list",
                 "runActivity.list",
                 "runSteps.given",
+                "runs.video",
                 "output.streams.list",
                 "output.streams.read",
                 "runs.controlCapabilities",
@@ -125773,6 +125859,7 @@
                 "runSteps.list",
                 "runActivity.list",
                 "runSteps.given",
+                "runs.video",
                 "output.streams.list",
                 "output.streams.read",
                 "runs.controlCapabilities",
@@ -126529,6 +126616,7 @@
                 "runSteps.list",
                 "runActivity.list",
                 "runSteps.given",
+                "runs.video",
                 "output.streams.list",
                 "output.streams.read",
                 "runs.controlCapabilities",
@@ -175254,6 +175342,7 @@
                       "runSteps.list",
                       "runActivity.list",
                       "runSteps.given",
+                      "runs.video",
                       "output.streams.list",
                       "output.streams.read",
                       "runs.controlCapabilities",
@@ -316771,6 +316860,485 @@
           "additionalProperties": false,
           "description": "What happened when Bakery started and destroyed one tiny sandbox with the provider."
         },
+        "VideoRun": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The video run this describes."
+            },
+            "capUsd": {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+              "description": "The run's budget cap in US dollars; the run stops before spending past it."
+            },
+            "spentUsd": {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+              "description": "What the run has spent so far in US dollars: settled media and agent costs, plus what open calls still hold."
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "enum": [
+                      "script",
+                      "storyboard",
+                      "scenes",
+                      "cut",
+                      "approve",
+                      "publish"
+                    ],
+                    "description": "Which stage this is."
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "waiting",
+                      "running",
+                      "done",
+                      "failed",
+                      "skipped"
+                    ],
+                    "description": "waiting before any of its steps start; running while one runs or waits; done when they all finished; failed when one failed; skipped when the run will not reach it."
+                  }
+                },
+                "required": [
+                  "key",
+                  "state"
+                ],
+                "additionalProperties": false,
+                "description": "The six stages a person follows, in order, each with its state now. Each array item follows this format."
+              },
+              "description": "The six stages a person follows, in order, each with its state now."
+            },
+            "scenes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The scene's place in the storyboard, from 1. VideoRunScene.number must be at least 1."
+                  },
+                  "shows": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200,
+                        "description": "What the scene shows: its storyboard file name, or null before the storyboard names it. VideoRunScene.shows must contain at most 200 characters."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "VideoRunScene.shows may be null in this transport value."
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "waiting",
+                      "rendering",
+                      "ready",
+                      "failed"
+                    ],
+                    "description": "waiting before its clip starts; rendering while the provider makes it; ready once the clip is back; failed when the clip failed."
+                  },
+                  "startedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "When the clip started, or null before it has."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "VideoRunScene.startedAt may be null in this transport value."
+                  },
+                  "reason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "description": "Why the clip failed, or null unless it did. VideoRunScene.reason must contain at most 2000 characters."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "VideoRunScene.reason may be null in this transport value."
+                  },
+                  "durationMs": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "The clip's length in milliseconds when the provider reported it, else null. VideoRunScene.durationMs must be at least 0."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "VideoRunScene.durationMs may be null in this transport value."
+                  },
+                  "costUsd": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                        "description": "What the clip cost in US dollars once settled, else what it holds, or null before it reserves anything."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "VideoRunScene.costUsd may be null in this transport value."
+                  }
+                },
+                "required": [
+                  "number",
+                  "shows",
+                  "state",
+                  "startedAt",
+                  "reason",
+                  "durationMs",
+                  "costUsd"
+                ],
+                "additionalProperties": false,
+                "description": "One row per storyboard scene, in scene order, each with its clip's state. Each array item follows this format."
+              },
+              "description": "One row per storyboard scene, in scene order, each with its clip's state."
+            },
+            "cuts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "Which cut this is, from 1 for the first render. VideoRunCut.number must be at least 1."
+                  },
+                  "artifactVersionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The artifact version holding the cut; read its bytes at /v1/artifact-versions/{id}/content."
+                  },
+                  "publicationStatus": {
+                    "type": "string",
+                    "enum": [
+                      "current",
+                      "staged",
+                      "refused"
+                    ],
+                    "description": "current once its checks passed; staged while the probe has not answered; refused when a check refused it."
+                  },
+                  "durationMs": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "The cut's length in milliseconds as the probe measured it, or null before it has. VideoRunCut.durationMs must be at least 0."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "VideoRunCut.durationMs may be null in this transport value."
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "The cut's size in bytes. VideoRunCut.sizeBytes must be at least 0."
+                  },
+                  "mediaType": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200,
+                        "description": "The cut's media type, for example video/mp4. VideoRunCut.mediaType must contain at most 200 characters."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "VideoRunCut.mediaType may be null in this transport value."
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When the cut was rendered."
+                  }
+                },
+                "required": [
+                  "number",
+                  "artifactVersionId",
+                  "publicationStatus",
+                  "durationMs",
+                  "sizeBytes",
+                  "mediaType",
+                  "createdAt"
+                ],
+                "additionalProperties": false,
+                "description": "Every rendered cut of the video, newest first. Each array item follows this format."
+              },
+              "description": "Every rendered cut of the video, newest first."
+            }
+          },
+          "required": [
+            "runId",
+            "capUsd",
+            "spentUsd",
+            "stages",
+            "scenes",
+            "cuts"
+          ],
+          "additionalProperties": false,
+          "description": "A video run read for its task page: spend against the cap, the six stages, each scene's clip and every rendered cut."
+        },
+        "VideoRunStage": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "enum": [
+                "script",
+                "storyboard",
+                "scenes",
+                "cut",
+                "approve",
+                "publish"
+              ],
+              "description": "Which stage this is."
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "waiting",
+                "running",
+                "done",
+                "failed",
+                "skipped"
+              ],
+              "description": "waiting before any of its steps start; running while one runs or waits; done when they all finished; failed when one failed; skipped when the run will not reach it."
+            }
+          },
+          "required": [
+            "key",
+            "state"
+          ],
+          "additionalProperties": false,
+          "description": "One stage of a video run and its state."
+        },
+        "VideoRunScene": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "The scene's place in the storyboard, from 1. VideoRunScene.number must be at least 1."
+            },
+            "shows": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "What the scene shows: its storyboard file name, or null before the storyboard names it. VideoRunScene.shows must contain at most 200 characters."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "VideoRunScene.shows may be null in this transport value."
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "waiting",
+                "rendering",
+                "ready",
+                "failed"
+              ],
+              "description": "waiting before its clip starts; rendering while the provider makes it; ready once the clip is back; failed when the clip failed."
+            },
+            "startedAt": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "When the clip started, or null before it has."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "VideoRunScene.startedAt may be null in this transport value."
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "description": "Why the clip failed, or null unless it did. VideoRunScene.reason must contain at most 2000 characters."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "VideoRunScene.reason may be null in this transport value."
+            },
+            "durationMs": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "The clip's length in milliseconds when the provider reported it, else null. VideoRunScene.durationMs must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "VideoRunScene.durationMs may be null in this transport value."
+            },
+            "costUsd": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                  "description": "What the clip cost in US dollars once settled, else what it holds, or null before it reserves anything."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "VideoRunScene.costUsd may be null in this transport value."
+            }
+          },
+          "required": [
+            "number",
+            "shows",
+            "state",
+            "startedAt",
+            "reason",
+            "durationMs",
+            "costUsd"
+          ],
+          "additionalProperties": false,
+          "description": "One storyboard scene of a video run and the state of its clip."
+        },
+        "VideoRunCut": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Which cut this is, from 1 for the first render. VideoRunCut.number must be at least 1."
+            },
+            "artifactVersionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The artifact version holding the cut; read its bytes at /v1/artifact-versions/{id}/content."
+            },
+            "publicationStatus": {
+              "type": "string",
+              "enum": [
+                "current",
+                "staged",
+                "refused"
+              ],
+              "description": "current once its checks passed; staged while the probe has not answered; refused when a check refused it."
+            },
+            "durationMs": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "The cut's length in milliseconds as the probe measured it, or null before it has. VideoRunCut.durationMs must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "VideoRunCut.durationMs may be null in this transport value."
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "The cut's size in bytes. VideoRunCut.sizeBytes must be at least 0."
+            },
+            "mediaType": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "The cut's media type, for example video/mp4. VideoRunCut.mediaType must contain at most 200 characters."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "VideoRunCut.mediaType may be null in this transport value."
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When the cut was rendered."
+            }
+          },
+          "required": [
+            "number",
+            "artifactVersionId",
+            "publicationStatus",
+            "durationMs",
+            "sizeBytes",
+            "mediaType",
+            "createdAt"
+          ],
+          "additionalProperties": false,
+          "description": "One rendered cut of a video run."
+        },
         "ArtifactOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -326322,6 +326890,7 @@
             "runSteps.list",
             "runActivity.list",
             "runSteps.given",
+            "runs.video",
             "output.streams.list",
             "output.streams.read",
             "runs.controlCapabilities",
@@ -381608,6 +382177,7 @@
             "runSteps.list",
             "runActivity.list",
             "runSteps.given",
+            "runs.video",
             "output.streams.list",
             "output.streams.read",
             "runs.controlCapabilities",
@@ -382364,6 +382934,7 @@
             "runSteps.list",
             "runActivity.list",
             "runSteps.given",
+            "runs.video",
             "output.streams.list",
             "output.streams.read",
             "runs.controlCapabilities",
@@ -383120,6 +383691,7 @@
             "runSteps.list",
             "runActivity.list",
             "runSteps.given",
+            "runs.video",
             "output.streams.list",
             "output.streams.read",
             "runs.controlCapabilities",
@@ -431995,6 +432567,7 @@
                   "runSteps.list",
                   "runActivity.list",
                   "runSteps.given",
+                  "runs.video",
                   "output.streams.list",
                   "output.streams.read",
                   "runs.controlCapabilities",
@@ -573705,6 +574278,485 @@
       ],
       "additionalProperties": false,
       "description": "What happened when Bakery started and destroyed one tiny sandbox with the provider."
+    },
+    "VideoRun": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The video run this describes."
+        },
+        "capUsd": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+          "description": "The run's budget cap in US dollars; the run stops before spending past it."
+        },
+        "spentUsd": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+          "description": "What the run has spent so far in US dollars: settled media and agent costs, plus what open calls still hold."
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "enum": [
+                  "script",
+                  "storyboard",
+                  "scenes",
+                  "cut",
+                  "approve",
+                  "publish"
+                ],
+                "description": "Which stage this is."
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "running",
+                  "done",
+                  "failed",
+                  "skipped"
+                ],
+                "description": "waiting before any of its steps start; running while one runs or waits; done when they all finished; failed when one failed; skipped when the run will not reach it."
+              }
+            },
+            "required": [
+              "key",
+              "state"
+            ],
+            "additionalProperties": false,
+            "description": "The six stages a person follows, in order, each with its state now. Each array item follows this format."
+          },
+          "description": "The six stages a person follows, in order, each with its state now."
+        },
+        "scenes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The scene's place in the storyboard, from 1. VideoRunScene.number must be at least 1."
+              },
+              "shows": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "What the scene shows: its storyboard file name, or null before the storyboard names it. VideoRunScene.shows must contain at most 200 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "VideoRunScene.shows may be null in this transport value."
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "rendering",
+                  "ready",
+                  "failed"
+                ],
+                "description": "waiting before its clip starts; rendering while the provider makes it; ready once the clip is back; failed when the clip failed."
+              },
+              "startedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When the clip started, or null before it has."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "VideoRunScene.startedAt may be null in this transport value."
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "Why the clip failed, or null unless it did. VideoRunScene.reason must contain at most 2000 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "VideoRunScene.reason may be null in this transport value."
+              },
+              "durationMs": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "The clip's length in milliseconds when the provider reported it, else null. VideoRunScene.durationMs must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "VideoRunScene.durationMs may be null in this transport value."
+              },
+              "costUsd": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                    "description": "What the clip cost in US dollars once settled, else what it holds, or null before it reserves anything."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "VideoRunScene.costUsd may be null in this transport value."
+              }
+            },
+            "required": [
+              "number",
+              "shows",
+              "state",
+              "startedAt",
+              "reason",
+              "durationMs",
+              "costUsd"
+            ],
+            "additionalProperties": false,
+            "description": "One row per storyboard scene, in scene order, each with its clip's state. Each array item follows this format."
+          },
+          "description": "One row per storyboard scene, in scene order, each with its clip's state."
+        },
+        "cuts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "Which cut this is, from 1 for the first render. VideoRunCut.number must be at least 1."
+              },
+              "artifactVersionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The artifact version holding the cut; read its bytes at /v1/artifact-versions/{id}/content."
+              },
+              "publicationStatus": {
+                "type": "string",
+                "enum": [
+                  "current",
+                  "staged",
+                  "refused"
+                ],
+                "description": "current once its checks passed; staged while the probe has not answered; refused when a check refused it."
+              },
+              "durationMs": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "The cut's length in milliseconds as the probe measured it, or null before it has. VideoRunCut.durationMs must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "VideoRunCut.durationMs may be null in this transport value."
+              },
+              "sizeBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The cut's size in bytes. VideoRunCut.sizeBytes must be at least 0."
+              },
+              "mediaType": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The cut's media type, for example video/mp4. VideoRunCut.mediaType must contain at most 200 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "VideoRunCut.mediaType may be null in this transport value."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "When the cut was rendered."
+              }
+            },
+            "required": [
+              "number",
+              "artifactVersionId",
+              "publicationStatus",
+              "durationMs",
+              "sizeBytes",
+              "mediaType",
+              "createdAt"
+            ],
+            "additionalProperties": false,
+            "description": "Every rendered cut of the video, newest first. Each array item follows this format."
+          },
+          "description": "Every rendered cut of the video, newest first."
+        }
+      },
+      "required": [
+        "runId",
+        "capUsd",
+        "spentUsd",
+        "stages",
+        "scenes",
+        "cuts"
+      ],
+      "additionalProperties": false,
+      "description": "A video run read for its task page: spend against the cap, the six stages, each scene's clip and every rendered cut."
+    },
+    "VideoRunStage": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "enum": [
+            "script",
+            "storyboard",
+            "scenes",
+            "cut",
+            "approve",
+            "publish"
+          ],
+          "description": "Which stage this is."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "running",
+            "done",
+            "failed",
+            "skipped"
+          ],
+          "description": "waiting before any of its steps start; running while one runs or waits; done when they all finished; failed when one failed; skipped when the run will not reach it."
+        }
+      },
+      "required": [
+        "key",
+        "state"
+      ],
+      "additionalProperties": false,
+      "description": "One stage of a video run and its state."
+    },
+    "VideoRunScene": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "The scene's place in the storyboard, from 1. VideoRunScene.number must be at least 1."
+        },
+        "shows": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200,
+              "description": "What the scene shows: its storyboard file name, or null before the storyboard names it. VideoRunScene.shows must contain at most 200 characters."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "VideoRunScene.shows may be null in this transport value."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "rendering",
+            "ready",
+            "failed"
+          ],
+          "description": "waiting before its clip starts; rendering while the provider makes it; ready once the clip is back; failed when the clip failed."
+        },
+        "startedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When the clip started, or null before it has."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "VideoRunScene.startedAt may be null in this transport value."
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Why the clip failed, or null unless it did. VideoRunScene.reason must contain at most 2000 characters."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "VideoRunScene.reason may be null in this transport value."
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "The clip's length in milliseconds when the provider reported it, else null. VideoRunScene.durationMs must be at least 0."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "VideoRunScene.durationMs may be null in this transport value."
+        },
+        "costUsd": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+              "description": "What the clip cost in US dollars once settled, else what it holds, or null before it reserves anything."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "VideoRunScene.costUsd may be null in this transport value."
+        }
+      },
+      "required": [
+        "number",
+        "shows",
+        "state",
+        "startedAt",
+        "reason",
+        "durationMs",
+        "costUsd"
+      ],
+      "additionalProperties": false,
+      "description": "One storyboard scene of a video run and the state of its clip."
+    },
+    "VideoRunCut": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Which cut this is, from 1 for the first render. VideoRunCut.number must be at least 1."
+        },
+        "artifactVersionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The artifact version holding the cut; read its bytes at /v1/artifact-versions/{id}/content."
+        },
+        "publicationStatus": {
+          "type": "string",
+          "enum": [
+            "current",
+            "staged",
+            "refused"
+          ],
+          "description": "current once its checks passed; staged while the probe has not answered; refused when a check refused it."
+        },
+        "durationMs": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "The cut's length in milliseconds as the probe measured it, or null before it has. VideoRunCut.durationMs must be at least 0."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "VideoRunCut.durationMs may be null in this transport value."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The cut's size in bytes. VideoRunCut.sizeBytes must be at least 0."
+        },
+        "mediaType": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200,
+              "description": "The cut's media type, for example video/mp4. VideoRunCut.mediaType must contain at most 200 characters."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "VideoRunCut.mediaType may be null in this transport value."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "When the cut was rendered."
+        }
+      },
+      "required": [
+        "number",
+        "artifactVersionId",
+        "publicationStatus",
+        "durationMs",
+        "sizeBytes",
+        "mediaType",
+        "createdAt"
+      ],
+      "additionalProperties": false,
+      "description": "One rendered cut of a video run."
     },
     "ArtifactOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

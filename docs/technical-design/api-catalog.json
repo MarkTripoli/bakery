@@ -992,6 +992,28 @@
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/runs/{id}/video",
+      "action": "runs.video",
+      "access": "Developer",
+      "permission": "run:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "IdPath",
+      "output": "VideoRun",
+      "event": "",
+      "mcp": "bakery_runs_video",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/output-streams",
       "action": "output.streams.list",
       "access": "Developer",
