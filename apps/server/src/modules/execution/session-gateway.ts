@@ -318,9 +318,6 @@ export async function callSessionTool(
     // After the work, before the answer: a lease that lapsed while the
     // operation ran must leave the caller with nothing.
     await reassertAttempt(open.claimed);
-    // Same transaction as the operation, so a success is never unaudited. If
-    // this insert fails the whole transaction rolls back, and the operation's
-    // writes roll back with it — which is the point.
     await recordSessionOperationAudit(input.transaction, {
       organizationId: open.claim.organizationId,
       credentialId: open.credentialId,
