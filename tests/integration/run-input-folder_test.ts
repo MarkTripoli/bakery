@@ -87,7 +87,7 @@ async function desk(fixture: WorkerFixture) {
     201,
   );
   await makeFolder(fixture, folder);
-  const { versionId } = await publishWorkflow(
+  const { versionId, workflowId } = await publishWorkflow(
     fixture,
     fixture,
     "folder-input",
@@ -133,7 +133,7 @@ async function desk(fixture: WorkerFixture) {
       },
     );
   };
-  return { startRun };
+  return { startRun, workflowId };
 }
 
 async function admitFirstStep(fixture: WorkerFixture, runId: string) {
@@ -172,17 +172,27 @@ async function claimStep(fixture: WorkerFixture) {
   const token = (assignment as { sessionCredential?: string })
     .sessionCredential;
   assert(token);
-  const callAsAgent = (tool: string, id: string) =>
+  const callAsAgent = (
+    tool: string,
+    id: string,
+    others: Record<string, string> = {},
+    headers: Record<string, string> = {},
+  ) =>
     workerRequest(
       fixture,
       worker.credential,
       "/v1/session/call",
-      { tool, arguments: { id } },
-      { headers: { "x-session-credential": token } },
+      { tool, arguments: { id, ...others } },
+      { headers: { "x-session-credential": token, ...headers } },
     );
-  const answerTo = async (tool: string, id: string) =>
-    await expectJson<{ outcome: string; result: string }>(
-      await callAsAgent(tool, id),
+  const answerTo = async <Result = string>(
+    tool: string,
+    id: string,
+    others: Record<string, string> = {},
+    headers: Record<string, string> = {},
+  ) =>
+    await expectJson<{ outcome: string; result: Result }>(
+      await callAsAgent(tool, id, others, headers),
       200,
     );
   const readAsAgent = async (id: string) => {
@@ -436,4 +446,85 @@ Deno.test("a folder past the file, size, depth or readiness bounds is refused wi
       [fixture.organizationId],
     );
     assertEquals(String(stored.rows[0]!.n), "0");
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a step's copy and move follow the source read rule (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { startRun, workflowId } = await desk(fixture);
+    const notes = await putFile(fixture, `${folder}/notes.txt`, "first notes");
+    await makeFolder(fixture, "/shared/apart");
+    const outside = await putFile(
+      fixture,
+      "/shared/apart/outside.txt",
+      "apart",
+    );
+    const out = "/shared/step-out";
+    const outId = await makeFolder(fixture, out);
+    const reference = await fixture.pgDatabase.query<{ parent_id: string }>(
+      "select parent_id from bakery.storage_entries where id = $1",
+      [notes.id],
+    );
+    for (const folderId of [outId, reference.rows[0]!.parent_id]) {
+      const granted = await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        "/v1/storage/agent-file-grants",
+        {
+          body: {
+            workflowId,
+            folderId,
+            access: "write",
+            expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+          },
+        },
+      );
+      assert(granted.ok, await granted.text());
+    }
+    const run = await expectJson<{ id: string }>(await startRun(folder), 201);
+    await putFile(fixture, `${folder}/notes.txt`, "second", notes.version);
+    const added = await putFile(fixture, `${folder}/added.txt`, "added later");
+    const later = await makeFolder(fixture, `${folder}/later`);
+    await putFile(fixture, `${folder}/later/in.txt`, "later in");
+    await admitFirstStep(fixture, run.id);
+    const { answerTo, callAsAgent, readAsAgent } = await claimStep(fixture);
+
+    const copies: [string, number][] = [[outside.id, 403], [added.id, 404]];
+    for (const [id, status] of copies) {
+      const response = await callAsAgent("storageEntries.copy", id, {
+        destinationPath: `${out}/refused.txt`,
+      });
+      assertEquals(response.status, status, await response.text());
+    }
+    const versions = await fixture.pgDatabase.query<
+      { id: string; version: string }
+    >(
+      "select id, version::text from bakery.storage_entries where id = any($1::uuid[])",
+      [[added.id, later]],
+    );
+    for (const entry of versions.rows) {
+      const response = await callAsAgent(
+        "storageEntries.move",
+        entry.id,
+        { destinationPath: `${out}/moved-${entry.id}` },
+        {
+          "if-match": `"${entry.version}"`,
+          "idempotency-key": crypto.randomUUID(),
+        },
+      );
+      assertEquals(response.status, 404, await response.text());
+    }
+
+    const copied = await answerTo<{ id: string }>(
+      "storageEntries.copy",
+      notes.id,
+      { destinationPath: `${out}/notes.txt` },
+    );
+    assertEquals(copied.outcome, "allowed", JSON.stringify(copied));
+    assertEquals(await readAsAgent(copied.result.id), "first notes");
+    const landed = await fixture.pgDatabase.query<{ name: string }>(
+      "select name from bakery.storage_entries where parent_id = $1 order by name",
+      [outId],
+    );
+    assertEquals(landed.rows.map((row) => row.name), ["notes.txt"]);
   }, { env: presetBudgetEnv }));
