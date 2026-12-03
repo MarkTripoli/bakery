@@ -827,11 +827,13 @@ An expression compiles to a tree of typed data nodes.
 | `&&`, `||`, `!` | boolean operands. |
 | `if`, `when`, `until` | Must be boolean. |
 
-A missing path is `reference_field_unknown`. `pattern`, `minLength`,
-`maxLength`, `minItems`, `maxItems`, `minimum` and `maximum` in an action
-schema are runtime-only constraints: recorded for documentation, never
-compiled and never evaluated statically (the one exception is the uuid literal
-check above). Runtime parsing still checks all of them. A union of closed
+A missing path is `reference_field_unknown`. A number literal bound to an
+action input outside that input's `minimum` or `maximum` is
+`input_out_of_range`. `pattern`, `minLength`, `maxLength`, `minItems` and
+`maxItems` in an action schema are runtime-only constraints: recorded for
+documentation, never compiled and never evaluated statically (the one other
+exception is the uuid literal check above). Runtime parsing still checks all of
+them. A union of closed
 objects with identical property names and types (the design `RepairInput`)
 collapses to one object; the JSON-value union is `json`; any other composition
 is `action_schema_unresolved`.

@@ -9,11 +9,6 @@ import { isSecretName } from "./secrets.ts";
 export const UUID_LITERAL =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Constraints the runtime parser enforces but the compiler never evaluates:
- * `pattern`, length, size and numeric bounds, non-uuid formats. They are kept
- * for documentation and for the identical-shape union collapse only.
- */
 export type RuntimeConstraints = Readonly<
   Record<string, string | number | boolean>
 >;
@@ -425,9 +420,7 @@ function convert(
  * heterogeneous unions, numeric enums, an untyped `{}`): the compiler never
  * silently widens an unrepresentable schema.
  *
- * `format: uuid` becomes the uuid string subtype. `pattern`, length, size
- * and numeric bounds are recorded as runtime constraints only: they are never
- * compiled into a `RegExp` and never evaluated statically. `anyOf` of closed
+ * `format: uuid` becomes the uuid string subtype. `anyOf` of closed
  * objects (or any members) that differ only in runtime constraints collapse
  * to one type, and the recursive JSON-value union maps to `json`.
  */
@@ -601,11 +594,22 @@ function computeAssignable(source: ValueType, target: ValueType): boolean {
   }
 }
 
-/**
- * Whether a JSON literal satisfies a target type. Uuid targets use the fixed
- * source-literal regex; `pattern`, length and numeric bounds are runtime-only
- * and are not evaluated here.
- */
+export function literalOutOfRange(
+  value: WorkflowJsonValue,
+  target: ValueType,
+): boolean {
+  const base = target.kind === "nullable" ? target.inner : target;
+  if (base.kind !== "number" || typeof value !== "number") return false;
+  const bound = (key: string) => {
+    const found = base.constraints?.[key];
+    return typeof found === "number" ? found : undefined;
+  };
+  return value < (bound("minimum") ?? -Infinity) ||
+    value > (bound("maximum") ?? Infinity) ||
+    value <= (bound("exclusiveMinimum") ?? -Infinity) ||
+    value >= (bound("exclusiveMaximum") ?? Infinity);
+}
+
 export function literalMatches(
   value: WorkflowJsonValue,
   target: ValueType,
