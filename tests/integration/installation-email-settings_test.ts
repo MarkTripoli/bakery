@@ -55,12 +55,16 @@ async function open() {
     mode: 0o600,
   });
   const sent: { connection: SmtpConnection; message: SmtpMessage }[] = [];
-  const state = { outcome: "delivered" as SmtpOutcome };
+  const state = {
+    outcome: "delivered" as SmtpOutcome,
+    hold: Promise.resolve(),
+  };
   const fixture = await openInstallationFixture(true, {
     secretsKey: { file, keyId: "email-fixture-key-v1" },
-    emailSend: (connection, message) => {
+    emailSend: async (connection, message) => {
       sent.push({ connection, message });
-      return Promise.resolve(state.outcome);
+      await state.hold;
+      return state.outcome;
     },
   });
   const clear = async () => {
@@ -132,11 +136,23 @@ function put(
   });
 }
 
-const testSend = (o: Opened, cookie = o.fixture.adminCookie) =>
+const testSend = (
+  o: Opened,
+  cookie = o.fixture.adminCookie,
+  key: string = crypto.randomUUID(),
+) =>
   call(o.fixture, "POST", `${path}/test`, cookie, {
     body: {},
-    headers: { "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Idempotency-Key": key },
   });
+
+async function sendStarted(o: Opened): Promise<void> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    if (o.sent.length > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error("The test email was never sent.");
+}
 
 /** The operation takes an empty object, like the other installation commands. */
 function del(o: Opened, headers: Record<string, string>, cookie?: string) {
@@ -317,6 +333,46 @@ Deno.test("turning email off removes the password from use", async () => {
       "not_configured",
     );
     assertEquals(o.sent.length, 0);
+  } finally {
+    await o.finish();
+  }
+});
+
+Deno.test("the same key sent again while its test email is sending sends no second email (#866)", async () => {
+  const o = await open();
+  try {
+    await projection(await put(o, body({ password: secret })));
+    let release = () => {};
+    o.state.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    const key = crypto.randomUUID();
+
+    const running = testSend(o, o.fixture.adminCookie, key);
+    await sendStarted(o);
+    let answered = false;
+    const repeating = testSend(o, o.fixture.adminCookie, key).then(
+      (response) => {
+        answered = true;
+        return response;
+      },
+    );
+    while (!answered && o.sent.length < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    release();
+    const repeated = await repeating;
+    const first = await running;
+
+    assertEquals(o.sent.length, 1);
+    assertEquals(repeated.status, 409, await repeated.clone().text());
+    assertEquals((await repeated.json()).code, "IDEMPOTENCY_IN_FLIGHT");
+    assertEquals(first.status, 200, await first.clone().text());
+    const answer = await first.text();
+    const replayed = await testSend(o, o.fixture.adminCookie, key);
+    assertEquals(replayed.status, 200);
+    assertEquals(await replayed.text(), answer);
+    assertEquals(o.sent.length, 1);
   } finally {
     await o.finish();
   }
