@@ -1806,6 +1806,12 @@ export async function deleteSubtree(
   const ids = rows.map((row) => row.id);
   const bytes = await subtreeBytes(tx, organizationId, ids);
   await tx.query(
+    "select id from bakery.storage_entries" +
+      " where organization_id = $1 and id = any($2::uuid[]) and kind = 'file'" +
+      " order by id for update",
+    [organizationId, ids],
+  );
+  await tx.query(
     "delete from bakery.storage_snapshot_files as pin" +
       " using bakery.storage_file_versions as version" +
       " where pin.organization_id = $1 and version.organization_id = $1" +

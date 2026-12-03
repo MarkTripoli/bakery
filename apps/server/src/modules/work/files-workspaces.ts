@@ -6,7 +6,10 @@ import type { WorkspaceRequirement } from "@bakery/contracts/scope-profiles";
 import type { WorkspaceDeclaration } from "@bakery/contracts/workspace-contract";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
-import { mayEditAt, mayViewAt } from "../knowledge/folder-access-store.ts";
+import {
+  accessAt,
+  isOrganizationAdmin,
+} from "../knowledge/folder-access-store.ts";
 import {
   projectWorkspaceFolders,
   snapshotFolder,
@@ -61,42 +64,79 @@ export async function admitFilesWorkspaces(
   for (const { name, access } of input.declared) {
     const folderId = input.folders.get(name);
     if (folderId === undefined) continue;
-    const permitted = access === "write" ? mayEditAt : mayViewAt;
-    for (
-      const entryId of await folderTree(tx, input.organizationId, folderId)
-    ) {
-      if (
-        !await permitted(tx, input.organizationId, input.principalId, entryId)
-      ) {
-        throw new StandardError({
-          code: "STATE_CONFLICT",
-          params: { reason: "workspace_folder_not_permitted" },
-        });
-      }
+    const permitted = await everyFolderPermits(tx, {
+      organizationId: input.organizationId,
+      principalId: input.principalId,
+      folderId,
+      need: access === "write" ? "edit" : "view",
+    });
+    if (!permitted) {
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "workspace_folder_not_permitted" },
+      });
     }
   }
   return Object.fromEntries(input.folders);
 }
 
-async function folderTree(
+const LEVEL_RANK = { view: 1, edit: 2, manage: 3 } as const;
+
+async function everyFolderPermits(
   tx: PgTransactionClient,
-  organizationId: string,
-  folderId: string,
-): Promise<readonly string[]> {
-  const found = await tx.query<{ id: string }>(
+  input: Readonly<{
+    organizationId: string;
+    principalId: string;
+    folderId: string;
+    need: "view" | "edit";
+  }>,
+): Promise<boolean> {
+  if (
+    await isOrganizationAdmin(tx, input.organizationId, input.principalId)
+  ) {
+    return true;
+  }
+  const top = await accessAt(
+    tx,
+    input.organizationId,
+    input.principalId,
+    input.folderId,
+    false,
+  );
+  const denied = await tx.query<{ denied: number }>(
     `with recursive tree as (
-       select id, 0 as depth from bakery.storage_entries
+       select id, $4::boolean as restricted, $5::integer as rank, 0 as depth
+         from bakery.storage_entries
         where organization_id = $1 and id = $2 and trashed_at is null
        union all
-       select child.id, tree.depth + 1
+       select child.id, tree.restricted or child.restricted,
+              greatest(
+                case when child.restricted then 0 else tree.rank end,
+                coalesce((select max(case grant_row.level
+                                       when 'view' then 1 when 'edit' then 2
+                                       when 'manage' then 3 end)
+                            from bakery.storage_folder_grants grant_row
+                           where grant_row.organization_id = $1
+                             and grant_row.folder_id = child.id
+                             and grant_row.principal_id = $3
+                             and grant_row.revoked_at is null), 0)),
+              tree.depth + 1
          from bakery.storage_entries child
          join tree on child.organization_id = $1 and child.parent_id = tree.id
         where child.kind = 'folder' and child.trashed_at is null
           and tree.depth < 64)
-     select id from tree`,
-    [organizationId, folderId],
+     select count(*)::integer as denied from tree
+      where restricted and rank < $6`,
+    [
+      input.organizationId,
+      input.folderId,
+      input.principalId,
+      top.restricted,
+      top.level === null ? 0 : LEVEL_RANK[top.level],
+      LEVEL_RANK[input.need],
+    ],
   );
-  return found.rows.map((row) => row.id);
+  return denied.rows[0]?.denied === 0;
 }
 
 async function folderIsLive(
@@ -144,10 +184,11 @@ export async function captureStepWorkspace(
     {
       run_id: string;
       step_key: string;
+      requested_by: string;
       snapshot: { filesWorkspaces?: FilesWorkspaces };
     }
   >(
-    `select step.run_id, step.step_key, run.snapshot
+    `select step.run_id, step.step_key, run.requested_by, run.snapshot
        from bakery.run_steps step
        join bakery.workflow_runs run
          on run.organization_id = step.organization_id and run.id = step.run_id
@@ -168,6 +209,13 @@ export async function captureStepWorkspace(
   const folderId = row.snapshot.filesWorkspaces[declared.workspace.name];
   if (folderId === undefined) return;
   if (!await folderIsLive(tx, input.organizationId, folderId)) return;
+  const starterSeesEveryFolder = await everyFolderPermits(tx, {
+    organizationId: input.organizationId,
+    principalId: row.requested_by,
+    folderId,
+    need: "view",
+  });
+  if (!starterSeesEveryFolder) return;
   const chain = {
     organizationId: input.organizationId,
     runId: row.run_id,

@@ -8,8 +8,12 @@ import { readDatabaseConfig } from "../../packages/config/src/env.ts";
 import { filesWorkspaceRevision } from "../../packages/contracts/src/workspace-contract.ts";
 import {
   closeDatabase,
+  closePgDatabase,
   openDatabase,
+  openPgDatabase,
+  withPgTransaction,
 } from "../../packages/persistence/src/postgres.ts";
+import { snapshotFolder } from "../../apps/server/src/modules/knowledge/storage-snapshots.ts";
 import {
   apiCall,
   expectJson,
@@ -637,6 +641,100 @@ Deno.test("purging a file removes it from every workspace snapshot (#450)", () =
       [fixture.organizationId],
     );
     assertEquals(pinned.rows.map((row) => row.path), ["keep.txt"]);
+  }, { env: presetBudgetEnv }));
+
+const makeFolder = async (fixture: WorkerFixture, path: string) =>
+  (await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", "/v1/storage/folders", {
+      body: { path },
+    }),
+    201,
+  )).id;
+
+const restrictFolder = async (fixture: WorkerFixture, id: string) => {
+  await expectJson(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/storage/folders/${id}/restriction`,
+      { body: { restricted: true } },
+    ),
+    200,
+  );
+};
+
+const pinnedPaths = async (fixture: WorkerFixture) =>
+  (await fixture.pgDatabase.query<{ path: string }>(
+    "select path from bakery.storage_snapshot_files where organization_id = $1 order by path",
+    [fixture.organizationId],
+  )).rows.map((row) => row.path);
+
+Deno.test("a capture adds no revision once the starter cannot open a folder in the workspace (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, startRun } = await studio(fixture);
+    const privateId = await makeFolder(fixture, `${folder}/private`);
+    await putFile(fixture, `${folder}/private/before.txt`, "before");
+    const member = await addMember(fixture, "dave", "developer");
+    const run = await expectJson<{ id: string }>(
+      await startRun(member.cookie),
+      201,
+    );
+    const { engine, owner } = await engineFor(fixture, run.id);
+    const key = await engine.findNext(run.id, owner);
+    assert(key);
+    assert((await engine.admit(key, owner)).jobId !== undefined);
+    await restrictFolder(fixture, privateId);
+    await putFile(fixture, `${folder}/private/after.txt`, "after");
+    const lateId = await makeFolder(fixture, `${folder}/late`);
+    await restrictFolder(fixture, lateId);
+    await putFile(fixture, `${folder}/late/secret.txt`, "late");
+    await takeOver(fixture, run.id, key.stepKey);
+    const described = await chainFiles(fixture, run.id);
+    assertEquals(described, [{ step: null, files: ["private/before.txt"] }]);
+    assertEquals(await pinnedPaths(fixture), ["private/before.txt"]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("purging a folder while a capture is open leaves no snapshot rows for its files (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, folderId } = await studio(fixture);
+    const sub = await makeFolder(fixture, `${folder}/sub`);
+    await putFile(fixture, `${folder}/sub/inner.txt`, "one");
+    await putFile(fixture, `${folder}/keep.txt`, "keep");
+    const database = openPgDatabase(
+      readDatabaseConfig(Deno.env.toObject(), "owner").url,
+      1,
+    );
+    const taken = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    try {
+      const capture = withPgTransaction(database, async (tx) => {
+        await snapshotFolder(tx, {
+          organizationId: fixture.organizationId,
+          folderId,
+        });
+        taken.resolve();
+        await release.promise;
+      });
+      await taken.promise;
+      const purge = apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/storage/entries/${sub}/purge`,
+        {},
+      );
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      release.resolve();
+      await capture;
+      const response = await purge;
+      assertEquals(response.status, 200, await response.clone().text());
+      await response.body?.cancel();
+      assertEquals(await pinnedPaths(fixture), ["keep.txt"]);
+    } finally {
+      release.resolve();
+      await closePgDatabase(database);
+    }
   }, { env: presetBudgetEnv }));
 
 Deno.test("an automation of a workflow that writes a project folder needs no repository (#450)", () =>
