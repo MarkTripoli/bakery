@@ -524,10 +524,16 @@ export function createToolCallStepRunner(
     if (declared === undefined || result.kind !== "completed") return result;
     const output = result.output as Record<string, unknown>;
     const split = splitReturnedFile(output.result);
-    if (split === null) {
+    if (split === "missing") {
       return failed(
         "TOOL_CALL_FILE_MISSING",
         "The step saves the tool's file, and the tool returned none.",
+      );
+    }
+    if (split === "refused") {
+      return failed(
+        "TOOL_CALL_FILE_REFUSED_SHAPE",
+        "The tool's file must be one base64 file of at most 40 KB with a media type.",
       );
     }
     try {

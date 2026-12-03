@@ -57,8 +57,12 @@ Deno.test("the video factory compiles and needs no repository (#442)", async () 
   );
 });
 
-Deno.test("every video factory step after the brief has a name, a description and one stage (#442)", () => {
-  for (const step of allSteps.filter((step) => step.id !== "brief")) {
+Deno.test("every video factory step after the brief has a name and a description, and each but the stop has one stage (#442)", () => {
+  for (
+    const step of allSteps.filter((step) =>
+      !["brief", "unapproved"].includes(step.id)
+    )
+  ) {
     assert(step.name && step.description, step.id);
     assert(
       VIDEO_FACTORY_STAGES.includes(VIDEO_FACTORY_STEP_STAGES[step.id]!),

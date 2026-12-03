@@ -36,13 +36,16 @@ export type SplitResult = Readonly<{
   rest: Record<string, unknown>;
 }>;
 
-export function splitReturnedFile(result: unknown): SplitResult | null {
+export function splitReturnedFile(
+  result: unknown,
+): SplitResult | "missing" | "refused" {
   if (result === null || typeof result !== "object" || Array.isArray(result)) {
-    return null;
+    return "missing";
   }
   const { file, ...rest } = result as Record<string, unknown>;
+  if (file === undefined) return "missing";
   const parsed = ReturnedFileSchema.safeParse(file);
-  return parsed.success ? { file: parsed.data, rest } : null;
+  return parsed.success ? { file: parsed.data, rest } : "refused";
 }
 
 function decodeBase64(value: string): Uint8Array | null {

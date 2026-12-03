@@ -51,7 +51,6 @@ export const VIDEO_FACTORY_STEP_STAGES: Readonly<
   render: "cut",
   approve: "approve",
   recut: "cut",
-  unapproved: "approve",
   edit: "cut",
   rerender: "cut",
   reapprove: "approve",
