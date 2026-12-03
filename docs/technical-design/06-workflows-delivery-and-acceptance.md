@@ -8,8 +8,8 @@ managed application repository.
 
 **One engine (14 November 2026).** [Chapter 25](25-one-engine.md) supersedes
 this chapter where they differ. The compiled interpreter is the only engine and
-the flat preset executor is retired (O1): the presets are republished as
-compiled definitions and existing flat runs drain. Deliver is a workflow built
+the flat preset executor is gone (O1): the presets are compiled definitions.
+Deliver is a workflow built
 only from public primitives, with no private engine path. In the editor,
 Publish is never disabled: pressed with problems, it lists them with "Show me".
 This replaces the earlier disabled-with-reason Publish. Bakery is agent-first: agents draft, edit and validate workflows through the same operations as people; publishing and "Use this version" are off by default for agents and granted per workflow or seat (chapter 25, O52).
@@ -624,7 +624,8 @@ DeployOutput         = {deploymentId: uuid, commitSha: string minLength=1, statu
 HealthInput          = {deploymentId: uuid}
 HealthOutput         = {deploymentId: uuid, status: enum(healthy|degraded|failed), checkedAt: datetime, evidenceArtifact: ArtifactRef}
 FreeformInput        = {prompt: string minLength=1, maxTurns: integer 1..50, timeout: duration, maxCostUsd: number 0..100, allowedTools: string[] maxItems=20}
-FreeformOutput       = {sessionId: uuid, artifacts: ArtifactRef[], status: enum(completed|failed|canceled|timed_out)}
+FreeformOutput       = {sessionId: uuid, artifacts: ArtifactRef[], status: enum(completed|failed|canceled|timed_out), claudeCodeVersion?: string|null, codexVersion?: string|null, piVersion?: string|null, model?: string|null, telemetry?: FreeformTelemetry}
+FreeformTelemetry    = {total_cost_usd?: number|null >= 0, tokens?: integer >= 0, cost_usd?: number >= 0, unpriced_tokens?: integer >= 0}
 EmptyInput           = {}
 EmptyOutput          = {}
 ArtifactPublishInput = {artifact: ArtifactRef}
@@ -1662,11 +1663,9 @@ Status: accepted. Source: [chapter 25](25-one-engine.md) sections 2, 3 and 5;
    (`packages/contracts/src/workflow-interpreter/`) is the only thing that
    decides what runs next in a run. No new code path may pick a next step any
    other way.
-2. **The flat preset executor is frozen (O1).** The flat loop that runs
-   `fixed-coding` and `fixed-coding-reviewed` (the "Fixed coding preset" section
-   below) gets no new features: only fixes that keep its existing runs correct.
-   The presets are republished as compiled definitions (#399) and the flat
-   executor is deleted once its runs drain (#400).
+2. **The flat preset executor is gone (O1).** `fixed-coding` and
+   `fixed-coding-reviewed` are compiled definitions (#399), and the flat loop
+   that ran them is deleted (#400).
 3. **Coordination plans are the engine's split primitive (O2).** A coordination
    plan is the stored form of a split: child work items joined by typed
    artifacts. New work extends it as split (chapter 25 section 5; lanes run
@@ -1686,19 +1685,18 @@ be added.
 
 ## Fixed coding preset
 
-> Superseded direction: under [chapter 25](25-one-engine.md) (O1) this preset
-> and `fixed-coding-reviewed` become ordinary compiled definitions and the flat
-> executor described below is retired once its runs drain.
+> Under [chapter 25](25-one-engine.md) (O1) this preset and
+> `fixed-coding-reviewed` are ordinary compiled definitions that the one engine
+> runs.
 
 One code-owned preset, `fixed-coding@1`, lets a user run one coding task from
 the web app before the general workflow studio and the planning conversation
 exist. Source: `packages/contracts/src/workflow-presets.ts`.
 
-- **Spec.** `kind: fixed`, two steps: `brief` (`task.brief`, inputs
-  `$input.brief` and `$task.repositoryId`) then `implement` (`harness.implement`,
-  inputs `$task.repositoryId` and `planArtifact: $step.brief.artifact.versionId`).
-  The spec, its authored YAML and its lowercase SHA-256 `digest` over canonical
-  JSON live in code. Default run budget is `5.00` USD.
+- **Spec.** A compiled definition with two steps: `brief` (`task.brief`)
+  then `implement` (`harness.implement`, which cites the brief's artifact
+  version). The definition, its authored YAML and its lowercase SHA-256
+  `digest` over canonical JSON live in code. Default run budget is `5.00` USD.
 - **Materialization.** No workflow version is seeded. `POST /v1/tasks/{id}/runs`
   with `presetId: "fixed-coding"` makes the server create, per organization, one
   `preset:fixed-coding` definition and one published version for the preset
@@ -1786,7 +1784,7 @@ A run carries two different commits, owned by different writers.
 
 ## Independent review and bounded repair
 
-Issue #94 (B10.03) makes review and repair real in the fixed durable workflow.
+Issue #94 (B10.03) makes review and repair real in the durable workflow.
 A fresh reviewer session judges each candidate, the #83 check evidence plus
 structured findings drive a bounded repair, and every stop is a durable
 decision, never an approval. Source: `packages/contracts/src/review-evidence.ts`
@@ -1799,32 +1797,20 @@ operator steps to opt a worker into the reviewer are the learning
 
 ### The reviewed preset
 
-`fixed-coding-reviewed@1` (title "Coding with independent review") sits beside
-`fixed-coding@1`, which is untouched: its digest, tests and journey stay valid.
-Its `kind: fixed` spec has five steps; every one carries
-`repositoryId: $task.repositoryId`.
+`fixed-coding-reviewed` (title "Coding with independent review") sits beside
+`fixed-coding`. It is a compiled definition: `brief`, `implement`, `check` and
+`review` run once, then the `repair` repeat runs `repair_implement`,
+`repair_check` and `repair_review`, at most twice, until the candidate has no
+blocking finding and every required check passes.
 
-| Step | Action | Inputs beyond the repository |
-| --- | --- | --- |
-| `brief` | `task.brief` | `$input.brief` |
-| `implement` | `harness.implement` | `planArtifact: $step.brief.artifact.versionId`, `instructions: $input.instructions` |
-| `repair` | `harness.repair` | `revision: $delivery.headSha`, `findings: $delivery.blockingFindings`, `failedChecks: $delivery.failedChecks` |
-| `check` | `quality.check` | `revision: $delivery.headSha`, `checks: $delivery.checkIds` |
-| `review` | `review.independent` | `revision: $delivery.headSha`, `evidence: $step.check.checkRunIds` |
-
-Admission creates `brief`, `implement`, `check` and `review` rows; the `repair`
-step is on-demand and gets no row until a decision selects a repair. The spec
-lists `repair` before `check` so the required checks follow the last
-revision-producing step in spec order, as the rule guard requires. A workflow
-only gets the loop when the review is its last step: a repair iteration is
-appended after every existing step, so a step after the review would run on the
-unrepaired candidate. A step id equal to `delivery_gate` is reserved. The default run budget is `12.00` USD and
+The default run budget is `12.00` USD and
 the preset's minimum budget is the reservation sum of one mandatory path plus
 one repair cycle (implement, review, repair, review). The profile must pin
 agents for `harness.implement`, `harness.repair` and `review.independent`
 (`agentBindings`), allow the effects `artifact_only`, `workspace_revision`,
 `evidence_only` and `review_evidence` (the cap on `allowedEffects` is five
-entries), and carry a v2 fixed policy with at least one command.
+entries), and carry a v2 fixed policy with at least one command. A
+`kind: fixed` spec may not use the step id `delivery_gate`.
 
 ### Step input resolvers
 
@@ -1832,8 +1818,9 @@ Four snapshot resolvers, pure functions of the frozen run snapshot and the
 recorded step outputs, so admission and the claim-time re-derivation of a job
 input always agree:
 
-- `$delivery.headSha`: the `headSha` of the last spec step, in spec order,
-  whose frozen output is `HarnessOutput` and that has recorded one. A repair that
+- `$delivery.headSha`: the `headSha` of the last dispatched step, in the order
+  the engine appended them, whose output is `HarnessOutput` and that has
+  recorded one. A repair that
   has run therefore supersedes the implement step it repaired. Unresolved while
   no harness step has reported.
 - `$delivery.checkIds`: the ids of every fixed policy command of the pinned
@@ -1873,8 +1860,8 @@ worker result transaction, before the step is finalized.
    `review_findings` row per finding, then `evaluateDeliveryChecks` judges the
    required checks of the pinned policy against the head, `decideDelivery`
    decides, and a `delivery_decisions` row is inserted with the failed checks,
-   blocking fingerprints and frozen limits. A `repair` decision appends the next
-   iteration; a `stop` decision appends the stop gate. An audit entry
+   blocking fingerprints and frozen limits. The decision appends no step row
+   (see [The stop encoding](#the-stop-encoding)). An audit entry
    `delivery.review.record` is written.
 6. A review job that fails for good records `stop` with reason
    `reviewer_unavailable` (fault `REVIEWER_UNAVAILABLE`) or `review_failed`
@@ -1965,10 +1952,6 @@ The design does not claim more than it enforces.
 - `evaluateDeliveryCandidate` ignores the run status, and no production code
   calls it until the merge consumer (#97), which adds the status. A run has no
   pull request, so the metadata checks are not part of the gate.
-- A custom workflow gets the loop only when the review is its last step. One
-  with a second revision-producing step between the repair and the check is still
-  recognized, so the repair never becomes the candidate and the loop ends on a
-  repeated blocker or the cycle cap without approving anything unchecked.
 - The native test lane (`pnpm test:native`) was not run for this change: it needs
   `BAKERY_LANE_AUTHORIZED=true` and a prerequisite manifest. The change under it
   is the added `harness.repair` default definition and the shared attempt
@@ -1992,33 +1975,33 @@ fresh, distinct session.
 
 ### The stop encoding
 
-A stop never adds a run status. The hook inserts a `delivery_gate` step already
-`failed`, with `error = {code: DELIVERY_LOOP_STOPPED, reason, decisionId}`, at
-`iteration` equal to the stop decision's ordinal and at the next position. The
-review step that led there stays `completed`. The run roll-up fails the run and
-its task because a step failed; the engine never claims the finished step. A
-repair appends three rows (`repair`, `check`, `review`) at `iteration = ordinal + 1`
-and positions above the run's highest, so the engine, which takes the lowest open
-`(position, iteration, id)` row, runs them next.
+A stop never adds a run status or a step row. The decision row is the record: on
+its next pass the engine halts the run with `delivery_loop_stopped`, whatever
+the plan would have run next, and the run and its task fail. The review step
+that led there stays `completed`, and the gate reports
+`decision_stop:<reason>`. A terminal reviewer failure records the stop with no
+cycle, and the failed review step ends the run. A `repair` decision appends
+nothing either: the plan's `repeat` runs the next round and its `max` bounds
+it. `proceed` opens the run-stage approval when the task's policy makes the
+review stage wait for a person.
 
 ### On a compiled plan
 
 A run of a compiled plan (`apiVersion`, with a `repeat` or another container)
-takes the same hook, verification and evidence rows (#397). What differs is how
-the loop reads the run and what a decision does to it.
+takes the hook, verification and evidence rows above (#397). This is how the
+loop reads it.
 
 - **Bounds.** A plan that holds a `review.independent` step freezes `reviewLoop`
-  at admission, as a flat spec does. `maxRepairCycles` is the largest
-  `repeat.max` of a repeat that review sits in (the plan's own bound), capped at
-  the contract ceiling; the duration and findings bounds are the server
-  defaults. A plan with no review step freezes none, and its reviews, if any,
-  are plain steps.
+  at admission. `maxRepairCycles` is the largest `repeat.max` of a repeat that
+  review sits in (the plan's own bound), capped at the contract ceiling; the
+  duration and findings bounds are the server defaults. A plan with no review
+  step freezes none, and its reviews, if any, are plain steps.
 - **Reading the run.** A plan run freezes no list of steps, so the loop reads it
   through the steps the engine dispatched, in the order it appended them: each
   entry is the qualified step key (`repair@2.repair_review`) and the action its
-  dispatch recorded (`plan-run-view`). The one set of helpers that finds the
-  candidate (the last harness step with a head), the implementing steps and each
-  `$delivery` reference answers for flat and plan runs alike.
+  dispatch recorded (`plan-run-view`). One set of helpers finds the candidate
+  (the last harness step with a head), the implementing steps and each
+  `$delivery` reference.
 - **`$delivery`.** The engine asks an injected `PlanHostReader` before each
   pass. Its `delivery` is the four references (`headSha`, `checkIds`,
   `failedChecks`, `blockingFindings`), present once the run has a candidate; a
@@ -2028,7 +2011,7 @@ the loop reads the run and what a decision does to it.
   where it builds the engine.
 - **Decisions.** `repair` appends nothing: the plan's `repeat` runs the next
   round and its `max` bounds it. `proceed` opens the run-stage approval exactly
-  as for a flat run. `stop` appends no `delivery_gate` row (a plan's rows are
+  as for any run. `stop` appends no `delivery_gate` row (a plan's rows are
   all stored at iteration 0); the engine halts the run with
   `delivery_loop_stopped` on its next pass, whatever the plan would have run
   next, and the gate reports `decision_stop:<reason>`. A terminal reviewer

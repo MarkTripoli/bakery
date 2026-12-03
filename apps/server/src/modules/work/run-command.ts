@@ -55,10 +55,7 @@ import {
   toIso,
   toTask,
 } from "./postgres.ts";
-import {
-  deriveRunWorkspaceRequirement,
-  type FixedWorkflowStep,
-} from "./run-steps.ts";
+import { type FixedWorkflowStep } from "./run-steps.ts";
 import {
   resolveScopeProfileDefaults,
   type ScopeProfileDefaults,
@@ -82,6 +79,12 @@ import { pinEffectiveRepositoryRules } from "../repository-rules/pinned.ts";
 import { fixedPolicyPins as fixedPolicyPinsOf } from "../repository-rules/policy-digest.ts";
 import { assertPlanSatisfiesRules } from "../workflows/rule-guard.ts";
 import { writePlanRun } from "../workflow-adapter/plan-admission.ts";
+import {
+  admitFilesWorkspaces,
+  type FilesWorkspaces,
+  resolveProjectWorkspaces,
+  startFilesWorkspaces,
+} from "./files-workspaces.ts";
 import { assertNotQuiesced } from "../../platform/maintenance.ts";
 import {
   type PlanAdmission,
@@ -313,6 +316,7 @@ type RunSnapshot = {
   reviewLoop?: ReviewLoopLimits;
   /** Present only for a coordination lane child: plan identity and typed handoffs. */
   coordination?: LaneCoordinationSnapshot;
+  filesWorkspaces?: FilesWorkspaces;
   /**
    * The workspaces the run's steps declare, derived once at admission (O23).
    * `required: false` is a run that mounts no repository.
@@ -1129,16 +1133,12 @@ export async function createRunCommand(
     );
   }
 
-  // One derivation of what the run needs (O23): the steps decide, not the
-  // work type. A run whose steps need no repository runs without one.
-  let workspaceRequirement: WorkspaceRequirement;
-  try {
-    workspaceRequirement = deriveRunWorkspaceRequirement(
-      workflow.normalized_spec,
-    );
-  } catch (error) {
-    throw new Error("WORKFLOW_VERSION_INVALID", { cause: error });
-  }
+  const { folders, requirement: workspaceRequirement } =
+    await resolveProjectWorkspaces(transaction, {
+      organizationId,
+      applicationId: task.application_id,
+      normalizedSpec: workflow.normalized_spec,
+    });
   if (input.executionMode === "cloud_only" && workspaceRequirement.required) {
     throw new StandardError({
       code: "STATE_CONFLICT",
@@ -1178,9 +1178,16 @@ export async function createRunCommand(
     {
       organizationId,
       definition: workflow.normalized_spec,
+      requiresRepository: workspaceRequirement.required,
       profileAgentBindings: profile?.config.agentBindings,
     },
   );
+  const filesWorkspaces = await admitFilesWorkspaces(transaction, {
+    organizationId,
+    principalId,
+    declared: workspaceRequirement.workspaces,
+    folders,
+  });
 
   const boundConnectionIds = [
     ...new Set(
@@ -1353,6 +1360,7 @@ export async function createRunCommand(
   };
   const snapshot: RunSnapshot = {
     ...laneSnapshot,
+    ...(folders.size === 0 ? {} : { filesWorkspaces }),
     runtime: planSections.runtime,
     task: planSections.task,
     planAgents: planSections.planAgents,
@@ -1422,6 +1430,13 @@ export async function createRunCommand(
     organizationId,
     runId: run.id,
     resolved: resolvedInputPaths,
+  });
+  await startFilesWorkspaces(transaction, {
+    organizationId,
+    runId: run.id,
+    principalId,
+    declared: workspaceRequirement.workspaces,
+    workspaces: filesWorkspaces,
   });
   const taskUpdate = await transaction.query<{ id: string; version: number }>(
     `update bakery.tasks

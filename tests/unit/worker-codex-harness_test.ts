@@ -1,8 +1,9 @@
-import { assert, assertEquals, assertFalse } from "@std/assert";
+import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
 import { workerActionOutputSchema } from "../../packages/contracts/src/contracts.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
-import type { JobAssignment } from "../../apps/worker/src/types.ts";
+import { parseActionOutput } from "../../apps/worker/src/supervisor-support.ts";
+import type { JobAssignment, JsonValue } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
@@ -591,6 +592,27 @@ Deno.test({
     const result = freeformResult(run.outcome);
     assertEquals(result.status, "completed");
     assertEquals(result.sessionId, run.value.agentSessionId);
+    assertEquals<unknown>(
+      parseActionOutput(run.value, result as unknown as JsonValue),
+      result,
+    );
+    for (
+      const telemetry of [
+        { total_cost_usd: -1 },
+        { cost_usd: -0.5 },
+        { tokens: -1 },
+        { tokens: 1.5 },
+        { unpriced_tokens: -1 },
+        { unpriced_tokens: 0.5 },
+      ]
+    ) {
+      assertThrows(() =>
+        parseActionOutput(
+          run.value,
+          { ...result, telemetry } as unknown as JsonValue,
+        )
+      );
+    }
     assertEquals(run.published, ["the final answer"]);
     assert(run.prompt.includes(FREEFORM_INPUT.prompt));
     assert(run.args.includes("--sandbox\nread-only\n"));
