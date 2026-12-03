@@ -54,6 +54,7 @@ import {
 } from "../auth/application/agent-power-grants.ts";
 import type { WorkerIdentity } from "./shared.ts";
 import { sha256Hex } from "../../platform/canonical-json.ts";
+import { AgentActionRefused } from "../work/agent-refusal.ts";
 
 /** What the gateway records for a call. Three values, and each means one thing. */
 export type SessionCallOutcome = "allowed" | "denied" | "unknown";
@@ -95,6 +96,7 @@ export function classifySessionFailure(
   if (error instanceof SessionToolError) {
     return POLICY_REFUSALS.has(error.code) ? "denied" : "unknown";
   }
+  if (error instanceof AgentActionRefused) return "denied";
   return "unknown";
 }
 

@@ -55,6 +55,9 @@ import { stoppedAtLimit } from "./task-delivery/model.ts";
 import { focusMessageField } from "./task-delivery/focus-message.ts";
 import { HandOver } from "./task-handover/HandOver.tsx";
 import { useHandoverEvents } from "./task-handover/use-handover-events.ts";
+import { runActivityEvents } from "./task-activity/events.tsx";
+import { steeredReviewStepKeys } from "./task-activity/model.ts";
+import { useRunActivity } from "./task-activity/use-run-activity.ts";
 import { RouteWaiting } from "./task-waiting/RouteWaiting.tsx";
 import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
 import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
@@ -555,6 +558,32 @@ export function TaskRunSection(
     steps.data?.items ?? [],
     activeRun && !invalidSteps,
   );
+  const activity = useRunActivity(runId, {
+    enabled: activeRun,
+    live: run.data !== undefined &&
+      !["completed", "failed", "canceled"].includes(run.data.status),
+  });
+  const formatRowTime = (iso: string) =>
+    formatDate(new Date(iso), locale, {
+      timeZone,
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+  const activityEvents = runActivityEvents(activity, t, formatRowTime);
+  const steeredReviews = steeredReviewStepKeys(activity);
+  const withSteered = (row: UI.RunTimelineEvent): UI.RunTimelineEvent => {
+    const step = steps.data?.items.find((item) => item.id === row.id);
+    if (step === undefined || !steeredReviews.has(step.stepKey)) return row;
+    return {
+      ...row,
+      title: (
+        <UI.Inline gap="compact">
+          <span>{row.title}</span>
+          <UI.Badge>{t("tasks.run.activity.steeredLabel")}</UI.Badge>
+        </UI.Inline>
+      ),
+    };
+  };
   const given = useStepGiven(
     runId,
     activeRun && !invalidSteps ? steps.data?.items ?? [] : [],
@@ -605,7 +634,8 @@ export function TaskRunSection(
   };
   const stepEvents =
     validRun && run.data && !steps.isPending && !steps.isError &&
-      !invalidSteps && steps.data && steps.data.items.length > 0
+      !invalidSteps && steps.data &&
+      (steps.data.items.length > 0 || activityEvents.length > 0)
       ? [
         ...stepTimelineEvents(
           steps.data.items,
@@ -617,14 +647,11 @@ export function TaskRunSection(
               ),
             ],
           ),
-          (iso) =>
-            formatDate(new Date(iso), locale, {
-              timeZone,
-              dateStyle: "medium",
-              timeStyle: "short",
-            }),
-        ).map(withGiven),
-        ...handoverEvents,
+          formatRowTime,
+        ).map(withGiven).map(withSteered),
+        ...[...handoverEvents, ...activityEvents].sort((a, b) =>
+          (a.time ?? "").localeCompare(b.time ?? "")
+        ),
         ...(receipts.authority === authority ? receipts.events : []),
       ].reverse()
       : null;

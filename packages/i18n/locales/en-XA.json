@@ -8998,5 +8998,20 @@
   "tasks.composer.setup.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧",
   "issues.sourcesUnread": "⟦Ɓàķëŕÿ çôûļð ñôŧ ŕëàð ÿôûŕ ŕëþôšïŧôŕÿ šëŧŧïñĝš, šô ïŧ ŵôñ'ŧ šŧàŕŧ ŵôŕķ ƒŕôɱ ĥëŕë ÿëŧ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "installation.backups.settings.schedule.localWeekly": "⟦{day} {time} ÿôûŕ ŧïɱë. ŧëšŧ ç⟧",
-  "installation.restore.finished.next": "⟦Çĥëçķ ŧĥàŧ ëàçĥ ɱàçĥïñë šĥôŵš àš çôññëçŧëð, ŧĥëñ ļôôķ àŧ ŧĥë {count, plural, one {# held outside action} other {# held outside actions}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "installation.restore.finished.next": "⟦Çĥëçķ ŧĥàŧ ëàçĥ ɱàçĥïñë šĥôŵš àš çôññëçŧëð, ŧĥëñ ļôôķ àŧ ŧĥë {count, plural, one {# held outside action} other {# held outside actions}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.run.activity.steered": "⟦{actor} šŧëëŕëð {step} ŧëšŧŧ⟧",
+  "tasks.run.activity.steeredRun": "⟦{actor} šŧëëŕëð ŧĥïš ŕûñ ŧëšŧ ç⟧",
+  "tasks.run.activity.started": "⟦{actor} šŧàŕŧëð {task} ŧëšŧŧ⟧",
+  "tasks.run.activity.startedBy": "⟦Šŧàŕŧëð ƀÿ {actor} ƒŕôɱ {task} ŧëšŧ çôþ⟧",
+  "tasks.run.activity.refused.steer": "⟦{actor} ŧŕïëð ŧô šŧëëŕ {step}, àñð Ɓàķëŕÿ ðïðñ'ŧ àļļôŵ ïŧ: {reason}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.run.activity.refused.steerUnnamed": "⟦{actor} ŧŕïëð ŧô šŧëëŕ à šŧëþ, àñð Ɓàķëŕÿ ðïðñ'ŧ àļļôŵ ïŧ: {reason}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.run.activity.refused.start": "⟦{actor} ŧŕïëð ŧô šŧàŕŧ à ŧàšķ, àñð Ɓàķëŕÿ ðïðñ'ŧ àļļôŵ ïŧ: {reason}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.run.activity.reason.grant": "⟦ŧĥë ŵôŕķƒļôŵ ðôëšñ'ŧ ļëŧ àĝëñŧš ðô ŧĥïš ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.run.activity.reason.budget": "⟦ŧĥë ƀûðĝëŧ çàñ'ŧ çôṽëŕ ïŧ ŧëšŧ ç⟧",
+  "tasks.run.activity.reason.spawnCount": "⟦ïŧ ĥàš àļŕëàðÿ šŧàŕŧëð {count, plural, one {# task} other {# tasks}}, ŧĥë ɱôšŧ àļļôŵëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.run.activity.reason.spawnDepth": "⟦ŧàšķš šŧàŕŧëð ƀÿ àĝëñŧš çàñ ôñļÿ ĝô {count, plural, one {# level} other {# levels}} ðëëþ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.run.activity.reason.steerCount": "⟦ïŧ ĥàš àļŕëàðÿ šŧëëŕëð {count, plural, one {# time} other {# times}}, ŧĥë ɱôšŧ àļļôŵëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.run.activity.reason.ownRun": "⟦àñ àĝëñŧ çàñ'ŧ šŧëëŕ ïŧš ôŵñ ŕûñ ŧëšŧ çôþÿ⟧",
+  "tasks.run.activity.reason.reviewer": "⟦ŧĥë ŵôŕķƒļôŵ ðôëšñ'ŧ ļëŧ àĝëñŧš šŧëëŕ à ŕëṽïëŵëŕ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "tasks.run.activity.steeredLabel": "⟦Šŧëëŕëð…⟧"
 }

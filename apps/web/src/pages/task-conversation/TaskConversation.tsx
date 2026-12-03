@@ -40,6 +40,7 @@ import { NowLineOutlet, NowLineProvider } from "../now-line-slot.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useSession } from "../../app/session-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { StartedByAgent } from "../task-activity/StartedByAgent.tsx";
 import { TaskFromIssue } from "../TaskFromIssue.tsx";
 import { TaskBrief } from "./TaskBrief.tsx";
 import { useMentionField } from "../../mentions/useMentionField.tsx";
@@ -880,7 +881,17 @@ export function TaskConversation(
             : undefined}
           trailing={phone ? <NotificationBellControl /> : undefined}
           state={state}
-          meta={<TaskFromIssue taskId={task.id} />}
+          meta={
+            <>
+              <TaskFromIssue taskId={task.id} />
+              {task.currentRunId !== null && (
+                <StartedByAgent
+                  key={task.currentRunId}
+                  runId={task.currentRunId}
+                />
+              )}
+            </>
+          }
           data-ui-region="task-conversation"
           aria-label={t("tasks.conversation.heading")}
           role="region"

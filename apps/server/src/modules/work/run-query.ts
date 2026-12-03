@@ -18,6 +18,11 @@ import {
 import { readRunBudgetSummary } from "./budget.ts";
 import { isTaskStatus, toIso } from "./postgres.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
+import {
+  RUN_ACTIVITY_SQL,
+  type RunActivityRow,
+  toRunActivityEntry,
+} from "./run-activity.ts";
 import { readRunsWaitingOnModel } from "../execution/route-continuations.ts";
 import {
   agentWaitFields,
@@ -131,6 +136,21 @@ function runBinding(
     organizationId,
     ordering: RUN_ORDERING,
     filters: JSON.stringify({ taskId }),
+    schemaVersion: 1,
+  };
+}
+
+function runActivityBinding(
+  organizationId: string,
+  principalId: string,
+  runId: string,
+): CursorBinding {
+  return {
+    action: "runActivity.list",
+    principalId,
+    organizationId,
+    ordering: "createdAt:asc,id:asc",
+    filters: JSON.stringify({ runId }),
     schemaVersion: 1,
   };
 }
@@ -408,6 +428,36 @@ export function createRunQueryHandlers(secret: string) {
         }),
         limitStop: run.status === "failed"
           ? await readLimitStop(transaction, organizationId, run.id) ?? null
+          : null,
+      };
+    },
+
+    async runActivityList(context: ActionContext, input: unknown) {
+      const { transaction, organizationId, principalId } =
+        requireWorkTransaction(context);
+      const runId = context.params.id;
+      if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      await assertRunVisible(transaction, organizationId, runId);
+      const query = input as CursorQuery;
+      const binding = runActivityBinding(organizationId, principalId, runId);
+      const position = await decodeCursor(secret, query.cursor, binding);
+      const limit = query.limit ?? 25;
+      const result = await transaction.query<RunActivityRow>(RUN_ACTIVITY_SQL, [
+        organizationId,
+        runId,
+        position?.createdAt ?? null,
+        position?.id ?? null,
+        limit + 1,
+      ]);
+      const visible = result.rows.slice(0, limit);
+      const last = visible.at(-1);
+      return {
+        items: visible.map(toRunActivityEntry),
+        nextCursor: result.rows.length > limit && last
+          ? await encodeCursor(secret, binding, {
+            createdAt: last.cursor_at,
+            id: last.id,
+          })
           : null,
       };
     },
