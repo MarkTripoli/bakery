@@ -36,6 +36,10 @@ const definition = {
   kind: "fixed",
   steps: [{ id: "first", uses: "workflow.noop" }],
 };
+const issueOpenedStart = {
+  id: "issue-opened",
+  on: { kind: "event", eventKind: "work_item.opened", filter: {} },
+};
 
 type Origin = {
   kind: string;
@@ -131,12 +135,22 @@ Deno.test("an organization copies a workflow into an independent draft, with its
       await send("POST", `/v1/workflows/${source.id}/versions`, { definition }),
       201,
     );
+    const startsSaved = await json<{ starts: unknown[] }>(
+      await send(
+        "PATCH",
+        `/v1/workflows/${source.id}/versions/${draft.id}`,
+        { definition, starts: [issueOpenedStart] },
+        { "If-Match": '"1"' },
+      ),
+      200,
+    );
+    assertEquals(startsSaved.starts.length, 1);
     const published = await json<{ id: string; digest: string }>(
       await send(
         "POST",
         `/v1/workflows/${source.id}/versions/${draft.id}/publish`,
         {},
-        { "If-Match": '"1"' },
+        { "If-Match": '"2"' },
       ),
       200,
     );
@@ -195,6 +209,29 @@ Deno.test("an organization copies a workflow into an independent draft, with its
       ]!;
     assertEquals(copiedDraft.definition, definition);
     assertEquals(Number(copiedDraft.revision), 1);
+    const startsOfCopy = async (workflowId: string) =>
+      (await owner`select starts from bakery.workflow_drafts where workflow_id = ${workflowId}`)[
+        0
+      ]!.starts;
+    assertEquals(await startsOfCopy(copy.id), startsSaved.starts);
+
+    const started = await json<Workflow>(
+      await send("POST", "/v1/workflows", {
+        slug: "started-flow",
+        name: "Started flow",
+        description: "Its first draft starts on an event.",
+      }),
+      201,
+    );
+    const firstDraft = await json<{ starts: unknown[] }>(
+      await send("POST", `/v1/workflows/${started.id}/versions`, {
+        definition,
+        starts: [issueOpenedStart],
+      }),
+      201,
+    );
+    assertEquals(firstDraft.starts, startsSaved.starts);
+    assertEquals(await startsOfCopy(started.id), startsSaved.starts);
 
     // The same request replays; it does not make a second copy.
     const replay = await send(
@@ -236,12 +273,34 @@ Deno.test("an organization copies a workflow into an independent draft, with its
       }),
       201,
     );
+    const secondSaved = await json<{ starts: unknown[] }>(
+      await send(
+        "PATCH",
+        `/v1/workflows/${source.id}/versions/${second.id}`,
+        {
+          definition: { ...definition, note: "v2" },
+          starts: [{ ...issueOpenedStart, id: "second-opened" }],
+        },
+        { "If-Match": '"1"' },
+      ),
+      200,
+    );
+    const copyOfDraft = await json<Workflow>(
+      await send("POST", `/v1/workflows/${source.id}/copy`, {
+        slug: "unpublished-copy",
+        name: "Unpublished copy",
+        description: "From a draft.",
+        sourceVersionId: second.id,
+      }),
+      201,
+    );
+    assertEquals(await startsOfCopy(copyOfDraft.id), secondSaved.starts);
     await json(
       await send(
         "POST",
         `/v1/workflows/${source.id}/versions/${second.id}/publish`,
         {},
-        { "If-Match": '"1"' },
+        { "If-Match": '"2"' },
       ),
       200,
     );
