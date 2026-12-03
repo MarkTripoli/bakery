@@ -5,7 +5,7 @@ import {
 import { ensureProjectTree, type StorageQuery } from "../../storage-tree.ts";
 
 export const projectWorkspaceFoldersBackfill: DataMigration = {
-  version: "0411_project_workspace_folders",
+  version: "0413_project_workspace_folders",
   source: new URL(import.meta.url),
   async run(connection, options) {
     for (let batch = 0; batch < options.maxBatches; batch++) {

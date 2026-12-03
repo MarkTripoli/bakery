@@ -1056,7 +1056,7 @@
       },
       "storage_snapshot_files": {
         "module": "knowledge",
-        "migration": "apps/server/src/modules/knowledge/migrations/bakery/0411_storage_snapshot_files.sql"
+        "migration": "apps/server/src/modules/knowledge/migrations/bakery/0413_storage_snapshot_files.sql"
       },
       "storage_folder_grants": {
         "module": "knowledge",

@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
-import { projectWorkspaceFoldersBackfill } from "../../apps/server/src/modules/knowledge/migrations/data/0411_project_workspace_folders.ts";
+import { projectWorkspaceFoldersBackfill } from "../../apps/server/src/modules/knowledge/migrations/data/0413_project_workspace_folders.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { executeTaskBrief } from "../../apps/worker/src/task-brief.ts";

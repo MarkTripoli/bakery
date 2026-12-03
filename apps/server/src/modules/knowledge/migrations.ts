@@ -3,7 +3,7 @@ import {
   type MigrationSource,
 } from "../../platform/migrate.ts";
 import { storageEntriesBackfill } from "./migrations/data/0232_storage_entries.ts";
-import { projectWorkspaceFoldersBackfill } from "./migrations/data/0411_project_workspace_folders.ts";
+import { projectWorkspaceFoldersBackfill } from "./migrations/data/0413_project_workspace_folders.ts";
 
 export const knowledgeBakeryMigrationSource: MigrationSource = {
   owner: MigrationOwner.Bakery,
