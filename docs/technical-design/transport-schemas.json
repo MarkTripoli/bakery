@@ -30679,10 +30679,14 @@
         "digest",
         "sizeBytes",
         "mediaType",
-        "kind"
+        "kind",
+        "lazy",
+        "versionId"
       ],
       "optionalFields": [
-        "kind"
+        "kind",
+        "lazy",
+        "versionId"
       ],
       "fieldTypes": {
         "slot": "slug",
@@ -30690,7 +30694,9 @@
         "digest": "sha256",
         "sizeBytes": "nonnegativeInteger",
         "mediaType": "string",
-        "kind": "string|null"
+        "kind": "string|null",
+        "lazy": "boolean",
+        "versionId": "uuid"
       },
       "bounds": {
         "sizeBytesMax": 1073741824
@@ -30702,7 +30708,9 @@
         "digest": "Digest of the pinned bytes. The worker verifies the materialized file against it and refuses the attempt on a mismatch.",
         "sizeBytes": "Size of the pinned bytes in bytes, so the worker can bound the read and report a truncated or replaced file.",
         "mediaType": "Media type of the pinned bytes, shown to the step so it knows how to read the file without guessing.",
-        "kind": "Artifact kind the workflow declared for this slot, or null when it declared none."
+        "kind": "Artifact kind the workflow declared for this slot, or null when it declared none.",
+        "lazy": "True when the input is larger than the lazy threshold: the worker writes no bytes for it, lists it in the context as lazy with its digest and size, and the step reads it by range from the attempt context route. Absent for an input the worker writes in full.",
+        "versionId": "The pinned artifact version a lazy input is read by range from; present only when lazy is true."
       }
     },
     "McpToolFailure": {

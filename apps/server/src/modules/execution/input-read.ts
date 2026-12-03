@@ -2,6 +2,14 @@ import type { Context } from "hono";
 import { z } from "zod";
 import { StandardError } from "@bakery/contracts/http";
 import { jsonResponse } from "./http.ts";
+import {
+  LAZY_CONTEXT_INPUT_BYTES,
+  parseWorkerInputRange,
+  type WorkerInputRange,
+} from "@bakery/contracts/worker-input-read";
+import type { PgTransactionClient } from "@bakery/persistence";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { recordStepRead } from "../knowledge/step-read-set.ts";
 import { claimAttempt, reassertAttempt } from "./attempt-claim.ts";
 import {
   type ExecutionRouteOptions,
@@ -67,10 +75,127 @@ type PinnedInputRow = {
   pinned_sha256: string;
   pinned_size_bytes: number;
   content: Uint8Array | null;
+  lazy: boolean;
   sha256: string;
   size_bytes: number;
   media_type: string;
 };
+
+type InputReadOptions = ExecutionRouteOptions & {
+  storageBlobStore?: Pick<OrganizationBlobStore, "readRange">;
+};
+
+function rangeQuery(context: Context): WorkerInputRange | null | undefined {
+  const query = context.req.query();
+  const asked = ["versionId", "offset", "length"].some((key) =>
+    query[key] !== undefined
+  );
+  if (!asked) return undefined;
+  return parseWorkerInputRange(query);
+}
+
+type PinnedRangeRow = {
+  artifact_id: string;
+  pinned_sha256: string;
+  pinned_size_bytes: number | string;
+  sha256: string;
+  size_bytes: number | string;
+  blob_id: string | null;
+  slice: Uint8Array | null;
+};
+
+async function readPinnedRange(
+  transaction: PgTransactionClient,
+  options: InputReadOptions,
+  scope: { organizationId: string; runId: string; attemptId: string },
+  range: WorkerInputRange,
+) {
+  const found = await transaction.query<PinnedRangeRow>(
+    `select p.artifact_id, p.sha256 as pinned_sha256,
+            p.size_bytes as pinned_size_bytes, v.sha256, v.size_bytes,
+            v.blob_id,
+            case when v.blob_id is null
+              then substring(v.content from $4::bigint + 1 for $5::bigint)
+            end as slice
+       from bakery.run_input_pins p
+       join bakery.artifact_versions v
+         on v.organization_id = p.organization_id
+        and v.id = p.artifact_version_id
+      where p.organization_id = $1 and p.run_id = $2
+        and p.artifact_version_id = $3
+      order by p.created_at asc, p.id asc
+      limit 1`,
+    [
+      scope.organizationId,
+      scope.runId,
+      range.versionId,
+      range.offset,
+      range.length,
+    ],
+  );
+  const row = found.rows[0];
+  if (!row) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  const sizeBytes = Number(row.pinned_size_bytes);
+  if (range.offset + range.length > sizeBytes) {
+    throw new StandardError({ code: "RANGE_NOT_SATISFIABLE" });
+  }
+  if (
+    row.sha256 !== row.pinned_sha256 || Number(row.size_bytes) !== sizeBytes
+  ) {
+    throw new StandardError({ code: "PRECONDITION_FAILED" });
+  }
+  let bytes: Uint8Array;
+  if (row.blob_id === null) {
+    if (row.slice === null) {
+      throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
+    }
+    bytes = row.slice instanceof Uint8Array
+      ? row.slice
+      : new Uint8Array(row.slice);
+  } else {
+    if (!options.storageBlobStore) {
+      throw new StandardError({ code: "INTERNAL" });
+    }
+    bytes = await options.storageBlobStore.readRange(
+      scope.organizationId,
+      row.pinned_sha256,
+      sizeBytes,
+      range.offset,
+      range.length,
+    );
+  }
+  if (bytes.byteLength !== range.length) {
+    throw new StandardError({ code: "PRECONDITION_FAILED" });
+  }
+  const entry = await transaction.query<{ id: string }>(
+    `select id from bakery.storage_entries
+      where organization_id = $1 and artifact_id = $2`,
+    [scope.organizationId, row.artifact_id],
+  );
+  const entryId = entry.rows[0]?.id;
+  if (entryId !== undefined) {
+    await recordStepRead(transaction, {
+      organizationId: scope.organizationId,
+      attemptId: scope.attemptId,
+      agentSessionId: null,
+      entryId,
+      versionId: null,
+      artifactVersionId: range.versionId,
+      sha256: row.pinned_sha256,
+      pinned: true,
+    });
+  }
+  return {
+    attemptId: scope.attemptId,
+    runId: scope.runId,
+    artifactVersionId: range.versionId,
+    digest: row.pinned_sha256,
+    sizeBytes,
+    offset: range.offset,
+    length: range.length,
+    contentBase64: toBase64(bytes),
+  };
+}
 
 /**
  * Serves the exact bytes each declared input was pinned to at admission.
@@ -101,10 +226,12 @@ export function setInputReadAfterGatherForTest(
 
 export async function inputReadRoute(
   context: Context,
-  options: ExecutionRouteOptions,
+  options: InputReadOptions,
 ): Promise<Response> {
   const attemptId = readAttemptId(context);
   const proof = readProof(context.req.raw.headers);
+  const range = rangeQuery(context);
+  if (range === null) throw new StandardError({ code: "MALFORMED_REQUEST" });
   const result = await workerTransaction(
     options.database,
     context.req.raw.headers,
@@ -132,23 +259,58 @@ export async function inputReadRoute(
       const runId = run.rows[0]?.run_id;
       if (!runId) throw new StandardError({ code: "INTERNAL" });
 
+      if (range !== undefined) {
+        const ranged = await readPinnedRange(
+          transaction,
+          options,
+          {
+            organizationId: identity.host.organization_id,
+            runId,
+            attemptId,
+          },
+          range,
+        );
+        await reassertAttempt(claimed);
+        return ranged;
+      }
+
       // Scoped by this attempt's run, not by "the version exists": another
       // run's pins are not this run's context even in the same organization.
       const rows = await transaction.query<PinnedInputRow>(
         `select p.artifact_version_id, p.artifact_id,
                 p.sha256 as pinned_sha256, p.size_bytes as pinned_size_bytes,
-                v.content, v.sha256, v.size_bytes, v.media_type
+                case when p.size_bytes > $3 then null else v.content end
+                  as content,
+                p.size_bytes > $3 as lazy,
+                v.sha256, v.size_bytes, v.media_type
            from bakery.run_input_pins p
            join bakery.artifact_versions v
              on v.organization_id = p.organization_id
             and v.id = p.artifact_version_id
           where p.organization_id = $1 and p.run_id = $2
           order by p.created_at asc, p.id asc`,
-        [identity.host.organization_id, runId],
+        [identity.host.organization_id, runId, LAZY_CONTEXT_INPUT_BYTES],
       );
 
       const items = [];
       for (const row of rows.rows) {
+        if (row.lazy) {
+          if (
+            row.sha256 !== row.pinned_sha256 ||
+            digits(row.size_bytes) !== digits(row.pinned_size_bytes)
+          ) {
+            throw new StandardError({ code: "PRECONDITION_FAILED" });
+          }
+          items.push({
+            artifactVersionId: row.artifact_version_id,
+            artifactId: row.artifact_id,
+            digest: row.pinned_sha256,
+            sizeBytes: Number(row.pinned_size_bytes),
+            mediaType: row.media_type,
+            lazy: true,
+          });
+          continue;
+        }
         if (row.content === null) {
           throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
         }

@@ -249112,6 +249112,16 @@
                         "description": "Null indicates that the value is unavailable."
                       }
                     ]
+                  },
+                  "lazy": {
+                    "description": "True when the input is larger than the lazy threshold: the worker writes no bytes for it, lists it in the context as lazy with its digest and size, and the step reads it by range from the attempt context route. Absent for an input the worker writes in full.",
+                    "type": "boolean"
+                  },
+                  "versionId": {
+                    "description": "The pinned artifact version a lazy input is read by range from; present only when lazy is true.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
@@ -258519,6 +258529,16 @@
                   "description": "Null indicates that the value is unavailable."
                 }
               ]
+            },
+            "lazy": {
+              "description": "True when the input is larger than the lazy threshold: the worker writes no bytes for it, lists it in the context as lazy with its digest and size, and the step reads it by range from the attempt context route. Absent for an input the worker writes in full.",
+              "type": "boolean"
+            },
+            "versionId": {
+              "description": "The pinned artifact version a lazy input is read by range from; present only when lazy is true.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           "required": [
@@ -505809,6 +505829,16 @@
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "lazy": {
+                "description": "True when the input is larger than the lazy threshold: the worker writes no bytes for it, lists it in the context as lazy with its digest and size, and the step reads it by range from the attempt context route. Absent for an input the worker writes in full.",
+                "type": "boolean"
+              },
+              "versionId": {
+                "description": "The pinned artifact version a lazy input is read by range from; present only when lazy is true.",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               }
             },
             "required": [
@@ -515230,6 +515260,16 @@
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "lazy": {
+          "description": "True when the input is larger than the lazy threshold: the worker writes no bytes for it, lists it in the context as lazy with its digest and size, and the step reads it by range from the attempt context route. Absent for an input the worker writes in full.",
+          "type": "boolean"
+        },
+        "versionId": {
+          "description": "The pinned artifact version a lazy input is read by range from; present only when lazy is true.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [

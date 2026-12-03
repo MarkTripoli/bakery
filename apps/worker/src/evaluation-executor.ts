@@ -99,6 +99,9 @@ async function readOutputBytes(
   if (!pinned) {
     return "the output artifact version is not pinned to the attempt";
   }
+  if (pinned.contentBase64 === undefined) {
+    return "the output artifact version is too large to read whole";
+  }
   const bytes = decodeBase64(pinned.contentBase64);
   if (await sha256Hex(bytes) !== pinned.digest.toLowerCase()) {
     return "the output bytes do not match the digest the server sent";

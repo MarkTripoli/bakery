@@ -13,6 +13,11 @@ import { GatewayToolSchema } from "./tool-gateway.ts";
 import { type ModelKey, ModelKeySchema } from "./model-key.ts";
 import { McpStdioLaunchSpecSchema } from "@bakery/contracts/mcp-capabilities";
 import {
+  type WorkerInputRange,
+  type WorkerInputRangeResponse,
+  WorkerInputRangeResponseSchema,
+} from "@bakery/contracts/worker-input-read";
+import {
   WORKER_SKILL_READ_HEADERS,
   WORKER_SKILL_RESPONSE_HEADERS,
   WorkerSkillFileResponseMetadataSchema,
@@ -252,7 +257,8 @@ export type WorkerContextInput = {
   readonly digest: string;
   readonly sizeBytes: number;
   readonly mediaType: string;
-  readonly contentBase64: string;
+  readonly contentBase64?: string;
+  readonly lazy?: true;
 };
 
 /** Parses the route's list, refusing anything shaped differently. */
@@ -273,8 +279,11 @@ const WorkerContextInputList = z.array(
     mediaType: z.string().describe(
       "Media type recorded for this version at admission.",
     ),
-    contentBase64: z.string().describe(
-      "The pinned bytes, base64-encoded.",
+    contentBase64: z.string().optional().describe(
+      "The pinned bytes, base64-encoded; absent for a lazy input, which is read by range.",
+    ),
+    lazy: z.literal(true).optional().describe(
+      "True when the input is too large to serve whole: no bytes ride along and the step reads it by range.",
     ),
   }).describe(
     "One pinned input as the attempt-context route serves it: the immutable artifact version, its metadata, and the bytes in the same response with the server's own digest of them.",
@@ -1837,6 +1846,37 @@ export class WorkerApiClient {
       "WORKER_RESPONSE_CONTEXT_INVALID",
     );
     return { ...response, value: { inputs: read.inputs, facts: read.facts } };
+  }
+
+  async attemptContextRange(
+    attemptId: string,
+    proof: AttemptProof,
+    range: WorkerInputRange,
+    signal?: AbortSignal,
+  ): Promise<WorkerResponse<WorkerInputRangeResponse>> {
+    const query = new URLSearchParams({
+      versionId: range.versionId,
+      offset: String(range.offset),
+      length: String(range.length),
+    });
+    const response = await this.request<unknown>(
+      "GET",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/context?${query}`,
+      {
+        authenticated: true,
+        headers: attemptProofHeaders(proof),
+        signal,
+        successStatuses: [200],
+      },
+    );
+    return {
+      ...response,
+      value: parseResponse(
+        WorkerInputRangeResponseSchema,
+        response.value,
+        "WORKER_RESPONSE_CONTEXT_RANGE_INVALID",
+      ),
+    };
   }
 
   async providerPlacements(

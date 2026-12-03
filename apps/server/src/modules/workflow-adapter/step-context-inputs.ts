@@ -1,4 +1,5 @@
 import type { PgTransactionClient } from "@bakery/persistence";
+import { LAZY_CONTEXT_INPUT_BYTES } from "@bakery/contracts/worker-input-read";
 import { insertRunInputPin } from "../work/run-input-pins.ts";
 
 /**
@@ -13,6 +14,8 @@ export type PinnedStepInput = Readonly<{
   sizeBytes: number;
   mediaType: string;
   kind: string | null;
+  lazy?: true;
+  versionId?: string;
 }>;
 
 /** The most slots one step may pin (the compiler caps them at the same number). */
@@ -167,6 +170,9 @@ export async function pinStepContextInputs(
       sizeBytes,
       mediaType: version.media_type,
       kind: null,
+      ...(sizeBytes > LAZY_CONTEXT_INPUT_BYTES
+        ? { lazy: true as const, versionId: version.id }
+        : {}),
     });
   }
   return { ok: true, inputs: Object.freeze(pinned) };

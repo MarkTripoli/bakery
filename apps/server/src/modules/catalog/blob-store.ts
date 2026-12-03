@@ -23,7 +23,7 @@ export class ScopedOrganizationBlobStore implements OrganizationBlobStore {
   constructor(
     private readonly store: Pick<
       SkillObjectStore,
-      "putIfAbsent" | "read" | "recover" | "stat"
+      "putIfAbsent" | "read" | "readRange" | "recover" | "stat"
     >,
   ) {}
 
@@ -48,6 +48,21 @@ export class ScopedOrganizationBlobStore implements OrganizationBlobStore {
       blobObjectKey(organizationId, sha256),
       sha256,
       expectedSize,
+    );
+  }
+
+  async readRange(
+    organizationId: string,
+    sha256: string,
+    expectedSize: number,
+    offset: number,
+    length: number,
+  ): Promise<Uint8Array> {
+    return await this.store.readRange(
+      blobObjectKey(organizationId, sha256),
+      expectedSize,
+      offset,
+      length,
     );
   }
 

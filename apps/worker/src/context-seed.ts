@@ -20,6 +20,7 @@ import type {
   ContextDocument,
   ContextFactEntry,
   ContextInputEntry,
+  LazyContextInputEntry,
 } from "./context-document.ts";
 import {
   type ContextMaterializeFault,
@@ -40,6 +41,11 @@ export type PinnedBytesFetcher = (
 
 /** Decodes one served input into the bytes the adapter writes. */
 export function decodeContextInput(item: WorkerContextInput): Uint8Array {
+  if (item.contentBase64 === undefined) {
+    throw new Error(
+      `the attempt context served input ${item.artifactVersionId} lazily, without bytes`,
+    );
+  }
   const binary = atob(item.contentBase64);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) {
@@ -120,8 +126,20 @@ export async function seedContext(
 ): Promise<ContextSeeding> {
   const pinned = contextInputs ?? [];
   const entries: ContextInputEntry[] = [];
+  const lazyEntries: LazyContextInputEntry[] = [];
   const inputs: { entry: ContextInputEntry; bytes: Uint8Array }[] = [];
   for (const pin of pinned) {
+    if (pin.lazy === true && pin.versionId !== undefined) {
+      lazyEntries.push({
+        slot: pin.slot,
+        path: pin.path,
+        digest: pin.digest,
+        sizeBytes: pin.sizeBytes,
+        mediaType: pin.mediaType,
+        versionId: pin.versionId,
+      });
+      continue;
+    }
     const bytes = await fetchBytes(pin);
     const entry: ContextInputEntry = {
       slot: pin.slot,
@@ -139,6 +157,7 @@ export async function seedContext(
     goal: facts.goal,
     outputs: facts.outputs,
     inputs: entries,
+    ...(lazyEntries.length > 0 ? { lazyInputs: lazyEntries } : {}),
     facts: facts.facts ?? [],
     factsOmitted: facts.factsOmitted ?? 0,
     contextDir: facts.contextDir,

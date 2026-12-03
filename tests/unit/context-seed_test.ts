@@ -248,3 +248,83 @@ Deno.test("a served input's bytes survive the round trip through base64", async 
   });
   assertEquals([...bytes], [...binary]);
 });
+
+Deno.test("a lazy pin is listed in the context but its bytes are never fetched or written", async () => {
+  const dir = await scratch();
+  try {
+    const brief = await pin("brief", "brief", "the brief");
+    const big: Pin = {
+      slot: "dataset",
+      path: "dataset.bin",
+      digest: "c".repeat(64),
+      sizeBytes: 64 * 1024 * 1024,
+      mediaType: "application/octet-stream",
+      lazy: true,
+      versionId: "33333333-3333-4333-8333-333333333333",
+    };
+    const fetched: string[] = [];
+    const result = await seedContext(facts(dir), [brief, big], (input) => {
+      fetched.push(input.slot);
+      return Promise.resolve(encoder.encode("the brief"));
+    });
+    assert(result.ok);
+    assertEquals(fetched, ["brief"]);
+    let written = true;
+    try {
+      await Deno.stat(`${dir}/dataset.bin`);
+    } catch (error) {
+      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      written = false;
+    }
+    assertEquals(written, false);
+    assertEquals(
+      result.document.inputs.map((input) => input.slot),
+      ["brief"],
+    );
+    assertEquals(
+      result.document.lazyInputs?.map((input) => [
+        input.slot,
+        input.versionId,
+      ]),
+      [["dataset", "33333333-3333-4333-8333-333333333333"]],
+    );
+    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    assert(index.includes("## Large inputs, read by range"));
+    assert(
+      index.includes(
+        "| `dataset` | `33333333-3333-4333-8333-333333333333` | `" +
+          "c".repeat(64) + "` | 67108864 bytes | `application/octet-stream` |",
+      ),
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("a lazily served item has no bytes to decode", async () => {
+  const fetch = await fetcherForAttempt(() =>
+    Promise.resolve([
+      {
+        artifactVersionId: "33333333-3333-4333-8333-333333333333",
+        artifactId: "44444444-4444-4444-8444-444444444444",
+        digest: "c".repeat(64),
+        sizeBytes: 64 * 1024 * 1024,
+        mediaType: "application/octet-stream",
+        lazy: true,
+      } satisfies WorkerContextInput,
+    ])
+  );
+  let refused = false;
+  try {
+    await fetch({
+      slot: "dataset",
+      path: "dataset.bin",
+      digest: "c".repeat(64),
+      sizeBytes: 64 * 1024 * 1024,
+      mediaType: "application/octet-stream",
+    });
+  } catch {
+    refused = true;
+  }
+  assert(refused);
+});
