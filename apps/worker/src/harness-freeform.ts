@@ -13,9 +13,14 @@
  */
 
 import { registeredWorkerActionInputSchema } from "../../../packages/contracts/src/contracts.ts";
+import {
+  type WorkflowRouteHandoff,
+  WorkflowRouteHandoffSchema,
+} from "../../../packages/contracts/src/workflow-compiler/mod.ts";
 import { type ArtifactRef, WorkerRequestError } from "./client.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import { harnessFault, sha256Hex } from "./harness-common.ts";
+import { withStepNotes } from "./step-notes-prompt.ts";
 import type { PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
 
@@ -28,7 +33,61 @@ export type FreeformRequest = Readonly<{
   timeoutMs: number;
   maxCostUsd: number;
   allowedTools: readonly string[];
+  route?: FreeformRoute;
 }>;
+
+export type FreeformRoute = Readonly<{
+  seat: string;
+  handsTo: readonly string[];
+  deciding?: boolean;
+  fromSeat?: string;
+  fromSummary?: string;
+}>;
+
+function withRoutePrompt(
+  prompt: string,
+  route: FreeformRoute | undefined,
+): string {
+  if (route === undefined) return prompt;
+  const received = route.fromSeat === undefined
+    ? ""
+    : `\n\n"${route.fromSeat}" handed this work to you:\n${route.fromSummary}`;
+  return [
+    `${prompt}${received}`,
+    "",
+    `You are the "${route.seat}" seat of a team. ${
+      route.deciding
+        ? "The team has used all its handoffs, so you decide how this ends. End"
+        : "Hand the work on by ending"
+    } your answer with this block, filled in, and write nothing after it:`,
+    "```handoff",
+    '{"to": "<name>", "summary": "<what you did and what the next seat should know>"}',
+    "```",
+    `<name> is one of: ${
+      route.handsTo.join(", ")
+    }. The summary is 1 to 1200 characters.`,
+  ].join("\n");
+}
+
+const HANDOFF_BLOCK = /^```handoff[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/gm;
+
+function readHandoff(
+  answer: string,
+  route: FreeformRoute,
+): WorkflowRouteHandoff | undefined {
+  const block = [...answer.matchAll(HANDOFF_BLOCK)].at(-1)?.[1];
+  if (block === undefined) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(block);
+  } catch {
+    return undefined;
+  }
+  const parsed = WorkflowRouteHandoffSchema.safeParse(value);
+  return parsed.success && route.handsTo.includes(parsed.data.to)
+    ? parsed.data
+    : undefined;
+}
 
 /** The most time one freeform session may be given, whatever the step asks. */
 export const FREEFORM_MAX_TIMEOUT_MS = 2 * 60 * 60 * 1000;
@@ -89,9 +148,10 @@ export function readFreeformRequest(
   // The server may add its own keys (notes, profile); the contract is the
   // registered fields only.
   const registered = Object.fromEntries(
-    ["prompt", "maxTurns", "timeout", "maxCostUsd", "allowedTools"].flatMap(
-      (key) => key in raw ? [[key, (raw as Record<string, unknown>)[key]]] : [],
-    ),
+    ["prompt", "maxTurns", "timeout", "maxCostUsd", "allowedTools", "route"]
+      .flatMap((key) =>
+        key in raw ? [[key, (raw as Record<string, unknown>)[key]]] : []
+      ),
   );
   const parsed = registeredWorkerActionInputSchema(FREEFORM_ACTION)
     .safeParse(registered);
@@ -104,6 +164,7 @@ export function readFreeformRequest(
     timeout: string;
     maxCostUsd: number;
     allowedTools: string[];
+    route?: FreeformRoute;
   };
   const timeoutMs = parseFreeformTimeout(input.timeout);
   if (timeoutMs === null) {
@@ -112,11 +173,12 @@ export function readFreeformRequest(
     );
   }
   return {
-    prompt: input.prompt,
+    prompt: withStepNotes(withRoutePrompt(input.prompt, input.route), raw),
     maxTurns: input.maxTurns,
     timeoutMs,
     maxCostUsd: input.maxCostUsd,
     allowedTools: [...new Set(input.allowedTools)],
+    ...(input.route === undefined ? {} : { route: input.route }),
   };
 }
 
@@ -172,26 +234,79 @@ const encoder = new TextEncoder();
 export const FREEFORM_MAX_ANSWER_BYTES = 256 * 1024;
 const CUT_NOTE = "\n\n> The answer was cut at the size limit.";
 
-/** Renders what the session produced, and why it stopped when it was stopped. */
+type FreeformLimits = Pick<
+  FreeformRequest,
+  "maxTurns" | "maxCostUsd" | "timeoutMs"
+>;
+
+const TIME_UNITS = [
+  [3_600_000, "hour"],
+  [60_000, "minute"],
+  [1_000, "second"],
+] as const;
+
+const counted = (count: number, unit: string) =>
+  `${count} ${unit}${count === 1 ? "" : "s"}`;
+
+function spokenDuration(ms: number): string {
+  const [size, unit] = TIME_UNITS.find(([size]) => ms % size === 0) ??
+    [1, "millisecond"] as const;
+  return counted(ms / size, unit);
+}
+
+function stopReason(stop: FreeformStop, limits: FreeformLimits): string {
+  return {
+    max_turns: `it reached its limit of ${counted(limits.maxTurns, "turn")}`,
+    max_cost: `it reached its limit of ${limits.maxCostUsd} USD`,
+    timeout: `it reached its limit of ${spokenDuration(limits.timeoutMs)}`,
+    canceled: "it was canceled",
+  }[stop];
+}
+
+function seatName(seat: string): string {
+  const words = seat.replace(/[._-]+/g, " ").trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function unhandedFault(
+  route: FreeformRoute,
+  stop: FreeformStop | undefined,
+  limits: FreeformLimits,
+): ExecutionOutcome {
+  const paths = route.handsTo.join(", ");
+  const kept = "What it wrote is kept.";
+  if (stop === undefined || stop === "canceled") {
+    return harnessFault(
+      "FREEFORM_HANDOFF_INVALID",
+      `The "${route.seat}" seat did not hand the work to one of: ${paths}. ${kept}`,
+      500,
+      true,
+    );
+  }
+  return harnessFault(
+    "FREEFORM_HANDOFF_CAPPED",
+    `Bakery stopped the ${seatName(route.seat)} seat: ${
+      stopReason(stop, limits)
+    } before handing the work on. Raise the seat's limit, then start a new run. ${kept}`,
+    500,
+    false,
+  );
+}
+
 export function renderFreeformAnswer(options: {
   answer: string;
   stop: FreeformStop | undefined;
   turns: number;
-  limits: Pick<FreeformRequest, "maxTurns" | "maxCostUsd"> & {
-    timeoutMs: number;
-  };
+  limits: FreeformLimits;
 }): Uint8Array {
   const lines: string[] = [];
   if (options.stop !== undefined) {
     lines.push(
       `> The session was stopped before it finished: ${
-        {
-          max_turns: `it reached its limit of ${options.limits.maxTurns} turns`,
-          max_cost: `it reached its limit of ${options.limits.maxCostUsd} USD`,
-          timeout: `it reached its limit of ${options.limits.timeoutMs} ms`,
-          canceled: "it was canceled",
-        }[options.stop]
-      } after ${options.turns} turns. What follows is what it had produced.`,
+        stopReason(options.stop, options.limits)
+      } after ${
+        counted(options.turns, "turn")
+      }. What follows is what it had produced.`,
       "",
     );
   }
@@ -225,7 +340,10 @@ export async function freeformOutcome(options: {
   publish: PublishArtifact;
   signal: AbortSignal;
   bytes: Uint8Array;
+  answer: string;
+  route: FreeformRoute | undefined;
   stop: FreeformStop | undefined;
+  limits: FreeformLimits;
   source: string;
   extra?: Record<string, JsonValue>;
 }): Promise<ExecutionOutcome> {
@@ -267,10 +385,18 @@ export async function freeformOutcome(options: {
       false,
     );
   }
+  const { route } = options;
+  const handoff = route === undefined || options.stop === "canceled"
+    ? undefined
+    : readHandoff(options.answer, route);
+  if (route !== undefined && handoff === undefined) {
+    return unhandedFault(route, options.stop, options.limits);
+  }
   const result: JsonValue = {
     sessionId: options.assignment.agentSessionId!,
     artifacts: [artifact],
     status: statusOfStop(options.stop),
+    ...(handoff === undefined ? {} : { handoff }),
     ...options.extra,
   };
   return { status: "completed", result };

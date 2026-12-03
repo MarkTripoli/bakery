@@ -8,7 +8,6 @@ import {
 } from "react";
 import * as UI from "@bakery/ui";
 import type { Translator } from "@bakery/i18n";
-import { stepTitle } from "../task-timeline.ts";
 import {
   agentName,
   choiceSummary,
@@ -45,8 +44,9 @@ const FIRST_ROWS = 8;
  * sends it once against this exact offer.
  */
 export function Chooser(
-  { offer, phone, working, problem, onKeep, onContinue, t, money }: {
+  { offer, stepName, phone, working, problem, onKeep, onContinue, t, money }: {
     readonly offer: Offer;
+    readonly stepName: string;
     /** True on a phone: a sheet in two steps instead of the in-page chooser. */
     readonly phone: boolean;
     readonly working: boolean;
@@ -77,7 +77,7 @@ export function Chooser(
   const rows = showAll ? listed : listed.slice(0, FIRST_ROWS);
   const entry = entries.find((one) => one.key === provider) ?? null;
   const label = t("tasks.waiting.chooser.label", {
-    step: stepTitle(t, offer.stepKey),
+    step: stepName,
   });
   const group = `route-waiting-choice-${offer.runStepId}`;
 

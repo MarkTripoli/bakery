@@ -9,6 +9,7 @@ import {
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
+  mockUserPreferences,
 } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
@@ -842,6 +843,31 @@ test.describe("settings routes and navigation", () => {
     await page.getByRole("button", { name: "Organization settings" }).click();
     await expect(page).toHaveURL("/organization/settings");
   });
+});
+
+test("a long rail label stays whole beside its hint in the right-to-left test locale", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the rail is a wide-screen layout");
+  await mockAuthenticatedSession(page);
+  await mockUserPreferences(page, {
+    effectiveLocale: "ar-XB",
+    direction: "rtl",
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/settings/sessions");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar-XB");
+  const label = page.locator(".bakery-application-rail__label", {
+    hasText: "Automations",
+  });
+  await expect(label).toBeVisible();
+  const lines = await label.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element.firstChild!);
+    return new Set(
+      [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+    ).size;
+  });
+  expect(lines).toBe(1);
+  await shot(page, "rail-long-label-rtl");
 });
 
 test("the account and organization triggers stay one row when a name is long, and the full name is their title", async ({ page, isMobile }) => {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { WorkflowCompilerDiagnosticSchema } from "./diagnostics.ts";
-import { WORKFLOW_COMPILER_LIMITS } from "./limits.ts";
+import { routeVisits, WORKFLOW_COMPILER_LIMITS } from "./limits.ts";
 import type { WorkflowJsonValue } from "./json-value.ts";
 import {
   type WorkflowStepFiles,
@@ -702,7 +702,7 @@ const routeNodeSchema = z.object({
   ),
   maxHops: z.number().int().min(1).max(WORKFLOW_COMPILER_LIMITS.routeMaxHops)
     .describe(
-      "Most seat visits one run of the route makes; reaching it with a seat still to visit needs a person.",
+      "Most handoffs between seats in one run of the route; once they are used up the escalation seat makes one more visit that must pick an exit.",
     ),
   exits: z.array(
     described(z.string().regex(IDENTIFIER), "Exit identifier."),
@@ -899,10 +899,10 @@ export const WorkflowPlanStepSchema = z.object({
         Math.max(
           WORKFLOW_COMPILER_LIMITS.repeatMax,
           WORKFLOW_COMPILER_LIMITS.forEachMax,
-          WORKFLOW_COMPILER_LIMITS.routeMaxHops,
+          routeVisits(WORKFLOW_COMPILER_LIMITS.routeMaxHops),
         ),
       ).describe(
-        "Iteration ceiling of the enclosing loop: at most repeatMax for a repeat, forEachMax for a forEach and routeMaxHops for a route's maxHops.",
+        "Iteration ceiling of the enclosing loop: at most repeatMax for a repeat, forEachMax for a forEach and maxHops plus the deciding visit for a route.",
       ),
       seed: z.boolean().describe(
         "True for a seed step, whose only iteration is 0; body steps run 1..max.",

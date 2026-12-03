@@ -35,6 +35,7 @@ import {
   exitsLine,
   filledBy,
   handsToLine,
+  holdsSeatRunsCannotStart,
   type Say,
   seatName,
   teamSubtitle,
@@ -657,11 +658,13 @@ export function WorkflowDiagram(
               footer={exits}
               label={label}
               limit={subtitle}
-              notice={
-                <UI.InlineNotice tone="neutral">
-                  {translate("library.editor.team.notice" as never)}
-                </UI.InlineNotice>
-              }
+              notice={holdsSeatRunsCannotStart(route)
+                ? (
+                  <UI.InlineNotice tone="neutral">
+                    {translate("library.editor.team.notice" as never)}
+                  </UI.InlineNotice>
+                )
+                : undefined}
               onSelect={canManage ? () => onSelect(group.id) : undefined}
               selectLabel={groupName(
                 label,
@@ -785,14 +788,18 @@ export function WorkflowDiagram(
         title={title}
       >
         <UI.OutlineList>
-          <UI.OutlineRow
-            caption
-            title={
-              <UI.InlineNotice tone="neutral">
-                {translate("library.editor.team.notice" as never)}
-              </UI.InlineNotice>
-            }
-          />
+          {holdsSeatRunsCannotStart(route)
+            ? (
+              <UI.OutlineRow
+                caption
+                title={
+                  <UI.InlineNotice tone="neutral">
+                    {translate("library.editor.team.notice" as never)}
+                  </UI.InlineNotice>
+                }
+              />
+            )
+            : null}
           {route.seats.map((seat) => (
             <UI.OutlineRow
               data-card={seat.step.id}

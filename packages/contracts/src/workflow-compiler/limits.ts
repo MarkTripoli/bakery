@@ -3,6 +3,10 @@
  * constants; none is configurable per call, so a hostile definition cannot
  * raise its own bounds.
  */
+export function routeVisits(maxHops: number): number {
+  return maxHops + 1;
+}
+
 export const WORKFLOW_COMPILER_LIMITS = Object.freeze({
   /** Maximum canonical definition size in UTF-8 bytes (doc 06 YAML/JSON rules). */
   bytes: 100_000,
