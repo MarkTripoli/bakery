@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "77b842b44ff258d519424177a0f074f34b8599af"
+    "5d97472db73bd904965c51fadd16af8bc3cab452"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:fc79ade0af7c7c32b00b634b773e305ccbd8caf71d6619ac033d0afea07df0d9",
-  "reason": "A run input can name a folder (#446): StepContextInput gains a required entryKind and a files list for folder snapshots, and StepContextFile is new, onto main 77b842b4. The earlier approval for 31b20eda is displaced.",
+  "reason": "A run input can name a folder (#446): StepContextInput gains a required entryKind and a files list for folder snapshots, and StepContextFile is new, onto main 5d97472d. The earlier approval for 31b20eda is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",

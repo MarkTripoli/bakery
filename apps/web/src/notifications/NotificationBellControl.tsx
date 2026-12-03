@@ -21,6 +21,7 @@ import {
   bellStatusOf,
   bellUnreadName,
 } from "./presentation.ts";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 const NOTIFICATIONS_PATH = "/notifications";
 const POPOVER_ROWS = 5;
@@ -156,6 +157,8 @@ function NotificationBellPopover(
   );
   const rows = list.data?.items ?? [];
   const nothingUnread = status.state === "none";
+  const offline = useOffline();
+  const waitingForConnection = offline && list.isPending;
 
   return (
     <UI.NotificationPopover
@@ -177,7 +180,9 @@ function NotificationBellPopover(
       viewAllHref={NOTIFICATIONS_PATH}
       viewAllLabel={translate("notifications.popover.viewAll")}
       footerNote={translate("notifications.popover.empty")}
-      state={list.isPending
+      state={waitingForConnection
+        ? "ready"
+        : list.isPending
         ? "loading"
         : list.isError
         ? "failed"
@@ -185,17 +190,19 @@ function NotificationBellPopover(
         ? "empty"
         : "ready"}
     >
-      <NotificationsList
-        rows={rows}
-        unreadLabel={translate("notifications.row.unread")}
-        menuLabel={translate("notifications.row.menu")}
-        untitledLabel={translate("notifications.row.untitled")}
-        someoneLabel={translate("notifications.row.someone")}
-        unavailableLabel={translate("notifications.row.unavailable")}
-        onOpened={onClose}
-        showMenu={false}
-        showGroups={false}
-      />
+      {waitingForConnection ? <OfflineRead /> : (
+        <NotificationsList
+          rows={rows}
+          unreadLabel={translate("notifications.row.unread")}
+          menuLabel={translate("notifications.row.menu")}
+          untitledLabel={translate("notifications.row.untitled")}
+          someoneLabel={translate("notifications.row.someone")}
+          unavailableLabel={translate("notifications.row.unavailable")}
+          onOpened={onClose}
+          showMenu={false}
+          showGroups={false}
+        />
+      )}
     </UI.NotificationPopover>
   );
 }

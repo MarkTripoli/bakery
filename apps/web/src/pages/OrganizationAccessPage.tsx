@@ -20,6 +20,7 @@ import {
   organizationQueryOptions,
 } from "../api/query.ts";
 import { asyncKindForError, failureStatus } from "../app/async-state.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import * as organizationSelection from "../app/organization-selection.ts";
 import { protectedQueryKey } from "../app/query-scope.ts";
@@ -29,6 +30,11 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useSession } from "../app/session-context.tsx";
 import { SETTINGS_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
+import {
+  LoadingArea,
+  OfflineRead,
+  useOffline,
+} from "../shell/offline-read.tsx";
 
 const PAGE_LIMIT = 100;
 const MAX_EMAIL_LENGTH = 254;
@@ -129,6 +135,7 @@ export function OrganizationAccessPage({
     ...effectiveAccessQueryOptions(api, scoped),
     retry: false,
   });
+  const refuses = useAccessRefusal();
   const organization = useQuery(organizationQueryOptions(api, scoped));
   const isAdmin = access.data?.role === "admin";
   const myPrincipalId = useSession().identity?.principalId ?? null;
@@ -617,6 +624,10 @@ export function OrganizationAccessPage({
   ].filter((query) => query.isError);
 
   const loading = organizationId === null ? restoring : access.isPending;
+  const refused = !loading &&
+    [access, members].some((query) => query.isError && refuses(query.error));
+  const offline = useOffline();
+  const waitingOffline = loading && offline;
   const forbidden = !loading && organizationId !== null &&
     (access.isError ||
       (access.data !== undefined && !isAdmin && page === "members"));
@@ -732,17 +743,17 @@ export function OrganizationAccessPage({
 
   const editBindings = editing === null ? [] : bindingsOf(editing.principalId);
 
-  const showSections = !loading && !forbidden &&
+  const showSections = !loading && !forbidden && !refused &&
     loadFailures.length === 0 &&
     (isAdmin || page === "service-accounts");
+  const anyUnread = (...reads: readonly { readonly isPending: boolean }[]) =>
+    showSections && enabled && reads.some((query) => query.isPending);
   const regionsLoading: Readonly<Record<string, boolean>> = {
-    "org-access-members": members.isLoading || bindings.isLoading ||
-      principals.isLoading,
-    "org-access-invitations": invitations.isLoading,
-    "org-access-personal-tokens": tokens.isLoading || principals.isLoading,
-    "org-access-accounts": principals.isLoading || tokens.isLoading ||
-      members.isLoading,
-    "org-access-clients": clients.isLoading,
+    "org-access-members": anyUnread(members, bindings, principals),
+    "org-access-invitations": anyUnread(invitations),
+    "org-access-personal-tokens": anyUnread(tokens, principals),
+    "org-access-accounts": anyUnread(principals, tokens, members),
+    "org-access-clients": anyUnread(clients),
   };
   const withRegionLoading = (
     section: UI.AccessSettingsSection,
@@ -755,22 +766,26 @@ export function OrganizationAccessPage({
         titleHelp: section.titleHelp,
         titleHelpPhoneOnly: section.titleHelpPhoneOnly,
         children: (
-          <UI.Stack
-            aria-busy="true"
-            aria-label={translate("settings.orgAccess.regionLoading")}
-            data-testid={`${section.id}-loading`}
-            gap="compact"
-            role="status"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("settings.orgAccess.regionLoading")}
+              data-testid={`${section.id}-loading`}
+              gap="compact"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         ),
       }
       : section;
-  const pageState = loading
+  const pageState = waitingOffline
+    ? "default"
+    : loading
     ? "loading"
-    : forbidden
+    : forbidden || refused
     ? "default"
     : loadFailures.length > 0
     ? "error"
@@ -1381,7 +1396,7 @@ export function OrganizationAccessPage({
         title={page === "service-accounts"
           ? translate("settings.orgAccess.serviceAccounts.title")
           : translate("settings.orgAccess.title")}
-        description={pageState === "default"
+        description={pageState === "default" && !refused && !loading
           ? translate(
             page === "service-accounts"
               ? "settings.orgAccess.serviceAccounts.description"
@@ -1425,7 +1440,16 @@ export function OrganizationAccessPage({
           : undefined}
         notice={
           <>
-            {forbidden
+            {waitingOffline ? <OfflineRead /> : null}
+            {refused
+              ? (
+                <NoAccess
+                  page={page === "service-accounts"
+                    ? translate("settings.orgAccess.serviceAccounts.title")
+                    : translate("settings.orgAccess.title")}
+                />
+              )
+              : forbidden
               ? (
                 <UI.AlertBanner
                   tone="warning"
@@ -1654,6 +1678,8 @@ export function OrganizationAccessPage({
             : translate("settings.orgAccess.clients.emptyHelp"),
         }] satisfies UI.AccessSettingsSection[])
           .filter((section) => {
+            if (refused) return false;
+            if (waitingOffline) return false;
             const onServiceAccounts = section.id === "org-access-accounts" ||
               section.id === "org-access-personal-tokens";
             // Service accounts and tokens are their own page; Members and

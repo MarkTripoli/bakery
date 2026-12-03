@@ -889,7 +889,7 @@ test("inbox distinguishes empty, forbidden, retryable error, and offline", async
   state = "forbidden";
   await page.reload();
   await expect(inbox).toHaveAttribute("data-state", "forbidden");
-  await expect(inbox).toContainText("You do not have access to Work");
+  await expect(inbox).toContainText("You don’t have access to Work");
   state = "error";
   await page.reload();
   await expect(inbox).toHaveAttribute("data-state", "error");

@@ -1,5 +1,15 @@
 import { assertEquals, assertStringIncludes } from "@std/assert";
-import { chmod, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  cp,
+  mkdir,
+  mkdtemp,
+  rename,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { verifyContextTree } from "../../apps/worker/src/context-digest.ts";
@@ -124,5 +134,82 @@ Deno.test("a context directory the step removed is refused", async () => {
       await contextChangeDetail(contextDir, document) ?? "",
       "unreadable",
     );
+  });
+});
+async function refusalAfter(
+  swap: (contextDir: string, aside: string) => Promise<() => Promise<void>>,
+) {
+  let detail = "";
+  await withSealedContext(async (contextDir, document) => {
+    const restore = await swap(contextDir, `${contextDir}-aside`);
+    try {
+      detail = await contextChangeDetail(contextDir, document) ?? "";
+    } finally {
+      await restore();
+    }
+  });
+  return detail;
+}
+
+async function replacedByLink(
+  contextDir: string,
+  aside: string,
+  target: string,
+) {
+  await rename(contextDir, aside);
+  await symlink(target, contextDir);
+  return async () => {
+    await rm(contextDir, { force: true });
+    await rename(aside, contextDir);
+  };
+}
+
+Deno.test("a context folder swapped for a link to itself is refused", async () => {
+  const detail = await refusalAfter((contextDir, aside) =>
+    replacedByLink(contextDir, aside, contextDir)
+  );
+  assertStringIncludes(detail, "the folder holding them was replaced");
+});
+
+Deno.test("a context folder swapped for a link to a copy of it is refused", async () => {
+  const detail = await refusalAfter(async (contextDir, aside) => {
+    const copy = `${contextDir}-copy`;
+    await cp(contextDir, copy, { recursive: true });
+    return await replacedByLink(contextDir, aside, copy);
+  });
+  assertStringIncludes(detail, "the folder holding them was replaced");
+});
+
+Deno.test("a folder a step nested too deeply to read is refused", async () => {
+  const detail = await refusalAfter(async (contextDir) => {
+    const chain = Array.from({ length: 12 }, () => "d".repeat(200)).join("/");
+    const upper = join(contextDir, chain);
+    const lower = join(contextDir, "..", "lower");
+    await mkdir(upper, { recursive: true });
+    await mkdir(join(lower, chain), { recursive: true });
+    await rename(lower, join(upper, "lower"));
+    return async () => {
+      await rename(join(upper, "lower"), lower);
+      await rm(lower, { recursive: true });
+      await rm(join(contextDir, "d".repeat(200)), { recursive: true });
+    };
+  });
+  assertStringIncludes(detail, "unreadable");
+});
+Deno.test("a step that adds a very large number of files is still answered", async () => {
+  await withSealedContext(async (contextDir, document) => {
+    const crowd = join(contextDir, "crowd");
+    await mkdir(crowd);
+    for (let at = 0; at < 150_000; at += 500) {
+      await Promise.all(
+        Array.from(
+          { length: 500 },
+          (_, index) => writeFile(join(crowd, String(at + index)), ""),
+        ),
+      );
+    }
+    const detail = await contextChangeDetail(contextDir, document) ?? "";
+    await rm(crowd, { recursive: true });
+    assertStringIncludes(detail, "a file was added beside them");
   });
 });

@@ -119,6 +119,7 @@ function defaultReader(contextDir: string): ContextFileReader {
 export type ContextTreeFault = Readonly<
   | { reason: "changed" | "missing"; path: string }
   | { reason: "added" }
+  | { reason: "replaced" }
 >;
 
 type TreeEntry = Readonly<{ path: string; isFile: boolean }>;
@@ -126,12 +127,12 @@ type TreeEntry = Readonly<{ path: string; isFile: boolean }>;
 async function entriesBeneath(
   root: string,
   prefix: string,
+  found: TreeEntry[] = [],
 ): Promise<TreeEntry[]> {
-  const found: TreeEntry[] = [];
   const entries = await readdir(join(root, prefix), { withFileTypes: true });
   for (const entry of entries) {
     const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-    if (entry.isDirectory()) found.push(...await entriesBeneath(root, path));
+    if (entry.isDirectory()) await entriesBeneath(root, path, found);
     else found.push({ path, isFile: entry.isFile() });
   }
   return found;
@@ -141,6 +142,7 @@ export async function verifyContextTree(
   contextDir: string,
   document: ContextDocument,
 ): Promise<readonly ContextTreeFault[]> {
+  if (!(await lstat(contextDir)).isDirectory()) return [{ reason: "replaced" }];
   const index = new TextEncoder().encode(renderContextDocument(document));
   const expected = [
     ...document.inputs,

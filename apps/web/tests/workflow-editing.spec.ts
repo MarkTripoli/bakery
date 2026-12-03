@@ -126,6 +126,32 @@ test("a version's code opens in a read-only editor with its text highlighted", a
   await still(page, "workflow-code-view");
 });
 
+test("cards stay drawn when the diagram redraws without a new measurement", async ({ page }) => {
+  await page.addInitScript(() => {
+    const Native = ResizeObserver;
+    globalThis.ResizeObserver = class extends Native {
+      constructor(report: ResizeObserverCallback) {
+        super((entries, observer) => {
+          if (document.documentElement.dataset.sizesFrozen === undefined) {
+            report(entries, observer);
+          }
+        });
+      }
+    };
+  });
+  const { saved } = await editor(page);
+  await expect(block(page, "implement")).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.dataset.sizesFrozen = "";
+  });
+  await block(page, "implement").focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect.poll(saved).toEqual(["implement", "research", "review"]);
+  for (const step of STEPS) {
+    await expect(block(page, step.id)).toBeVisible();
+  }
+});
+
 test("a save sends the authored text with its comment and the new order", async ({ page }) => {
   const { seen, saved } = await editor(page);
   await block(page, "implement").focus();

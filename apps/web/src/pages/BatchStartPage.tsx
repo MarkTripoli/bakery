@@ -10,6 +10,7 @@ import {
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
+import { NoAccess } from "../app/no-access.tsx";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import {
   type ContinueMode,
@@ -38,6 +39,7 @@ import {
   presetCopy,
 } from "./task-composer-labels.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
+import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/issues/batches";
 
@@ -312,16 +314,18 @@ export function BatchStartPage() {
     if (form.repositoryId === "") return null;
     if (startable.isPending) {
       return (
-        <UI.Stack
-          gap="tight"
-          aria-busy="true"
-          aria-label={translate("batches.start.startable.loading" as never)}
-          data-testid="batch-startable-loading"
-        >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea>
+          <UI.Stack
+            gap="tight"
+            aria-busy="true"
+            aria-label={translate("batches.start.startable.loading" as never)}
+            data-testid="batch-startable-loading"
+          >
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       );
     }
     if (startable.isError) {
@@ -439,6 +443,23 @@ export function BatchStartPage() {
     />
   );
 
+  if (lookups.refused) {
+    return (
+      <>
+        <ShellActiveNavigation id="issues" />
+        <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
+        <UI.Stack gap="spacious" data-testid="batch-start-page">
+          <UI.PageHeader
+            variant="list"
+            flush
+            title={translate("batches.start.title" as never)}
+          />
+          <NoAccess page={translate("batches.title" as never)} />
+        </UI.Stack>
+      </>
+    );
+  }
+
   if (lookups.sourcesReady && choices.length === 0) {
     return (
       <>
@@ -497,6 +518,7 @@ export function BatchStartPage() {
           title={translate("batches.start.title" as never)}
           subtitle={translate("batches.start.description" as never)}
         />
+        {lookups.unread ? <OfflineRead /> : null}
         <UI.FormWithSummary
           aside={
             <>

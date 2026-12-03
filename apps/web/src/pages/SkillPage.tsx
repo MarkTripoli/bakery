@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type {
   SkillResponse,
   SkillUsage,
@@ -61,6 +62,7 @@ import {
   type Words,
   workflowsBehind,
 } from "./library/skills-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** A card's own small failure: what did not load, and Try again. */
 function CardError(
@@ -183,7 +185,11 @@ function FilesCard(
     return (
       <Card id="skill-files" title={title}>
         {versions.isPending || versions.hasNextPage
-          ? <UI.Skeleton shape="row" />
+          ? (
+            <LoadingArea>
+              <UI.Skeleton shape="row" />
+            </LoadingArea>
+          )
           : (
             <UI.Text variant="muted">
               {translate("library.skill.files.missing")}
@@ -356,7 +362,11 @@ function VersionsCard(
           />
         )
         : versions.isPending
-        ? <UI.Skeleton shape="row" />
+        ? (
+          <LoadingArea>
+            <UI.Skeleton shape="row" />
+          </LoadingArea>
+        )
         : ordered.length === 0
         ? (
           <UI.Text variant="muted">
@@ -565,7 +575,11 @@ function UsedByCard(
           />
         )
         : usedBy.isPending
-        ? <UI.Skeleton shape="row" />
+        ? (
+          <LoadingArea>
+            <UI.Skeleton shape="row" />
+          </LoadingArea>
+        )
         : groups.agents.length === 0 && groups.workflows.length === 0
         ? (
           <UI.Text variant="muted">
@@ -636,7 +650,11 @@ function AccessCard(
           />
         )
         : grants.isPending
-        ? <UI.Skeleton shape="row" />
+        ? (
+          <LoadingArea>
+            <UI.Skeleton shape="row" />
+          </LoadingArea>
+        )
         : items.length === 0
         ? (
           <Explained
@@ -707,7 +725,13 @@ function CopiedLine(
     ...skillVersionsQueryOptions(api, scope, skillId, 100),
     enabled: original.isSuccess && versionId !== null,
   });
-  if (original.isPending) return <UI.Skeleton shape="row" />;
+  if (original.isPending) {
+    return (
+      <LoadingArea>
+        <UI.Skeleton shape="row" />
+      </LoadingArea>
+    );
+  }
   const revision = versionId === null
     ? null
     : versions.data?.pages.flatMap((page) => page.items)
@@ -762,7 +786,13 @@ function SourceDetails(
       />
     );
   }
-  if (source.isPending) return <UI.Skeleton shape="row" />;
+  if (source.isPending) {
+    return (
+      <LoadingArea>
+        <UI.Skeleton shape="row" />
+      </LoadingArea>
+    );
+  }
   const data = source.data;
   const kind = sourceKindWords(data.sourceType);
   if (data.locator.startsWith("bakery://")) {
@@ -960,6 +990,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
   const { translate } = useI18n();
   useRestoreOrganizationScope();
   const read = useQuery(skillQueryOptions(api, scope, skillId));
+  const refuses = useAccessRefusal();
   const skill = read.data;
 
   const breadcrumbs = (
@@ -994,27 +1025,31 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
         {breadcrumbs}
         <UI.SettingsContent data-testid="skill-page" variant="wide">
           {heading}
-          <UI.Stack gap="standard" aria-busy="true">
-            <UI.Text variant="muted" role="status">
-              {translate("library.skill.loading")}
-            </UI.Text>
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack gap="standard" aria-busy="true">
+              <UI.Text variant="muted" role="status">
+                {translate("library.skill.loading")}
+              </UI.Text>
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.SettingsContent>
       </>
     );
   }
   if (read.isError || skill === undefined) {
-    const missing = failureStatus(read.error) === 404 ||
-      isForbiddenFailure(read.error);
+    const refused = read.isError && refuses(read.error);
+    const missing = !refused && failureStatus(read.error) === 404;
     const offline = asyncKindForError(read.error) === "offline";
     return (
       <>
         {breadcrumbs}
         <UI.SettingsContent data-testid="skill-page" variant="wide">
           {heading}
-          {missing
+          {refused
+            ? <NoAccess page={translate("library.title")} />
+            : missing
             ? (
               <UI.EmptyState
                 title={translate("library.skill.notFound.title")}

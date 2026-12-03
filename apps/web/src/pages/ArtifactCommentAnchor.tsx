@@ -15,6 +15,7 @@ import {
   patchAnchors,
   textAnchor,
 } from "./ArtifactCommentAnchor.model.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 export type { ArtifactAnchor } from "./ArtifactCommentAnchor.model.ts";
 
 export function ArtifactAnchorDescription(
@@ -259,7 +260,11 @@ export function ArtifactCommentAnchor({ version, disabled, onChange }: {
                 </UI.Stack>
               )}
             {content.isPending
-              ? <UI.Skeleton shape="text" />
+              ? (
+                <LoadingArea>
+                  <UI.Skeleton shape="text" />
+                </LoadingArea>
+              )
               : valid && anchor
               ? <ArtifactAnchorDescription anchor={anchor} />
               : (

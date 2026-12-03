@@ -4,13 +4,12 @@ import * as UI from "@bakery/ui";
 import type { EvaluationBatch } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { evaluationBatchesQueryOptions } from "../../api/query.ts";
-import {
-  asyncKindForError,
-  isForbiddenFailure,
-} from "../../app/async-state.ts";
+import { asyncKindForError } from "../../app/async-state.ts";
+import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { useBuiltInNames } from "./built-in-names.ts";
 import { gateLine, pinTitle, runBadge } from "./evaluations-state.ts";
 
@@ -21,6 +20,7 @@ export function EvaluationsTab() {
   const { translate, locale, timeZone } = useI18n();
   const phone = useShellViewport() === "phone";
   const runs = useInfiniteQuery(evaluationBatchesQueryOptions(api, scope));
+  const refuses = useAccessRefusal();
 
   const when = (iso: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
@@ -45,48 +45,42 @@ export function EvaluationsTab() {
       params: { batchId: run.id },
     });
 
+  if (runs.isError && refuses(runs.error)) {
+    return <NoAccess page={translate("library.title")} />;
+  }
   if (runs.isError) {
-    const forbidden = isForbiddenFailure(runs.error);
-    const offline = !forbidden && asyncKindForError(runs.error) === "offline";
-    return forbidden
-      ? (
-        <UI.EmptyState
-          title={translate("library.forbidden.title")}
-          description={translate("library.forbidden.description")}
-          variant="firstUse"
-        />
-      )
-      : (
-        <UI.ErrorState
-          title={translate(
-            offline ? "library.offlineTitle" : "library.error.title",
-          )}
-          description={translate(
-            offline
-              ? "library.offlineDescription"
-              : "library.error.description",
-          )}
-          action={
-            <UI.Button
-              variant="secondary"
-              onClick={() => void runs.refetch()}
-            >
-              {translate("library.retry")}
-            </UI.Button>
-          }
-        />
-      );
+    const offline = asyncKindForError(runs.error) === "offline";
+    return (
+      <UI.ErrorState
+        title={translate(
+          offline ? "library.offlineTitle" : "library.error.title",
+        )}
+        description={translate(
+          offline ? "library.offlineDescription" : "library.error.description",
+        )}
+        action={
+          <UI.Button
+            variant="secondary"
+            onClick={() => void runs.refetch()}
+          >
+            {translate("library.retry")}
+          </UI.Button>
+        }
+      />
+    );
   }
   if (runs.isPending) {
     return (
-      <UI.Stack gap="standard" aria-busy="true">
-        <UI.Text variant="muted" role="status">
-          {translate("library.loading")}
-        </UI.Text>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack gap="standard" aria-busy="true">
+          <UI.Text variant="muted" role="status">
+            {translate("library.loading")}
+          </UI.Text>
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     );
   }
   if (rows.length === 0) {

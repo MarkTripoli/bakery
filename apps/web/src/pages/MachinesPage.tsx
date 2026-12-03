@@ -12,8 +12,8 @@ import {
 import {
   asyncKindForConnectivity,
   asyncKindForError,
-  isForbiddenFailure,
 } from "../app/async-state.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -29,6 +29,7 @@ import {
   type MachineFilter,
   machineMatchesFilter,
 } from "./machine-state.ts";
+import { useOffline } from "../shell/offline-read.tsx";
 
 // Above this many machines the list offers a filter; below it, it is just a list.
 const FILTER_MIN_MACHINES = 10;
@@ -92,6 +93,7 @@ export function MachinesPage() {
   });
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
+  const browserOffline = useOffline();
   const connectivity = useConnectivity({
     refetch: workers.refetch,
     refetching: workers.isFetching || workerContinuation.isFetching,
@@ -122,7 +124,8 @@ export function MachinesPage() {
   const [retryingFirst, setRetryingFirst] = useState<
     "offline" | "error" | null
   >(null);
-  const forbidden = workers.isError && isForbiddenFailure(workers.error);
+  const refuses = useAccessRefusal();
+  const forbidden = workers.isError && refuses(workers.error);
   // The add action is for an administrator who can read the list at all.
   const canAdd = isAdmin && !forbidden;
   // The empty card carries its own Add machine; everywhere else the page's
@@ -178,7 +181,7 @@ export function MachinesPage() {
             actions={canAdd && phone && !emptyCardShown ? addMachine : null}
           />
         </div>
-        {connectivityKind
+        {connectivityKind && !(browserOffline && workers.isPending)
           ? (
             <UI.AlertBanner
               tone={connectivityKind === "offline" ? "warning" : "information"}
@@ -209,13 +212,7 @@ export function MachinesPage() {
           )
           : null}
         {forbidden
-          ? (
-            <UI.EmptyState
-              title={translate("machines.forbidden.title")}
-              description={translate("machines.forbidden.description")}
-              variant="firstUse"
-            />
-          )
+          ? <NoAccess page={translate("machines.title")} />
           : workers.isError || retryingFirst !== null
           ? (
             <StateError
