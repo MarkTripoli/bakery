@@ -46,6 +46,8 @@ import type {
   WorkflowParallelNode,
   WorkflowRepeatNode,
   WorkflowRepeatSeed,
+  WorkflowRouteNode,
+  WorkflowRouteSeat,
   WorkflowSemanticDocument,
   WorkflowSequenceNode,
   WorkflowValueNode,
@@ -124,6 +126,7 @@ const KIND_KEYS = [
   "parallel",
   "forEach",
   "call",
+  "route",
 ] as const;
 const ACTION_LIMIT_KEYS: ReadonlySet<string> = new Set([
   "maxDuration",
@@ -190,6 +193,32 @@ const FOR_EACH_BODY_KEYS: ReadonlySet<string> = new Set([
   "collect",
 ]);
 const FOR_EACH_AS = /^[a-z][A-Za-z0-9]{0,63}$/;
+const ROUTE_NODE_KEYS: ReadonlySet<string> = new Set([
+  ...NODE_BASE_KEYS,
+  "route",
+]);
+const ROUTE_BODY_KEYS: ReadonlySet<string> = new Set([
+  "entry",
+  "escalation",
+  "maxHops",
+  "exits",
+  "seats",
+]);
+const ROUTE_SEAT_OMITTED: ReadonlySet<string> = new Set([
+  "needs",
+  "if",
+  "role",
+  "sealed",
+]);
+const ROUTE_SEAT_KEYS: ReadonlySet<string> = new Set([
+  ...[...ACTION_KEYS].filter((key) => !ROUTE_SEAT_OMITTED.has(key)),
+  "handsTo",
+]);
+export const ROUTE_RESERVED_IDS: ReadonlySet<string> = new Set([
+  "escalate",
+  "blocked",
+]);
+const ROUTE_ID = /^[a-z][a-z0-9_]{1,63}$/;
 const CALL_NODE_KEYS: ReadonlySet<string> = new Set([
   ...NODE_BASE_KEYS,
   "call",
@@ -1520,6 +1549,259 @@ function shapeForEach(
   return node;
 }
 
+function readRouteExits(
+  context: Context,
+  raw: unknown,
+  path: Path,
+): string[] | undefined {
+  if (
+    !Array.isArray(raw) || raw.length === 0 ||
+    raw.length > WORKFLOW_COMPILER_LIMITS.routeExits ||
+    raw.some((exit) =>
+      typeof exit !== "string" || !ROUTE_ID.test(exit) ||
+      ROUTE_RESERVED_IDS.has(exit)
+    ) ||
+    new Set(raw).size !== raw.length
+  ) {
+    report(context, path, "route_exits_invalid");
+    return undefined;
+  }
+  return [...(raw as string[])].sort();
+}
+
+function shapeRouteSeat(
+  context: Context,
+  raw: unknown,
+  path: Path,
+): WorkflowRouteSeat | undefined {
+  if (!isPlainObject(raw)) {
+    report(context, path, "route_shape_invalid");
+    return undefined;
+  }
+  checkKeys(context, raw, path, ROUTE_SEAT_KEYS, NODE_PRESENTATION);
+  let failed = false;
+  const id = readId(context, raw, path);
+  if (id !== undefined && !ROUTE_ID.test(id)) {
+    report(context, [...path, "id"], "node_id_invalid");
+    failed = true;
+  }
+  if (id === undefined) failed = true;
+  let handsTo: string[] | undefined;
+  if (!Object.hasOwn(raw, "handsTo")) {
+    report(context, [...path, "handsTo"], "field_missing");
+    failed = true;
+  } else {
+    const targets = raw["handsTo"];
+    if (
+      !Array.isArray(targets) || targets.length === 0 ||
+      targets.length >
+        WORKFLOW_COMPILER_LIMITS.routeSeats +
+          WORKFLOW_COMPILER_LIMITS.routeExits ||
+      targets.some((target) =>
+        typeof target !== "string" || !ROUTE_ID.test(target)
+      ) ||
+      new Set(targets).size !== targets.length
+    ) {
+      report(context, [...path, "handsTo"], "route_shape_invalid");
+      failed = true;
+    } else {
+      handsTo = targets as string[];
+    }
+  }
+  if (!Object.hasOwn(raw, "uses")) {
+    report(context, [...path, "uses"], "field_missing");
+    failed = true;
+  }
+  if (failed || id === undefined || !handsTo) return undefined;
+  const action: Raw = Object.create(null);
+  for (const key of Object.keys(raw)) {
+    if (key !== "handsTo" && !ROUTE_SEAT_OMITTED.has(key)) {
+      action[key] = raw[key];
+    }
+  }
+  action["role"] = id;
+  const step = shapeAction(context, action, path, id, [], undefined);
+  if (!step) return undefined;
+  context.locations.set(step, path);
+  return { handsTo: [...handsTo].sort(), step };
+}
+
+function checkRouteGraph(
+  context: Context,
+  bodyPath: Path,
+  node: WorkflowRouteNode,
+  handsToOrder: ReadonlyMap<WorkflowRouteSeat, readonly string[]>,
+  escalationAuthored: boolean,
+): boolean {
+  let failed = false;
+  const seats = new Map(node.seats.map((seat) => [seat.step.id, seat]));
+  const exits = new Set(node.exits);
+  node.seats.forEach((seat, index) => {
+    if (exits.has(seat.step.id)) {
+      report(
+        context,
+        [...bodyPath, "seats", index, "id"],
+        "route_name_conflict",
+      );
+      failed = true;
+    }
+    const authored = handsToOrder.get(seat) ?? seat.handsTo;
+    authored.forEach((target, position) => {
+      if (!seats.has(target) && !exits.has(target)) {
+        report(
+          context,
+          [...bodyPath, "seats", index, "handsTo", position],
+          "route_target_unknown",
+        );
+        failed = true;
+      }
+    });
+  });
+  for (const key of ["entry", "escalation"] as const) {
+    if (key === "escalation" && !escalationAuthored) continue;
+    if (!seats.has(node[key])) {
+      report(context, [...bodyPath, key], "route_seat_unknown");
+      failed = true;
+    }
+  }
+  if (failed) return false;
+  const reached = new Set<string>([node.entry]);
+  const pending = [node.entry];
+  let exitReached = false;
+  while (pending.length > 0) {
+    const seat = seats.get(pending.pop()!)!;
+    for (const target of [...seat.handsTo, node.escalation]) {
+      if (exits.has(target)) exitReached = true;
+      else if (!reached.has(target)) {
+        reached.add(target);
+        pending.push(target);
+      }
+    }
+  }
+  node.seats.forEach((seat, index) => {
+    if (!reached.has(seat.step.id)) {
+      report(context, [...bodyPath, "seats", index], "route_seat_unreachable");
+      failed = true;
+    }
+  });
+  if (!exitReached) {
+    report(context, bodyPath, "route_exit_unreachable");
+    failed = true;
+  }
+  return !failed;
+}
+
+function shapeRoute(
+  context: Context,
+  raw: Raw,
+  path: Path,
+  id: string,
+  needs: string[],
+  condition: WorkflowExpressionNode | undefined,
+): WorkflowRouteNode | undefined {
+  checkKeys(context, raw, path, ROUTE_NODE_KEYS, NODE_PRESENTATION);
+  const body = raw["route"];
+  const bodyPath = [...path, "route"];
+  if (!isPlainObject(body)) {
+    report(context, bodyPath, "route_shape_invalid");
+    return undefined;
+  }
+  checkKeys(context, body, bodyPath, ROUTE_BODY_KEYS);
+  let failed = false;
+  let maxHops = 0;
+  if (!Object.hasOwn(body, "maxHops")) {
+    report(context, [...bodyPath, "maxHops"], "field_missing");
+    failed = true;
+  } else if (
+    !isInteger(body["maxHops"], 1, WORKFLOW_COMPILER_LIMITS.routeMaxHops)
+  ) {
+    report(context, [...bodyPath, "maxHops"], "route_max_hops_invalid");
+    failed = true;
+  } else {
+    maxHops = body["maxHops"];
+  }
+  let exits: string[] | undefined;
+  if (!Object.hasOwn(body, "exits")) {
+    report(context, [...bodyPath, "exits"], "field_missing");
+    failed = true;
+  } else {
+    exits = readRouteExits(context, body["exits"], [...bodyPath, "exits"]);
+    if (!exits) failed = true;
+  }
+  const names: Partial<Record<"entry" | "escalation", string>> = {};
+  for (const key of ["entry", "escalation"] as const) {
+    if (!Object.hasOwn(body, key)) {
+      if (key === "entry") {
+        report(context, [...bodyPath, key], "field_missing");
+        failed = true;
+      }
+      continue;
+    }
+    const value = body[key];
+    if (typeof value !== "string") {
+      report(context, [...bodyPath, key], "route_shape_invalid");
+      failed = true;
+    } else names[key] = value;
+  }
+  const seats: WorkflowRouteSeat[] = [];
+  const handsToOrder = new Map<WorkflowRouteSeat, readonly string[]>();
+  const rawSeats = body["seats"];
+  if (!Object.hasOwn(body, "seats")) {
+    report(context, [...bodyPath, "seats"], "field_missing");
+    failed = true;
+  } else if (!Array.isArray(rawSeats)) {
+    report(context, [...bodyPath, "seats"], "route_shape_invalid");
+    failed = true;
+  } else if (
+    rawSeats.length === 0 ||
+    rawSeats.length > WORKFLOW_COMPILER_LIMITS.routeSeats
+  ) {
+    report(context, [...bodyPath, "seats"], "route_seats_invalid");
+    failed = true;
+  } else {
+    rawSeats.forEach((entry, index) => {
+      const seatPath = [...bodyPath, "seats", index];
+      const seat = shapeRouteSeat(context, entry, seatPath);
+      if (!seat) {
+        failed = true;
+        return;
+      }
+      seats.push(seat);
+      const authored = (entry as Raw)["handsTo"] as string[];
+      handsToOrder.set(seat, authored);
+    });
+  }
+  if (
+    maxHops > 0 && seats.length > 0 &&
+    seats.length * maxHops > WORKFLOW_COMPILER_LIMITS.expandedSteps
+  ) {
+    report(context, [...bodyPath, "maxHops"], "route_expansion_exceeded");
+    failed = true;
+  }
+  if (failed || !exits || names.entry === undefined) return undefined;
+  const node: WorkflowRouteNode = {
+    kind: "route",
+    id,
+    needs,
+    entry: names.entry,
+    escalation: names.escalation ?? names.entry,
+    maxHops,
+    exits,
+    seats,
+  };
+  if (
+    !checkRouteGraph(
+      context,
+      bodyPath,
+      node,
+      handsToOrder,
+      names.escalation !== undefined,
+    )
+  ) return undefined;
+  if (condition) node.if = condition;
+  return node;
+}
+
 /**
  * A call to a published workflow version (#418). It is shaped to a call node
  * here and replaced by the child's steps right after, before any other pass
@@ -1720,6 +2002,9 @@ export const STRUCTURAL_KEY_NAMES: ReadonlySet<string> = new Set([
   ...PARALLEL_BODY_KEYS,
   ...FOR_EACH_NODE_KEYS,
   ...FOR_EACH_BODY_KEYS,
+  ...ROUTE_NODE_KEYS,
+  ...ROUTE_BODY_KEYS,
+  ...ROUTE_SEAT_KEYS,
   ...WORKFLOW_LIMIT_KEYS,
   ...BRANCH_ARM_KEYS,
   ...INPUT_KEYS,
@@ -1940,6 +2225,7 @@ function shapeNode(
     parallel: shapeParallel,
     forEach: shapeForEach,
     call: shapeCall,
+    route: shapeRoute,
   } as const;
   const node = shapers[kind](
     context,

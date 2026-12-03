@@ -139,6 +139,17 @@ function renderSteps(
         renderSteps(node[nested] as unknown[], lines, depth + 1);
       }
     }
+    if (Array.isArray(node.seats)) {
+      renderSteps(
+        node.seats.map((seat) =>
+          seat && typeof seat === "object"
+            ? (seat as { step?: unknown }).step
+            : seat
+        ),
+        lines,
+        depth + 1,
+      );
+    }
     const seed = node.seed;
     if (seed && typeof seed === "object") {
       const seedSteps = (seed as { steps?: unknown }).steps;

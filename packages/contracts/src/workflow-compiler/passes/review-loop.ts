@@ -39,6 +39,8 @@ function childrenOf(node: WorkflowNode): readonly WorkflowNode[] {
       return node.lanes.flatMap((lane) => lane.steps);
     case "forEach":
       return node.steps;
+    case "route":
+      return node.seats.map((seat) => seat.step);
     default:
       return [];
   }

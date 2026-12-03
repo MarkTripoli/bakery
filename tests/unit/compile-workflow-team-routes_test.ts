@@ -1,0 +1,306 @@
+import { assert, assertEquals, assertNotEquals } from "@std/assert";
+import {
+  compileWorkflowDocument,
+  nodeWorstCase,
+  WORKFLOW_COMPILER_LIMITS,
+  WorkflowRouteHandoffSchema,
+  workflowSemanticDigest,
+  workflowWorstCase,
+} from "../../packages/contracts/src/workflow-compiler/mod.ts";
+import { compiled, noop, workflow } from "../helpers/workflow-interpreter.ts";
+
+type Raw = Record<string, unknown>;
+
+const seat = (id: string, handsTo: string[], extra: Raw = {}): Raw => ({
+  id,
+  uses: "workflow.noop",
+  handsTo,
+  ...extra,
+});
+
+const team = (body: Raw = {}, extra: Raw = {}): Raw => ({
+  id: "team",
+  route: {
+    entry: "writer",
+    maxHops: 4,
+    exits: ["done", "dropped"],
+    seats: [
+      seat("writer", ["reviewer"]),
+      seat("reviewer", ["writer", "done"]),
+    ],
+    ...body,
+  },
+  ...extra,
+});
+
+async function diagnose(steps: Raw[]) {
+  const result = await compileWorkflowDocument(workflow(steps));
+  assert(!result.ok, "expected the workflow to be refused");
+  return result.diagnostics.map((item) => [item.code, item.path]);
+}
+
+Deno.test("a route compiles into seats that are ordinary action steps named for their seat", async () => {
+  const document = await compiled([team()]);
+  const node = document.steps[0]!;
+  assert(node.kind === "route");
+  assertEquals(node.entry, "writer");
+  assertEquals(node.escalation, "writer");
+  assertEquals(node.exits, ["done", "dropped"]);
+  assertEquals(node.seats.map((item) => item.step.id), ["writer", "reviewer"]);
+  assertEquals(node.seats.map((item) => item.step.role), [
+    "writer",
+    "reviewer",
+  ]);
+  assertEquals(node.seats.map((item) => item.step.kind), ["action", "action"]);
+  assertEquals(node.seats[1]!.handsTo, ["done", "writer"]);
+});
+
+Deno.test("a route refuses a bad shape", async () => {
+  assertEquals(await diagnose([{ id: "team", route: [] }]), [[
+    "route_shape_invalid",
+    "/steps/0/route",
+  ]]);
+  const missing = await diagnose([{ id: "team", route: { seats: [] } }]);
+  assertEquals(missing.map(([code]) => code).sort(), [
+    "field_missing",
+    "field_missing",
+    "field_missing",
+    "route_seats_invalid",
+  ]);
+  assertEquals(
+    await diagnose([
+      team({ seats: [seat("writer", []), seat("reviewer", ["done"])] }),
+    ]),
+    [["route_shape_invalid", "/steps/0/route/seats/0/handsTo"]],
+  );
+  const extra = await diagnose([
+    team({ seats: [seat("writer", ["done"], { role: "boss" })] }),
+  ]);
+  assertEquals(extra.map(([code]) => code), ["field_unknown"]);
+});
+
+Deno.test("a route checks its hop limit, seat count and exits", async () => {
+  for (const maxHops of [0, 51, 2.5, "3"]) {
+    assertEquals(await diagnose([team({ maxHops })]), [[
+      "route_max_hops_invalid",
+      "/steps/0/route/maxHops",
+    ]]);
+  }
+  const many = Array.from(
+    { length: WORKFLOW_COMPILER_LIMITS.routeSeats + 1 },
+    (_, index) => seat(`seat_${index}`, ["done"]),
+  );
+  assertEquals(await diagnose([team({ seats: many })]), [[
+    "route_seats_invalid",
+    "/steps/0/route/seats",
+  ]]);
+  for (
+    const exits of [[], ["done", "done"], ["escalate"], ["blocked"], [
+      "a1",
+      "a2",
+      "a3",
+      "a4",
+      "a5",
+      "a6",
+      "a7",
+      "a8",
+      "a9",
+    ]]
+  ) {
+    assertEquals(await diagnose([team({ exits })]), [[
+      "route_exits_invalid",
+      "/steps/0/route/exits",
+    ]]);
+  }
+});
+
+Deno.test("a route reserves escalate and blocked as seat ids and keeps seat and exit ids apart", async () => {
+  const reserved = await diagnose([
+    team({ entry: "escalate", seats: [seat("escalate", ["done"])] }),
+  ]);
+  assertEquals(reserved.map(([code]) => code), ["node_id_reserved"]);
+  assertEquals(
+    await diagnose([
+      team({ exits: ["writer"], seats: [seat("writer", ["writer"])] }),
+    ]),
+    [["route_name_conflict", "/steps/0/route/seats/0/id"]],
+  );
+  const duplicate = await diagnose([
+    team({ seats: [seat("writer", ["done"]), seat("writer", ["done"])] }),
+  ]);
+  assertEquals(duplicate.map(([code]) => code), ["node_id_duplicate"]);
+});
+
+Deno.test("a route names only its own seats and exits", async () => {
+  assertEquals(await diagnose([team({ entry: "editor" })]), [[
+    "route_seat_unknown",
+    "/steps/0/route/entry",
+  ]]);
+  assertEquals(await diagnose([team({ escalation: "editor" })]), [[
+    "route_seat_unknown",
+    "/steps/0/route/escalation",
+  ]]);
+  assertEquals(
+    await diagnose([team({
+      seats: [
+        seat("writer", ["reviewer"]),
+        seat("reviewer", ["editor", "done"]),
+      ],
+    })]),
+    [["route_target_unknown", "/steps/0/route/seats/1/handsTo/0"]],
+  );
+});
+
+Deno.test("every seat and some exit must be reachable from the entry", async () => {
+  assertEquals(
+    await diagnose([team({
+      seats: [
+        seat("writer", ["done"]),
+        seat("reviewer", ["writer"]),
+      ],
+    })]),
+    [["route_seat_unreachable", "/steps/0/route/seats/1"]],
+  );
+  assertEquals(
+    await diagnose([team({
+      seats: [seat("writer", ["reviewer"]), seat("reviewer", ["writer"])],
+    })]),
+    [["route_exit_unreachable", "/steps/0/route"]],
+  );
+  await compiled([team({
+    escalation: "reviewer",
+    seats: [seat("writer", ["done"]), seat("reviewer", ["done"])],
+  })]);
+});
+
+Deno.test("seats times maxHops may not exceed the expanded step limit", async () => {
+  const seats = Array.from(
+    { length: 21 },
+    (_, index) =>
+      seat(`seat_${index}`, index < 20 ? [`seat_${index + 1}`] : ["done"]),
+  );
+  assertEquals(
+    await diagnose([team({ entry: "seat_0", maxHops: 48, seats })]),
+    [["route_expansion_exceeded", "/steps/0/route/maxHops"]],
+  );
+});
+
+Deno.test("a seat reads what the route reads but never another seat, and later steps read the route's exports", async () => {
+  await compiled([
+    noop("prepare"),
+    team({
+      seats: [
+        seat("writer", ["reviewer"], {
+          with: { brief: "$step.prepare.brief" },
+        }),
+        seat("reviewer", ["writer", "done"], {
+          with: { topic: "$input.topic" },
+        }),
+      ],
+    }, { needs: ["prepare"] }),
+    noop("report", {
+      with: {
+        exit: "$step.team.exit",
+        hops: "$step.team.hops",
+        summary: "$step.team.summary",
+      },
+    }),
+  ], { topic: { type: "string", required: true } });
+  const sibling = await diagnose([team({
+    seats: [
+      seat("writer", ["reviewer"]),
+      seat("reviewer", ["writer", "done"], {
+        with: { draft: "$step.team.writer.text" },
+      }),
+    ],
+  })]);
+  assertEquals(sibling.map(([code]) => code), ["reference_route_scope"]);
+  const bare = await diagnose([team({
+    seats: [
+      seat("writer", ["reviewer"]),
+      seat("reviewer", ["writer", "done"], {
+        with: { draft: "$step.writer.text" },
+      }),
+    ],
+  })]);
+  assertEquals(bare.map(([code]) => code), ["reference_step_unknown"]);
+  const ownRoute = await diagnose([team({
+    seats: [
+      seat("writer", ["reviewer"], { with: { exit: "$step.team.exit" } }),
+      seat("reviewer", ["writer", "done"]),
+    ],
+  })]);
+  assertEquals(ownRoute.map(([code]) => code), ["reference_future"]);
+  const inside = await diagnose([
+    team(),
+    noop("report", { with: { draft: "$step.team.writer.text" } }),
+  ]);
+  assertEquals(inside.map(([code]) => code), ["reference_route_scope"]);
+});
+
+Deno.test("a route's worst case is maxHops times the largest seat, and every seat is in the plan per hop", async () => {
+  const result = await compileWorkflowDocument(workflow([team()]));
+  assert(result.ok);
+  const plan = result.plan.steps.map((step) => ({
+    key: step.keyTemplate,
+    loops: step.loops,
+  }));
+  assertEquals(plan, [
+    {
+      key: "team@n.writer",
+      loops: [{ kind: "route", repeat: "team", max: 4, seed: false }],
+    },
+    {
+      key: "team@n.reviewer",
+      loops: [{ kind: "route", repeat: "team", max: 4, seed: false }],
+    },
+  ]);
+  const node = result.document.steps[0]!;
+  const slow = nodeWorstCase(node);
+  assertEquals(slow.steps, 4);
+  const heavier = await compiled([team({
+    seats: [
+      seat("writer", ["reviewer"], { limits: { maxCostUsd: 2 } }),
+      seat("reviewer", ["writer", "done"]),
+    ],
+  })]);
+  const worst = nodeWorstCase(heavier.steps[0]!);
+  assertEquals(worst.steps, 4);
+  assertEquals(worst.costUsd, 8);
+  assertEquals(result.plan.worstCase, workflowWorstCase(result.document));
+});
+
+Deno.test("documents without a route keep their digest", async () => {
+  const document = await compiled([
+    noop("first"),
+    noop("second", { needs: ["first"], with: { n: "$step.first.n" } }),
+  ]);
+  assertEquals(
+    await workflowSemanticDigest(document),
+    DIGEST_WITHOUT_ROUTE,
+  );
+  assertNotEquals(
+    await workflowSemanticDigest(await compiled([team()])),
+    DIGEST_WITHOUT_ROUTE,
+  );
+});
+
+Deno.test("the handoff contract carries a target and a bounded summary", () => {
+  assert(WorkflowRouteHandoffSchema.description);
+  assert(
+    WorkflowRouteHandoffSchema.safeParse({ to: "done", summary: "ok" }).success,
+  );
+  assert(
+    !WorkflowRouteHandoffSchema.safeParse({ to: "done", summary: "" }).success,
+  );
+  assert(
+    !WorkflowRouteHandoffSchema.safeParse({
+      to: "done",
+      summary: "x".repeat(1201),
+    }).success,
+  );
+  assert(!WorkflowRouteHandoffSchema.safeParse({ to: "done" }).success);
+});
+
+const DIGEST_WITHOUT_ROUTE =
+  "98bbf924ce20e7ec63b22e138ffe19c6c6f0724b56db20b34a743dec542a9176";

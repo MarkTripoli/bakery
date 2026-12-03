@@ -107,7 +107,7 @@ coordination lane gate. After convergence there is one.
 - The **plan interpreter becomes the engine**. Its revisions stay append-only
   and pinned per run: revision 3 adds delivery facts and `forEach`, revision 4
   adds loop bounds, revision 5 adds bounded parallel `forEach` and ordered
-  collection, and a later revision adds `route`.
+  collection, and revision 6 adds `route`.
 
 The decision is recorded in
 [chapter 6, "Decision record: one interpreter"](06-workflows-delivery-and-acceptance.md#decision-record-one-interpreter-15-november-2026),
@@ -504,7 +504,7 @@ paths.
     coordinator effect; coordinator skills; save as workflow.
 14. **Split: lanes run definitions.** The five changes in section 5, capacity
     keys and the dispatcher (O2).
-15. **Teams.** `route` (revision 4), seats, the handoff kind, guards and
+15. **Teams.** `route` (revision 6), seats, the handoff kind, guards and
     counters, person and workflow seats, stuck signals, seat memory (O4, O5).
 16. **Boards.** Status starts, overlap per work item, event provenance, the
     board view (O9). After V2.
@@ -596,9 +596,9 @@ the host has not resolved it. The contract rules (`judgeCapture`, the files
 manifest and revision, `conflictingWriters`) live in
 `packages/contracts/src/workspace-contract.ts`. The revision chain table and the
 compile-time one-writer check across parallel lanes shipped next. A parallel
-lane names a `workspace` alias or none. For the one-writer rule a lane that names
-none may share every workspace, and such a lane cannot be split into a child
-task.
+lane names a `workspace` alias or none. For the one-writer rule a lane that
+names none may share every workspace, and such a lane cannot be split into a
+child task.
 
 ### 15.3 Kernel, review loop module and packs
 

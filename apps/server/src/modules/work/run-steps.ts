@@ -80,6 +80,7 @@ const CONTAINER_NODE_KEYS: readonly string[] = [
   "parallel",
   "forEach",
   "wait",
+  "route",
 ];
 
 function isContainerNode(node: unknown): boolean {
@@ -219,6 +220,13 @@ function stepNeedsRepository(value: RecordValue): boolean {
     }
     if (inputReferencesRepository(loop.items)) repositoryRequired = true;
     assertStepSequence(loop.steps);
+  }
+  if (Object.hasOwn(value, "route")) {
+    const route = value.route;
+    if (!isRecord(route)) {
+      throw invalidWorkflowVersion();
+    }
+    assertStepSequence(route.seats);
   }
   if (Object.hasOwn(value, "parallel")) {
     const parallel = value.parallel;

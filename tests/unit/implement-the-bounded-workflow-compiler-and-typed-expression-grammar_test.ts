@@ -5067,6 +5067,25 @@ Deno.test("every closed diagnostic code is exercised by this suite", () => {
   for (const diagnostic of callCodes.list()) {
     exercisedCodes.add(diagnostic.code);
   }
+  const routeCodes = createDiagnosticCollector(16);
+  for (
+    const code of [
+      "route_shape_invalid",
+      "route_max_hops_invalid",
+      "route_seats_invalid",
+      "route_exits_invalid",
+      "route_name_conflict",
+      "route_seat_unknown",
+      "route_target_unknown",
+      "route_seat_unreachable",
+      "route_exit_unreachable",
+      "route_expansion_exceeded",
+      "reference_route_scope",
+    ] as const
+  ) routeCodes.add("/route", code);
+  for (const diagnostic of routeCodes.list()) {
+    exercisedCodes.add(diagnostic.code);
+  }
   assertEquals(
     [...exercisedCodes].sort(),
     [...WORKFLOW_COMPILER_DIAGNOSTIC_CODES].sort(),

@@ -182,6 +182,9 @@ function visitNode(walk: Walk, node: WorkflowNode): void {
     case "forEach":
       node.steps.forEach((child) => visitNode(walk, child));
       return;
+    case "route":
+      node.seats.forEach((seat) => visitNode(walk, seat.step));
+      return;
   }
 }
 

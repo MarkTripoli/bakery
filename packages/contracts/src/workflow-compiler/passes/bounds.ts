@@ -113,6 +113,13 @@ export function nodeWorstCase(node: WorkflowNode, depth = 1): WorstCase {
     }
     case "forEach":
       return scale(sum(node.steps, depth + 1), node.max);
+    case "route": {
+      let visit = zero();
+      for (const seat of node.seats) {
+        visit = maximum(visit, nodeWorstCase(seat.step, depth + 1));
+      }
+      return scale(visit, node.maxHops);
+    }
     case "parallel": {
       let total = zero();
       for (const lane of node.lanes) {
@@ -217,6 +224,8 @@ function workspaceWriters(nodes: readonly WorkflowNode[]): WorkflowNode[] {
         ];
       case "parallel":
         return node.lanes.flatMap((lane) => workspaceWriters(lane.steps));
+      case "route":
+        return workspaceWriters(node.seats.map((seat) => seat.step));
     }
   });
 }
@@ -303,6 +312,14 @@ function checkParallelForEachPolicy(
         checkParallelForEachPolicy(
           node.steps,
           parallel || (node.maxConcurrency ?? 1) > 1,
+          locations,
+          collector,
+        );
+        break;
+      case "route":
+        checkParallelForEachPolicy(
+          node.seats.map((seat) => seat.step),
+          parallel,
           locations,
           collector,
         );

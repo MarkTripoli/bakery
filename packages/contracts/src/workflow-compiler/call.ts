@@ -389,6 +389,17 @@ function mapNode(mapper: Mapper, node: WorkflowNode): WorkflowNode {
       if (node.if) mapped.if = condition(mapper, node, node.if);
       return carry(mapper, node, mapped);
     }
+    case "route": {
+      const mapped = {
+        ...node,
+        seats: node.seats.map((seat) => ({
+          ...seat,
+          step: mapNode(mapper, seat.step) as WorkflowActionNode,
+        })),
+      };
+      if (node.if) mapped.if = condition(mapper, node, node.if);
+      return carry(mapper, node, mapped);
+    }
     case "parallel": {
       const outputs: typeof node.outputs = Object.create(null);
       for (const lane of Object.keys(node.outputs)) {
@@ -469,6 +480,14 @@ function agentStamped(
       case "sequence":
       case "forEach":
         return copy({ ...node, steps: node.steps.map(visit) });
+      case "route":
+        return copy({
+          ...node,
+          seats: node.seats.map((seat) => ({
+            ...seat,
+            step: visit(seat.step) as WorkflowActionNode,
+          })),
+        });
       case "branch":
         return copy({
           ...node,
@@ -610,6 +629,8 @@ export function inlineWorkflowCalls(
               (node.seed.form === "sequence" && usesTool(node.seed.steps));
           case "parallel":
             return node.lanes.some((lane) => usesTool(lane.steps));
+          case "route":
+            return usesTool(node.seats.map((seat) => seat.step));
         }
       });
     if (usesTool(child.steps)) {

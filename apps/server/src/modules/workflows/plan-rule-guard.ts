@@ -109,6 +109,8 @@ function containsRevision(nodes: readonly WorkflowNode[]): boolean {
         return node.lanes.some((lane) => containsRevision(lane.steps));
       case "forEach":
         return containsRevision(node.steps);
+      case "route":
+        return containsRevision(node.seats.map((seat) => seat.step));
       case "wait":
         return false;
     }
@@ -193,6 +195,20 @@ function visit(
       let guaranteed = state;
       for (let pass = 0; pass < node.max; pass += 1) {
         const next = fold(node.steps, current, false, walk);
+        guaranteed = intersect(guaranteed, next);
+        if (same(next, current)) break;
+        current = next;
+      }
+      after = guaranteed;
+      break;
+    }
+    case "route": {
+      let current = state;
+      let guaranteed = state;
+      for (let pass = 0; pass < node.maxHops; pass += 1) {
+        const next = node.seats
+          .map((seat) => fold([seat.step], current, false, walk))
+          .reduce(intersect);
         guaranteed = intersect(guaranteed, next);
         if (same(next, current)) break;
         current = next;

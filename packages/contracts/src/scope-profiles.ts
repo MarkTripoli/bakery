@@ -129,6 +129,8 @@ function containerSequences(step: Record<string, unknown>): unknown[][] {
   }
   const loop = step.forEach;
   if (record(loop)) sequences.push([...asSequence(loop.steps)]);
+  const route = step.route;
+  if (record(route)) sequences.push([...asSequence(route.seats)]);
   const parallel = step.parallel;
   if (record(parallel) && Array.isArray(parallel.branches)) {
     for (const lane of parallel.branches) {

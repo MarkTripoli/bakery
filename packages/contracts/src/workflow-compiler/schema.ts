@@ -420,6 +420,21 @@ export type WorkflowForEachNode = {
   steps: WorkflowNode[];
   collect?: Record<string, WorkflowValueNode> | undefined;
 };
+export type WorkflowRouteSeat = {
+  handsTo: string[];
+  step: WorkflowActionNode;
+};
+export type WorkflowRouteNode = {
+  kind: "route";
+  id: string;
+  needs: string[];
+  if?: WorkflowExpressionNode | undefined;
+  entry: string;
+  escalation: string;
+  maxHops: number;
+  exits: string[];
+  seats: WorkflowRouteSeat[];
+};
 export type WorkflowNode =
   | WorkflowActionNode
   | WorkflowSequenceNode
@@ -427,7 +442,8 @@ export type WorkflowNode =
   | WorkflowRepeatNode
   | WorkflowWaitNode
   | WorkflowParallelNode
-  | WorkflowForEachNode;
+  | WorkflowForEachNode
+  | WorkflowRouteNode;
 
 const stepsSchema = (): z.ZodType<WorkflowNode[]> =>
   z.array(described(z.lazy(() => WorkflowNodeSchema), "Child workflow node."))
@@ -658,6 +674,60 @@ const forEachNodeSchema = z.object({
   "Bounded forEach with optional bounded parallelism and deterministic collection.",
 );
 
+const routeSeatSchema = z.object({
+  handsTo: z.array(
+    described(
+      z.string().regex(IDENTIFIER),
+      "A seat or exit of the same route this seat may hand the work to.",
+    ),
+  ).min(1).max(
+    WORKFLOW_COMPILER_LIMITS.routeSeats + WORKFLOW_COMPILER_LIMITS.routeExits,
+  ).describe(
+    "Sorted, duplicate-free seats and exits a visit to this seat may hand the work to; escalation is always allowed besides these.",
+  ),
+  step: actionNodeSchema,
+}).strict().describe(
+  "One seat of a route: the action step that runs each visit, with the seat id as its id and role, and the paths it may hand the work to.",
+);
+
+const routeNodeSchema = z.object({
+  kind: z.literal("route").describe(
+    "Tag marking a route, where each visit's handoff picks the next seat.",
+  ),
+  ...baseNodeShape,
+  entry: identifierSchema.describe("Seat the first hop visits."),
+  escalation: identifierSchema.describe(
+    "Seat a handoff to escalate goes to; the entry seat when the author names none.",
+  ),
+  maxHops: z.number().int().min(1).max(WORKFLOW_COMPILER_LIMITS.routeMaxHops)
+    .describe(
+      "Most seat visits one run of the route makes; reaching it with a seat still to visit needs a person.",
+    ),
+  exits: z.array(
+    described(z.string().regex(IDENTIFIER), "Exit identifier."),
+  ).min(1).max(WORKFLOW_COMPILER_LIMITS.routeExits).describe(
+    "Sorted, duplicate-free named outcomes; a handoff to one finishes the route with that exit.",
+  ),
+  seats: z.array(routeSeatSchema).min(1).max(
+    WORKFLOW_COMPILER_LIMITS.routeSeats,
+  ).describe("Seats in authored order, ids unique within the route."),
+}).strict().describe(
+  "Bounded route: seats hand the work to each other along declared paths until a handoff names an exit or the hop limit is reached.",
+);
+
+export const WorkflowRouteHandoffSchema = z.object({
+  to: z.string().regex(IDENTIFIER).describe(
+    "Where the work goes next: a seat or exit the visited seat may hand to, or escalate.",
+  ),
+  summary: z.string().min(1).max(1200).describe(
+    "What the visit did and what the next seat should know, 1 to 1200 characters.",
+  ),
+}).strict().describe(
+  "The handoff a completed route seat visit records in its output, naming where the work goes next.",
+);
+
+export type WorkflowRouteHandoff = z.infer<typeof WorkflowRouteHandoffSchema>;
+
 /** Normalized workflow node of any kind. */
 export const WorkflowNodeSchema: z.ZodType<WorkflowNode> = z.lazy(() =>
   described(
@@ -669,11 +739,12 @@ export const WorkflowNodeSchema: z.ZodType<WorkflowNode> = z.lazy(() =>
       waitNodeSchema,
       parallelNodeSchema,
       forEachNodeSchema,
+      routeNodeSchema,
     ]),
     "Any normalized workflow node.",
   )
 ).describe(
-  "Normalized workflow node: action, sequence, branch, repeat, wait, parallel or forEach.",
+  "Normalized workflow node: action, sequence, branch, repeat, wait, parallel, forEach or route.",
 );
 
 /**
@@ -793,7 +864,7 @@ export const WorkflowPlanStepSchema = z.object({
     "Executable step kind; container nodes are not steps.",
   ),
   keyTemplate: z.string().max(2048).describe(
-    "Step key with @n markers for every enclosing repeat or forEach iteration.",
+    "Step key with @n markers for every enclosing repeat or forEach iteration and route hop.",
   ),
   parent: z.string().max(2048).nullable().describe(
     "Qualified identifier of the enclosing container, or null at the root.",
@@ -817,26 +888,27 @@ export const WorkflowPlanStepSchema = z.object({
   retry: retrySchema,
   loops: z.array(
     z.object({
-      kind: z.enum(["repeat", "forEach"]).describe(
-        "Which loop this is: a repeat (its @n counts tries; seed steps are iteration 0) or a forEach (its @n is the position of the item, 1-based, in the list it walks).",
+      kind: z.enum(["repeat", "forEach", "route"]).describe(
+        "Which loop this is: a repeat (its @n counts tries; seed steps are iteration 0), a forEach (its @n is the position of the item, 1-based, in the list it walks) or a route (its @n is the hop, 1-based).",
       ),
       repeat: z.string().max(2048).describe(
-        "Qualified identifier of the enclosing repeat or forEach.",
+        "Qualified identifier of the enclosing repeat, forEach or route.",
       ),
       max: z.number().int().min(1).max(
         Math.max(
           WORKFLOW_COMPILER_LIMITS.repeatMax,
           WORKFLOW_COMPILER_LIMITS.forEachMax,
+          WORKFLOW_COMPILER_LIMITS.routeMaxHops,
         ),
       ).describe(
-        "Iteration ceiling of the enclosing repeat or forEach (its max): at most repeatMax for a repeat, forEachMax for a forEach.",
+        "Iteration ceiling of the enclosing loop: at most repeatMax for a repeat, forEachMax for a forEach and routeMaxHops for a route's maxHops.",
       ),
       seed: z.boolean().describe(
         "True for a seed step, whose only iteration is 0; body steps run 1..max.",
       ),
     }).strict().describe("One enclosing repeat or forEach, outermost first."),
   ).max(8).describe(
-    "Enclosing repeats and forEach loops from the outermost, one @n marker each in the key template.",
+    "Enclosing repeats, forEach loops and routes from the outermost, one @n marker each in the key template.",
   ),
 }).strict().describe("One executable step of the bounded execution plan.");
 

@@ -26,6 +26,9 @@ export const WORKFLOW_COMPILER_LIMITS = Object.freeze({
   repeatMax: 8,
   /** Maximum `forEach.max`: the most items one sequential forEach accepts. */
   forEachMax: 12,
+  routeMaxHops: 50,
+  routeSeats: 24,
+  routeExits: 8,
   /**
    * Deepest `call` nesting: a workflow calls a child (level 1), the child calls
    * a grandchild (level 2), and the grandchild may call nothing.

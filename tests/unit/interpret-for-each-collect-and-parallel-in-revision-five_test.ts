@@ -47,7 +47,7 @@ Deno.test("revision 5 collects parallel forEach results in item order rather tha
     { interpreter, pick: (running) => running.length - 1 },
   );
 
-  assertEquals(CURRENT_INTERPRETER_REVISION, "5");
+  assertEquals(CURRENT_INTERPRETER_REVISION, "6");
   assertEquals(run.maxRunning, 2);
   assertEquals(run.trace, [
     "prepare",

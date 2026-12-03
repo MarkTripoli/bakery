@@ -9,7 +9,7 @@ import type {
   WorkflowNode,
   WorkflowSemanticDocument,
 } from "../schema.ts";
-import type { NodeLocations } from "./shape.ts";
+import { type NodeLocations, ROUTE_RESERVED_IDS } from "./shape.ts";
 
 const IDENTIFIER = /^[a-z][a-z0-9_]{1,63}$/;
 const REPEAT_RESERVED: ReadonlySet<string> = new Set(["iterations", "outcome"]);
@@ -119,6 +119,12 @@ function walkNode(walk: Walk, node: WorkflowNode, depth: number): void {
         }
       }
       for (const child of node.steps) walkNode(walk, child, depth + 1);
+      return;
+    }
+    case "route": {
+      const seats = node.seats.map((seat) => seat.step);
+      checkScope(walk, seats, ROUTE_RESERVED_IDS);
+      for (const seat of seats) walkNode(walk, seat, depth + 1);
       return;
     }
     case "parallel": {

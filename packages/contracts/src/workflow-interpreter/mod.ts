@@ -18,6 +18,7 @@ export {
   nextStepWithGroups,
   nextStepWithLoopBounds,
   nextStepWithLoops,
+  nextStepWithRoutes,
   type RunState,
   type StepRecord,
   type WaitDispatch,
