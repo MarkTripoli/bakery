@@ -1238,6 +1238,7 @@ export type ContractInputName =
   | "RoleBindingCreate"
   | "RoleBindingUpdate"
   | "RouteContinuationAdmit"
+  | "RouteVisit"
   | "RunAccessQuery"
   | "RunBlockingTask"
   | "RunControl"

@@ -13,9 +13,14 @@
  */
 
 import { registeredWorkerActionInputSchema } from "../../../packages/contracts/src/contracts.ts";
+import {
+  type WorkflowRouteHandoff,
+  WorkflowRouteHandoffSchema,
+} from "../../../packages/contracts/src/workflow-compiler/mod.ts";
 import type { ArtifactRef } from "./client.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import { harnessFault, sha256Hex } from "./harness-common.ts";
+import { withStepNotes } from "./step-notes-prompt.ts";
 import type { PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
 
@@ -28,7 +33,56 @@ export type FreeformRequest = Readonly<{
   timeoutMs: number;
   maxCostUsd: number;
   allowedTools: readonly string[];
+  route?: FreeformRoute;
 }>;
+
+export type FreeformRoute = Readonly<{
+  seat: string;
+  handsTo: readonly string[];
+  fromSeat?: string;
+  fromSummary?: string;
+}>;
+
+function withRoutePrompt(
+  prompt: string,
+  route: FreeformRoute | undefined,
+): string {
+  if (route === undefined) return prompt;
+  const received = route.fromSeat === undefined
+    ? ""
+    : `\n\n"${route.fromSeat}" handed this work to you:\n${route.fromSummary}`;
+  return [
+    `${prompt}${received}`,
+    "",
+    `You are the "${route.seat}" seat of a team. Hand the work on by ending your answer with this block, filled in, and write nothing after it:`,
+    "```handoff",
+    '{"to": "<name>", "summary": "<what you did and what the next seat should know>"}',
+    "```",
+    `<name> is one of: ${
+      route.handsTo.join(", ")
+    }. The summary is 1 to 1200 characters.`,
+  ].join("\n");
+}
+
+const HANDOFF_BLOCK = /^```handoff[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/gm;
+
+function readHandoff(
+  answer: string,
+  route: FreeformRoute,
+): WorkflowRouteHandoff | undefined {
+  const block = [...answer.matchAll(HANDOFF_BLOCK)].at(-1)?.[1];
+  if (block === undefined) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(block);
+  } catch {
+    return undefined;
+  }
+  const parsed = WorkflowRouteHandoffSchema.safeParse(value);
+  return parsed.success && route.handsTo.includes(parsed.data.to)
+    ? parsed.data
+    : undefined;
+}
 
 /** The most time one freeform session may be given, whatever the step asks. */
 export const FREEFORM_MAX_TIMEOUT_MS = 2 * 60 * 60 * 1000;
@@ -89,9 +143,10 @@ export function readFreeformRequest(
   // The server may add its own keys (notes, profile); the contract is the
   // registered fields only.
   const registered = Object.fromEntries(
-    ["prompt", "maxTurns", "timeout", "maxCostUsd", "allowedTools"].flatMap(
-      (key) => key in raw ? [[key, (raw as Record<string, unknown>)[key]]] : [],
-    ),
+    ["prompt", "maxTurns", "timeout", "maxCostUsd", "allowedTools", "route"]
+      .flatMap((key) =>
+        key in raw ? [[key, (raw as Record<string, unknown>)[key]]] : []
+      ),
   );
   const parsed = registeredWorkerActionInputSchema(FREEFORM_ACTION)
     .safeParse(registered);
@@ -104,6 +159,7 @@ export function readFreeformRequest(
     timeout: string;
     maxCostUsd: number;
     allowedTools: string[];
+    route?: FreeformRoute;
   };
   const timeoutMs = parseFreeformTimeout(input.timeout);
   if (timeoutMs === null) {
@@ -112,11 +168,12 @@ export function readFreeformRequest(
     );
   }
   return {
-    prompt: input.prompt,
+    prompt: withStepNotes(withRoutePrompt(input.prompt, input.route), raw),
     maxTurns: input.maxTurns,
     timeoutMs,
     maxCostUsd: input.maxCostUsd,
     allowedTools: [...new Set(input.allowedTools)],
+    ...(input.route === undefined ? {} : { route: input.route }),
   };
 }
 
@@ -220,6 +277,8 @@ export async function freeformOutcome(options: {
   publish: PublishArtifact;
   signal: AbortSignal;
   bytes: Uint8Array;
+  answer: string;
+  route: FreeformRoute | undefined;
   stop: FreeformStop | undefined;
   source: string;
   extra?: Record<string, JsonValue>;
@@ -254,10 +313,25 @@ export async function freeformOutcome(options: {
       false,
     );
   }
+  const { route } = options;
+  const handoff = route === undefined || options.stop !== undefined
+    ? undefined
+    : readHandoff(options.answer, route);
+  if (route !== undefined && handoff === undefined) {
+    return harnessFault(
+      "FREEFORM_HANDOFF_INVALID",
+      `The "${route.seat}" seat did not hand the work to one of: ${
+        route.handsTo.join(", ")
+      }. What it wrote is kept in artifact ${artifact.artifactId}.`,
+      500,
+      true,
+    );
+  }
   const result: JsonValue = {
     sessionId: options.assignment.agentSessionId!,
     artifacts: [artifact],
     status: statusOfStop(options.stop),
+    ...(handoff === undefined ? {} : { handoff }),
     ...options.extra,
   };
   return { status: "completed", result };

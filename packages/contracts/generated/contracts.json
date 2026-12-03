@@ -79659,6 +79659,29 @@
                             }
                           },
                           "additionalProperties": false
+                        },
+                        "handoff": {
+                          "description": "Where a team route seat visit handed the work; present exactly when the input named a route visit. FreeformOutput.handoff output may be omitted by adapters that do not expose it.",
+                          "type": "object",
+                          "properties": {
+                            "to": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+                            },
+                            "summary": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1200,
+                              "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+                            }
+                          },
+                          "required": [
+                            "to",
+                            "summary"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -88698,6 +88721,44 @@
                 "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. Each array item follows this format."
               },
               "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. FreeformInput.allowedTools must contain at most 20 items."
+            },
+            "route": {
+              "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff.",
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+                },
+                "handsTo": {
+                  "minItems": 1,
+                  "maxItems": 33,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+                  },
+                  "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                },
+                "fromSeat": {
+                  "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "fromSummary": {
+                  "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+                  "type": "string",
+                  "maxLength": 1200
+                }
+              },
+              "required": [
+                "seat",
+                "handsTo"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -88709,6 +88770,45 @@
           ],
           "additionalProperties": false,
           "description": "Input to the agent.freeform workflow action: an unstructured prompt plus its bounded turn count, wall-clock timeout, spending ceiling, and tool allowlist for one open-ended agent session."
+        },
+        "RouteVisit": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+            },
+            "handsTo": {
+              "minItems": 1,
+              "maxItems": 33,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+              },
+              "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+            },
+            "fromSeat": {
+              "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+              "type": "string",
+              "maxLength": 64
+            },
+            "fromSummary": {
+              "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+              "type": "string",
+              "maxLength": 1200
+            }
+          },
+          "required": [
+            "seat",
+            "handsTo"
+          ],
+          "additionalProperties": false,
+          "description": "One seat visit of a team route, as the engine dispatches it to the agent.freeform session that runs the seat."
         },
         "Finding": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -227523,6 +227623,44 @@
                       },
                       "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. FreeformInput.allowedTools must contain at most 20 items."
                     },
+                    "route": {
+                      "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff.",
+                      "type": "object",
+                      "properties": {
+                        "seat": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+                        },
+                        "handsTo": {
+                          "minItems": 1,
+                          "maxItems": 33,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+                          },
+                          "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                        },
+                        "fromSeat": {
+                          "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+                          "type": "string",
+                          "maxLength": 64
+                        },
+                        "fromSummary": {
+                          "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+                          "type": "string",
+                          "maxLength": 1200
+                        }
+                      },
+                      "required": [
+                        "seat",
+                        "handsTo"
+                      ],
+                      "additionalProperties": false
+                    },
                     "repositoryProfile": {
                       "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
                       "type": "object",
@@ -316199,6 +316337,30 @@
           "additionalProperties": false,
           "description": "ReviewOutput is the pinned worker action output contract."
         },
+        "RouteHandoff": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200,
+              "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+            }
+          },
+          "required": [
+            "to",
+            "summary"
+          ],
+          "additionalProperties": false,
+          "description": "RouteHandoff is the pinned worker action output contract."
+        },
         "FreeformTelemetry": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -316383,6 +316545,29 @@
                   "maximum": 9007199254740991
                 }
               },
+              "additionalProperties": false
+            },
+            "handoff": {
+              "description": "Where a team route seat visit handed the work; present exactly when the input named a route visit. FreeformOutput.handoff output may be omitted by adapters that do not expose it.",
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1200,
+                  "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+                }
+              },
+              "required": [
+                "to",
+                "summary"
+              ],
               "additionalProperties": false
             }
           },
@@ -334372,6 +334557,29 @@
                         }
                       },
                       "additionalProperties": false
+                    },
+                    "handoff": {
+                      "description": "Where a team route seat visit handed the work; present exactly when the input named a route visit. FreeformOutput.handoff output may be omitted by adapters that do not expose it.",
+                      "type": "object",
+                      "properties": {
+                        "to": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+                        },
+                        "summary": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1200,
+                          "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+                        }
+                      },
+                      "required": [
+                        "to",
+                        "summary"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -343451,6 +343659,44 @@
             "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. Each array item follows this format."
           },
           "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. FreeformInput.allowedTools must contain at most 20 items."
+        },
+        "route": {
+          "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff.",
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+            },
+            "handsTo": {
+              "minItems": 1,
+              "maxItems": 33,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+              },
+              "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+            },
+            "fromSeat": {
+              "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+              "type": "string",
+              "maxLength": 64
+            },
+            "fromSummary": {
+              "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+              "type": "string",
+              "maxLength": 1200
+            }
+          },
+          "required": [
+            "seat",
+            "handsTo"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -343462,6 +343708,45 @@
       ],
       "additionalProperties": false,
       "description": "Input to the agent.freeform workflow action: an unstructured prompt plus its bounded turn count, wall-clock timeout, spending ceiling, and tool allowlist for one open-ended agent session."
+    },
+    "RouteVisit": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "seat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+        },
+        "handsTo": {
+          "minItems": 1,
+          "maxItems": 33,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+          },
+          "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+        },
+        "fromSeat": {
+          "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+          "type": "string",
+          "maxLength": 64
+        },
+        "fromSummary": {
+          "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+          "type": "string",
+          "maxLength": 1200
+        }
+      },
+      "required": [
+        "seat",
+        "handsTo"
+      ],
+      "additionalProperties": false,
+      "description": "One seat visit of a team route, as the engine dispatches it to the agent.freeform session that runs the seat."
     },
     "Finding": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -482620,6 +482905,44 @@
                   },
                   "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. FreeformInput.allowedTools must contain at most 20 items."
                 },
+                "route": {
+                  "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff.",
+                  "type": "object",
+                  "properties": {
+                    "seat": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+                    },
+                    "handsTo": {
+                      "minItems": 1,
+                      "maxItems": 33,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+                      },
+                      "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                    },
+                    "fromSeat": {
+                      "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "fromSummary": {
+                      "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+                      "type": "string",
+                      "maxLength": 1200
+                    }
+                  },
+                  "required": [
+                    "seat",
+                    "handsTo"
+                  ],
+                  "additionalProperties": false
+                },
                 "repositoryProfile": {
                   "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
                   "type": "object",
@@ -571420,6 +571743,30 @@
       "additionalProperties": false,
       "description": "ReviewOutput is the pinned worker action output contract."
     },
+    "RouteHandoff": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+        }
+      },
+      "required": [
+        "to",
+        "summary"
+      ],
+      "additionalProperties": false,
+      "description": "RouteHandoff is the pinned worker action output contract."
+    },
     "FreeformTelemetry": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -571604,6 +571951,29 @@
               "maximum": 9007199254740991
             }
           },
+          "additionalProperties": false
+        },
+        "handoff": {
+          "description": "Where a team route seat visit handed the work; present exactly when the input named a route visit. FreeformOutput.handoff output may be omitted by adapters that do not expose it.",
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200,
+              "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+            }
+          },
+          "required": [
+            "to",
+            "summary"
+          ],
           "additionalProperties": false
         }
       },

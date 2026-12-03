@@ -1,0 +1,268 @@
+import { assert, assertEquals } from "@std/assert";
+import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
+import { WorkerApiClient } from "../../apps/worker/src/client.ts";
+import { outcomeResult } from "../../apps/worker/src/supervisor-support.ts";
+import type {
+  JobAssignment,
+  WorkerResultRequest,
+} from "../../apps/worker/src/types.ts";
+import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
+import {
+  apiCall,
+  expectJson,
+  presetBudgetEnv,
+  presetBudgetPolicy,
+  seedFundedCodingAgent,
+  seedPresetRepository,
+} from "../helpers/fixed-coding-preset.ts";
+import {
+  FAKE_CLAUDE_VERSION_PRELUDE,
+  SYNTHETIC_CLAUDE_CREDENTIALS,
+} from "../helpers/harness-auth.ts";
+import { prepareScratchRepository } from "../helpers/harness.ts";
+import { publishWorkflow } from "../helpers/pinned-rules.ts";
+import { rows, state } from "../helpers/plan-run.ts";
+import {
+  registeredWorker,
+  type WorkerFixture,
+  workerFixtureCapabilities,
+} from "../helpers/worker-execution.ts";
+import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+
+const SESSION_ID = "00000000-0000-4000-8000-000000000001";
+
+const seat = (id: string, agentVersionId: string, handsTo: string[]) => ({
+  id,
+  uses: "agent.freeform",
+  agentVersionId,
+  handsTo,
+  with: {
+    prompt: `Do the ${id} part.`,
+    maxTurns: 3,
+    timeout: "5m",
+    maxCostUsd: 1,
+    allowedTools: [],
+  },
+});
+
+async function startTeam(fixture: WorkerFixture) {
+  const agent = await seedFundedCodingAgent(fixture, fixture, "team");
+  const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
+    agentVersionId: agent,
+  });
+  const task = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+      body: {
+        applicationId: repository.applicationId,
+        taskType: "maintenance",
+        title: "Team note",
+        description: "Two seats write one note.",
+      },
+    }),
+    201,
+  );
+  const { versionId } = await publishWorkflow(fixture, fixture, "plan-team", {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    name: "plan-team",
+    description: "A writer and a reviewer hand one note between them.",
+    steps: [{
+      id: "team",
+      route: {
+        entry: "writer",
+        maxHops: 4,
+        exits: ["done"],
+        seats: [
+          seat("writer", agent, ["reviewer"]),
+          seat("reviewer", agent, ["writer", "done"]),
+        ],
+      },
+    }],
+  });
+  const run = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+      body: {
+        workflowVersionId: versionId,
+        executionMode: "cloud_only",
+        budgetLimitUsd: "20.00",
+        inputs: {},
+      },
+    }),
+    201,
+  );
+  const engine = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 3,
+    budgetPolicy: presetBudgetPolicy,
+  });
+  const owner = await engine.acquireEngineOwner(
+    run.id,
+    crypto.randomUUID(),
+    300_000,
+  );
+  assert(owner !== undefined);
+  const seeded = { job: { runId: run.id, taskId: task.id } } as Parameters<
+    typeof rows
+  >[1];
+  return { engine, owner, runId: run.id, seeded };
+}
+
+async function claudeWorker(fixture: WorkerFixture) {
+  const worker = await registeredWorker(fixture, { slots: 1 });
+  const client = new WorkerApiClient({
+    baseUrl: fixture.config.publicBaseUrl,
+    credential: worker.credential,
+    fetcher: async (input, init) =>
+      await fixture.app.fetch(new Request(input, init)),
+  });
+  const session = {
+    workerSessionId: worker.registration.workerSessionId,
+    workerSessionGeneration: worker.registration.workerSessionGeneration,
+  };
+  const scratch = await prepareScratchRepository("bakery-team-route-");
+  const authSourceDir = `${scratch.dir}/auth-source`;
+  await Deno.mkdir(authSourceDir, { mode: 0o700 });
+  await Deno.writeTextFile(
+    `${authSourceDir}/.credentials.json`,
+    SYNTHETIC_CLAUDE_CREDENTIALS,
+  );
+  const executable = `${scratch.dir}/fake-claude`;
+  const promptPath = `${scratch.dir}/prompt.txt`;
+
+  async function answerNext(answer: string) {
+    const lines = [
+      {
+        type: "system",
+        subtype: "init",
+        session_id: SESSION_ID,
+        claude_code_version: "2.1.0",
+        model: "m",
+        capabilities: [],
+      },
+      {
+        type: "result",
+        subtype: "success",
+        is_error: false,
+        session_id: SESSION_ID,
+        result: answer,
+      },
+    ].map((line) => `printf '%s\\n' '${JSON.stringify(line)}'`);
+    await Deno.writeTextFile(
+      executable,
+      `#!/bin/sh\n${FAKE_CLAUDE_VERSION_PRELUDE}\ncat > '${promptPath}'\n${
+        lines.join("\n")
+      }\n`,
+    );
+    await Deno.chmod(executable, 0o755);
+    const claimed = (await client.claim({
+      claimKey: crypto.randomUUID(),
+      workerHostId: worker.registration.workerHostId,
+      capabilities: [...workerFixtureCapabilities],
+      ...session,
+    })).value;
+    assert(claimed);
+    const proof = {
+      leaseToken: claimed.leaseToken,
+      fence: String(claimed.fence),
+      workerSessionId: session.workerSessionId,
+      workerSessionGeneration: String(session.workerSessionGeneration),
+    };
+    const assignment = { ...claimed, ...session } as JobAssignment;
+    const outcome = await createClaudeHarnessExecutor({
+      publishFor: () => (request) =>
+        client.publishArtifact(assignment.attemptId, { ...proof, ...request }),
+      repositoryFor: () => scratch.dir,
+      claudeExecutable: executable,
+      stateDir: `${scratch.dir}/worker-state`,
+      authSourceDir,
+      readModelKey: () =>
+        Promise.resolve({
+          provider: "anthropic",
+          apiKey: "synthetic-model-key",
+        }),
+      timeLimitMs: 30_000,
+    }).execute(assignment, new AbortController().signal);
+    await client.postResult(
+      assignment.attemptId,
+      {
+        ...proof,
+        localSeq: "1",
+        ...outcomeResult(outcome),
+      } as unknown as WorkerResultRequest,
+      crypto.randomUUID(),
+    );
+    return {
+      jobId: assignment.jobId,
+      prompt: await Deno.readTextFile(promptPath),
+      outcome,
+    };
+  }
+  return {
+    answerNext,
+    close: () => Deno.remove(scratch.dir, { recursive: true }),
+  };
+}
+
+const handoff = (to: string, summary: string) =>
+  `Work done.\n\n\`\`\`handoff\n${JSON.stringify({ to, summary })}\n\`\`\``;
+
+Deno.test({
+  name:
+    "a team route runs through the worker: a visit with no handoff is retried, each handoff reaches the next seat, and an exit finishes the run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeam(fixture);
+      const worker = await claudeWorker(fixture);
+      try {
+        const dispatch = async (stepKey: string) => {
+          const key = await team.engine.findNext(team.runId, team.owner);
+          assertEquals(key?.stepKey, stepKey);
+          const admission = await team.engine.admit(key!, team.owner);
+          assert(admission.jobId !== undefined, JSON.stringify(admission));
+          return admission.jobId;
+        };
+
+        const first = await dispatch("team@1.writer");
+        const silent = await worker.answerNext("I wrote the note.");
+        assertEquals(silent.outcome.status, "failed");
+        const retried = await worker.answerNext(
+          handoff("reviewer", "Drafted the note; check the dates."),
+        );
+        assertEquals([silent.jobId, retried.jobId], [first, first]);
+        assert(retried.prompt.includes('You are the "writer" seat'));
+        assert(
+          retried.prompt.includes("<name> is one of: reviewer, escalate."),
+        );
+
+        await dispatch("team@2.reviewer");
+        const reviewed = await worker.answerNext(
+          handoff("done", "The dates are right."),
+        );
+        assert(
+          reviewed.prompt.includes(
+            '"writer" handed this work to you:\nDrafted the note; check the dates.',
+          ),
+        );
+
+        assertEquals(
+          await team.engine.findNext(team.runId, team.owner),
+          undefined,
+        );
+        assertEquals(
+          (await rows(fixture, team.seeded)).map((row) => [
+            row.stepKey,
+            row.status,
+          ]),
+          [["team@1.writer", "completed"], ["team@2.reviewer", "completed"]],
+        );
+        assertEquals(
+          (await state(fixture, team.seeded)).run.status,
+          "completed",
+        );
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});

@@ -745,6 +745,8 @@ async function executeCodexFreeform(
       publish: options.publishFor(assignment),
       signal,
       bytes: renderFreeformAnswer({ answer, stop, turns, limits: request }),
+      answer,
+      route: request.route,
       stop,
       source: "codex-harness",
       extra: {

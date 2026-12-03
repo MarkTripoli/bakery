@@ -2258,6 +2258,8 @@ async function executePiFreeform(
         turns: state.turns,
         limits: request,
       }),
+      answer,
+      route: request.route,
       stop,
       source: "pi-harness",
       extra: {

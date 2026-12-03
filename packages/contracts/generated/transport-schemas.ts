@@ -10109,6 +10109,55 @@ const transportSchemas = {
             "maxItems": 20
           },
           "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused."
+        },
+        {
+          "name": "route",
+          "type": "RouteVisit",
+          "required": false,
+          "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff."
+        }
+      ]
+    },
+    "RouteVisit": {
+      "description": "One seat visit of a team route, as the engine dispatches it to the agent.freeform session that runs the seat.",
+      "fields": [
+        {
+          "name": "seat",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "Identifier of the seat this visit runs as, as the route declares it."
+        },
+        {
+          "name": "handsTo",
+          "type": "string[]",
+          "required": true,
+          "bounds": {
+            "minItems": 1,
+            "maxItems": 33
+          },
+          "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused."
+        },
+        {
+          "name": "fromSeat",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 64
+          },
+          "description": "Seat that handed the work to this visit; absent on the first visit of the route."
+        },
+        {
+          "name": "fromSummary",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 1200
+          },
+          "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit."
         }
       ]
     },
