@@ -2022,6 +2022,19 @@ const actionSpecs: Record<
         "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval.",
     },
   },
+  RouteHandoff: {
+    fields: { to: "string", summary: "string" },
+    bounds: {
+      to: { minLength: 1, maxLength: 64 },
+      summary: { minLength: 1, maxLength: 1200 },
+    },
+    meanings: {
+      to:
+        "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given.",
+      summary:
+        "What the visit did and what the next seat should know, as the session wrote it.",
+    },
+  },
   FreeformTelemetry: {
     fields: {
       total_cost_usd: "number|null?",
@@ -2053,6 +2066,7 @@ const actionSpecs: Record<
       piVersion: "string|null?",
       model: "string|null?",
       telemetry: "FreeformTelemetry?",
+      handoff: "RouteHandoff?",
     },
     meanings: {
       claudeCodeVersion:
@@ -2064,6 +2078,8 @@ const actionSpecs: Record<
       model: "Model the session reported it ran on.",
       telemetry:
         "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle.",
+      handoff:
+        "Where a team route seat visit handed the work; present exactly when the input named a route visit.",
     },
   },
   HumanApprovalOutput: {

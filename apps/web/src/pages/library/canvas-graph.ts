@@ -1,4 +1,5 @@
 import type { ElkNode } from "elkjs/lib/elk-api";
+import { holdsSeatRunsCannotStart } from "./team-route.ts";
 import type {
   GroupLabel,
   Tree,
@@ -45,7 +46,7 @@ export const BOX_PADDING = { top: 40, side: 16, bottom: 16 } as const;
 export const WIRE_LENGTH = 48;
 export const SIDE_GAP = 24;
 export const BOX_GAP = 28;
-export const TEAM_PADDING = { top: 104, bottom: 48 } as const;
+export const TEAM_PADDING = { top: 104, plainTop: 64, bottom: 48 } as const;
 
 function isArmPair(
   node: TreeNode,
@@ -165,10 +166,14 @@ export function elkGraph(
         targets: [edge.target],
       }));
 
-  const teamBoxes = new Set(
+  const teamBoxes = new Map(
     graph.blocks.filter((block) => block.group?.label === "team").map((
       block,
-    ) => block.id),
+    ) => {
+      const route = block.group?.route;
+      const noticed = route !== undefined && holdsSeatRunsCannotStart(route);
+      return [block.id, noticed ? TEAM_PADDING.top : TEAM_PADDING.plainTop];
+    }),
   );
   const seatHint = (block: CanvasBlock): Record<string, string> => {
     if (block.parent === null || !teamBoxes.has(block.parent)) return {};
@@ -179,9 +184,11 @@ export function elkGraph(
   };
   const padding = (block: CanvasBlock, lane: boolean): string => {
     if (lane) return `[top=0,left=0,bottom=${BOX_PADDING.bottom},right=0]`;
-    const team = teamBoxes.has(block.id);
-    const top = team ? TEAM_PADDING.top : BOX_PADDING.top;
-    const bottom = team ? TEAM_PADDING.bottom : BOX_PADDING.bottom;
+    const teamTop = teamBoxes.get(block.id);
+    const top = teamTop ?? BOX_PADDING.top;
+    const bottom = teamTop === undefined
+      ? BOX_PADDING.bottom
+      : TEAM_PADDING.bottom;
     return `[top=${top},left=${BOX_PADDING.side},bottom=${bottom},right=${BOX_PADDING.side}]`;
   };
 

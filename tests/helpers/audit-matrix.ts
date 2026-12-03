@@ -19,6 +19,7 @@ import { authRequest, enrollTotp, sessionCookie } from "./auth.ts";
 import { signInDesktop } from "./desktop-sign-in.ts";
 import { connectClient, registerTestClient } from "./oauth-mcp.ts";
 import { createFakeGitHubApp } from "./fake-github-app.ts";
+import { registrySandboxDependencies } from "../../apps/server/src/modules/execution/sandbox-ledger.ts";
 import { seedRigIntegration } from "./external-effects.ts";
 import { seedFundedModelJob } from "./funded-model-job.ts";
 import { seedEligibleNonmodelJob } from "./worker-execution/nonmodel-job.ts";
@@ -107,6 +108,7 @@ export async function matrixSecretsKey() {
   );
   return {
     secretsKey,
+    sandboxes: registrySandboxDependencies(secretsKey, "local_development"),
     githubAppClient: matrixGitHub.client,
     /** No audit case reaches a storage provider: the probe answers verified. */
     skillStorageProbe: () => Promise.resolve("verified" as const),
@@ -249,6 +251,18 @@ async function seedToolGatewayCall(f: InstallationFixture) {
   };
 }
 
+export const matrixSandboxApiKey = "sk-audit-matrix-sandbox-0123456789";
+
+function sandboxProviderBody(organizationId: string) {
+  return {
+    organizationId,
+    provider: "local-fake",
+    timeLimitHours: 1,
+    spendCapUsdCents: 100,
+    apiKey: matrixSandboxApiKey,
+  };
+}
+
 /** An alert channel pointed at a closed local port, so a test send reaches nothing. */
 function alertChannelBody() {
   return {
@@ -267,6 +281,7 @@ export async function runAuditMatrix(
   const developer = f.developerCookie;
   let telemetryDestination: { id: string; version: number } | undefined;
   let alertChannel: { id: string; version: number } | undefined;
+  let sandboxProvider: { id: string; version: number } | undefined;
   const suffix = crypto.randomUUID().slice(0, 8);
   const state: Record<string, string> = {};
   const rowsFor = async (operation: string) =>
@@ -1450,6 +1465,88 @@ export async function runAuditMatrix(
           },
         ),
         organizationId: null,
+      }),
+    },
+    {
+      operation: "sandboxProviders.create",
+      failure: () =>
+        call(f, "POST", "/v1/installation/sandbox-providers", developer, {
+          body: sandboxProviderBody(f.organizationId),
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => {
+        const response = await call(
+          f,
+          "POST",
+          "/v1/installation/sandbox-providers",
+          f.adminCookie,
+          {
+            body: sandboxProviderBody(f.organizationId),
+            headers: { "Idempotency-Key": key() },
+          },
+        );
+        if (response.status < 300) {
+          sandboxProvider = await response.clone().json() as {
+            id: string;
+            version: number;
+          };
+        }
+        return { response, organizationId: null };
+      },
+    },
+    {
+      operation: "sandboxProviders.update",
+      failure: () =>
+        call(
+          f,
+          "PATCH",
+          `/v1/installation/sandbox-providers/${
+            sandboxProvider?.id ?? crypto.randomUUID()
+          }`,
+          developer,
+          {
+            body: { timeLimitHours: 2 },
+            headers: { "Idempotency-Key": key(), "If-Match": '"1"' },
+          },
+        ),
+      success: async () => ({
+        response: await call(
+          f,
+          "PATCH",
+          `/v1/installation/sandbox-providers/${sandboxProvider!.id}`,
+          f.adminCookie,
+          {
+            body: { timeLimitHours: 2 },
+            headers: {
+              "Idempotency-Key": key(),
+              "If-Match": `"${sandboxProvider!.version}"`,
+            },
+          },
+        ),
+        organizationId: null,
+        resourceId: sandboxProvider!.id,
+      }),
+    },
+    {
+      operation: "sandboxProviders.test",
+      failure: () =>
+        call(f, "POST", "/v1/installation/sandbox-provider-tests", developer, {
+          body: { id: sandboxProvider?.id ?? crypto.randomUUID() },
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => ({
+        response: await call(
+          f,
+          "POST",
+          "/v1/installation/sandbox-provider-tests",
+          f.adminCookie,
+          {
+            body: { id: sandboxProvider!.id },
+            headers: { "Idempotency-Key": key() },
+          },
+        ),
+        organizationId: null,
+        resourceId: sandboxProvider!.id,
       }),
     },
     {

@@ -8,6 +8,7 @@ import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import {
   MATRIX_SSO_SECRETS,
   MATRIX_TOKEN_SECRETS,
+  matrixSandboxApiKey,
   matrixScimSecrets,
   matrixSecretsKey,
   runAuditMatrix,
@@ -18,6 +19,7 @@ Deno.test("no audit row produced by an auth mutation carries a secret", async ()
   const key = await matrixSecretsKey();
   const f = await openInstallationFixture(true, {
     secretsKey: key.secretsKey,
+    sandboxes: key.sandboxes,
     githubAppClient: key.githubAppClient,
     skillStorageProbe: key.skillStorageProbe,
     backupDestinationProbe: key.backupDestinationProbe,
@@ -101,6 +103,7 @@ Deno.test("no audit row produced by an auth mutation carries a secret", async ()
       f.password,
       `${f.password}-changed`,
       ...matrixScimSecrets,
+      matrixSandboxApiKey,
       ...clientSecrets.rows.flatMap((row) => row.secret ? [row.secret] : []),
     ];
     for (const row of rows) {
