@@ -2417,6 +2417,9 @@ a.bakery-application-rail__link:hover {
   .bakery-page-header--list[data-flush="true"] {
     padding-inline: var(--space-0);
   }
+  .bakery-page-header--list[data-ruled="false"] {
+    border-block-end: var(--border-none);
+  }
   .bakery-page-header--list .bakery-page-header__subtitle {
     font: var(--type-hint);
   }

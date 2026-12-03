@@ -884,7 +884,7 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "74d43b4722e780a955b0eb83878b6dc74670b340",
+    "f41d826ce9284035e26a8b7ef65a7ded0aa259dd",
   ];
   const catalogKeyRebindBase = "31b20eda50f0311cbc195a9eb19f8a79cdd66c19";
   const catalogKeyRebindDigest =
