@@ -914,7 +914,11 @@ export function TaskRunSection(
               offer={givenOffer}
               onClose={closeGiven}
               stepName={labels.get(givenOffer.step.id) ??
-                stepTitle(t, givenOffer.step.stepKey, givenOffer.step.input)}
+                stepTitleAmong(
+                  t,
+                  steps.data?.items ?? [],
+                  givenOffer.step.stepKey,
+                )}
             />
           )}
         </>
