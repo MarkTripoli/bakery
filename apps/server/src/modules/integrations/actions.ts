@@ -97,6 +97,7 @@ import {
 } from "./intake-receipts.ts";
 import {
   createInstallationListHandler,
+  createUpdateInstallation,
   getInstallation,
 } from "./installations.ts";
 import {
@@ -1032,7 +1033,8 @@ export function createIntegrationsActionRegistry(
     output: contractSchemas.IntegrationResource,
     policy: adminEdit,
     explicitIdempotency: "key",
-    handler: createDestination,
+    handler: (context, input) =>
+      createDestination(context, input, dependencies.localReceiver),
   }).register({
     name: IntegrationsImplementedAction.IntegrationDestinationsUpdate,
     method: HttpMethod.Patch,
@@ -1137,6 +1139,15 @@ export function createIntegrationsActionRegistry(
     output: contractSchemas.IntegrationInstallation,
     policy: { ...policy, type: ActionKind.Query },
     handler: getInstallation,
+  }).register({
+    name: IntegrationsImplementedAction.IntegrationInstallationsUpdate,
+    method: HttpMethod.Patch,
+    path: "/v1/integration-installations/:id",
+    input: contractSchemas.IntegrationInstallationUpdate,
+    output: contractSchemas.IntegrationInstallation,
+    explicitIdempotency: "key-and-if-match",
+    policy: { ...policy, type: ActionKind.Command, sessionOnly: true },
+    handler: createUpdateInstallation(dependencies.integrationRegistry),
   });
 
   // GitHub's signed webhook: no session and no organization; the raw-body

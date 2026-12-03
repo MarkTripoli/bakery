@@ -654,6 +654,10 @@
         "module": "integrations",
         "migration": "apps/server/src/modules/integrations/migrations/bakery/0409_event_subscription_admin.sql"
       },
+      "integration_installation_scope_approvals": {
+        "module": "integrations",
+        "migration": "apps/server/src/modules/integrations/migrations/bakery/0412_installation_scope_approvals.sql"
+      },
       "integration_grants": {
         "module": "integrations",
         "migration": "apps/server/src/modules/integrations/migrations/bakery/0155_integration_grants.sql"

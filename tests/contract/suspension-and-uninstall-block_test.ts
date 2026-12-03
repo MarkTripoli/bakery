@@ -98,12 +98,18 @@ Deno.test("AC5 contract: installation reads are installation-administrator queri
       "installation_administrator_scope",
     );
   }
+  const update = actions.get("integrationInstallations.update");
+  assertEquals(update.method, "PATCH");
+  assertEquals(update.path, "/v1/integration-installations/:id");
+  assertEquals(update.policy.type, "command");
+  assertEquals(update.policy.access, "Installation administrator");
   const schema = (generated.schemas as unknown as Record<
     string,
     { properties: Record<string, unknown>; additionalProperties: unknown }
   >).IntegrationInstallation;
   assertEquals(schema.additionalProperties, false);
   assertEquals(Object.keys(schema.properties).sort(), [
+    "approvedScopes",
     "authorizationRevision",
     "connectionCount",
     "createdAt",
