@@ -20,7 +20,11 @@ import {
 } from "../../platform/cursor.ts";
 import { resolveAgentSkillBindings } from "../catalog/agent-skill-bindings.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
-import { getAgentDefaults, putAgentDefaults } from "./default-agents.ts";
+import {
+  defaultChoices,
+  getAgentDefaults,
+  putAgentDefaults,
+} from "./default-agents.ts";
 import {
   assertMayPublishDefinition,
   DefinitionKind,
@@ -184,14 +188,22 @@ async function appendCatalogFacts(
   });
 }
 
-export function createAgentDefinitionsListHandler(secret: string) {
+function definitionPageHandler<Item>(
+  secret: string,
+  action: "agents.list" | "agentDefaults.listOptions",
+  project: (
+    rows: readonly AgentDefinitionRow[],
+    transaction: PgTransactionClient,
+    organizationId: string,
+  ) => Promise<Item[]>,
+) {
   return async (context: ActionContext, input: unknown) => {
     const { transaction, organizationId, principalId } = requireWorkTransaction(
       context,
     );
     const query = input as CursorQueryInput;
     const binding: CursorBinding = {
-      action: "agents.list",
+      action,
       principalId,
       organizationId,
       ordering: DEFINITIONS_ORDERING,
@@ -223,7 +235,7 @@ export function createAgentDefinitionsListHandler(secret: string) {
     const visible = result.rows.slice(0, limit);
     const last = visible.at(-1);
     return {
-      items: visible.map(toAgentDefinition),
+      items: await project(visible, transaction, organizationId),
       nextCursor: result.rows.length > limit && last
         ? await encodeCursor(secret, binding, {
           createdAt: last.cursor_created_at,
@@ -232,6 +244,22 @@ export function createAgentDefinitionsListHandler(secret: string) {
         : null,
     };
   };
+}
+
+export function createAgentDefinitionsListHandler(secret: string) {
+  return definitionPageHandler(
+    secret,
+    "agents.list",
+    (rows) => Promise.resolve(rows.map(toAgentDefinition)),
+  );
+}
+
+export function createAgentDefaultOptionsListHandler(secret: string) {
+  return definitionPageHandler(
+    secret,
+    "agentDefaults.listOptions",
+    defaultChoices,
+  );
 }
 
 export async function getAgentDefinition(context: ActionContext) {
@@ -576,6 +604,7 @@ export function createAgentsHandlers(secret: string): AgentsActionHandlers {
   return {
     listAgents: createAgentDefinitionsListHandler(secret),
     getAgent: getAgentDefinition,
+    listDefaultOptions: createAgentDefaultOptionsListHandler(secret),
     getDefaults: getAgentDefaults,
     putDefaults: putAgentDefaults,
     createAgent: createAgentDefinition,

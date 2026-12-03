@@ -33,6 +33,7 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import { useBuiltInNames } from "./library/built-in-names.ts";
 import { EvaluationStartDialog } from "./library/EvaluationStartDialog.tsx";
 import { subtractDecimalStrings, usd } from "../screens/usage/usage-money.ts";
 import {
@@ -415,7 +416,8 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const phone = useShellViewport() === "phone";
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const run = useQuery(evaluationBatchQueryOptions(api, scope, batchId));
-  const batch = run.data;
+  const named = useBuiltInNames();
+  const batch = run.data && named(run.data);
   const live = batch !== undefined && evaluationBatchIsLive(batch.state);
   const [filter, setFilter] = useState<ResultFilter | null>(null);
   const [stopping, setStopping] = useState(false);

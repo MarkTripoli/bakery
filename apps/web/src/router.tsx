@@ -78,6 +78,7 @@ import {
   InstallationBreadcrumbs,
 } from "./shell/SettingsShellSlots.tsx";
 import { OrganizationSettingsPage } from "./pages/OrganizationSettingsPage.tsx";
+import { OrganizationDefaultAgentsPage } from "./pages/OrganizationDefaultAgentsPage.tsx";
 import { OrganizationStoragePage } from "./pages/OrganizationStoragePage.tsx";
 import {
   InstallationIntegrationsPage,
@@ -1067,6 +1068,12 @@ export const routeCoverage = [
     path: "/plugins/$installId/$pageId",
     classification: "production",
     states: ["loading", "default", "error", "denied", "stale"],
+  },
+  {
+    id: "settings-organization-default-agents",
+    path: "/settings/organization/default-agents",
+    classification: "production",
+    states: ["loading", "default", "empty", "error", "forbidden"],
   },
   {
     id: "settings-organization-repository-rules",
@@ -2527,6 +2534,15 @@ const repositoryRulesRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const organizationDefaultAgentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/organization/default-agents",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: OrganizationDefaultAgentsPage,
+  errorComponent: ProtectedRouteError,
+});
+
 const organizationRepositoryRulesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization/repository-rules",
@@ -3482,6 +3498,7 @@ const routeTree = rootRoute.addChildren([
   organizationPluginChangeRoute,
   organizationPluginRoute,
   pluginFrameRoute,
+  organizationDefaultAgentsRoute,
   organizationRepositoryRulesRoute,
   repositoryRoute,
   repositoryRulesRoute,
