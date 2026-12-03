@@ -40,6 +40,7 @@ import {
   isRepositoryFreePreset,
   presetCopy,
   validBudget,
+  VIDEO_PRESET_ID,
 } from "./task-composer-labels.ts";
 import { CONTENT_TASK_TYPE } from "./content-task.ts";
 import {
@@ -262,6 +263,12 @@ export function NewTaskComposer(
         .format(Number(minimumBudget))
       : minimumBudget,
     repositoryFree,
+    preset?.id === VIDEO_PRESET_ID
+      ? validBudget(values.budget)
+        ? new Intl.NumberFormat(locale, { style: "currency", currency: "USD" })
+          .format(Number(values.budget))
+        : values.budget
+      : null,
   );
   const planning = planFirst && !repositoryFree;
   const setupReasons = !planning && (repository || repositoryFree) &&
@@ -554,7 +561,11 @@ export function NewTaskComposer(
         setupReasons={setupReasons}
         submitState={phase}
         descriptionError={briefMissing
-          ? t("tasks.composer.briefMissing")
+          ? t(
+            preset?.id === VIDEO_PRESET_ID
+              ? "tasks.composer.videoBriefMissing"
+              : "tasks.composer.briefMissing",
+          )
           : descriptionCount === null
           ? undefined
           : t("tasks.composer.descriptionTooLong", {

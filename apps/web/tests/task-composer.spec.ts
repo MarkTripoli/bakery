@@ -1558,6 +1558,61 @@ test("Written content asks only for the brief and starts a task with no reposito
   expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
 });
 
+const video = () =>
+  presetRead({
+    id: "video-factory",
+    revision: 1,
+    digest: "d".repeat(64),
+    nameKey: "workflowPresets.videoFactory.name",
+    steps: [{ id: "brief", uses: "task.brief" }, {
+      id: "script",
+      uses: "agent.freeform",
+    }],
+    defaultBudgetLimitUsd: "20.00",
+    availability: { minimumBudgetLimitUsd: null, status: "ready", reasons: [] },
+  });
+const videoBrief = (page: Page) =>
+  page.getByRole("textbox", { name: /^What the video is about/ });
+
+test("Video asks what the video is about, shows the most it can cost and starts with no repository (#442)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: [preset(), writtenContent(), video()],
+    runReply: startWritten,
+  });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption({ label: "Video" });
+  await expect(field.repository(page)).toHaveCount(0);
+  await expect(field.type(page)).toHaveCount(0);
+  await expect(videoBrief(page)).toHaveAccessibleDescription(
+    "Say who it's for, how long it should be and the tone.",
+  );
+  await expect(
+    form(page).getByText(
+      "The most this can cost is $20.00. The run stops before going over.",
+    ),
+  ).toBeVisible();
+  await field.title(page).fill("Launch video");
+  await field.start(page).click();
+  await expect(form(page).getByText("Describe the video.")).toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
+  await videoBrief(page).fill("A 30 second launch video for operators.");
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-video");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toEqual({
+    taskType: "content",
+    title: "Launch video",
+    description: "A 30 second launch video for operators.",
+  });
+  expect(seen.runs[0].body).toEqual({
+    presetId: "video-factory",
+    executionMode: "cloud_only",
+    budgetLimitUsd: "20.00",
+  });
+});
+
 test("going back to a coding workflow shows an empty Repository again (#442)", async ({ page }) => {
   await mockComposer(page, { presets: [preset(), writtenContent()] });
   await page.goto("/tasks/new");
