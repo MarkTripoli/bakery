@@ -1,7 +1,11 @@
 import { useEffect, useId, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
+import {
+  effectiveAccessQueryOptions,
+  workflowPresetsQueryOptions,
+} from "../api/query.ts";
 import type { TicketPresetId, TicketRequestIntent } from "../api/client.ts";
 import { failureStatus } from "../app/async-state.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -10,6 +14,14 @@ import { issueNumber, type IssueRow, issueSnapshot } from "./issue-state.ts";
 import { SOURCE_PRESETS } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
+import { LINK_SLOT, withLink } from "./with-link.tsx";
+
+const DEFAULT_AGENT_REASONS = new Set([
+  "default_writer_agent_unset",
+  "default_writer_agent_unusable",
+  "default_reviewer_agent_unset",
+  "default_reviewer_agent_unusable",
+]);
 
 /** What a refused start says, from the server's answer. */
 export type StartRefusal =
@@ -58,7 +70,19 @@ export function StartWorkDialog(
   const { repository } = issueSnapshot(row);
   const [preset, setPreset] = useState<TicketPresetId | null>(sourcePreset);
   const [attempts, setAttempts] = useState(0);
+  const [agentsTried, setAgentsTried] = useState(false);
   const tried = attempts > 0;
+  const presets = useQuery(workflowPresetsQueryOptions(api, scope, null));
+  const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const isAdmin = access.data?.role === "admin";
+  const chosenAvailability = presets.data?.items.find((item) =>
+    item.id === preset
+  )?.availability;
+  const needsDefaultAgents = preset === "content-factory" &&
+    chosenAvailability?.status === "setup_required" &&
+    chosenAvailability.reasons.some((reason) =>
+      DEFAULT_AGENT_REASONS.has(reason)
+    );
   const fieldId = useId();
   useEffect(() => {
     if (attempts === 0) return;
@@ -118,6 +142,11 @@ export function StartWorkDialog(
               setAttempts((count) => count + 1);
               return;
             }
+            if (needsDefaultAgents) {
+              setAgentsTried(true);
+              setAttempts((count) => count + 1);
+              return;
+            }
             start.mutate();
           }}
         >
@@ -141,6 +170,20 @@ export function StartWorkDialog(
             disabled={start.isPending}
             error={tried && preset === null
               ? translate("issues.start.workflowRequired" as never)
+              : agentsTried && needsDefaultAgents
+              ? isAdmin
+                ? withLink(
+                  translate("issues.settings.workflow.needsDefaultAgents", {
+                    defaultAgents: LINK_SLOT,
+                  }),
+                  <UI.Link
+                    variant="sentence"
+                    href="/settings/organization/default-agents"
+                  >
+                    {translate("issues.settings.workflow.defaultAgentsPage")}
+                  </UI.Link>,
+                )
+                : translate("issues.next.askAdminDefaultAgents" as never)
               : undefined}
             id={fieldId}
             items={SOURCE_PRESETS.map((id) => ({
@@ -149,8 +192,10 @@ export function StartWorkDialog(
               description: presetCopy(translate, id).description,
             }))}
             label={translate("issues.start.workflow" as never)}
-            onChange={(id) =>
-              setPreset(SOURCE_PRESETS.find((one) => one === id) ?? null)}
+            onChange={(id) => {
+              setAgentsTried(false);
+              setPreset(SOURCE_PRESETS.find((one) => one === id) ?? null);
+            }}
             placeholder={translate("issues.start.workflowPlaceholder" as never)}
             value={preset ?? ""}
           />

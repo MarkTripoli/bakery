@@ -9163,5 +9163,10 @@
   "issues.start.workflowContentFactory": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ #{number}. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "issues.settings.workflow.contentFactoryHint": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ ëàçĥ ïššûë. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "issues.settings.workflow.needsDefaultAgents": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš. Šëŧ ŧĥëɱ ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧"
+  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧",
+  "batches.banner.pausedAgents.title": "⟦Þàûšëð: Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš. ŧëšŧ çôþÿ ŧëš⟧",
+  "batches.banner.pausedAgents.admin": "⟦Šëŧ ðëƒàûļŧ àĝëñŧš, ŧĥëñ ŕëšûɱë ŧĥïš ƀàŧçĥ. ŧëšŧ çôþÿ ŧëš⟧",
+  "batches.banner.pausedAgents.member": "⟦Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô šëŧ ðëƒàûļŧ àĝëñŧš, ŧĥëñ ŕëšûɱë ŧĥïš ƀàŧçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "batches.banner.pausedAgents.still": "⟦Ðëƒàûļŧ àĝëñŧš šŧïļļ àŕëñ'ŧ šëŧ. ŧëšŧ çôþÿ⟧",
+  "batches.action.setDefaultAgents": "⟦Šëŧ ðëƒàûļŧ àĝëñŧš ŧëšŧ⟧"
 }

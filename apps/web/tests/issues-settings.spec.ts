@@ -702,6 +702,22 @@ for (
       await expect.poll(() => seen.patches.length).toBe(2);
     });
 
+    test("after a failed save, Discard and a new edit show no failure until a save fails again", async ({ page }) => {
+      await settingsFixture(page, { save: "failed" });
+      await openSettings(page);
+      const choice = workflowBox(page).getByLabel("Workflow");
+      await choice.selectOption("fixed-coding-reviewed");
+      await page.getByRole("button", { name: "Save" }).click();
+      const failure = page.getByText("Settings weren't saved. Try again.");
+      await expect(failure).toBeVisible();
+      await page.getByRole("button", { name: "Discard" }).click();
+      await choice.selectOption("content-factory");
+      await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+      await expect(failure).toHaveCount(0);
+      await choice.selectOption("fixed-coding-reviewed");
+      await expect(failure).toHaveCount(0);
+    });
+
     test("a repository set to the reviewed workflow shows it chosen", async ({ page }) => {
       await settingsFixture(page, {
         saved: { policy: policy({ preset: "fixed-coding-reviewed" }) },

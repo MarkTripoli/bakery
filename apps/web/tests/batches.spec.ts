@@ -609,6 +609,46 @@ for (
       await still(page, "batch-paused-workflow");
     });
 
+    for (const role of ["admin", "developer"] as const) {
+      test(`a Written content batch paused for default agents names them and offers Resume${role === "admin" ? " and Set default agents" : ""}`, async ({ page }) => {
+        await batchesFixture(page, {
+          role,
+          batches: [
+            batch({
+              id: batchId(1),
+              repositoryId: STOREFRONT.id,
+              presetId: "content-factory",
+              state: "paused",
+              pauseReason: "default_agents_required",
+            }),
+          ],
+        });
+        await page.goto(`/issues/batches/${batchId(1)}`);
+        await expect(banner(page)).toContainText(
+          "Paused: Written content needs default agents.",
+        );
+        await expect(banner(page)).not.toContainText("can no longer start");
+        await expect(banner(page).getByRole("button", { name: "Resume" }))
+          .toBeVisible();
+        if (role === "admin") {
+          await expect(banner(page)).toContainText(
+            "Set default agents, then resume this batch.",
+          );
+          await expect(
+            banner(page).getByRole("link", { name: "Set default agents" }),
+          ).toHaveAttribute("href", "/settings/organization/default-agents");
+          await still(page, "batch-paused-default-agents");
+        } else {
+          await expect(banner(page)).toContainText(
+            "Ask an administrator to set default agents, then resume this batch.",
+          );
+          await expect(
+            banner(page).getByRole("link", { name: "Set default agents" }),
+          ).toHaveCount(0);
+        }
+      });
+    }
+
     test("a repository with a batch already running says so and opens it", async ({ page }) => {
       await batchesFixture(page, {
         workflows: { [WEB.id]: "fixed-coding" },

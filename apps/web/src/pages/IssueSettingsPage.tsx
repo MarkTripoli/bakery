@@ -174,6 +174,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
     (!rulesDirty || rulesSavable);
 
   const edit = (change: Partial<SettingsForm>) => {
+    setSaveFailed(false);
     if (shown === null) return;
     setDraft({ ...shown, ...change });
     setSavedNotice(false);
@@ -1022,6 +1023,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                         onClick={() => {
                           setDraft(null);
                           setRulesDraft(null);
+                          setSaveFailed(false);
                           setRulesNotice(null);
                         }}
                         type="button"
@@ -1045,6 +1047,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                 discard={() => {
                   setDraft(null);
                   setRulesDraft(null);
+                  setSaveFailed(false);
                 }}
                 path={SETTINGS_PATH}
               />

@@ -975,6 +975,48 @@ Deno.test("issue 442: a content-factory batch admits its issue through the real 
     );
   }));
 
+Deno.test("issue 442: a content-factory batch without default agents pauses for them, and a resume while still missing pauses again", () =>
+  withBatches(async (fx) => {
+    const sourceId = await fx.insertSource({
+      policy: { ...automaticPolicy(fx), preset: "content-factory" },
+    });
+    seedLabeler(fx);
+    fx.reader.setIssue({ number: 6, labels: [EXECUTE_LABEL] });
+    fx.reader.setLabelApplied(6, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    await recordOpenIssues(fx, sourceId);
+    const batchId = await insertBatch(fx, { presetId: "content-factory" });
+
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+    let batch = await batchRow(fx, batchId);
+    assertEquals([batch.state, batch.pause_reason], [
+      "paused",
+      "default_agents_required",
+    ]);
+    assertEquals(await requestCount(fx), 0);
+
+    await fx.owner.query(
+      "update bakery.batches set state = 'running', pause_reason = null where id = $1",
+      [batchId],
+    );
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+    batch = await batchRow(fx, batchId);
+    assertEquals([batch.state, batch.pause_reason], [
+      "paused",
+      "default_agents_required",
+    ]);
+
+    await seedDefaultAgents(fx);
+    await fx.owner.query(
+      "update bakery.batches set state = 'running', pause_reason = null where id = $1",
+      [batchId],
+    );
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+    assertEquals(
+      (await issueRows(fx, batchId)).map((issue) => issue.state),
+      ["started"],
+    );
+  }));
+
 /** The context an action handler reads: the real transaction and the caller's authority. */
 function actionContext(fx: TicketFixture, principalId = fx.adminId) {
   const context = {

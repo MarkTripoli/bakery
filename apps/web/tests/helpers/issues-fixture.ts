@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { presetRead } from "./preset-read.ts";
 import {
   MOCK_ORGANIZATION_ID,
   MOCK_PRINCIPAL_ID,
@@ -235,6 +236,8 @@ export type Options = {
   /** The person's role in the organization; an administrator by default. */
   role?: "admin" | "developer" | "viewer";
   sourcePreset?: "fixed-coding" | "fixed-coding-reviewed" | null;
+  /** The reasons content-factory needs setup for; none means it is ready. */
+  contentFactoryReasons?: readonly string[];
   /** What starting work answers: ok (default), or a refusal. */
   start?:
     | "ok"
@@ -292,6 +295,37 @@ export async function issuesFixture(page: Page, options: Options = {}) {
     sourcesOff: options.sourcesOff === true,
     firstSourceOff: options.firstSourceOff === true,
   };
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: {
+        items: ([
+          "fixed-coding",
+          "fixed-coding-reviewed",
+          "content-factory",
+        ] as const)
+          .map((id) =>
+            presetRead({
+              id,
+              revision: 1,
+              digest: "a".repeat(64),
+              nameKey: `workflowPresets.${id}.name`,
+              steps: [{ id: "brief", uses: "task.brief" }],
+              defaultBudgetLimitUsd: "5.00",
+              availability: {
+                minimumBudgetLimitUsd: null,
+                ...(id === "content-factory" &&
+                    (options.contentFactoryReasons ?? []).length > 0
+                  ? {
+                    status: "setup_required",
+                    reasons: [...options.contentFactoryReasons!],
+                  }
+                  : { status: "ready", reasons: [] }),
+              },
+            })
+          ),
+        nextCursor: null,
+      },
+    }));
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
     (route) =>

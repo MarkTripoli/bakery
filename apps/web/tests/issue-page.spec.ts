@@ -425,6 +425,38 @@ for (
     });
 
     for (const role of ["admin", "developer"] as const) {
+      test(`Start work with Written content and no default agents keeps the dialog open with a field error ${role === "admin" ? "linking Default agents" : "asking an administrator"}`, async ({ page }) => {
+        const seen = await open(page, READY, {
+          role,
+          contentFactoryReasons: ["default_writer_agent_unset"],
+        });
+        await card(page).first().getByRole("button", { name: "Start work" })
+          .click();
+        const dialog = page.getByRole("alertdialog");
+        const workflow = dialog.getByLabel("Workflow");
+        await workflow.selectOption("content-factory");
+        await dialog.getByRole("button", { name: "Start work" }).click();
+        await expect(dialog).toBeVisible();
+        await expect(workflow).toHaveValue("content-factory");
+        if (role === "admin") {
+          await expect(dialog).toContainText(
+            "Written content needs default agents. Set them in Default agents.",
+          );
+          await expect(dialog.getByRole("link", { name: "Default agents" }))
+            .toHaveAttribute("href", "/settings/organization/default-agents");
+          await page.mouse.move(700, 700);
+          await still(page, "issue-start-dialog-needs-default-agents");
+        } else {
+          await expect(dialog).toContainText(
+            "Ask an administrator to set default agents.",
+          );
+          await expect(dialog.getByRole("link", { name: "Default agents" }))
+            .toHaveCount(0);
+        }
+        expect(seen.starts).toHaveLength(0);
+        await expect(card(page).first()).toContainText("Can start");
+      });
+
       test(`Written content without default agents says so and ${role === "admin" ? "offers Set default agents" : "asks an administrator"}`, async ({ page }) => {
         await open(page, NO_DEFAULT_AGENTS, {
           open: [...SEEDS, NO_DEFAULT_AGENTS],

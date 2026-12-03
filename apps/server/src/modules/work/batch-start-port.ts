@@ -8,7 +8,10 @@ import {
 } from "../../platform/database.ts";
 import { type AdmissionResult, admitTicket } from "./ticket-admission.ts";
 import { StandardError } from "@bakery/contracts/http";
-import type { TicketPresetPin } from "@bakery/contracts/ticket-admission";
+import type {
+  TicketPresetPin,
+  TicketReadinessReport,
+} from "@bakery/contracts/ticket-admission";
 import type { TicketSourceReader } from "./ticket-source-reader.ts";
 import type { StartResult } from "./batch-tick.ts";
 
@@ -27,6 +30,20 @@ const CANDIDATES_PER_START = 20;
 /** The reasons that mean the provider did not answer: not the issue's fault, so nothing is passed over. */
 const PROVIDER_DOWN = "provider_unavailable";
 export const WORKFLOW_CANNOT_START = "workflow_cannot_start";
+export const DEFAULT_AGENTS_REQUIRED = "default_agents_required";
+const DEFAULT_AGENT_EVIDENCE = "availability:default_";
+
+function presetPause(report: TicketReadinessReport | null): string | null {
+  const check = report?.checks.find((entry) =>
+    entry.id === "preset_ready" && entry.status !== "pass"
+  );
+  if (check === undefined) return null;
+  return check.evidence.some((item) =>
+      item.ref.startsWith(DEFAULT_AGENT_EVIDENCE)
+    )
+    ? DEFAULT_AGENTS_REQUIRED
+    : WORKFLOW_CANNOT_START;
+}
 
 function workflowRequired(error: unknown): boolean {
   if (!(error instanceof StandardError) || error.code !== "UNPROCESSABLE") {
@@ -191,13 +208,11 @@ export function createBatchStartPort(deps: BatchStartPortDeps) {
         }
         throw error;
       }
-      if (
-        result.kind === "unadmitted" &&
-        result.report.checks.some((check) =>
-          check.id === "preset_ready" && check.status !== "pass"
-        )
-      ) {
-        return { started: false, pause: WORKFLOW_CANNOT_START, passedOver };
+      const pause = result.kind === "unadmitted"
+        ? presetPause(result.report)
+        : null;
+      if (pause !== null) {
+        return { started: false, pause, passedOver };
       }
       if (result.kind === "admitted" && result.request) {
         return {
