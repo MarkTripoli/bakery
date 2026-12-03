@@ -2168,8 +2168,7 @@ function actionOutput(name: string): Schema {
       spec.bounds?.[field] ?? {},
       `${name}.${field}`,
     );
-    // `bounded` states only the bound; keep what the field means in front of it.
-    if (meaning !== undefined && schema.description !== meaning) {
+    if (meaning !== undefined && !schema.description?.startsWith(meaning)) {
       schema = described(schema, `${meaning} ${schema.description}`);
     }
     if (optional) {
