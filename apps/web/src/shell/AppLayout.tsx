@@ -518,7 +518,7 @@ function ShellSidebar(
               ? fixtureProfile?.workspace ?? SHELL_FIXTURE_IDENTITY.workspace
               : organization.data?.name ??
                 (organizationResolving || organization.isPending &&
-                    scope.organizationId !== null
+                    !organization.isPaused && scope.organizationId !== null
                   ? <UI.Skeleton shape="text" />
                   : translate("shell.navigation.organization"))}
           />

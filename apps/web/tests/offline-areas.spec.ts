@@ -157,6 +157,45 @@ async function emptyInstallation(page: Page) {
   );
 }
 
+async function openShell(page: Page, path: string) {
+  const read = [
+    `/v1/organizations/${MOCK_ORGANIZATION_ID}`,
+    `/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
+  ].map((wanted) =>
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname === wanted
+    )
+  );
+  await page.goto(path);
+  await Promise.all(read);
+  await page.waitForLoadState("networkidle");
+}
+
+test("the sidebar draws no placeholder for an organization it cannot read offline", async ({ page, context }) => {
+  await emptyInstallation(page);
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  await page.route(
+    (url) => url.pathname === "/v1/organizations",
+    async (route) => {
+      await released;
+      await route.fallback();
+    },
+  );
+  const asked = page.waitForRequest((request) =>
+    new URL(request.url()).pathname === "/v1/organizations"
+  );
+  await page.goto("/notifications");
+  await asked;
+  const rail = page.locator('[data-ui-component="sidebarNav"]').first();
+  await expect(rail.locator("[data-ui-component=skeleton]")).not.toHaveCount(0);
+  await goOffline(page);
+  release();
+  await expect(rail.getByText("Organization", { exact: true })).toBeVisible();
+  await expect(rail.locator("[data-ui-component=skeleton]")).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(rail.getByText("Fixture Org", { exact: true })).toBeVisible();
+});
+
 const AREAS = [
   { name: "Work", path: "/tasks", read: "/v1/tasks", said: "Work loads" },
   {
@@ -198,11 +237,10 @@ test.describe("desktop: a sidebar area never read, opened offline", () => {
   for (const area of AREAS) {
     test(`${area.name} keeps its frame, says it loads later, then loads`, async ({ page, context }) => {
       await emptyInstallation(page);
-      await page.goto("/notifications");
+      await openShell(page, "/notifications");
       const link = page.getByRole("link", { name: area.name, exact: true })
         .first();
       await expect(link).toBeVisible();
-      await page.waitForLoadState("networkidle");
       await goOffline(page);
       await link.click();
       await expect(page).toHaveURL(new RegExp(`${area.path}$`));
@@ -245,8 +283,7 @@ const PAGES = [
 for (const target of PAGES) {
   test(`${target.name} never read says it loads later`, async ({ page, context }) => {
     await emptyInstallation(page);
-    await page.goto("/notifications");
-    await page.waitForLoadState("networkidle");
+    await openShell(page, "/notifications");
     await goOffline(page);
     await follow(page, target.path);
     const line = page.locator("main").getByTestId("offline-read");
@@ -258,8 +295,7 @@ for (const target of PAGES) {
 
 test("the installation integrations page never read is not busy offline", async ({ page, context }) => {
   await emptyInstallation(page);
-  await page.goto("/settings/appearance");
-  await page.waitForLoadState("networkidle");
+  await openShell(page, "/settings/appearance");
   await goOffline(page);
   await follow(page, "/settings/installation/integrations");
   const card = page.locator('[data-ui-component="integrationAppRegistration"]');
@@ -294,8 +330,7 @@ for (
     ) {
       test(`${target.name} never read shows only the offline line where content starts`, async ({ page, context }) => {
         await emptyInstallation(page);
-        await page.goto("/notifications");
-        await page.waitForLoadState("networkidle");
+        await openShell(page, "/notifications");
         await goOffline(page);
         await follow(page, target.path);
         const main = page.locator("main");
@@ -315,8 +350,7 @@ for (
 
     test("the new task panel says it plainly and is not busy", async ({ page, context }) => {
       await emptyInstallation(page);
-      await page.goto("/notifications");
-      await page.waitForLoadState("networkidle");
+      await openShell(page, "/notifications");
       await goOffline(page);
       await follow(page, "/tasks/new");
       const composer = page.locator('[data-ui-component="taskComposerForm"]');
@@ -332,8 +366,7 @@ for (
 
     test("a workflow editor with nothing read claims nothing about versions or changes", async ({ page, context }) => {
       await emptyInstallation(page);
-      await page.goto("/notifications");
-      await page.waitForLoadState("networkidle");
+      await openShell(page, "/notifications");
       await goOffline(page);
       await follow(
         page,

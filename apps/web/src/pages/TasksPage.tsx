@@ -411,7 +411,9 @@ function InboxResults(
     )
     : state === "offline" || state === "reconnecting"
     ? !unread
-      ? hasRows ? outOfDate : <>{outOfDate}{emptyBlock}</>
+      ? hasRows
+        ? outOfDate
+        : <UI.Stack gap="standard">{outOfDate}{emptyBlock}</UI.Stack>
       : state === "offline"
       ? <OfflineRead message={t("shell.states.areaOfflineWork")} />
       : skeleton

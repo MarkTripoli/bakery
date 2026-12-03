@@ -314,9 +314,15 @@ test("offline over a list already read as empty keeps it and says it may be old"
   await expect(inbox(page)).toHaveAttribute("data-state", "offline");
   await expect(page.locator('[data-ui-component="emptyState"]'))
     .toContainText("No tasks yet");
-  await expect(page.getByText("You are offline. This list may be out of date."))
-    .toBeVisible();
+  const notice = page.locator('[data-ui-component="inlineNotice"]').filter({
+    hasText: "You are offline. This list may be out of date.",
+  });
+  await expect(notice).toBeVisible();
   await expect(page.getByTestId("offline-read")).toHaveCount(0);
+  const above = (await notice.boundingBox())!;
+  const below = (await page.locator('[data-ui-component="emptyState"]')
+    .boundingBox())!;
+  expect(below.y - above.y - above.height).toBeGreaterThanOrEqual(8);
   await still(page, "work-offline-read");
   await context.setOffline(false);
 });
