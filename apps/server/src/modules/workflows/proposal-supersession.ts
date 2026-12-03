@@ -46,46 +46,61 @@ export async function supersedeWaitingProposals(
   );
   const settled: string[] = [];
   for (const { id } of waiting.rows) {
-    const row = (await transaction.query<
-      { id: string; version: number; conversation_id: string }
-    >(
-      `update bakery.workflow_definition_proposals
-          set state = $4, superseded_by_version_id = $3,
-              decided_at = now(), updated_at = now(), version = version + 1
-        where organization_id = $1 and id = $2 and state = $5
-        returning id, version, conversation_id`,
-      [
-        facts.organizationId,
-        id,
-        facts.versionId,
-        DefinitionProposalState.Superseded,
-        DefinitionProposalState.Waiting,
-      ],
-    )).rows[0];
-    if (!row) throw new Error("DEFINITION_PROPOSAL_SUPERSEDE_FAILED");
-    await appendAudit(transaction, {
-      organizationId: facts.organizationId,
-      principalId: facts.principalId,
-      operation: "workflowDefinitionProposals.supersede",
-      resourceType: "workflow_definition_proposal",
-      resourceId: row.id,
-      requestId: facts.requestId,
-      traceId: facts.traceId,
-      details: {
-        workflowId: facts.workflowId,
-        supersededByVersionId: facts.versionId,
-      },
-    });
-    await appendDomainEvent(transaction, {
-      organizationId: facts.organizationId,
-      conversationId: row.conversation_id,
-      eventType: "workflowDefinitionProposal.superseded",
-      aggregateId: row.id,
-      aggregateVersion: row.version,
-      payload: { resourceId: row.id, resourceVersion: row.version },
-      traceId: facts.traceId,
-    });
-    settled.push(row.id);
+    await supersedeProposal(transaction, facts, id);
+    settled.push(id);
   }
   return settled;
+}
+
+export async function supersedeProposal(
+  transaction: PgTransactionClient,
+  facts: Readonly<{
+    organizationId: string;
+    workflowId: string;
+    versionId: string;
+    principalId: string | null;
+    requestId: string;
+    traceId: string;
+  }>,
+  proposalId: string,
+): Promise<void> {
+  const row = (await transaction.query<
+    { id: string; version: number; conversation_id: string }
+  >(
+    `update bakery.workflow_definition_proposals
+        set state = $4, superseded_by_version_id = $3,
+            decided_at = now(), updated_at = now(), version = version + 1
+      where organization_id = $1 and id = $2 and state = $5
+      returning id, version, conversation_id`,
+    [
+      facts.organizationId,
+      proposalId,
+      facts.versionId,
+      DefinitionProposalState.Superseded,
+      DefinitionProposalState.Waiting,
+    ],
+  )).rows[0];
+  if (!row) throw new Error("DEFINITION_PROPOSAL_SUPERSEDE_FAILED");
+  await appendAudit(transaction, {
+    organizationId: facts.organizationId,
+    principalId: facts.principalId,
+    operation: "workflowDefinitionProposals.supersede",
+    resourceType: "workflow_definition_proposal",
+    resourceId: row.id,
+    requestId: facts.requestId,
+    traceId: facts.traceId,
+    details: {
+      workflowId: facts.workflowId,
+      supersededByVersionId: facts.versionId,
+    },
+  });
+  await appendDomainEvent(transaction, {
+    organizationId: facts.organizationId,
+    conversationId: row.conversation_id,
+    eventType: "workflowDefinitionProposal.superseded",
+    aggregateId: row.id,
+    aggregateVersion: row.version,
+    payload: { resourceId: row.id, resourceVersion: row.version },
+    traceId: facts.traceId,
+  });
 }
