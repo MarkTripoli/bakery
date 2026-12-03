@@ -76,11 +76,7 @@ async function snapshotFor(document: Awaited<ReturnType<typeof looping>>) {
 const stored = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 async function runtimeOf(document: Awaited<ReturnType<typeof looping>>) {
-  const runtime = await planRuntimeFromSnapshot(
-    stored(await snapshotFor(document)),
-  );
-  assert(runtime !== null);
-  return runtime;
+  return await planRuntimeFromSnapshot(stored(await snapshotFor(document)));
 }
 
 // --- the snapshot
@@ -161,7 +157,6 @@ Deno.test("a plan's runtime survives storage and resolves to the pinned revision
   const document = await looping();
   const snapshot = await snapshotFor(document);
   const runtime = await planRuntimeFromSnapshot(stored(snapshot));
-  assert(runtime !== null);
   assertEquals(runtime.pin, snapshot.runtime.pin);
   assertEquals(runtime.document, document);
   assert(
