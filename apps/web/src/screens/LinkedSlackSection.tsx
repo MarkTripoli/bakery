@@ -3,6 +3,7 @@ import { formatDate, type MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const INTEGRATIONS_PATH = "/settings/organization/integrations";
 
@@ -169,7 +170,15 @@ function useSlackRow(
     iso === null
       ? ""
       : formatDate(new Date(iso), locale, { timeZone, dateStyle: "medium" });
-  if (status.kind === "loading") return { description: <UI.Skeleton /> };
+  if (status.kind === "loading") {
+    return {
+      description: (
+        <LoadingArea>
+          <UI.Skeleton />
+        </LoadingArea>
+      ),
+    };
+  }
   if (status.kind === "failed") {
     return {
       description: translate("settings.security.linked.slack.loadFailed"),

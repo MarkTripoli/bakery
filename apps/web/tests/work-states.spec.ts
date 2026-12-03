@@ -306,16 +306,24 @@ test("the phone Search panel opens inside the screen", async ({ page }) => {
   }
 });
 
-test("offline with nothing loaded says so, and the list is not blank", async ({ page, context }) => {
+test("offline over a list already read as empty keeps it and says it may be old", async ({ page, context }) => {
   await prepare(page);
   await page.goto("/tasks");
   await expect(inbox(page)).toHaveAttribute("data-state", "empty");
   await context.setOffline(true);
   await expect(inbox(page)).toHaveAttribute("data-state", "offline");
-  const empty = page.locator('[data-ui-component="emptyState"]');
-  await expect(empty).toContainText("You are offline");
-  await expect(empty).toContainText("Work appears when you are back online.");
-  await still(page, "work-offline");
+  await expect(page.locator('[data-ui-component="emptyState"]'))
+    .toContainText("No tasks yet");
+  const notice = page.locator('[data-ui-component="inlineNotice"]').filter({
+    hasText: "You are offline. This list may be out of date.",
+  });
+  await expect(notice).toBeVisible();
+  await expect(page.getByTestId("offline-read")).toHaveCount(0);
+  const above = (await notice.boundingBox())!;
+  const below = (await page.locator('[data-ui-component="emptyState"]')
+    .boundingBox())!;
+  expect(below.y - above.y - above.height).toBeGreaterThanOrEqual(8);
+  await still(page, "work-offline-read");
   await context.setOffline(false);
 });
 
@@ -360,7 +368,7 @@ test("a task that fails to load says so, with Try again and Back to Work", async
   await expect(error).toHaveCount(0);
 });
 
-test("a task page that is offline and not loaded shows the offline page", async ({ page, context }) => {
+test("a task page that is offline and not loaded says it loads later", async ({ page, context }) => {
   await prepare(page);
   await page.goto("/tasks");
   await context.setOffline(true);
@@ -368,12 +376,9 @@ test("a task page that is offline and not loaded shows the offline page", async 
     history.pushState({}, "", `/tasks/${id}`);
     dispatchEvent(new PopStateEvent("popstate"));
   }, taskId);
-  const offline = page.getByTestId("status-offline");
-  await expect(offline).toContainText("You’re offline");
-  await expect(offline).toContainText(
-    "Bakery reconnects by itself when your connection is back.",
+  await expect(page.getByTestId("offline-read")).toHaveText(
+    "You’re offline. This task loads when the connection is back.",
   );
-  await expect(offline.getByRole("button", { name: "Try again", exact: true }))
-    .toBeVisible();
+  await expect(page.getByTestId("status-offline")).toHaveCount(0);
   await context.setOffline(false);
 });

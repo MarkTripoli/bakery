@@ -13,6 +13,7 @@ import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import {
   belongsToWords,
   changedWhen,
@@ -189,14 +190,16 @@ export function SkillsTab(
     );
   } else if (skills.isPending) {
     body = (
-      <UI.Stack gap="standard" aria-busy="true">
-        <UI.Text variant="muted" role="status">
-          {translate("library.skills.loading")}
-        </UI.Text>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack gap="standard" aria-busy="true">
+          <UI.Text variant="muted" role="status">
+            {translate("library.skills.loading")}
+          </UI.Text>
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     );
   } else if (rows.length === 0) {
     const empty = emptyWords(filter, q);

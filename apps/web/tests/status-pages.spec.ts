@@ -169,48 +169,21 @@ for (
       await expect(status).toHaveCount(0);
     });
 
-    test("losing the connection shows the offline page, and it recovers when the connection returns", async ({ page, context }) => {
-      const state = await organizationsAnswer(page, "ok");
-      await page.route("**/v1/me/profile", (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            principalId: "00000000-0000-4000-8000-000000000001",
-            name: "Alex Morgan",
-            firstName: "Alex",
-            lastName: "Morgan",
-            title: null,
-            image: null,
-            email: "alex.morgan@example.com",
-            emailVerified: true,
-            version: 3,
-            updatedAt: "2026-01-02T00:00:00.000Z",
-          }),
-        }));
-      await page.goto("/settings/profile");
-      await expect(page.getByLabel("Display name")).toBeVisible();
-      await context.setOffline(true);
-      state.mode = "network";
-      await page.evaluate(() => {
-        history.pushState({}, "", "/machines");
-        globalThis.dispatchEvent(new PopStateEvent("popstate"));
+    test("the offline and reconnecting pictures are fetched while still online", async ({ page }) => {
+      const fetched = new Set<string>();
+      page.on("requestfinished", (request) => {
+        if (request.resourceType() !== "image") return;
+        const name = /\/(offline|reconnecting)-(?:light|dark)[^/]*$/.exec(
+          new URL(request.url()).pathname,
+        )?.[1];
+        if (name !== undefined) fetched.add(name);
       });
-      await expect(heading(page, "You’re offline")).toBeVisible();
-      await expect(page.getByTestId("status-offline")).toContainText(
-        "Bakery reconnects by itself when your connection is back.",
-      );
-      const scene = page.getByTestId("status-offline").locator("img");
-      await expect(scene).toHaveCount(1);
-      await expect.poll(() =>
-        scene.evaluate((image: HTMLImageElement) =>
-          image.complete && image.naturalWidth > 0
-        )
-      ).toBe(true);
-      await still(page, "status-offline");
-      state.mode = "ok";
-      await context.setOffline(false);
-      await expect(page.getByTestId("status-offline")).toHaveCount(0);
+      await organizationsAnswer(page, "ok");
+      await page.goto("/organizations");
+      await expect.poll(() => [...fetched].sort()).toEqual([
+        "offline",
+        "reconnecting",
+      ]);
     });
   });
 }

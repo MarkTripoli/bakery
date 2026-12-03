@@ -51,6 +51,7 @@ import {
 
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { ShellSlot } from "../../shell/shell-slots.tsx";
@@ -2002,9 +2003,11 @@ export function WorkflowEditorPage(
     )
     : loading
     ? (
-      <UI.Text aria-busy="true" role="status">
-        {translate("library.workflow.loading" as never)}
-      </UI.Text>
+      <LoadingArea>
+        <UI.Text aria-busy="true" role="status">
+          {translate("library.workflow.loading" as never)}
+        </UI.Text>
+      </LoadingArea>
     )
     : draft === null
     ? (
@@ -2272,13 +2275,15 @@ export function WorkflowEditorPage(
           translate("library.editor.title" as never)}
         subtitle={forbidden ? undefined : (
           <UI.Stack gap="compact">
-            <UI.Text variant="muted">
-              {inUse === null
-                ? translate("library.editor.version.draft" as never)
-                : translate("library.editor.version.inUse" as never, {
-                  version: inUse.revision,
-                })}
-            </UI.Text>
+            {versions.data === undefined ? null : (
+              <UI.Text variant="muted">
+                {inUse === null
+                  ? translate("library.editor.version.draft" as never)
+                  : translate("library.editor.version.inUse" as never, {
+                    version: inUse.revision,
+                  })}
+              </UI.Text>
+            )}
             {shownSave.kind !== "conflict" ? null : (
               <UI.AlertBanner
                 action={
@@ -2294,7 +2299,7 @@ export function WorkflowEditorPage(
                 {translate("library.editor.conflict")}
               </UI.AlertBanner>
             )}
-            {!away || !canManage
+            {!away || !canManage || draft === null
               ? null
               : (
                 <UI.InlineNotice tone="warning" role="status">

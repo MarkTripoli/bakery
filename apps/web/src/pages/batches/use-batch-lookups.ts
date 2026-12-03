@@ -8,6 +8,7 @@ import {
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useAccessRefusal } from "../../app/no-access.tsx";
+import { waitsForConnection } from "../../shell/offline-read.tsx";
 import { presetOfPolicy } from "../issue-sources.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -102,6 +103,7 @@ export function useBatchLookups() {
       .sort(byName),
     /** True once the issue sources have been read, so "none are taking issues" can be said. */
     sourcesReady: sources.isSuccess,
+    unread: [repositories, sources].some(waitsForConnection),
     repositoryName,
     presetOf,
     personName,

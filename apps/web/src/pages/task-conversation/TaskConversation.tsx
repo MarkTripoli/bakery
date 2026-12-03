@@ -41,6 +41,11 @@ import { NowLineOutlet, NowLineProvider } from "../now-line-slot.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useSession } from "../../app/session-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import {
+  LoadingArea,
+  useOffline,
+  waitsForConnection,
+} from "../../shell/offline-read.tsx";
 import { StartedByAgent } from "../task-activity/StartedByAgent.tsx";
 import { TaskFromIssue } from "../TaskFromIssue.tsx";
 import { TaskBrief } from "./TaskBrief.tsx";
@@ -142,6 +147,7 @@ export function TaskConversation(
   const conversationId = task.conversationId;
   const connectivity = useConnectivity();
   const online = connectivity === "online";
+  const offline = useOffline();
   const enabled = organizationId !== null;
   const refreshRef = useRef<() => void>(() => {});
   const live = useLiveEvents(
@@ -476,7 +482,9 @@ export function TaskConversation(
   const hardError = messages.isError && messages.data === undefined;
   const stale = messages.isError && messages.data !== undefined;
   const sectionReads = [plans, approvals, questions];
-  const sectionsLoading = sectionReads.some((read) => read.isLoading);
+  const sectionsLoading = sectionReads.some((read) =>
+    read.isLoading || waitsForConnection(read)
+  );
   const sectionForbidden = sectionReads.some((read) =>
     read.error?.kind === "problem" && read.error.problem.status === 403
   );
@@ -642,17 +650,21 @@ export function TaskConversation(
     if (phone) setPlanOpen(true);
     setWantedQuestion(questionId);
   };
-  const planCard = sectionsLoading
+  const planWaiting = sectionsLoading &&
+    !(offline && (Boolean(revision) || shownQuestions.length > 0));
+  const planCard = planWaiting
     ? (
-      <UI.Stack
-        aria-busy="true"
-        aria-label={t("tasks.conversation.sections.loading")}
-        data-ui-region="sections-loading"
-        gap="compact"
-        role="status"
-      >
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack
+          aria-busy="true"
+          aria-label={t("tasks.conversation.sections.loading")}
+          data-ui-region="sections-loading"
+          gap="compact"
+          role="status"
+        >
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     )
     : content && !shownQuestions[0]
     ? (
@@ -689,15 +701,17 @@ export function TaskConversation(
       <Participants people={people} />
       {sectionsLoading && (
         <UI.PaneSection data-ui-region="sections-loading">
-          <UI.Stack
-            aria-busy="true"
-            aria-label={t("tasks.conversation.sections.loading")}
-            gap="compact"
-            role="status"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={t("tasks.conversation.sections.loading")}
+              gap="compact"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.PaneSection>
       )}
       {sectionForbidden && (
@@ -748,7 +762,10 @@ export function TaskConversation(
           />
         </UI.PaneSection>
       ))}
-      <UnplacedProposals placedMessageIds={placedMessageIds} />
+      <UnplacedProposals
+        offlineLineShown={offline && sectionsLoading}
+        placedMessageIds={placedMessageIds}
+      />
       {plan?.body}
       {!phone && aside}
       <UI.PaneSection>
@@ -1067,17 +1084,19 @@ export function TaskConversation(
           />
           {loading
             ? (
-              <UI.Stack
-                aria-busy="true"
-                aria-label={t("tasks.conversation.loading")}
-                data-testid="conversation-loading"
-                gap="compact"
-                role="status"
-              >
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <LoadingArea>
+                <UI.Stack
+                  aria-busy="true"
+                  aria-label={t("tasks.conversation.loading")}
+                  data-testid="conversation-loading"
+                  gap="compact"
+                  role="status"
+                >
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </LoadingArea>
             )
             : failed
             ? (
@@ -1145,7 +1164,8 @@ export function TaskConversation(
                 ))}
               </UI.Stack>
             )}
-          {phone && cardAfter < 0 && planCard}
+          {phone && cardAfter < 0 && !(offline && loading && planWaiting) &&
+            planCard}
           {extras}
           {phone && aside}
         </UI.TaskDetail>

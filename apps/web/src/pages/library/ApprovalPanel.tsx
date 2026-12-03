@@ -3,6 +3,11 @@ import * as UI from "@bakery/ui";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
+  LoadingArea,
+  OfflineRead,
+  useOffline,
+} from "../../shell/offline-read.tsx";
+import {
   APPROVAL_LABEL_MAX,
   APPROVAL_MAX_PEOPLE,
   APPROVAL_PROMPT_MAX,
@@ -71,9 +76,19 @@ function ReadOnlyApproval({ fields, people }: ApprovalPanelProps) {
   const asked = fields.audience.length === 0
     ? copy("owner")
     : fields.audience.map((id) => personName(people, id, copy)).join(", ");
+  const namesUnread = people.state === "loading" &&
+    fields.audience.some((id) =>
+      people.list.every((one) => one.principalId !== id)
+    );
   return (
     <UI.Stack gap="compact">
-      <UI.Text>{copy("readAsks", { who: asked })}</UI.Text>
+      {namesUnread
+        ? (
+          <LoadingArea>
+            <UI.Text>{copy("loading")}</UI.Text>
+          </LoadingArea>
+        )
+        : <UI.Text>{copy("readAsks", { who: asked })}</UI.Text>}
       <UI.Text>{copy("readWhat", { prompt: fields.prompt })}</UI.Text>
       <UI.Text>
         {copy(fields.allowRequestChanges ? "readThree" : "readTwo")}
@@ -100,6 +115,7 @@ function EditableApproval(
 ) {
   const { fields, onChange, people, focus } = props;
   const copy = useApprovalCopy();
+  const offline = useOffline();
   const base = useId();
   const promptId = `${base}-prompt`;
   const audienceId = `${base}-audience`;
@@ -142,37 +158,39 @@ function EditableApproval(
   return (
     <UI.Stack gap="standard" data-testid="approval-fields">
       <UI.Stack gap="tight">
-        <UI.Combobox
-          disabled={people.state !== "ready" ||
-            fields.audience.length >= APPROVAL_MAX_PEOPLE}
-          error={props.audienceProblems.length === 0
-            ? undefined
-            : props.audienceProblems.join(" ")}
-          id={audienceId}
-          label={copy("who")}
-          onChange={(event) => {
-            const id = event.currentTarget.value;
-            if (id === "") return;
-            onChange({ ...fields, audience: [...fields.audience, id] });
-          }}
-          options={[
-            {
-              value: "",
-              label: copy(
-                people.state === "loading"
-                  ? "loading"
-                  : free.length === 0
-                  ? "nobodyLeft"
-                  : "add",
-              ),
-            },
-            ...free.map((one) => ({
-              value: one.principalId,
-              label: one.displayName,
-            })),
-          ]}
-          value=""
-        />
+        {offline && people.state === "loading" ? <OfflineRead /> : (
+          <UI.Combobox
+            disabled={people.state !== "ready" ||
+              fields.audience.length >= APPROVAL_MAX_PEOPLE}
+            error={props.audienceProblems.length === 0
+              ? undefined
+              : props.audienceProblems.join(" ")}
+            id={audienceId}
+            label={copy("who")}
+            onChange={(event) => {
+              const id = event.currentTarget.value;
+              if (id === "") return;
+              onChange({ ...fields, audience: [...fields.audience, id] });
+            }}
+            options={[
+              {
+                value: "",
+                label: copy(
+                  people.state === "loading"
+                    ? "loading"
+                    : free.length === 0
+                    ? "nobodyLeft"
+                    : "add",
+                ),
+              },
+              ...free.map((one) => ({
+                value: one.principalId,
+                label: one.displayName,
+              })),
+            ]}
+            value=""
+          />
+        )}
         {people.state === "failed"
           ? (
             <UI.InlineNotice

@@ -1,5 +1,6 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export type RevokeSessionsScreenProps = {
   /** `loading`/`error` cover the session list the count comes from. */
@@ -67,10 +68,12 @@ export function RevokeSessionsScreen(
       <UI.SettingsContent data-testid="revoke-sessions">
         {state === "loading"
           ? (
-            <UI.Stack data-testid="revoke-sessions-loading" gap="compact">
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea>
+              <UI.Stack data-testid="revoke-sessions-loading" gap="compact">
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )
           : (
             <UI.ErrorState

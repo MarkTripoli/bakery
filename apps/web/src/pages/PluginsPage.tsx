@@ -47,6 +47,7 @@ import {
   changeFailureOf,
   usePluginChanges,
 } from "./plugins/use-plugin-changes.ts";
+import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 type Dialog =
   | { readonly kind: "install"; readonly plugin: AvailablePlugin }
@@ -82,6 +83,7 @@ export function PluginsPage() {
     refetching: installs.isFetching,
     dataUpdatedAt: installs.dataUpdatedAt,
   });
+  const areaOffline = useOffline();
   const changes = usePluginChanges();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [failure, setFailure] = useState<ChangeFailure | null>(null);
@@ -278,7 +280,7 @@ export function PluginsPage() {
             </UI.InlineNotice>
           )
           : null}
-        {offline
+        {offline && !(loading && areaOffline)
           ? (
             <UI.InlineNotice tone="warning" role="status">
               {translate("settings.plugins.offline")}
@@ -318,18 +320,20 @@ export function PluginsPage() {
           )
           : loading
           ? (
-            <UI.Stack
-              gap="standard"
-              role="list"
-              aria-busy="true"
-              aria-label={translate("settings.plugins.loading")}
-            >
-              {[0, 1, 2].map((index) => (
-                <div key={index} role="listitem">
-                  <UI.Skeleton shape="row" />
-                </div>
-              ))}
-            </UI.Stack>
+            <LoadingArea>
+              <UI.Stack
+                gap="standard"
+                role="list"
+                aria-busy="true"
+                aria-label={translate("settings.plugins.loading")}
+              >
+                {[0, 1, 2].map((index) => (
+                  <div key={index} role="listitem">
+                    <UI.Skeleton shape="row" />
+                  </div>
+                ))}
+              </UI.Stack>
+            </LoadingArea>
           )
           : installed.length === 0 && available.length === 0
           ? (

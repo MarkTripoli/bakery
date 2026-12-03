@@ -29,6 +29,7 @@ import {
 import { ArtifactPreviewBody } from "./ArtifactContentPreview.tsx";
 import { FingerprintRow } from "./FingerprintRow.tsx";
 import { stepLabels } from "./task-timeline.ts";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 /** Preview window: bounded text, far below the 64 KiB extraction cap. */
 const PREVIEW_BYTES = 8_192;
@@ -52,6 +53,7 @@ export function TaskArtifactPane(
   const { translate: t, locale } = useI18n();
   const refuses = useAccessRefusal();
   const guest = useGuestRole();
+  const areaOffline = useOffline();
   const translateForSize = (
     key: string,
     values?: Record<string, string | number>,
@@ -288,6 +290,7 @@ export function TaskArtifactPane(
       </UI.PaneSection>
     );
   }
+  const unread = areaOffline && state === "loading";
   const labels: UI.ArtifactPaneLabels = {
     paneTitle: t("tasks.artifactPane.label"),
     versionSelect: t("tasks.artifactPane.versionSelect"),
@@ -393,8 +396,8 @@ export function TaskArtifactPane(
       onVersionChange={(versionId) =>
         artifact && setPicked({ artifactId: artifact.id, versionId })}
       openHref={openHref}
-      preview={preview}
-      state={state}
+      preview={preview ?? (unread ? <OfflineRead /> : undefined)}
+      state={unread ? "ready" : state}
       title={artifact?.name}
       version={selected?.id ?? ""}
       versions={list.map((item) => ({

@@ -21,6 +21,7 @@ import {
   type SourceRow,
   sourceRows,
 } from "./issue-sources.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** What one repository's save did. */
 type Outcome = "saved" | "changed" | "failed";
@@ -163,9 +164,11 @@ export function ChooseRepositoriesSheet({ onClose }: { onClose: () => void }) {
         </UI.Text>
         {loading
           ? (
-            <UI.Text variant="muted" role="status">
-              {translate("issues.choose.loading" as never)}
-            </UI.Text>
+            <LoadingArea>
+              <UI.Text variant="muted" role="status">
+                {translate("issues.choose.loading" as never)}
+              </UI.Text>
+            </LoadingArea>
           )
           : loadFailed
           ? (
@@ -316,7 +319,7 @@ export function ChooseRepositoriesSheet({ onClose }: { onClose: () => void }) {
               })}
             </UI.Stack>
           )}
-        {offline
+        {offline && !loading
           ? (
             <UI.Text variant="caption">
               {translate("issues.card.offline" as never)}

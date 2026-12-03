@@ -39,6 +39,7 @@ import {
   projectFailure,
   useProjectMutations,
 } from "./projects/useProjectMutations.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 type Dialog =
   | { readonly kind: "add" }
@@ -268,7 +269,7 @@ export function ProjectsPage() {
             )
             : null}
         />
-        {offline
+        {offline && !loading
           ? (
             <UI.InlineNotice tone="information">
               {translate("projects.list.offline" as never)}
@@ -279,14 +280,20 @@ export function ProjectsPage() {
           ? <NoAccess page={translate("projects.list.title" as never)} />
           : loading
           ? (
-            <UI.Stack gap="standard" aria-busy="true">
-              <UI.Text variant="muted" role="status">
-                {translate("projects.list.loading" as never)}
-              </UI.Text>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea
+              offlineMessage={translate(
+                "shell.states.areaOfflineProjects" as never,
+              )}
+            >
+              <UI.Stack gap="standard" aria-busy="true">
+                <UI.Text variant="muted" role="status">
+                  {translate("projects.list.loading" as never)}
+                </UI.Text>
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )
           : loadFailed
           ? (

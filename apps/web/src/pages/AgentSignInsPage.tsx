@@ -31,6 +31,7 @@ import {
   SignInRows,
   useSignInChanges,
 } from "./SignInRows.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 function useDebounced<T>(value: T, delayMs: number): T {
   const [settled, setSettled] = useState(value);
@@ -101,11 +102,13 @@ export function AgentSignInsPage() {
     )
     : list.isPending
     ? (
-      <UI.Stack gap="compact">
-        <UI.Skeleton shape="text" />
-        <UI.Skeleton shape="text" />
-        <UI.Skeleton shape="text" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack gap="compact">
+          <UI.Skeleton shape="text" />
+          <UI.Skeleton shape="text" />
+          <UI.Skeleton shape="text" />
+        </UI.Stack>
+      </LoadingArea>
     )
     : rows.length === 0
     ? filtering
@@ -188,9 +191,11 @@ export function AgentSignInsPage() {
         >
           {checking
             ? (
-              <UI.AlertBanner tone="information">
-                {say("settings.signIns.loading")}
-              </UI.AlertBanner>
+              <LoadingArea>
+                <UI.AlertBanner tone="information">
+                  {say("settings.signIns.loading")}
+                </UI.AlertBanner>
+              </LoadingArea>
             )
             : forbidden
             ? (

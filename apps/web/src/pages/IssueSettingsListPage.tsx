@@ -20,6 +20,7 @@ import {
   readAgeOf,
   type SourceBadge,
 } from "./issues/settings-model.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const BADGE_TONE: Record<
   SourceBadge,
@@ -87,7 +88,11 @@ export function IssueSettingsListPage() {
       {refused
         ? <NoAccess page={translate("issues.settings.title")} />
         : loading
-        ? <UI.Skeleton shape="row" />
+        ? (
+          <LoadingArea>
+            <UI.Skeleton shape="row" />
+          </LoadingArea>
+        )
         : failed
         ? (
           <UI.ErrorState

@@ -4,6 +4,7 @@ import type { MessageKey } from "@bakery/i18n";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { NoAccess } from "../../app/no-access.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { ShellSlot } from "../../shell/shell-slots.tsx";
 import {
   type ConnectionStatus,
@@ -206,14 +207,16 @@ export function ConnectionView(props: ConnectionViewProps) {
       />
       {state === "loading"
         ? (
-          <UI.Stack
-            aria-label={translate("settings.connections.loading")}
-            gap="compact"
-            role="status"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-label={translate("settings.connections.loading")}
+              gap="compact"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )
         : state === "forbidden"
         ? <NoAccess page={translate("settings.connections.title")} />
@@ -644,9 +647,11 @@ function RepositoriesSection(
         : null}
       {repositories.state === "loading"
         ? (
-          <UI.Text aria-busy="true" role="status">
-            {translate("settings.connections.repositories.loading")}
-          </UI.Text>
+          <LoadingArea>
+            <UI.Text aria-busy="true" role="status">
+              {translate("settings.connections.repositories.loading")}
+            </UI.Text>
+          </LoadingArea>
         )
         : repositories.state === "error"
         ? (
