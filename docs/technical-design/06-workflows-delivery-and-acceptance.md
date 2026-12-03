@@ -624,7 +624,8 @@ DeployOutput         = {deploymentId: uuid, commitSha: string minLength=1, statu
 HealthInput          = {deploymentId: uuid}
 HealthOutput         = {deploymentId: uuid, status: enum(healthy|degraded|failed), checkedAt: datetime, evidenceArtifact: ArtifactRef}
 FreeformInput        = {prompt: string minLength=1, maxTurns: integer 1..50, timeout: duration, maxCostUsd: number 0..100, allowedTools: string[] maxItems=20}
-FreeformOutput       = {sessionId: uuid, artifacts: ArtifactRef[], status: enum(completed|failed|canceled|timed_out)}
+FreeformOutput       = {sessionId: uuid, artifacts: ArtifactRef[], status: enum(completed|failed|canceled|timed_out), claudeCodeVersion?: string|null, codexVersion?: string|null, piVersion?: string|null, model?: string|null, telemetry?: FreeformTelemetry}
+FreeformTelemetry    = {total_cost_usd?: number|null, tokens?: number, cost_usd?: number, unpriced_tokens?: number}
 EmptyInput           = {}
 EmptyOutput          = {}
 ArtifactPublishInput = {artifact: ArtifactRef}

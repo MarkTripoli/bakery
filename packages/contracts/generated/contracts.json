@@ -79477,6 +79477,94 @@
                             "timed_out"
                           ],
                           "description": "FreeformOutput.status output."
+                        },
+                        "claudeCodeVersion": {
+                          "description": "FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "FreeformOutput.claudeCodeVersion emitted by the worker action."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ]
+                        },
+                        "codexVersion": {
+                          "description": "FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "FreeformOutput.codexVersion emitted by the worker action."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ]
+                        },
+                        "piVersion": {
+                          "description": "FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "FreeformOutput.piVersion emitted by the worker action."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ]
+                        },
+                        "model": {
+                          "description": "FreeformOutput.model output may be omitted by adapters that do not expose it.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "FreeformOutput.model emitted by the worker action."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ]
+                        },
+                        "telemetry": {
+                          "description": "FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+                          "type": "object",
+                          "properties": {
+                            "total_cost_usd": {
+                              "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Null indicates that the value is unavailable."
+                                }
+                              ]
+                            },
+                            "tokens": {
+                              "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                              "type": "number"
+                            },
+                            "cost_usd": {
+                              "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                              "type": "number"
+                            },
+                            "unpriced_tokens": {
+                              "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                              "type": "number"
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -315845,6 +315933,39 @@
           "additionalProperties": false,
           "description": "ReviewOutput is the pinned worker action output contract."
         },
+        "FreeformTelemetry": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "total_cost_usd": {
+              "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "number",
+                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "tokens": {
+              "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+              "type": "number"
+            },
+            "cost_usd": {
+              "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+              "type": "number"
+            },
+            "unpriced_tokens": {
+              "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "FreeformTelemetry is the pinned worker action output contract."
+        },
         "FreeformOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -315897,6 +316018,94 @@
                 "timed_out"
               ],
               "description": "FreeformOutput.status output."
+            },
+            "claudeCodeVersion": {
+              "description": "FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "FreeformOutput.claudeCodeVersion emitted by the worker action."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "codexVersion": {
+              "description": "FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "FreeformOutput.codexVersion emitted by the worker action."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "piVersion": {
+              "description": "FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "FreeformOutput.piVersion emitted by the worker action."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "model": {
+              "description": "FreeformOutput.model output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "FreeformOutput.model emitted by the worker action."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "telemetry": {
+              "description": "FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+              "type": "object",
+              "properties": {
+                "total_cost_usd": {
+                  "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
+                },
+                "tokens": {
+                  "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                  "type": "number"
+                },
+                "cost_usd": {
+                  "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                  "type": "number"
+                },
+                "unpriced_tokens": {
+                  "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "required": [
@@ -333790,6 +333999,94 @@
                         "timed_out"
                       ],
                       "description": "FreeformOutput.status output."
+                    },
+                    "claudeCodeVersion": {
+                      "description": "FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "FreeformOutput.claudeCodeVersion emitted by the worker action."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
+                    "codexVersion": {
+                      "description": "FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "FreeformOutput.codexVersion emitted by the worker action."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
+                    "piVersion": {
+                      "description": "FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "FreeformOutput.piVersion emitted by the worker action."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
+                    "model": {
+                      "description": "FreeformOutput.model output may be omitted by adapters that do not expose it.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "FreeformOutput.model emitted by the worker action."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
+                    "telemetry": {
+                      "description": "FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+                      "type": "object",
+                      "properties": {
+                        "total_cost_usd": {
+                          "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ]
+                        },
+                        "tokens": {
+                          "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                          "type": "number"
+                        },
+                        "cost_usd": {
+                          "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                          "type": "number"
+                        },
+                        "unpriced_tokens": {
+                          "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                          "type": "number"
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -570666,6 +570963,39 @@
       "additionalProperties": false,
       "description": "ReviewOutput is the pinned worker action output contract."
     },
+    "FreeformTelemetry": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "total_cost_usd": {
+          "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+          "anyOf": [
+            {
+              "type": "number",
+              "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "tokens": {
+          "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+          "type": "number"
+        },
+        "cost_usd": {
+          "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+          "type": "number"
+        },
+        "unpriced_tokens": {
+          "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+          "type": "number"
+        }
+      },
+      "additionalProperties": false,
+      "description": "FreeformTelemetry is the pinned worker action output contract."
+    },
     "FreeformOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -570718,6 +571048,94 @@
             "timed_out"
           ],
           "description": "FreeformOutput.status output."
+        },
+        "claudeCodeVersion": {
+          "description": "FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "FreeformOutput.claudeCodeVersion emitted by the worker action."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "codexVersion": {
+          "description": "FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "FreeformOutput.codexVersion emitted by the worker action."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "piVersion": {
+          "description": "FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "FreeformOutput.piVersion emitted by the worker action."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "model": {
+          "description": "FreeformOutput.model output may be omitted by adapters that do not expose it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "FreeformOutput.model emitted by the worker action."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "telemetry": {
+          "description": "FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+          "type": "object",
+          "properties": {
+            "total_cost_usd": {
+              "description": "FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "number",
+                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "tokens": {
+              "description": "FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+              "type": "number"
+            },
+            "cost_usd": {
+              "description": "FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+              "type": "number"
+            },
+            "unpriced_tokens": {
+              "description": "FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [

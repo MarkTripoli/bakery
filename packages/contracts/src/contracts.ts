@@ -2022,11 +2022,42 @@ const actionSpecs: Record<
         "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval.",
     },
   },
+  FreeformTelemetry: {
+    fields: {
+      total_cost_usd: "number|null?",
+      tokens: "number?",
+      cost_usd: "number?",
+      unpriced_tokens: "number?",
+    },
+    meanings: {
+      total_cost_usd:
+        "Cost in US dollars Claude Code reported for the session, or null when it reported none.",
+      tokens: "Tokens Codex reported across the session's turns.",
+      cost_usd: "Cost in US dollars Pi reported for the priced calls.",
+      unpriced_tokens: "Tokens Pi reported for calls that carried no price.",
+    },
+  },
   FreeformOutput: {
     fields: {
       sessionId: "uuid",
       artifacts: "ArtifactRef[]",
       status: "enum(completed|failed|canceled|timed_out)",
+      claudeCodeVersion: "string|null?",
+      codexVersion: "string|null?",
+      piVersion: "string|null?",
+      model: "string|null?",
+      telemetry: "FreeformTelemetry?",
+    },
+    meanings: {
+      claudeCodeVersion:
+        "Version of Claude Code that ran the session, as the session reported it; sent by the Claude harness.",
+      codexVersion:
+        "Version of Codex the worker found before the session; sent by the Codex harness.",
+      piVersion:
+        "Version of Pi the worker found before the session; sent by the Pi harness.",
+      model: "Model the session reported it ran on.",
+      telemetry:
+        "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle.",
     },
   },
   HumanApprovalOutput: {
