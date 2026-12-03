@@ -48,6 +48,10 @@ export function OrganizationSettingsNavigation(
         href: "/settings/organization/plugins",
         label: translate("shell.navigation.plugins"),
       }, {
+        id: "organization-default-agents",
+        href: "/settings/organization/default-agents",
+        label: translate("shell.navigation.defaultAgents"),
+      }, {
         id: "organization-repository-rules",
         href: "/settings/organization/repository-rules",
         label: translate("shell.navigation.repositoryRules"),

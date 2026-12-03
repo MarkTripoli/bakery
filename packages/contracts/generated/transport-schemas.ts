@@ -22483,6 +22483,10 @@ const transportSchemas = {
       "pageOf": "WorkflowVersion",
       "description": "Cursor page of one workflow's pinned, validated executable versions, returned by GET /v1/workflows/{id}/versions. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, totalPages or offsets."
     },
+    "Page<AgentDefaultChoice>": {
+      "pageOf": "AgentDefaultChoice",
+      "description": "Cursor page of every agent definition judged as a default for work without a repository, returned by GET /v1/agent-defaults/options. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets."
+    },
     "Page<AgentDefinition>": {
       "pageOf": "AgentDefinition",
       "description": "Cursor page of the organization's named agent definitions, each pointing at its current active version; a definition existing implies no always-running agent process. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets."
@@ -39673,19 +39677,23 @@ const transportSchemas = {
     "EvaluationPinDefinition": {
       "fields": [
         "definitionId",
-        "name"
+        "name",
+        "catalogKey"
       ],
       "fieldTypes": {
         "definitionId": "uuid",
-        "name": "string|null"
+        "name": "string|null",
+        "catalogKey": "string|null"
       },
       "nullableFields": [
-        "name"
+        "name",
+        "catalogKey"
       ],
       "description": "The definition an evaluation pin names, for display: the pin stays the record of what was measured.",
       "fieldDescriptions": {
         "definitionId": "The agent or workflow definition the pin names, for linking to it.",
-        "name": "Its current name; null when this organization cannot resolve it."
+        "name": "Its current name; null when this organization cannot resolve it.",
+        "catalogKey": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
       }
     },
     "EvaluationBatch": {

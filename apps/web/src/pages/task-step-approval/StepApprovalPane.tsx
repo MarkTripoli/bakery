@@ -3,19 +3,15 @@ import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
-import {
-  capitalized,
-  type Decision,
-  decisionOf,
-  refusalOf,
-  stepName,
-} from "./model.ts";
+import { approvalCopy } from "./approval-copy.ts";
+import { type Decision, decisionOf, refusalOf, stepName } from "./model.ts";
 import { useStepApproval } from "./use-step-approval.ts";
 
 type Asking = "request_changes" | "reject" | null;
 
 export function StepApprovalPane(
-  { taskId, runId, layout, online, onClose, onDecided }: {
+  { taskId, runId, content = false, layout, online, onClose, onDecided }: {
+    content?: boolean;
     taskId: string;
     runId: string;
     layout: "rail" | "sheet";
@@ -35,8 +31,8 @@ export function StepApprovalPane(
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
   const approval = read.approval ?? read.latest;
-  const title = capitalized(stepName(read.step?.stepKey ?? null));
-  const step = stepName(read.step?.stepKey ?? null);
+  const copy = approvalCopy(t, content, stepName(read.step?.stepKey ?? null));
+  const title = copy.title;
   const locked = phase === "deciding" || phase === "unknown";
   const open = read.approval !== null;
   const mine = read.approval?.mayDecide === true;
@@ -208,15 +204,11 @@ export function StepApprovalPane(
       }
       onOpenChange={(next) => !next && cancelAsk()}
       open={asking !== null}
-      title={asksChanges
-        ? t("tasks.stepApproval.changesTitle", { step })
-        : t("tasks.stepApproval.rejectTitle", { step })}
+      title={asksChanges ? copy.changesTitle : copy.rejectTitle}
     >
       <UI.Stack gap="standard">
         <UI.Text>
-          {asksChanges
-            ? t("tasks.stepApproval.changesBody")
-            : t("tasks.stepApproval.rejectBody")}
+          {asksChanges ? t("tasks.stepApproval.changesBody") : copy.rejectBody}
         </UI.Text>
         <UI.Field
           htmlFor={`${id}-note`}

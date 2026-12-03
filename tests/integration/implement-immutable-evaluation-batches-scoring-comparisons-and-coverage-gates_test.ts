@@ -376,11 +376,32 @@ Deno.test("a batch and its results carry the names a list shows, and a cancel na
     assertEquals(batch.candidateDefinition, {
       definitionId: agentId,
       name: "Review agent",
+      catalogKey: null,
     });
     assertEquals(batch.baselineDefinition, {
       definitionId: workflowId,
       name: "Release flow",
+      catalogKey: null,
     });
+    for (
+      const [origin, catalogKey] of [
+        ["catalog", "content-factory"],
+        ["copy", null],
+      ] as const
+    ) {
+      await fixture.pgDatabase.query(
+        "update bakery.workflow_definitions set origin_kind = $2, origin_catalog_key = 'content-factory', origin_catalog_version = 1 where id = $1",
+        [workflowId, origin],
+      );
+      const read = await ok(
+        await call(fixture, "GET", "/v1/evaluation-batches/" + batch.id),
+      );
+      assertEquals(read.baselineDefinition, {
+        definitionId: workflowId,
+        name: "Release flow",
+        catalogKey,
+      });
+    }
     assertEquals(batch.canceledBy, null, "not canceled yet");
     // The opaque pin is untouched.
     assertEquals(batch.candidate, {
@@ -403,6 +424,7 @@ Deno.test("a batch and its results carry the names a list shows, and a cancel na
     assertEquals(orphan.candidateDefinition, {
       definitionId: unresolved,
       name: null,
+      catalogKey: null,
     });
     assertEquals(orphan.baselineDefinition, null, "no baseline pinned");
 
@@ -474,6 +496,7 @@ Deno.test("a pin naming another organization's definition shows no name", () =>
       assertEquals(batch.candidateDefinition, {
         definitionId: foreignAgent,
         name: null,
+        catalogKey: null,
       });
     } finally {
       await fixture.pgDatabase.query(

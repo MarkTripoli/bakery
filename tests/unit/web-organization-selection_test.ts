@@ -242,6 +242,7 @@ function fakeApi(
     },
     installationUncertainActions: { get: rejecting },
     installationSettings: { get: rejecting, update: rejecting },
+    agentDefaults: { get: rejecting, listOptions: rejecting, put: rejecting },
     storageSettings: { get: rejecting, put: rejecting },
     usage: { list: rejecting },
     metrics: { get: rejecting, sources: rejecting },

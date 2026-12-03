@@ -24,6 +24,7 @@ import {
 } from "./task-composer-intent.ts";
 import {
   composerLabels,
+  isRepositoryFreePreset,
   presetCopy,
   validBudget,
 } from "./task-composer-labels.ts";
@@ -47,6 +48,18 @@ type Phase =
   | "forbidden"
   | "error";
 type RunSubmission = Readonly<{ run: RunCreate }>;
+
+const EXPLAINED_REFUSALS = {
+  source_policy_changed: "tasks.startRun.refused.sourcePolicyChanged",
+  requirements_changed: "tasks.startRun.refused.requirementsChanged",
+  brief_required: "tasks.startRun.refused.briefRequired",
+} as const;
+
+function isExplained(
+  reason: string | undefined,
+): reason is keyof typeof EXPLAINED_REFUSALS {
+  return reason !== undefined && Object.hasOwn(EXPLAINED_REFUSALS, reason);
+}
 
 /**
  * A draft task has no run yet. This starts the preset run with its own scoped
@@ -82,21 +95,25 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       alive.current = false;
     };
   }, []);
+  const repositoryFree = task.repositoryId === null;
   const presets = useQuery({
     ...workflowPresetsQueryOptions(api, scope, task.repositoryId),
-    enabled: organizationId !== null && task.repositoryId !== null,
+    enabled: organizationId !== null,
   });
+  const offered = presets.data?.items.filter((item) =>
+    isRepositoryFreePreset(item.id) === repositoryFree
+  );
   const [presetId, setPresetId] = useState("");
   const [budget, setBudget] = useState("");
   const [budgetTyped, setBudgetTyped] = useState(false);
-  const preset = presets.data?.items.find((item) => item.id === presetId);
+  const preset = offered?.find((item) => item.id === presetId);
   const [chooseAsked, setChooseAsked] = useState(false);
   const [budgetAsked, setBudgetAsked] = useState(false);
   const setupRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const choose = (id: string) => {
     setPresetId(id);
-    const picked = presets.data?.items.find((item) => item.id === id);
+    const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
   };
   // A task whose plan stage waits for a human starts only from the approved,
@@ -118,12 +135,13 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       gate.decision === "approve" && gate.consumedAt === null
     ? gate.id
     : undefined;
-  const labels = composerLabels(t);
+  const labels = composerLabels(t, null, repositoryFree);
   const reasons = preset?.availability?.status === "setup_required"
     ? preset.availability.reasons
     : [];
   const profileId = task.repositoryProfileId;
-  const blocked = reasons.length > 0 || profileId === null || !preset ||
+  const profileMissing = !repositoryFree && profileId === null;
+  const blocked = reasons.length > 0 || profileMissing || !preset ||
     !validBudget(budget);
 
   const send = async (current: IntentRecord<RunSubmission> & RunSubmission) => {
@@ -154,10 +172,14 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
     const refused = admissionRefusal(result.error);
     setRefusal(refused);
     if (key !== null) writeAdmissionRefusal(store, key, refused);
-    // A refused run changes what the server says is missing; read it again so
-    // the setup copy below is the server's current verdict, not a stale one.
     if (failure === "state-conflict" || failure === "conflict") {
       void presets.refetch();
+    }
+    if (refused.reason === "brief_required") {
+      void cache.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          queryKey[0] === "protected" && queryKey[2] === organizationId,
+      });
     }
     setPhase(
       failure === "forbidden"
@@ -186,15 +208,16 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       document.getElementById("start-run-budget")?.focus();
       return;
     }
-    if (profileId === null) {
+    if (profileMissing) {
       profileRef.current?.focus();
       return;
     }
     if (key === null || blocked) return;
     const run: RunCreate = {
       presetId: preset.id,
-      repositoryProfileId: profileId,
-      executionMode: "repository",
+      ...(profileId === null
+        ? { executionMode: "cloud_only" }
+        : { repositoryProfileId: profileId, executionMode: "repository" }),
       budgetLimitUsd: budget.trim(),
       ...(approvalId === undefined ? {} : { approvalId }),
     };
@@ -215,12 +238,11 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
     start();
   };
 
-  // A refusal the server explained in plain terms, shown as the words it chose.
-  const explained = refusal?.reason === "source_policy_changed" ||
-      refusal?.reason === "requirements_changed"
-    ? refusal.reason
-    : null;
-  const expiredRace = refusal?.reason === "approval_expired";
+  const briefWritten = refusal?.reason === "brief_required" &&
+    task.description.trim() !== "";
+  const standing = phase === "forbidden" || briefWritten ? null : refusal;
+  const explained = isExplained(standing?.reason) ? standing.reason : null;
+  const expiredRace = standing?.reason === "approval_expired";
   if (gated && gate?.status === "expired") {
     return expiredRace
       ? (
@@ -232,10 +254,10 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       )
       : null;
   }
-  if (presets.data !== undefined && presets.data.items.length === 0) {
+  if (offered !== undefined && offered.length === 0) {
     return null;
   }
-  const shown = expiredRace ? null : refusal;
+  const shown = expiredRace ? null : standing;
   const notice = expiredRace
     ? {
       tone: "warning" as const,
@@ -243,16 +265,9 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
     }
     : phase === "unknown"
     ? { tone: "warning" as const, text: t("tasks.startRun.unknown") }
-    : phase === "conflict"
-    // A stored refusal renders its own notice below; show one.
-    ? (shown
-      ? null
-      : { tone: "error" as const, text: t("tasks.startRun.conflict") })
     : phase === "forbidden"
     ? { tone: "error" as const, text: t("tasks.startRun.forbidden") }
-    : phase === "error"
-    ? { tone: "error" as const, text: t("tasks.startRun.error") }
-    : profileId === null
+    : profileMissing
     ? { tone: "information" as const, text: t("tasks.startRun.noProfile") }
     : null;
   return (
@@ -265,7 +280,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
           ? t("tasks.startRun.chooseFirst")
           : undefined}
         id="start-run-preset"
-        items={(presets.data?.items ?? []).map((item) => {
+        items={(offered ?? []).map((item) => {
           const words = presetCopy(t, item.id);
           return {
             id: item.id,
@@ -318,13 +333,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
         {shown !== null && explained && (
           <UI.InlineNotice role="none" tone="warning">
             <UI.Stack gap="compact">
-              <UI.Text>
-                {t(
-                  explained === "source_policy_changed"
-                    ? "tasks.startRun.refused.sourcePolicyChanged"
-                    : "tasks.startRun.refused.requirementsChanged",
-                )}
-              </UI.Text>
+              <UI.Text>{t(EXPLAINED_REFUSALS[explained])}</UI.Text>
               {explained === "source_policy_changed" &&
                 task.repositoryId !== null && (
                 <RouterLink
