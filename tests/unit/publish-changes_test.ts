@@ -294,7 +294,7 @@ Deno.test("a team's ping-pong limit change is said in words, and naming the defa
     "en",
   );
   assertEquals(changes.teams, [
-    "Team: the same two seats can pass work back and forth up to 1 time. Before: 3.",
+    "Team: up to 1 handoff between the same two seats. Before: 3.",
   ]);
   assertEquals(changes.changed, []);
   const spelled = publishChanges(

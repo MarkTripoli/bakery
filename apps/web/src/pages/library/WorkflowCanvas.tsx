@@ -37,6 +37,7 @@ import {
   STEP_SIZE,
   WIRE_LENGTH,
 } from "./canvas-graph.ts";
+import { revealing } from "./canvas-reveal.ts";
 
 export type WorkflowCanvasProps = Readonly<{
   graph: CanvasGraph;
@@ -56,6 +57,7 @@ const RenderContext = createContext<Render>({
 });
 
 const PAD = 16;
+const PANEL_CLEARANCE = 24;
 const PAGE_MIN_ZOOM = 0.6;
 
 const isContainer = (block: CanvasBlock) =>
@@ -297,23 +299,21 @@ function Surface(props: WorkflowCanvasProps) {
     if (mode !== "editor" || selectedId === null || laid === null) return;
     const node = stores.nodesStore.getState().nodeLookup.get(selectedId);
     if (node === undefined) return;
-    const [viewX, viewY, scale] = stores.viewportStore.getState().transform;
-    const left = node.internals.positionAbsolute.x * scale + viewX;
-    const top = node.internals.positionAbsolute.y * scale + viewY;
-    const wide = (node.measured.width ?? 0) * scale;
-    const tall = (node.measured.height ?? 0) * scale;
-    let dx = 0;
-    let dy = 0;
-    if (top < PAD) dy = PAD - top;
-    else if (top + tall > height - PAD) dy = height - PAD - (top + tall);
-    if (left < PAD) dx = PAD - left;
-    else if (left + wide > width - PAD) dx = width - PAD - (left + wide);
-    if (dx === 0 && dy === 0) return;
+    const [x, y, zoom] = stores.viewportStore.getState().transform;
+    const view = { x, y, zoom };
+    const next = revealing(
+      {
+        ...node.internals.positionAbsolute,
+        width: node.measured.width ?? 0,
+        height: node.measured.height ?? 0,
+      },
+      view,
+      { width, height, side: PANEL_CLEARANCE, end: PAD },
+    );
+    if (next === view) return;
     const calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")
       .matches ?? false;
-    flow.setViewport({ x: viewX + dx, y: viewY + dy, zoom: scale }, {
-      duration: calm ? 0 : 200,
-    });
+    flow.setViewport(next, { duration: calm ? 0 : 200 });
   }, [selectedId, laid, width, height]);
 
   const wider = (bounds.w + 2 * PAD) * zoom > width;

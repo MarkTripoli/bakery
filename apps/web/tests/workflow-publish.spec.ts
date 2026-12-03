@@ -218,7 +218,7 @@ test.describe("workflow editor: what publishing changes", () => {
     });
     const dialog = await openPublish(page);
     await expect(dialog).toContainText(
-      "Draft and review: the same two seats can pass work back and forth up to 5 times. Before: 3.",
+      "Draft and review: up to 5 handoffs between the same two seats. Before: 3.",
     );
     await expect(dialog).not.toContainText("Changed:");
     await still(page, "publish-team-ping-pong");

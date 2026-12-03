@@ -52,14 +52,30 @@ async function editor(page: Page, reviewerUses: string) {
   await expect(page.getByText("Team: Draft and review").first()).toBeVisible();
 }
 
-test("a team's side panel says how often the same two seats can pass work back and forth", async ({ page }) => {
+async function expectClearOfPanel(page: Page, holds: string) {
+  const canvas = page.locator("[data-ui-region='workflow-canvas']");
+  const box = canvas.locator(".react-flow__node").filter({ hasText: holds });
+  await expect(async () => {
+    const room = (await canvas.boundingBox())!;
+    const shown = (await box.boundingBox())!;
+    expect(shown.x - room.x).toBeGreaterThanOrEqual(23.5);
+    expect(room.x + room.width - shown.x - shown.width).toBeGreaterThanOrEqual(
+      23.5,
+    );
+  }).toPass();
+}
+
+test("a team's side panel says how many handoffs two seats get, and covers none of the team", async ({ page }) => {
   await editor(page, "agent.freeform");
   await page.getByText("Team: Draft and review").first().click();
   await expect(
     page.getByText(
-      "The same two seats can pass work back and forth up to 3 times.",
+      "Up to 3 handoffs between the same two seats.",
     ).locator("visible=true"),
   ).toBeVisible();
+  if (page.viewportSize()!.width > 700) {
+    await expectClearOfPanel(page, "Up to 4 handoffs, then Writer decides.");
+  }
   await still(page, "team-panel-limits");
 });
 
