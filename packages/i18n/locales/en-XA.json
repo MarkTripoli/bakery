@@ -9162,10 +9162,5 @@
   "installation.sandbox.test.needsSave": "⟦Šàṽë ÿôûŕ çĥàñĝëš ƀëƒôŕë ÿôû ŧëšŧ ŧĥëɱ. ŧëšŧ çôþÿ ŧ⟧",
   "installation.sandbox.test.worked": "⟦Ŵôŕķëð ïñ {seconds, plural, one {# second} other {# seconds}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "installation.sandbox.test.noReason": "⟦Ïŧ ðïðñ'ŧ ŵôŕķ, àñð ŧĥë þŕôṽïðëŕ ĝàṽë ñô ŕëàšôñ. ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "installation.sandbox.run.running": "⟦Ŕûñš ïñ à šàñðƀôẋ ƒŕôɱ {provider}. Ïŧ šŧôþš àŧ {time} ôŕ àƒŧëŕ {cost}, ŵĥïçĥëṽëŕ çôɱëš ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "installation.sandbox.run.stoppedTime": "⟦Ɓàķëŕÿ šŧôþþëð ŧĥë {provider} šàñðƀôẋ: ïŧ ŕëàçĥëð ïŧš ŧïɱë ļïɱïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "installation.sandbox.run.stoppedSpend": "⟦Ɓàķëŕÿ šŧôþþëð ŧĥë {provider} šàñðƀôẋ: ïŧ ŕëàçĥëð ïŧš šþëñð çàþ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "installation.sandbox.run.startFailed": "⟦{provider} çôûļðñ'ŧ šŧàŕŧ à šàñðƀôẋ: {reason}. ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "installation.sandbox.run.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
   "library.editor.team.notice": "⟦Ŕûñš çàñ'ŧ šŧàŕŧ ŧĥïš ŧëàɱ ÿëŧ. Ṁàķë ëṽëŕÿ šëàŧ àñ àĝëñŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }

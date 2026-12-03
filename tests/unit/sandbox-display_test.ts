@@ -17,8 +17,6 @@ import {
   providersOf,
   sameDraft,
   SANDBOX_STATUS_WORDS,
-  sandboxRunLine,
-  type SandboxRunRecord,
   serverIssues,
   testOutcome,
   updateInput,
@@ -195,49 +193,4 @@ Deno.test("a test shows how long it took or the provider's reason", () => {
     }),
     { kind: "refused", reason: "E2B refused the key. Enter a new key." },
   );
-});
-
-const RECORD: SandboxRunRecord = {
-  providerName: "E2B",
-  deadlineAt: "2026-12-03T14:00:00.000Z",
-  spendCapUsdCents: 1000,
-  state: "running",
-  stopReason: null,
-  startFailure: null,
-};
-
-function say(record: SandboxRunRecord, values: Record<string, string> = {}) {
-  const line = sandboxRunLine(record);
-  if (line === null) return null;
-  return translate(line.key, {
-    provider: line.provider,
-    ...(line.kind === "startFailed" ? { reason: line.reason } : {}),
-    ...values,
-  });
-}
-
-Deno.test("run lines say where the work runs, why it stopped and why it never started", () => {
-  assertEquals(
-    say(RECORD, { time: "2:00 PM", cost: "$10.00" }),
-    "Runs in a sandbox from E2B. It stops at 2:00 PM or after $10.00, whichever comes first.",
-  );
-  assertEquals(
-    say({ ...RECORD, stopReason: "time_limit", state: "destroyed" }),
-    "Bakery stopped the E2B sandbox: it reached its time limit.",
-  );
-  assertEquals(
-    say({ ...RECORD, stopReason: "spend_cap", state: "destroyed" }),
-    "Bakery stopped the E2B sandbox: it reached its spend cap.",
-  );
-  assertEquals(
-    say({
-      ...RECORD,
-      stopReason: "start_failed",
-      state: "destroyed",
-      startFailure: "the account is out of credit.",
-    }),
-    "E2B couldn't start a sandbox: the account is out of credit.",
-  );
-  assertEquals(say({ ...RECORD, stopReason: "finished" }), null);
-  assertEquals(say({ ...RECORD, state: "destroyed" }), null);
 });

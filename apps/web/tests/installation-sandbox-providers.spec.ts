@@ -365,6 +365,35 @@ for (
         .toBeLessThanOrEqual(1);
     });
 
+    test("someone who is not an administrator reads the same not-available state on every sandbox page", async ({ page }) => {
+      await sandboxFixture(page);
+      await page.route(
+        (url) => url.pathname === "/v1/installation/sandbox-providers",
+        (route) =>
+          route.fulfill(json({
+            type: "about:blank",
+            title: "Forbidden",
+            status: 403,
+            code: "AUTH_FORBIDDEN",
+          }, 403)),
+      );
+      for (const path of [LIST, `${LIST}/new`, `${LIST}/${E2B_ID}`]) {
+        await page.goto(path);
+        await expect(
+          page.getByText("Sandbox providers aren't available to you"),
+        ).toBeVisible();
+        await expect(
+          page.getByText(
+            "Only an installation administrator can see and change sandbox providers.",
+          ),
+        ).toBeVisible();
+        await expect(
+          page.getByText("This provider isn't here", { exact: false }),
+        )
+          .toHaveCount(0);
+      }
+    });
+
     test("phone rows name each value", async ({ page }) => {
       test.skip(viewport.name !== "phone", "phone rows only");
       await sandboxFixture(page, {

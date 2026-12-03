@@ -9162,10 +9162,5 @@
   "installation.sandbox.test.needsSave": "⟪Save your changes before you test them.⟫",
   "installation.sandbox.test.worked": "⟪Worked in {seconds, plural, one {# second} other {# seconds}}.⟫",
   "installation.sandbox.test.noReason": "⟪It didn't work, and the provider gave no reason.⟫",
-  "installation.sandbox.run.running": "⟪Runs in a sandbox from {provider}. It stops at {time} or after {cost}, whichever comes first.⟫",
-  "installation.sandbox.run.stoppedTime": "⟪Bakery stopped the {provider} sandbox: it reached its time limit.⟫",
-  "installation.sandbox.run.stoppedSpend": "⟪Bakery stopped the {provider} sandbox: it reached its spend cap.⟫",
-  "installation.sandbox.run.startFailed": "⟪{provider} couldn't start a sandbox: {reason}.⟫",
-  "installation.sandbox.run.tryAgain": "⟪Try again⟫",
   "library.editor.team.notice": "⟪Runs can't start this team yet. Make every seat an agent.⟫"
 }

@@ -40,6 +40,7 @@ export type SandboxProviderScreenProps = {
     | "loading"
     | "error"
     | "notFound"
+    | "forbidden"
     | "nothingToAdd"
     | "allAdded"
     | "ready";
@@ -65,6 +66,7 @@ const EMPTY_COPY = {
     title: `${S}provider.notFound.title`,
     body: `${S}provider.notFound.body`,
   },
+  forbidden: { title: `${S}notFound.title`, body: `${S}notFound.body` },
   nothingToAdd: { title: `${S}empty.title`, body: `${S}empty.noneToAdd` },
   allAdded: {
     title: `${S}form.allAdded.title`,
