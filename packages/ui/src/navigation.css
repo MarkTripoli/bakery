@@ -39,8 +39,9 @@
   box-sizing: border-box;
   color: inherit;
   display: flex;
+  flex-wrap: wrap;
   font: var(--type-body);
-  gap: var(--space-3);
+  gap: var(--space-0-5) var(--space-3);
   min-block-size: var(--size-control);
   padding-block: var(--space-1-5);
   padding-inline: var(--space-2-5);
@@ -84,8 +85,9 @@
 }
 
 .bakery-application-rail__label {
-  flex: 1 1 auto;
+  flex: 1 1 min-content;
   min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 
 a.bakery-application-rail__link:hover {
@@ -101,6 +103,7 @@ a.bakery-application-rail__link:hover {
   color: var(--color-fg-muted);
   flex: none;
   font: var(--type-meta);
+  margin-inline-start: auto;
 }
 
 .bakery-application-rail__link[aria-current="page"] {

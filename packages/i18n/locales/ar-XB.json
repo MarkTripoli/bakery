@@ -9051,7 +9051,6 @@
   "library.editor.team.title": "⟪Team: {name}⟫",
   "library.editor.team.limit": "⟪Up to {max, plural, one {# handoff} other {# handoffs}}, then {person} decides.⟫",
   "library.editor.team.limitOnly": "⟪Up to {max, plural, one {# handoff} other {# handoffs}}.⟫",
-  "library.editor.team.notice": "⟪Runs can't start a team step yet.⟫",
   "library.editor.team.startsHere": "⟪Starts here⟫",
   "library.editor.team.handsTo": "⟪Hands to {seats}⟫",
   "library.editor.team.handsToNone": "⟪Doesn't hand on⟫",
@@ -9096,6 +9095,13 @@
   "tasks.run.activity.reason.ownRun": "⟪an agent can't steer its own run⟫",
   "tasks.run.activity.reason.reviewer": "⟪the workflow doesn't let agents steer a reviewer⟫",
   "tasks.run.activity.steeredLabel": "⟪Steered⟫",
+  "tasks.run.line.seatCapped": "⟪Raise the seat's limit, then send a message with Ask agent to start a new run.⟫",
+  "tasks.run.step.decides": "⟪{seat} · decides⟫",
+  "tasks.run.step.item": "⟪{step} · item {item, number}⟫",
+  "tasks.run.step.numbered": "⟪{step} · {number, number}⟫",
+  "tasks.run.step.round": "⟪{step} · round {round, number}⟫",
+  "tasks.run.step.turn": "⟪{seat} · turn {turn, number}⟫",
+  "tasks.timeline.seatCapped": "⟪Reached its limit before handing the work on. Raise the seat's limit, then send a message with Ask agent to start a new run.⟫",
   "installation.sandbox.title": "⟪Sandbox providers⟫",
   "installation.sandbox.description": "⟪Where agent work can run away from your own machines, and the limits every sandbox carries.⟫",
   "installation.sandbox.add": "⟪Add provider⟫",
@@ -9160,5 +9166,6 @@
   "installation.sandbox.run.stoppedTime": "⟪Bakery stopped the {provider} sandbox: it reached its time limit.⟫",
   "installation.sandbox.run.stoppedSpend": "⟪Bakery stopped the {provider} sandbox: it reached its spend cap.⟫",
   "installation.sandbox.run.startFailed": "⟪{provider} couldn't start a sandbox: {reason}.⟫",
-  "installation.sandbox.run.tryAgain": "⟪Try again⟫"
+  "installation.sandbox.run.tryAgain": "⟪Try again⟫",
+  "library.editor.team.notice": "⟪Runs can't start this team yet. Make every seat an agent.⟫"
 }

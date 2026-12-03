@@ -9051,7 +9051,6 @@
   "library.editor.team.title": "⟦Ŧëàɱ: {name} ŧë⟧",
   "library.editor.team.limit": "⟦Ûþ ŧô {max, plural, one {# handoff} other {# handoffs}}, ŧĥëñ {person} ðëçïðëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "library.editor.team.limitOnly": "⟦Ûþ ŧô {max, plural, one {# handoff} other {# handoffs}}. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "library.editor.team.notice": "⟦Ŕûñš çàñ'ŧ šŧàŕŧ à ŧëàɱ šŧëþ ÿëŧ. ŧëšŧ çôþÿ⟧",
   "library.editor.team.startsHere": "⟦Šŧàŕŧš ĥëŕë ŧ⟧",
   "library.editor.team.handsTo": "⟦Ĥàñðš ŧô {seats} ŧëš⟧",
   "library.editor.team.handsToNone": "⟦Ðôëšñ'ŧ ĥàñð ôñ ŧëš⟧",
@@ -9096,6 +9095,13 @@
   "tasks.run.activity.reason.ownRun": "⟦àñ àĝëñŧ çàñ'ŧ šŧëëŕ ïŧš ôŵñ ŕûñ ŧëšŧ çôþÿ⟧",
   "tasks.run.activity.reason.reviewer": "⟦ŧĥë ŵôŕķƒļôŵ ðôëšñ'ŧ ļëŧ àĝëñŧš šŧëëŕ à ŕëṽïëŵëŕ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "tasks.run.activity.steeredLabel": "⟦Šŧëëŕëð…⟧",
+  "tasks.run.line.seatCapped": "⟦Ŕàïšë ŧĥë šëàŧ'š ļïɱïŧ, ŧĥëñ šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.run.step.decides": "⟦{seat} · ðëçïðëš ŧëš⟧",
+  "tasks.run.step.item": "⟦{step} · ïŧëɱ {item, number} ŧëšŧ çô⟧",
+  "tasks.run.step.numbered": "⟦{step} · {number, number} ŧëšŧ ç⟧",
+  "tasks.run.step.round": "⟦{step} · ŕôûñð {round, number} ŧëšŧ çôþ⟧",
+  "tasks.run.step.turn": "⟦{seat} · ŧûŕñ {turn, number} ŧëšŧ çô⟧",
+  "tasks.timeline.seatCapped": "⟦Ŕëàçĥëð ïŧš ļïɱïŧ ƀëƒôŕë ĥàñðïñĝ ŧĥë ŵôŕķ ôñ. Ŕàïšë ŧĥë šëàŧ'š ļïɱïŧ, ŧĥëñ šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "installation.sandbox.title": "⟦Šàñðƀôẋ þŕôṽïðëŕš ŧëš⟧",
   "installation.sandbox.description": "⟦Ŵĥëŕë àĝëñŧ ŵôŕķ çàñ ŕûñ àŵàÿ ƒŕôɱ ÿôûŕ ôŵñ ɱàçĥïñëš, àñð ŧĥë ļïɱïŧš ëṽëŕÿ šàñðƀôẋ çàŕŕïëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "installation.sandbox.add": "⟦Àðð þŕôṽïðëŕ ŧë⟧",
@@ -9160,5 +9166,6 @@
   "installation.sandbox.run.stoppedTime": "⟦Ɓàķëŕÿ šŧôþþëð ŧĥë {provider} šàñðƀôẋ: ïŧ ŕëàçĥëð ïŧš ŧïɱë ļïɱïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "installation.sandbox.run.stoppedSpend": "⟦Ɓàķëŕÿ šŧôþþëð ŧĥë {provider} šàñðƀôẋ: ïŧ ŕëàçĥëð ïŧš šþëñð çàþ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "installation.sandbox.run.startFailed": "⟦{provider} çôûļðñ'ŧ šŧàŕŧ à šàñðƀôẋ: {reason}. ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "installation.sandbox.run.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧"
+  "installation.sandbox.run.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
+  "library.editor.team.notice": "⟦Ŕûñš çàñ'ŧ šŧàŕŧ ŧĥïš ŧëàɱ ÿëŧ. Ṁàķë ëṽëŕÿ šëàŧ àñ àĝëñŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }

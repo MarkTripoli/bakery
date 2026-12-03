@@ -1,4 +1,4 @@
-import { WORKFLOW_COMPILER_LIMITS } from "./limits.ts";
+import { routeVisits, WORKFLOW_COMPILER_LIMITS } from "./limits.ts";
 import type {
   WorkflowNode,
   WorkflowPlanStep,
@@ -152,7 +152,12 @@ function flatten(
           node.seats.map((seat) => seat.step),
           child(`${node.id}${MARKER}`, [
             ...frame.loops,
-            { kind: "route", repeat: joined, max: node.maxHops, seed: false },
+            {
+              kind: "route",
+              repeat: joined,
+              max: routeVisits(node.maxHops),
+              seed: false,
+            },
           ]),
           0,
           depth + 1,
