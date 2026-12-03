@@ -5038,6 +5038,47 @@ Deno.test("a workspace declared inside any container can be read later (#438)", 
   }
 });
 
+Deno.test("a literal outside an action's numeric range does not compile", async () => {
+  const session = (overrides: Def) =>
+    workflow([{
+      id: "write",
+      uses: "agent.freeform",
+      with: {
+        prompt: "Write it.",
+        maxTurns: 50,
+        timeout: "30m",
+        maxCostUsd: 100,
+        allowedTools: ["read"],
+        ...overrides,
+      },
+    }]);
+  const catalog = defaultWorkflowCompilerCatalog();
+  await flowAccepted(session({}), catalog);
+  await flowAccepted(session({ maxTurns: 1, maxCostUsd: 0 }), catalog);
+  await flowCases([
+    [
+      "a turn limit above the maximum",
+      session({ maxTurns: 51 }),
+      [{ path: "/steps/0/with/maxTurns", code: "input_out_of_range" }],
+    ],
+    [
+      "a turn limit below the minimum",
+      session({ maxTurns: 0 }),
+      [{ path: "/steps/0/with/maxTurns", code: "input_out_of_range" }],
+    ],
+    [
+      "a cost above the maximum",
+      session({ maxCostUsd: 100.5 }),
+      [{ path: "/steps/0/with/maxCostUsd", code: "input_out_of_range" }],
+    ],
+    [
+      "a computed list beside an out-of-range literal",
+      session({ maxTurns: 60, allowedTools: ["read", "$input.target"] }),
+      [{ path: "/steps/0/with/maxTurns", code: "input_out_of_range" }],
+    ],
+  ], catalog);
+});
+
 Deno.test("every closed diagnostic code is exercised by this suite", () => {
   // Collector-only codes are exercised through the collector directly.
   const collector = createDiagnosticCollector(1);

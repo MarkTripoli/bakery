@@ -95,6 +95,7 @@ export type WorkflowPresetResponse =
 export type WorkflowPresetsListQuery =
   ClientInputMap["WorkflowPresetsListQuery"];
 export type NamedDefinitionCreate = ClientInputMap["NamedDefinitionCreate"];
+export type WorkflowListingCreate = ClientInputMap["WorkflowListingCreate"];
 export type WorkflowVersionCreate = ClientInputMap["WorkflowVersionCreate"];
 export type WorkflowValidationInput = ClientInputMap["WorkflowValidation"];
 export type WorkflowDraftUpdate = ClientInputMap["WorkflowDraftUpdate"];
@@ -2874,6 +2875,14 @@ export type BakeryApiClient = {
   readonly createWorkflow: (options: {
     readonly organizationId: string;
     readonly input: NamedDefinitionCreate;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowDefinitionResponse>>;
+  readonly createWorkflowListing: (options: {
+    readonly organizationId: string;
+    readonly workflowId: string;
+    readonly version: number;
+    readonly input: WorkflowListingCreate;
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowDefinitionResponse>>;
@@ -8878,6 +8887,25 @@ export function createBakeryApiClient({
           idempotencyKey: options.idempotencyKey,
           signal: options.signal,
         });
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async createWorkflowListing(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowListings.create"](
+          { id: options.workflowId, ...options.input },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
         return { ok: true, data };
       } catch (error) {
         return failed(error);

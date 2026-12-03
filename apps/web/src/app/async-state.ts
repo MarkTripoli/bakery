@@ -49,6 +49,13 @@ export function problemReason(error: unknown): string | null {
   return null;
 }
 
+export function problemExistingResourceId(error: unknown): string | null {
+  if (isApiFailure(error) && error.kind === "problem") {
+    return error.problem.existingResourceId ?? null;
+  }
+  return null;
+}
+
 export function problemIssueMessage(error: unknown): string | null {
   if (isApiFailure(error) && error.kind === "problem") {
     return error.problem.issues?.[0]?.message ?? null;

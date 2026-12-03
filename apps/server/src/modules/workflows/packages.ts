@@ -14,7 +14,10 @@ import {
   type PackageItemDraft,
   packageReference,
 } from "@bakery/contracts/library-packages";
-import { ArtifactKindDefinitionSchema } from "@bakery/contracts/artifact-kinds";
+import {
+  ArtifactKindDefinitionSchema,
+  isReservedArtifactKindKey,
+} from "@bakery/contracts/artifact-kinds";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { publishArtifactKindVersion } from "../artifact-kinds/postgres.ts";
@@ -185,6 +188,15 @@ export async function exportPackage(
   }
 
   for (const [index, key] of (value.artifactKindKeys ?? []).entries()) {
+    if (isReservedArtifactKindKey(key)) {
+      issues.push({
+        path: ["artifactKindKeys", index],
+        code: "artifact_kind_package_source_unavailable",
+        message:
+          "Bakery's own kinds exist in every organization and are never packaged. Remove this key.",
+      });
+      continue;
+    }
     const found = await transaction.query<{ definition: unknown }>(
       `select version.definition
          from bakery.artifact_kinds kind

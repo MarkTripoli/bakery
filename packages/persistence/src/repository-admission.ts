@@ -645,6 +645,22 @@ function frozenAgentFromSnapshot(
   return frozen;
 }
 
+function withBriefRepository(
+  action: string,
+  input: unknown,
+  snapshot: JsonRecord,
+): unknown {
+  const profile = RepositoryExecutionContextSchema.safeParse(
+    snapshot.repositoryProfile,
+  );
+  if (
+    action !== "task.brief" || !profile.success || input === null ||
+    typeof input !== "object" || Array.isArray(input) ||
+    Object.hasOwn(input, "repositoryId")
+  ) return input;
+  return { ...input, repositoryId: profile.data.repositoryId };
+}
+
 /**
  * The worker cannot read the plan artifact bytes, so a harness implement step
  * would otherwise run with no task text. Resolve the frozen run inputs (server
@@ -965,7 +981,7 @@ export function actionAndInputFromPlanDispatch(options: {
     action: dispatch.action,
     input: withBriefInstructions(
       dispatch.action,
-      dispatch.input,
+      withBriefRepository(dispatch.action, dispatch.input, record),
       record.inputs ?? {},
     ),
     agent: planAgentFromSnapshot(record, dispatch.agentVersionId),

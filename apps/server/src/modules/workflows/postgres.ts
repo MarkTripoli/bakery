@@ -581,15 +581,16 @@ export async function insertWorkflowCopy(
     source_yaml: string;
     definition: JsonValue;
     digest: string;
+    starts: unknown;
   };
   const published = await transaction.query<SourceContent>(
-    `select source_yaml, normalized_spec as definition, digest
+    `select source_yaml, normalized_spec as definition, digest, starts
        from bakery.workflow_versions
       where organization_id = $1 and workflow_id = $2 and id = $3`,
     [facts.organizationId, copy.sourceWorkflowId, copy.sourceVersionId],
   );
   const content = published.rows[0] ?? (await transaction.query<SourceContent>(
-    `select source_yaml, definition, digest
+    `select source_yaml, definition, digest, starts
        from bakery.workflow_drafts
       where organization_id = $1 and workflow_id = $2 and id = $3`,
     [facts.organizationId, copy.sourceWorkflowId, copy.sourceVersionId],
@@ -650,8 +651,8 @@ export async function insertWorkflowCopy(
     transaction.query(
       `insert into bakery.workflow_drafts (
          id, organization_id, workflow_id, revision, source_yaml, definition,
-         digest, created_by, updated_by
-       ) values ($1, $2, $3, 1, $4, $5::jsonb, $6, $7, $7)`,
+         digest, created_by, updated_by, starts
+       ) values ($1, $2, $3, 1, $4, $5::jsonb, $6, $7, $7, $8::jsonb)`,
       [
         draftId,
         facts.organizationId,
@@ -662,6 +663,7 @@ export async function insertWorkflowCopy(
         canonical,
         draftDigest,
         facts.principalId,
+        validatedStarts(content.starts),
       ],
     )
   );
@@ -969,6 +971,10 @@ function readDraftStarts(starts: unknown): string | null {
   return canonicalJson(readStarts(parsed.data));
 }
 
+function validatedStarts(stored: unknown): string {
+  return canonicalJson(readStarts(WorkflowStartsSchema.parse(stored)));
+}
+
 const DRAFT_RETURNING =
   `id, workflow_id, revision, source_yaml, definition as spec, digest,
    'draft'::text as status, created_by, created_at, updated_at, version,
@@ -1059,6 +1065,7 @@ export async function createWorkflowDraft(
 ): Promise<WorkflowVersionRow> {
   const { organizationId, principalId } = facts;
   const canonical = requireDraftDefinition(value.definition);
+  const starts = readDraftStarts(value.starts);
   await lockAuthoringDefinition(transaction, organizationId, workflowId);
   await settlePersonalSkillUse(transaction, facts, workflowId, value);
   const existing = await transaction.query(
@@ -1094,8 +1101,11 @@ export async function createWorkflowDraft(
       `insert into bakery.workflow_drafts (
          id, organization_id, workflow_id, revision, source_yaml, definition,
          digest, created_by, updated_by, origin_definition_proposal_id,
-         origin_edit_proposal_id
-       ) values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $8, $9, $10)
+         origin_edit_proposal_id, starts
+       ) values (
+         $1, $2, $3, $4, $5, $6::jsonb, $7, $8, $8, $9, $10,
+         coalesce($11::jsonb, '[]'::jsonb)
+       )
        returning ${DRAFT_RETURNING}`,
       [
         id,
@@ -1108,6 +1118,7 @@ export async function createWorkflowDraft(
         principalId,
         origin.definitionProposalId,
         origin.editProposalId,
+        starts,
       ],
     )
   );
@@ -1492,12 +1503,7 @@ export async function publishWorkflowVersion(
     createdBy: draft.created_by,
     compilerVersion: pin?.compilerVersion ?? null,
     semanticDigest: pin?.semanticDigest ?? null,
-    // Validated on the way in, because the column is jsonb and the database
-    // can say nothing about its shape: a version that published a start the
-    // contract refuses would be one no matcher could ever read back.
-    starts: canonicalJson(
-      readStarts(WorkflowStartsSchema.parse(draft.starts)),
-    ),
+    starts: validatedStarts(draft.starts),
   });
   await writeToolCallBindings(transaction, {
     organizationId,
