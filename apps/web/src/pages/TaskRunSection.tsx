@@ -12,6 +12,7 @@ import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
+  artifactsListQueryOptions,
   runControlCapabilitiesQueryOptions,
   runQueryOptions,
   runStepsListQueryOptions,
@@ -23,7 +24,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
-import { useGuestRole } from "../app/no-access.tsx";
+import { useAccessRefusal, useGuestRole } from "../app/no-access.tsx";
 import { formatDate } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
@@ -213,6 +214,17 @@ export function TaskRunSection(
   const { translate: t, locale, timeZone } = useI18n();
   const online = useConnectivity() === "online";
   const guest = useGuestRole();
+  const refuses = useAccessRefusal();
+  const outputsRead = useQuery({
+    ...artifactsListQueryOptions(api, scope, {
+      taskId,
+      cursor: undefined,
+      limit: 25,
+    }),
+    enabled: guest,
+  });
+  const outputsRefused = guest && outputsRead.isError &&
+    refuses(outputsRead.error);
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
   const [changed, setChanged] = useState<
     { readonly runId: string; readonly files: number } | null
@@ -950,7 +962,7 @@ export function TaskRunSection(
           )}
         </>
       }
-      delivery={activeRun && run.data
+      delivery={activeRun && run.data && !outputsRefused
         ? (
           <DeliverySection
             key={runId}
@@ -1044,7 +1056,7 @@ export function TaskRunSection(
                             ? stepTitle(t, steps.data.items[0]!.stepKey)
                             : undefined}
                           highlightedItemId={itemParam ?? undefined}
-                          rawOutput={
+                          rawOutput={outputsRefused ? null : (
                             <TaskRunOutput
                               taskId={taskId}
                               onUsageChange={onUsageChange}
@@ -1059,7 +1071,7 @@ export function TaskRunSection(
                                 )?.error,
                               )}
                             />
-                          }
+                          )}
                         />
                       </UI.Stack>
                       {nowLinePublished ? null : nowLine}
