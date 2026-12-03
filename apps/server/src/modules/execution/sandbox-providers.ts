@@ -30,8 +30,11 @@ import { PostgresAuthorityRunner } from "../auth/adapters/authority-postgres.ts"
 import { recordAuthAudit } from "../auth/application/audit.ts";
 import { type AuthVariables, createActionContext } from "../auth/middleware.ts";
 import {
+  claimCommandReplay,
+  type CommandClaim,
   createPostgresCommandRunner,
   readCompletedCommandReplay,
+  releaseCommandClaim,
 } from "../../platform/command-replay.ts";
 import {
   type CursorBinding,
@@ -422,7 +425,9 @@ const testSlot = Symbol("sandboxConnectionTest");
 
 type TestedContext = ActionContext & { [testSlot]?: ConnectionProbe };
 
-type TestStage = { readonly replay: unknown } | ConnectionTestTarget;
+type TestStage =
+  | { readonly replay: unknown }
+  | { readonly target: ConnectionTestTarget; readonly claim: CommandClaim };
 
 async function runConnectionTest(
   authority: ActionAuthorityRunner,
@@ -452,23 +457,44 @@ async function runConnectionTest(
         input: parsed,
       });
       if (replay) return { replay };
-      return await readSandboxConnectionTest(
+      const target = await readSandboxConnectionTest(
         value.transaction,
         actor.subject.principalId,
         parsed.id,
       );
+      const claim = await claimCommandReplay({
+        context: authorized,
+        metadata,
+        input: parsed,
+        holdMs: SANDBOX_PROVIDER_REQUEST_DEADLINE_MS,
+      });
+      return { target, claim };
     },
   ) as TestStage;
   if ("replay" in stage) return stage.replay;
-  context.signal.throwIfAborted();
-  const probe = await probeSandboxProvider(database, dependencies, stage);
-  return await authority.run(
-    action,
-    context,
-    parsed,
-    (authorized) =>
-      next(Object.assign(authorized, { [testSlot]: probe }) as TestedContext),
-  );
+  try {
+    context.signal.throwIfAborted();
+    const probe = await probeSandboxProvider(
+      database,
+      dependencies,
+      stage.target,
+    );
+    return await authority.run(
+      action,
+      context,
+      parsed,
+      async (authorized) => {
+        const { context: value } = installationActor(authorized);
+        await releaseCommandClaim(value.transaction, stage.claim);
+        return await next(
+          Object.assign(authorized, { [testSlot]: probe }) as TestedContext,
+        );
+      },
+    );
+  } catch (error) {
+    await releaseCommandClaim(database, stage.claim).catch(() => undefined);
+    throw error;
+  }
 }
 
 export function createSandboxProviderAuthorityRunner(
