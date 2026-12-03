@@ -67,6 +67,7 @@ export const BINDABLE_ACTIONS: Readonly<
   "runs.list": "task",
   "runs.get": "run",
   "runAccess.list": "run",
+  "runActivity.list": "run",
   "runSteps.list": "run",
   "runSteps.given": "run",
   "messages.list": "conversation",

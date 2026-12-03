@@ -82,6 +82,7 @@ import { writePlanRun } from "../workflow-adapter/plan-admission.ts";
 import {
   admitFilesWorkspaces,
   type FilesWorkspaces,
+  filesWritersOf,
   resolveProjectWorkspaces,
   startFilesWorkspaces,
 } from "./files-workspaces.ts";
@@ -317,6 +318,7 @@ type RunSnapshot = {
   /** Present only for a coordination lane child: plan identity and typed handoffs. */
   coordination?: LaneCoordinationSnapshot;
   filesWorkspaces?: FilesWorkspaces;
+  filesWriters?: Readonly<Record<string, string>>;
   /**
    * The workspaces the run's steps declare, derived once at admission (O23).
    * `required: false` is a run that mounts no repository.
@@ -1360,7 +1362,13 @@ export async function createRunCommand(
   };
   const snapshot: RunSnapshot = {
     ...laneSnapshot,
-    ...(folders.size === 0 ? {} : { filesWorkspaces }),
+    ...(folders.size === 0 ? {} : {
+      filesWorkspaces,
+      filesWriters: filesWritersOf(
+        buildWorkflowPlan(planAdmission.document).steps,
+        filesWorkspaces,
+      ),
+    }),
     runtime: planSections.runtime,
     task: planSections.task,
     planAgents: planSections.planAgents,

@@ -105,6 +105,7 @@ export const AgentFileRefusal = Object.freeze(
      * grant to the folder says.
      */
     ReviewerOutputsOnly: "agent_file_reviewer_outputs_only",
+    WorkspaceHeld: "agent_file_workspace_held",
   } as const,
 );
 export type AgentFileRefusal =
@@ -579,14 +580,43 @@ export function fileAreaScope(
   return "files." + access + ":" + area;
 }
 
+const mountScopePrefix = (access: AgentFileAccess) =>
+  "files." + access + ":mount:";
+
+function mountScope(access: AgentFileAccess, folderId: string): string {
+  return mountScopePrefix(access) + folderId;
+}
+
+export function mountedFolderOf(
+  scopes: readonly string[] | undefined,
+  access: AgentFileAccess,
+): string | undefined {
+  const prefix = mountScopePrefix(access);
+  return scopes?.find((scope) => scope.startsWith(prefix))?.slice(
+    prefix.length,
+  );
+}
+
 export function stepFileScopes(
   files: Readonly<{
     read: readonly WorkflowFileReadArea[];
     write: readonly WorkflowFileWriteArea[];
     connections?: readonly string[];
+    mount?: Readonly<{ folderId: string; access: AgentFileAccess }>;
   }>,
 ): readonly string[] {
   const scopes = new Set<string>();
+  const { mount } = files;
+  if (mount !== undefined && files.read.includes("workspace")) {
+    scopes.add(FILES_READ_SCOPE);
+    scopes.add(mountScope(AgentFileAccess.Read, mount.folderId));
+  }
+  if (
+    mount?.access === AgentFileAccess.Write && files.write.includes("workspace")
+  ) {
+    scopes.add(FILES_WRITE_SCOPE);
+    scopes.add(mountScope(AgentFileAccess.Write, mount.folderId));
+  }
   if (files.read.includes("connections")) {
     for (const id of files.connections ?? []) {
       scopes.add(boundConnectionScope(id));

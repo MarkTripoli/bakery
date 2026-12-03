@@ -949,6 +949,28 @@
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/runs/{id}/activity",
+      "action": "runActivity.list",
+      "access": "Developer",
+      "permission": "runStep:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "CursorQuery",
+      "output": "Page<RunActivityEntry>",
+      "event": "",
+      "mcp": "bakery_runActivity_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/runs/{id}/steps/{stepKey}/given",
       "action": "runSteps.given",
       "access": "Developer",

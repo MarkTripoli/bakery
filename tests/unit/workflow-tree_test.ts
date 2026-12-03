@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import {
+  blockKindOf,
   countSteps,
   stepsOfTree,
   treeOf,
@@ -343,4 +344,91 @@ Deno.test("a repeat the editor cannot read its max for offers no numbers", () =>
   const group = tree.nodes[0];
   if (group.kind !== "group") throw new Error("a repeat is a group");
   assertEquals(group.loop, undefined);
+});
+
+const team = {
+  id: "team",
+  name: "Draft and review",
+  route: {
+    entry: "writer",
+    maxHops: 4,
+    exits: ["done", "dropped"],
+    escalation: "lead",
+    seats: [
+      { id: "reviewer", uses: "agent.review", handsTo: ["writer", "done"] },
+      {
+        id: "lead",
+        uses: "human.approval",
+        role: "Editor",
+        handsTo: ["dropped"],
+      },
+      {
+        id: "writer",
+        uses: "task.brief",
+        agentVersionId: "av-1",
+        handsTo: ["reviewer"],
+      },
+      { id: "spare", uses: "task.brief", handsTo: [] },
+    ],
+  },
+};
+
+Deno.test("a team route draws as one team box with its seats, entry seat first", () => {
+  const tree = treeOf({ steps: [step("brief"), team] });
+  const box = tree.nodes[1];
+  if (box.kind !== "group") throw new Error("the route must draw as a group");
+  assertEquals(box.label, "team");
+  assertEquals(blockKindOf(team), "team");
+  assertEquals(box.route?.name, "Draft and review");
+  assertEquals(box.route?.maxHops, 4);
+  assertEquals(box.route?.exits, ["done", "dropped"]);
+  assertEquals(box.route?.escalation, "lead");
+  assertEquals(box.route?.seats.map((seat) => seat.id), [
+    "writer",
+    "reviewer",
+    "lead",
+    "spare",
+  ]);
+  assertEquals(box.children.map((child) => child.kind === "step" && child.id), [
+    "team.writer",
+    "team.reviewer",
+    "team.lead",
+    "team.spare",
+  ]);
+  assertEquals(box.route?.seats[0].handsTo, ["reviewer"]);
+  assertEquals(box.route?.seats[0].step.agentVersionId, "av-1");
+  assertEquals(tree.stepCount, 5);
+});
+
+Deno.test("a team route without an escalation falls back to its entry seat, as the compiler does", () => {
+  const tree = treeOf({
+    steps: [{ id: "t", route: { ...team.route, escalation: undefined } }],
+  });
+  const box = tree.nodes[0];
+  assertEquals(box.kind === "group" ? box.route?.escalation : null, "writer");
+});
+
+Deno.test("a compiled team route reads the same as the authored one", () => {
+  const tree = treeOf({
+    steps: [{
+      kind: "route",
+      id: "team",
+      entry: "writer",
+      escalation: "writer",
+      maxHops: 2,
+      exits: ["done"],
+      seats: [
+        {
+          step: { kind: "action", id: "writer", uses: "task.brief" },
+          handsTo: ["done"],
+        },
+      ],
+    }],
+  });
+  const box = tree.nodes[0];
+  if (box.kind !== "group") throw new Error("the route must draw as a group");
+  assertEquals(box.label, "team");
+  assertEquals(box.route?.seats.map((seat) => [seat.id, seat.handsTo]), [
+    ["writer", ["done"]],
+  ]);
 });

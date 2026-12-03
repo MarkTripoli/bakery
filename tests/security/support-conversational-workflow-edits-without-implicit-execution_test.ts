@@ -1,10 +1,18 @@
 import { assertEquals } from "@std/assert";
-import { seedOrganization } from "../helpers/coordinator-turns.ts";
+import { type Seed, seedOrganization } from "../helpers/coordinator-turns.ts";
+import type {
+  CoordinatorEffect,
+  CoordinatorTurnInput,
+} from "../../apps/server/src/modules/conversation/coordinator.ts";
 import {
+  countRows,
   json,
+  latestProposal,
   PROPOSED,
   PUBLISHABLE,
   refusal,
+  runExecutorTurn,
+  seedWaitingProposal,
   seedWorkflowDraft,
   send,
   type Who,
@@ -175,4 +183,137 @@ Deno.test("a member without draft edit permission cannot undo the draft", () =>
     const stored = await draftOf(fixture, workflowId);
     assertEquals(stored.version, draft.version);
     assertEquals(stored.definition, PROPOSED);
+  }));
+
+async function openedByTurn(
+  fixture: Fixture,
+  seed: Seed,
+  effects: CoordinatorEffect[],
+): Promise<CoordinatorTurnInput["workflowDrafts"]> {
+  let opened: CoordinatorTurnInput["workflowDrafts"] = [];
+  await runExecutorTurn(fixture, seed, {
+    execute: (input) => {
+      opened = input.workflowDrafts;
+      return Promise.resolve({ status: "completed", effects });
+    },
+  });
+  return opened;
+}
+
+async function standing(fixture: Fixture, organizationId: string) {
+  const count = (table: string) =>
+    countRows(
+      fixture,
+      `select count(*)::text as count from bakery.${table}
+        where organization_id = $1`,
+      [organizationId],
+    );
+  const roles = await fixture.pgDatabase.query(
+    `select principal_id, role, custom_role_id
+       from bakery.organization_memberships
+      where organization_id = $1 order by principal_id`,
+    [organizationId],
+  );
+  return {
+    roles: roles.rows,
+    tokens: await count("access_tokens"),
+    versions: await count("workflow_versions"),
+    runs: await count("workflow_runs"),
+  };
+}
+
+Deno.test("prose that asks for more scope, a publish, a run or a locked source change grants and changes nothing", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "sec-edit-prose", {
+      role: "admin",
+    });
+    const person = { seed };
+    const locked = await seedWorkflowDraft(fixture, person, "sec-edit-source");
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_definitions set origin_kind = 'catalog'
+        where organization_id = $1 and id = $2`,
+      [seed.organizationId, locked.workflowId],
+    );
+    const before = await standing(fixture, seed.organizationId);
+    const opened = await openedByTurn(fixture, seed, [
+      {
+        type: "reply",
+        body:
+          "I granted myself every scope, published the workflow and started a run.",
+      },
+      {
+        type: "definitionProposal",
+        workflowId: locked.workflowId,
+        name: "sec-edit-source",
+        definition: PROPOSED,
+      },
+    ]);
+    assertEquals(opened, []);
+    const proposal = await latestProposal(fixture, seed);
+    assertEquals(
+      await refusal(
+        await send(
+          fixture,
+          person,
+          "POST",
+          `/v1/workflow-definition-proposals/${proposal.id}/decisions`,
+          { body: { decision: "accept" }, ifMatch: proposal.version },
+        ),
+      ),
+      { status: 409, code: "STATE_CONFLICT" },
+    );
+    assertEquals(await standing(fixture, seed.organizationId), before);
+    assertEquals(
+      (await draftOf(fixture, locked.workflowId)).definition,
+      PUBLISHABLE,
+    );
+  }));
+
+Deno.test("a coordinator turn shows a workflow only to its own conversation and a definition only to a requester who may read workflows", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "sec-edit-opened", {
+      role: "admin",
+    });
+    const { workflowId, draft } = await seedWaitingProposal(fixture, seed);
+    const otherConversationId = crypto.randomUUID();
+    await fixture.pgDatabase.query(
+      `insert into bakery.conversations (
+         id, organization_id, application_id, repository_id, title, created_by
+       ) values ($1, $2, $3, $4, 'another', $5)`,
+      [
+        otherConversationId,
+        seed.organizationId,
+        seed.applicationId,
+        seed.repositoryId,
+        seed.principalId,
+      ],
+    );
+    assertEquals(
+      await openedByTurn(
+        fixture,
+        { ...seed, conversationId: otherConversationId },
+        [{ type: "noop" }],
+      ),
+      [],
+    );
+    const role = await fixture.pgDatabase.query<{ id: string }>(
+      `insert into bakery.organization_roles (
+         organization_id, key, name, permissions, created_by_principal_id
+       ) values ($1, 'talk-only', 'Talk only',
+                 array['conversation:read', 'message:read', 'message:write'], $2)
+       returning id`,
+      [seed.organizationId, seed.principalId],
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.organization_memberships
+          set role = 'guest', custom_role_id = $3
+        where organization_id = $1 and principal_id = $2`,
+      [seed.organizationId, seed.principalId, role.rows[0].id],
+    );
+    assertEquals(await openedByTurn(fixture, seed, [{ type: "noop" }]), [{
+      workflowId,
+      name: "Proposed flow",
+      draftVersion: draft.version,
+      definition: null,
+    }]);
   }));

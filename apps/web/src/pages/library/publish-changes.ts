@@ -1,4 +1,8 @@
-import type { MessageKey } from "@bakery/i18n";
+import {
+  formatList,
+  type MessageKey,
+  type SupportedLocale,
+} from "@bakery/i18n";
 import { canonicalJson } from "../projects/repository-state.ts";
 import { ACTION_TITLES } from "./workflow-state.ts";
 import { type BlockKind, blockKindOf, planGateOf } from "./workflow-tree.ts";
@@ -11,6 +15,7 @@ export type LimitChange = {
 };
 
 export type PublishChanges = {
+  readonly teams: readonly string[];
   readonly added: readonly string[];
   readonly changed: readonly string[];
   readonly removed: readonly string[];
@@ -34,6 +39,7 @@ const BLOCK_WORDS: Readonly<
   each: "library.editor.group.each",
   call: "library.editor.group.call",
   wait: "library.editor.group.wait",
+  team: "library.editor.group.team",
 };
 
 const NODE_MARKS = [
@@ -48,6 +54,7 @@ const NODE_MARKS = [
   "call",
   "when",
   "then",
+  "route",
 ];
 
 const STOP = "workflow.stop";
@@ -119,6 +126,17 @@ function read(definition: unknown): Read {
       walk(held, full, drawn);
       return { ref: value.id };
     }
+    if (value.route !== undefined) {
+      cards.push({
+        path: full,
+        drawnPath: `${drawn}/${value.id}`,
+        parent: drawn,
+        node: value,
+        own: value,
+        end: false,
+      });
+      return { ref: value.id };
+    }
     const card: Card = {
       path: full,
       drawnPath: `${drawn}/${value.id}`,
@@ -178,10 +196,56 @@ function withoutLimit(card: Card): string {
   }));
 }
 
+export function blockLabelOf(node: unknown): MessageKey | undefined {
+  const block = blockKindOf(node);
+  if (block === null) return undefined;
+  if (block === "sequence") return "library.editor.group.steps";
+  if (block === "approval") return "library.workflow.action.humanApproval";
+  return BLOCK_WORDS[block];
+}
+
+type Route = {
+  readonly maxHops: unknown;
+  readonly exits: readonly string[];
+  readonly entry: string;
+  readonly escalation: string;
+  readonly seats: readonly Held[];
+  readonly rest: string;
+};
+
+function routeOf(node: Held): Route {
+  const route = isObject(node.route) ? node.route : {};
+  const entry = typeof route.entry === "string" ? route.entry : "";
+  const { maxHops, exits, entry: _entry, escalation, ...rest } = route;
+  const { route: _route, ...outside } = node;
+  return {
+    maxHops,
+    exits: Array.isArray(exits)
+      ? exits.filter((one) => typeof one === "string")
+      : [],
+    entry,
+    escalation: typeof escalation === "string" ? escalation : entry,
+    seats: Array.isArray(route.seats) ? route.seats.filter(isObject) : [],
+    rest: canonicalJson([rest, outside]),
+  };
+}
+
+function seatNameOf(route: Route, id: string): string {
+  const seat = route.seats.find((one) => one.id === id);
+  return seat !== undefined && typeof seat.name === "string" &&
+      seat.name !== ""
+    ? seat.name
+    : id;
+}
+
 export function publishChanges(
   before: unknown,
   after: unknown,
-  translate: (key: MessageKey) => string,
+  translate: (
+    key: MessageKey,
+    values?: Record<string, string | number>,
+  ) => string,
+  locale: SupportedLocale,
 ): PublishChanges {
   const held = read(before);
   const next = read(after);
@@ -194,16 +258,52 @@ export function publishChanges(
     if (typeof node.name === "string" && node.name !== "") return node.name;
     if (card.end) return translate("library.editor.pathEnd");
     if (typeof node.uses === "string") return actionName(node.uses);
-    const block = blockKindOf(card.node);
-    return block === null || block === "sequence" || block === "approval"
-      ? String(card.node.id)
-      : translate(BLOCK_WORDS[block]);
+    const label = blockLabelOf(card.node);
+    return label === undefined ? String(card.node.id) : translate(label);
   };
   const { matched, removed } = pair(held.cards, next.cards);
   const changed: string[] = [];
   const limits: LimitChange[] = [];
+  const teams: string[] = [];
+  const anyOf = (exits: readonly string[]) =>
+    formatList(exits, locale, { type: "disjunction" });
   for (const [card, earlier] of matched) {
     if (canonicalJson(card.own) === canonicalJson(earlier.own)) continue;
+    if (card.node.route !== undefined && earlier.node.route !== undefined) {
+      const now = routeOf(card.node);
+      const was = routeOf(earlier.node);
+      const team = name(card);
+      if (typeof now.maxHops === "number" && now.maxHops !== was.maxHops) {
+        teams.push(translate("library.editor.publish.teamHops", {
+          name: team,
+          max: now.maxHops,
+          was: String(was.maxHops ?? ""),
+        }));
+      }
+      if (now.exits.join() !== was.exits.join()) {
+        teams.push(translate("library.editor.publish.teamExits", {
+          name: team,
+          exits: anyOf(now.exits),
+          was: anyOf(was.exits),
+        }));
+      }
+      if (now.entry !== was.entry) {
+        teams.push(translate("library.editor.publish.teamEntry", {
+          name: team,
+          seat: seatNameOf(now, now.entry),
+          was: seatNameOf(was, was.entry),
+        }));
+      }
+      if (now.escalation !== was.escalation) {
+        teams.push(translate("library.editor.publish.teamEscalation", {
+          name: team,
+          seat: seatNameOf(now, now.escalation),
+          was: seatNameOf(was, was.escalation),
+        }));
+      }
+      if (now.rest !== was.rest) changed.push(team);
+      continue;
+    }
     const max = limitOf(card);
     const was = limitOf(earlier);
     if (max !== null && was !== null && max !== was) {
@@ -225,15 +325,25 @@ export function publishChanges(
         held.cards.indexOf(matched.get(card)!)
     )
   );
-  const added = next.cards.filter((card) => !matched.has(card)).map(name);
+  const added = next.cards.filter((card) => !matched.has(card)).map((card) => {
+    if (card.node.route === undefined) return name(card);
+    const route = routeOf(card.node);
+    return translate("library.editor.publish.teamSeats", {
+      name: name(card),
+      seats: route.seats.map((seat) =>
+        seatNameOf(route, typeof seat.id === "string" ? seat.id : "")
+      ).join(", "),
+    });
+  });
   const grouped = [...held.wrappers].sort().join() !==
     [...next.wrappers].sort().join();
   const first = before === null || before === undefined;
   const settings = !first && held.rest !== next.rest;
   const differs = first || held.whole !== next.whole;
   const listed = added.length + changed.length + removed.length +
-          limits.length > 0 || reordered || grouped || settings;
+          limits.length + teams.length > 0 || reordered || grouped || settings;
   return {
+    teams,
     added,
     changed,
     removed: removed.map(name),

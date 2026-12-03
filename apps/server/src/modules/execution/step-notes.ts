@@ -64,7 +64,7 @@ function toNote(row: NoteRow) {
  * inside a repeat carry an `@n` marker in their template and are not addressable
  * by a note before they exist.
  */
-function planDeclaresStep(snapshot: unknown, stepKey: string): boolean {
+export function planDeclaresStep(snapshot: unknown, stepKey: string): boolean {
   if (!carriesPlanRuntime(snapshot)) return false;
   const runtime = (snapshot as { runtime?: { document?: unknown } }).runtime;
   const document = WorkflowSemanticDocumentSchema.safeParse(runtime?.document);
