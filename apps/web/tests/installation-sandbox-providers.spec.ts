@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { followInApp, goOffline } from "./helpers/go-offline.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import {
@@ -365,6 +366,42 @@ for (
         .toBeLessThanOrEqual(1);
     });
 
+    for (
+      const target of [
+        { name: "the list", path: LIST },
+        { name: "the add page", path: `${LIST}/new` },
+        { name: "an edit link", path: `${LIST}/${E2B_ID}` },
+      ]
+    ) {
+      test(`${target.name} never read says it loads later when offline`, async ({ page, context }) => {
+        await page.route(
+          "**/v1/**",
+          (route) => route.fulfill(json({ items: [], nextCursor: null })),
+        );
+        await sandboxFixture(page, { providers: [provider()] });
+        await page.goto("/settings/appearance");
+        await page.waitForLoadState("networkidle");
+        await goOffline(page);
+        await followInApp(page, target.path);
+        const main = page.locator("main");
+        const line = main.getByTestId("offline-read");
+        await expect(line).toHaveText(
+          "You’re offline. This loads when the connection is back.",
+        );
+        await expect(main.locator("[data-ui-component=skeleton]"))
+          .toHaveCount(0);
+        if (viewport.name === "desktop") {
+          await expect(
+            page.getByRole("navigation", { name: "Breadcrumb" })
+              .getByText("Add provider"),
+          ).toHaveCount(target.path.endsWith("/new") ? 1 : 0);
+        }
+        await still(page, `sandbox-offline-${target.path.split("/").at(-1)}`);
+        await context.setOffline(false);
+        await expect(line).toHaveCount(0);
+      });
+    }
+
     test("someone who is not an administrator reads the same not-available state on every sandbox page", async ({ page }) => {
       await sandboxFixture(page);
       await page.route(
@@ -391,6 +428,12 @@ for (
           page.getByText("This provider isn't here", { exact: false }),
         )
           .toHaveCount(0);
+        if (viewport.name === "desktop") {
+          await expect(
+            page.getByRole("navigation", { name: "Breadcrumb" })
+              .getByText("Add provider"),
+          ).toHaveCount(path.endsWith("/new") ? 1 : 0);
+        }
       }
     });
 

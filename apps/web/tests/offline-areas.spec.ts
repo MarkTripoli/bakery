@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { goOffline } from "./helpers/go-offline.ts";
+import { followInApp, goOffline } from "./helpers/go-offline.ts";
 import { inboxFixture } from "./helpers/inbox-fixture.ts";
 import {
   MOCK_ORGANIZATION_ID,
@@ -285,7 +285,7 @@ for (const target of PAGES) {
     await emptyInstallation(page);
     await openShell(page, "/notifications");
     await goOffline(page);
-    await follow(page, target.path);
+    await followInApp(page, target.path);
     const line = page.locator("main").getByTestId("offline-read");
     await expect(line).toHaveText(OFFLINE_LINE);
     await context.setOffline(false);
@@ -297,7 +297,7 @@ test("the installation integrations page never read is not busy offline", async 
   await emptyInstallation(page);
   await openShell(page, "/settings/appearance");
   await goOffline(page);
-  await follow(page, "/settings/installation/integrations");
+  await followInApp(page, "/settings/installation/integrations");
   const card = page.locator('[data-ui-component="integrationAppRegistration"]');
   await expect(card.getByTestId("offline-read").first())
     .toHaveText(OFFLINE_LINE);
@@ -332,7 +332,7 @@ for (
         await emptyInstallation(page);
         await openShell(page, "/notifications");
         await goOffline(page);
-        await follow(page, target.path);
+        await followInApp(page, target.path);
         const main = page.locator("main");
         const line = main.getByTestId("offline-read");
         await expect(line.filter({ hasText: target.said })).toBeVisible();
@@ -352,7 +352,7 @@ for (
       await emptyInstallation(page);
       await openShell(page, "/notifications");
       await goOffline(page);
-      await follow(page, "/tasks/new");
+      await followInApp(page, "/tasks/new");
       const composer = page.locator('[data-ui-component="taskComposerForm"]');
       await expect(composer.getByTestId("offline-read"))
         .toHaveText(OFFLINE_LINE);
@@ -381,11 +381,4 @@ for (
       await context.setOffline(false);
     });
   });
-}
-
-function follow(page: Page, path: string) {
-  return page.evaluate((to) => {
-    history.pushState({}, "", to);
-    dispatchEvent(new PopStateEvent("popstate"));
-  }, path);
 }

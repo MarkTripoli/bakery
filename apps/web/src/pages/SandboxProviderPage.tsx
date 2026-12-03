@@ -185,7 +185,9 @@ export function SandboxProviderPage() {
 
   return (
     <InstallationBreadcrumbs
-      leaf={editing?.providerName ?? translate("installation.sandbox.add")}
+      leaf={providerId === undefined
+        ? translate("installation.sandbox.add")
+        : editing?.providerName}
       section="installation.sandbox.title"
       sectionHref={LIST}
     >
