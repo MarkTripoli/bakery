@@ -748,6 +748,7 @@ async function executeCodexFreeform(
       answer,
       route: request.route,
       stop,
+      limits: request,
       source: "codex-harness",
       extra: {
         codexVersion: versionProbe.version,

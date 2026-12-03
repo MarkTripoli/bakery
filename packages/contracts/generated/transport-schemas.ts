@@ -10139,7 +10139,13 @@ const transportSchemas = {
             "minItems": 1,
             "maxItems": 33
           },
-          "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused."
+          "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused."
+        },
+        {
+          "name": "deciding",
+          "type": "boolean",
+          "required": false,
+          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit."
         },
         {
           "name": "fromSeat",

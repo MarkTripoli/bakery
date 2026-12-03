@@ -88739,9 +88739,13 @@
                   "items": {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+                    "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
                   },
-                  "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                  "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                },
+                "deciding": {
+                  "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                  "type": "boolean"
                 },
                 "fromSeat": {
                   "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -88788,9 +88792,13 @@
               "items": {
                 "type": "string",
                 "maxLength": 65536,
-                "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+                "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
               },
-              "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+              "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+            },
+            "deciding": {
+              "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+              "type": "boolean"
             },
             "fromSeat": {
               "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -227640,9 +227648,13 @@
                           "items": {
                             "type": "string",
                             "maxLength": 65536,
-                            "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+                            "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
                           },
-                          "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                          "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                        },
+                        "deciding": {
+                          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                          "type": "boolean"
                         },
                         "fromSeat": {
                           "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -343677,9 +343689,13 @@
               "items": {
                 "type": "string",
                 "maxLength": 65536,
-                "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+                "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
               },
-              "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+              "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+            },
+            "deciding": {
+              "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+              "type": "boolean"
             },
             "fromSeat": {
               "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -343726,9 +343742,13 @@
           "items": {
             "type": "string",
             "maxLength": 65536,
-            "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+            "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
           },
-          "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+          "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+        },
+        "deciding": {
+          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+          "type": "boolean"
         },
         "fromSeat": {
           "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -482922,9 +482942,13 @@
                       "items": {
                         "type": "string",
                         "maxLength": 65536,
-                        "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. Each array item follows this format."
+                        "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
                       },
-                      "description": "Every seat and exit this visit may hand the work to, escalate included; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                      "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                    },
+                    "deciding": {
+                      "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                      "type": "boolean"
                     },
                     "fromSeat": {
                       "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",

@@ -39,6 +39,7 @@ export type FreeformRequest = Readonly<{
 export type FreeformRoute = Readonly<{
   seat: string;
   handsTo: readonly string[];
+  deciding?: boolean;
   fromSeat?: string;
   fromSummary?: string;
 }>;
@@ -54,7 +55,11 @@ function withRoutePrompt(
   return [
     `${prompt}${received}`,
     "",
-    `You are the "${route.seat}" seat of a team. Hand the work on by ending your answer with this block, filled in, and write nothing after it:`,
+    `You are the "${route.seat}" seat of a team. ${
+      route.deciding
+        ? "The team has used all its handoffs, so you decide how this ends. End"
+        : "Hand the work on by ending"
+    } your answer with this block, filled in, and write nothing after it:`,
     "```handoff",
     '{"to": "<name>", "summary": "<what you did and what the next seat should know>"}',
     "```",
@@ -229,25 +234,57 @@ const encoder = new TextEncoder();
 export const FREEFORM_MAX_ANSWER_BYTES = 256 * 1024;
 const CUT_NOTE = "\n\n> The answer was cut at the size limit.";
 
-/** Renders what the session produced, and why it stopped when it was stopped. */
+type FreeformLimits = Pick<
+  FreeformRequest,
+  "maxTurns" | "maxCostUsd" | "timeoutMs"
+>;
+
+function stopReason(stop: FreeformStop, limits: FreeformLimits): string {
+  return {
+    max_turns: `it reached its limit of ${limits.maxTurns} turns`,
+    max_cost: `it reached its limit of ${limits.maxCostUsd} USD`,
+    timeout: `it reached its limit of ${limits.timeoutMs} ms`,
+    canceled: "it was canceled",
+  }[stop];
+}
+
+function unhandedFault(
+  route: FreeformRoute,
+  stop: FreeformStop | undefined,
+  limits: FreeformLimits,
+  artifactId: string,
+): ExecutionOutcome {
+  const paths = route.handsTo.join(", ");
+  const kept = `What it wrote is kept in artifact ${artifactId}.`;
+  if (stop === undefined || stop === "canceled") {
+    return harnessFault(
+      "FREEFORM_HANDOFF_INVALID",
+      `The "${route.seat}" seat did not hand the work to one of: ${paths}. ${kept}`,
+      500,
+      true,
+    );
+  }
+  return harnessFault(
+    "FREEFORM_HANDOFF_CAPPED",
+    `The "${route.seat}" seat was stopped before it handed the work to one of: ${paths}, because ${
+      stopReason(stop, limits)
+    }. Raise that limit on the seat, then start a new run. ${kept}`,
+    500,
+    false,
+  );
+}
+
 export function renderFreeformAnswer(options: {
   answer: string;
   stop: FreeformStop | undefined;
   turns: number;
-  limits: Pick<FreeformRequest, "maxTurns" | "maxCostUsd"> & {
-    timeoutMs: number;
-  };
+  limits: FreeformLimits;
 }): Uint8Array {
   const lines: string[] = [];
   if (options.stop !== undefined) {
     lines.push(
       `> The session was stopped before it finished: ${
-        {
-          max_turns: `it reached its limit of ${options.limits.maxTurns} turns`,
-          max_cost: `it reached its limit of ${options.limits.maxCostUsd} USD`,
-          timeout: `it reached its limit of ${options.limits.timeoutMs} ms`,
-          canceled: "it was canceled",
-        }[options.stop]
+        stopReason(options.stop, options.limits)
       } after ${options.turns} turns. What follows is what it had produced.`,
       "",
     );
@@ -280,6 +317,7 @@ export async function freeformOutcome(options: {
   answer: string;
   route: FreeformRoute | undefined;
   stop: FreeformStop | undefined;
+  limits: FreeformLimits;
   source: string;
   extra?: Record<string, JsonValue>;
 }): Promise<ExecutionOutcome> {
@@ -314,17 +352,15 @@ export async function freeformOutcome(options: {
     );
   }
   const { route } = options;
-  const handoff = route === undefined || options.stop !== undefined
+  const handoff = route === undefined || options.stop === "canceled"
     ? undefined
     : readHandoff(options.answer, route);
   if (route !== undefined && handoff === undefined) {
-    return harnessFault(
-      "FREEFORM_HANDOFF_INVALID",
-      `The "${route.seat}" seat did not hand the work to one of: ${
-        route.handsTo.join(", ")
-      }. What it wrote is kept in artifact ${artifact.artifactId}.`,
-      500,
-      true,
+    return unhandedFault(
+      route,
+      options.stop,
+      options.limits,
+      artifact.artifactId,
     );
   }
   const result: JsonValue = {

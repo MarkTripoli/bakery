@@ -2261,6 +2261,7 @@ async function executePiFreeform(
       answer,
       route: request.route,
       stop,
+      limits: request,
       source: "pi-harness",
       extra: {
         piVersion: versionProbe.version,

@@ -45,7 +45,7 @@ const seat = (id: string, agentVersionId: string, handsTo: string[]) => ({
   },
 });
 
-async function startTeam(fixture: WorkerFixture) {
+async function startTeam(fixture: WorkerFixture, maxHops = 4) {
   const agent = await seedFundedCodingAgent(fixture, fixture, "team");
   const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
     agentVersionId: agent,
@@ -70,7 +70,7 @@ async function startTeam(fixture: WorkerFixture) {
       id: "team",
       route: {
         entry: "writer",
-        maxHops: 4,
+        maxHops,
         exits: ["done"],
         seats: [
           seat("writer", agent, ["reviewer"]),
@@ -206,6 +206,76 @@ async function claudeWorker(fixture: WorkerFixture) {
 const handoff = (to: string, summary: string) =>
   `Work done.\n\n\`\`\`handoff\n${JSON.stringify({ to, summary })}\n\`\`\``;
 
+const dispatcher =
+  (team: Awaited<ReturnType<typeof startTeam>>) => async (stepKey: string) => {
+    const key = await team.engine.findNext(team.runId, team.owner);
+    assertEquals(key?.stepKey, stepKey);
+    const admission = await team.engine.admit(key!, team.owner);
+    assert(admission.jobId !== undefined, JSON.stringify(admission));
+    return admission.jobId;
+  };
+
+Deno.test({
+  name:
+    "once a team's handoffs are used up the escalation seat gets one more visit that picks an exit and finishes the run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeam(fixture, 2);
+      const worker = await claudeWorker(fixture);
+      try {
+        const dispatch = dispatcher(team);
+        await dispatch("team@1.writer");
+        await worker.answerNext(handoff("reviewer", "Drafted the note."));
+        await dispatch("team@2.reviewer");
+        await worker.answerNext(handoff("writer", "Fix the dates."));
+        await dispatch("team@3.writer");
+        const decided = await worker.answerNext(
+          handoff("done", "Kept the note as it is."),
+        );
+        assert(
+          decided.prompt.includes("you decide how this ends"),
+          decided.prompt,
+        );
+        assert(decided.prompt.includes("<name> is one of: done."));
+
+        assertEquals(
+          await team.engine.findNext(team.runId, team.owner),
+          undefined,
+        );
+        const steps = await expectJson<
+          { items: { stepKey: string; input: { route?: unknown } }[] }
+        >(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/runs/${team.runId}/steps`,
+          ),
+          200,
+        );
+        assertEquals(
+          steps.items.find((step) => step.stepKey === "team@3.writer")?.input
+            .route,
+          {
+            seat: "writer",
+            handsTo: ["done"],
+            deciding: true,
+            fromSeat: "reviewer",
+            fromSummary: "Fix the dates.",
+          },
+        );
+        assertEquals(
+          (await state(fixture, team.seeded)).run.status,
+          "completed",
+        );
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
 Deno.test({
   name:
     "a team route runs through the worker: a visit with no handoff is retried, each handoff reaches the next seat, and an exit finishes the run",
@@ -216,13 +286,7 @@ Deno.test({
       const team = await startTeam(fixture);
       const worker = await claudeWorker(fixture);
       try {
-        const dispatch = async (stepKey: string) => {
-          const key = await team.engine.findNext(team.runId, team.owner);
-          assertEquals(key?.stepKey, stepKey);
-          const admission = await team.engine.admit(key!, team.owner);
-          assert(admission.jobId !== undefined, JSON.stringify(admission));
-          return admission.jobId;
-        };
+        const dispatch = dispatcher(team);
 
         const first = await dispatch("team@1.writer");
         const silent = await worker.answerNext("I wrote the note.");

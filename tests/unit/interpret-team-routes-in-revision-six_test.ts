@@ -84,11 +84,16 @@ Deno.test("revision 6 sends an escalation to the escalation seat", async () => {
   assertEquals(run.next, { kind: "finished" });
 });
 
-Deno.test("revision 6 halts for a person when the hop limit is reached with a seat still to visit", async () => {
+Deno.test("revision 6 has the escalation seat pick an exit once the handoffs are used up", async () => {
   const document = await compiled([team(3), noop("after")]);
   const run = drive(
     document,
-    scripted(["reviewer", "writer", "reviewer"]),
+    (_step, trace) =>
+      trace.length === 5 ? completed({}) : handoff(
+        ["reviewer", "writer", "reviewer", "dropped"][
+          trace.length - 1
+        ]!,
+      ),
     {},
     revisionSix,
   );
@@ -96,12 +101,30 @@ Deno.test("revision 6 halts for a person when the hop limit is reached with a se
     "team@1.writer",
     "team@2.reviewer",
     "team@3.writer",
+    "team@4.lead",
+    "after",
   ]);
-  assertEquals(run.next, {
-    kind: "halted",
-    outcome: "needs_human",
-    key: "team",
+  assertEquals(inputOf(run.dispatched[3]!), {
+    route: {
+      seat: "lead",
+      handsTo: ["done", "dropped"],
+      deciding: true,
+      fromSeat: "writer",
+      fromSummary: "to reviewer",
+    },
   });
+  assertEquals(run.next, { kind: "finished" });
+});
+
+Deno.test("revision 6 refuses a deciding visit that hands the work to another seat", async () => {
+  const document = await compiled([team(1)]);
+  for (const target of ["writer", "escalate"]) {
+    const error = assertThrows(() =>
+      drive(document, scripted(["reviewer", target]), {}, revisionSix)
+    );
+    assert(error instanceof WorkflowInterpreterError);
+    assertEquals(error.code, "route_handoff_invalid");
+  }
 });
 
 Deno.test("revision 6 halts a route on a visit that does not complete", async () => {

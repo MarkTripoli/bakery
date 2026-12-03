@@ -190,7 +190,10 @@ const named = (to: string, summary = "Checked.") =>
 
 const finish = (
   answer: string,
-  options: { route?: FreeformRoute; stop?: "max_turns" } = { route },
+  options: {
+    route?: FreeformRoute;
+    stop?: "max_turns" | "max_cost" | "timeout" | "canceled";
+  } = { route },
 ): Promise<ExecutionOutcome> =>
   freeformOutcome({
     assignment: visit(sessionInput),
@@ -204,8 +207,16 @@ const finish = (
     answer,
     route: options.route,
     stop: options.stop,
+    limits: { maxTurns: 3, maxCostUsd: 1, timeoutMs: 60_000 },
     source: "claude-harness",
   });
+
+const faultOf = (outcome: ExecutionOutcome) => {
+  assert(outcome.status === "failed", JSON.stringify(outcome));
+  return (outcome as unknown as {
+    fault: { code: string; retryable: boolean; detail: string };
+  }).fault;
+};
 
 const handoffIn = (outcome: ExecutionOutcome) => {
   assert(outcome.status === "completed", JSON.stringify(outcome));
@@ -246,9 +257,50 @@ Deno.test("a visit with no usable handoff is a retryable fault", async () => {
   }
 });
 
-Deno.test("a visit that stopped at a limit hands nothing on", async () => {
-  const outcome = await finish(named("done"), { route, stop: "max_turns" });
-  assertEquals(outcome.status, "failed");
+Deno.test("a visit that finished its handoff block before a limit stopped it still hands on", async () => {
+  for (const stop of ["max_turns", "max_cost", "timeout"] as const) {
+    assertEquals(handoffIn(await finish(named("done"), { route, stop })), {
+      to: "done",
+      summary: "Checked.",
+    });
+  }
+});
+
+Deno.test("a visit stopped by a limit before it handed on fails once and names the limit", async () => {
+  const limits = {
+    max_turns: "its limit of 3 turns",
+    max_cost: "its limit of 1 USD",
+    timeout: "its limit of 60000 ms",
+  } as const;
+  for (const [stop, named] of Object.entries(limits)) {
+    const fault = faultOf(
+      await finish("Still working.", {
+        route,
+        stop: stop as keyof typeof limits,
+      }),
+    );
+    assertEquals([fault.code, fault.retryable], [
+      "FREEFORM_HANDOFF_CAPPED",
+      false,
+    ]);
+    assert(fault.detail.includes(named), fault.detail);
+  }
+});
+
+Deno.test("a canceled visit hands nothing on", async () => {
+  const fault = faultOf(
+    await finish(named("done"), { route, stop: "canceled" }),
+  );
+  assertEquals(fault.code, "FREEFORM_HANDOFF_INVALID");
+});
+
+Deno.test("a deciding visit is told that it has to pick how the team ends", () => {
+  const request = requestOf({
+    ...sessionInput,
+    route: { seat: "lead", handsTo: ["done", "dropped"], deciding: true },
+  });
+  assert(request.prompt.includes("you decide how this ends"), request.prompt);
+  assert(request.prompt.includes("one of: done, dropped."), request.prompt);
 });
 
 Deno.test("a session outside a team reports no handoff, whatever it wrote", async () => {
