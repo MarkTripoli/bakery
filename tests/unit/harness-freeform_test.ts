@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
 import {
@@ -270,12 +270,12 @@ Deno.test("a visit stopped by a limit before it handed on fails once and names t
   const limits = {
     max_turns: "its limit of 3 turns",
     max_cost: "its limit of 1 USD",
-    timeout: "its limit of 60000 ms",
+    timeout: "its limit of 1 minute",
   } as const;
   for (const [stop, named] of Object.entries(limits)) {
     const fault = faultOf(
       await finish("Still working.", {
-        route,
+        route: { ...route, seat: "lead_reviewer" },
         stop: stop as keyof typeof limits,
       }),
     );
@@ -283,8 +283,32 @@ Deno.test("a visit stopped by a limit before it handed on fails once and names t
       "FREEFORM_HANDOFF_CAPPED",
       false,
     ]);
-    assert(fault.detail.includes(named), fault.detail);
+    assert(
+      fault.detail.startsWith(
+        `Bakery stopped the Lead reviewer seat: it reached ${named} before handing the work on. Raise the seat's limit, then start a new run.`,
+      ),
+      fault.detail,
+    );
   }
+});
+
+Deno.test("a time limit is said in the largest unit it fills", () => {
+  const said = (timeoutMs: number) =>
+    new TextDecoder().decode(renderFreeformAnswer({
+      answer: "",
+      stop: "timeout",
+      turns: 1,
+      limits: { ...limits, timeoutMs },
+    }));
+  for (
+    const [timeoutMs, words] of [
+      [300_000, "limit of 5 minutes"],
+      [5_400_000, "limit of 90 minutes"],
+      [3_600_000, "limit of 1 hour"],
+      [90_000, "limit of 90 seconds"],
+      [1_500, "limit of 1500 milliseconds"],
+    ] as const
+  ) assertStringIncludes(said(timeoutMs), words);
 });
 
 Deno.test("a canceled visit hands nothing on", async () => {

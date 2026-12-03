@@ -239,13 +239,33 @@ type FreeformLimits = Pick<
   "maxTurns" | "maxCostUsd" | "timeoutMs"
 >;
 
+const TIME_UNITS = [
+  [3_600_000, "hour"],
+  [60_000, "minute"],
+  [1_000, "second"],
+] as const;
+
+const counted = (count: number, unit: string) =>
+  `${count} ${unit}${count === 1 ? "" : "s"}`;
+
+function spokenDuration(ms: number): string {
+  const [size, unit] = TIME_UNITS.find(([size]) => ms % size === 0) ??
+    [1, "millisecond"] as const;
+  return counted(ms / size, unit);
+}
+
 function stopReason(stop: FreeformStop, limits: FreeformLimits): string {
   return {
-    max_turns: `it reached its limit of ${limits.maxTurns} turns`,
+    max_turns: `it reached its limit of ${counted(limits.maxTurns, "turn")}`,
     max_cost: `it reached its limit of ${limits.maxCostUsd} USD`,
-    timeout: `it reached its limit of ${limits.timeoutMs} ms`,
+    timeout: `it reached its limit of ${spokenDuration(limits.timeoutMs)}`,
     canceled: "it was canceled",
   }[stop];
+}
+
+function seatName(seat: string): string {
+  const words = seat.replace(/[._-]+/g, " ").trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function unhandedFault(
@@ -266,9 +286,9 @@ function unhandedFault(
   }
   return harnessFault(
     "FREEFORM_HANDOFF_CAPPED",
-    `The "${route.seat}" seat was stopped before it handed the work to one of: ${paths}, because ${
+    `Bakery stopped the ${seatName(route.seat)} seat: ${
       stopReason(stop, limits)
-    }. Raise that limit on the seat, then start a new run. ${kept}`,
+    } before handing the work on. Raise the seat's limit, then start a new run. ${kept}`,
     500,
     false,
   );
