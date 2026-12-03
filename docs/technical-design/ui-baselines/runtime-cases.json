@@ -927,6 +927,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.videoPoster.contract.desktop-light-fine",
+      "catalogId": "ui.videoPoster",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-atoms-videoposter--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.lineChart.contract.desktop-light-fine",
       "catalogId": "ui.lineChart",
       "requiredCaseId": "contract",

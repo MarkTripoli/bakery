@@ -9141,5 +9141,11 @@
   "tasks.conversation.stage.script": "⟪Script⟫",
   "tasks.conversation.stage.storyboard": "⟪Storyboard⟫",
   "tasks.conversation.stage.scenes": "⟪Scenes⟫",
-  "tasks.conversation.stage.cut": "⟪Cut⟫"
+  "tasks.conversation.stage.cut": "⟪Cut⟫",
+  "tasks.video.cut": "⟪Cut {number}⟫",
+  "tasks.video.loading": "⟪Loading video…⟫",
+  "tasks.video.earlierCuts": "⟪Earlier cuts⟫",
+  "tasks.video.earlierCut": "⟪Cut {number} · {facts}⟫",
+  "files.table.duration": "⟪Duration⟫",
+  "files.table.madeBy": "⟪Made by⟫"
 }

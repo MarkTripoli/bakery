@@ -9141,5 +9141,11 @@
   "tasks.conversation.stage.script": "⟦Šçŕïþŧ…⟧",
   "tasks.conversation.stage.storyboard": "⟦Šŧôŕÿƀôàŕð ŧ⟧",
   "tasks.conversation.stage.scenes": "⟦Šçëñëš…⟧",
-  "tasks.conversation.stage.cut": "⟦Çûŧ⟧"
+  "tasks.conversation.stage.cut": "⟦Çûŧ⟧",
+  "tasks.video.cut": "⟦Çûŧ {number} ŧë⟧",
+  "tasks.video.loading": "⟦Ļôàðïñĝ ṽïðëô… ŧë⟧",
+  "tasks.video.earlierCuts": "⟦Ëàŕļïëŕ çûŧš ŧë⟧",
+  "tasks.video.earlierCut": "⟦Çûŧ {number} · {facts} ŧëšŧŧ⟧",
+  "files.table.duration": "⟦Ðûŕàŧïôñ…⟧",
+  "files.table.madeBy": "⟦Ṁàðë ƀÿ…⟧"
 }

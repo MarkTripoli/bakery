@@ -7,6 +7,7 @@ import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
 import { approvalCopy } from "./approval-copy.ts";
 import { type Decision, decisionOf, refusalOf, stepName } from "./model.ts";
 import { useStepApproval } from "./use-step-approval.ts";
+import { VideoCutPlayer } from "../task-video/VideoCutPlayer.tsx";
 
 type Asking = "request_changes" | "reject" | null;
 
@@ -132,6 +133,7 @@ export function StepApprovalPane(
           </UI.Text>
         )}
         {approval && <UI.Text>{approval.prompt}</UI.Text>}
+        {content ? <VideoCutPlayer runId={runId} /> : null}
         <UI.Link
           href="#task-run-artifacts"
           variant="sentence"

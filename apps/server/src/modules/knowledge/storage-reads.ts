@@ -244,6 +244,8 @@ type ListedRow = EntryRow & {
   content_removed: boolean;
   pinned: boolean;
   version: string;
+  duration_ms?: string | null;
+  made_by_step_key?: string | null;
 };
 
 /**
@@ -256,7 +258,9 @@ const LISTED_SELECT = "select " + ENTRY_COLUMNS + "," +
   " coalesce(wv.size_bytes, av.size_bytes)::text as size_bytes," +
   " coalesce(wv.media_type, av.media_type) as media_type," +
   " (e.purged_at is not null or av.purged_at is not null) as content_removed," +
-  " (a.pinned_at is not null) as pinned, e.version::text as version" +
+  " (a.pinned_at is not null) as pinned, e.version::text as version," +
+  " probe.duration_ms::text as duration_ms," +
+  " made.step_key as made_by_step_key" +
   " from bakery.storage_entries e" +
   " left join bakery.storage_file_versions wv" +
   " on wv.organization_id = e.organization_id and wv.id = e.current_version_id" +
@@ -266,7 +270,12 @@ const LISTED_SELECT = "select " + ENTRY_COLUMNS + "," +
   " on av.organization_id = a.organization_id and av.id = a.current_version_id" +
   " left join bakery.tasks task" +
   " on task.organization_id = e.organization_id" +
-  " and e.system_key = 'task:' || task.id::text";
+  " and e.system_key = 'task:' || task.id::text" +
+  " left join bakery.blob_probes probe" +
+  " on probe.organization_id = av.organization_id" +
+  " and probe.artifact_version_id = av.id" +
+  " left join bakery.run_steps made" +
+  " on made.organization_id = av.organization_id and made.id = av.run_step_id";
 
 function listed(row: ListedRow, path: string) {
   return {
@@ -287,6 +296,10 @@ function listed(row: ListedRow, path: string) {
     contentRemoved: row.kind === "file" && row.content_removed,
     version: Number(row.version),
     updatedAt: iso(row.updated_at),
+    durationMs: row.kind === "file" && row.duration_ms
+      ? Number(row.duration_ms)
+      : null,
+    madeByStepKey: row.kind === "file" ? row.made_by_step_key ?? null : null,
   };
 }
 

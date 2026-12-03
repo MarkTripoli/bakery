@@ -38703,7 +38703,9 @@ const transportSchemas = {
         "pinned",
         "contentRemoved",
         "version",
-        "updatedAt"
+        "updatedAt",
+        "durationMs",
+        "madeByStepKey"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -38720,7 +38722,9 @@ const transportSchemas = {
         "pinned": "boolean",
         "contentRemoved": "boolean",
         "version": "integer",
-        "updatedAt": "timestamp"
+        "updatedAt": "timestamp",
+        "durationMs": "integer|null",
+        "madeByStepKey": "string|null"
       },
       "nullableFields": [
         "parentId",
@@ -38728,10 +38732,14 @@ const transportSchemas = {
         "kindName",
         "mediaType",
         "sizeBytes",
-        "artifactId"
+        "artifactId",
+        "durationMs",
+        "madeByStepKey"
       ],
       "optionalFields": [
-        "version"
+        "version",
+        "durationMs",
+        "madeByStepKey"
       ],
       "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document.",
       "fieldDescriptions": {
@@ -38749,7 +38757,17 @@ const transportSchemas = {
         "pinned": "True when an administrator pinned the file's artifact, which suspends retention collection of its versions. Always false for folders and for working-area files, which have no artifact to pin.",
         "contentRemoved": "True when the file's current contents were removed by retention or an Admin purge; the entry stays as a record of the file. Always false for folders.",
         "version": "The entry's optimistic concurrency version; send it as If-Match (bakery_files_write's version) to replace, move, delete or restore it.",
-        "updatedAt": "When the entry or its current version last changed."
+        "updatedAt": "When the entry or its current version last changed.",
+        "durationMs": "How long the current version plays, in milliseconds, when the probe measured it; null for anything without a duration.",
+        "madeByStepKey": "The key of the run step that made the current version; null when no run step made it."
+      },
+      "fieldBounds": {
+        "durationMs": {
+          "min": 0
+        },
+        "madeByStepKey": {
+          "maxLength": 200
+        }
       }
     },
     "Page<StorageFolderItem>": {
@@ -42366,6 +42384,7 @@ const transportSchemas = {
     "VideoRunCut": {
       "fields": [
         "number",
+        "artifactId",
         "artifactVersionId",
         "publicationStatus",
         "durationMs",
@@ -42375,6 +42394,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "number": "integer",
+        "artifactId": "uuid",
         "artifactVersionId": "uuid",
         "publicationStatus": "enum(current|staged|refused)",
         "durationMs": "integer|null",
@@ -42402,6 +42422,7 @@ const transportSchemas = {
       },
       "fieldDescriptions": {
         "number": "Which cut this is, from 1 for the first render.",
+        "artifactId": "The video artifact the cut is a version of; the player reads the version through it.",
         "artifactVersionId": "The artifact version holding the cut; read its bytes at /v1/artifact-versions/{id}/content.",
         "publicationStatus": "current once its checks passed; staged while the probe has not answered; refused when a check refused it.",
         "durationMs": "The cut's length in milliseconds as the probe measured it, or null before it has.",

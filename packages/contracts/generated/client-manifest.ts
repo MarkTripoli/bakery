@@ -125793,6 +125793,35 @@ export const clientManifest = {
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                 "description": "When the entry or its current version last changed."
+              },
+              "durationMs": {
+                "description": "StorageFolderItem.durationMs may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How long the current version plays, in milliseconds, when the probe measured it; null for anything without a duration. StorageFolderItem.durationMs must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "madeByStepKey": {
+                "description": "StorageFolderItem.madeByStepKey may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The key of the run step that made the current version; null when no run step made it. StorageFolderItem.madeByStepKey must contain at most 200 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -126341,6 +126370,35 @@ export const clientManifest = {
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "description": "When the entry or its current version last changed."
+            },
+            "durationMs": {
+              "description": "StorageFolderItem.durationMs may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "How long the current version plays, in milliseconds, when the probe measured it; null for anything without a duration. StorageFolderItem.durationMs must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "madeByStepKey": {
+              "description": "StorageFolderItem.madeByStepKey may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "The key of the run step that made the current version; null when no run step made it. StorageFolderItem.madeByStepKey must contain at most 200 characters."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [
@@ -139485,6 +139543,12 @@ export const clientManifest = {
                 "maximum": 9007199254740991,
                 "description": "Which cut this is, from 1 for the first render. VideoRunCut.number must be at least 1."
               },
+              "artifactId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The video artifact the cut is a version of; the player reads the version through it."
+              },
               "artifactVersionId": {
                 "type": "string",
                 "format": "uuid",
@@ -139544,6 +139608,7 @@ export const clientManifest = {
             },
             "required": [
               "number",
+              "artifactId",
               "artifactVersionId",
               "publicationStatus",
               "durationMs",

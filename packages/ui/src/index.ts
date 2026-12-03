@@ -66,6 +66,7 @@ export { Heading, type HeadingProps } from "./atoms/Heading.tsx";
 export { Icon, type IconProps } from "./atoms/Icon.tsx";
 export * from "./atoms/IconButton.tsx";
 export * from "./atoms/IconGlyph.tsx";
+export * from "./atoms/VideoPoster.tsx";
 export { Inline, type InlineProps } from "./atoms/Inline.tsx";
 export { Label, type LabelProps } from "./atoms/Label.tsx";
 export * from "./atoms/Link.tsx";

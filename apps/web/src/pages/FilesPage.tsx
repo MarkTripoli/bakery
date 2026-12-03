@@ -34,6 +34,8 @@ import {
   sizeParts,
 } from "./files/files-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
+import { unplacedStepTitle } from "./task-timeline.ts";
+import { durationText } from "./task-video/VideoRunPanel.tsx";
 
 /** The files browser (#445): the top folders, one folder's entries, or the Library copy. */
 export function FilesPage({ path }: { readonly path: string }) {
@@ -206,6 +208,17 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           {nameOf(item)}
         </UI.Link>
       );
+  const isVideo = (item: StorageFolderItem) =>
+    item.kind === "file" && item.mediaType?.startsWith("video/") === true;
+  const named = (item: StorageFolderItem) =>
+    isVideo(item)
+      ? (
+        <UI.Inline gap="compact">
+          <UI.VideoPoster />
+          {name(item)}
+        </UI.Inline>
+      )
+      : name(item);
 
   const size = (item: StorageFolderItem) => {
     if (item.kind === "folder" || item.sizeBytes === null) {
@@ -534,8 +547,33 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                           id: "name",
                           width: "46%",
                           header: translate("files.table.name"),
-                          cell: name,
+                          cell: named,
                         },
+                        ...(rows.some(isVideo)
+                          ? [
+                            {
+                              id: "duration",
+                              header: translate("files.table.duration"),
+                              cell: (row: StorageFolderItem) =>
+                                row.durationMs === null ||
+                                  row.durationMs === undefined
+                                  ? ""
+                                  : durationText(row.durationMs),
+                            },
+                            {
+                              id: "madeBy",
+                              header: translate("files.table.madeBy"),
+                              cell: (row: StorageFolderItem) =>
+                                row.madeByStepKey === null ||
+                                  row.madeByStepKey === undefined
+                                  ? ""
+                                  : unplacedStepTitle(
+                                    translate,
+                                    row.madeByStepKey,
+                                  ),
+                            },
+                          ]
+                          : []),
                         {
                           id: "kind",
                           header: translate("files.table.kind"),

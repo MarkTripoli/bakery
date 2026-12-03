@@ -161,13 +161,14 @@ export async function readVideoRun(
   );
   const cuts = (await transaction.query<{
     id: string;
+    artifact_id: string;
     publication_status: string;
     duration_ms: string | null;
     size_bytes: string;
     media_type: string | null;
     created_at: Date;
   }>(
-    `select version.id, version.publication_status,
+    `select version.id, version.artifact_id, version.publication_status,
             probe.duration_ms::text as duration_ms,
             version.size_bytes::text as size_bytes, version.media_type,
             version.created_at
@@ -212,6 +213,7 @@ export async function readVideoRun(
     }),
     cuts: cuts.map((cut, index) => ({
       number: index + 1,
+      artifactId: cut.artifact_id,
       artifactVersionId: cut.id,
       publicationStatus: cut.publication_status,
       durationMs: cut.duration_ms === null ? null : Number(cut.duration_ms),
