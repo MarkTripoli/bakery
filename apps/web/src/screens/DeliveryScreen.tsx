@@ -395,7 +395,11 @@ function Ready(props: DeliveryScreenProps) {
     );
   }
 
-  if (offline && nothingYet) return <OfflineRead />;
+  if (offline && nothingYet) {
+    return (
+      <OfflineRead message={translate("shell.states.areaOfflineDelivery")} />
+    );
+  }
 
   return (
     <UI.Stack gap="spacious">

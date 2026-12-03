@@ -287,7 +287,11 @@ export function ProjectsPage() {
           )
           : loading
           ? (
-            <LoadingArea>
+            <LoadingArea
+              offlineMessage={translate(
+                "shell.states.areaOfflineProjects" as never,
+              )}
+            >
               <UI.Stack gap="standard" aria-busy="true">
                 <UI.Text variant="muted" role="status">
                   {translate("projects.list.loading" as never)}

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { goOffline } from "./helpers/go-offline.ts";
 import { inboxFixture } from "./helpers/inbox-fixture.ts";
 import {
@@ -137,3 +137,222 @@ test.describe("desktop: the bell popover first opened offline", () => {
     await expect(line).toHaveCount(0);
   });
 });
+
+async function emptyInstallation(page: Page) {
+  await page.route(
+    "**/v1/**",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockAuthenticatedSession(page);
+  await page.route(
+    "**/v1/organizations/*/effective-access",
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId: MOCK_ORGANIZATION_ID,
+          role: "admin",
+          capabilities: ["metric:read"],
+        },
+      }),
+  );
+}
+
+const AREAS = [
+  { name: "Work", path: "/tasks", read: "/v1/tasks", said: "Work loads" },
+  {
+    name: "Issues",
+    path: "/issues",
+    read: "/v1/ticket-sources",
+    said: "Issues load",
+  },
+  {
+    name: "Projects",
+    path: "/projects",
+    read: "/v1/applications",
+    said: "Projects load",
+  },
+  {
+    name: "Delivery",
+    path: "/delivery",
+    read: "/v1/metrics",
+    said: "Delivery loads",
+  },
+  {
+    name: "Machines",
+    path: "/machines",
+    read: "/v1/workers",
+    said: "Machines load",
+  },
+  {
+    name: "Library",
+    path: "/library",
+    read: "/v1/workflows",
+    said: "The library loads",
+  },
+  { name: "Files", path: "/files", read: "/v1/files", said: "Files load" },
+];
+
+test.describe("desktop: a sidebar area never read, opened offline", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const area of AREAS) {
+    test(`${area.name} keeps its frame, says it loads later, then loads`, async ({ page, context }) => {
+      await emptyInstallation(page);
+      await page.goto("/notifications");
+      const link = page.getByRole("link", { name: area.name, exact: true })
+        .first();
+      await expect(link).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await goOffline(page);
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(`${area.path}$`));
+      const main = page.locator("main");
+      const line = main.getByTestId("offline-read");
+      await expect(line).toHaveText(
+        `You’re offline. ${area.said} when the connection is back.`,
+      );
+      await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByTestId("status-offline")).toHaveCount(0);
+      await expect(main.locator("[data-ui-component=skeleton]"))
+        .toHaveCount(0);
+      await expect(main.locator("[data-ui-component=emptyState]"))
+        .toHaveCount(0);
+      await expect(main.locator("[data-ui-component=errorState]"))
+        .toHaveCount(0);
+      await expect(main.getByRole("button", { name: "Try again" }))
+        .toHaveCount(0);
+      await page.mouse.move(1000, 800);
+      await still(page, `offline-area-${area.name.toLowerCase()}`);
+      const asked = page.waitForRequest((request) =>
+        new URL(request.url()).pathname.startsWith(area.read)
+      );
+      await context.setOffline(false);
+      await asked;
+      await expect(line).toHaveCount(0);
+    });
+  }
+});
+
+const PAGES = [
+  {
+    name: "a link to a saved file version",
+    path: "/files/versions/00000000-0000-4000-8000-000000000012",
+  },
+  { name: "the new batch form", path: "/issues/batches/new" },
+  { name: "the add a skill form", path: "/library/skills/add" },
+];
+
+for (const target of PAGES) {
+  test(`${target.name} never read says it loads later`, async ({ page, context }) => {
+    await emptyInstallation(page);
+    await page.goto("/notifications");
+    await page.waitForLoadState("networkidle");
+    await goOffline(page);
+    await follow(page, target.path);
+    const line = page.locator("main").getByTestId("offline-read");
+    await expect(line).toHaveText(OFFLINE_LINE);
+    await context.setOffline(false);
+    await expect(line).toHaveCount(0);
+  });
+}
+
+test("the installation integrations page never read is not busy offline", async ({ page, context }) => {
+  await emptyInstallation(page);
+  await page.goto("/settings/appearance");
+  await page.waitForLoadState("networkidle");
+  await goOffline(page);
+  await follow(page, "/settings/installation/integrations");
+  const card = page.locator('[data-ui-component="integrationAppRegistration"]');
+  await expect(card.getByTestId("offline-read").first())
+    .toHaveText(OFFLINE_LINE);
+  await expect(card).not.toHaveAttribute("aria-busy", "true");
+  await context.setOffline(false);
+});
+
+for (
+  const viewport of [
+    { name: "desktop", width: 1440, height: 900 },
+    { name: "phone", width: 390, height: 844 },
+  ]
+) {
+  test.describe(`${viewport.name}: a link followed while offline`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    for (
+      const target of [
+        {
+          name: "Work",
+          path: "/tasks",
+          said: "Work loads",
+        },
+        {
+          name: "a task",
+          path: "/tasks/00000000-0000-4000-8000-000000000012",
+          said: "This task loads",
+        },
+      ]
+    ) {
+      test(`${target.name} never read shows only the offline line where content starts`, async ({ page, context }) => {
+        await emptyInstallation(page);
+        await page.goto("/notifications");
+        await page.waitForLoadState("networkidle");
+        await goOffline(page);
+        await follow(page, target.path);
+        const main = page.locator("main");
+        const line = main.getByTestId("offline-read");
+        await expect(line.filter({ hasText: target.said })).toBeVisible();
+        await expect(page.getByTestId("status-offline")).toHaveCount(0);
+        await expect(main.locator("[data-ui-component=emptyState]"))
+          .toHaveCount(0);
+        await still(
+          page,
+          target.name === "Work" ? "offline-work" : "offline-task",
+        );
+        await context.setOffline(false);
+        await expect(line).toHaveCount(0);
+      });
+    }
+
+    test("the new task panel says it plainly and is not busy", async ({ page, context }) => {
+      await emptyInstallation(page);
+      await page.goto("/notifications");
+      await page.waitForLoadState("networkidle");
+      await goOffline(page);
+      await follow(page, "/tasks/new");
+      const composer = page.locator('[data-ui-component="taskComposerForm"]');
+      await expect(composer.getByTestId("offline-read"))
+        .toHaveText(OFFLINE_LINE);
+      await expect(composer).not.toHaveAttribute("aria-busy", "true");
+      await expect(composer.locator('[data-ui-component="inlineNotice"]'))
+        .toHaveCount(0);
+      await still(page, "offline-new-task");
+      await context.setOffline(false);
+      await expect(composer.getByTestId("offline-read")).toHaveCount(0);
+    });
+
+    test("a workflow editor with nothing read claims nothing about versions or changes", async ({ page, context }) => {
+      await emptyInstallation(page);
+      await page.goto("/notifications");
+      await page.waitForLoadState("networkidle");
+      await goOffline(page);
+      await follow(
+        page,
+        "/library/workflows/00000000-0000-4000-8000-000000000015/edit",
+      );
+      await expect(page.locator("main").getByTestId("offline-read"))
+        .toHaveText(OFFLINE_LINE);
+      await expect(page.getByText("Nothing is in use yet")).toHaveCount(0);
+      await expect(page.getByText(/Changes are kept on this page/))
+        .toHaveCount(0);
+      await still(page, "offline-editor");
+      await context.setOffline(false);
+    });
+  });
+}
+
+function follow(page: Page, path: string) {
+  return page.evaluate((to) => {
+    history.pushState({}, "", to);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, path);
+}

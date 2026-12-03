@@ -61,7 +61,7 @@ import {
   sourceLine,
 } from "./library/memory-state.ts";
 import { presetCopy } from "./task-composer-labels.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 
 /**
  * The workflows and agents Bakery uses to do work (design-ux, #66): what is
@@ -486,6 +486,13 @@ export function LibraryPage() {
                 )}
               </UI.ListSection>
             )
+          : tab === "workflows" && offlineNow && presets.isPending &&
+              workflows.isPending
+          ? (
+            <OfflineRead
+              message={translate("shell.states.areaOfflineLibrary" as never)}
+            />
+          )
           : tab === "workflows"
           ? (
             <>

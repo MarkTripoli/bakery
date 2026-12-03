@@ -586,7 +586,9 @@ test.describe("machine page: Models tab", () => {
       ],
     });
     await open(page, w);
-    await expect(page.getByText("Loading").first()).toBeVisible();
+    await expect(
+      models(page).getByRole("status", { name: "Loading machine data…" }),
+    ).toBeVisible();
     await expect(page.locator("[data-model-id]")).toHaveCount(0);
     await expect(page.getByText("someone-elses")).toHaveCount(0);
     open_();
@@ -929,7 +931,7 @@ test.describe("machine page: Add a model", () => {
     );
   });
 
-  test("a connection lost during the first read shows the offline page, and the form loads when back", async ({ page, context }) => {
+  test("a connection lost during the first read shows the offline line, and the form loads when back", async ({ page, context }) => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     const w = world({ gate });
@@ -941,7 +943,8 @@ test.describe("machine page: Add a model", () => {
     await goOffline(page);
     w.dropBindings = true;
     release();
-    await expect(page.getByTestId("status-offline")).toBeVisible();
+    await expect(page.getByTestId("offline-read").first()).toBeVisible();
+    await expect(page.getByTestId("status-offline")).toHaveCount(0);
     await still(page, "add-model-offline-first-read");
     w.dropBindings = false;
     await context.setOffline(false);

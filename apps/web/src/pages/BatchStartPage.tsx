@@ -38,7 +38,7 @@ import {
   presetCopy,
 } from "./task-composer-labels.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/issues/batches";
 
@@ -500,6 +500,7 @@ export function BatchStartPage() {
           title={translate("batches.start.title" as never)}
           subtitle={translate("batches.start.description" as never)}
         />
+        {lookups.unread ? <OfflineRead /> : null}
         <UI.FormWithSummary
           aside={
             <>

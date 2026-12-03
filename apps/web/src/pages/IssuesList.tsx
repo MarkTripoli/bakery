@@ -217,7 +217,9 @@ export function IssuesList(
 ) {
   if (loading && rows.length === 0) {
     return (
-      <LoadingArea>
+      <LoadingArea
+        offlineMessage={translate("shell.states.areaOfflineIssues" as never)}
+      >
         <UI.Text variant="muted" role="status">
           {translate("issues.loading" as never)}
         </UI.Text>

@@ -506,9 +506,10 @@ export function NewTaskComposer(
           }
           : undefined}
         headingLevel={layout === "sheet" ? 1 : 2}
-        labels={areaOffline && view === "loading"
-          ? { ...labels, loading: <OfflineRead /> }
-          : labels}
+        labels={labels}
+        waitingLine={areaOffline && view === "loading"
+          ? <OfflineRead />
+          : undefined}
         onChange={change}
         onDiscard={discard}
         onRetry={retry}

@@ -3964,9 +3964,6 @@
   "tasks.live.retrying": "⟦Ŧŕÿïñĝ……⟧",
   "tasks.error.forbidden.title": "⟦Ÿôû ðô ñôŧ ĥàṽë àççëšš ŧô Ŵôŕķ ŧëšŧ çôþ⟧",
   "tasks.error.forbidden.body": "⟦Àšķ àñ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕ ƒôŕ àççëšš. ŧëšŧ çôþÿ ŧëš⟧",
-  "tasks.offline.title": "⟦Ÿôû àŕë ôƒƒļïñë ŧëš⟧",
-  "tasks.offline.work": "⟦Ŵôŕķ àþþëàŕš ŵĥëñ ÿôû àŕë ƀàçķ ôñļïñë. ŧëšŧ çôþÿ ŧ⟧",
-  "tasks.offline.task": "⟦Ŧĥïš ŧàšķ àþþëàŕš ŵĥëñ ÿôû àŕë ƀàçķ ôñļïñë. ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.queue.empty.none.title": "⟦Ñô ŧàšķš ÿëŧ ŧë⟧",
   "tasks.queue.empty.none.body": "⟦Ðëšçŕïƀë ŵĥàŧ ÿôû ŵàñŧ ðôñë àñð Ɓàķëŕÿ šŧàŕŧš ôñ ïŧ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.queue.empty.match.title": "⟦Ñô ŧàšķš ɱàŧçĥ ŧë⟧",
@@ -9077,5 +9074,13 @@
   "library.editor.publish.teamExits": "⟦{name}: Ëñðš ŵĥëñ: {exits}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧë⟧",
   "library.editor.publish.teamEntry": "⟦{name}: Šŧàŕŧš ŵïŧĥ {seat}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧë⟧",
   "library.editor.publish.teamEscalation": "⟦{name}: {seat} ðëçïðëš àŧ ŧĥë ļïɱïŧ. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "shell.states.areaOffline": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥïš ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
+  "shell.states.areaOffline": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥïš ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "shell.states.areaOfflineWork": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŵôŕķ ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "shell.states.areaOfflineIssues": "⟦Ÿôû’ŕë ôƒƒļïñë. Ïššûëš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "shell.states.areaOfflineProjects": "⟦Ÿôû’ŕë ôƒƒļïñë. Þŕôĵëçŧš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "shell.states.areaOfflineDelivery": "⟦Ÿôû’ŕë ôƒƒļïñë. Ðëļïṽëŕÿ ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "shell.states.areaOfflineMachines": "⟦Ÿôû’ŕë ôƒƒļïñë. Ṁàçĥïñëš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "shell.states.areaOfflineLibrary": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥë ļïƀŕàŕÿ ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "shell.states.areaOfflineFiles": "⟦Ÿôû’ŕë ôƒƒļïñë. Ƒïļëš ļôàð ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "shell.states.areaOfflineTask": "⟦Ÿôû’ŕë ôƒƒļïñë. Ŧĥïš ŧàšķ ļôàðš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }

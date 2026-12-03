@@ -161,7 +161,9 @@ export function MachineList(
   const { locale, timeZone } = useI18n();
   if (loading && rows.length === 0) {
     return (
-      <LoadingArea>
+      <LoadingArea
+        offlineMessage={translate("shell.states.areaOfflineMachines" as never)}
+      >
         <UI.Text variant="muted" role="status">
           {translate("machines.loading" as never)}
         </UI.Text>

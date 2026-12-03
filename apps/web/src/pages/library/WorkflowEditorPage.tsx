@@ -2278,13 +2278,15 @@ export function WorkflowEditorPage(
           translate("library.editor.title" as never)}
         subtitle={
           <UI.Stack gap="compact">
-            <UI.Text variant="muted">
-              {inUse === null
-                ? translate("library.editor.version.draft" as never)
-                : translate("library.editor.version.inUse" as never, {
-                  version: inUse.revision,
-                })}
-            </UI.Text>
+            {versions.data === undefined ? null : (
+              <UI.Text variant="muted">
+                {inUse === null
+                  ? translate("library.editor.version.draft" as never)
+                  : translate("library.editor.version.inUse" as never, {
+                    version: inUse.revision,
+                  })}
+              </UI.Text>
+            )}
             {shownSave.kind !== "conflict" ? null : (
               <UI.AlertBanner
                 action={
@@ -2300,7 +2302,7 @@ export function WorkflowEditorPage(
                 {translate("library.editor.conflict")}
               </UI.AlertBanner>
             )}
-            {!away || !canManage
+            {!away || !canManage || draft === null
               ? null
               : (
                 <UI.InlineNotice tone="warning" role="status">
