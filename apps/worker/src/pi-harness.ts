@@ -20,6 +20,7 @@ import {
   renderFreeformAnswer,
 } from "./harness-freeform.ts";
 import {
+  changedContextFault,
   prepareHarnessContext,
   type ReadAttemptContext,
 } from "./harness-context.ts";
@@ -1820,6 +1821,8 @@ async function executePiHarness(
         false,
       );
     }
+    const changed = await changedContextFault(context, PI_FAULT_NAMING);
+    if (changed) return changed;
     const sessionPath = rpc.parser.state.sessionFile
       ? sessionFileWithinDirectory(
         config.sessionDir,
@@ -2248,6 +2251,8 @@ async function executePiFreeform(
     ) {
       if (secret.length >= 8) answer = answer.replaceAll(secret, "[redacted]");
     }
+    const changed = await changedContextFault(context, PI_FREEFORM_NAMING);
+    if (changed) return changed;
     return await freeformOutcome({
       assignment,
       publish: options.publishFor(assignment),

@@ -44,6 +44,7 @@ import {
 import { RoutingRules } from "./issues/RoutingRules.tsx";
 import { TICKET_PRESETS } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** The pages that share one repository's draft. */
 const SETTINGS_PATH = "/issues/settings";
@@ -350,7 +351,11 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
           )
           : null}
         {source.isPending
-          ? <UI.Skeleton shape="surface" />
+          ? (
+            <LoadingArea>
+              <UI.Skeleton shape="surface" />
+            </LoadingArea>
+          )
           : source.isError
           ? (
             <UI.ErrorState
@@ -844,7 +849,8 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                 <UI.Inline gap="compact">
                   <UI.Button
                     disabled={offline || dirty || preview.isPending}
-                    onClick={() => preview.mutate()}
+                    onClick={() =>
+                      preview.mutate()}
                     type="button"
                     variant="secondary"
                   >

@@ -8,6 +8,7 @@ import { localAssignment } from "../helpers/worker-execution/recovery-support.ts
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
 import {
+  ADD_FILE_BESIDE_INPUTS,
   pinnedBrief,
   pinnedInput,
 } from "../helpers/harness-context-fixture.ts";
@@ -1354,5 +1355,64 @@ Deno.test({
     // No artifact: there is nothing for a plan step to pin.
     assertEquals(run.published, []);
     assertEquals(JSON.stringify(run.outcome).includes("artifactId"), false);
+  },
+});
+
+Deno.test({
+  name: "Codex accepts no output from a step that changed its pinned inputs",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const brief = await pinnedBrief();
+    const freeform = await freeformRun(
+      [
+        ADD_FILE_BESIDE_INPUTS,
+        item("agent_message"),
+        answer("done"),
+        turnDone(),
+      ]
+        .join("\n"),
+      {},
+      5_000,
+      brief,
+    );
+    assertEquals(
+      faultOf(freeform.outcome as never).code,
+      "CODEX_HARNESS_CONTEXT_CHANGED",
+    );
+    assertEquals(freeform.published.length, 0);
+
+    const scratch = await prepareScratchRepository("bakery-codex-changed-");
+    const { executable } = await fakeCodex(
+      scratch.dir,
+      "echo 'codex-cli 0.0.0-fake'; exit 0",
+    );
+    await Deno.writeTextFile(
+      executable,
+      `#!/bin/sh
+if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
+cat > /dev/null
+${ADD_FILE_BESIDE_INPUTS}
+`,
+    );
+    const publications = { count: 0 };
+    const outcome = await createCodexHarnessExecutor({
+      publishFor: () => () => {
+        publications.count++;
+        return Promise.reject(new Error("nothing may be published"));
+      },
+      repositoryFor: () => scratch.dir,
+      codexExecutable: executable,
+      authSourceDir: syntheticAuthSource("auth.json"),
+      timeLimitMs: 5_000,
+      readAttemptContext: brief.readAttemptContext,
+    }).execute(
+      brief.withContext(await assignment(scratch.dir)),
+      new AbortController().signal,
+    );
+    assertEquals(
+      faultOf(outcome as never).code,
+      "CODEX_HARNESS_CONTEXT_CHANGED",
+    );
+    assertEquals(publications.count, 0);
   },
 });

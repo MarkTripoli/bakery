@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import * as UI from "@bakery/ui";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -11,6 +11,11 @@ import {
   summarizeNow,
 } from "./session-thread-model.ts";
 import type { SessionThreadSource } from "./useSessionThread.ts";
+import {
+  LoadingArea,
+  OfflineRead,
+  useOffline,
+} from "../shell/offline-read.tsx";
 
 /**
  * One run step's agent session: the thread when the step has one, with the
@@ -34,27 +39,39 @@ export function SessionStepThread(
   },
 ) {
   const { translate } = useI18n();
-  const raw = (open: boolean) => (
-    <UI.Disclosure
-      summary={translate("session.thread.rawOutput")}
-      defaultOpen={open}
-    >
-      {rawOutput}
-    </UI.Disclosure>
-  );
+  const offline = useOffline();
+  const failedOffline = useRef(false);
+  useEffect(() => {
+    if (offline) {
+      if (source.phase === "error") failedOffline.current = true;
+      return;
+    }
+    if (failedOffline.current && source.phase === "error") source.retry();
+    failedOffline.current = false;
+  }, [offline, source.phase]);
+  const raw = (open: boolean) =>
+    rawOutput === null ? null : (
+      <UI.Disclosure
+        summary={translate("session.thread.rawOutput")}
+        defaultOpen={open}
+      >
+        {rawOutput}
+      </UI.Disclosure>
+    );
   if (source.phase === "idle" || source.phase === "loading") {
     return (
-      <UI.Stack
-        aria-busy="true"
-        aria-label={translate("session.thread.loading")}
-        gap="standard"
-        // A label needs a role to be allowed; "status" also announces loading.
-        role="status"
-      >
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack
+          aria-busy="true"
+          aria-label={translate("session.thread.loading")}
+          gap="standard"
+          role="status"
+        >
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     );
   }
   if (source.phase === "none") {
@@ -65,6 +82,14 @@ export function SessionStepThread(
             ? translate("session.thread.noSession")
             : translate("session.thread.noSessionNamed", { step: stepName })}
         </UI.Text>
+        {raw(false)}
+      </UI.Stack>
+    );
+  }
+  if (source.phase === "error" && offline) {
+    return (
+      <UI.Stack gap="standard">
+        <OfflineRead />
         {raw(false)}
       </UI.Stack>
     );

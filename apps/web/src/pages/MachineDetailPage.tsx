@@ -39,6 +39,7 @@ import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { MACHINES_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { formatMachineDate } from "./MachinesPage.tsx";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { MachineLoading } from "./MachineLoading.tsx";
 import {
@@ -88,6 +89,7 @@ import {
 import { installState } from "./machine-wizard.ts";
 import { hasSetupSteps, processorLabel } from "./machine-systems.ts";
 import { isUuid } from "@bakery/contracts/contracts";
+import { useOffline } from "../shell/offline-read.tsx";
 
 function message(
   translate: Translator,
@@ -143,6 +145,7 @@ export function MachineDetailPage(
   const { translate, locale, timeZone } = useI18n();
   useRestoreOrganizationScope();
   const worker = useQuery(workerQueryOptions(api, scope, machineId));
+  const browserOffline = useOffline();
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
   const canSignIn = isAdmin ||
@@ -276,7 +279,8 @@ export function MachineDetailPage(
   const nextComponentCursor = componentContinuation.data?.nextCursor ??
     components.data?.nextCursor;
   const providerItems = providers.data?.items ?? [];
-  const forbidden = worker.isError && isForbiddenFailure(worker.error);
+  const refuses = useAccessRefusal();
+  const forbidden = worker.isError && refuses(worker.error);
   const workerErrorKind = worker.isError
     ? asyncKindForError(worker.error)
     : null;
@@ -290,7 +294,7 @@ export function MachineDetailPage(
       0;
   const needsLookHasMore = attention.hasNextPage;
   const missing = !isUuid(machineId) ||
-    (worker.isError && failureStatus(worker.error) === 404);
+    (!forbidden && worker.isError && failureStatus(worker.error) === 404);
   const blocking = worker.data && worker.data.status !== "revoked"
     ? checkCounts(worker.data)
     : { failed: 0, unchecked: 0 };
@@ -366,7 +370,9 @@ export function MachineDetailPage(
     },
   };
   const accountLinesNow = accountLines(agents, accounts.data?.items ?? [], me);
-  const accountsRead = !canSignIn
+  const accountsRead = access.isPending
+    ? "loading"
+    : !canSignIn
     ? "ready"
     : accounts.isError || providers.isError
     ? "failed"
@@ -397,7 +403,7 @@ export function MachineDetailPage(
   // The wizard's last button lands here with the agent whose sign-in to open.
   const openedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!signInAgent || agentAccess !== "full" || providers.isLoading) return;
+    if (!signInAgent || agentAccess !== "full" || providers.isPending) return;
     if (openedFor.current === `${machineId}:${signInAgent}`) return;
     const row = agents.find((entry) => entry.agent === signInAgent);
     if (!row) return;
@@ -419,8 +425,8 @@ export function MachineDetailPage(
   const bannerAgent = agentAccess === "full"
     ? agentNeedingSignIn(agents)
     : null;
-  const componentsRead = !components.isLoading && !components.isError;
-  const agentsKnown = agentAccess === "full" && !providers.isLoading &&
+  const componentsRead = !components.isPending && !components.isError;
+  const agentsKnown = agentAccess === "full" && !providers.isPending &&
     !providers.isError && componentsRead;
   const headerBadge = workerData
     ? pageBadge(
@@ -596,7 +602,8 @@ export function MachineDetailPage(
               : null}
           />
         )}
-        {asyncKindForConnectivity(connectivity)
+        {asyncKindForConnectivity(connectivity) &&
+            !(browserOffline && worker.isPending)
           ? (
             <UI.AlertBanner
               tone={connectivity === "offline" ? "warning" : "information"}
@@ -614,12 +621,7 @@ export function MachineDetailPage(
         {worker.isPending
           ? <MachineLoading label={message(translate, "machines.loading")} />
           : forbidden
-          ? (
-            <UI.EmptyState
-              title={message(translate, "machines.forbidden.title")}
-              description={message(translate, "machines.forbidden.description")}
-            />
-          )
+          ? <NoAccess page={message(translate, "machines.title")} />
           : missing
           ? (
             <UI.ErrorState

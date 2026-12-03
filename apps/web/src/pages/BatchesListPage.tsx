@@ -7,7 +7,7 @@ import {
   batchesListQueryOptions,
   externalTicketQueryOptions,
 } from "../api/query.ts";
-import { isForbiddenFailure } from "../app/async-state.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useSession } from "../app/session-context.tsx";
@@ -24,6 +24,7 @@ import { issueNumber, type IssueRow } from "./issue-state.ts";
 import { say } from "./batches/say.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** Batches are read 25 at a time. */
 const PAGE_SIZE = 25;
@@ -52,7 +53,8 @@ export function BatchesListPage() {
     batchesListQueryOptions(api, scope, { repositoryId, limit: PAGE_SIZE }),
   );
   const batches = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const forbidden = list.isError && isForbiddenFailure(list.error);
+  const refuses = useAccessRefusal();
+  const forbidden = list.isError && refuses(list.error);
 
   // A batch that waits for a person says which issue; its number is on the issue, so read the few that wait.
   const waitingBatches = batches.filter((batch) =>
@@ -189,13 +191,7 @@ export function BatchesListPage() {
 
   let body;
   if (forbidden) {
-    body = (
-      <UI.EmptyState
-        variant="firstUse"
-        title={translate("batches.forbidden.title" as never)}
-        description={translate("batches.forbidden.description" as never)}
-      />
-    );
+    body = <NoAccess page={translate("batches.title" as never)} />;
   } else if (list.isError) {
     body = (
       <UI.ErrorState
@@ -213,18 +209,20 @@ export function BatchesListPage() {
     );
   } else if (list.isPending) {
     body = (
-      <UI.Stack
-        gap="standard"
-        role="list"
-        aria-label={translate("batches.list.caption" as never)}
-        aria-busy="true"
-      >
-        {[0, 1, 2].map((index) => (
-          <div key={index} role="listitem">
-            <UI.Skeleton shape="row" />
-          </div>
-        ))}
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack
+          gap="standard"
+          role="list"
+          aria-label={translate("batches.list.caption" as never)}
+          aria-busy="true"
+        >
+          {[0, 1, 2].map((index) => (
+            <div key={index} role="listitem">
+              <UI.Skeleton shape="row" />
+            </div>
+          ))}
+        </UI.Stack>
+      </LoadingArea>
     );
   } else if (batches.length === 0) {
     body = (

@@ -4,6 +4,7 @@ import type { AsyncKind } from "../app/async-state.ts";
 import { PERSONAL_SETTINGS_PATH } from "../app/auth-paths.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * The shared async states every security screen renders (design R12).
@@ -52,18 +53,20 @@ export function SecurityAsyncBoundary(
   switch (kind) {
     case "loading":
       return (
-        <UI.Stack
-          aria-busy="true"
-          data-testid="security-loading"
-          gap="compact"
-        >
-          <UI.Text role="status" variant="muted">
-            {translate("settings.async.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea>
+          <UI.Stack
+            aria-busy="true"
+            data-testid="security-loading"
+            gap="compact"
+          >
+            <UI.Text role="status" variant="muted">
+              {translate("settings.async.loading")}
+            </UI.Text>
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       );
     case "empty":
       return (

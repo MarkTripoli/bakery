@@ -1,10 +1,12 @@
 import { useEffect, useId, useState } from "react";
+import { OutputsNoAccess } from "../../app/no-access.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import * as UI from "@bakery/ui";
 import { REVIEW_LOOP_LIMITS } from "@bakery/contracts/review-evidence";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import type { MessageKey } from "@bakery/i18n";
 import { RouterLink } from "../../app/router-link.tsx";
 import { DeliveryBody } from "./DeliveryBody.tsx";
@@ -429,11 +431,13 @@ export function DeliverySectionView(
     >
       <UI.Stack>
         {state === "loading" && (
-          <UI.Stack aria-label={t("tasks.delivery.loading")} role="status">
-            <UI.Skeleton shape="surface" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack aria-label={t("tasks.delivery.loading")} role="status">
+              <UI.Skeleton shape="surface" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )}
         {state === "error" && (
           <UI.ErrorState
@@ -447,11 +451,7 @@ export function DeliverySectionView(
             variant="region"
           />
         )}
-        {state === "forbidden" && (
-          <UI.AlertBanner tone="information">
-            {t("tasks.delivery.forbidden")}
-          </UI.AlertBanner>
-        )}
+        {state === "forbidden" && <OutputsNoAccess />}
         {state === "ready" && model !== null && (
           <ReadyView
             decisionPhase={decisionPhase}

@@ -1,19 +1,7 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import {
-  onlineManager,
-  type QueryClient,
-  useQueryClient,
-  useQueryErrorResetBoundary,
-} from "@tanstack/react-query";
-import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { useQueryErrorResetBoundary } from "@tanstack/react-query";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -21,7 +9,6 @@ import {
   type StatusKind,
   statusOfError,
 } from "./status-page-kind.ts";
-import { preloadOfflineScenes } from "./status-scene-preload.ts";
 
 const MAINTENANCE_RETRY_MS = 15_000;
 const RECONNECTING_RETRY_MS = 5_000;
@@ -132,87 +119,6 @@ function OfflineStatus({ action }: { readonly action: ReactNode }) {
       description={translate("shell.states.statusOfflineDescription")}
       scene="offline"
       title={translate("shell.states.statusOfflineTitle")}
-    />
-  );
-}
-
-function usePausedWithoutData(): boolean {
-  const client = useQueryClient();
-  const cache = client.getQueryCache();
-  return useSyncExternalStore(
-    (notify) => cache.subscribe(notify),
-    () =>
-      cache.findAll({
-        predicate: (query) =>
-          query.state.fetchStatus === "paused" &&
-          query.state.data === undefined,
-      }).length > 0,
-  );
-}
-
-const PAGE_STILL_LOADING = [
-  '[data-ui-component="skeleton"]',
-  '[data-state="loading"]:not(button)',
-  '[role="status"][aria-busy="true"]',
-].join();
-
-function hasFirstLoad(client: QueryClient): boolean {
-  return client.getQueryCache().findAll({
-    predicate: (query) =>
-      query.state.data === undefined &&
-      query.state.errorUpdateCount === 0 &&
-      query.state.fetchStatus !== "idle",
-  }).length > 0;
-}
-
-function useReplacedByOfflinePage(page: RefObject<HTMLElement | null>) {
-  const client = useQueryClient();
-  const router = useRouter();
-  const pathname = useRouterState({
-    select: (state) => state.location.pathname,
-  });
-  const waitingForConnection = usePausedWithoutData();
-  const [keptPath, setKeptPath] = useState<string | null>(null);
-  const [replacedPath, setReplacedPath] = useState<string | null>(null);
-  useEffect(() =>
-    onlineManager.subscribe((online) => {
-      if (online) {
-        setReplacedPath(null);
-        return;
-      }
-      const stillLoading = hasFirstLoad(client) &&
-        page.current?.querySelector(PAGE_STILL_LOADING) != null;
-      setKeptPath(stillLoading ? null : router.state.location.pathname);
-    }), [client, page, router]);
-  const offline = !onlineManager.isOnline();
-  const replaced = (offline && replacedPath === pathname) ||
-    (waitingForConnection && keptPath !== pathname);
-  if (offline && replaced && replacedPath !== pathname) {
-    setReplacedPath(pathname);
-  }
-  return replaced;
-}
-
-export function OfflineGate(
-  { children, page }: {
-    readonly children: ReactNode;
-    readonly page: RefObject<HTMLElement | null>;
-  },
-) {
-  const { translate } = useI18n();
-  const router = useRouter();
-  const replaced = useReplacedByOfflinePage(page);
-  useEffect(() => {
-    preloadOfflineScenes();
-  }, []);
-  if (!replaced) return <>{children}</>;
-  return (
-    <OfflineStatus
-      action={
-        <UI.Button onClick={() => void router.invalidate()} type="button">
-          {translate("core.actions.retry")}
-        </UI.Button>
-      }
     />
   );
 }

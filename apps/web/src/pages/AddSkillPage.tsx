@@ -28,6 +28,11 @@ import {
   type SourceForm,
   sourceProblems,
 } from "./library/skill-source-state.ts";
+import {
+  LoadingArea,
+  OfflineRead,
+  waitsForConnection,
+} from "../shell/offline-read.tsx";
 
 const POLL_MS = 1500;
 const FAILURE_ID = "skill-add-failure";
@@ -398,18 +403,24 @@ export function AddSkillPage() {
     return (
       <UI.Stack gap="spacious" data-testid="skill-add-page">
         {header}
-        {access.isPending ? <UI.Skeleton shape="row" /> : (
-          <UI.EmptyState
-            action={
-              <UI.Button variant="secondary" onClick={leave}>
-                {copy("back")}
-              </UI.Button>
-            }
-            title={copy(noSource ? "noSource" : "forbidden")}
-            {...(noSource ? { description: copy("noSourceHint") } : {})}
-            variant="firstUse"
-          />
-        )}
+        {access.isPending
+          ? (
+            <LoadingArea>
+              <UI.Skeleton shape="row" />
+            </LoadingArea>
+          )
+          : (
+            <UI.EmptyState
+              action={
+                <UI.Button variant="secondary" onClick={leave}>
+                  {copy("back")}
+                </UI.Button>
+              }
+              title={copy(noSource ? "noSource" : "forbidden")}
+              {...(noSource ? { description: copy("noSourceHint") } : {})}
+              variant="firstUse"
+            />
+          )}
       </UI.Stack>
     );
   }
@@ -423,6 +434,7 @@ export function AddSkillPage() {
   return (
     <UI.Stack gap="spacious" data-testid="skill-add-page">
       {header}
+      {waitsForConnection(sources) ? <OfflineRead /> : null}
       {failedKind === null ? null : (
         <UI.Stack id={FAILURE_ID} tabIndex={-1}>
           <UI.InlineNotice tone="error" role="alert">

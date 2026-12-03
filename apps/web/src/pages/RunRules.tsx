@@ -16,6 +16,7 @@ import {
   type RunRulesFacts,
   runRulesFacts,
 } from "./run-rules.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** What the run's "Rules this run used" block has to say. */
 export type RunRulesModel =
@@ -149,8 +150,10 @@ export function RunRulesDetails(
     return (
       <UI.Stack gap="tight" data-testid="run-rules">
         {heading}
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
+        <LoadingArea>
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </LoadingArea>
       </UI.Stack>
     );
   }

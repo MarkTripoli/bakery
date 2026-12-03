@@ -9,8 +9,13 @@ export type IntegrationAppRegistrationProps =
   & {
     title: string;
     description: string;
-    /** What the installation shows now; the caller owns the data behind it. */
-    state: "unregistered" | "registered" | "loading" | "error" | "forbidden";
+    state:
+      | "unregistered"
+      | "registered"
+      | "loading"
+      | "offline"
+      | "error"
+      | "forbidden";
     /** Status and outcome banners, rendered between the heading and the body. */
     notices?: ReactNode;
     /** The registration body: the create action or the registered App details. */

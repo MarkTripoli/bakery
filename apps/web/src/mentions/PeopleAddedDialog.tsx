@@ -9,6 +9,7 @@ import {
 import { failureStatus } from "../app/async-state.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** What the people were added to: a task's conversation, or a document. */
 export type PeopleSubject = {
@@ -271,13 +272,15 @@ export function PeopleAddedDialog(
             : null}
           {grants.isPending
             ? (
-              <UI.Stack aria-busy="true" gap="compact">
-                <UI.Text role="status" variant="muted">
-                  {translate("mentions.added.loading")}
-                </UI.Text>
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <LoadingArea>
+                <UI.Stack aria-busy="true" gap="compact">
+                  <UI.Text role="status" variant="muted">
+                    {translate("mentions.added.loading")}
+                  </UI.Text>
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </LoadingArea>
             )
             : grants.isError || rows === undefined
             ? (

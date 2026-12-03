@@ -121,6 +121,77 @@ export async function resolveBindingTarget(
         ? repository
         : undefined;
     }
+    case "taskQuery": {
+      const input = source.input as { taskId?: string; runStepId?: string };
+      if (input.taskId !== undefined) {
+        return await one(
+          `select application_id as "applicationId",
+            repository_id as "repositoryId"
+          from bakery.tasks where organization_id = $1 and id = $2`,
+          input.taskId,
+        );
+      }
+      return await one(
+        `select task.application_id as "applicationId",
+          task.repository_id as "repositoryId"
+        from bakery.run_steps as step
+        join bakery.workflow_runs as run
+          on run.organization_id = step.organization_id
+          and run.id = step.run_id
+        join bakery.tasks as task
+          on task.organization_id = run.organization_id
+          and task.id = run.task_id
+        where step.organization_id = $1 and step.id = $2`,
+        input.runStepId,
+      );
+    }
+    case "conversation":
+      return await one(
+        `select min(task.application_id::text)::uuid as "applicationId",
+          min(task.repository_id::text)::uuid as "repositoryId"
+        from bakery.tasks as task
+        where task.organization_id = $1 and task.conversation_id = $2
+        having count(distinct task.application_id) = 1
+          and count(distinct coalesce(task.repository_id::text, '')) = 1`,
+        source.id,
+      );
+    case "session":
+      return await one(
+        `select task.application_id as "applicationId",
+          task.repository_id as "repositoryId"
+        from bakery.agent_sessions as session
+        join bakery.run_steps as step
+          on step.organization_id = session.organization_id
+          and step.id = session.run_step_id
+        join bakery.workflow_runs as run
+          on run.organization_id = step.organization_id
+          and run.id = step.run_id
+        join bakery.tasks as task
+          on task.organization_id = run.organization_id
+          and task.id = run.task_id
+        where session.organization_id = $1 and session.id = $2`,
+        source.id,
+      );
+    case "outputStream":
+      return await one(
+        `select task.application_id as "applicationId",
+          task.repository_id as "repositoryId"
+        from bakery.session_output_streams as stream
+        join bakery.jobs as job
+          on job.organization_id = stream.organization_id
+          and job.id = stream.job_id
+        join bakery.run_steps as step
+          on step.organization_id = job.organization_id
+          and step.id = job.run_step_id
+        join bakery.workflow_runs as run
+          on run.organization_id = step.organization_id
+          and run.id = step.run_id
+        join bakery.tasks as task
+          on task.organization_id = run.organization_id
+          and task.id = run.task_id
+        where stream.organization_id = $1 and stream.id = $2`,
+        source.id,
+      );
     case "list":
       return undefined;
   }

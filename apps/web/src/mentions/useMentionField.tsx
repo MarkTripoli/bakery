@@ -45,6 +45,7 @@ import {
   triggerAt,
   withoutAtSign,
 } from "./mentions-state.ts";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 /** What a mention that gives access to a document gives: read and comment, or also edit. */
 export type AccessLevel = "read_comment" | "edit";
@@ -165,6 +166,7 @@ export function useMentionField(
   },
 ): MentionField {
   const { source, value, onValue, offline, disabled } = options;
+  const disconnected = useOffline();
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate } = useI18n();
@@ -596,7 +598,7 @@ export function useMentionField(
               detail={sharersRead.isError
                 ? translate(words.shareFailed)
                 : sharersRead.isPending
-                ? translate("mentions.share.loading")
+                ? disconnected ? undefined : translate("mentions.share.loading")
                 : sharers.length === 0
                 ? translate(words.shareLineNone, {
                   organization: organizationName,
@@ -609,6 +611,9 @@ export function useMentionField(
                     nameParts(sharers.map((sharer) => sharer.displayName)),
                   ),
                 })}
+              control={disconnected && sharersRead.isPending
+                ? <OfflineRead />
+                : undefined}
               question={translate(
                 notSent ? words.shareQuestionNotSent : words.shareQuestion,
                 { count: blocking.length, name: blocking[0].name },

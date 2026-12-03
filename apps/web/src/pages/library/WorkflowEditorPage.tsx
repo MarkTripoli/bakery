@@ -51,9 +51,11 @@ import {
 
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { ShellSlot } from "../../shell/shell-slots.tsx";
+import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { WORK_HOME } from "../../shell/breadcrumb-paths.ts";
 import {
   type PanelTarget,
@@ -525,8 +527,9 @@ export function WorkflowEditorPage(
 
   const failure = workflow.error ?? versions.error;
   const status = failureStatus(failure);
-  const forbidden = status === 403;
-  const missing = workflow.data === undefined && status === 404;
+  const refuses = useAccessRefusal();
+  const forbidden = failure !== null && refuses(failure);
+  const missing = !forbidden && workflow.data === undefined && status === 404;
   const offline = asyncKindForError(failure) === "offline";
   const loading = !forbidden && !missing && !offline &&
     (workflow.isPending || versions.isPending);
@@ -1980,12 +1983,7 @@ export function WorkflowEditorPage(
   const showsSteps = !forbidden && !missing && !offline && !loading &&
     draft !== null;
   const body = forbidden
-    ? (
-      <UI.ErrorState
-        title={translate("library.workflow.notFound.title" as never)}
-        description={translate("library.workflow.adminOnly" as never)}
-      />
-    )
+    ? <NoAccess page={translate("library.title" as never)} />
     : missing
     ? (
       <UI.ErrorState
@@ -2005,9 +2003,11 @@ export function WorkflowEditorPage(
     )
     : loading
     ? (
-      <UI.Text aria-busy="true" role="status">
-        {translate("library.workflow.loading" as never)}
-      </UI.Text>
+      <LoadingArea>
+        <UI.Text aria-busy="true" role="status">
+          {translate("library.workflow.loading" as never)}
+        </UI.Text>
+      </LoadingArea>
     )
     : draft === null
     ? (
@@ -2273,15 +2273,17 @@ export function WorkflowEditorPage(
         variant="list"
         title={workflow.data?.name ??
           translate("library.editor.title" as never)}
-        subtitle={
+        subtitle={forbidden ? undefined : (
           <UI.Stack gap="compact">
-            <UI.Text variant="muted">
-              {inUse === null
-                ? translate("library.editor.version.draft" as never)
-                : translate("library.editor.version.inUse" as never, {
-                  version: inUse.revision,
-                })}
-            </UI.Text>
+            {versions.data === undefined ? null : (
+              <UI.Text variant="muted">
+                {inUse === null
+                  ? translate("library.editor.version.draft" as never)
+                  : translate("library.editor.version.inUse" as never, {
+                    version: inUse.revision,
+                  })}
+              </UI.Text>
+            )}
             {shownSave.kind !== "conflict" ? null : (
               <UI.AlertBanner
                 action={
@@ -2297,7 +2299,7 @@ export function WorkflowEditorPage(
                 {translate("library.editor.conflict")}
               </UI.AlertBanner>
             )}
-            {!away || !canManage
+            {!away || !canManage || draft === null
               ? null
               : (
                 <UI.InlineNotice tone="warning" role="status">
@@ -2331,7 +2333,7 @@ export function WorkflowEditorPage(
               )
               : null}
           </UI.Stack>
-        }
+        )}
         actions={editing && phone
           ? (
             <>

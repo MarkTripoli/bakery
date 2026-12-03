@@ -37,6 +37,11 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 
 import { useConnectivity } from "../app/connectivity.ts";
 import { useShellViewport } from "../app/responsive.ts";
+import {
+  NoAccess,
+  OutputsNoAccess,
+  useAccessRefusal,
+} from "../app/no-access.tsx";
 import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import { type ComposerDraft, NewTaskComposer } from "./NewTaskComposer.tsx";
@@ -71,6 +76,7 @@ import {
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
+import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 
 /** Restore the same authenticated organization used by the existing composer. */
 export function TasksPage(
@@ -106,8 +112,11 @@ export function TasksPage(
   if (composing && phone) {
     // Phones get the composer as a full page, not a panel beside the queue.
     return (
-      <>
-        <ShellSlot name="actions">
+      <NewTaskComposer
+        key={scopeKey}
+        draft={draft}
+        layout="sheet"
+        actions={
           <RouterLink
             to="/tasks/new"
             activeProps={{}}
@@ -117,9 +126,8 @@ export function TasksPage(
           >
             <UI.IconGlyph name="plus" size="large" />
           </RouterLink>
-        </ShellSlot>
-        <NewTaskComposer key={scopeKey} draft={draft} layout="sheet" />
-      </>
+        }
+      />
     );
   }
   return taskId === undefined
@@ -264,8 +272,8 @@ function InboxResults(
     refetching: query.isFetching,
     dataUpdatedAt: query.dataUpdatedAt,
   });
-  const forbidden = query.error?.kind === "problem" &&
-    query.error.problem.status === 403;
+  const refuses = useAccessRefusal();
+  const forbidden = query.isError && refuses(query.error);
   const refusedPage = cursors.length > 1 && query.error?.kind === "problem" &&
     [400, 404, 422].includes(query.error.problem.status);
   useEffect(() => {
@@ -311,6 +319,8 @@ function InboxResults(
     label: t(`tasks.queue.stage.${status}`),
     rows: rows.filter((row) => row.status === status),
   })).filter((group) => group.rows.length > 0);
+  const unread = query.data === undefined ||
+    (query.isPlaceholderData && rows.length === 0);
   // Counts are only shown when the loaded page is the whole unfiltered set.
   const complete = !filters.status && cursors.length === 1 &&
     !query.data?.nextCursor && state === "ready";
@@ -346,7 +356,39 @@ function InboxResults(
       {[0, 1, 2, 3, 4].map((row) => <UI.Skeleton shape="row" key={row} />)}
     </UI.Stack>
   );
-  // One block where the rows would be: what happened, and the one thing to do.
+  const emptyBlock = noFilters
+    ? (
+      <UI.EmptyState
+        title={t("tasks.queue.empty.none.title")}
+        description={t("tasks.queue.empty.none.body")}
+        action={
+          <UI.Button
+            variant="primary"
+            onClick={() => void navigate({ to: "/tasks/new" })}
+          >
+            {t("tasks.queue.newTask")}
+          </UI.Button>
+        }
+        variant="firstUse"
+      />
+    )
+    : (
+      <UI.EmptyState
+        title={t("tasks.queue.empty.match.title")}
+        description={t("tasks.queue.empty.match.body")}
+        action={clearFilters}
+        variant="firstUse"
+      />
+    );
+  const outOfDate = (
+    <UI.InlineNotice tone="warning">
+      {t(
+        state === "offline"
+          ? "tasks.inbox.offline"
+          : "tasks.inbox.reconnecting",
+      )}
+    </UI.InlineNotice>
+  );
   const stateBlock = failed
     ? (
       <UI.ErrorState
@@ -367,67 +409,27 @@ function InboxResults(
       />
     )
     : state === "forbidden"
-    ? (
-      <UI.EmptyState
-        title={t("tasks.error.forbidden.title")}
-        description={t("tasks.error.forbidden.body")}
-        variant="firstUse"
-      />
-    )
+    ? <NoAccess page={t("tasks.queue.title")} />
     : state === "offline" || state === "reconnecting"
-    ? hasRows
-      ? (
-        <UI.InlineNotice tone="warning">
-          {t(
-            state === "offline"
-              ? "tasks.inbox.offline"
-              : "tasks.inbox.reconnecting",
-          )}
-        </UI.InlineNotice>
-      )
+    ? !unread
+      ? hasRows
+        ? outOfDate
+        : <UI.Stack gap="standard">{outOfDate}{emptyBlock}</UI.Stack>
       : state === "offline"
-      ? (
-        <UI.EmptyState
-          title={t("tasks.offline.title")}
-          description={t("tasks.offline.work")}
-          variant="firstUse"
-        />
-      )
+      ? <OfflineRead message={t("shell.states.areaOfflineWork")} />
       : skeleton
     : state === "loading"
     ? (hasRows ? undefined : skeleton)
     : state === "empty"
-    ? noFilters
-      ? (
-        <UI.EmptyState
-          title={t("tasks.queue.empty.none.title")}
-          description={t("tasks.queue.empty.none.body")}
-          action={
-            <UI.Button
-              variant="primary"
-              onClick={() => void navigate({ to: "/tasks/new" })}
-            >
-              {t("tasks.queue.newTask")}
-            </UI.Button>
-          }
-          variant="firstUse"
-        />
-      )
-      : (
-        <UI.EmptyState
-          title={t("tasks.queue.empty.match.title")}
-          description={t("tasks.queue.empty.match.body")}
-          action={clearFilters}
-          variant="firstUse"
-        />
-      )
+    ? emptyBlock
     : undefined;
   const hideFilters = failed || state === "forbidden" ||
-    (state === "offline" && !hasRows) || (state === "empty" && noFilters);
+    ((state === "empty" || state === "offline") && !unread && !hasRows &&
+      noFilters);
   return (
     <WorkQueueView
       layout={layout}
-      inspector={composer}
+      inspector={state === "forbidden" ? undefined : composer}
       state={state}
       filters={hideFilters ? undefined : filtersContent}
       groups={groups}
@@ -556,10 +558,12 @@ function Detail(
     enabled: valid && scope.organizationId !== null,
   });
   const scopeFailure = scopeFailureState(scope, scopeRestore);
+  const refuses = useAccessRefusal();
   const forbidden = scopeFailure === "forbidden" ||
-    (query.error?.kind === "problem" && query.error.problem.status === 403);
+    (query.isError && refuses(query.error));
   const missing = !valid ||
-    (query.error?.kind === "problem" && query.error.problem.status === 404);
+    (!forbidden && query.error?.kind === "problem" &&
+      query.error.problem.status === 404);
   // A notification's landing: bring its part into view, say when it is gone,
   // mark the notification read once the part is on screen.
   const landingStep = parseLanding(landing.at);
@@ -738,12 +742,14 @@ function Detail(
         ? "forbidden"
         : missing || query.isError || scopeFailure !== null
         ? "error"
-        : query.isPending
+        : query.isPending && online
         ? "loading"
         : "ready"}
       messages={[]}
     >
-      {missing || forbidden
+      {forbidden
+        ? <NoAccess page={t("tasks.queue.title")} />
+        : missing
         ? (
           <UI.EmptyState
             title={t("tasks.detail.unavailable.title")}
@@ -759,22 +765,8 @@ function Detail(
             variant="firstUse"
           />
         )
-        : !online || scopeFailure === "offline"
-        ? (
-          <UI.EmptyState
-            title={t("tasks.offline.title")}
-            description={t("tasks.offline.task")}
-            action={
-              <UI.Button
-                variant="secondary"
-                onClick={() => void navigate({ to: "/tasks" })}
-              >
-                {t("tasks.detail.unavailable.back")}
-              </UI.Button>
-            }
-            variant="firstUse"
-          />
-        )
+        : !online
+        ? <OfflineRead message={t("shell.states.areaOfflineTask")} />
         : query.isError || scopeFailure !== null
         ? (
           <UI.ErrorState
@@ -982,8 +974,8 @@ function TaskArtifacts(
       limit: 25,
     }),
   );
-  const forbidden = query.error?.kind === "problem" &&
-    query.error.problem.status === 403;
+  const refuses = useAccessRefusal();
+  const forbidden = query.isError && refuses(query.error);
   if (hideEmpty && query.data?.items.length === 0 && !query.data.nextCursor) {
     return null;
   }
@@ -996,35 +988,31 @@ function TaskArtifacts(
     >
       {query.isPending
         ? (
-          <UI.Stack
-            aria-busy="true"
-            aria-label={t("tasks.live.artifactsLoading")}
-            gap="compact"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={t("tasks.live.artifactsLoading")}
+              gap="compact"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )
         : query.isError
-        ? forbidden
-          ? (
-            <UI.Text variant="muted">
-              {t("tasks.live.artifactsForbidden")}
-            </UI.Text>
-          )
-          : (
-            <UI.ErrorState
-              title={t("tasks.live.artifactsError")}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => void query.refetch()}
-                >
-                  {t("tasks.live.retry")}
-                </UI.Button>
-              }
-            />
-          )
+        ? forbidden ? <OutputsNoAccess /> : (
+          <UI.ErrorState
+            title={t("tasks.live.artifactsError")}
+            action={
+              <UI.Button
+                variant="secondary"
+                onClick={() => void query.refetch()}
+              >
+                {t("tasks.live.retry")}
+              </UI.Button>
+            }
+          />
+        )
         : (
           <>
             {query.data.items.length === 0 && (
