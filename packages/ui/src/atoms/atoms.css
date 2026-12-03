@@ -148,6 +148,9 @@
 .ui-inline[data-line="status"] > .ui-icon {
   flex: none;
 }
+.ui-inline[data-line="status"][data-tone="muted"] {
+  color: var(--color-fg-muted);
+}
 .ui-inline[data-line="status"] > .ui-text {
   flex: 1 1 0%;
   min-inline-size: 0;

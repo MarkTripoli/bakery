@@ -8843,6 +8843,7 @@
   "shell.states.statusForbiddenDescription": "An organization administrator can give you access.",
   "shell.states.statusOfflineTitle": "You’re offline",
   "shell.states.historyOffline": "You’re offline. The history loads when the connection is back.",
+  "shell.states.areaOffline": "You’re offline. This loads when the connection is back.",
   "shell.states.statusOfflineDescription": "Bakery reconnects by itself when your connection is back.",
   "shell.states.statusReconnectingTitle": "Reconnecting…",
   "shell.states.statusReconnectingDescription": "This usually takes a few seconds.",
