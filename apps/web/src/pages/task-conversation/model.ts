@@ -13,7 +13,8 @@ export type StageId =
   | "implement"
   | "review"
   | "draft"
-  | "approve";
+  | "approve"
+  | "publish";
 export type StageWait = "human_approval" | "automatic";
 
 const BUILD_STAGES: readonly StageId[] = [
@@ -23,7 +24,12 @@ const BUILD_STAGES: readonly StageId[] = [
   "review",
 ];
 
-const CONTENT_STAGES: readonly StageId[] = ["draft", "review", "approve"];
+const CONTENT_STAGES: readonly StageId[] = [
+  "draft",
+  "review",
+  "approve",
+  "publish",
+];
 
 export function isContentTask(task: TaskResponse): boolean {
   return task.taskType === CONTENT_TASK_TYPE;
@@ -37,9 +43,10 @@ export function contentStage(
   task: TaskResponse,
   stepKeys: readonly string[],
 ): StageId {
-  if (task.status === "completed" || stepKeys.includes("approve")) {
-    return "approve";
+  if (task.status === "completed" || stepKeys.includes("publish")) {
+    return "publish";
   }
+  if (stepKeys.includes("approve")) return "approve";
   return stepKeys.includes("review") ? "review" : "draft";
 }
 

@@ -8,8 +8,11 @@ const BRIEF_REF = "$step.brief.artifact.versionId";
 const DRAFT_BUDGET = { maxTurns: 40, timeout: "30m", maxCostUsd: 3 } as const;
 const REVIEW_BUDGET = { maxTurns: 30, timeout: "20m", maxCostUsd: 2 } as const;
 
+type StepWords = Readonly<{ name: string; description: string }>;
+
 function agentStep(
   id: string,
+  words: StepWords,
   needs: readonly string[],
   prompt: string,
   from: readonly (readonly [name: string, ref: string])[],
@@ -18,6 +21,7 @@ function agentStep(
 ): Json {
   return Object.freeze({
     id,
+    ...words,
     needs: Object.freeze([...needs]),
     uses: "agent.freeform",
     role,
@@ -51,6 +55,10 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
       }),
       agentStep(
         "draft",
+        {
+          name: "Write the draft",
+          description: "An agent writes the piece from the brief.",
+        },
         ["brief"],
         "Write the document the brief asks for. Follow its audience, length and tone.",
         [["brief", BRIEF_REF]],
@@ -59,6 +67,10 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
       ),
       agentStep(
         "review",
+        {
+          name: "Review the draft",
+          description: "A second agent reads the draft and asks for changes.",
+        },
         ["draft"],
         "Review the draft against the brief. List every blocking finding with the passage it concerns.",
         [["brief", BRIEF_REF], ["draft", "$step.draft.outputs.draft"]],
@@ -67,6 +79,8 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
       ),
       Object.freeze({
         id: "approve",
+        name: "Approve the draft",
+        description: "The run waits until someone approves the draft.",
         needs: Object.freeze(["review"]),
         uses: "human.approval",
         with: Object.freeze({
@@ -75,6 +89,8 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
       }),
       Object.freeze({
         id: "publish",
+        name: "Publish a document",
+        description: "Saves the approved draft as a document.",
         needs: Object.freeze(["approve"]),
         uses: "artifact.publish",
         with: Object.freeze({ artifact: "$step.draft.outputs.draft" }),

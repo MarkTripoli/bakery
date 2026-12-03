@@ -125,10 +125,17 @@ export function OrganizationDefaultAgentsPage() {
   };
   const [pending, runSubmit] = useSingleFlightSubmit(submit);
 
-  const reads = [defaults, agents, memberships];
+  const role = memberships.data?.items.find((item) =>
+    item.id === scope.organizationId
+  )?.role;
+  const reads = [memberships, defaults, agents];
   const failed = reads.find((read) => read.isError && read.data === undefined);
   const async: SecurityAsyncKind | null = scope.organizationId === null
     ? restoring ? "loading" : "empty"
+    : role === "guest"
+    ? "forbidden"
+    : memberships.isPending
+    ? "loading"
     : failed
     ? asyncKindForError(failed.error)
     : reads.some((read) => read.data === undefined)
@@ -141,9 +148,7 @@ export function OrganizationDefaultAgentsPage() {
       <DefaultAgentsScreen
         agents={agentsByName(agents.data?.items ?? [], locale)}
         async={async}
-        canEdit={memberships.data?.items.find((item) =>
-          item.id === scope.organizationId
-        )?.role === "admin"}
+        canEdit={role === "admin"}
         defaults={defaults.data}
         draft={draft}
         onCancel={discard}

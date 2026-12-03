@@ -161,13 +161,6 @@ export type TaskComposerFormProps = {
 
 const TASK_TYPES = TASK_COMPOSER_TASK_TYPES;
 
-/**
- * Controlled new-task form: preset, repository, title, type, description and
- * budget. It owns no request. While a submission is in flight or its outcome
- * is unknown every field is read-only and only Retry or Discard act, so the
- * same intent is replayed rather than a second one created. One persistent
- * status region carries the view and submit notices.
- */
 export function TaskComposerForm(
   {
     approval,

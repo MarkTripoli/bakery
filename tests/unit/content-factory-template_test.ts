@@ -47,6 +47,21 @@ const actionsOf = (): string[] =>
     step,
   ) => step.uses);
 
+Deno.test("each content factory step after the brief says what it does (#442)", () => {
+  assertEquals(
+    (CONTENT_FACTORY_DEFINITION.steps as readonly { name?: string }[]).map((
+      step,
+    ) => step.name),
+    [
+      undefined,
+      "Write the draft",
+      "Review the draft",
+      "Approve the draft",
+      "Publish a document",
+    ],
+  );
+});
+
 Deno.test("the content factory compiles in the published grammar (#442)", async () => {
   const compiled = await compile();
   assertEquals(typeof compiled.digest, "string");

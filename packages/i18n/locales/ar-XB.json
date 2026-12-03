@@ -838,7 +838,6 @@
   "tasks.startRun.unknown": "⟪The server did not confirm the run. Retry to replay the same request; no second run is created.⟫",
   "tasks.startRun.conflict": "⟪The server did not admit the run. Check the setup below, then start the run again.⟫",
   "tasks.startRun.forbidden": "⟪You are not allowed to start runs for this task.⟫",
-  "tasks.startRun.error": "⟪The run could not be started. Try again.⟫",
   "tasks.startRun.retry": "⟪Retry run⟫",
   "settings.async.loading": "⟪Loading your settings⟫",
   "settings.async.errorTitle": "⟪We couldn’t load this page⟫",
@@ -9032,10 +9031,15 @@
   "tasks.conversation.details.heading": "⟪Details⟫",
   "tasks.conversation.details.open": "⟪Task details and people⟫",
   "tasks.stepApproval.content.title": "⟪Draft⟫",
-  "tasks.stepApproval.content.line": "⟪The draft needs your approval before Bakery publishes it.⟫",
   "tasks.stepApproval.content.review": "⟪Review the draft⟫",
   "tasks.stepApproval.content.changesTitle": "⟪Ask for changes to the draft?⟫",
   "tasks.stepApproval.content.rejectTitle": "⟪Reject the draft?⟫",
+  "tasks.stepApproval.content.rejected": "⟪{name} rejected the draft.⟫",
+  "tasks.startRun.refused.briefRequired": "⟪Describe what to write. Use Edit title and brief, then start the run.⟫",
+  "tasks.conversation.empty.content": "⟪No messages yet. Say what you want changed, or ask the agent about the draft.⟫",
+  "tasks.conversation.stage.publish": "⟪Publish⟫",
+  "tasks.stepApproval.content.line": "⟪The draft needs your approval before Bakery publishes it.⟫",
   "tasks.stepApproval.content.rejectBody": "⟪This ends the run, and nothing is published. Your decision is recorded on the task.⟫",
-  "tasks.stepApproval.content.rejected": "⟪{name} rejected the draft.⟫"
+  "settings.defaultAgents.forbidden.title": "⟪You don’t have access to Default agents⟫",
+  "settings.defaultAgents.forbidden.description": "⟪Your role in this organization doesn’t include it. Ask an organization administrator if you need it.⟫"
 }

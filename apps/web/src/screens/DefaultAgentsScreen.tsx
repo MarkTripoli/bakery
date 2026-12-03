@@ -1,7 +1,10 @@
 import { useId } from "react";
 import * as UI from "@bakery/ui";
 import type { AgentDefaultChoice, AgentDefaults } from "../api/client.ts";
-import { ORGANIZATIONS_PATH } from "../app/auth-paths.ts";
+import {
+  ORGANIZATIONS_PATH,
+  PERSONAL_SETTINGS_PATH,
+} from "../app/auth-paths.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -66,24 +69,44 @@ export function DefaultAgentsScreen(props: DefaultAgentsScreenProps) {
         description={translate("settings.defaultAgents.intro")}
         title={translate("settings.defaultAgents.title")}
       />
-      <SecurityAsyncBoundary
-        emptyAction={
-          <RouterLink to={ORGANIZATIONS_PATH}>
-            {translate("core.actions.switchOrganization")}
-          </RouterLink>
-        }
-        emptyDescription={translate("organizationSettings.empty.description")}
-        emptyTitle={translate("organizationSettings.empty.title")}
-        kind={async}
-        onRefresh={onRetry}
-        onReload={onRetry}
-        onRetry={onRetry}
-      >
-        {defaults === undefined
-          ? null
-          : <DefaultAgentsBody {...props} defaults={defaults} />}
-      </SecurityAsyncBoundary>
+      {async === "forbidden" ? <NoAccess /> : (
+        <SecurityAsyncBoundary
+          emptyAction={
+            <RouterLink to={ORGANIZATIONS_PATH}>
+              {translate("core.actions.switchOrganization")}
+            </RouterLink>
+          }
+          emptyDescription={translate(
+            "organizationSettings.empty.description",
+          )}
+          emptyTitle={translate("organizationSettings.empty.title")}
+          kind={async}
+          onRefresh={onRetry}
+          onReload={onRetry}
+          onRetry={onRetry}
+        >
+          {defaults === undefined
+            ? null
+            : <DefaultAgentsBody {...props} defaults={defaults} />}
+        </SecurityAsyncBoundary>
+      )}
     </UI.SettingsContent>
+  );
+}
+
+function NoAccess() {
+  const { translate } = useI18n();
+  return (
+    <UI.EmptyState
+      action={
+        <RouterLink to={PERSONAL_SETTINGS_PATH}>
+          {translate("settings.async.forbiddenAction")}
+        </RouterLink>
+      }
+      data-testid="default-agents-forbidden"
+      description={translate("settings.defaultAgents.forbidden.description")}
+      title={translate("settings.defaultAgents.forbidden.title")}
+    />
   );
 }
 

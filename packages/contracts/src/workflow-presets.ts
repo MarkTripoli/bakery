@@ -565,7 +565,7 @@ function contentFactoryPreset(): WorkflowPresetDefinition {
     slug: "preset:content-factory",
     nameKey: "workflowPresets.contentFactory.name",
     defaultBudgetLimitUsd: "10.00",
-    digest: "d9d929537d8d8c30a4b0a40027c88b940aaff072bc48cc912088d1dada333fd3",
+    digest: "ad5fe1e616f678a90cf4ad751b9f80d9c386f7dd3ec32742e26cc354abcfe4f2",
     sourceYaml: JSON.stringify(CONTENT_FACTORY_DEFINITION, null, 2),
     spec: CONTENT_FACTORY_DEFINITION,
     stages: Object.freeze([]),

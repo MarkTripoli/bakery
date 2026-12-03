@@ -1095,7 +1095,11 @@ export function TaskConversation(
               <UI.EmptyState
                 layout="centered"
                 icon={<UI.IconGlyph name="chat" size="large" />}
-                title={t("tasks.conversation.empty")}
+                title={t(
+                  isContentTask(task)
+                    ? "tasks.conversation.empty.content"
+                    : "tasks.conversation.empty",
+                )}
               />
             )
             : (

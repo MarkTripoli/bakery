@@ -66,6 +66,28 @@ async function mockDefaults(
   return puts;
 }
 
+const mockRole = (page: Page, role: "developer" | "guest") =>
+  page.route("**/v1/organizations", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({
+      json: {
+        items: [{
+          id: MOCK_ORGANIZATION_ID,
+          name: "Fixture Org",
+          slug: "fixture-org",
+          logo: null,
+          defaultLocale: null,
+          metadata: {},
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
+          role,
+        }],
+        nextCursor: null,
+      },
+    });
+  });
+
 const open = (page: Page) => page.goto("/settings/organization/default-agents");
 const writing = (page: Page) =>
   page.getByRole("combobox", { name: "Writing agent" });
@@ -161,26 +183,7 @@ test("a chosen agent that cannot be used says why (#442)", async ({ page }) => {
 
 test("a developer reads the defaults and cannot change them (#442)", async ({ page }) => {
   await mockDefaults(page, { saved: { writer, reviewer: null, version: 1 } });
-  await page.route("**/v1/organizations", (route) => {
-    if (route.request().method() !== "GET") return route.fallback();
-    return route.fulfill({
-      json: {
-        items: [{
-          id: MOCK_ORGANIZATION_ID,
-          name: "Fixture Org",
-          slug: "fixture-org",
-          logo: null,
-          defaultLocale: null,
-          metadata: {},
-          createdAt: "2026-01-01T00:00:00.000Z",
-          updatedAt: "2026-01-01T00:00:00.000Z",
-          version: 1,
-          role: "developer",
-        }],
-        nextCursor: null,
-      },
-    });
-  });
+  await mockRole(page, "developer");
   await open(page);
   const shown = page.getByTestId("default-agents-readonly");
   await expect(shown).toContainText("Drafting agent");
@@ -191,6 +194,42 @@ test("a developer reads the defaults and cannot change them (#442)", async ({ pa
   await expect(writing(page)).toHaveCount(0);
   await expect(save(page)).toHaveCount(0);
   await still(page, "default-agents-read-only");
+});
+
+test("a guest is told who can see the defaults, with nothing to retry (#442)", async ({ page }) => {
+  await mockRole(page, "guest");
+  await page.route(
+    "**/v1/agent-defaults**",
+    (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "NOT_FOUND",
+          status: 404,
+          code: "NOT_FOUND",
+          detail: "The server refused the request.",
+          requestId: "00000000-0000-4000-8000-000000000110",
+          traceId: "00000000-0000-4000-8000-000000000111",
+          retryable: false,
+        },
+      }),
+  );
+  await open(page);
+  const refused = page.getByTestId("default-agents-forbidden");
+  await expect(refused).toContainText(
+    "You don’t have access to Default agents",
+  );
+  await expect(refused).toContainText(
+    "Your role in this organization doesn’t include it. Ask an organization administrator if you need it.",
+  );
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(
+    refused.getByRole("link", { name: "Back to personal settings" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await still(page, "default-agents-forbidden");
 });
 
 test("with no agent turned on the page leads to Machines (#442)", async ({ page }) => {

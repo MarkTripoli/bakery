@@ -836,7 +836,6 @@
   "tasks.startRun.unknown": "⟦The server did not confirm the run. Retry to replay the same request; no second run is created. — ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.startRun.conflict": "⟦The server did not admit the run. Check the setup below, then start the run again. — ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.startRun.forbidden": "⟦You are not allowed to start runs for this task. — ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "tasks.startRun.error": "⟦The run could not be started. Try again. — ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.startRun.retry": "⟦Retry run — ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "settings.async.loading": "⟦Ļôàðïñĝ ÿôûŕ šëŧŧïñĝš ŧëšŧŧ⟧",
   "settings.async.errorTitle": "⟦Ŵë çôûļðñ’ŧ ļôàð ŧĥïš þàĝë ŧëšŧ çô⟧",
@@ -9032,10 +9031,15 @@
   "tasks.conversation.details.heading": "⟦Ðëŧàïļš…⟧",
   "tasks.conversation.details.open": "⟦Ŧàšķ ðëŧàïļš àñð þëôþļë ŧëšŧ ç⟧",
   "tasks.stepApproval.content.title": "⟦Ðŕàƒŧ⟧",
-  "tasks.stepApproval.content.line": "⟦Ŧĥë ðŕàƒŧ ñëëðš ÿôûŕ àþþŕôṽàļ ƀëƒôŕë Ɓàķëŕÿ þûƀļïšĥëš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "tasks.stepApproval.content.review": "⟦Ŕëṽïëŵ ŧĥë ðŕàƒŧ ŧëš⟧",
   "tasks.stepApproval.content.changesTitle": "⟦Àšķ ƒôŕ çĥàñĝëš ŧô ŧĥë ðŕàƒŧ? ŧëšŧ çôþ⟧",
   "tasks.stepApproval.content.rejectTitle": "⟦Ŕëĵëçŧ ŧĥë ðŕàƒŧ? ŧëš⟧",
+  "tasks.stepApproval.content.rejected": "⟦{name} ŕëĵëçŧëð ŧĥë ðŕàƒŧ. ŧëšŧ çô⟧",
+  "tasks.startRun.refused.briefRequired": "⟦Ðëšçŕïƀë ŵĥàŧ ŧô ŵŕïŧë. Ûšë Ëðïŧ ŧïŧļë àñð ƀŕïëƒ, ŧĥëñ šŧàŕŧ ŧĥë ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.conversation.empty.content": "⟦Ñô ɱëššàĝëš ÿëŧ. Šàÿ ŵĥàŧ ÿôû ŵàñŧ çĥàñĝëð, ôŕ àšķ ŧĥë àĝëñŧ àƀôûŧ ŧĥë ðŕàƒŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "tasks.conversation.stage.publish": "⟦Þûƀļïšĥ…⟧",
+  "tasks.stepApproval.content.line": "⟦Ŧĥë ðŕàƒŧ ñëëðš ÿôûŕ àþþŕôṽàļ ƀëƒôŕë Ɓàķëŕÿ þûƀļïšĥëš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "tasks.stepApproval.content.rejectBody": "⟦Ŧĥïš ëñðš ŧĥë ŕûñ, àñð ñôŧĥïñĝ ïš þûƀļïšĥëð. Ÿôûŕ ðëçïšïôñ ïš ŕëçôŕðëð ôñ ŧĥë ŧàšķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "tasks.stepApproval.content.rejected": "⟦{name} ŕëĵëçŧëð ŧĥë ðŕàƒŧ. ŧëšŧ çô⟧"
+  "settings.defaultAgents.forbidden.title": "⟦Ÿôû ðôñ’ŧ ĥàṽë àççëšš ŧô Ðëƒàûļŧ àĝëñŧš ŧëšŧ çôþÿ ŧ⟧",
+  "settings.defaultAgents.forbidden.description": "⟦Ÿôûŕ ŕôļë ïñ ŧĥïš ôŕĝàñïžàŧïôñ ðôëšñ’ŧ ïñçļûðë ïŧ. Àšķ àñ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕ ïƒ ÿôû ñëëð ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
 }

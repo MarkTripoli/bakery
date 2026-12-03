@@ -6170,23 +6170,96 @@ async function expectContentStage(
 }
 
 test.describe("a written content task", () => {
-  test("shows Draft, Review and Approve, with no plan", async ({ page }) => {
-    await open(
+  test("a start with an empty brief says what is missing, once", async ({ page }) => {
+    await mockWorld(
       page,
       world({
-        task: { ...contentTask },
+        canWrite: true,
+        task: { ...contentTask, description: "" },
         revisions: [],
         approvals: [],
         questions: [],
       }),
     );
+    await page.route("**/v1/workflow-presets*", (route) =>
+      route.fulfill({
+        json: page_([presetRead({
+          id: "content-factory",
+          revision: 2,
+          digest: "a".repeat(64),
+          nameKey: "workflowPresets.contentFactory.name",
+          steps: [{ id: "draft", uses: "agent.work" }],
+          defaultBudgetLimitUsd: "5.00",
+          availability: {
+            minimumBudgetLimitUsd: null,
+            status: "ready",
+            reasons: [],
+          },
+        })]),
+      }));
+    await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      return route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        json: {
+          ...problem(422, "UNPROCESSABLE"),
+          issues: [{
+            path: ["inputs", "brief"],
+            code: "brief_required",
+            message: "brief required",
+          }],
+        },
+      });
+    });
+    await firstRender(
+      () => page.goto(`/tasks/${taskId}`),
+      (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+    );
+    const region = page.locator('[data-ui-region="start-run"]');
+    await region.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+      label: "Written content",
+    });
+    await region.getByRole("button", { name: "Start run", exact: true })
+      .click();
+    const missing = region.getByText(
+      "Describe what to write. Use Edit title and brief, then start the run.",
+    );
+    await expect(missing).toBeVisible();
+    await expect(region.locator('[data-ui-component="inlineNotice"]'))
+      .toHaveCount(1);
+    await expect(region).not.toContainText("The run could not be started");
+    await expect(region).not.toContainText("The server did not admit the run");
+    await still(page, "content-start-run-empty-brief");
+    await editBrief(page).click();
+    await brief(page).getByLabel("Brief").fill("Two paragraphs for operators.");
+    await saveBrief(page).click();
+    await expect(missing).toHaveCount(0);
+  });
+
+  test("shows Draft, Review, Approve and Publish, with no plan", async ({ page }) => {
+    await open(
+      page,
+      world({
+        task: { ...contentTask },
+        messages: [],
+        revisions: [],
+        approvals: [],
+        questions: [],
+      }),
+    );
+    await expect(conversation(page)).toContainText(
+      "No messages yet. Say what you want changed, or ask the agent about the draft.",
+    );
     const strip = stageStrip(page);
     await expectContentStage(page, 1, "Draft", "Automatic");
     if (!isPhone(page)) {
-      await expect(strip.locator("li")).toHaveCount(3);
+      await expect(strip.locator("li")).toHaveCount(4);
       await expect(strip.locator("li").nth(1)).toContainText("2 · Review");
       await expect(strip.locator("li").nth(2)).toContainText("3 · Approve");
       await expect(strip.locator("li").nth(2)).toContainText("Human approval");
+      await expect(strip.locator("li").nth(3)).toContainText("4 · Publish");
+      await expect(strip.locator("li").nth(3)).toContainText("Automatic");
     }
     for (const gone of ["Discuss", "Plan", "Implement", "Planning only"]) {
       await expect(strip).not.toContainText(gone);
@@ -6249,7 +6322,7 @@ test.describe("a written content task", () => {
     await expect(page.getByText(contentPieces[2].text)).toHaveCount(0);
     await expect(
       page.getByText(
-        "The draft needs your approval before the task is done.",
+        "The draft needs your approval before Bakery publishes it.",
       ),
     ).toBeVisible();
     await still(page, "content-task-approve");
@@ -6261,9 +6334,20 @@ test.describe("a written content task", () => {
     await page.getByRole("button", { name: "Reject", exact: true }).click();
     const dialog = page.getByRole("alertdialog", { name: "Reject the draft?" });
     await expect(dialog).toContainText(
-      "This ends the run. Your decision is recorded on the task.",
+      "This ends the run, and nothing is published. Your decision is recorded on the task.",
     );
-    await expect(dialog).not.toContainText("publish");
     await still(page, "content-task-reject");
+  });
+
+  test("marks Publish once the approved draft is being published", async ({ page }) => {
+    await openContentRun(page, [
+      ["brief", "completed"],
+      ["draft", "completed"],
+      ["review", "completed"],
+      ["approve", "completed"],
+      ["publish", "running"],
+    ]);
+    await expectContentStage(page, 4, "Publish", "Automatic");
+    await still(page, "content-task-publish");
   });
 });
