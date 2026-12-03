@@ -833,7 +833,7 @@ Deno.test("a start waiting on a busy file checks the starter's access after it r
     assertEquals(await pinnedPaths(fixture), []);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a file added during a capture and purged before it commits leaves no snapshot row (#450)", () =>
+Deno.test("a file that arrives during a capture and is purged once the pins are written leaves no snapshot row (#450)", () =>
   withWorkerFixture(async (fixture) => {
     const { folder, folderId, startRun } = await studio(fixture);
     await putFile(fixture, `${folder}/keep.txt`, "keep");
@@ -859,6 +859,8 @@ Deno.test("a file added during a capture and purged before it commits leaves no 
             const result = await tx.query(sql, args as never);
             if (sql.includes("for share")) {
               await putFile(fixture, `${folder}/arrived.txt`, "arrived");
+            }
+            if (sql.includes("insert into bakery.storage_snapshot_files")) {
               const { rows: [entry] } = await fixture.pgDatabase.query<
                 { id: string }
               >(
