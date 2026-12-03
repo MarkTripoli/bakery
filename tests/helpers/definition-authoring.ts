@@ -10,6 +10,7 @@ import {
   call,
   cleanupSeededOrganizations,
   type Fixture,
+  type Harness,
   type Seed,
   sendMessage,
 } from "./coordinator-turns.ts";
@@ -89,7 +90,7 @@ export type Who = { seed: Seed; agent?: Agent };
 
 /** One request as the seed's person, or as `agent` when given. */
 export async function send(
-  fixture: Fixture,
+  fixture: Harness,
   who: Who,
   method: "GET" | "POST" | "PATCH" | "DELETE",
   path: string,
@@ -145,11 +146,18 @@ export async function runTurn(
   seed: Seed,
   effects: CoordinatorEffect[],
 ): Promise<void> {
+  await runExecutorTurn(fixture, seed, {
+    execute: () => Promise.resolve({ status: "completed", effects }),
+  });
+}
+
+export async function runExecutorTurn(
+  fixture: Fixture,
+  seed: Seed,
+  executor: CoordinatorTurnExecutor,
+): Promise<void> {
   const sent = await sendMessage(fixture, seed, "agent_request", "build it");
   assert(sent.status === 201, `send ${sent.status}`);
-  const executor: CoordinatorTurnExecutor = {
-    execute: () => Promise.resolve({ status: "completed", effects }),
-  };
   await processNextConversationTurn({
     database: fixture.runtimePgDatabase,
     executor,
@@ -169,9 +177,10 @@ export type Proposal = {
   version: number;
   decidedBy: string | null;
   supersededByVersionId: string | null;
+  stepChanges?: { stepId: string; change: string }[] | null;
 };
 
-async function latestProposal(fixture: Fixture, seed: Seed) {
+export async function latestProposal(fixture: Harness, seed: Seed) {
   const row = await fixture.pgDatabase.query<{ id: string }>(
     `select id from bakery.workflow_definition_proposals
       where organization_id = $1 order by created_at desc, id desc limit 1`,
@@ -241,7 +250,7 @@ export async function seedWaitingProposal(
 }
 
 export async function currentDraft(
-  fixture: Fixture,
+  fixture: Harness,
   seed: Seed,
   workflowId: string,
 ): Promise<Draft> {
@@ -291,7 +300,7 @@ export async function publish(
 }
 
 export async function countRows(
-  fixture: Fixture,
+  fixture: Harness,
   sql: string,
   values: readonly unknown[],
 ): Promise<number> {
