@@ -686,6 +686,16 @@ button.ui-step-group__header:focus-visible {
   display: inline-flex;
   flex: none;
 }
+.ui-step-group__notice {
+  padding-inline: var(--space-2);
+}
+.ui-step-group__footer {
+  color: var(--color-fg-muted);
+  font: var(--type-caption);
+  margin-block-start: auto;
+  padding-block-end: var(--space-2);
+  padding-inline: var(--space-3);
+}
 .ui-step-group__empty {
   color: var(--color-fg-muted);
   font: var(--type-hint);

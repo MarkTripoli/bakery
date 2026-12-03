@@ -34,6 +34,7 @@ const BLOCK_WORDS: Readonly<
   each: "library.editor.group.each",
   call: "library.editor.group.call",
   wait: "library.editor.group.wait",
+  team: "library.editor.group.team",
 };
 
 const NODE_MARKS = [

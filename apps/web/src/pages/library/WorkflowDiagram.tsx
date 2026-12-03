@@ -30,6 +30,16 @@ import {
   WIRE_LENGTH,
 } from "./canvas-graph.ts";
 import type { SuggestionMark } from "./suggested-edit.ts";
+import {
+  type AgentName,
+  exitsLine,
+  filledBy,
+  handsToLine,
+  type Say,
+  seatName,
+  teamSubtitle,
+  teamTitle,
+} from "./team-route.ts";
 import type {
   GroupLabel,
   Tree,
@@ -92,6 +102,7 @@ export type DiagramProps = {
   readonly lines?: ReadonlyMap<string, string>;
   readonly view?: "diagram" | "outline";
   readonly marks?: ReadonlyMap<string, SuggestionMark>;
+  readonly agentName?: AgentName;
 };
 
 const MARK_TONE: Readonly<
@@ -107,6 +118,7 @@ const GROUP_LABEL: Readonly<Record<GroupLabel, string>> = {
   each: "library.editor.group.each",
   call: "library.editor.group.call",
   wait: "library.editor.group.wait",
+  team: "library.editor.group.team",
 };
 
 const GROUP_ICON: Readonly<Partial<Record<GroupLabel, string>>> = {
@@ -122,6 +134,7 @@ export function WorkflowDiagram(
   {
     addAfter,
     addBefore,
+    agentName,
     offer,
     canManage,
     detail,
@@ -289,6 +302,60 @@ export function WorkflowDiagram(
     }
     return out;
   }, [graph]);
+
+  const say = translate as Say;
+  const teamOf = useMemo(() => {
+    const out = new Map<string, TreeGroup>();
+    const walk = (held: readonly TreeNode[]) => {
+      for (const node of held) {
+        if (node.kind !== "group") continue;
+        if (node.route !== undefined) {
+          for (const seat of node.route.seats) out.set(seat.step.id, node);
+        }
+        walk(node.children);
+      }
+    };
+    walk(drawn.nodes);
+    return out;
+  }, [drawn]);
+  const seatOf = (node: TreeStep) => {
+    const group = teamOf.get(node.id);
+    const route = group?.route;
+    const seat = route?.seats.find((one) => one.step.id === node.id);
+    return group === undefined || route === undefined || seat === undefined
+      ? undefined
+      : { group, route, seat };
+  };
+  const startsHere = (
+    <UI.Badge tone="neutral">
+      {translate("library.editor.team.startsHere" as never)}
+    </UI.Badge>
+  );
+  const seatCard = (node: TreeStep): ReactNode => {
+    const found = seatOf(node);
+    if (found === undefined) return null;
+    const { group, route, seat } = found;
+    return (
+      <div data-card={node.id} data-seat={seat.id}>
+        <UI.StepCard
+          aria-label={seatName(seat, say)}
+          title={seatName(seat, say)}
+          selected={selectedId === group.id}
+          summary={filledBy(seat, say, agentName)}
+          detail={
+            <>
+              {seat.id === route.entry ? startsHere : null}
+              <UI.Text variant="muted">
+                {handsToLine(route, seat, say)}
+              </UI.Text>
+            </>
+          }
+          disabled={!canManage}
+          onClick={() => onSelect(group.id)}
+        />
+      </div>
+    );
+  };
 
   const stepsInside = (held: readonly TreeNode[]): number =>
     held.reduce(
@@ -551,7 +618,9 @@ export function WorkflowDiagram(
       case "start":
         return startCard;
       case "step":
-        return block.step === undefined ? null : card(block.step);
+        return block.step === undefined
+          ? null
+          : seatCard(block.step) ?? card(block.step);
       case "end":
         return (
           <span data-canvas-end="true">
@@ -576,6 +645,35 @@ export function WorkflowDiagram(
         const arm = block.kind === "arm";
         const inCode = marked.has(block.id);
         const limit = limitOf(group);
+        if (group.route !== undefined) {
+          const route = group.route;
+          const label = teamTitle(route, say);
+          const subtitle = teamSubtitle(route, say);
+          const exits = exitsLine(route, say);
+          return (
+            <UI.StepGroup
+              data-group={group.label}
+              codeMark={inCode ? codeMark() : undefined}
+              empty={group.children.length === 0 ? noSteps : undefined}
+              footer={exits}
+              label={label}
+              limit={subtitle}
+              notice={
+                <UI.InlineNotice tone="neutral">
+                  {translate("library.editor.team.notice" as never)}
+                </UI.InlineNotice>
+              }
+              onSelect={canManage ? () => onSelect(group.id) : undefined}
+              selectLabel={groupName(
+                label,
+                subtitle,
+                stepsInside(group.children),
+                inCode,
+              )}
+              selected={selectedId === group.id}
+            />
+          );
+        }
         return (
           <UI.StepGroup
             data-group={group.label}
@@ -664,7 +762,49 @@ export function WorkflowDiagram(
     held.length === 0
       ? <UI.Text variant="muted">{noSteps}</UI.Text>
       : <UI.OutlineList>{outlineRows(held, true)}</UI.OutlineList>;
+  const teamRow = (node: TreeGroup, inCode: boolean): ReactNode => {
+    const route = node.route;
+    if (route === undefined) return null;
+    const title = teamTitle(route, say);
+    const subtitle = teamSubtitle(route, say);
+    return (
+      <UI.OutlineRow
+        add={addBefore?.has(node.id) ? outlineAdd(node.id) : undefined}
+        codeMark={inCode ? undefined : codeMark()}
+        data-group={node.label}
+        key={node.id}
+        onSelect={canManage ? () => onSelect(node.id) : undefined}
+        selectLabel={groupName(
+          title,
+          subtitle,
+          stepsInside(node.children),
+          !inCode,
+        )}
+        selected={selectedId === node.id}
+        summary={subtitle}
+        title={title}
+      >
+        <UI.OutlineList>
+          {route.seats.map((seat) => (
+            <UI.OutlineRow
+              data-card={seat.step.id}
+              data-seat={seat.id}
+              key={seat.step.id}
+              onSelect={canManage ? () => onSelect(node.id) : undefined}
+              selected={selectedId === node.id}
+              summary={seat.id === route.entry ? startsHere : undefined}
+              title={translate("library.editor.team.outlineSeat" as never, {
+                seat: seatName(seat, say),
+                filled: filledBy(seat, say, agentName),
+              })}
+            />
+          ))}
+        </UI.OutlineList>
+      </UI.OutlineRow>
+    );
+  };
   const groupRow = (node: TreeGroup, inCode: boolean): ReactNode => {
+    if (node.route !== undefined) return teamRow(node, inCode);
     const limit = limitOf(node);
     return (
       <UI.OutlineRow

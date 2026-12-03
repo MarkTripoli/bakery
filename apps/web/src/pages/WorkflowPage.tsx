@@ -851,6 +851,8 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               onPick={() => {}}
               onPickClose={() => {}}
               detail={(_uses, id) => agentLine(id)}
+              agentName={(agentVersionId) =>
+                bindings.get(agentVersionId)?.agentName}
               view={diagramView}
             />
           </UI.ListSection>

@@ -150,6 +150,13 @@ import {
   treeOf,
   type TreeStep,
 } from "./workflow-tree.ts";
+import {
+  type Say,
+  teamExitRows,
+  teamLimitLines,
+  teamSeatRows,
+  teamTitle,
+} from "./team-route.ts";
 
 const GROUP_STEP_TYPES: readonly string[] = [APPROVAL_ACTION, NOTIFY_ACTION];
 
@@ -239,6 +246,7 @@ const GROUP_LABEL: Readonly<Record<GroupLabel, string>> = {
   each: "library.editor.group.each",
   call: "library.editor.group.call",
   wait: "library.editor.group.wait",
+  team: "library.editor.group.team",
 };
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -1544,6 +1552,16 @@ export function WorkflowEditorPage(
     }
     const group = groupsOfTree(tree).find((held) => held.id === selectedId);
     if (group !== undefined) {
+      if (group.route !== undefined) {
+        const say = translate as Say;
+        return {
+          kind: "team",
+          name: teamTitle(group.route, say),
+          seats: teamSeatRows(group.route, say),
+          exits: teamExitRows(group.route, say),
+          limits: teamLimitLines(group.route, say),
+        };
+      }
       if (group.loop !== undefined) {
         const loop = group.loop;
         return {

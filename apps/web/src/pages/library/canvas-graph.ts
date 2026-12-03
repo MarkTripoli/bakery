@@ -45,6 +45,7 @@ export const BOX_PADDING = { top: 40, side: 16, bottom: 16 } as const;
 export const WIRE_LENGTH = 48;
 export const SIDE_GAP = 24;
 export const BOX_GAP = 28;
+export const TEAM_PADDING = { top: 104, bottom: 48 } as const;
 
 function isArmPair(
   node: TreeNode,
@@ -99,9 +100,13 @@ export function canvasGraph(tree: Tree): CanvasGraph {
         label: node.label,
         ...(node.max === undefined ? {} : { max: node.max }),
         ...(node.children.length === 0 ? { empty: true } : {}),
-        ...(node.lanes === undefined ? {} : { row: true }),
+        ...(node.lanes === undefined && node.label !== "team"
+          ? {}
+          : { row: true }),
       });
-      if (node.lanes === undefined) {
+      if (node.label === "team") {
+        level(node.children, node.id);
+      } else if (node.lanes === undefined) {
         chain(level(node.children, node.id));
       } else {
         node.lanes.forEach((lane, position) => {
@@ -160,6 +165,26 @@ export function elkGraph(
         targets: [edge.target],
       }));
 
+  const teamBoxes = new Set(
+    graph.blocks.filter((block) => block.group?.label === "team").map((
+      block,
+    ) => block.id),
+  );
+  const seatHint = (block: CanvasBlock): Record<string, string> => {
+    if (block.parent === null || !teamBoxes.has(block.parent)) return {};
+    const column = childrenOf.get(block.parent)!.indexOf(block);
+    return {
+      "elk.position": `(${column * (STEP_SIZE.width + SIDE_GAP)},0)`,
+    };
+  };
+  const padding = (block: CanvasBlock, lane: boolean): string => {
+    if (lane) return `[top=0,left=0,bottom=${BOX_PADDING.bottom},right=0]`;
+    const team = teamBoxes.has(block.id);
+    const top = team ? TEAM_PADDING.top : BOX_PADDING.top;
+    const bottom = team ? TEAM_PADDING.bottom : BOX_PADDING.bottom;
+    return `[top=${top},left=${BOX_PADDING.side},bottom=${bottom},right=${BOX_PADDING.side}]`;
+  };
+
   const columnHint = (block: CanvasBlock): Record<string, string> => {
     if (block.kind !== "lane") return {};
     const column = childrenOf.get(block.parent)!.indexOf(block);
@@ -175,15 +200,19 @@ export function elkGraph(
       block.kind !== "if" && !lane
     ) {
       const size = sizeOf(block, measured);
-      return { id: block.id, width: size.width, height: size.height };
+      const hint = seatHint(block);
+      return {
+        id: block.id,
+        width: size.width,
+        height: size.height,
+        ...(Object.keys(hint).length === 0 ? {} : { layoutOptions: hint }),
+      };
     }
     const ids = new Set(held.map((child) => child.id));
     return {
       id: block.id,
       layoutOptions: {
-        "elk.padding": lane
-          ? `[top=0,left=0,bottom=${BOX_PADDING.bottom},right=0]`
-          : `[top=${BOX_PADDING.top},left=${BOX_PADDING.side},bottom=${BOX_PADDING.bottom},right=${BOX_PADDING.side}]`,
+        "elk.padding": padding(block, lane),
         "elk.direction": row ? "RIGHT" : "DOWN",
         ...columnHint(block),
         ...(block.row === true

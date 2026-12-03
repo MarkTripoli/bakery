@@ -14,6 +14,8 @@ export type StepGroupProps =
     onSelect?: () => void;
     selectLabel?: string;
     empty?: ReactNode;
+    notice?: ReactNode;
+    footer?: ReactNode;
     variant?: "box" | "arm";
   };
 
@@ -22,9 +24,11 @@ export function StepGroup(
     codeMark,
     controls,
     empty,
+    footer,
     icon,
     label,
     limit,
+    notice,
     onSelect,
     selectLabel,
     selected = false,
@@ -78,9 +82,15 @@ export function StepGroup(
           ? null
           : <span className="ui-step-group__code">{codeMark}</span>}
       </div>
+      {notice === undefined
+        ? null
+        : <div className="ui-step-group__notice">{notice}</div>}
       {empty === undefined
         ? null
         : <span className="ui-step-group__empty">{empty}</span>}
+      {footer === undefined
+        ? null
+        : <div className="ui-step-group__footer">{footer}</div>}
     </div>
   );
 }

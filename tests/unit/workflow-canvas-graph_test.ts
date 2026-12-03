@@ -219,3 +219,42 @@ Deno.test("lane columns are hinted in written order", () => {
   assertEquals(columns, [...columns].sort((a, b) => a - b));
   assertEquals(new Set(columns).size, 4);
 });
+
+Deno.test("a team route is one box with its seats in a row, entry first, joined by no wires", () => {
+  const graph = canvasGraph(treeOf({
+    steps: [{
+      id: "team",
+      route: {
+        entry: "writer",
+        maxHops: 4,
+        exits: ["done"],
+        seats: [
+          { id: "reviewer", uses: "agent.review", handsTo: ["writer", "done"] },
+          { id: "writer", uses: "task.brief", handsTo: ["reviewer"] },
+        ],
+      },
+    }, step("after")],
+  }));
+  const box = graph.blocks.find((block) => block.label === "team")!;
+  assertEquals(box.kind, "box");
+  assertEquals(box.row, true);
+  assertEquals(
+    graph.blocks.filter((block) => block.parent === box.id).map((block) =>
+      block.id
+    ),
+    ["team.writer", "team.reviewer"],
+  );
+  const edges = graph.edges.map((edge) => edge.id);
+  assertEquals(edges.some((edge) => edge.startsWith("team.")), false);
+  assertEquals(edges.includes(`${box.id}->after`), true);
+  const laid = elkGraph(graph).children!.find((node) => node.id === box.id)!;
+  assertEquals(laid.layoutOptions!["elk.direction"], "RIGHT");
+  assertEquals(
+    laid.layoutOptions!["elk.padding"],
+    "[top=104,left=16,bottom=48,right=16]",
+  );
+  const columns = laid.children!.map((seat) =>
+    Number(seat.layoutOptions!["elk.position"].slice(1).split(",")[0])
+  );
+  assertEquals(columns, [0, 344]);
+});

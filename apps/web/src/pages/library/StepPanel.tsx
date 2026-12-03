@@ -10,6 +10,7 @@ import {
 import { NotifyPanelBody, type NotifyPanelProps } from "./NotifyPanel.tsx";
 import { StartPanelBody, type StartPanelProps } from "./StartPanel.tsx";
 import { TaskPanelBody, type TaskPanelProps } from "./TaskPanel.tsx";
+import type { TeamExitRow, TeamSeatRow } from "./team-route.ts";
 
 /**
  * The panel beside the diagram (#67, slice 1): what the person selected, and
@@ -103,6 +104,13 @@ export type PanelTarget =
     readonly help?: string | undefined;
     readonly onCommit: (values: LoopValues) => void;
     readonly onPending: (pending: boolean) => void;
+  }
+  | {
+    readonly kind: "team";
+    readonly name: string;
+    readonly seats: readonly TeamSeatRow[];
+    readonly exits: readonly TeamExitRow[];
+    readonly limits: readonly string[];
   }
   | {
     readonly kind: "codeOnly";
@@ -203,6 +211,26 @@ export function StepPanel(
         onViewAsCode={onViewAsCode}
         target={target}
       />
+    );
+  }
+
+  if (target.kind === "team") {
+    return (
+      <UI.InspectorPanel
+        id="editor-step-panel"
+        label={label}
+        variant="column"
+        header={<UI.Text variant="strong">{target.name}</UI.Text>}
+        {...(onViewAsCode === null ? {} : {
+          footer: (
+            <UI.Button variant="secondary" onClick={onViewAsCode}>
+              {translate("library.editor.viewAsCode" as never)}
+            </UI.Button>
+          ),
+        })}
+      >
+        <TeamPanelBody target={target} />
+      </UI.InspectorPanel>
     );
   }
 
@@ -850,6 +878,89 @@ function SkillRow(
           </UI.Button>
         </UI.Inline>
       )}
+    </UI.Stack>
+  );
+}
+
+export function TeamPanelBody(
+  { target }: {
+    readonly target: Extract<PanelTarget, { readonly kind: "team" }>;
+  },
+) {
+  const { translate } = useI18n();
+  const say = (key: string) => translate(key as never);
+  return (
+    <UI.Stack gap="standard" data-team-panel="true">
+      <UI.Stack gap="compact">
+        <UI.Text variant="strong">
+          {say("library.editor.team.panel.seats")}
+        </UI.Text>
+        <UI.DataTable<TeamSeatRow>
+          caption={say("library.editor.team.panel.seats")}
+          captionHidden
+          columns={[
+            {
+              id: "seat",
+              header: say("library.editor.team.panel.seat"),
+              cell: (row) => (
+                <UI.Inline gap="compact">
+                  <UI.Text>{row.seat}</UI.Text>
+                  {row.entry
+                    ? (
+                      <UI.Badge tone="neutral">
+                        {say("library.editor.team.startsHere")}
+                      </UI.Badge>
+                    )
+                    : null}
+                </UI.Inline>
+              ),
+            },
+            {
+              id: "filledBy",
+              header: say("library.editor.team.panel.filledBy"),
+              cell: (row) => <UI.Text>{row.filledBy}</UI.Text>,
+            },
+            {
+              id: "handsTo",
+              header: say("library.editor.team.panel.handsTo"),
+              cell: (row) => <UI.Text>{row.handsTo}</UI.Text>,
+            },
+          ]}
+          getRowAttributes={(row) => ({ "data-seat": row.id })}
+          getRowKey={(row) => row.id}
+          rows={[...target.seats]}
+        />
+      </UI.Stack>
+      <UI.Stack gap="compact">
+        <UI.Text variant="strong">
+          {say("library.editor.team.panel.exits")}
+        </UI.Text>
+        <UI.DataTable<TeamExitRow>
+          caption={say("library.editor.team.panel.exits")}
+          captionHidden
+          columns={[
+            {
+              id: "exit",
+              header: say("library.editor.team.panel.exit"),
+              cell: (row) => <UI.Text>{row.exit}</UI.Text>,
+            },
+            {
+              id: "reachedFrom",
+              header: say("library.editor.team.panel.reachedFrom"),
+              cell: (row) => <UI.Text>{row.reachedFrom}</UI.Text>,
+            },
+          ]}
+          getRowKey={(row) => row.exit}
+          rows={[...target.exits]}
+        />
+      </UI.Stack>
+      <UI.Stack gap="compact">
+        <UI.Text variant="strong">
+          {say("library.editor.team.panel.limits")}
+        </UI.Text>
+        {target.limits.map((line) => <UI.Text key={line}>{line}</UI.Text>)}
+      </UI.Stack>
+      <UI.Text variant="muted">{say("library.editor.team.panel.edit")}</UI.Text>
     </UI.Stack>
   );
 }
