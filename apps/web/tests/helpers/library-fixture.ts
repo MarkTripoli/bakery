@@ -22,6 +22,8 @@ export type Definition = {
   /** The address the server holds; the name's words when not given. */
   slug?: string;
   originKind?: "authored" | "catalog" | "copy";
+  visibility?: "listed" | "unlisted";
+  origin?: Readonly<Record<string, string>>;
 };
 
 /** One version of a workflow, with the steps its specification holds. */
@@ -113,6 +115,7 @@ export type Options = {
   revisions?: DraftRevisionRow[];
   revisionReads?: "fail" | "hold";
   undo?: "stale" | "fail";
+  listing?: "exists" | "stale-once" | "drop-once" | "forbidden";
 };
 
 export type DraftRevisionRow = {
@@ -160,6 +163,7 @@ const body = (item: Definition) => ({
 /** A workflow also says where it came from; an agent has no origin. */
 const workflowBody = (item: Definition) => ({
   ...body(item),
+  ...(item.visibility === undefined ? {} : { visibility: item.visibility }),
   origin: {
     kind: item.originKind ?? "authored",
     catalogKey: item.originKind === "catalog" ? "fixed-coding" : null,
@@ -167,6 +171,7 @@ const workflowBody = (item: Definition) => ({
     sourceWorkflowId: null,
     sourceVersionId: null,
     sourceDigest: null,
+    ...item.origin,
   },
 });
 const digestOf = (steps: unknown): string => {
@@ -275,6 +280,12 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     }[],
     stepWrites: 0,
     undos: [] as { versionId: string; ifMatch: string | null }[],
+    listings: [] as {
+      workflowId: string;
+      ifMatch: string | null;
+      key: string | undefined;
+      body: { versionId: string; name?: string; slug?: string };
+    }[],
     revisionReads: 0,
     validations: [] as { definition: unknown }[],
     /** The Idempotency-Key of each workflow write and each version write, in order. */
@@ -368,7 +379,66 @@ export async function libraryFixture(page: Page, options: Options = {}) {
         }));
       }
       if (options.hold) await held;
-      return answer("workflows", workflows.map(workflowBody))(route);
+      return answer(
+        "workflows",
+        workflows.filter((item) => item.visibility !== "unlisted")
+          .map(workflowBody),
+      )(route);
+    },
+  );
+  await page.route(
+    (url) => /^\/v1\/workflows\/[^/]+\/listings$/.test(url.pathname),
+    (route) => {
+      const id = new URL(route.request().url()).pathname.split("/")[3] ?? "";
+      const source = workflows.find((item) => item.id === id);
+      if (!source) return route.fulfill(problem(404, "RESOURCE_NOT_FOUND"));
+      const input = route.request().postDataJSON() as {
+        versionId: string;
+        name?: string;
+        slug?: string;
+      };
+      seen.listings.push({
+        workflowId: id,
+        ifMatch: route.request().headers()["if-match"] ?? null,
+        key: route.request().headers()["idempotency-key"],
+        body: input,
+      });
+      const first = seen.listings.length === 1;
+      if (options.listing === "drop-once" && first) {
+        return route.abort("failed");
+      }
+      if (options.listing === "forbidden") {
+        return route.fulfill(problem(403, "AUTH_FORBIDDEN"));
+      }
+      if (options.listing === "stale-once" && first) {
+        source.version = (source.version ?? 1) + 1;
+        return route.fulfill(problem(412, "PRECONDITION_FAILED"));
+      }
+      const copy = definition(
+        500 + seen.listings.length,
+        input.name ?? source.name,
+        {
+          activeVersionId: null,
+          origin: {
+            kind: "copy",
+            sourceWorkflowId: id,
+            sourceVersionId: input.versionId,
+          },
+        },
+      );
+      workflows.push(copy);
+      if (options.listing === "exists") {
+        const refusal = problem(409, "STATE_CONFLICT");
+        return route.fulfill({
+          ...refusal,
+          body: JSON.stringify({
+            ...JSON.parse(refusal.body),
+            reason: "workflow_copy_exists",
+            existingResourceId: copy.id,
+          }),
+        });
+      }
+      return route.fulfill({ ...json(workflowBody(copy)), status: 201 });
     },
   );
   const conflict = (route: import("@playwright/test").Route) =>

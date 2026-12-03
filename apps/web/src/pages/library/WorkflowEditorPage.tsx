@@ -35,6 +35,9 @@ import { startCardOf } from "./start-card.ts";
 import type { StartFocus } from "./StartPanel.tsx";
 import { publishChanges } from "./publish-changes.ts";
 import { DraftKeptNotice } from "./DraftKeptNotice.tsx";
+import { LibraryListingNotice } from "./LibraryListingNotice.tsx";
+import { SaveToLibraryDialog } from "./SaveToLibraryDialog.tsx";
+import { useLibraryListing } from "./use-library-listing.ts";
 import { rewriteDraft } from "./leftover-draft.ts";
 import { PublishSummary } from "./PublishSummary.tsx";
 import {
@@ -426,6 +429,8 @@ export function WorkflowEditorPage(
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [savingToLibrary, setSavingToLibrary] = useState<string | null>(null);
+  const library = useLibraryListing(workflow.data, versions.data?.items ?? []);
   const [notice, setNotice] = useEditorNotice(editor);
   // null until the version being edited is known: an unknown baseline is not a
   // change, so the leave warning is never armed on a page nobody has touched.
@@ -2195,6 +2200,7 @@ export function WorkflowEditorPage(
       </UI.Button>
     )
     : null;
+  const offersLibrary = editing && library.savable !== undefined;
   const moreMenu = (
     <UI.Popover
       align="end"
@@ -2208,20 +2214,30 @@ export function WorkflowEditorPage(
       <UI.Menu
         aria-label={translate("library.editor.moreActions" as never)}
         items={[
-          ...(showsHistory
+          ...(phone && showsHistory
             ? [{
               id: "history",
               label: translate("library.workflow.editor.history.open"),
             }]
             : []),
-          {
-            id: "code",
-            label: translate("library.editor.viewAsCode" as never),
-          },
+          ...(phone
+            ? [{
+              id: "code",
+              label: translate("library.editor.viewAsCode" as never),
+            }]
+            : []),
+          ...(offersLibrary
+            ? [{
+              id: "library",
+              label: translate("library.workflow.editor.unlisted.menu"),
+            }]
+            : []),
         ]}
         onSelect={(id) => {
           setMoreOpen(false);
-          if (id === "history") {
+          if (id === "library") {
+            setSavingToLibrary(library.savable?.id ?? null);
+          } else if (id === "history") {
             setSelectedId(null);
             setHistoryOpen(true);
           } else setCodeOpen(true);
@@ -2252,6 +2268,7 @@ export function WorkflowEditorPage(
               {problems}
               {historyButton}
               {panelTarget === null ? viewAsCodeButton : null}
+              {offersLibrary ? moreMenu : null}
               {reading ? null : publishButton}
             </UI.Inline>
           </ShellSlot>
@@ -2312,6 +2329,14 @@ export function WorkflowEditorPage(
               />
             )}
             {showsSteps ? <SuggestedEditNotice edits={suggested} /> : null}
+            {showsSteps
+              ? (
+                <LibraryListingNotice
+                  conversationId={workflow.data?.origin?.conversationId ?? null}
+                  listing={library.listing}
+                />
+              )
+              : null}
             {access.data === undefined || canManage
               ? null
               : (
@@ -2479,6 +2504,16 @@ export function WorkflowEditorPage(
           </UI.Text>
         </UI.AlertDialog>
       )}
+      {savingToLibrary === null || workflow.data === undefined
+        ? null
+        : (
+          <SaveToLibraryDialog
+            onClose={() => setSavingToLibrary(null)}
+            takenSlugs={library.takenSlugs}
+            versionId={savingToLibrary}
+            workflow={workflow.data}
+          />
+        )}
       {problemsOpen
         ? (
           <UI.Dialog

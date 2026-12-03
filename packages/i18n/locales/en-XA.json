@@ -9078,5 +9078,20 @@
   "library.editor.publish.teamHops": "⟦{name}: Ûþ ŧô {max, plural, one {# handoff} other {# handoffs}}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "library.editor.publish.teamExits": "⟦{name}: Ëñðš ŵĥëñ: {exits}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧë⟧",
   "library.editor.publish.teamEntry": "⟦{name}: Šŧàŕŧš ŵïŧĥ {seat}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧë⟧",
-  "library.editor.publish.teamEscalation": "⟦{name}: {seat} ðëçïðëš àŧ ŧĥë ļïɱïŧ. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "library.editor.publish.teamEscalation": "⟦{name}: {seat} ðëçïðëš àŧ ŧĥë ļïɱïŧ. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "library.workflow.editor.unlisted.notice": "⟦Ŧĥïš ŵôŕķƒļôŵ çàɱë ƒŕôɱ à çôñṽëŕšàŧïôñ àñð ïš ñôŧ ïñ ŧĥë Ļïƀŕàŕÿ ÿëŧ. Þûƀļïšĥ ïŧ, ŧĥëñ šàṽë ïŧ ŧô ŧĥë Ļïƀŕàŕÿ ŧô ûšë ïŧ ëļšëŵĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "library.workflow.editor.unlisted.openConversation": "⟦Ôþëñ ŧĥë çôñṽëŕšàŧïôñ ŧëšŧŧ⟧",
+  "library.workflow.editor.unlisted.saved": "⟦Ïŧ ïš àļŕëàðÿ ïñ ŧĥë Ļïƀŕàŕÿ. ŧëšŧ çôþ⟧",
+  "library.workflow.editor.unlisted.earlier": "⟦Àñ ëàŕļïëŕ ṽëŕšïôñ ïš ïñ ŧĥë Ļïƀŕàŕÿ. ŧëšŧ çôþÿŧ⟧",
+  "library.workflow.editor.unlisted.openSaved": "⟦Ôþëñ ïŧ…⟧",
+  "library.workflow.editor.unlisted.menu": "⟦Šàṽë ŧô ŧĥë Ļïƀŕàŕÿ… ŧëšŧ⟧",
+  "library.workflow.editor.unlisted.dialog.title": "⟦Šàṽë ŧô ŧĥë Ļïƀŕàŕÿ ŧëšŧ⟧",
+  "library.workflow.editor.unlisted.dialog.name": "⟦Ñàɱë⟧",
+  "library.workflow.editor.unlisted.dialog.nameEmpty": "⟦Ëñŧëŕ à ñàɱë. ŧë⟧",
+  "library.workflow.editor.unlisted.dialog.body": "⟦Ŧĥïš ɱàķëš à çôþÿ ïñ ŧĥë Ļïƀŕàŕÿ ŧĥàŧ ëṽëŕÿôñë ïñ {organization} çàñ ûšë. Ŧĥë ôñë ïñ ŧĥë çôñṽëŕšàŧïôñ šŧàÿš àš ïŧ ïš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "library.workflow.editor.unlisted.dialog.submit": "⟦Šàṽë ŧô ŧĥë Ļïƀŕàŕÿ ŧëšŧ⟧",
+  "library.workflow.editor.unlisted.failure.changed": "⟦Ŧĥïš ŵôŕķƒļôŵ çĥàñĝëð šïñçë ÿôû ôþëñëð ïŧ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "library.workflow.editor.unlisted.failure.forbidden": "⟦Ôñļÿ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕš çàñ šàṽë ŧô ŧĥë Ļïƀŕàŕÿ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.workflow.editor.unlisted.failure.offline": "⟦Ÿôû àŕë ôƒƒļïñë. Ŧŕÿ àĝàïñ ŵĥëñ ÿôû àŕë ƀàçķ ôñļïñë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "library.workflow.editor.unlisted.failure.failed": "⟦Ïŧ çôûļð ñôŧ ƀë šàṽëð. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëš⟧"
 }

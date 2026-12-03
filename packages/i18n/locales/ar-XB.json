@@ -9078,5 +9078,20 @@
   "library.editor.publish.teamHops": "⟪{name}: Up to {max, plural, one {# handoff} other {# handoffs}}. Before: {was}.⟫",
   "library.editor.publish.teamExits": "⟪{name}: Ends when: {exits}. Before: {was}.⟫",
   "library.editor.publish.teamEntry": "⟪{name}: Starts with {seat}. Before: {was}.⟫",
-  "library.editor.publish.teamEscalation": "⟪{name}: {seat} decides at the limit. Before: {was}.⟫"
+  "library.editor.publish.teamEscalation": "⟪{name}: {seat} decides at the limit. Before: {was}.⟫",
+  "library.workflow.editor.unlisted.notice": "⟪This workflow came from a conversation and is not in the Library yet. Publish it, then save it to the Library to use it elsewhere.⟫",
+  "library.workflow.editor.unlisted.openConversation": "⟪Open the conversation⟫",
+  "library.workflow.editor.unlisted.saved": "⟪It is already in the Library.⟫",
+  "library.workflow.editor.unlisted.earlier": "⟪An earlier version is in the Library.⟫",
+  "library.workflow.editor.unlisted.openSaved": "⟪Open it⟫",
+  "library.workflow.editor.unlisted.menu": "⟪Save to the Library…⟫",
+  "library.workflow.editor.unlisted.dialog.title": "⟪Save to the Library⟫",
+  "library.workflow.editor.unlisted.dialog.name": "⟪Name⟫",
+  "library.workflow.editor.unlisted.dialog.nameEmpty": "⟪Enter a name.⟫",
+  "library.workflow.editor.unlisted.dialog.body": "⟪This makes a copy in the Library that everyone in {organization} can use. The one in the conversation stays as it is.⟫",
+  "library.workflow.editor.unlisted.dialog.submit": "⟪Save to the Library⟫",
+  "library.workflow.editor.unlisted.failure.changed": "⟪This workflow changed since you opened it. Try again.⟫",
+  "library.workflow.editor.unlisted.failure.forbidden": "⟪Only organization administrators can save to the Library.⟫",
+  "library.workflow.editor.unlisted.failure.offline": "⟪You are offline. Try again when you are back online.⟫",
+  "library.workflow.editor.unlisted.failure.failed": "⟪It could not be saved. Try again in a moment.⟫"
 }
