@@ -642,6 +642,12 @@ DeliveryLoopLimits   = {maxRepairCycles: integer 0..8, maxLoopDurationMs: intege
 BillingConfig         = {provider: string minLength=1, billingAccountId: string minLength=1, model: string minLength=1, billingRoute: enum(api|subscription), maxTokens: integer 1..200000, maxUsdReservation: number 0..1000, pricingMetadataSnapshot: string minLength=1}
 ```
 
+A team visit tells the session its seat, the names it may hand to and the
+previous seat's summary. The session ends its answer with a `handoff` block that
+becomes `RouteHandoff`; a missing or invalid block is a retryable fault, and
+each seat visit gets at least two attempts. A run starts only a team whose seats
+are all `agent.freeform`.
+
 `CheckOutput.failedCheckIds` is empty when all required checks pass and
 otherwise lists the check run IDs of the required observations that did not
 pass, whether `failed`, `unavailable` or `canceled`; the server derives it and
