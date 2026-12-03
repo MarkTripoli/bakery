@@ -837,24 +837,20 @@ export async function stopRun(
   });
 }
 
-/**
- * The run's active elapsed time: wall time since its first review cycle minus
- * every wait it spent on a person.
- *
- * This is the replacement for the raw wall-clock difference that would charge a
- * run for the seven days a human took to answer, and then stop the loop as
- * though it had spent that time working.
- */
 export async function activeLoopElapsedMs(
   transaction: PgTransactionClient,
-  input: { organizationId: string; runId: string },
+  input: {
+    organizationId: string;
+    runId: string;
+    cycleIds: readonly string[];
+  },
 ): Promise<number | null> {
   const wall = await transaction.query<{ elapsed_ms: string | null }>(
     `select ceil(extract(epoch from (clock_timestamp() - min(created_at))) *
                  1000)::bigint::text as elapsed_ms
        from bakery.review_cycles
-      where organization_id = $1 and run_id = $2`,
-    [input.organizationId, input.runId],
+      where organization_id = $1 and run_id = $2 and id = any($3::uuid[])`,
+    [input.organizationId, input.runId, input.cycleIds],
   );
   const wallValue = wall.rows[0]?.elapsed_ms;
   if (wallValue === null || wallValue === undefined) return null;

@@ -373,6 +373,7 @@ Deno.test("AC3: the active clock excludes the wait while wall time includes it",
       `select id from bakery.agent_sessions where organization_id = $1 limit 1`,
       [fixture.organizationId],
     )).rows[0]!.id;
+    const cycleId = crypto.randomUUID();
     await run.client.query(
       `insert into bakery.review_cycles
          (id, organization_id, run_id, run_step_id, ordinal, reviewer_session_id,
@@ -382,7 +383,7 @@ Deno.test("AC3: the active clock excludes the wait while wall time includes it",
        values ($1, $2, $3, $4, 1, $5, $6, $5, $6, $7, $8, $9, 'completed', 0, 0,
                now() - interval '2 hours')`,
       [
-        crypto.randomUUID(),
+        cycleId,
         fixture.organizationId,
         run.job.runId,
         crypto.randomUUID(),
@@ -416,6 +417,7 @@ Deno.test("AC3: the active clock excludes the wait while wall time includes it",
     const active = await activeLoopElapsedMs(run.client, {
       organizationId: fixture.organizationId,
       runId: run.job.runId,
+      cycleIds: [cycleId],
     });
     assert(active !== null);
     // Wall is ~120 min; the hour of waiting is excluded, so active is ~60 min.
@@ -437,6 +439,8 @@ Deno.test("AC3: the active clock excludes the wait while wall time includes it",
     const reported = await loopElapsedMs(run.client, {
       organizationId: fixture.organizationId,
       runId: run.job.runId,
+      snapshot: {},
+      reviewStepKey: "review",
     });
     // Two calls read the clock at different instants, so the numbers agree to
     // within a second rather than exactly; what matters is that the delivery

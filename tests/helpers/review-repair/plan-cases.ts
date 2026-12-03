@@ -155,6 +155,40 @@ function registerPhaseCases(): void {
         );
       }, { plan: { repairs: 1, phases: true } }),
   );
+
+  loopTest(
+    "the repair clock of a phase starts at that phase's first review (#429)",
+    () =>
+      withReviewedRun(async (world) => {
+        const reasonsAfter = async (iteration: number, report: unknown[]) => {
+          const review = await world.review(iteration);
+          await accept(review, review.report(report as never));
+          return (await world.decisions()).at(-1)!.reason;
+        };
+        assertEquals(await reasonsAfter(0, []), "clean");
+        await world.fixture.pgDatabase.query(
+          `update bakery.review_cycles
+              set created_at = created_at - interval '25 hours'
+            where organization_id = $1 and run_id = $2`,
+          [world.fixture.organizationId, world.runId],
+        );
+        await world.buildNextPhase(HEADS[1]);
+        await world.check(0, HEADS[1]);
+        assertEquals(await reasonsAfter(0, [blocker()]), "repair_selected");
+        await world.repair(1, HEADS[2]);
+        await world.check(1, HEADS[2]);
+        await world.fixture.pgDatabase.query(
+          `update bakery.review_cycles
+              set created_at = created_at - interval '25 hours'
+            where organization_id = $1 and run_id = $2 and ordinal = 1`,
+          [world.fixture.organizationId, world.runId],
+        );
+        assertEquals(
+          await reasonsAfter(1, [blocker(40, 2)]),
+          "repair_time_exhausted",
+        );
+      }, { plan: { repairs: 2, phases: true } }),
+  );
 }
 
 const tries = (world: LoopWorld) =>
