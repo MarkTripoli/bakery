@@ -130,7 +130,7 @@ async function claudeWorker(fixture: WorkerFixture) {
   const executable = `${scratch.dir}/fake-claude`;
   const promptPath = `${scratch.dir}/prompt.txt`;
 
-  async function answerNext(answer: string) {
+  async function answerNext(answer: string, subtype = "success") {
     const lines = [
       {
         type: "system",
@@ -142,8 +142,8 @@ async function claudeWorker(fixture: WorkerFixture) {
       },
       {
         type: "result",
-        subtype: "success",
-        is_error: false,
+        subtype,
+        is_error: subtype !== "success",
         session_id: SESSION_ID,
         result: answer,
       },
@@ -319,6 +319,39 @@ Deno.test({
         assertEquals(
           (await state(fixture, team.seeded)).run.status,
           "completed",
+        );
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a seat stopped by its cost limit before handing on fails its step with the code the run page explains",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeam(fixture);
+      const worker = await claudeWorker(fixture);
+      try {
+        await dispatcher(team)("team@1.writer");
+        await worker.answerNext("Half a note.", "error_max_budget_usd");
+        const steps = await expectJson<
+          { items: { status: string; error: { code?: string } | null }[] }
+        >(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/runs/${team.runId}/steps`,
+          ),
+          200,
+        );
+        assertEquals(
+          steps.items.map((step) => [step.status, step.error?.code]),
+          [["failed", "FREEFORM_HANDOFF_CAPPED"]],
         );
       } finally {
         await worker.close();

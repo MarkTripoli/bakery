@@ -151,6 +151,16 @@ Deno.test("a repeat reads as a round and a for-each as an item, outer loops incl
   );
 });
 
+Deno.test("only a seat stopped by its limit is told to raise it", () => {
+  const reason = (code: string) =>
+    stepTimelineEvents(
+      [step("s1", { status: "failed", error: { code } })],
+      t,
+    )[0]!.reason;
+  assertEquals(reason("FREEFORM_HANDOFF_CAPPED"), "tasks.timeline.seatCapped");
+  assertEquals(reason("FREEFORM_HANDOFF_INVALID"), undefined);
+});
+
 Deno.test("a loop step the server did not place keeps its number, and the first attempt reads as the step", () => {
   assertEquals(
     stepTitle(named, { stepKey: "fixes@2.repair" }),

@@ -272,10 +272,9 @@ function unhandedFault(
   route: FreeformRoute,
   stop: FreeformStop | undefined,
   limits: FreeformLimits,
-  artifactId: string,
 ): ExecutionOutcome {
   const paths = route.handsTo.join(", ");
-  const kept = `What it wrote is kept in artifact ${artifactId}.`;
+  const kept = "What it wrote is kept.";
   if (stop === undefined || stop === "canceled") {
     return harnessFault(
       "FREEFORM_HANDOFF_INVALID",
@@ -378,12 +377,7 @@ export async function freeformOutcome(options: {
     ? undefined
     : readHandoff(options.answer, route);
   if (route !== undefined && handoff === undefined) {
-    return unhandedFault(
-      route,
-      options.stop,
-      options.limits,
-      artifact.artifactId,
-    );
+    return unhandedFault(route, options.stop, options.limits);
   }
   const result: JsonValue = {
     sessionId: options.assignment.agentSessionId!,

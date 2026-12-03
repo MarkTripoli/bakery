@@ -1755,6 +1755,7 @@
   "tasks.timeline.step.brief": "Write task brief",
   "tasks.timeline.step.implement": "Implement",
   "tasks.timeline.stepFault": "No coding agent is installed on this machine yet.",
+  "tasks.timeline.seatCapped": "Reached its limit before handing the work on. Raise the seat's limit, then start a new run.",
   "tasks.timeline.budgetCapExceeded": "The run budget cannot cover this step's model reservation. Start a new run with a higher budget limit.",
   "tasks.timeline.budgetUnavailable": "This run could not start: no budget is set up for it. Ask an organization administrator or whoever runs your Bakery server.",
   "tasks.timeline.connectivity.unknown": "Connection unknown. Showing the last confirmed record.",

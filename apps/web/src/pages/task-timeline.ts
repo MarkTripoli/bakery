@@ -207,6 +207,11 @@ export function mergeByTime<Step extends Dated, Extra extends Dated>(
   return [...merged, ...waiting];
 }
 
+function reachedSeatLimit(step: Pick<RunStep, "error">): boolean {
+  return (step.error as { code?: unknown } | null | undefined)?.code ===
+    "FREEFORM_HANDOFF_CAPPED";
+}
+
 export function stepTimelineEvents(
   steps: readonly RunStep[],
   t: Translator,
@@ -227,6 +232,8 @@ export function stepTimelineEvents(
         ? undefined
         : hasHarnessFault(step)
         ? t("tasks.timeline.stepFault")
+        : reachedSeatLimit(step)
+        ? t("tasks.timeline.seatCapped")
         : budgetKey
         ? t(budgetKey)
         : undefined,

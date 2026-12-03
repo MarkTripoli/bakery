@@ -895,6 +895,26 @@ test("a team run names each visit by seat and turn, the last as deciding, and lo
   await still(page, "team-run-steps");
 });
 
+test("a seat stopped by its limit says why and what to do on its step", async ({ page }) => {
+  await openWaiting(page, [], {
+    runOver: { status: "failed", finishedAt: "2026-01-01T00:03:00.000Z" },
+    steps: [
+      teamStep(1, "team@1.writer", "route", 1),
+      {
+        ...teamStep(2, "team@2.lead_reviewer", "route", 2),
+        status: "failed",
+        error: { code: "FREEFORM_HANDOFF_CAPPED" },
+      },
+    ],
+  });
+  const steps = page.getByRole("list", { name: "Run steps" });
+  await expect(steps).toContainText("Lead reviewer · turn 2");
+  await expect(steps).toContainText(
+    "Reached its limit before handing the work on. Raise the seat's limit, then start a new run.",
+  );
+  await still(page, "team-seat-capped");
+});
+
 test("requests from two turns of a team name the turn each is on", async ({ page }) => {
   await openWaiting(page, [], {
     steps: [
