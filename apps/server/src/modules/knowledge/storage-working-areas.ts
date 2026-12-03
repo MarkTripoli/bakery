@@ -860,6 +860,7 @@ async function agentLeaves(
     organizationId,
     principalId,
     target: parent,
+    leaving: entry.id,
   });
 }
 
