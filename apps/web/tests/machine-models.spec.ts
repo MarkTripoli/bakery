@@ -587,7 +587,9 @@ test.describe("machine page: Models tab", () => {
     });
     await open(page, w);
     await expect(
-      models(page).getByRole("status", { name: "Loading machine data…" }),
+      page.getByRole("tabpanel").getByRole("status", {
+        name: "Loading machine data…",
+      }),
     ).toBeVisible();
     await expect(page.locator("[data-model-id]")).toHaveCount(0);
     await expect(page.getByText("someone-elses")).toHaveCount(0);
