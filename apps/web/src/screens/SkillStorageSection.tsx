@@ -218,7 +218,7 @@ export function SkillStorageSection(
         </UI.Text>
         {view === "loading"
           ? (
-            <UI.AlertBanner tone="information">
+            <UI.AlertBanner aria-busy="true" tone="information">
               {translate("settings.storage.loading")}
             </UI.AlertBanner>
           )

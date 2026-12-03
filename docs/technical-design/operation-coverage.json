@@ -1219,6 +1219,9 @@
     },
     "tests/e2e/run-plugin-jobs-in-bubblewrap_test.ts": {
       "reason": "Needs bubblewrap with user namespaces, which some hosts refuse."
+    },
+    "tests/integration/event-export-tls-transport_test.ts": {
+      "reason": "The IPv6 literal case needs a ::1 loopback; hosts without IPv6 skip only that case."
     }
   }
 }

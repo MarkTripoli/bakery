@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest c6d3a59ab014c98a2ff9a50dbf33df2339919d4cbebd88a597f86ca88c74b884. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 043689cc4c6a9459e63221d4b21b24c93a4999581fc715ac33ee6c9c277a3738. */
 export const semanticTokens = {
   "border.default": "--border-default",
   "border.emphasis": "--border-emphasis",
@@ -55,6 +55,10 @@ export const semanticTokens = {
   "color.surface": "--color-surface",
   "color.surface.raised": "--color-surface-raised",
   "color.surface.subtle": "--color-surface-subtle",
+  "color.syntax.block-comment": "--color-syntax-block-comment",
+  "color.syntax.block-key": "--color-syntax-block-key",
+  "color.syntax.block-literal": "--color-syntax-block-literal",
+  "color.syntax.block-string": "--color-syntax-block-string",
   "color.syntax.comment": "--color-syntax-comment",
   "color.syntax.danger": "--color-syntax-danger",
   "color.syntax.foreground": "--color-syntax-foreground",

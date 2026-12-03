@@ -139,9 +139,7 @@ export async function allowMoreRepairTries(
       REVIEW_LOOP_LIMITS.maxRepairCyclesCeiling
   ) conflict("allowance_exceeds_workflow_maximum");
   const runtime = await planRuntimeFromSnapshot(row.snapshot);
-  const repeatKey = runtime === null
-    ? null
-    : planReviewRepeatKey(runtime.document);
+  const repeatKey = planReviewRepeatKey(runtime.document);
   if (repeatKey === null) conflict("no_repair_loop");
   const maxRepairCycles = limits.maxRepairCycles + input.tries;
 
