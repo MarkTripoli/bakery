@@ -176,12 +176,13 @@ function useReplacedByOfflinePage(page: RefObject<HTMLElement | null>) {
   const [replacedPath, setReplacedPath] = useState<string | null>(null);
   useEffect(() =>
     onlineManager.subscribe((online) => {
-      if (online) setReplacedPath(null);
+      if (online) {
+        setReplacedPath(null);
+        return;
+      }
       const stillLoading = hasFirstLoad(client) &&
         page.current?.querySelector(PAGE_STILL_LOADING) != null;
-      setKeptPath(
-        online || stillLoading ? null : router.state.location.pathname,
-      );
+      setKeptPath(stillLoading ? null : router.state.location.pathname);
     }), [client, page, router]);
   const offline = !onlineManager.isOnline();
   const replaced = (offline && replacedPath === pathname) ||
