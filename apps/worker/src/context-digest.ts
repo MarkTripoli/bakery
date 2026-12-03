@@ -1,8 +1,11 @@
+import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { sha256Hex } from "./harness-common.ts";
 import {
+  CONTEXT_INDEX_FILE,
   type ContextDocument,
   isSafeRelativePath,
+  renderContextDocument,
 } from "./context-document.ts";
 
 /**
@@ -111,4 +114,58 @@ export async function verifyContextDocument(
 function defaultReader(contextDir: string): ContextFileReader {
   const root = resolve(contextDir);
   return (relativePath) => Deno.readFile(join(root, relativePath));
+}
+
+export type ContextTreeFault = Readonly<
+  | { reason: "changed" | "missing"; path: string }
+  | { reason: "added" }
+>;
+
+type TreeEntry = Readonly<{ path: string; isFile: boolean }>;
+
+async function entriesBeneath(
+  root: string,
+  prefix: string,
+): Promise<TreeEntry[]> {
+  const found: TreeEntry[] = [];
+  const entries = await readdir(join(root, prefix), { withFileTypes: true });
+  for (const entry of entries) {
+    const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) found.push(...await entriesBeneath(root, path));
+    else found.push({ path, isFile: entry.isFile() });
+  }
+  return found;
+}
+
+export async function verifyContextTree(
+  contextDir: string,
+  document: ContextDocument,
+): Promise<readonly ContextTreeFault[]> {
+  const index = new TextEncoder().encode(renderContextDocument(document));
+  const expected = [
+    ...document.inputs,
+    {
+      path: CONTEXT_INDEX_FILE,
+      digest: await sha256Hex(index),
+      sizeBytes: index.length,
+    },
+  ];
+  const found = new Map(
+    (await entriesBeneath(contextDir, "")).map((e) => [e.path, e.isFile]),
+  );
+  const faults: ContextTreeFault[] = [];
+  for (const { path, digest, sizeBytes } of expected) {
+    const isFile = found.get(path);
+    found.delete(path);
+    if (isFile === undefined) {
+      faults.push({ reason: "missing", path });
+      continue;
+    }
+    const target = join(contextDir, path);
+    const unchanged = isFile && (await lstat(target)).size === sizeBytes &&
+      await sha256Hex(await readFile(target)) === digest;
+    if (!unchanged) faults.push({ reason: "changed", path });
+  }
+  for (const _ of found) faults.push({ reason: "added" });
+  return faults;
 }

@@ -19,6 +19,10 @@ import {
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import type { JobAssignment, JsonValue } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
+import {
+  ADD_FILE_BESIDE_INPUTS,
+  pinnedBrief,
+} from "../helpers/harness-context-fixture.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 
 const RUN_PERMISSIONS = {
@@ -1406,5 +1410,43 @@ Deno.test({
       "RPI_CAPABILITY_UNAVAILABLE",
     );
     assertEquals(published, []);
+  },
+});
+
+Deno.test({
+  name: "Claude accepts no output from a step that changed its pinned inputs",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const brief = await pinnedBrief();
+    for (const freeform of [false, true]) {
+      const scratch = await prepareScratchRepository("bakery-claude-changed-");
+      const fake = await fakeClaude(
+        scratch.dir,
+        ["cat > /dev/null", ADD_FILE_BESIDE_INPUTS, INIT, resultLine()].join(
+          "\n",
+        ),
+      );
+      const publications = { count: 0 };
+      const outcome = await createClaudeHarnessExecutor({
+        publishFor: () => () => {
+          publications.count++;
+          return Promise.reject(new Error("nothing may be published"));
+        },
+        repositoryFor: () => scratch.dir,
+        claudeExecutable: fake,
+        stateDir: `${scratch.dir}/worker-state`,
+        authSourceDir: `${scratch.dir}/auth-source`,
+        timeLimitMs: 5_000,
+        readAttemptContext: brief.readAttemptContext,
+      }).execute(
+        brief.withContext(
+          freeform ? freeformAssignment() : await assignment(scratch.dir),
+        ),
+        new AbortController().signal,
+      );
+      assert(outcome.status === "failed", JSON.stringify(outcome));
+      assertEquals(outcome.fault.code, "CLAUDE_HARNESS_CONTEXT_CHANGED");
+      assertEquals(publications.count, 0);
+    }
   },
 });

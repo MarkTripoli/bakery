@@ -6,7 +6,10 @@ import {
   assertStringIncludes,
 } from "@std/assert";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
-import { pinnedBrief } from "../helpers/harness-context-fixture.ts";
+import {
+  ADD_FILE_BESIDE_INPUTS,
+  pinnedBrief,
+} from "../helpers/harness-context-fixture.ts";
 import type { ReadAttemptContext } from "../../apps/worker/src/harness-context.ts";
 import {
   createPiHarnessExecutor,
@@ -1320,5 +1323,44 @@ Deno.test({
       "RPI_CAPABILITY_UNAVAILABLE",
     );
     assertEquals(design.published, []);
+  },
+});
+
+Deno.test({
+  name: "Pi accepts no output from a step that changed its pinned inputs",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const brief = await pinnedBrief();
+    const freeform = await freeformRun(
+      [ADD_FILE_BESIDE_INPUTS, turn("done"), settled].join("\n"),
+      {},
+      5_000,
+      brief,
+    );
+    assert(freeform.outcome.status === "failed");
+    assertEquals(freeform.outcome.fault.code, "PI_HARNESS_CONTEXT_CHANGED");
+    assertEquals(freeform.published.length, 0);
+
+    const scratch = await prepareScratchRepository("bakery-pi-changed-");
+    const fake = await fakePi(scratch.dir);
+    const script = await Deno.readTextFile(fake.executable);
+    await Deno.writeTextFile(
+      fake.executable,
+      script.replace(
+        "env > '",
+        () => `${ADD_FILE_BESIDE_INPUTS}\nenv > '`,
+      ),
+    );
+    const outcome = await executorFor(
+      scratch.dir,
+      fake.executable,
+      `${scratch.dir}/worker-state`,
+      { readAttemptContext: brief.readAttemptContext },
+    ).execute(
+      brief.withContext(await assignment(scratch.dir)),
+      new AbortController().signal,
+    );
+    assert(outcome.status === "failed", JSON.stringify(outcome));
+    assertEquals(outcome.fault.code, "PI_HARNESS_CONTEXT_CHANGED");
   },
 });

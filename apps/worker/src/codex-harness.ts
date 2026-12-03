@@ -21,6 +21,7 @@ import {
   renderFreeformAnswer,
 } from "./harness-freeform.ts";
 import {
+  changedContextFault,
   prepareHarnessContext,
   type ReadAttemptContext,
 } from "./harness-context.ts";
@@ -457,6 +458,8 @@ async function executeCodexHarness(
       );
     }
 
+    const changed = await changedContextFault(context, CODEX_FAULT_NAMING);
+    if (changed) return changed;
     // The child may have refreshed its token mid-run: scan for that too.
     let refreshedSecrets: readonly string[];
     try {
@@ -740,6 +743,8 @@ async function executeCodexFreeform(
     ) {
       if (secret.length >= 8) answer = answer.replaceAll(secret, "[redacted]");
     }
+    const changed = await changedContextFault(context, CODEX_FREEFORM_NAMING);
+    if (changed) return changed;
     return await freeformOutcome({
       assignment,
       publish: options.publishFor(assignment),
