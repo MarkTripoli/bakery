@@ -102,6 +102,44 @@ Deno.test("the registry entry builds a working local fake port", async () => {
   }
 });
 
+Deno.test("the local fake forgets a finished command's process group once it is empty", async () => {
+  const port = createLocalFakeExecutionEnvironmentPort({ commandEnvironment });
+  try {
+    const { environmentId } = await port.create({
+      ownership: {
+        organizationId: "4b1f0c52-7a0e-4f4e-9a55-0d6f3c1b2e10",
+        ownerId: "user",
+        taskId: "task",
+      },
+      source: { kind: "image", image: "base" },
+      limits: { timeLimitSeconds: 60, spendCapUsdCents: 1 },
+    });
+    for await (
+      const _event of port.run(environmentId, {
+        argv: ["node", "-e", "process.exit(0)"],
+      })
+    ) {
+      assert(port.trackedProcessGroupCount(environmentId) <= 1);
+    }
+    assertEquals(port.trackedProcessGroupCount(environmentId), 0);
+    for await (
+      const _event of port.run(environmentId, {
+        argv: [
+          "node",
+          "-e",
+          "require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 5000)'], { stdio: 'ignore' }).unref();",
+        ],
+      })
+    ) {
+      continue;
+    }
+    assertEquals(port.trackedProcessGroupCount(environmentId), 1);
+    await port.destroy(environmentId);
+  } finally {
+    await port.close();
+  }
+});
+
 Deno.test("closing the local fake removes its whole temp root", async () => {
   const port = createLocalFakeExecutionEnvironmentPort({ commandEnvironment });
   const root = await port.rootDirectory;

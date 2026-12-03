@@ -267,6 +267,107 @@ export function registerExecutionEnvironmentContract(
     assertEquals(stdoutOf(after), "note.txt:kept\n");
   });
 
+  test("missing folders in a link target are not skipped, on read, write and cwd", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const setup = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "const fs = require('node:fs'); fs.mkdirSync('../outside-folder', { recursive: true }); fs.writeFileSync('../outside-folder/seed', 'kept'); fs.symlinkSync('../outside-folder', 'out'); fs.symlinkSync('missing/../out/seed', 'r'); fs.symlinkSync('missing/../out/made', 'w'); fs.symlinkSync('missing/../out', 'd'); fs.writeFileSync('plain', 'x'); fs.symlinkSync('plain/../out/made', 'through-file');",
+      ),
+    });
+    assertEquals(exitCodeOf(setup), 0);
+    for (
+      const [name, call] of [
+        ["read r", () => port.readFile(environmentId, "r")],
+        ["write w", () => port.writeFile(environmentId, "w", encode("x"))],
+        [
+          "write through-file",
+          () => port.writeFile(environmentId, "through-file", encode("x")),
+        ],
+        [
+          "cwd d",
+          () =>
+            collectCommand(port, environmentId, {
+              argv: nodeScript("console.log(process.cwd());"),
+              cwd: "d",
+            }),
+        ],
+      ] as const
+    ) {
+      const error = await assertFailsWith(
+        call,
+        "invalid_request",
+        port.provider.name,
+      );
+      assert(error.message.length > 0, name);
+    }
+    const after = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "const fs = require('node:fs'); process.stdout.write(fs.readdirSync('../outside-folder').join(',') + ':' + fs.readFileSync('../outside-folder/seed', 'utf8') + '\\n');",
+      ),
+    });
+    assertEquals(stdoutOf(after), "seed:kept\n");
+  });
+
+  test("paths with '.', '//', a trailing '/', absolute link targets and link chains resolve step by step", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const setup = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "const fs = require('node:fs'); const here = fs.realpathSync('.'); fs.mkdirSync('../outside-folder/inner', { recursive: true }); fs.writeFileSync('../outside-folder/note', 'outer'); fs.mkdirSync('real'); fs.writeFileSync('real/f', 'inside'); fs.writeFileSync('note', 'inside note'); fs.symlinkSync('real', 'inlink'); fs.symlinkSync('inlink/f', 'chain'); fs.symlinkSync('chain', 'chain2'); fs.symlinkSync('./real/../real/f', 'dots'); fs.symlinkSync(here + '/real/f', 'absolute-inside'); fs.symlinkSync('../outside-folder/inner', 'away'); fs.symlinkSync(here + '/away/../note', 'absolute-through-link'); fs.symlinkSync(here + '/../outside-folder/note', 'absolute-outside');",
+      ),
+    });
+    assertEquals(exitCodeOf(setup), 0);
+    for (
+      const path of [
+        "real/f",
+        "./real/./f",
+        "real//f",
+        "chain",
+        "chain2",
+        "dots",
+        "absolute-inside",
+        "inlink/../real/f",
+      ]
+    ) {
+      assertEquals(
+        decode(await port.readFile(environmentId, path)),
+        "inside",
+        path,
+      );
+    }
+    for (
+      const path of [
+        "absolute-through-link",
+        "absolute-outside",
+        "away/../note",
+        "real/f/",
+      ]
+    ) {
+      await assertFailsWith(
+        () => port.readFile(environmentId, path),
+        "invalid_request",
+        port.provider.name,
+      );
+    }
+    await port.writeFile(environmentId, "inlink/new/deep", encode("ok"));
+    assertEquals(
+      decode(await port.readFile(environmentId, "real/new/deep")),
+      "ok",
+    );
+    const listed = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "console.log(require('node:fs').readdirSync('.').join(','));",
+      ),
+      cwd: "inlink/",
+    });
+    assertEquals(stdoutOf(listed), "f,new\n");
+    const outside = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "process.stdout.write(require('node:fs').readFileSync('../outside-folder/note', 'utf8'));",
+      ),
+    });
+    assertEquals(stdoutOf(outside), "outer");
+  });
+
   test("a looping link or an over-long name fails with a plain invalid_request naming the path", async ({ port }) => {
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
     const setup = await collectCommand(port, environmentId, {

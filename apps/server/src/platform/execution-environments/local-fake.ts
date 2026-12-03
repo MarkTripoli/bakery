@@ -54,6 +54,7 @@ export type LocalFakeProviderOptions = {
 export type LocalFakeExecutionEnvironmentPort = ExecutionEnvironmentPort & {
   readonly rootDirectory: Promise<string>;
   close(): Promise<void>;
+  trackedProcessGroupCount(environmentId: string): number;
 };
 
 type RunningCommand = {
@@ -81,6 +82,27 @@ function killProcessGroup(groupId: number): void {
     } catch {
       return;
     }
+  }
+}
+
+function processGroupAlive(groupId: number): boolean {
+  try {
+    process.kill(-groupId, 0);
+    return true;
+  } catch (error) {
+    if (errorCodeOf(error) === "ESRCH") return false;
+    try {
+      return spawnSync("kill", ["-0", "--", `-${groupId}`], { stdio: "ignore" })
+        .status === 0;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function forgetEmptyProcessGroups(groups: Set<number>): void {
+  for (const groupId of groups) {
+    if (!processGroupAlive(groupId)) groups.delete(groupId);
   }
 }
 
@@ -227,17 +249,15 @@ export function createLocalFakeExecutionEnvironmentPort(
 
   async function walkInsideWorkspace(
     workspace: string,
-    relativePath: string,
     path: string,
   ): Promise<string> {
-    const pending = partsOf(relativePath);
+    const pending = partsOf(path);
     let current = workspace;
     let hops = 0;
     while (pending.length > 0) {
       const part = pending.shift()!;
       if (part === "..") {
         current = dirname(current);
-        if (!within(workspace, current)) outsideThroughLink(path);
         continue;
       }
       const next = join(current, part);
@@ -248,7 +268,13 @@ export function createLocalFakeExecutionEnvironmentPort(
         if (!["ENOENT", "ENOTDIR"].includes(errorCodeOf(error) ?? "")) {
           throw error;
         }
-        const rest = resolve(next, ...pending);
+        if (pending.includes("..")) {
+          fail(
+            "invalid_request",
+            `path ${path} goes through a missing folder or a file before "..".`,
+          );
+        }
+        const rest = join(next, ...pending);
         if (!within(workspace, rest)) outsideThroughLink(path);
         return rest;
       }
@@ -261,15 +287,10 @@ export function createLocalFakeExecutionEnvironmentPort(
         fail("invalid_request", `path ${path} goes through a link that loops.`);
       }
       const linkTarget = await readlink(next);
-      if (isAbsolute(linkTarget)) {
-        const absolute = resolve(linkTarget);
-        if (!within(workspace, absolute)) outsideThroughLink(path);
-        current = workspace;
-        pending.unshift(...partsOf(relative(workspace, absolute)));
-      } else {
-        pending.unshift(...partsOf(linkTarget));
-      }
+      if (isAbsolute(linkTarget)) current = sep;
+      pending.unshift(...partsOf(linkTarget));
     }
+    if (!within(workspace, current)) outsideThroughLink(path);
     return current;
   }
 
@@ -277,15 +298,23 @@ export function createLocalFakeExecutionEnvironmentPort(
     environment: LocalEnvironment,
     path: string,
   ): Promise<string> {
-    const target = insideWorkspace(environment, path);
-    const workspaceRoot = join(environment.directory, WORKSPACE);
+    insideWorkspace(environment, path);
     try {
-      const workspace = await realpath(workspaceRoot);
-      return await walkInsideWorkspace(
-        workspace,
-        relative(workspaceRoot, target),
-        path,
-      );
+      const workspace = await realpath(join(environment.directory, WORKSPACE));
+      const target = await walkInsideWorkspace(workspace, path);
+      if (/\/\.?$/.test(path)) {
+        const isFolder = await stat(target).then(
+          (entry) => entry.isDirectory(),
+          () => false,
+        );
+        if (!isFolder) {
+          fail(
+            "invalid_request",
+            `path ${path} ends with / but is not a folder.`,
+          );
+        }
+      }
+      return target;
     } catch (error) {
       return fileFailure(error, path);
     }
@@ -428,6 +457,7 @@ export function createLocalFakeExecutionEnvironmentPort(
     });
     child.on("close", (code, signal) => {
       environment.commands.delete(runningCommand);
+      forgetEmptyProcessGroups(environment.processGroups);
       if (spawnFailed) return;
       for (const stream of ["stdout", "stderr"] as const) {
         const data = decoders[stream].decode();
@@ -457,6 +487,7 @@ export function createLocalFakeExecutionEnvironmentPort(
       [...environment.commands].map((command) => command.stop(reason)),
     );
     environment.commands.clear();
+    forgetEmptyProcessGroups(environment.processGroups);
     for (const groupId of environment.processGroups) killProcessGroup(groupId);
     environment.processGroups.clear();
   }
@@ -488,6 +519,9 @@ export function createLocalFakeExecutionEnvironmentPort(
     rootDirectory,
     create,
     run,
+    trackedProcessGroupCount(environmentId) {
+      return environmentOf(environmentId).processGroups.size;
+    },
     async describe(environmentId) {
       await Promise.resolve();
       return environmentOf(environmentId).descriptor;
