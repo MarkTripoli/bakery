@@ -13,7 +13,11 @@ import {
 } from "../../platform/cursor.ts";
 import { lockConversationScope } from "../conversation/postgres.ts";
 import { MAX_WORKFLOW_DEFINITION_BYTES } from "./validation.ts";
-import { DefinitionProposalState } from "./proposal-supersession.ts";
+import {
+  DefinitionProposalState,
+  supersedeProposal,
+} from "./proposal-supersession.ts";
+import { readOpenedWorkflowDrafts } from "./opened-drafts.ts";
 import {
   assertPersonActs,
   CATALOG_ORIGIN_KIND,
@@ -84,6 +88,14 @@ const PROPOSAL_COLUMNS =
          and turn.id = workflow_definition_proposals.turn_id)
    ) as message_id,
    case when workflow_definition_proposals.workflow_id is null then null else coalesce(
+     (select opened.entry -> 'definition'
+        from bakery.conversation_turns as turn,
+             jsonb_array_elements(turn.opened_workflow_drafts) as opened(entry)
+       where turn.organization_id = workflow_definition_proposals.organization_id
+         and turn.id = workflow_definition_proposals.turn_id
+         and opened.entry ->> 'workflowId' =
+           workflow_definition_proposals.workflow_id::text
+         and jsonb_typeof(opened.entry -> 'definition') = 'object'),
      (select draft.definition from bakery.workflow_drafts as draft
        where draft.organization_id = workflow_definition_proposals.organization_id
          and draft.workflow_id = workflow_definition_proposals.workflow_id
@@ -93,7 +105,11 @@ const PROPOSAL_COLUMNS =
        where revision.organization_id = workflow_definition_proposals.organization_id
          and revision.workflow_id = workflow_definition_proposals.workflow_id
          and revision.draft_version = workflow_definition_proposals.base_draft_version
-         and revision.replaced_at >= workflow_definition_proposals.created_at
+         and revision.replaced_at >= coalesce(
+           (select turn.started_at from bakery.conversation_turns as turn
+             where turn.organization_id = workflow_definition_proposals.organization_id
+               and turn.id = workflow_definition_proposals.turn_id),
+           workflow_definition_proposals.created_at)
        order by revision.replaced_at, revision.id
        limit 1),
      (select published.normalized_spec
@@ -291,15 +307,22 @@ export async function proposeWorkflowDefinitions(
     effects: readonly CoordinatorEffect[];
   }>,
 ): Promise<void> {
+  const openedDrafts = await readOpenedWorkflowDrafts(
+    transaction,
+    facts.organizationId,
+    facts.turnId,
+  );
   for (const effect of proposalEffects(facts.effects)) {
     const workflowId = effect.workflowId ?? null;
-    const base = workflowId === null ? undefined : (await transaction.query<
-      { version: number }
-    >(
-      `select version from bakery.workflow_drafts
-        where organization_id = $1 and workflow_id = $2`,
-      [facts.organizationId, workflowId],
-    )).rows[0];
+    const head = workflowId === null
+      ? undefined
+      : await lockWorkflowHead(transaction, facts.organizationId, workflowId);
+    const opened = openedDrafts.find((draft) =>
+      draft.workflowId === workflowId
+    );
+    const baseVersion = opened
+      ? opened.draftVersion
+      : head?.draftVersion ?? null;
     const canonical = canonicalJson(effect.definition);
     const inserted = await transaction.query<ProposalRow>(
       `insert into bakery.workflow_definition_proposals (
@@ -312,7 +335,7 @@ export async function proposeWorkflowDefinitions(
         facts.conversationId,
         facts.turnId,
         workflowId,
-        base?.version ?? null,
+        baseVersion,
         effect.name,
         canonical,
         await sha256Hex(canonical),
@@ -339,7 +362,48 @@ export async function proposeWorkflowDefinitions(
       payload: { resourceId: row.id, resourceVersion: row.version },
       traceId: crypto.randomUUID(),
     });
+    if (
+      workflowId && opened && head?.latestVersionId &&
+      head.latestVersionId !== opened.latestVersionId
+    ) {
+      await supersedeProposal(transaction, {
+        organizationId: facts.organizationId,
+        workflowId,
+        versionId: head.latestVersionId,
+        principalId: null,
+        requestId: crypto.randomUUID(),
+        traceId: crypto.randomUUID(),
+      }, row.id);
+    }
   }
+}
+
+async function lockWorkflowHead(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  workflowId: string,
+): Promise<{ draftVersion: number | null; latestVersionId: string | null }> {
+  await transaction.query(
+    `select 1 from bakery.workflow_definitions
+      where organization_id = $1 and id = $2 for share`,
+    [organizationId, workflowId],
+  );
+  const found = await transaction.query<
+    { draft_version: number | null; latest_version_id: string | null }
+  >(
+    `select
+       (select version from bakery.workflow_drafts
+         where organization_id = $1 and workflow_id = $2) as draft_version,
+       (select id from bakery.workflow_versions
+         where organization_id = $1 and workflow_id = $2
+         order by revision desc
+         limit 1) as latest_version_id`,
+    [organizationId, workflowId],
+  );
+  return {
+    draftVersion: found.rows[0]?.draft_version ?? null,
+    latestVersionId: found.rows[0]?.latest_version_id ?? null,
+  };
 }
 
 async function readProposal(

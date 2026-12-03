@@ -70270,6 +70270,71 @@
               ],
               "description": "Current plan revision context, or null."
             },
+            "workflowDrafts": {
+              "description": "Workflows this conversation may refine; omitted when it has none.",
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "workflowId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Workflow this conversation's coordinator proposed and a person accepted; a definition proposal naming it changes it."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Workflow name a person sees."
+                  },
+                  "draftVersion": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Draft version number."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Explicit absent value."
+                      }
+                    ],
+                    "description": "Draft version the turn opened; null when the workflow has only a published version."
+                  },
+                  "definition": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "description": "Field name."
+                        },
+                        "additionalProperties": {
+                          "description": "Definition field value."
+                        },
+                        "description": "Workflow definition document."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Explicit absent value."
+                      }
+                    ],
+                    "description": "Workflow definition as the turn opened it; null when it is not shown to this turn."
+                  }
+                },
+                "required": [
+                  "workflowId",
+                  "name",
+                  "draftVersion",
+                  "definition"
+                ],
+                "additionalProperties": false,
+                "description": "One workflow this conversation may refine, as it stood when the turn started."
+              }
+            },
             "limits": {
               "type": "object",
               "properties": {
@@ -208389,6 +208454,71 @@
                       ],
                       "description": "Current plan revision context, or null."
                     },
+                    "workflowDrafts": {
+                      "description": "Workflows this conversation may refine; omitted when it has none.",
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "workflowId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Workflow this conversation's coordinator proposed and a person accepted; a definition proposal naming it changes it."
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "description": "Workflow name a person sees."
+                          },
+                          "draftVersion": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Draft version number."
+                              },
+                              {
+                                "type": "null",
+                                "description": "Explicit absent value."
+                              }
+                            ],
+                            "description": "Draft version the turn opened; null when the workflow has only a published version."
+                          },
+                          "definition": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string",
+                                  "description": "Field name."
+                                },
+                                "additionalProperties": {
+                                  "description": "Definition field value."
+                                },
+                                "description": "Workflow definition document."
+                              },
+                              {
+                                "type": "null",
+                                "description": "Explicit absent value."
+                              }
+                            ],
+                            "description": "Workflow definition as the turn opened it; null when it is not shown to this turn."
+                          }
+                        },
+                        "required": [
+                          "workflowId",
+                          "name",
+                          "draftVersion",
+                          "definition"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One workflow this conversation may refine, as it stood when the turn started."
+                      }
+                    },
                     "limits": {
                       "type": "object",
                       "properties": {
@@ -324558,6 +324688,71 @@
             }
           ],
           "description": "Current plan revision context, or null."
+        },
+        "workflowDrafts": {
+          "description": "Workflows this conversation may refine; omitted when it has none.",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "workflowId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Workflow this conversation's coordinator proposed and a person accepted; a definition proposal naming it changes it."
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Workflow name a person sees."
+              },
+              "draftVersion": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Draft version number."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Explicit absent value."
+                  }
+                ],
+                "description": "Draft version the turn opened; null when the workflow has only a published version."
+              },
+              "definition": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "Field name."
+                    },
+                    "additionalProperties": {
+                      "description": "Definition field value."
+                    },
+                    "description": "Workflow definition document."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Explicit absent value."
+                  }
+                ],
+                "description": "Workflow definition as the turn opened it; null when it is not shown to this turn."
+              }
+            },
+            "required": [
+              "workflowId",
+              "name",
+              "draftVersion",
+              "definition"
+            ],
+            "additionalProperties": false,
+            "description": "One workflow this conversation may refine, as it stood when the turn started."
+          }
         },
         "limits": {
           "type": "object",
@@ -463085,6 +463280,71 @@
                     }
                   ],
                   "description": "Current plan revision context, or null."
+                },
+                "workflowDrafts": {
+                  "description": "Workflows this conversation may refine; omitted when it has none.",
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "workflowId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Workflow this conversation's coordinator proposed and a person accepted; a definition proposal naming it changes it."
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Workflow name a person sees."
+                      },
+                      "draftVersion": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Draft version number."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Explicit absent value."
+                          }
+                        ],
+                        "description": "Draft version the turn opened; null when the workflow has only a published version."
+                      },
+                      "definition": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "description": "Field name."
+                            },
+                            "additionalProperties": {
+                              "description": "Definition field value."
+                            },
+                            "description": "Workflow definition document."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Explicit absent value."
+                          }
+                        ],
+                        "description": "Workflow definition as the turn opened it; null when it is not shown to this turn."
+                      }
+                    },
+                    "required": [
+                      "workflowId",
+                      "name",
+                      "draftVersion",
+                      "definition"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One workflow this conversation may refine, as it stood when the turn started."
+                  }
                 },
                 "limits": {
                   "type": "object",

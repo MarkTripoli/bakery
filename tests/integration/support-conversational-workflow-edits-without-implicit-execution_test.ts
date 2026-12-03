@@ -1,15 +1,25 @@
 import { assert, assertEquals } from "@std/assert";
-import { seedOrganization } from "../helpers/coordinator-turns.ts";
+import {
+  type Seed,
+  seedOrganization,
+  sendMessage,
+} from "../helpers/coordinator-turns.ts";
+import { claimNextTurn } from "../../apps/server/src/modules/conversation/turn-runtime.ts";
+import type { CoordinatorTurnInput } from "../../apps/server/src/modules/conversation/coordinator.ts";
 import {
   agentToken,
   countRows,
   currentDraft,
+  type Draft,
   factsFor,
   json,
+  latestProposal,
+  type Proposal,
   PROPOSED,
   publish,
   PUBLISHABLE,
   refusal,
+  runExecutorTurn,
   seedWaitingProposal,
   seedWorkflowDraft,
   send,
@@ -855,5 +865,209 @@ Deno.test("a revision an accepted definition proposal wrote names that proposal 
     assertEquals(
       (await draftOrigin(fixture, person, workflowId)).originKind,
       "person",
+    );
+  }));
+
+async function turnWithMidTurnWork(
+  fixture: Fixture,
+  seed: Seed,
+  workflowId: string,
+  midTurn: () => Promise<unknown>,
+): Promise<CoordinatorTurnInput["workflowDrafts"]> {
+  let opened: CoordinatorTurnInput["workflowDrafts"] = [];
+  await runExecutorTurn(fixture, seed, {
+    execute: async (input) => {
+      opened = input.workflowDrafts;
+      await midTurn();
+      return {
+        status: "completed",
+        effects: [{
+          type: "definitionProposal",
+          workflowId,
+          name: "Proposed flow",
+          definition: PROPOSED,
+        }],
+      };
+    },
+  });
+  return opened;
+}
+
+const TYPED = Object.freeze({
+  kind: "fixed",
+  steps: [{ id: "typed", uses: "workflow.noop" }],
+});
+
+function editDraft(
+  fixture: Fixture,
+  who: Who,
+  workflowId: string,
+  draft: Draft,
+) {
+  return send(
+    fixture,
+    who,
+    "PATCH",
+    `/v1/workflows/${workflowId}/versions/${draft.id}`,
+    { body: { definition: TYPED }, ifMatch: draft.version },
+  );
+}
+
+function acceptDefinition(fixture: Fixture, who: Who, proposal: Proposal) {
+  return send(
+    fixture,
+    who,
+    "POST",
+    `/v1/workflow-definition-proposals/${proposal.id}/decisions`,
+    { body: { decision: "accept" }, ifMatch: proposal.version },
+  );
+}
+
+Deno.test("a coordinator turn is bound to the draft it opened, so accepting never overwrites an edit made while it ran", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-mid-turn", {
+      role: "admin",
+    });
+    const person = { seed };
+    const { workflowId, draft } = await seedWaitingProposal(fixture, seed);
+    const opened = await turnWithMidTurnWork(
+      fixture,
+      seed,
+      workflowId,
+      async () =>
+        await json(await editDraft(fixture, person, workflowId, draft), 200),
+    );
+    assertEquals(opened, [{
+      workflowId,
+      name: "Proposed flow",
+      draftVersion: draft.version,
+      definition: PUBLISHABLE,
+    }]);
+    const proposal = await latestProposal(fixture, seed);
+    assertEquals(proposal.baseDraftVersion, draft.version);
+    assertEquals(
+      proposal.stepChanges?.map((change) => [change.stepId, change.change]),
+      [["proposed", "added"], ["first", "removed"]],
+    );
+    assertEquals(
+      await refusal(await acceptDefinition(fixture, person, proposal)),
+      { status: 412, code: "PRECONDITION_FAILED" },
+    );
+    assertEquals((await draftRow(fixture, workflowId)).definition, TYPED);
+  }));
+
+Deno.test("a proposal made against a draft published while its turn ran is superseded and cannot overwrite the next draft", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-mid-publish", {
+      role: "admin",
+    });
+    const person = { seed };
+    const { workflowId, draft } = await seedWaitingProposal(fixture, seed);
+    await turnWithMidTurnWork(fixture, seed, workflowId, async () => {
+      await json(await publish(fixture, person, workflowId, draft), 200);
+      await json(
+        await send(
+          fixture,
+          person,
+          "POST",
+          `/v1/workflows/${workflowId}/versions`,
+          { body: { definition: TYPED } },
+        ),
+        201,
+      );
+    });
+    const proposal = await latestProposal(fixture, seed);
+    assertEquals(
+      [proposal.state, proposal.supersededByVersionId],
+      ["superseded", draft.id],
+    );
+    assertEquals(
+      await refusal(await acceptDefinition(fixture, person, proposal)),
+      { status: 409, code: "STATE_CONFLICT" },
+    );
+    assertEquals(await draftRow(fixture, workflowId), {
+      version: draft.version,
+      definition: TYPED,
+    });
+  }));
+
+Deno.test("a proposal made against a published workflow is superseded when a newer version is published while its turn ran", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-mid-republish", {
+      role: "admin",
+    });
+    const person = { seed };
+    const { workflowId, draft } = await seedWaitingProposal(fixture, seed);
+    await json(await publish(fixture, person, workflowId, draft), 200);
+    let newer = "";
+    const opened = await turnWithMidTurnWork(
+      fixture,
+      seed,
+      workflowId,
+      async () => {
+        const next = await json<Draft>(
+          await send(
+            fixture,
+            person,
+            "POST",
+            `/v1/workflows/${workflowId}/versions`,
+            { body: { definition: TYPED } },
+          ),
+          201,
+        );
+        newer = next.id;
+        await json(await publish(fixture, person, workflowId, next), 200);
+      },
+    );
+    assertEquals(
+      opened.map((entry) => [entry.draftVersion, entry.definition]),
+      [[null, PUBLISHABLE]],
+    );
+    const proposal = await latestProposal(fixture, seed);
+    assertEquals(
+      [proposal.state, proposal.supersededByVersionId],
+      ["superseded", newer],
+    );
+    assertEquals(
+      await refusal(await acceptDefinition(fixture, person, proposal)),
+      { status: 409, code: "STATE_CONFLICT" },
+    );
+  }));
+
+Deno.test("a turn claimed again after its lease expired keeps the draft it first opened", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-reclaim", {
+      role: "admin",
+    });
+    const person = { seed };
+    const { workflowId, draft } = await seedWaitingProposal(fixture, seed);
+    assertEquals(
+      (await sendMessage(fixture, seed, "agent_request", "refine it")).status,
+      201,
+    );
+    const claim = () =>
+      claimNextTurn(fixture.runtimePgDatabase, {
+        organizationId: seed.organizationId,
+        conversationId: seed.conversationId,
+        leaseMs: 1,
+      });
+    const first = await claim();
+    assert(first.kind === "claimed", first.kind);
+    await json(await editDraft(fixture, person, workflowId, draft), 200);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const second = await claim();
+    assert(second.kind === "claimed", second.kind);
+    assertEquals(second.turnId, first.turnId);
+    const stored = await fixture.pgDatabase.query<
+      { opened_workflow_drafts: { draftVersion: number }[] }
+    >(
+      `select opened_workflow_drafts from bakery.conversation_turns where id = $1`,
+      [first.turnId],
+    );
+    assertEquals(
+      stored.rows[0].opened_workflow_drafts.map((opened) =>
+        opened.draftVersion
+      ),
+      [draft.version],
     );
   }));
