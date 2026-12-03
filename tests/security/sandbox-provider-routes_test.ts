@@ -1,0 +1,195 @@
+import { assert, assertEquals } from "@std/assert";
+import { registrySandboxDependencies } from "../../apps/server/src/modules/execution/sandbox-ledger.ts";
+import { authTestOrigin } from "../helpers/auth.ts";
+import {
+  call,
+  type InstallationFixture,
+  openInstallationFixture,
+} from "../helpers/installation-settings.ts";
+
+const providersPath = "/v1/installation/sandbox-providers";
+const testsPath = "/v1/installation/sandbox-provider-tests";
+const firstKey = "sk-sandbox-route-first-0123456789";
+const secondKey = "sk-sandbox-route-second-9876543210";
+
+async function withSandboxRoutes(
+  work: (fixture: InstallationFixture) => Promise<void>,
+): Promise<void> {
+  const keyFile = await Deno.makeTempFile({ prefix: "bakery-sandbox-key-" });
+  await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
+  const fixture = await openInstallationFixture(true, {
+    sandboxes: registrySandboxDependencies(
+      { file: keyFile, keyId: "sandbox-routes-v1" },
+      "local_development",
+    ),
+  });
+  try {
+    await work(fixture);
+  } finally {
+    await deleteProviders(fixture);
+    await fixture.finish();
+    await Deno.remove(keyFile);
+  }
+}
+
+async function deleteProviders(fixture: InstallationFixture): Promise<void> {
+  const removed = await fixture.pgDatabase.query<{ secret_id: string | null }>(
+    `delete from bakery.sandbox_providers where organization_id = $1
+     returning secret_id`,
+    [fixture.organizationId],
+  );
+  const secretIds = removed.rows.flatMap((row) =>
+    row.secret_id === null ? [] : [row.secret_id]
+  );
+  await fixture.pgDatabase.query(
+    "update bakery.secrets set active_version_id = null where id = any($1::uuid[])",
+    [secretIds],
+  );
+  await fixture.pgDatabase.query(
+    "delete from bakery.secret_versions where secret_id = any($1::uuid[])",
+    [secretIds],
+  );
+  await fixture.pgDatabase.query(
+    "delete from bakery.secrets where id = any($1::uuid[])",
+    [secretIds],
+  );
+}
+
+function listProviders(fixture: InstallationFixture, cookie: string) {
+  return call(
+    fixture,
+    "GET",
+    `${providersPath}?organizationId=${fixture.organizationId}`,
+    cookie,
+  );
+}
+
+function createProvider(fixture: InstallationFixture, cookie: string) {
+  return call(fixture, "POST", providersPath, cookie, {
+    body: {
+      organizationId: fixture.organizationId,
+      provider: "local-fake",
+      timeLimitHours: 2,
+      spendCapUsdCents: 500,
+      apiKey: firstKey,
+    },
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
+}
+
+function replaceKey(
+  fixture: InstallationFixture,
+  cookie: string,
+  id: string,
+  version: number,
+) {
+  return call(fixture, "PATCH", `${providersPath}/${id}`, cookie, {
+    body: { apiKey: secondKey },
+    headers: {
+      "Idempotency-Key": crypto.randomUUID(),
+      "If-Match": `"v${version}"`,
+    },
+  });
+}
+
+function testProvider(
+  fixture: InstallationFixture,
+  cookie: string,
+  id: string,
+) {
+  return call(fixture, "POST", testsPath, cookie, {
+    body: { id },
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+  });
+}
+
+async function storedProviders(fixture: InstallationFixture) {
+  return (await fixture.pgDatabase.query(
+    `select id, status, version, secret_id from bakery.sandbox_providers
+      where organization_id = $1`,
+    [fixture.organizationId],
+  )).rows;
+}
+
+Deno.test("only an installation administrator reaches the sandbox provider routes (#866)", async () => {
+  await withSandboxRoutes(async (fixture) => {
+    const created = await createProvider(fixture, fixture.adminCookie);
+    assertEquals(created.status, 201, await created.clone().text());
+    const { id, version } = await created.json() as {
+      id: string;
+      version: number;
+    };
+    const before = await storedProviders(fixture);
+    for (
+      const response of [
+        await listProviders(fixture, fixture.developerCookie!),
+        await createProvider(fixture, fixture.developerCookie!),
+        await replaceKey(fixture, fixture.developerCookie!, id, version),
+        await testProvider(fixture, fixture.developerCookie!, id),
+      ]
+    ) assertEquals(response.status, 403, await response.clone().text());
+    const anonymous = await fixture.app.fetch(
+      new Request(
+        `${authTestOrigin}${providersPath}?organizationId=${fixture.organizationId}`,
+      ),
+    );
+    assertEquals(anonymous.status, 401);
+    assertEquals(await storedProviders(fixture), before);
+  });
+});
+
+Deno.test("a saved sandbox key is in no response, audit row or plaintext column (#866)", async () => {
+  await withSandboxRoutes(async (fixture) => {
+    const bodies: string[] = [];
+    const read = async (response: Response, status: number) => {
+      const text = await response.text();
+      assertEquals(response.status, status, text);
+      bodies.push(text);
+      return JSON.parse(text);
+    };
+    const created = await read(
+      await createProvider(fixture, fixture.adminCookie),
+      201,
+    );
+    const updated = await read(
+      await replaceKey(
+        fixture,
+        fixture.adminCookie,
+        created.id,
+        created.version,
+      ),
+      200,
+    );
+    const tested = await read(
+      await testProvider(fixture, fixture.adminCookie, created.id),
+      200,
+    );
+    assertEquals(tested.ok, true);
+    assertEquals(tested.status, "ready");
+    const listed = await read(
+      await listProviders(fixture, fixture.adminCookie),
+      200,
+    );
+    assertEquals(updated.apiKeySet, true);
+    assertEquals(listed.items[0].apiKeySet, true);
+    assertEquals(
+      listed.choices.map((choice: { slug: string }) => choice.slug),
+      [
+        "local-fake",
+      ],
+    );
+    const stored = await fixture.pgDatabase.query<{ text: string }>(
+      `select row_to_json(entry)::text as text from bakery.audit_events as entry
+        where entry.resource_type = 'sandbox_provider'
+       union all
+       select row_to_json(saved)::text from bakery.sandbox_providers as saved
+       union all
+       select row_to_json(sealed)::text from bakery.secret_versions as sealed`,
+    );
+    assert(stored.rows.length >= 5);
+    for (const text of [...bodies, ...stored.rows.map((row) => row.text)]) {
+      assert(!text.includes(firstKey), text);
+      assert(!text.includes(secondKey), text);
+    }
+  });
+});

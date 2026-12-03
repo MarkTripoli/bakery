@@ -179,6 +179,7 @@ export async function openAuthFixture(options: {
   >[0]["telemetryDestinations"];
   /** Alert channel dependencies; tests share a fetch and an address policy. */
   alertChannels?: Parameters<typeof createApp>[0]["alertChannels"];
+  sandboxes?: Parameters<typeof createApp>[0]["sandboxes"];
   /** Extra runtime environment, such as the server budget policy. */
   env?: Record<string, string>;
 } = {}) {
@@ -303,6 +304,7 @@ export async function openAuthFixture(options: {
       mcpToolTransport: options.mcpToolTransport,
       telemetryDestinations: options.telemetryDestinations,
       alertChannels: options.alertChannels,
+      sandboxes: options.sandboxes,
     });
     const originalFetch = app.fetch.bind(app);
     app.fetch = (
