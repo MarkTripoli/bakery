@@ -31,6 +31,11 @@ import {
   createTelemetryDestinationRoutes,
   type TelemetryDestinationDependencies,
 } from "./modules/monitoring/telemetry-destinations.ts";
+import { createSandboxProviderRoutes } from "./modules/execution/sandbox-providers.ts";
+import {
+  createRegistrySandboxPortResolver,
+  type SandboxDependencies,
+} from "./modules/execution/sandbox-ledger.ts";
 import {
   allowAnyAddress,
   createDestinationFanout,
@@ -304,6 +309,7 @@ export function createApp(options: {
    * its telemetry; left out, the routes run on a fan-out nothing feeds.
    */
   telemetryDestinations?: TelemetryDestinationDependencies;
+  sandboxes?: SandboxDependencies;
   /** Where alert messages go and how a send is made; tests inject a receiver. */
   alertChannels?: AlertChannelDependencies;
   /** How the test alert is sent; left out, it uses the channels' own fetch and address rules. */
@@ -1301,6 +1307,19 @@ export function createApp(options: {
         database: options.pgDatabase,
         ...alertChannelDependencies,
       }),
+    }),
+  );
+  app.route(
+    "/",
+    createSandboxProviderRoutes({
+      database: options.pgDatabase,
+      browserSession,
+      publicBaseUrl: options.config.publicBaseUrl,
+      cursorSecret: options.config.auth.secret,
+      dependencies: options.sandboxes ?? {
+        ports: createRegistrySandboxPortResolver(),
+        secretsKey: options.config.secretsKey,
+      },
     }),
   );
   app.route(

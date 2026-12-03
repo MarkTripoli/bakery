@@ -226,6 +226,77 @@ export const ExecutionEnvironmentFailureSchema = z.object({
   "Typed failure of an execution-environment call, safe to show to the person running the task.",
 );
 
+export const SANDBOX_PROVIDER_STATUSES = [
+  "ready",
+  "key_rejected",
+  "not_tested",
+] as const;
+
+export const SandboxProviderStatusSchema = z.enum(SANDBOX_PROVIDER_STATUSES)
+  .describe(
+    "Whether a sandbox provider is usable: ready after a test worked, key_rejected when the provider refused the key, not_tested until a test or a new key.",
+  );
+
+export const SANDBOX_STOP_REASONS = [
+  "time_limit",
+  "spend_cap",
+  "finished",
+  "start_failed",
+] as const;
+
+export const SandboxStopReasonSchema = z.enum(SANDBOX_STOP_REASONS).describe(
+  "Why Bakery stopped a sandbox: it reached its time limit or spend cap, its work finished, or the provider could not start it.",
+);
+
+export const SandboxEnvironmentRecordSchema = z.object({
+  id: z.string().uuid().describe(
+    "Bakery's id for the sandbox, stable from before the provider is asked to start it.",
+  ),
+  organizationId: z.string().uuid().describe(
+    "Organization that owns the sandbox and pays for it.",
+  ),
+  ownerPrincipalId: z.string().uuid().describe(
+    "Principal that started the sandbox.",
+  ),
+  taskId: z.string().uuid().describe("Task the sandbox serves."),
+  runId: z.string().uuid().nullable().describe(
+    "Workflow run the sandbox serves, or null when it serves the task alone.",
+  ),
+  sandboxProviderId: z.string().uuid().describe(
+    "The organization's sandbox provider settings the sandbox started with.",
+  ),
+  provider: ExecutionProviderSlugSchema,
+  providerEnvironmentId: ExecutionEnvironmentIdSchema.nullable().describe(
+    "The provider's id for the sandbox, or null when the provider never started it.",
+  ),
+  startedAt: z.string().datetime({ offset: true }).describe(
+    "When Bakery asked the provider to start the sandbox.",
+  ),
+  deadlineAt: z.string().datetime({ offset: true }).describe(
+    "When the time limit runs out and Bakery destroys the sandbox.",
+  ),
+  spendCapUsdCents: z.number().int().positive().describe(
+    "Most the sandbox may cost, in whole US cents.",
+  ),
+  spendUsdCents: z.number().int().nonnegative().describe(
+    "What the sandbox has cost so far, in whole US cents.",
+  ),
+  state: ExecutionEnvironmentStateSchema,
+  stopReason: SandboxStopReasonSchema.nullable().describe(
+    "Why Bakery stopped or is stopping the sandbox, or null while it may run.",
+  ),
+  stopMessage: z.string().nullable().describe(
+    "Plain sentence the task shows about why the sandbox stopped, or null.",
+  ),
+}).strict().describe(
+  "One sandbox in the ledger: who owns it, what it may spend and run for, and why it stopped.",
+);
+
+export type SandboxProviderStatus = z.infer<typeof SandboxProviderStatusSchema>;
+export type SandboxStopReason = z.infer<typeof SandboxStopReasonSchema>;
+export type SandboxEnvironmentRecord = z.infer<
+  typeof SandboxEnvironmentRecordSchema
+>;
 export type ExecutionEnvironmentLimits = z.infer<
   typeof ExecutionEnvironmentLimitsSchema
 >;

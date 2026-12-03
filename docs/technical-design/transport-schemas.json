@@ -16488,6 +16488,175 @@
         "Replaces both choices. Admin only. Idempotency-Key required; If-Match with the current version once defaults were saved. A newly chosen agent must be turned on, with an active version that can pay for a model, otherwise UNPROCESSABLE at that field; an unchanged choice is kept even if the agent has since been turned off. The change is audited as agentDefaults.put."
       ],
       "description": "The organization's default agents for work that has no repository."
+    },
+    "SandboxProviderListQuery": {
+      "fields": [
+        {
+          "name": "organizationId",
+          "type": "uuid",
+          "required": true,
+          "description": "Organization whose sandbox providers these are; each organization has its own providers, keys and limits."
+        },
+        {
+          "name": "cursor",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxBytes": 512
+          },
+          "description": "Opaque continuation token from a previous page of this list for the same organization; pass it back verbatim."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 100,
+            "default": 25
+          },
+          "description": "Most sandbox providers returned in one page; defaults to 25 and cannot exceed 100."
+        }
+      ],
+      "pagination": "pagination",
+      "rules": [
+        "Cursor pagination only: reject page, offset and skip. Oldest first by when the provider was added, then id."
+      ],
+      "description": "The organization and page window for the Sandbox providers settings table."
+    },
+    "SandboxProviderCreate": {
+      "fields": [
+        {
+          "name": "organizationId",
+          "type": "uuid",
+          "required": true,
+          "description": "Organization whose sandbox providers these are; each organization has its own providers, keys and limits."
+        },
+        {
+          "name": "provider",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "maxLength": 64
+          },
+          "description": "Slug of a provider from the list's choices; an organization adds each provider once."
+        },
+        {
+          "name": "region",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "Provider region where the provider has regions; omitted means the provider's default."
+        },
+        {
+          "name": "timeLimitHours",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1,
+            "max": 168
+          },
+          "description": "Most hours one sandbox may run before Bakery destroys it, from 1 to 168."
+        },
+        {
+          "name": "spendCapUsdCents",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1,
+            "max": 100000000
+          },
+          "description": "Most one sandbox may cost, in whole US cents, before Bakery destroys it."
+        },
+        {
+          "name": "apiKey",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "description": "API key for the provider; write-only and stored encrypted, never returned. Required for a provider that needs a hosted account."
+        }
+      ],
+      "rules": [
+        "Installation administrator with a browser session; access tokens are refused. Idempotency-Key is required.",
+        "An unknown provider, or a missing key for a provider that needs one, answers 422 UNPROCESSABLE naming the field. A provider the organization already has answers 409 STATE_CONFLICT. A key with no secrets key configured answers 409 STATE_CONFLICT and stores nothing."
+      ],
+      "description": "Adds a sandbox provider for an organization: where its agent work can run remotely, with the limits every sandbox carries. It starts as not_tested."
+    },
+    "SandboxProviderUpdate": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true,
+          "location": "path",
+          "description": "Identifies the sandbox provider to change; supplied via the request's {id} path segment."
+        },
+        {
+          "name": "region",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "New region; null clears it back to the provider's default, omitted keeps it."
+        },
+        {
+          "name": "timeLimitHours",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 168
+          },
+          "description": "New time limit per sandbox in hours; omitted keeps it."
+        },
+        {
+          "name": "spendCapUsdCents",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 100000000
+          },
+          "description": "New spend cap per sandbox in whole US cents; omitted keeps it."
+        },
+        {
+          "name": "apiKey",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "description": "A new API key that replaces the stored one and sets the status back to not_tested; omitted keeps the stored key. Never returned."
+        }
+      ],
+      "rules": [
+        "Installation administrator with a browser session. Idempotency-Key and a strong If-Match with the provider's version are required (428 when missing, 412 when stale)."
+      ],
+      "description": "Changes a sandbox provider's region, limits or API key; the stored key is replaced only when a new one is supplied."
+    },
+    "SandboxProviderTest": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true,
+          "description": "The saved sandbox provider to test with its stored key."
+        }
+      ],
+      "rules": [
+        "Installation administrator with a browser session. Idempotency-Key is required. The test starts one tiny sandbox, destroys it, and gives up after 60 seconds."
+      ],
+      "description": "Tests a saved sandbox provider by starting and destroying one tiny sandbox, and records the result as its status."
     }
   },
   "projections": {
@@ -41812,6 +41981,107 @@
         "writer": "Chosen writing agent, or null when none is chosen.",
         "reviewer": "Chosen reviewing agent, or null when none is chosen.",
         "version": "Version to send as If-Match when saving; 0 when the defaults were never saved."
+      }
+    },
+    "SandboxProvider": {
+      "fields": [
+        "id",
+        "organizationId",
+        "provider",
+        "providerName",
+        "region",
+        "timeLimitHours",
+        "spendCapUsdCents",
+        "status",
+        "apiKeySet",
+        "credentialUpdatedAt",
+        "lastUsedAt",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "organizationId": "uuid",
+        "provider": "string",
+        "providerName": "string",
+        "region": "string|null",
+        "timeLimitHours": "integer",
+        "spendCapUsdCents": "integer",
+        "status": "enum(ready|key_rejected|not_tested)",
+        "apiKeySet": "boolean",
+        "credentialUpdatedAt": "timestamp|null",
+        "lastUsedAt": "timestamp|null",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp",
+        "version": "integer"
+      },
+      "nullableFields": [
+        "region",
+        "credentialUpdatedAt",
+        "lastUsedAt"
+      ],
+      "description": "One sandbox provider of an organization as an installation administrator may see it. The API key is reported only as whether one is set and when it was last replaced; no key, ciphertext or key identifier is ever returned.",
+      "fieldDescriptions": {
+        "id": "Stable UUID of the sandbox provider.",
+        "organizationId": "Organization the provider belongs to.",
+        "provider": "Slug of the provider adapter, such as local-fake.",
+        "providerName": "Name of the provider shown to people.",
+        "region": "Provider region, or null for the provider's default.",
+        "timeLimitHours": "Most hours one sandbox may run before Bakery destroys it.",
+        "spendCapUsdCents": "Most one sandbox may cost, in whole US cents, before Bakery destroys it.",
+        "status": "ready (the last test worked), key_rejected (the provider refused the key) or not_tested.",
+        "apiKeySet": "Whether an API key is stored.",
+        "credentialUpdatedAt": "When the API key was last replaced, or null when none is stored.",
+        "lastUsedAt": "When a sandbox last started with this provider, or null.",
+        "createdAt": "When the provider was added.",
+        "updatedAt": "When the provider was last changed.",
+        "version": "Version for If-Match on update."
+      }
+    },
+    "SandboxProviderList": {
+      "fields": [
+        "items",
+        "choices",
+        "nextCursor"
+      ],
+      "fieldTypes": {
+        "items": "json[]",
+        "choices": "json[]",
+        "nextCursor": "string|null"
+      },
+      "nullableFields": [
+        "nextCursor"
+      ],
+      "description": "One page of an organization's sandbox providers and the providers that can be added.",
+      "fieldDescriptions": {
+        "items": "This page of providers, each shaped as a SandboxProvider, oldest first.",
+        "choices": "Providers this server can use: slug, name and whether it needs a hosted account and so an API key.",
+        "nextCursor": "Opaque token for the next page, or null on the last page."
+      }
+    },
+    "SandboxProviderTestResult": {
+      "fields": [
+        "ok",
+        "seconds",
+        "reason",
+        "status"
+      ],
+      "fieldTypes": {
+        "ok": "boolean",
+        "seconds": "integer",
+        "reason": "string|null",
+        "status": "enum(ready|key_rejected|not_tested)"
+      },
+      "nullableFields": [
+        "reason"
+      ],
+      "description": "What happened when Bakery started and destroyed one tiny sandbox with the provider.",
+      "fieldDescriptions": {
+        "ok": "True only when the sandbox started and was destroyed.",
+        "seconds": "Whole seconds the test took, rounded up.",
+        "reason": "The provider's reason and the fix in plain words when it did not work, or null.",
+        "status": "The provider's status after the test."
       }
     }
   },
