@@ -146,6 +146,10 @@
 .ui-run-timeline__event--failed {
   border-color: var(--color-destructive);
 }
+.ui-run-timeline__event[data-tone="muted"] strong {
+  color: var(--color-fg-muted);
+  font-weight: inherit;
+}
 
 .ui-model-resolution dl {
   display: grid;

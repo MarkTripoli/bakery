@@ -4,6 +4,7 @@ import type { AgentSpawnConfig } from "@bakery/config";
 import { appendAudit } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { attributeAction } from "../auth/application/action-attribution.ts";
+import { AgentActionRefused } from "./agent-refusal.ts";
 import {
   agentHoldsPower,
   AgentPower,
@@ -331,7 +332,9 @@ export async function admitAgentSpawn(
     parentHeadroomMicro: headroom,
     limits: input.limits,
   });
-  if (refused !== null) throw refusal(refused);
+  if (refused !== null) {
+    throw refusal(refused, spawnLimit(refused, input.limits));
+  }
   return {
     parentRunId: origin.runId,
     parentDepth: depth,
@@ -381,13 +384,26 @@ export async function recordAgentSpawn(
   });
 }
 
-function refusal(reason: SpawnRefusal): StandardError {
-  return new StandardError({
+function refusal(
+  reason: SpawnRefusal,
+  limit: number | null = null,
+): StandardError {
+  return new AgentActionRefused({
     code: reason === SpawnRefusal.RequiresGrant
       ? "AUTH_FORBIDDEN"
       : "STATE_CONFLICT",
-    params: { reason },
+    reason,
+    limit,
   });
+}
+
+function spawnLimit(
+  reason: SpawnRefusal,
+  limits: AgentSpawnConfig,
+): number | null {
+  if (reason === SpawnRefusal.DepthExceeded) return limits.maxDepth;
+  if (reason === SpawnRefusal.CountExceeded) return limits.maxChildren;
+  return null;
 }
 
 /**
