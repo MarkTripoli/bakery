@@ -8,10 +8,8 @@ import {
   effectiveAccessQueryOptions,
   skillsQueryOptions,
 } from "../../api/query.ts";
-import {
-  asyncKindForError,
-  isForbiddenFailure,
-} from "../../app/async-state.ts";
+import { asyncKindForError } from "../../app/async-state.ts";
+import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -57,6 +55,7 @@ export function SkillsTab(
     skillsQueryOptions(api, scope, { scope: serverScope(filter), q }),
   );
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const refuses = useAccessRefusal();
   const mayStart = filter === "personal" ||
     filter === "organization" && access.data?.role === "admin";
 
@@ -164,39 +163,31 @@ export function SkillsTab(
       </UI.Inline>
     );
 
+  if (skills.isError && refuses(skills.error)) {
+    return <NoAccess page={translate("library.title")} />;
+  }
+
   let body;
   if (skills.isError) {
-    const forbidden = isForbiddenFailure(skills.error);
-    const offline = !forbidden &&
-      asyncKindForError(skills.error) === "offline";
-    body = forbidden
-      ? (
-        <UI.EmptyState
-          title={translate("library.forbidden.title")}
-          description={translate("library.forbidden.description")}
-          variant="firstUse"
-        />
-      )
-      : (
-        <UI.ErrorState
-          title={translate(
-            offline ? "library.offlineTitle" : "library.skills.error",
-          )}
-          description={translate(
-            offline
-              ? "library.offlineDescription"
-              : "library.error.description",
-          )}
-          action={
-            <UI.Button
-              variant="secondary"
-              onClick={() => void skills.refetch()}
-            >
-              {translate("library.retry")}
-            </UI.Button>
-          }
-        />
-      );
+    const offline = asyncKindForError(skills.error) === "offline";
+    body = (
+      <UI.ErrorState
+        title={translate(
+          offline ? "library.offlineTitle" : "library.skills.error",
+        )}
+        description={translate(
+          offline ? "library.offlineDescription" : "library.error.description",
+        )}
+        action={
+          <UI.Button
+            variant="secondary"
+            onClick={() => void skills.refetch()}
+          >
+            {translate("library.retry")}
+          </UI.Button>
+        }
+      />
+    );
   } else if (skills.isPending) {
     body = (
       <LoadingArea>

@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { OutputsNoAccess } from "../../app/no-access.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import * as UI from "@bakery/ui";
@@ -450,11 +451,7 @@ export function DeliverySectionView(
             variant="region"
           />
         )}
-        {state === "forbidden" && (
-          <UI.AlertBanner tone="information">
-            {t("tasks.delivery.forbidden")}
-          </UI.AlertBanner>
-        )}
+        {state === "forbidden" && <OutputsNoAccess />}
         {state === "ready" && model !== null && (
           <ReadyView
             decisionPhase={decisionPhase}

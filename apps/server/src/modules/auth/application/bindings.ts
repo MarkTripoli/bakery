@@ -41,7 +41,11 @@ export type BindableKind =
   | "repository"
   | "task"
   | "run"
-  | "taskInput";
+  | "taskInput"
+  | "taskQuery"
+  | "conversation"
+  | "session"
+  | "outputStream";
 
 /**
  * Actions a binding can unlock. Every other action stays organization-wide:
@@ -66,6 +70,17 @@ export const BINDABLE_ACTIONS: Readonly<
   "runActivity.list": "run",
   "runSteps.list": "run",
   "runSteps.given": "run",
+  "messages.list": "conversation",
+  "conversationTurns.list": "conversation",
+  "conversationParticipants.list": "conversation",
+  "workflowDefinitionProposals.list": "conversation",
+  "planRevisions.list": "taskQuery",
+  "approvals.list": "taskQuery",
+  "questions.list": "taskQuery",
+  "output.streams.list": "taskQuery",
+  "sessions.list": "taskQuery",
+  "sessions.feed": "session",
+  "outputStreams.transcript": "outputStream",
 });
 
 export function isBindingRole(value: unknown): value is BindingRole {
