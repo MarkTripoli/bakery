@@ -107,7 +107,7 @@ coordination lane gate. After convergence there is one.
 - The **plan interpreter becomes the engine**. Its revisions stay append-only
   and pinned per run: revision 3 adds delivery facts and `forEach`, revision 4
   adds loop bounds, revision 5 adds bounded parallel `forEach` and ordered
-  collection, and a later revision adds `route`.
+  collection, and revision 6 adds `route`.
 
 The decision is recorded in
 [chapter 6, "Decision record: one interpreter"](06-workflows-delivery-and-acceptance.md#decision-record-one-interpreter-15-november-2026),
@@ -504,7 +504,7 @@ paths.
     coordinator effect; coordinator skills; save as workflow.
 14. **Split: lanes run definitions.** The five changes in section 5, capacity
     keys and the dispatcher (O2).
-15. **Teams.** `route` (revision 4), seats, the handoff kind, guards and
+15. **Teams.** `route` (revision 6), seats, the handoff kind, guards and
     counters, person and workflow seats, stuck signals, seat memory (O4, O5).
 16. **Boards.** Status starts, overlap per work item, event provenance, the
     board view (O9). After V2.

@@ -82,9 +82,13 @@ export function StepCard(
       data-variant="card"
       type="button"
     >
-      <span aria-hidden="true" className="ui-step-card__icon">
-        {icon}
-      </span>
+      {icon === undefined
+        ? null
+        : (
+          <span aria-hidden="true" className="ui-step-card__icon">
+            {icon}
+          </span>
+        )}
       <span className="ui-step-card__body">
         <span className="ui-step-card__title">{title}</span>
         <span
