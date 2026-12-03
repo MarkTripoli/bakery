@@ -7,6 +7,7 @@ import {
   refusesArtifactKindPublication,
   validateArtifactKindDocument,
 } from "@bakery/contracts/artifact-kinds";
+import { ensureBuiltInArtifactKind } from "./built-in.ts";
 
 /**
  * The gate that makes a kind's rules real.
@@ -92,6 +93,11 @@ export async function resolveArtifactKindBinding(
       definition: row.definition as ArtifactKindDefinition,
     };
   }
+  await ensureBuiltInArtifactKind(
+    transaction,
+    input.organizationId,
+    input.artifactType,
+  );
   const latest = await transaction.query<
     {
       kindVersionId: string;

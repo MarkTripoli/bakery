@@ -2,6 +2,7 @@ import {
   documentOutputSlot,
   parseStepKey,
   type WorkflowNode,
+  type WorkflowOutputSlot,
   type WorkflowSemanticDocument,
   WorkflowSemanticDocumentSchema,
 } from "@bakery/contracts/workflow-compiler";
@@ -143,14 +144,23 @@ export type PlanStepRow = Readonly<{
 export function documentSlotsOf(
   document: WorkflowSemanticDocument,
 ): ReadonlyMap<string, string> {
-  const slots = new Map<string, string>();
+  return new Map(
+    [...documentOutputSlotsOf(document)].map(([id, slot]) => [id, slot.name]),
+  );
+}
+
+export function documentOutputSlotsOf(
+  document: WorkflowSemanticDocument,
+): ReadonlyMap<string, WorkflowOutputSlot> {
+  const slots = new Map<string, WorkflowOutputSlot>();
   const visit = (nodes: readonly WorkflowNode[], prefix: readonly string[]) => {
     for (const node of nodes) {
       const qualified = [...prefix, node.id];
       switch (node.kind) {
         case "action": {
-          const slot = documentOutputSlot(node.action, node.outputs);
-          if (slot !== undefined) slots.set(qualified.join("."), slot);
+          if (documentOutputSlot(node.action, node.outputs) !== undefined) {
+            slots.set(qualified.join("."), node.outputs![0]!);
+          }
           break;
         }
         case "sequence":

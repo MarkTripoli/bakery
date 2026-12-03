@@ -16,6 +16,7 @@ import {
 } from "../registry.ts";
 import { WORKFLOW_ACTION_REGISTRY_VERSION } from "../../workflow-action-registry.ts";
 import {
+  OUTPUT_SLOT_KIND,
   WORKFLOW_MCP_TOOL_NAME,
   WORKFLOW_STEP_TOOL_REFERENCE,
   WORKFLOW_STRUCTURED_INPUT_TYPES,
@@ -580,7 +581,7 @@ function readOutputSlots(
         return { name: entry["name"] as string };
       }
       const kind = entry["kind"];
-      if (typeof kind !== "string" || !STEP_ROLE.test(kind)) {
+      if (typeof kind !== "string" || !OUTPUT_SLOT_KIND.test(kind)) {
         report(context, [...entryPath, "kind"], "action_slots_invalid");
         return null;
       }

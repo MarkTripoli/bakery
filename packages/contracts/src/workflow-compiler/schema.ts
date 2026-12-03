@@ -12,6 +12,7 @@ import {
 } from "../workspace-contract.ts";
 
 const IDENTIFIER = /^[a-z][a-z0-9_]{1,63}$/;
+export const OUTPUT_SLOT_KIND = /^[a-z](?:[a-z0-9_]|-(?=[a-z0-9])){0,63}$/;
 const FIELD_SEGMENT = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -477,7 +478,7 @@ const actionNodeSchema = z.object({
   outputs: z.array(
     z.object({
       name: nameSchema,
-      kind: described(z.string().regex(IDENTIFIER), "Artifact kind name.")
+      kind: described(z.string().regex(OUTPUT_SLOT_KIND), "Artifact kind key.")
         .optional().describe(
           "Artifact kind the published document must satisfy, when one is declared.",
         ),
