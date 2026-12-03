@@ -274,7 +274,6 @@ export async function captureStepWorkspace(
   const row = found.rows[0];
   if (!row?.snapshot.filesWorkspaces) return UNCHANGED;
   const runtime = await planRuntimeFromSnapshot(row.snapshot);
-  if (runtime === null) return UNCHANGED;
   const { qualifiedId } = parseStepKey(row.step_key);
   const declared = buildWorkflowPlan(runtime.document).steps.find((step) =>
     step.qualifiedId === qualifiedId

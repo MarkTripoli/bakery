@@ -2,6 +2,7 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { goOffline } from "./helpers/go-offline.ts";
 
 registerPageHealth(test);
 
@@ -561,6 +562,24 @@ async function open(page: Page, w: World) {
   await page.goto(`/tasks/${taskId}`);
 }
 
+async function openSettled(page: Page, w: World) {
+  const pending = new Set<unknown>();
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/v1/") && !path.endsWith("/feed/stream")) {
+      pending.add(request);
+    }
+  });
+  page.on("requestfinished", (request) => pending.delete(request));
+  page.on("requestfailed", (request) => pending.delete(request));
+  await open(page, w);
+  await expect(button(page)).toBeVisible();
+  await expect.poll(async () => {
+    await page.waitForTimeout(500);
+    return pending.size;
+  }).toBe(0);
+}
+
 const button = (page: Page) => page.getByTestId("handover-open");
 const card = (page: Page) => page.getByTestId("handover-card");
 
@@ -1081,10 +1100,8 @@ test.describe("hand over a running step to a new session", () => {
   });
 
   test("offline, the card says so, offers no Try again, and draws when back online", async ({ page, context }) => {
-    const w = world();
-    await open(page, w);
-    await expect(button(page)).toBeVisible();
-    await context.setOffline(true);
+    await openSettled(page, world());
+    await goOffline(page);
     await button(page).click();
     await expect(page.getByTestId("handover-read-failed")).toHaveText(
       "The saved point is read again by itself when you are back online.",
@@ -1097,10 +1114,8 @@ test.describe("hand over a running step to a new session", () => {
   });
 
   test("back online, the card does not take focus from where the person is", async ({ page, context }) => {
-    const w = world();
-    await open(page, w);
-    await expect(button(page)).toBeVisible();
-    await context.setOffline(true);
+    await openSettled(page, world());
+    await goOffline(page);
     await button(page).click();
     await expect(page.getByTestId("handover-read-failed")).toBeVisible();
     const composer = page.getByPlaceholder("Message this task…");

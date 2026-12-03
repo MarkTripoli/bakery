@@ -38,20 +38,19 @@ Deno.test("a plan with no merge step reads as no", async () => {
   assertEquals(releaseStepOf(snapshot), "no");
 });
 
-Deno.test("a flat run reads yes or no from the steps it froze", () => {
-  const flat = (uses: readonly string[]) => ({
+Deno.test("a flat snapshot without a plan reads as unknown", () => {
+  const flat = {
     schemaVersion: 1,
     workflow: {
       normalizedSpec: {
-        steps: uses.map((use, index) => ({ id: `step_${index}`, uses: use })),
+        steps: [{ id: "ship", uses: "delivery.merge" }, {
+          id: "release",
+          uses: "delivery.deploy",
+        }],
       },
     },
-  });
-  assertEquals(
-    releaseStepOf(flat(["workflow.noop", "delivery.merge", "delivery.deploy"])),
-    "yes",
-  );
-  assertEquals(releaseStepOf(flat(["delivery.merge", "workflow.noop"])), "no");
+  };
+  assertEquals(releaseStepOf(flat), "unknown");
 });
 
 Deno.test("a snapshot that holds no readable plan reads as unknown", () => {

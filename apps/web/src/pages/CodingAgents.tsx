@@ -25,6 +25,7 @@ import {
   SIGN_IN_WORDS,
 } from "./machine-agents.ts";
 import type { CodingAgent } from "./machine-state.ts";
+import { useCopiedFlash } from "../app/use-copied-flash.ts";
 
 function message(
   translate: Translator,
@@ -632,7 +633,7 @@ function CopyBlock(
     translate: Translator;
   },
 ) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useCopiedFlash();
   return (
     <UI.Stack gap="compact">
       <UI.CodeBlock

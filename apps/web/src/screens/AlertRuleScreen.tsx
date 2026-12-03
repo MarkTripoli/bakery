@@ -41,6 +41,7 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
   if (state === "notFound") {
     return (
       <UI.EmptyState
+        headingLevel={1}
         action={
           <UI.Button onClick={props.onBack} type="button" variant="secondary">
             {translate(`${A}rule.notFound.back`)}

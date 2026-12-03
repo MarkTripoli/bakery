@@ -2022,11 +2022,48 @@ const actionSpecs: Record<
         "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval.",
     },
   },
+  FreeformTelemetry: {
+    fields: {
+      total_cost_usd: "number|null?",
+      tokens: "integer?",
+      cost_usd: "number?",
+      unpriced_tokens: "integer?",
+    },
+    bounds: {
+      total_cost_usd: { minimum: 0 },
+      tokens: { minimum: 0 },
+      cost_usd: { minimum: 0 },
+      unpriced_tokens: { minimum: 0 },
+    },
+    meanings: {
+      total_cost_usd:
+        "Cost in US dollars Claude Code reported for the session, or null when it reported none.",
+      tokens: "Tokens Codex reported across the session's turns.",
+      cost_usd: "Cost in US dollars Pi reported for the priced calls.",
+      unpriced_tokens: "Tokens Pi reported for calls that carried no price.",
+    },
+  },
   FreeformOutput: {
     fields: {
       sessionId: "uuid",
       artifacts: "ArtifactRef[]",
       status: "enum(completed|failed|canceled|timed_out)",
+      claudeCodeVersion: "string|null?",
+      codexVersion: "string|null?",
+      piVersion: "string|null?",
+      model: "string|null?",
+      telemetry: "FreeformTelemetry?",
+    },
+    meanings: {
+      claudeCodeVersion:
+        "Version of Claude Code that ran the session, as the session reported it; sent by the Claude harness.",
+      codexVersion:
+        "Version of Codex the worker found before the session; sent by the Codex harness.",
+      piVersion:
+        "Version of Pi the worker found before the session; sent by the Pi harness.",
+      model: "Model the session reported it ran on.",
+      telemetry:
+        "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle.",
     },
   },
   HumanApprovalOutput: {
@@ -2123,27 +2160,33 @@ function actionOutput(name: string): Schema {
     const optional = type.endsWith("?");
     const fieldType = optional ? type.slice(0, -1) : type;
     const meaning = spec.meanings?.[field];
+    const bounds = spec.bounds?.[field] ?? {};
+    const nullable = fieldType.includes("|null");
     let schema = bounded(
       described(
         primitive(
           fieldType,
           `${name}.${field}`,
-          { description: `${name}.${field} emitted by the worker action.` },
+          {
+            description: `${name}.${field} emitted by the worker action.`,
+            ...(nullable ? { bounds } : {}),
+          },
           transport as unknown as JsonObject,
           [],
         ),
         meaning ?? `${name}.${field} output.`,
       ),
-      spec.bounds?.[field] ?? {},
+      nullable ? {} : bounds,
       `${name}.${field}`,
     );
-    // `bounded` states only the bound; keep what the field means in front of it.
-    if (meaning !== undefined && schema.description !== meaning) {
+    if (meaning !== undefined && !schema.description?.startsWith(meaning)) {
       schema = described(schema, `${meaning} ${schema.description}`);
     }
     if (optional) {
+      const omitted =
+        `${name}.${field} output may be omitted by adapters that do not expose it.`;
       schema = schema.optional().describe(
-        `${name}.${field} output may be omitted by adapters that do not expose it.`,
+        meaning === undefined ? omitted : `${schema.description} ${omitted}`,
       );
     }
     shape[field] = schema;

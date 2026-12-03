@@ -55,23 +55,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * The runtime a run was admitted under, or `null` for a run admitted before
- * plans existed (no `runtime` section), which keeps running on the flat loop.
- * A section that is there but wrong is refused by name, never read as legacy:
- * a half-written pin must not turn a plan run into a flat one.
- *
- * The pinned revision must still be deployed and the frozen document must
- * still match its pin, both checked by `resolveWorkflowRuntime`, so an old run
- * resumes on the semantics it started with or is refused.
- */
 export async function planRuntimeFromSnapshot(
   snapshot: unknown,
   available: Readonly<Record<string, InterpreterRevision>> =
     INTERPRETER_REVISIONS,
-): Promise<PlanRuntime | null> {
-  if (!isRecord(snapshot)) throw new PlanStateError("plan_snapshot_invalid");
-  if (!Object.hasOwn(snapshot, "runtime")) return null;
+): Promise<PlanRuntime> {
+  if (!isRecord(snapshot) || !Object.hasOwn(snapshot, "runtime")) {
+    throw new PlanStateError("plan_snapshot_invalid");
+  }
   const section = snapshot["runtime"];
   if (
     !isRecord(section) || Object.keys(section).length !== 2 ||

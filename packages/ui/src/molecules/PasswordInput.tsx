@@ -2,6 +2,7 @@ import { type ChangeEvent, useState } from "react";
 import { Icon } from "../atoms/Icon.tsx";
 import { IconButton } from "../atoms/IconButton.tsx";
 import type { TextInputProps } from "../atoms/TextInput.tsx";
+import { useDescribedBy } from "../atoms/field-error.ts";
 import "../controls.css";
 
 export type PasswordInputProps =
@@ -31,6 +32,7 @@ export function PasswordInput(
   }: PasswordInputProps,
 ) {
   const [revealed, setRevealed] = useState(false);
+  const description = useDescribedBy(describedBy);
   const state = disabled
     ? "disabled"
     : invalid
@@ -46,7 +48,7 @@ export function PasswordInput(
       data-variant={autoComplete}
     >
       <input
-        aria-describedby={describedBy}
+        aria-describedby={description}
         aria-invalid={invalid || undefined}
         autoComplete={autoComplete}
         className="ui-password-input__field"
