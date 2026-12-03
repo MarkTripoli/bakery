@@ -9114,6 +9114,6 @@
   "tasks.composer.videoBrief": "⟪What the video is about⟫",
   "tasks.composer.videoBriefHint": "⟪Say who it's for, how long it should be and the tone.⟫",
   "tasks.composer.videoBriefMissing": "⟪Describe the video.⟫",
-  "tasks.composer.videoBriefStartNote": "⟪You approve the cut on the task page before it's published.⟫",
-  "tasks.composer.videoBudgetHint": "⟪The most this can cost is {max}. The run stops before going over.⟫"
+  "tasks.composer.videoBudgetHint": "⟪The most this can cost is {max}. The run stops before going over.⟫",
+  "tasks.composer.videoBriefStartNote": "⟪You approve the video on the task page before it's published.⟫"
 }

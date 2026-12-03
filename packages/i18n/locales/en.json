@@ -1745,7 +1745,7 @@
   "tasks.composer.videoBrief": "What the video is about",
   "tasks.composer.videoBriefHint": "Say who it's for, how long it should be and the tone.",
   "tasks.composer.videoBriefMissing": "Describe the video.",
-  "tasks.composer.videoBriefStartNote": "You approve the cut on the task page before it's published.",
+  "tasks.composer.videoBriefStartNote": "You approve the video on the task page before it's published.",
   "tasks.composer.videoBudgetHint": "The most this can cost is {max}. The run stops before going over.",
   "tasks.preset.contentFactory.title": "Written content",
   "tasks.preset.contentFactory.description": "An agent drafts the piece from your description, a second agent reviews it, and you approve it. No repository is needed.",

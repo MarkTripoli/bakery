@@ -1592,6 +1592,11 @@ test("Video asks what the video is about, shows the most it can cost and starts 
       "The most this can cost is $20.00. The run stops before going over.",
     ),
   ).toBeVisible();
+  await expect(
+    form(page).getByText(
+      "You approve the video on the task page before it's published.",
+    ),
+  ).toBeVisible();
   await field.title(page).fill("Launch video");
   await field.start(page).click();
   await expect(form(page).getByText("Describe the video.")).toBeVisible();

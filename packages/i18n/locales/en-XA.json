@@ -9114,6 +9114,6 @@
   "tasks.composer.videoBrief": "⟦Ŵĥàŧ ŧĥë ṽïðëô ïš àƀôûŧ ŧëšŧ ç⟧",
   "tasks.composer.videoBriefHint": "⟦Šàÿ ŵĥô ïŧ'š ƒôŕ, ĥôŵ ļôñĝ ïŧ šĥôûļð ƀë àñð ŧĥë ŧôñë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.composer.videoBriefMissing": "⟦Ðëšçŕïƀë ŧĥë ṽïðëô. ŧëšŧ⟧",
-  "tasks.composer.videoBriefStartNote": "⟦Ÿôû àþþŕôṽë ŧĥë çûŧ ôñ ŧĥë ŧàšķ þàĝë ƀëƒôŕë ïŧ'š þûƀļïšĥëð. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "tasks.composer.videoBudgetHint": "⟦Ŧĥë ɱôšŧ ŧĥïš çàñ çôšŧ ïš {max}. Ŧĥë ŕûñ šŧôþš ƀëƒôŕë ĝôïñĝ ôṽëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "tasks.composer.videoBudgetHint": "⟦Ŧĥë ɱôšŧ ŧĥïš çàñ çôšŧ ïš {max}. Ŧĥë ŕûñ šŧôþš ƀëƒôŕë ĝôïñĝ ôṽëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.composer.videoBriefStartNote": "⟦Ÿôû àþþŕôṽë ŧĥë ṽïðëô ôñ ŧĥë ŧàšķ þàĝë ƀëƒôŕë ïŧ'š þûƀļïšĥëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
 }
