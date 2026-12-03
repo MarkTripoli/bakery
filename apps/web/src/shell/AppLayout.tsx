@@ -706,6 +706,8 @@ function ShellFrame() {
     pathname === "/installation/audit" ||
     (pathname === "/installation/monitoring" ||
       pathname.startsWith("/installation/monitoring/")) ||
+    (pathname === "/installation/sandbox-providers" ||
+      pathname.startsWith("/installation/sandbox-providers/")) ||
     pathname === "/installation/usage" ||
     pathname === "/installation/restore" ||
     pathname === "/installation/updates" ||
@@ -806,6 +808,8 @@ function ShellFrame() {
               currentPath={pathname === "/installation/audit" ||
                   (pathname === "/installation/monitoring" ||
                     pathname.startsWith("/installation/monitoring/")) ||
+                  (pathname === "/installation/sandbox-providers" ||
+                    pathname.startsWith("/installation/sandbox-providers/")) ||
                   pathname === "/installation/usage" ||
                   pathname === "/installation/restore" ||
                   pathname === "/installation/updates" ||

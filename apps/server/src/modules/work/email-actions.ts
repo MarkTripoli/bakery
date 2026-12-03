@@ -31,8 +31,11 @@ import { PostgresAuthorityRunner } from "../auth/adapters/authority-postgres.ts"
 import { recordAuthAudit } from "../auth/application/audit.ts";
 import { type AuthVariables, createActionContext } from "../auth/middleware.ts";
 import {
+  claimCommandReplay,
+  type CommandClaim,
   createPostgresCommandRunner,
   readCompletedCommandReplay,
+  releaseCommandClaim,
 } from "../../platform/command-replay.ts";
 import type { PgDatabase } from "../../platform/database.ts";
 import { installationActor } from "../integrations/postgres.ts";
@@ -52,6 +55,7 @@ import {
 } from "./email-settings.ts";
 import {
   sendMail,
+  SMTP_DEFAULT_TIMEOUT_MS,
   type SmtpConnection,
   type SmtpMessage,
   type SmtpOptions,
@@ -243,6 +247,7 @@ export async function deleteEmailSettings(context: ActionContext) {
 }
 
 const testSlot = Symbol("private email test outcome");
+type TestRecord = NonNullable<TestedContext[typeof testSlot]>;
 type TestedContext = ActionContext & {
   [testSlot]?: {
     outcome: EmailTestOutcome;
@@ -265,7 +270,10 @@ type TestStage =
     readonly fromName: string;
     readonly address: string;
     readonly version: number;
+    readonly claim: CommandClaim;
   };
+
+const EMAIL_TEST_HOLD_MS = 2 * SMTP_DEFAULT_TIMEOUT_MS;
 
 const TEST_MESSAGE: Omit<SmtpMessage, "fromAddress" | "fromName" | "to"> = {
   subject: "Bakery test email",
@@ -336,7 +344,14 @@ async function runTest(
         dependencies.secretsKey,
         stored,
       );
+      const claim = await claimCommandReplay({
+        context: authorized,
+        metadata,
+        input: parsed,
+        holdMs: EMAIL_TEST_HOLD_MS,
+      });
       return {
+        claim,
         connection: {
           host: stored.host,
           port: stored.port,
@@ -355,14 +370,18 @@ async function runTest(
     },
   ) as TestStage;
   if ("replay" in stage) return stage.replay;
-  context.signal.throwIfAborted();
-  let outcome: EmailTestOutcome;
-  let address: string | null;
   if ("outcome" in stage) {
-    outcome = stage.outcome;
-    address = stage.address;
-  } else {
-    outcome = await (dependencies.send ?? sendMail)(
+    context.signal.throwIfAborted();
+    return await recordStage(authority, action, context, parsed, next, {
+      outcome: stage.outcome,
+      address: stage.address,
+      version: stage.version,
+    });
+  }
+  const claim = stage.claim;
+  try {
+    context.signal.throwIfAborted();
+    const outcome = await (dependencies.send ?? sendMail)(
       stage.connection,
       {
         ...TEST_MESSAGE,
@@ -375,16 +394,42 @@ async function runTest(
         allowPlainLoopback: dependencies.allowPlainLoopback,
       },
     );
-    address = stage.address;
+    return await recordStage(
+      authority,
+      action,
+      context,
+      parsed,
+      next,
+      { outcome, address: stage.address, version: stage.version },
+      claim,
+    );
+  } catch (error) {
+    await authority.run(action, context, parsed, async (authorized) => {
+      const { context: value } = installationActor(authorized);
+      await releaseCommandClaim(value.transaction, claim);
+    }).catch(() => undefined);
+    throw error;
   }
-  const tested = { outcome, address, version: stage.version };
-  return await authority.run(
-    action,
-    context,
-    parsed,
-    (authorized) =>
-      next(Object.assign(authorized, { [testSlot]: tested }) as TestedContext),
-  );
+}
+
+async function recordStage(
+  authority: ActionAuthorityRunner,
+  action: ActionDefinition,
+  context: ActionContext,
+  parsed: unknown,
+  next: (context: ActionContext) => Promise<unknown>,
+  tested: TestRecord,
+  claim?: CommandClaim,
+): Promise<unknown> {
+  return await authority.run(action, context, parsed, async (authorized) => {
+    if (claim) {
+      const { context: value } = installationActor(authorized);
+      await releaseCommandClaim(value.transaction, claim);
+    }
+    return await next(
+      Object.assign(authorized, { [testSlot]: tested }) as TestedContext,
+    );
+  });
 }
 
 /** emailSettings.test, after the send: records and audits the fixed outcome. */

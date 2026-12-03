@@ -37,6 +37,7 @@ export type PageHeaderProps = {
    * the p-18-0 head's 24px inset that lines up with a row's text.
    */
   flush?: boolean;
+  ruled?: boolean;
 };
 
 /** Title, count and tabs block that opens every product page (Paper 5J-0). */
@@ -48,6 +49,7 @@ export function PageHeader(
     description,
     flush,
     meta,
+    ruled = true,
     subtitle,
     summary,
     tabs,
@@ -63,6 +65,7 @@ export function PageHeader(
         data-state="default"
         data-aside={variant === "list" && aside ? "true" : undefined}
         data-flush={variant === "list" && flush ? "true" : undefined}
+        data-ruled={variant === "list" && !ruled ? "false" : undefined}
         data-ui-component="pageHeader"
         data-variant={variant}
       >
