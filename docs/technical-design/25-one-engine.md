@@ -107,7 +107,7 @@ coordination lane gate. After convergence there is one.
 - The **plan interpreter becomes the engine**. Its revisions stay append-only
   and pinned per run: revision 3 adds delivery facts and `forEach`, revision 4
   adds loop bounds, revision 5 adds bounded parallel `forEach` and ordered
-  collection, and revision 6 adds `route`.
+  collection, and a later revision adds `route`.
 
 The decision is recorded in
 [chapter 6, "Decision record: one interpreter"](06-workflows-delivery-and-acceptance.md#decision-record-one-interpreter-15-november-2026),
@@ -504,7 +504,7 @@ paths.
     coordinator effect; coordinator skills; save as workflow.
 14. **Split: lanes run definitions.** The five changes in section 5, capacity
     keys and the dispatcher (O2).
-15. **Teams.** `route` (revision 6), seats, the handoff kind, guards and
+15. **Teams.** `route` (revision 4), seats, the handoff kind, guards and
     counters, person and workflow seats, stuck signals, seat memory (O4, O5).
 16. **Boards.** Status starts, overlap per work item, event provenance, the
     board view (O9). After V2.
@@ -562,11 +562,11 @@ Readiness stays as decided: a label AND a workflow status (section 7).
 
 A workspace is where a step reads or changes files. It is optional.
 
-| Kind                                  | What it is                                                                                                    | Revision                                                                            |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `repository` (software-delivery pack) | A git checkout                                                                                                | A commit                                                                            |
-| `files` (kernel)                      | A plain tree of files, such as a video project folder or a dataset; a folder in the storage tree (section 17) | The digest of a manifest of paths, artifact versions and hashes (a folder snapshot) |
-| none                                  | Tool calls and documents only                                                                                 | n/a                                                                                 |
+| Kind                                  | What it is                                                                                                    | Revision                                                                        |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `repository` (software-delivery pack) | A git checkout                                                                                                | A commit                                                                        |
+| `files` (kernel)                      | A plain tree of files, such as a video project folder or a dataset; a folder in the storage tree (section 17) | The digest of a manifest of paths, file versions and hashes (a folder snapshot) |
+| none                                  | Tool calls and documents only                                                                                 | n/a                                                                             |
 
 A workspace kind implements four verbs: prepare a mount at a revision, capture a
 writable mount into a new revision, describe the difference between two
@@ -599,6 +599,17 @@ compile-time one-writer check across parallel lanes shipped next. A parallel
 lane names a `workspace` alias or none. For the one-writer rule a lane that
 names none may share every workspace, and such a lane cannot be split into a
 child task.
+
+**As shipped (#450, snapshots).** A declared name that matches a live folder
+`/projects/<project>/workspaces/<name>` of the work item's project is a files
+workspace, and it does not make the run need a repository. Admission checks the
+starter may read (or edit, for `write`) that folder, snapshots it and starts the
+run's chain. When a step that declares `write` completes, the host snapshots the
+folder again and appends the revision if it changed. A snapshot is the list of
+paths, storage file versions and hashes, kept in `bakery.storage_snapshot_files`
+under its revision; version pruning keeps any version a snapshot names. Every
+new project gets its `workspaces` folder when it is created. Mount scopes and
+the one-writer rule across runs are not shipped yet.
 
 ### 15.3 Kernel, review loop module and packs
 

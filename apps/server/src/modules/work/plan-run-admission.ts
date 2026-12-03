@@ -18,7 +18,6 @@ import {
   planHoldsUnsupportedNodes,
 } from "../workflow-adapter/plan-admission.ts";
 import { bindDefaultAgents } from "./default-agents.ts";
-import { deriveRunWorkspaceRequirement } from "./run-steps.ts";
 import {
   type AgentVersionSelection,
   type FrozenStepAgent,
@@ -57,6 +56,7 @@ export async function resolvePlanAdmission(
   options: {
     organizationId: string;
     definition: unknown;
+    requiresRepository: boolean;
     profileAgentBindings: Readonly<Record<string, string>> | undefined;
   },
 ): Promise<PlanAdmission> {
@@ -77,7 +77,7 @@ export async function resolvePlanAdmission(
   if (planHoldsUnsupportedNodes(result.document)) {
     conflict("workflow_not_executable");
   }
-  const document = deriveRunWorkspaceRequirement(options.definition).required
+  const document = options.requiresRepository
     ? result.document
     : await bindDefaultAgents(transaction, {
       organizationId: options.organizationId,

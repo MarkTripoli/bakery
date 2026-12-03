@@ -65,13 +65,14 @@ async function withFixture(run: (f: GitHubAppFixture) => Promise<void>) {
 async function storedSecret(
   f: GitHubAppFixture,
   organizationId: string,
+  provider = "signing",
 ): Promise<string> {
   const secretId = crypto.randomUUID();
   const versionId = crypto.randomUUID();
   storedSecrets.push(secretId);
   await f.pgDatabase.query(
-    "insert into bakery.secrets (id, organization_id, name) values ($1, $2, $3)",
-    [secretId, organizationId, `Export signing ${secretId}`],
+    "insert into bakery.secrets (id, organization_id, name, provider) values ($1, $2, $3, $4)",
+    [secretId, organizationId, `Export signing ${secretId}`, provider],
   );
   await f.pgDatabase.query(
     `insert into bakery.secret_versions (
