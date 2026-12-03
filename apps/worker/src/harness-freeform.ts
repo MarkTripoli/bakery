@@ -305,7 +305,9 @@ export function renderFreeformAnswer(options: {
     lines.push(
       `> The session was stopped before it finished: ${
         stopReason(options.stop, options.limits)
-      } after ${options.turns} turns. What follows is what it had produced.`,
+      } after ${
+        counted(options.turns, "turn")
+      }. What follows is what it had produced.`,
       "",
     );
   }
