@@ -1434,6 +1434,8 @@ export async function createRunCommand(
   await startFilesWorkspaces(transaction, {
     organizationId,
     runId: run.id,
+    principalId,
+    declared: workspaceRequirement.workspaces,
     workspaces: filesWorkspaces,
   });
   const taskUpdate = await transaction.query<{ id: string; version: number }>(

@@ -157,14 +157,31 @@ export async function startFilesWorkspaces(
   input: Readonly<{
     organizationId: string;
     runId: string;
+    principalId: string;
+    declared: readonly WorkspaceDeclaration[];
     workspaces: FilesWorkspaces;
   }>,
 ): Promise<void> {
   for (const [workspace, folderId] of Object.entries(input.workspaces)) {
+    const access = input.declared.find((entry) => entry.name === workspace)
+      ?.access;
     const revision = await snapshotFolder(tx, {
       organizationId: input.organizationId,
       folderId,
+      permitted: () =>
+        everyFolderPermits(tx, {
+          organizationId: input.organizationId,
+          principalId: input.principalId,
+          folderId,
+          need: access === "write" ? "edit" : "view",
+        }),
     });
+    if (revision === null) {
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "workspace_folder_not_permitted" },
+      });
+    }
     const started = await startWorkspaceChain(tx, {
       organizationId: input.organizationId,
       runId: input.runId,
@@ -209,13 +226,6 @@ export async function captureStepWorkspace(
   const folderId = row.snapshot.filesWorkspaces[declared.workspace.name];
   if (folderId === undefined) return;
   if (!await folderIsLive(tx, input.organizationId, folderId)) return;
-  const starterSeesEveryFolder = await everyFolderPermits(tx, {
-    organizationId: input.organizationId,
-    principalId: row.requested_by,
-    folderId,
-    need: "view",
-  });
-  if (!starterSeesEveryFolder) return;
   const chain = {
     organizationId: input.organizationId,
     runId: row.run_id,
@@ -226,8 +236,15 @@ export async function captureStepWorkspace(
   const revision = await snapshotFolder(tx, {
     organizationId: input.organizationId,
     folderId,
+    permitted: () =>
+      everyFolderPermits(tx, {
+        organizationId: input.organizationId,
+        principalId: row.requested_by,
+        folderId,
+        need: "view",
+      }),
   });
-  if (revision === head) return;
+  if (revision === null || revision === head) return;
   const appended = await appendWorkspaceRevision(tx, {
     ...chain,
     runStepId: input.runStepId,

@@ -14,6 +14,7 @@ import {
   withPgTransaction,
 } from "../../packages/persistence/src/postgres.ts";
 import { snapshotFolder } from "../../apps/server/src/modules/knowledge/storage-snapshots.ts";
+import { captureStepWorkspace } from "../../apps/server/src/modules/work/files-workspaces.ts";
 import {
   apiCall,
   expectJson,
@@ -664,6 +665,58 @@ const restrictFolder = async (fixture: WorkerFixture, id: string) => {
   );
 };
 
+async function untilALockWaits(fixture: WorkerFixture) {
+  for (let tries = 0; tries < 300; tries++) {
+    const waiting = await fixture.pgDatabase.query<{ count: number }>(
+      "select count(*)::integer as count from pg_locks where not granted",
+    );
+    if ((waiting.rows[0]?.count ?? 0) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("no lock wait appeared");
+}
+
+async function whileFileIsHeld<T>(
+  fixture: WorkerFixture,
+  folderId: string,
+  name: string,
+  operation: () => Promise<T>,
+  meanwhile: () => Promise<void>,
+): Promise<T> {
+  const database = openPgDatabase(
+    readDatabaseConfig(Deno.env.toObject(), "owner").url,
+    1,
+  );
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  try {
+    const holder = withPgTransaction(database, async (tx) => {
+      await tx.query(
+        "select id from bakery.storage_entries where parent_id = $1 and name = $2 for update",
+        [folderId, name],
+      );
+      held.resolve();
+      await release.promise;
+    });
+    await held.promise;
+    const running = operation();
+    await untilALockWaits(fixture);
+    await meanwhile();
+    release.resolve();
+    await holder;
+    return await running;
+  } finally {
+    release.resolve();
+    await closePgDatabase(database);
+  }
+}
+
+const restrictedLateFolder = async (fixture: WorkerFixture, folder: string) => {
+  const lateId = await makeFolder(fixture, `${folder}/late`);
+  await restrictFolder(fixture, lateId);
+  await putFile(fixture, `${folder}/late/secret.txt`, "late");
+};
+
 const pinnedPaths = async (fixture: WorkerFixture) =>
   (await fixture.pgDatabase.query<{ path: string }>(
     "select path from bakery.storage_snapshot_files where organization_id = $1 order by path",
@@ -724,7 +777,7 @@ Deno.test("purging a folder while a capture is open leaves no snapshot rows for 
         `/v1/storage/entries/${sub}/purge`,
         {},
       );
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await untilALockWaits(fixture);
       release.resolve();
       await capture;
       const response = await purge;
@@ -735,6 +788,106 @@ Deno.test("purging a folder while a capture is open leaves no snapshot rows for 
       release.resolve();
       await closePgDatabase(database);
     }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a capture waiting on a busy file checks the starter's access after it reads (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, folderId, startRun } = await studio(fixture);
+    await putFile(fixture, `${folder}/keep.txt`, "keep");
+    const member = await addMember(fixture, "jo", "developer");
+    const run = await expectJson<{ id: string }>(
+      await startRun(member.cookie),
+      201,
+    );
+    const { engine, owner } = await engineFor(fixture, run.id);
+    const key = await engine.findNext(run.id, owner);
+    assert(key);
+    assert((await engine.admit(key, owner)).jobId !== undefined);
+    await whileFileIsHeld(
+      fixture,
+      folderId,
+      "keep.txt",
+      () => takeOver(fixture, run.id, key.stepKey),
+      () => restrictedLateFolder(fixture, folder),
+    );
+    assertEquals(await chainFiles(fixture, run.id), [
+      { step: null, files: ["keep.txt"] },
+    ]);
+    assertEquals(await pinnedPaths(fixture), ["keep.txt"]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a start waiting on a busy file checks the starter's access after it reads (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, folderId, startRun } = await studio(fixture);
+    await putFile(fixture, `${folder}/keep.txt`, "keep");
+    const member = await addMember(fixture, "kim", "developer");
+    const response = await whileFileIsHeld(
+      fixture,
+      folderId,
+      "keep.txt",
+      () => startRun(member.cookie),
+      () => restrictedLateFolder(fixture, folder),
+    );
+    const problem = await expectJson<{ code: string }>(response, 409);
+    assertEquals(problem.code, "STATE_CONFLICT", JSON.stringify(problem));
+    assertEquals(await pinnedPaths(fixture), []);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a file added during a capture and purged before it commits leaves no snapshot row (#450)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, folderId, startRun } = await studio(fixture);
+    await putFile(fixture, `${folder}/keep.txt`, "keep");
+    const run = await expectJson<{ id: string }>(await startRun(), 201);
+    const { engine, owner } = await engineFor(fixture, run.id);
+    const key = await engine.findNext(run.id, owner);
+    assert(key);
+    assert((await engine.admit(key, owner)).jobId !== undefined);
+    await putFile(fixture, `${folder}/changed.txt`, "changed");
+    const { rows: [step] } = await fixture.pgDatabase.query<{ id: string }>(
+      "select id from bakery.run_steps where run_id = $1 and step_key = $2",
+      [run.id, key.stepKey],
+    );
+    const database = openPgDatabase(
+      readDatabaseConfig(Deno.env.toObject(), "owner").url,
+      1,
+    );
+    const purges: number[] = [];
+    try {
+      await withPgTransaction(database, async (tx) => {
+        const hooked = {
+          query: async (sql: string, args?: unknown[]) => {
+            const result = await tx.query(sql, args as never);
+            if (sql.includes("for share")) {
+              await putFile(fixture, `${folder}/arrived.txt`, "arrived");
+              const { rows: [entry] } = await fixture.pgDatabase.query<
+                { id: string }
+              >(
+                "select id from bakery.storage_entries where parent_id = $1 and name = 'arrived.txt'",
+                [folderId],
+              );
+              const purged = await apiCall(
+                fixture,
+                fixture,
+                "POST",
+                `/v1/storage/entries/${entry!.id}/purge`,
+                {},
+              );
+              purges.push(purged.status);
+              await purged.body?.cancel();
+            }
+            return result;
+          },
+        };
+        await captureStepWorkspace(hooked as never, {
+          organizationId: fixture.organizationId,
+          runStepId: step!.id,
+        });
+      });
+    } finally {
+      await closePgDatabase(database);
+    }
+    assertEquals(purges, [200]);
+    assertEquals(await pinnedPaths(fixture), ["changed.txt", "keep.txt"]);
   }, { env: presetBudgetEnv }));
 
 Deno.test("an automation of a workflow that writes a project folder needs no repository (#450)", () =>

@@ -48,10 +48,14 @@ const TREE = `with recursive tree as (
 
 export async function snapshotFolder(
   tx: PgTransactionClient,
-  input: Readonly<{ organizationId: string; folderId: string }>,
-): Promise<string> {
+  input: Readonly<{
+    organizationId: string;
+    folderId: string;
+    permitted?: () => Promise<boolean>;
+  }>,
+): Promise<string | null> {
   const key = [input.organizationId, input.folderId];
-  await tx.query(
+  const locked = await tx.query<{ id: string }>(
     `${TREE}
      select entry.id from bakery.storage_entries entry
       where entry.organization_id = $1
@@ -67,9 +71,10 @@ export async function snapshotFolder(
        join bakery.storage_file_versions version
          on version.organization_id = $1
         and version.id = tree.current_version_id
-      where tree.kind = 'file'`,
-    key,
+      where tree.kind = 'file' and tree.id = any($3::uuid[])`,
+    [...key, locked.rows.map((row) => row.id)],
   );
+  if (input.permitted && !await input.permitted()) return null;
   const revision = await filesWorkspaceRevision({ entries: files.rows });
   await tx.query(
     `insert into bakery.storage_snapshot_files
