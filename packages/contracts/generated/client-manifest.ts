@@ -23759,9 +23759,10 @@ export const clientManifest = {
             "github",
             "anthropic",
             "openai",
-            "openrouter"
+            "openrouter",
+            "signing"
           ],
-          "description": "Fixed credential verifier; no caller-selected endpoint. github is checked against the GitHub user read; anthropic, openai and openrouter (a coding agent's model API key) are checked once against that provider's fixed models read."
+          "description": "Fixed credential verifier; no caller-selected endpoint. github is checked against the GitHub user read; anthropic, openai and openrouter (a coding agent's model API key) are checked once against that provider's fixed models read; signing is a key Bakery signs outgoing deliveries with, at least 32 bytes and never sent to any provider."
         },
         "name": {
           "type": "string",
@@ -54826,7 +54827,8 @@ export const clientManifest = {
                   "github",
                   "anthropic",
                   "openai",
-                  "openrouter"
+                  "openrouter",
+                  "signing"
                 ],
                 "description": "Credential verifier the secret was checked by: github, or anthropic, openai or openrouter for a coding agent's model API key."
               },
@@ -82169,7 +82171,8 @@ export const clientManifest = {
             "github",
             "anthropic",
             "openai",
-            "openrouter"
+            "openrouter",
+            "signing"
           ],
           "description": "Credential verifier the secret was checked by: github, or anthropic, openai or openrouter for a coding agent's model API key."
         },

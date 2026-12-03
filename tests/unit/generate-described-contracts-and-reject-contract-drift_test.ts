@@ -884,10 +884,13 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "33bdddc5e6cf3d2ff92453e9954320abc9b1502d",
+    "efbed25ed2f437d46a36c88a7cd1a09338bc854e",
   ];
-  const installationScopeBase = "c2ba1023e31fda5cb230297aec915b823bc2cd50";
-  const installationScopeDigest =
+  const signingSecretBase = "33bdddc5e6cf3d2ff92453e9954320abc9b1502d";
+  const signingSecretDigest =
+    "sha256:f01c2d59a99ca76043fe2ecab9c35ac1e416b7d7cae44db045f8a700a4e41039";
+  const scopeApprovalBase = "c2ba1023e31fda5cb230297aec915b823bc2cd50";
+  const scopeApprovalDigest =
     "sha256:de00cc6ed9ea27d6d0d4df0234e813aae68bef61317e2c8493f87c5b9c7941fb";
   const contentPresetBase = "52123eaec678e5bed4a665a192c3fc5be242713e";
   const contentPresetDigest =
@@ -980,7 +983,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:942bce752b54b19d17c76640cd9d65d789380439cc8580eefb304f2dce13422e";
+    "sha256:2df77c2ee36a0b719eaba8abc6199d70395182a3e7cc5ed425cdf3969a02a4dd";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1428,7 +1431,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
-    installationScope,
+    signingSecret,
+    scopeApproval,
     contentPreset,
     repoFree,
     effectRename,
@@ -1464,7 +1468,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
-      installationScope,
+      signingSecret,
+      scopeApproval,
       contentPreset,
       repoFree,
       effectRename,
@@ -1503,7 +1508,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
-      [[installationScopeBase], installationScopeDigest],
+      [[signingSecretBase], signingSecretDigest],
+      [[scopeApprovalBase], scopeApprovalDigest],
       [[contentPresetBase], contentPresetDigest],
       [[repoFreeBase], repoFreeDigest],
       [[effectRenameBase], effectRenameDigest],

@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "33bdddc5e6cf3d2ff92453e9954320abc9b1502d"
+    "efbed25ed2f437d46a36c88a7cd1a09338bc854e"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:942bce752b54b19d17c76640cd9d65d789380439cc8580eefb304f2dce13422e",
-  "reason": "Evaluation pin definitions say which built-in workflow they stand for (#442): EvaluationPinDefinition gains a required, nullable catalogKey, onto main 33bdddc5. The earlier approval for c2ba1023 is displaced.",
+  "targetCompatibilityDigest": "sha256:2df77c2ee36a0b719eaba8abc6199d70395182a3e7cc5ed425cdf3969a02a4dd",
+  "reason": "Evaluation pin definitions say which built-in workflow they stand for (#442): EvaluationPinDefinition gains a required, nullable catalogKey, onto main efbed25e. The earlier approval for 33bdddc5 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "33bdddc5e6cf3d2ff92453e9954320abc9b1502d"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:f01c2d59a99ca76043fe2ecab9c35ac1e416b7d7cae44db045f8a700a4e41039",
+      "reason": "A signing secret kind for event export destinations (#21): SecretCreate.provider and SecretMetadata.provider gain signing, onto main 33bdddc5. The earlier approval for c2ba1023 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

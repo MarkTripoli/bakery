@@ -6316,6 +6316,7 @@ test.describe("a written content task", () => {
             subjectId: runId,
             runId,
             scope: { stage: "step" },
+            expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
           }),
         ],
       },
@@ -6334,6 +6335,9 @@ test.describe("a written content task", () => {
     const pane = page.locator('[data-ui-region="step-approval"]');
     await expect(pane).toBeVisible();
     await expect(pane).toHaveAttribute("aria-label", "Draft");
+    await expect(pane).toContainText(
+      /the request expires [A-Z][a-z]{2} \d{1,2}, \d{4}/,
+    );
     await still(page, "content-task-approval");
     await page.getByRole("button", { name: "Reject", exact: true }).click();
     const dialog = page.getByRole("alertdialog", { name: "Reject the draft?" });
