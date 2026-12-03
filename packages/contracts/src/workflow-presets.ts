@@ -581,7 +581,7 @@ function videoFactoryPreset(): WorkflowPresetDefinition {
     slug: "preset:video-factory",
     nameKey: "workflowPresets.videoFactory.name",
     defaultBudgetLimitUsd: "20.00",
-    digest: "ba4e24c8042d849f6cd943d623d95ca64e56d00804c9e5a6d9571bae6463f683",
+    digest: "48d2e466ac3bec14396d5c04932fc5485ac0ccdb191e163e4927e4f9133e5236",
     sourceYaml: JSON.stringify(VIDEO_FACTORY_DEFINITION, null, 2),
     spec: VIDEO_FACTORY_DEFINITION,
     stages: Object.freeze([]),

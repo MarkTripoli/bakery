@@ -40,7 +40,6 @@ function mediaToolsOf(node: unknown, into: Set<string>): Set<string> {
 }
 
 function withMediaConnection(node: unknown, connectionId: string): unknown {
-  if (node === MEDIA_REFERENCE) return connectionId;
   if (Array.isArray(node)) {
     return node.map((child) => withMediaConnection(child, connectionId));
   }
@@ -48,7 +47,12 @@ function withMediaConnection(node: unknown, connectionId: string): unknown {
   return Object.fromEntries(
     Object.entries(node).map((
       [key, child],
-    ) => [key, withMediaConnection(child, connectionId)]),
+    ) => [
+      key,
+      key === "connectionId" && child === MEDIA_REFERENCE
+        ? connectionId
+        : withMediaConnection(child, connectionId),
+    ]),
   );
 }
 
@@ -133,6 +137,14 @@ export async function bindPresetMedia(
       pins.map((pin) => pin.stepKey),
     ],
   );
+  if (current.rows.length === 0) {
+    await writeToolCallBindings(transaction, {
+      organizationId: facts.organizationId,
+      workflowVersionId: facts.workflowVersionId,
+      pins,
+    });
+    return found.connectionId;
+  }
   const pinned = current.rows.length === pins.length &&
     pins.every((pin) =>
       current.rows.some((row) =>
@@ -142,20 +154,9 @@ export async function bindPresetMedia(
       )
     );
   if (!pinned) {
-    await transaction.query(
-      `delete from bakery.capability_bindings
-        where organization_id = $1 and workflow_version_id = $2
-          and step_key = any($3::text[])`,
-      [
-        facts.organizationId,
-        facts.workflowVersionId,
-        pins.map((pin) => pin.stepKey),
-      ],
-    );
-    await writeToolCallBindings(transaction, {
-      organizationId: facts.organizationId,
-      workflowVersionId: facts.workflowVersionId,
-      pins,
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "media_connection_changed" },
     });
   }
   return found.connectionId;

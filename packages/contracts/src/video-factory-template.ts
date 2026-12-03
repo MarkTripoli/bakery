@@ -352,7 +352,7 @@ export const VIDEO_FACTORY_DEFINITION: WorkflowPresetDocument = Object.freeze({
       id: "publish",
       name: "Publish the video",
       description: "Saves the approved cut as the task's video.",
-      needs: Object.freeze(["unapproved"]),
+      needs: Object.freeze(["recut"]),
       if: APPROVED_CUT,
       uses: "artifact.publish",
       with: Object.freeze({ artifact: "$step.recut.currentCandidate.cut" }),

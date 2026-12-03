@@ -144,7 +144,9 @@ export async function saveReturnedFile(
         currentVersionId: parent.current_version_id,
       },
       version: {
-        parentVersionId: parent.current_version_id,
+        parentVersionId: parent.current_version_id === null
+          ? null
+          : `"${parent.current_version_id}"`,
         runStepId: row.run_step_id,
         authorId: request.requestedBy,
         subjectHeadSha: null,
