@@ -40,7 +40,6 @@ import {
 import {
   mergeByTime,
   passName,
-  phaseOf,
   repeatedStepKeys,
   stepLabels,
   stepPhrase,
@@ -706,7 +705,7 @@ export function TaskRunSection(
   const liveRefused = guest && connectivity === "unknown";
   const phase = activeRun && run.data !== undefined &&
       !["completed", "canceled"].includes(run.data.status)
-    ? phaseOf(steps.data?.items.at(-1))
+    ? run.data.currentPhase
     : undefined;
   const timelineProps = {
     label: t("tasks.run.timeline"),

@@ -30,7 +30,10 @@ import {
   readRunsWaitingOnAgent,
 } from "../execution/worker-agents.ts";
 import { readRunReleaseStep } from "../workflow-adapter/release-step.ts";
-import { withStepPasses } from "../workflow-adapter/step-passes.ts";
+import {
+  readCurrentPhase,
+  withStepPasses,
+} from "../workflow-adapter/step-passes.ts";
 import {
   readLimitStop,
   readSeatLimitStop,
@@ -436,6 +439,10 @@ export function createRunQueryHandlers(secret: string) {
           : null,
         seatLimitStop: run.status === "failed" &&
           await readSeatLimitStop(transaction, organizationId, run.id),
+        ...await readCurrentPhase(transaction, {
+          organizationId,
+          runId: run.id,
+        }),
       };
     },
 

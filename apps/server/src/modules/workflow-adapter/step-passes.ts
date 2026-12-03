@@ -91,6 +91,22 @@ async function readBuiltPhases(
   }));
 }
 
+export async function readCurrentPhase(
+  transaction: Pick<PgTransactionClient, "query">,
+  input: Readonly<{ organizationId: string; runId: string }>,
+): Promise<{ currentPhase?: DocumentPhase }> {
+  const newest = await transaction.query<{ stepKey: string }>(
+    `select step_key as "stepKey" from bakery.run_steps
+      where organization_id = $1 and run_id = $2
+      order by position desc, id desc
+      limit 1`,
+    [input.organizationId, input.runId],
+  );
+  const [step] = await withStepPasses(transaction, input, newest.rows);
+  const phase = step?.passes?.find((pass) => pass.phase !== undefined)?.phase;
+  return phase === undefined ? {} : { currentPhase: phase };
+}
+
 export async function withStepPasses<Item extends Keyed>(
   transaction: Pick<PgTransactionClient, "query">,
   input: Readonly<{ organizationId: string; runId: string }>,

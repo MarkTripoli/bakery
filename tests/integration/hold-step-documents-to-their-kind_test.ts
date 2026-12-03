@@ -244,7 +244,15 @@ Deno.test("a Deliver build takes one phase of the published plan at a time (#429
       return { stepKey: build.stepKey, phase: job.rows[0].input.phase };
     };
 
+    const currentPhase = async () =>
+      (await expectJson<{ currentPhase?: unknown }>(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`),
+        200,
+      )).currentPhase;
+    assertEquals(await currentPhase(), undefined);
+
     const first = await buildNext();
+    assertEquals(await currentPhase(), first.phase);
     assertEquals(first.phase, { number: 1, total: 2, title: "Retry uploads" });
     const head = "a".repeat(40);
     await complete(first.stepKey, {
@@ -272,6 +280,7 @@ Deno.test("a Deliver build takes one phase of the published plan at a time (#429
     });
 
     const second = await buildNext();
+    assertEquals(await currentPhase(), second.phase);
     assertEquals(second.phase, { number: 2, total: 2, title: "Show retries" });
     assertEquals(
       [first.stepKey, check.stepKey, review.stepKey, second.stepKey],

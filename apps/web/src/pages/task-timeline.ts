@@ -114,8 +114,8 @@ export function stepTitle(t: Translator, step: PlacedStep): string {
     : t("tasks.run.step.numbered", { step: title, number: looped.pass });
 }
 
-export function phaseOf(step: Pick<RunStep, "passes"> | undefined) {
-  return step?.passes?.find((pass) => pass.phase !== undefined)?.phase;
+function phaseOf(step: Pick<RunStep, "passes">) {
+  return step.passes?.find((pass) => pass.phase !== undefined)?.phase;
 }
 
 export function stepTitleAmong(
