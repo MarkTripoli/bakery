@@ -154,13 +154,14 @@ function usePathShownWhenConnectionDropped(): string | null {
   const [shown, setShown] = useState<string | null>(null);
   useEffect(() =>
     onlineManager.subscribe((online) => {
+      if (online) return;
       const firstLoading = client.getQueryCache().findAll({
         predicate: (query) =>
           query.state.data === undefined &&
           query.state.errorUpdateCount === 0 &&
           query.state.fetchStatus !== "idle",
       }).length > 0;
-      setShown(online || firstLoading ? null : router.state.location.pathname);
+      setShown(firstLoading ? null : router.state.location.pathname);
     }), [client, router]);
   return shown;
 }
