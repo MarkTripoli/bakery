@@ -71,7 +71,9 @@ export function createRemoteMcpToolTransport(deps: {
   secretsKey: SecretsKeyConfig | undefined;
   transport: McpTransport;
   deadlineMs?: number;
+  maxResultBytes?: number;
 }): McpToolTransport {
+  const maxResultBytes = deps.maxResultBytes ?? MCP_CALL_MAX_RESULT_BYTES;
   return {
     async invoke(input) {
       // Everything the exchange needs is read first and the transaction ends
@@ -187,7 +189,7 @@ export function createRemoteMcpToolTransport(deps: {
         : { content: called.result.content ?? [] };
       if (
         new TextEncoder().encode(JSON.stringify(answer)).length >
-          MCP_CALL_MAX_RESULT_BYTES
+          maxResultBytes
       ) throw new McpToolCallError("result_too_large");
       return answer;
     },

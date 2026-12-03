@@ -25,8 +25,16 @@ import type {
   EngineStepResult,
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
+import type { ReturnedFileLimits } from "@bakery/config";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
-import { saveReturnedFile, splitReturnedFile } from "./returned-file.ts";
+import {
+  createFileHold,
+  DEFAULT_RETURNED_FILE_LIMITS,
+  liftingTransport,
+  readReturnedFile,
+  saveReturnedFile,
+  splitReturnedFile,
+} from "./returned-file.ts";
 
 /**
  * The `tool.call` step (#435, docs/technical-design/25-one-engine.md 15.4): one
@@ -75,6 +83,8 @@ export type ToolCallStepDeps = Readonly<{
     connectionId: string,
   ) => Promise<ToolConnectionKind | null>;
   blobStore?: OrganizationBlobStore;
+  returnedFile?: ReturnedFileLimits;
+  fileFetch?: typeof fetch;
 }>;
 
 export const TOOL_CALL_ACTION = "tool.call";
@@ -132,18 +142,22 @@ export function createToolCallStepRunner(
 ): EngineStepRunner {
   const connection = connectionInvokeDeps(deps.registry, deps.providerRequests);
   const kindOf = deps.connectionKind ?? postgresConnectionKind(deps.database);
+  const fileLimits = deps.returnedFile ?? DEFAULT_RETURNED_FILE_LIMITS;
+  const fileHold = createFileHold();
+  const mcpDeps = deps.mcp === undefined ? undefined : {
+    ...deps.mcp,
+    transport: liftingTransport(deps.mcp.transport, fileLimits, fileHold),
+  };
   // The ledger that carries a write to an MCP tool: the same executor an
   // integration write uses, with the MCP port beside the integration registry.
-  const mcpExecutor = deps.mcp === undefined
-    ? undefined
-    : createEffectExecutor({
-      database: deps.database,
-      registry: deps.registry,
-      snapshotsFor: connection.snapshotsFor,
-      providerRequests: deps.providerRequests,
-      mcp: createMcpEffectPort({ database: deps.database, mcp: deps.mcp }),
-      ...deps.effects,
-    });
+  const mcpExecutor = mcpDeps === undefined ? undefined : createEffectExecutor({
+    database: deps.database,
+    registry: deps.registry,
+    snapshotsFor: connection.snapshotsFor,
+    providerRequests: deps.providerRequests,
+    mcp: createMcpEffectPort({ database: deps.database, mcp: mcpDeps }),
+    ...deps.effects,
+  });
 
   /**
    * A tool on an MCP connection. The step must have been pinned at publish (the
@@ -162,7 +176,7 @@ export function createToolCallStepRunner(
     request: EngineStepRequest,
     input: { connectionId: string; tool: string; arguments: unknown },
   ): Promise<EngineStepResult> {
-    if (deps.mcp === undefined) {
+    if (mcpDeps === undefined) {
       return failed(
         "TOOL_CALL_MCP_UNAVAILABLE",
         "This server has no MCP tool broker configured.",
@@ -279,7 +293,7 @@ export function createToolCallStepRunner(
       });
     }
     try {
-      const result = await invokeMcpTool(deps.mcp, {
+      const result = await invokeMcpTool(mcpDeps, {
         organizationId: request.organizationId,
         actorRef: request.requestedBy,
         connectionId: input.connectionId,
@@ -550,10 +564,16 @@ export function createToolCallStepRunner(
     if (split === "refused") {
       return failed(
         "TOOL_CALL_FILE_REFUSED_SHAPE",
-        "The tool's file must be one base64 file of at most 40 KB with a media type.",
+        "The tool's file must be one base64 file or one https link, with a media type.",
       );
     }
     try {
+      const bytes = await readReturnedFile(split.file, {
+        organizationId: request.organizationId,
+        limits: fileLimits,
+        hold: fileHold,
+        ...(deps.fileFetch === undefined ? {} : { fileFetch: deps.fileFetch }),
+      });
       const saved = await saveReturnedFile(
         {
           database: deps.database,
@@ -563,7 +583,7 @@ export function createToolCallStepRunner(
         },
         request,
         declared,
-        split.file,
+        bytes,
       );
       const verdict = await probeVerdictOf(
         request.organizationId,

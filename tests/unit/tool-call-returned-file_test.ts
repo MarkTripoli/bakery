@@ -1,41 +1,212 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
+import { StandardError } from "../../packages/contracts/src/http.ts";
+import { readReturnedFileLimits } from "@bakery/config";
 import {
-  RETURNED_FILE_MAX_BYTES,
+  createFileHold,
+  liftReturnedFile,
+  readReturnedFile,
+  type ReturnedFile,
   splitReturnedFile,
 } from "../../apps/server/src/modules/tool-call/returned-file.ts";
+import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { HumanApprovalInputSchema } from "../../packages/contracts/src/human-approval.ts";
 
-const base64Of = (size: number) => btoa("a".repeat(size));
+const ORGANIZATION = "00000000-0000-4000-8000-000000000001";
+const LIMITS = { inlineMaxBytes: 1024 * 1024, fetchMaxBytes: 512 * 1024 };
 
-Deno.test("a returned file up to 40 KB is split from the rest of the tool's result (#442)", () => {
+function bytesOf(size: number): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from({ length: size }, (_, index) => (index * 31) % 251);
+}
+
+function base64Of(bytes: Uint8Array): string {
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text);
+}
+
+function fileOf(result: unknown): ReturnedFile {
+  const split = splitReturnedFile(result);
+  assert(typeof split === "object", JSON.stringify(split));
+  return split.file;
+}
+
+async function reasonOf(promise: Promise<unknown>): Promise<unknown> {
+  const error = await assertRejects(() => promise, StandardError);
+  return (error as StandardError).params?.reason;
+}
+
+Deno.test("a 200 KB inline file is split from the tool's result and read back byte for byte (#442)", async () => {
+  const content = bytesOf(200 * 1024);
   const split = splitReturnedFile({
     costUsd: 0.6,
-    file: {
-      mediaType: "video/mp4",
-      contentBase64: base64Of(RETURNED_FILE_MAX_BYTES),
-    },
+    file: { mediaType: "video/mp4", contentBase64: base64Of(content) },
   });
-  assert(typeof split === "object");
+  assert(typeof split === "object", String(split));
   assertEquals(split.rest, { costUsd: 0.6 });
-  assertEquals(split.file.mediaType, "video/mp4");
+  const read = await readReturnedFile(split.file, {
+    organizationId: ORGANIZATION,
+    limits: LIMITS,
+    hold: createFileHold(),
+  });
+  assertEquals(read.mediaType, "video/mp4");
+  assertEquals(read.content, content);
 });
 
-Deno.test("a returned file over 40 KB or without a media type is refused, and no file is missing (#442)", () => {
+Deno.test("an inline file is kept aside when the tool answers, so the answer stays small, and only its own organization reads it back (#442)", async () => {
+  const content = bytesOf(200 * 1024);
+  const hold = createFileHold();
+  const lifted = await liftReturnedFile(
+    {
+      costUsd: 0.6,
+      file: { mediaType: "video/mp4", contentBase64: base64Of(content) },
+    },
+    ORGANIZATION,
+    LIMITS,
+    hold,
+  ) as Record<string, unknown>;
+  assert(JSON.stringify(lifted).length < 1024, JSON.stringify(lifted));
+  const file = fileOf(lifted);
+  assert("heldId" in file);
+  assertEquals(file.sha256, await sha256Bytes(content));
+  assertEquals(file.sizeBytes, content.byteLength);
+  const context = { organizationId: ORGANIZATION, limits: LIMITS, hold };
+  const foreign = await readReturnedFile(file, {
+    ...context,
+    organizationId: crypto.randomUUID(),
+  });
+  assertEquals(foreign.content, null);
+  assertEquals(foreign.sha256, file.sha256);
+  const read = await readReturnedFile(file, context);
+  assertEquals(read.content, content);
+  assertEquals(read.sizeBytes, content.byteLength);
+  assertEquals((await readReturnedFile(file, context)).content, content);
+});
+
+Deno.test("an inline file over the configured ceiling is refused by name (#442)", async () => {
+  const limits = { inlineMaxBytes: 1024, fetchMaxBytes: 512 * 1024 };
+  const inline = {
+    mediaType: "video/mp4",
+    contentBase64: base64Of(bytesOf(4096)),
+  };
+  const hold = createFileHold();
+  const lifted = await liftReturnedFile(
+    { file: inline },
+    ORGANIZATION,
+    limits,
+    hold,
+  );
+  const context = { organizationId: ORGANIZATION, limits, hold };
   assertEquals(
-    splitReturnedFile({
-      file: {
-        mediaType: "video/mp4",
-        contentBase64: base64Of(RETURNED_FILE_MAX_BYTES + 3),
-      },
+    await reasonOf(readReturnedFile(fileOf(lifted), context)),
+    "returned_file_too_large",
+  );
+  assertEquals(
+    await reasonOf(readReturnedFile(fileOf({ file: inline }), context)),
+    "returned_file_too_large",
+  );
+});
+
+Deno.test("a file over the inline ceiling is delivered by link, fetched and read back (#442)", async () => {
+  const content = bytesOf(300 * 1024);
+  const asked: string[] = [];
+  const fileFetch = ((input: string | URL | Request) => {
+    asked.push(String(input));
+    return Promise.resolve(new Response(content, { status: 200 }));
+  }) as typeof fetch;
+  const read = await readReturnedFile(
+    fileOf({
+      file: { mediaType: "video/mp4", url: "https://media.example.com/cut" },
     }),
+    {
+      organizationId: ORGANIZATION,
+      limits: { inlineMaxBytes: 1024, fetchMaxBytes: 512 * 1024 },
+      hold: createFileHold(),
+      fileFetch,
+    },
+  );
+  assertEquals(asked, ["https://media.example.com/cut"]);
+  assertEquals(read.content, content);
+});
+
+Deno.test("a linked file over the fetch ceiling, at a refused address, or answered with an error is refused by name (#442)", async () => {
+  const linked = fileOf({
+    file: { mediaType: "video/mp4", url: "https://media.example.com/cut" },
+  });
+  const context = {
+    organizationId: ORGANIZATION,
+    limits: { inlineMaxBytes: 1024, fetchMaxBytes: 64 * 1024 },
+    hold: createFileHold(),
+  };
+  const answering = (response: Response) =>
+    (() => Promise.resolve(response)) as unknown as typeof fetch;
+  assertEquals(
+    await reasonOf(readReturnedFile(linked, {
+      ...context,
+      fileFetch: answering(new Response(bytesOf(64 * 1024 + 1))),
+    })),
+    "returned_file_too_large",
+  );
+  assertEquals(
+    await reasonOf(readReturnedFile(linked, {
+      ...context,
+      fileFetch: answering(new Response("gone", { status: 404 })),
+    })),
+    "returned_file_fetch_failed",
+  );
+  for (
+    const url of [
+      "https://127.0.0.1/cut.mp4",
+      "https://10.0.0.8/cut.mp4",
+      "http://media.example.com/cut.mp4",
+    ]
+  ) {
+    assertEquals(
+      await reasonOf(
+        readReturnedFile(
+          fileOf({ file: { mediaType: "video/mp4", url } }),
+          context,
+        ),
+      ),
+      "returned_file_address_refused",
+      url,
+    );
+  }
+});
+
+Deno.test("a returned file without a media type is refused, and no file is missing (#442)", () => {
+  assertEquals(
+    splitReturnedFile({ file: { contentBase64: base64Of(bytesOf(3)) } }),
     "refused",
   );
   assertEquals(
-    splitReturnedFile({ file: { contentBase64: base64Of(3) } }),
+    splitReturnedFile({ file: { mediaType: "video/mp4", url: "not a url" } }),
     "refused",
   );
   assertEquals(splitReturnedFile({ costUsd: 0.6 }), "missing");
   assertEquals(splitReturnedFile(null), "missing");
+});
+
+Deno.test("the returned-file ceilings default to 16 MiB inline and 256 MiB fetched, and read from the configuration (#442)", () => {
+  assertEquals(readReturnedFileLimits({}), {
+    inlineMaxBytes: 16 * 1024 * 1024,
+    fetchMaxBytes: 256 * 1024 * 1024,
+  });
+  assertEquals(
+    readReturnedFileLimits({
+      BAKERY_RETURNED_FILE_INLINE_MAX_BYTES: "2048",
+      BAKERY_RETURNED_FILE_FETCH_MAX_BYTES: "4096",
+    }),
+    { inlineMaxBytes: 2048, fetchMaxBytes: 4096 },
+  );
+  for (const bad of ["0", "-1", "1.5", "lots", String(2 * 1024 ** 3)]) {
+    let thrown = "";
+    try {
+      readReturnedFileLimits({ BAKERY_RETURNED_FILE_INLINE_MAX_BYTES: bad });
+    } catch (error) {
+      thrown = (error as Error).message;
+    }
+    assertEquals(thrown, "RETURNED_FILE_LIMIT_INVALID", bad);
+  }
 });
 
 Deno.test("an approval may continue the run on request changes, and nothing else (#442)", () => {

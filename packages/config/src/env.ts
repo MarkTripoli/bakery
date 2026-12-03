@@ -535,7 +535,49 @@ export type RuntimeConfig = {
    * #77); server only. Absent means this server offers no app updates.
    */
   desktopUpdateFeed?: DesktopUpdateFeed;
+  returnedFile?: ReturnedFileLimits;
 };
+
+export const RETURNED_FILE_INLINE_MAX_BYTES_DEFAULT = 16 * 1024 * 1024;
+export const RETURNED_FILE_FETCH_MAX_BYTES_DEFAULT = 256 * 1024 * 1024;
+const RETURNED_FILE_LIMIT_CEILING = 1024 * 1024 * 1024;
+export const RETURNED_FILE_LIMIT_VARIABLES = [
+  "BAKERY_RETURNED_FILE_INLINE_MAX_BYTES",
+  "BAKERY_RETURNED_FILE_FETCH_MAX_BYTES",
+] as const;
+
+export type ReturnedFileLimits = Readonly<{
+  inlineMaxBytes: number;
+  fetchMaxBytes: number;
+}>;
+
+function readByteLimit(raw: string | undefined, fallback: number): number {
+  const value = raw?.trim();
+  if (!value) return fallback;
+  if (!/^[1-9][0-9]*$/.test(value)) {
+    throw new Error("RETURNED_FILE_LIMIT_INVALID");
+  }
+  const bytes = Number(value);
+  if (!Number.isSafeInteger(bytes) || bytes > RETURNED_FILE_LIMIT_CEILING) {
+    throw new Error("RETURNED_FILE_LIMIT_INVALID");
+  }
+  return bytes;
+}
+
+export function readReturnedFileLimits(
+  env: Record<string, string | undefined>,
+): ReturnedFileLimits {
+  return {
+    inlineMaxBytes: readByteLimit(
+      env.BAKERY_RETURNED_FILE_INLINE_MAX_BYTES,
+      RETURNED_FILE_INLINE_MAX_BYTES_DEFAULT,
+    ),
+    fetchMaxBytes: readByteLimit(
+      env.BAKERY_RETURNED_FILE_FETCH_MAX_BYTES,
+      RETURNED_FILE_FETCH_MAX_BYTES_DEFAULT,
+    ),
+  };
+}
 
 const BUDGET_INSTALLATION_LIMIT =
   "BAKERY_BUDGET_INSTALLATION_MONTHLY_LIMIT_USD";
@@ -1176,6 +1218,14 @@ export function readRuntimeConfig(
   const draftIsolationLauncher = kind === "server"
     ? readDraftIsolationLauncher(env)
     : undefined;
+  let returnedFile: ReturnedFileLimits | undefined;
+  if (kind === "server") {
+    try {
+      returnedFile = readReturnedFileLimits(env);
+    } catch {
+      invalidConfig.push(...RETURNED_FILE_LIMIT_VARIABLES);
+    }
+  }
   const config: RuntimeConfig = {
     sentry: readSentryConfig(env, kind, environment),
     ...(draftIsolationLauncher ? { draftIsolationLauncher } : {}),
@@ -1194,6 +1244,7 @@ export function readRuntimeConfig(
     ...(storageLocalRoot ? { storageLocalRoot } : {}),
     ...(desktopUpdateFeed ? { desktopUpdateFeed } : {}),
     ...(deliveryTarget ? { deliveryTarget } : {}),
+    ...(returnedFile ? { returnedFile } : {}),
     ...(artifactPreviewOrigin ? { artifactPreviewOrigin } : {}),
     environment,
     host,

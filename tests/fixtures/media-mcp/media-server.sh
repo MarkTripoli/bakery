@@ -9,6 +9,9 @@ const box = (type, body) => {
   head.write(type, 4, "latin1");
   return Buffer.concat([head, body]);
 };
+const PAD = Number(process.env.MEDIA_RENDER_PAD_BYTES || 0);
+const LINK = process.env.MEDIA_RENDER_LINK || "";
+let lastCut = Buffer.alloc(0);
 const mp4 = (durationMs) => {
   const mvhd = Buffer.alloc(100);
   mvhd.writeUInt32BE(1000, 12);
@@ -20,7 +23,9 @@ const mp4 = (durationMs) => {
   mvhd.writeUInt32BE(0x40000000, 68);
   mvhd.writeUInt32BE(2, 96);
   const ftyp = Buffer.concat([Buffer.from("isom", "latin1"), Buffer.alloc(4), Buffer.from("isomiso2mp41", "latin1")]);
-  return Buffer.concat([box("ftyp", ftyp), box("moov", box("mvhd", mvhd))]);
+  const boxes = [box("ftyp", ftyp), box("moov", box("mvhd", mvhd))];
+  if (PAD > 0) boxes.push(box("free", Buffer.alloc(PAD, 7)));
+  return Buffer.concat(boxes);
 };
 const object = { type: "object" };
 const key = { requestKey: { type: "string" } };
@@ -42,16 +47,20 @@ const answer = (name, args) => {
   }
   if (name === "voiceover") return { audio: "voiceover-1", costUsd: COST.voiceover };
   const durationMs = 1000 * (args.clips.length + (args.edits ? 1 : 0));
+  lastCut = mp4(durationMs);
   return {
     costUsd: COST.render,
     clips: args.clips.length,
-    file: { mediaType: "video/mp4", contentBase64: mp4(durationMs).toString("base64") },
+    file: LINK
+      ? { mediaType: "video/mp4", url: LINK }
+      : { mediaType: "video/mp4", contentBase64: lastCut.toString("base64") },
   };
 };
 rl.on("line", (line) => {
   const m = JSON.parse(line);
   if (m.id === undefined) return;
   if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: "2026-07-28", capabilities: { tools: {} }, serverInfo: { name: "media-stand-in", version: "1" } } });
+  if (m.method === "media/cut") return send({ id: m.id, result: { contentBase64: lastCut.toString("base64") } });
   if (m.method === "tools/list") return send({ id: m.id, result: { tools } });
   if (m.method === "tools/call" && tools.some((tool) => tool.name === m.params.name)) {
     const result = answer(m.params.name, m.params.arguments ?? {});

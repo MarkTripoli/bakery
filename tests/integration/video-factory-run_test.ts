@@ -9,6 +9,11 @@ import { createToolCallStepRunner } from "../../apps/server/src/modules/tool-cal
 import { createPostgresMcpPinnedStatePort } from "../../apps/server/src/modules/mcp/postgres.ts";
 import { createRemoteMcpToolTransport } from "../../apps/server/src/modules/mcp/tool-transport.ts";
 import type { McpTransport } from "../../apps/server/src/modules/mcp/discovery-transport.ts";
+import {
+  DEFAULT_RETURNED_FILE_LIMITS,
+  returnedFileAnswerMaxBytes,
+} from "../../apps/server/src/modules/tool-call/returned-file.ts";
+import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { describeMedia } from "../../apps/server/src/modules/knowledge/probe-media.ts";
 import {
   closeDatabase,
@@ -30,7 +35,7 @@ import {
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { seedOrganization } from "../helpers/coordinator-turns.ts";
-import { readRuntimeConfig } from "@bakery/config";
+import { readRuntimeConfig, type ReturnedFileLimits } from "@bakery/config";
 import { forgetSandboxPreflight } from "../../apps/server/src/modules/knowledge/probe.ts";
 import { runProbeTick } from "../../apps/server/src/modules/knowledge/probe-runner.ts";
 import { probeRunnerDeps } from "../../apps/server/src/platform/probe-runner-task.ts";
@@ -48,8 +53,9 @@ const SCENES = 2;
 
 type Line = Record<string, unknown>;
 
-function mediaStandIn() {
+function mediaStandIn(env: Record<string, string> = {}) {
   const child = new Deno.Command(MEDIA_SERVER, {
+    env,
     stdin: "piped",
     stdout: "piped",
     stderr: "null",
@@ -105,9 +111,21 @@ function mediaStandIn() {
     queue = exchange.catch(() => undefined);
     return exchange;
   };
+  const lastCut = async (): Promise<Uint8Array<ArrayBuffer>> => {
+    const answer = await transport({
+      body: JSON.stringify({ jsonrpc: "2.0", id: 99, method: "media/cut" }),
+      headers: {},
+    } as never);
+    assert(answer.kind === "response");
+    const encoded = (JSON.parse(answer.body) as {
+      result: { contentBase64: string };
+    }).result.contentBase64;
+    return Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+  };
   return {
     transport,
     calls,
+    lastCut,
     async close() {
       await writer.close().catch(() => undefined);
       await lines.cancel().catch(() => undefined);
@@ -349,7 +367,12 @@ async function driveRun(
   runId: string,
   decisions: ("approve" | "request_changes")[],
   onPending?: () => Promise<void>,
+  toolCall: Readonly<{
+    returnedFile?: ReturnedFileLimits;
+    fileFetch?: typeof fetch;
+  }> = {},
 ) {
+  const limits = toolCall.returnedFile ?? DEFAULT_RETURNED_FILE_LIMITS;
   const mcpDb = openDatabase(readTestDatabaseConfig().databaseUrl);
   try {
     const engine = createBakeryPostgresWorkflowRepository({
@@ -362,12 +385,14 @@ async function driveRun(
           database: fixture.pgDatabase,
           registry: { integrations: [] } as never,
           providerRequests: {} as never,
+          ...toolCall,
           mcp: {
             pinnedState: createPostgresMcpPinnedStatePort(mcpDb),
             transport: createRemoteMcpToolTransport({
               database: fixture.pgDatabase,
               secretsKey: undefined,
               transport: media.transport,
+              maxResultBytes: returnedFileAnswerMaxBytes(limits),
             }),
           },
         }),
@@ -474,6 +499,130 @@ Deno.test("a video run makes one clip per scene, records each call's cost cap an
         describeMedia(new Uint8Array(cuts[0]!.content!), "video/mp4"),
         { durationMs: SCENES * 1000 },
       );
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+async function cutRow(fixture: WorkerFixture, taskId: string) {
+  return (await fixture.pgDatabase.query<
+    { content: Uint8Array | null; sha256: string; size_bytes: string }
+  >(
+    "select v.content, v.sha256, v.size_bytes::text from bakery.artifact_versions v join bakery.artifacts a on a.organization_id = v.organization_id and a.id = v.artifact_id where a.task_id = $1 and a.artifact_type = 'video' and a.name = 'cut'",
+    [taskId],
+  )).rows;
+}
+
+Deno.test("a 200 KB cut returned inline lands as the cut's version with its bytes and digest (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn({ MEDIA_RENDER_PAD_BYTES: String(200 * 1024) });
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      const visited = await driveRun(fixture, media, taskId, run.id, [
+        "approve",
+      ]);
+      const steps = await stepsOf(fixture, run.id);
+      assertEquals(
+        steps.find((step) => step.step_key === "publish")?.status,
+        "completed",
+        JSON.stringify({ visited, steps }),
+      );
+      const sent = await media.lastCut();
+      assert(sent.byteLength > 200 * 1024);
+      const rows = await cutRow(fixture, taskId);
+      assertEquals(rows.length, 1);
+      assertEquals(new Uint8Array(rows[0]!.content!), sent);
+      assertEquals(rows[0]!.sha256, await sha256Bytes(sent));
+      assertEquals(Number(rows[0]!.size_bytes), sent.byteLength);
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a cut over the inline ceiling is returned by link, fetched and stored with its digest (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const link = "https://media.example.com/cuts/latest.mp4";
+    const media = mediaStandIn({
+      MEDIA_RENDER_PAD_BYTES: String(64 * 1024),
+      MEDIA_RENDER_LINK: link,
+    });
+    const fetched: string[] = [];
+    const fileFetch = (async (input: string | URL | Request) => {
+      fetched.push(String(input));
+      return new Response(await media.lastCut(), { status: 200 });
+    }) as typeof fetch;
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      const visited = await driveRun(
+        fixture,
+        media,
+        taskId,
+        run.id,
+        ["approve"],
+        undefined,
+        {
+          returnedFile: { inlineMaxBytes: 1024, fetchMaxBytes: 1024 * 1024 },
+          fileFetch,
+        },
+      );
+      const steps = await stepsOf(fixture, run.id);
+      assertEquals(
+        steps.find((step) => step.step_key === "publish")?.status,
+        "completed",
+        JSON.stringify({ visited, steps }),
+      );
+      assertEquals(fetched, [link]);
+      const sent = await media.lastCut();
+      const rows = await cutRow(fixture, taskId);
+      assertEquals(rows.length, 1);
+      assertEquals(new Uint8Array(rows[0]!.content!), sent);
+      assertEquals(rows[0]!.sha256, await sha256Bytes(sent));
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a linked cut over the fetch ceiling fails the render by name and saves nothing (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn({
+      MEDIA_RENDER_PAD_BYTES: String(64 * 1024),
+      MEDIA_RENDER_LINK: "https://media.example.com/cuts/latest.mp4",
+    });
+    const fileFetch = (async () =>
+      new Response(await media.lastCut(), { status: 200 })) as typeof fetch;
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      await driveRun(fixture, media, taskId, run.id, ["approve"], undefined, {
+        returnedFile: { inlineMaxBytes: 1024, fetchMaxBytes: 32 * 1024 },
+        fileFetch,
+      });
+      const render = (await fixture.pgDatabase.query<
+        { status: string; error: { code: string } }
+      >(
+        "select status, error from bakery.run_steps where run_id = $1 and step_key = 'render'",
+        [run.id],
+      )).rows[0];
+      assertEquals(render?.status, "failed");
+      assertEquals(
+        render?.error.code,
+        "TOOL_CALL_FILE_REFUSED_RETURNED_FILE_TOO_LARGE",
+      );
+      assertEquals((await cutRow(fixture, taskId)).length, 0);
     } finally {
       await media.close();
     }
