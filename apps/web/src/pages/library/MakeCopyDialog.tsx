@@ -42,6 +42,7 @@ export function MakeCopyDialog(
       ...(source.sourceYaml === undefined
         ? {}
         : { sourceYaml: source.sourceYaml }),
+      ...(source.starts === undefined ? {} : { starts: source.starts }),
     });
     if (workflow !== null) onMade(workflow);
   };

@@ -2348,6 +2348,7 @@ export function WorkflowEditorPage(
             {showsSteps
               ? (
                 <LibraryListingNotice
+                  canSave={access.data === undefined || canManage}
                   conversationId={workflow.data?.origin?.conversationId ?? null}
                   listing={library.listing}
                 />

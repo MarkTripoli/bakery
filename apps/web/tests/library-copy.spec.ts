@@ -439,6 +439,27 @@ for (
       expect(seen.versionsCreated[0]?.sourceYaml).toContain("version 2");
     });
 
+    test("Make a copy keeps what the version starts on", async ({ page }) => {
+      const starts = [{
+        id: "issue-opened",
+        on: { kind: "event", eventKind: "work_item.opened", filter: {} },
+      }];
+      const seen = await open(page, {
+        ...WORLD,
+        versions: WORLD.versions!.map((row) =>
+          row.revision === 2 ? { ...row, starts } : row
+        ),
+      }, `/library/workflows/${OWN.id}`);
+      await page.getByRole("button", { name: "More actions for Release train" })
+        .click();
+      await page.locator(".ui-popover__content").getByRole("button", {
+        name: "Make a copy",
+      }).click();
+      await dialog(page).getByRole("button", { name: "Make a copy" }).click();
+      await expect.poll(() => seen.versionsCreated.length).toBe(1);
+      expect(seen.versionsCreated[0]?.starts).toEqual(starts);
+    });
+
     test("a member's More menu has no Make a copy", async ({ page }) => {
       await open(
         page,

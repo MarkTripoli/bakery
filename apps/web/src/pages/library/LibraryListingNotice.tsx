@@ -4,7 +4,8 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { LibraryListing } from "./use-library-listing.ts";
 
 export function LibraryListingNotice(
-  { conversationId, listing }: {
+  { canSave, conversationId, listing }: {
+    readonly canSave: boolean;
     readonly listing: LibraryListing;
     readonly conversationId: string | null;
   },
@@ -17,7 +18,9 @@ export function LibraryListingNotice(
         <UI.Text>
           {translate(
             listing.kind === "unsaved"
-              ? listing.published
+              ? !canSave
+                ? "library.workflow.editor.unlisted.member"
+                : listing.published
                 ? "library.workflow.editor.unlisted.published"
                 : "library.workflow.editor.unlisted.notice"
               : listing.kind === "saved"

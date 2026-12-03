@@ -36,6 +36,7 @@ import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { LibraryListingNotice } from "./library/LibraryListingNotice.tsx";
 import { MakeCopyDialog } from "./library/MakeCopyDialog.tsx";
+import { SaveToLibraryDialog } from "./library/SaveToLibraryDialog.tsx";
 import { useLibraryListing } from "./library/use-library-listing.ts";
 import { versionSource } from "./library/copy-workflow.ts";
 import {
@@ -70,6 +71,7 @@ type Dialog =
   | { readonly kind: "off" }
   | { readonly kind: "rename" }
   | { readonly kind: "copy" }
+  | { readonly kind: "library"; readonly versionId: string }
   | { readonly kind: "all" }
   | null;
 
@@ -635,6 +637,13 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
         disabled: offline || pending || shown === null,
       }]
       : []),
+    ...(canManage && library.savable !== undefined
+      ? [{
+        id: "library",
+        label: translate("library.workflow.editor.unlisted.menu"),
+        disabled: offline || pending,
+      }]
+      : []),
     {
       id: "export",
       label: translate("library.workflow.export" as never),
@@ -696,6 +705,8 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               open({ kind: "rename" });
             } else if (id === "copy") {
               open({ kind: "copy" });
+            } else if (id === "library" && library.savable !== undefined) {
+              open({ kind: "library", versionId: library.savable.id });
             } else if (id === "off") {
               open({ kind: "off" });
             } else if (id === "on") {
@@ -790,6 +801,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
             )}
           {dialog === null ? failureNotice : null}
           <LibraryListingNotice
+            canSave={access.data === undefined || canManage}
             conversationId={current.origin?.conversationId ?? null}
             listing={library.listing}
           />
@@ -1069,6 +1081,16 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 params: { workflowId: made.id },
               });
             }}
+          />
+        )
+        : null}
+      {dialog?.kind === "library"
+        ? (
+          <SaveToLibraryDialog
+            onClose={close}
+            takenSlugs={library.takenSlugs}
+            versionId={dialog.versionId}
+            workflow={current}
           />
         )
         : null}

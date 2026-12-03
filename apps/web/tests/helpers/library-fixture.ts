@@ -42,6 +42,7 @@ export type VersionRow = {
   }[];
   /** The definition's own `steps` value, when a test needs nodes beyond plain actions. */
   spec?: unknown;
+  starts?: unknown[];
   /** The workflow's agent bindings by action. */
   agents?: Record<string, string>;
   createdAt?: string;
@@ -219,8 +220,7 @@ const versionBody = (row: VersionRow) => ({
       "T10:00:00.000Z",
   updatedAt: STAMP,
   version: 1,
-  // The version's own starts (#406): none, in these fixtures.
-  starts: [],
+  starts: row.starts ?? [],
 });
 
 /** Stubs the session, the role and the three Library reads; returns what it saw and a switch to stop failing. */
@@ -277,6 +277,7 @@ export async function libraryFixture(page: Page, options: Options = {}) {
       workflowId: string;
       definition: { steps?: { id: string; uses: string }[] };
       sourceYaml?: string;
+      starts?: unknown[];
     }[],
     stepWrites: 0,
     undos: [] as { versionId: string; ifMatch: string | null }[],
@@ -639,6 +640,7 @@ export async function libraryFixture(page: Page, options: Options = {}) {
         const input = route.request().postDataJSON() as {
           definition: { steps?: { id: string; uses: string }[] };
           sourceYaml?: string;
+          starts?: unknown[];
         };
         seen.versionsCreated.push({ workflowId: id, ...input });
         const row: VersionRow = {

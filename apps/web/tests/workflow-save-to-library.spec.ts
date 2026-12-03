@@ -53,6 +53,8 @@ const PUBLISHED_NOT_SAVED =
 const SAVED = "It is already in the Library.";
 const EARLIER = "An earlier version is in the Library.";
 const SAVE = "Save to the Library…";
+const MEMBER_NOT_SAVED =
+  "This workflow came from a conversation and is not in the Library yet. An administrator can save it to the Library.";
 
 async function open(page: Page, options: Options = {}) {
   const seen = await libraryFixture(page, {
@@ -227,10 +229,54 @@ test("a refusal for permission is said in the dialog", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("someone who cannot manage workflows reads the notice and gets no Save", async ({ page }) => {
+test("someone who cannot manage workflows is told an administrator can save it", async ({ page }) => {
   await open(page, { role: "developer" });
-  await expect(page.getByText(PUBLISHED_NOT_SAVED)).toBeVisible();
+  await expect(page.getByText(MEMBER_NOT_SAVED)).toBeVisible();
+  await expect(page.getByText("to use it elsewhere")).toHaveCount(0);
   await expect(more(page)).toHaveCount(0);
+  await still(page, "unlisted-member-editor");
+  await page.goto(PAGE);
+  await expect(page.getByTestId("workflow-steps")).toBeVisible();
+  await expect(page.getByText(MEMBER_NOT_SAVED)).toBeVisible();
+  await pageMore(page).click();
+  await expect(menuEntry(page, "Export")).toBeVisible();
+  await expect(menuEntry(page, SAVE)).toHaveCount(0);
+});
+
+test("someone who cannot manage workflows is not told to publish", async ({ page }) => {
+  await open(page, { role: "developer", versions: [version(1, "draft")] });
+  await expect(page.getByText(MEMBER_NOT_SAVED)).toBeVisible();
+  await expect(page.getByText("Publish it, then")).toHaveCount(0);
+});
+
+test("the workflow page saves a published conversation workflow to the Library", async ({ page }) => {
+  const seen = await open(page);
+  await page.goto(PAGE);
+  await expect(page.getByTestId("workflow-steps")).toBeVisible();
+  await pageMore(page).click();
+  await still(page, "unlisted-page-menu");
+  await menuEntry(page, SAVE).click();
+  await expect(dialog(page)).toBeVisible();
+  await still(page, "unlisted-page-save-dialog");
+  await submit(page).click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(page.getByText(SAVED)).toBeVisible();
+  await expect(openIt(page)).toBeVisible();
+  await expect(pageMore(page)).toBeFocused();
+  expect(seen.listings).toHaveLength(1);
+  expect(seen.listings[0]?.body).toMatchObject({ versionId: uuid(1001) });
+  await pageMore(page).click();
+  await expect(menuEntry(page, "Export")).toBeVisible();
+  await expect(menuEntry(page, SAVE)).toHaveCount(0);
+});
+
+test("the workflow page offers no save before a version is published", async ({ page }) => {
+  await open(page, { versions: [version(1, "draft")] });
+  await page.goto(PAGE);
+  await expect(page.getByTestId("workflow-steps")).toBeVisible();
+  await pageMore(page).click();
+  await expect(menuEntry(page, "Export")).toBeVisible();
+  await expect(menuEntry(page, SAVE)).toHaveCount(0);
 });
 
 test("a Library workflow shows no notice and no Save", async ({ page }) => {
@@ -246,6 +292,13 @@ const PAGE = `/library/workflows/${WORKFLOW.id}`;
 const publish = (page: Page) =>
   page.getByRole("button", { name: "Publish", exact: true });
 const useControls = (page: Page) => page.getByRole("button", { name: USE });
+const pageMore = (page: Page) =>
+  page.getByRole("button", { name: "More actions for Release train" });
+const menuEntry = (page: Page, name: string) =>
+  page.locator(".ui-popover__content").getByRole("button", {
+    name,
+    exact: true,
+  });
 
 test("publishing from a conversation offers publishing only, and nothing after it offers use", async ({ page }) => {
   const seen = await open(page, {
