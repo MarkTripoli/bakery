@@ -11061,6 +11061,124 @@ export const clientManifest = {
     {
       "group": "Installation administration",
       "method": "GET",
+      "path": "/v1/installation/sandbox-providers",
+      "action": "sandboxProviders.list",
+      "access": "Installation administrator",
+      "permission": "installationSetting:read",
+      "input": "SandboxProviderListQuery",
+      "output": "SandboxProviderList",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_INVALID",
+        "AUTH_EXPIRED",
+        "AUTH_FACTOR_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SESSION_REQUIRED",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST",
+        "RESOURCE_NOT_FOUND",
+        "INTERNAL"
+      ],
+      "organizationContext": "installation_administrator_scope",
+      "implemented": true
+    },
+    {
+      "group": "Installation administration",
+      "method": "POST",
+      "path": "/v1/installation/sandbox-providers",
+      "action": "sandboxProviders.create",
+      "access": "Installation administrator",
+      "permission": "installationSetting:manage",
+      "input": "SandboxProviderCreate",
+      "output": "SandboxProvider",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_INVALID",
+        "AUTH_EXPIRED",
+        "AUTH_FACTOR_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SESSION_REQUIRED",
+        "MALFORMED_REQUEST",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INTERNAL"
+      ],
+      "organizationContext": "installation_administrator_scope",
+      "implemented": true
+    },
+    {
+      "group": "Installation administration",
+      "method": "PATCH",
+      "path": "/v1/installation/sandbox-providers/{id}",
+      "action": "sandboxProviders.update",
+      "access": "Installation administrator",
+      "permission": "installationSetting:manage",
+      "input": "SandboxProviderUpdate",
+      "output": "SandboxProvider",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key + If-Match required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_INVALID",
+        "AUTH_EXPIRED",
+        "AUTH_FACTOR_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SESSION_REQUIRED",
+        "MALFORMED_REQUEST",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INTERNAL"
+      ],
+      "organizationContext": "installation_administrator_scope",
+      "implemented": true
+    },
+    {
+      "group": "Installation administration",
+      "method": "POST",
+      "path": "/v1/installation/sandbox-provider-tests",
+      "action": "sandboxProviders.test",
+      "access": "Installation administrator",
+      "permission": "installationSetting:manage",
+      "input": "SandboxProviderTest",
+      "output": "SandboxProviderTestResult",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_INVALID",
+        "AUTH_EXPIRED",
+        "AUTH_FACTOR_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SESSION_REQUIRED",
+        "MALFORMED_REQUEST",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INTERNAL"
+      ],
+      "organizationContext": "installation_administrator_scope",
+      "implemented": true
+    },
+    {
+      "group": "Installation administration",
+      "method": "GET",
       "path": "/v1/installation/alert-channels",
       "action": "alertChannels.list",
       "access": "Installation administrator",
@@ -22060,6 +22178,10 @@ export const clientManifest = {
             "telemetryDestinations.update",
             "telemetryDestinations.delete",
             "telemetryDestinations.test",
+            "sandboxProviders.list",
+            "sandboxProviders.create",
+            "sandboxProviders.update",
+            "sandboxProviders.test",
             "alertChannels.list",
             "alertChannels.create",
             "alertChannels.update",
@@ -38281,6 +38403,151 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "The organization's default agents for work that has no repository."
     },
+    "SandboxProviderListQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "organizationId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Organization whose sandbox providers these are; each organization has its own providers, keys and limits."
+        },
+        "cursor": {
+          "description": "Opaque continuation token from a previous page of this list for the same organization; pass it back verbatim. SandboxProviderListQuery.cursor must contain at most 512 UTF-8 bytes.",
+          "type": "string",
+          "maxLength": 65536,
+          "x-utf8-max-bytes": 512
+        },
+        "limit": {
+          "description": "Most sandbox providers returned in one page; defaults to 25 and cannot exceed 100. SandboxProviderListQuery.limit must be at least 1. SandboxProviderListQuery.limit must be at most 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "organizationId"
+      ],
+      "additionalProperties": false,
+      "description": "The organization and page window for the Sandbox providers settings table."
+    },
+    "SandboxProviderCreate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "organizationId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Organization whose sandbox providers these are; each organization has its own providers, keys and limits."
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Slug of a provider from the list's choices; an organization adds each provider once. SandboxProviderCreate.provider must contain at most 64 characters."
+        },
+        "region": {
+          "description": "Provider region where the provider has regions; omitted means the provider's default. SandboxProviderCreate.region must contain at least 1 characters. SandboxProviderCreate.region must contain at most 64 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "timeLimitHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 168,
+          "description": "Most hours one sandbox may run before Bakery destroys it, from 1 to 168. SandboxProviderCreate.timeLimitHours must be at least 1. SandboxProviderCreate.timeLimitHours must be at most 168."
+        },
+        "spendCapUsdCents": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000000,
+          "description": "Most one sandbox may cost, in whole US cents, before Bakery destroys it. SandboxProviderCreate.spendCapUsdCents must be at least 1. SandboxProviderCreate.spendCapUsdCents must be at most 100000000."
+        },
+        "apiKey": {
+          "description": "API key for the provider; write-only and stored encrypted, never returned. Required for a provider that needs a hosted account. SandboxProviderCreate.apiKey must contain at least 1 characters. SandboxProviderCreate.apiKey must contain at most 4000 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "organizationId",
+        "provider",
+        "timeLimitHours",
+        "spendCapUsdCents"
+      ],
+      "additionalProperties": false,
+      "description": "Adds a sandbox provider for an organization: where its agent work can run remotely, with the limits every sandbox carries. It starts as not_tested."
+    },
+    "SandboxProviderUpdate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Identifies the sandbox provider to change; supplied via the request's {id} path segment."
+        },
+        "region": {
+          "description": "SandboxProviderUpdate.region may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "New region; null clears it back to the provider's default, omitted keeps it. SandboxProviderUpdate.region must contain at least 1 characters. SandboxProviderUpdate.region must contain at most 64 characters."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "timeLimitHours": {
+          "description": "New time limit per sandbox in hours; omitted keeps it. SandboxProviderUpdate.timeLimitHours must be at least 1. SandboxProviderUpdate.timeLimitHours must be at most 168.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 168
+        },
+        "spendCapUsdCents": {
+          "description": "New spend cap per sandbox in whole US cents; omitted keeps it. SandboxProviderUpdate.spendCapUsdCents must be at least 1. SandboxProviderUpdate.spendCapUsdCents must be at most 100000000.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000000
+        },
+        "apiKey": {
+          "description": "A new API key that replaces the stored one and sets the status back to not_tested; omitted keeps the stored key. Never returned. SandboxProviderUpdate.apiKey must contain at least 1 characters. SandboxProviderUpdate.apiKey must contain at most 4000 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "description": "Changes a sandbox provider's region, limits or API key; the stored key is replaced only when a new one is supplied."
+    },
+    "SandboxProviderTest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The saved sandbox provider to test with its stored key."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "description": "Tests a saved sandbox provider by starting and destroying one tiny sandbox, and records the result as its status."
+    },
     "PluginState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -44955,6 +45222,10 @@ export const clientManifest = {
                   }
                 ]
               },
+              "seatLimitStop": {
+                "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+                "type": "boolean"
+              },
               "agentWaitAgentKey": {
                 "description": "Run.agentWaitAgentKey may be null in this transport value.",
                 "anyOf": [
@@ -45573,6 +45844,44 @@ export const clientManifest = {
                   }
                 ],
                 "description": "RunStep.handoffManifest may be null in this transport value."
+              },
+              "passes": {
+                "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunStep.passes must contain at most 8 items.",
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "loop": {
+                      "type": "string",
+                      "enum": [
+                        "repeat",
+                        "forEach",
+                        "route"
+                      ],
+                      "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                    },
+                    "pass": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which round, item or turn this is, counted from 1."
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    }
+                  },
+                  "required": [
+                    "loop",
+                    "pass",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -54532,6 +54841,10 @@ export const clientManifest = {
                   "telemetryDestinations.update",
                   "telemetryDestinations.delete",
                   "telemetryDestinations.test",
+                  "sandboxProviders.list",
+                  "sandboxProviders.create",
+                  "sandboxProviders.update",
+                  "sandboxProviders.test",
                   "alertChannels.list",
                   "alertChannels.create",
                   "alertChannels.update",
@@ -64350,6 +64663,44 @@ export const clientManifest = {
             }
           ],
           "description": "RunStep.handoffManifest may be null in this transport value."
+        },
+        "passes": {
+          "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunStep.passes must contain at most 8 items.",
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "loop": {
+                "type": "string",
+                "enum": [
+                  "repeat",
+                  "forEach",
+                  "route"
+                ],
+                "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+              },
+              "pass": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Which round, item or turn this is, counted from 1."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              }
+            },
+            "required": [
+              "loop",
+              "pass",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -68169,6 +68520,10 @@ export const clientManifest = {
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "seatLimitStop": {
+          "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+          "type": "boolean"
         },
         "agentWaitAgentKey": {
           "description": "Run.agentWaitAgentKey may be null in this transport value.",
@@ -81997,6 +82352,10 @@ export const clientManifest = {
             "telemetryDestinations.update",
             "telemetryDestinations.delete",
             "telemetryDestinations.test",
+            "sandboxProviders.list",
+            "sandboxProviders.create",
+            "sandboxProviders.update",
+            "sandboxProviders.test",
             "alertChannels.list",
             "alertChannels.create",
             "alertChannels.update",
@@ -124489,6 +124848,44 @@ export const clientManifest = {
         "passedOn": {
           "type": "boolean",
           "description": "True when this request is the step's next ask, made because nobody answered the first one in time."
+        },
+        "passes": {
+          "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunRequest.passes must contain at most 8 items.",
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "loop": {
+                "type": "string",
+                "enum": [
+                  "repeat",
+                  "forEach",
+                  "route"
+                ],
+                "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+              },
+              "pass": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Which round, item or turn this is, counted from 1."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              }
+            },
+            "required": [
+              "loop",
+              "pass",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -124848,6 +125245,44 @@ export const clientManifest = {
               "passedOn": {
                 "type": "boolean",
                 "description": "True when this request is the step's next ask, made because nobody answered the first one in time."
+              },
+              "passes": {
+                "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunRequest.passes must contain at most 8 items.",
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "loop": {
+                      "type": "string",
+                      "enum": [
+                        "repeat",
+                        "forEach",
+                        "route"
+                      ],
+                      "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                    },
+                    "pass": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which round, item or turn this is, counted from 1."
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    }
+                  },
+                  "required": [
+                    "loop",
+                    "pass",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -138292,6 +138727,523 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "The agents that write and review in work that has no repository."
+    },
+    "SandboxProvider": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID of the sandbox provider."
+        },
+        "organizationId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Organization the provider belongs to."
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Slug of the provider adapter, such as local-fake."
+        },
+        "providerName": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Name of the provider shown to people."
+        },
+        "region": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Provider region, or null for the provider's default."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SandboxProvider.region may be null in this transport value."
+        },
+        "timeLimitHours": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Most hours one sandbox may run before Bakery destroys it."
+        },
+        "spendCapUsdCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Most one sandbox may cost, in whole US cents, before Bakery destroys it."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "key_rejected",
+            "not_tested"
+          ],
+          "description": "ready (the last test worked), key_rejected (the provider refused the key) or not_tested."
+        },
+        "apiKeySet": {
+          "type": "boolean",
+          "description": "Whether an API key is stored."
+        },
+        "credentialUpdatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When the API key was last replaced, or null when none is stored."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SandboxProvider.credentialUpdatedAt may be null in this transport value."
+        },
+        "lastUsedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When a sandbox last started with this provider, or null."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SandboxProvider.lastUsedAt may be null in this transport value."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "When the provider was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "When the provider was last changed."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Version for If-Match on update."
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "provider",
+        "providerName",
+        "region",
+        "timeLimitHours",
+        "spendCapUsdCents",
+        "status",
+        "apiKeySet",
+        "credentialUpdatedAt",
+        "lastUsedAt",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "One sandbox provider of an organization as an installation administrator may see it. The API key is reported only as whether one is set and when it was last replaced; no key, ciphertext or key identifier is ever returned."
+    },
+    "SandboxProviderList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "JSON string value."
+              },
+              {
+                "type": "number",
+                "description": "JSON number value."
+              },
+              {
+                "type": "boolean",
+                "description": "JSON boolean value."
+              },
+              {
+                "type": "null",
+                "description": "JSON null value."
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema0"
+                },
+                "description": "JSON array value."
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "description": "JSON object key."
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema0"
+                },
+                "description": "JSON object value."
+              }
+            ],
+            "description": "This page of providers, each shaped as a SandboxProvider, oldest first. Each array item follows this format."
+          },
+          "description": "This page of providers, each shaped as a SandboxProvider, oldest first."
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "JSON string value."
+              },
+              {
+                "type": "number",
+                "description": "JSON number value."
+              },
+              {
+                "type": "boolean",
+                "description": "JSON boolean value."
+              },
+              {
+                "type": "null",
+                "description": "JSON null value."
+              },
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/__schema1"
+                },
+                "description": "JSON array value."
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "description": "JSON object key."
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/__schema1"
+                },
+                "description": "JSON object value."
+              }
+            ],
+            "description": "Providers this server can use: slug, name and whether it needs a hosted account and so an API key. Each array item follows this format."
+          },
+          "description": "Providers this server can use: slug, name and whether it needs a hosted account and so an API key."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for the next page, or null on the last page."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SandboxProviderList.nextCursor may be null in this transport value."
+        }
+      },
+      "required": [
+        "items",
+        "choices",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "One page of an organization's sandbox providers and the providers that can be added.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema1": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
+    },
+    "SandboxProviderTestResult": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "True only when the sandbox started and was destroyed."
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Whole seconds the test took, rounded up."
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The provider's reason and the fix in plain words when it did not work, or null."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SandboxProviderTestResult.reason may be null in this transport value."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "key_rejected",
+            "not_tested"
+          ],
+          "description": "The provider's status after the test."
+        }
+      },
+      "required": [
+        "ok",
+        "seconds",
+        "reason",
+        "status"
+      ],
+      "additionalProperties": false,
+      "description": "What happened when Bakery started and destroyed one tiny sandbox with the provider."
     }
   }
 } as const;

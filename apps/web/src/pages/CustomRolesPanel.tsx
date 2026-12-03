@@ -15,6 +15,7 @@ import {
   PERMISSION_AREAS,
   RESOURCE_AREAS,
 } from "./permission-areas.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 type PermissionAreaId = (typeof PERMISSION_AREAS)[number] | "other";
 
@@ -325,9 +326,11 @@ export function CustomRolesPanel({ organizationId }: {
       <UI.Text variant="muted">{translate("settings.roles.note")}</UI.Text>
       {roles.isPending
         ? (
-          <UI.Text aria-busy="true" variant="muted" role="status">
-            {translate("settings.roles.loading")}
-          </UI.Text>
+          <LoadingArea>
+            <UI.Text aria-busy="true" variant="muted" role="status">
+              {translate("settings.roles.loading")}
+            </UI.Text>
+          </LoadingArea>
         )
         : roles.isError
         ? (

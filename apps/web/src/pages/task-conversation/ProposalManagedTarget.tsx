@@ -12,6 +12,7 @@ import {
 import { RouterLink } from "../../app/router-link.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import { MakeCopyDialog } from "../library/MakeCopyDialog.tsx";
 import { versionSource } from "../library/copy-workflow.ts";
 import { invalidateProposals } from "./useProposalDecisions.ts";
@@ -23,6 +24,7 @@ export function ProposalManagedTarget(
   const scope = useProtectedScope();
   const cache = useQueryClient();
   const { translate: t } = useI18n();
+  const offline = useOffline();
   const [copying, setCopying] = useState(false);
   const copyId = proposal.targetCopyWorkflowId ?? null;
   const targetId = proposal.workflowId ?? null;
@@ -80,11 +82,13 @@ export function ProposalManagedTarget(
     );
   }
   const failed = source.isError || versions.isError;
+  const sourceUnread = offline && needsSource && !failed &&
+    (source.isPending || versions.isPending);
   return (
     <>
       <UI.InlineNotice
         tone={failed ? "error" : "warning"}
-        action={
+        action={sourceUnread ? <OfflineRead /> : (
           <UI.Button
             variant="outline"
             disabled={!failed && (source.data === undefined ||
@@ -103,7 +107,7 @@ export function ProposalManagedTarget(
               ? t("tasks.conversation.proposal.retry")
               : t("tasks.conversation.proposal.locked.copy")}
           </UI.Button>
-        }
+        )}
       >
         {failed
           ? t("tasks.conversation.proposal.locked.loadFailed")

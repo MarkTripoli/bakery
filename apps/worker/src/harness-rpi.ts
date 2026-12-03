@@ -108,6 +108,10 @@ const PROMPTS: Readonly<
     ].join("\n"),
 });
 
+function notesFor(input: object): { stepNotes?: unknown } {
+  return "stepNotes" in input ? { stepNotes: input.stepNotes } : {};
+}
+
 function fault(code: string, detail: string): ExecutionOutcome {
   return harnessFault(code, detail, 500, false, FAULT_TITLE);
 }
@@ -166,6 +170,7 @@ export function rpiFreeformAssignment(
       timeout: RPI_TIMEOUT,
       maxCostUsd: RPI_MAX_COST_USD,
       allowedTools: ["Read"],
+      ...notesFor(raw),
     },
   } as JobAssignment;
 }
@@ -284,6 +289,7 @@ export function rpiResearchAssignment(
       timeout: RPI_TIMEOUT,
       maxCostUsd: RPI_MAX_COST_USD,
       allowedTools: ["Read"],
+      ...notesFor(raw),
     },
   } as JobAssignment;
 }

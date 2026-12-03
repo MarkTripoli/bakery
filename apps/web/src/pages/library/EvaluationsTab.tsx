@@ -11,6 +11,7 @@ import {
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { useBuiltInNames } from "./built-in-names.ts";
 import { gateLine, pinTitle, runBadge } from "./evaluations-state.ts";
 
@@ -79,14 +80,16 @@ export function EvaluationsTab() {
   }
   if (runs.isPending) {
     return (
-      <UI.Stack gap="standard" aria-busy="true">
-        <UI.Text variant="muted" role="status">
-          {translate("library.loading")}
-        </UI.Text>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea page>
+        <UI.Stack gap="standard" aria-busy="true">
+          <UI.Text variant="muted" role="status">
+            {translate("library.loading")}
+          </UI.Text>
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     );
   }
   if (rows.length === 0) {

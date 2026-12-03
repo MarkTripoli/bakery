@@ -349,32 +349,21 @@ test.describe("organization audit log", () => {
     await expect(page.getByLabel("Period")).toHaveValue("7");
   });
 
-  test("losing the connection during the first read shows one offline page that stays until it is back", async ({ page, context }) => {
+  test("losing the connection during the first read shows the offline line until it is back", async ({ page, context }) => {
     await organizationAuditFixture(page, { items: [orgRow(3)] });
     const unanswered = () => {};
     await page.route("**/v1/audit-events?**", unanswered);
     await page.goto("/settings/audit");
     await expect(page.getByText("Loading the audit log.")).toBeVisible();
-    await page.evaluate(() => {
-      const seen = new WeakSet<Element>();
-      new MutationObserver(() => {
-        const offline = document.querySelector(
-          '[data-testid="status-offline"]',
-        );
-        if (!offline || seen.has(offline)) return;
-        seen.add(offline);
-        const root = document.documentElement.dataset;
-        root.offlinePages = String(Number(root.offlinePages ?? 0) + 1);
-      }).observe(document.body, { childList: true, subtree: true });
-    });
     await goOffline(page);
     await page.getByLabel("Period").selectOption("7");
-    await expect(page.getByTestId("status-offline")).toBeVisible();
-    await page.waitForTimeout(1_500);
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-offline-pages",
-      "1",
-    );
+    const line = page.getByRole("status").filter({
+      hasText:
+        "You’re offline. The audit log for this period loads when the connection is back.",
+    });
+    await expect(line).toBeVisible();
+    await expect(page.getByLabel("Period")).toHaveValue("7");
+    await expect(page.getByTestId("status-offline")).toHaveCount(0);
     await page.unroute("**/v1/audit-events?**", unanswered);
     await context.setOffline(false);
     await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();

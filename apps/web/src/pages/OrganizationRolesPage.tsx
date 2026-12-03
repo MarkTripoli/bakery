@@ -9,6 +9,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SETTINGS_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { CustomRolesPanel } from "./CustomRolesPanel.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * `/settings/organization/roles`. The organization's custom roles, apart from
@@ -60,13 +61,15 @@ export function OrganizationRolesPage() {
         )}
         {loading
           ? (
-            <UI.AlertBanner
-              aria-busy="true"
-              tone="information"
-              data-testid="org-roles-loading"
-            >
-              {translate("settings.roles.loading")}
-            </UI.AlertBanner>
+            <LoadingArea page>
+              <UI.AlertBanner
+                aria-busy="true"
+                tone="information"
+                data-testid="org-roles-loading"
+              >
+                {translate("settings.roles.loading")}
+              </UI.AlertBanner>
+            </LoadingArea>
           )
           : null}
         {forbidden

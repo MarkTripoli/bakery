@@ -10,6 +10,7 @@ import {
   listedStatus,
   reasonMessage,
 } from "./issue-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const BADGE_TONE = {
   canStart: "success",
@@ -216,7 +217,10 @@ export function IssuesList(
 ) {
   if (loading && rows.length === 0) {
     return (
-      <>
+      <LoadingArea
+        page
+        offlineMessage={translate("shell.states.areaOfflineIssues" as never)}
+      >
         <UI.Text variant="muted" role="status">
           {translate("issues.loading" as never)}
         </UI.Text>
@@ -232,7 +236,7 @@ export function IssuesList(
             </div>
           ))}
         </UI.Stack>
-      </>
+      </LoadingArea>
     );
   }
   if (phone) {

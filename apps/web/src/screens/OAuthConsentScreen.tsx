@@ -5,6 +5,7 @@ import type { ConsentOrganization } from "../app/connected-clients.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useAuthBrandProps } from "./auth-brand.tsx";
 import { isDisconnected } from "./security-async.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * Which V-0 `consent` artboard the screen shows. `default` asks; the other
@@ -162,13 +163,15 @@ export function OAuthConsentScreen(props: OAuthConsentScreenProps) {
   });
   const body = async === "loading"
     ? (
-      <UI.Stack aria-busy="true" data-testid="consent-loading" gap="compact">
-        <UI.Text role="status" variant="muted">
-          {translate("settings.async.loading")}
-        </UI.Text>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack aria-busy="true" data-testid="consent-loading" gap="compact">
+          <UI.Text role="status" variant="muted">
+            {translate("settings.async.loading")}
+          </UI.Text>
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     )
     : async === "error"
     ? (

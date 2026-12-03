@@ -5,7 +5,7 @@ import * as UI from "@bakery/ui";
 import type { AuditEventItem } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { isForbiddenFailure } from "../app/async-state.ts";
-import { OfflineRead, waitsForConnection } from "../shell/offline-read.tsx";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 import { focusAfterPaint, usePagedFocus } from "../app/focus.ts";
 import { organizationQueryOptions } from "../api/query.ts";
 import { protectedQueryKey } from "../app/query-scope.ts";
@@ -224,7 +224,8 @@ export function AuditEventsPage({ scope: audience }: {
     enabled: audience === "installation" || organizationId !== null,
     retry: false,
   });
-  const offlineRead = waitsForConnection(events);
+  const offline = useOffline();
+  const offlineRead = offline && events.isPending;
   const forbidden = events.isError && isForbiddenFailure(events.error);
   // Names for the people and the organization a row mentions. Neither read is
   // needed to show the list, so a failure of either leaves short identifiers.
@@ -447,7 +448,12 @@ export function AuditEventsPage({ scope: audience }: {
                 )
                 : null}
               {offlineRead
-                ? <OfflineRead message={translate("settings.audit.offline")} />
+                ? (
+                  <OfflineRead
+                    page
+                    message={translate("settings.audit.offline")}
+                  />
+                )
                 : null}
               {!events.isPending && !events.isError && rows.length === 0
                 ? (

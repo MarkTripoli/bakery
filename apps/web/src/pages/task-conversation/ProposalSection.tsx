@@ -12,6 +12,7 @@ import {
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { withoutUnboundAgent } from "../library/editor-validation.ts";
 import { ProposalCard } from "./ProposalCard.tsx";
 import { proposalChanges, proposalSteps } from "./proposal-state.ts";
@@ -124,16 +125,23 @@ export function MessageProposals(
 }
 
 export function UnplacedProposals(
-  { placedMessageIds }: Readonly<{ placedMessageIds: ReadonlySet<string> }>,
+  { placedMessageIds, offlineLineShown }: Readonly<{
+    placedMessageIds: ReadonlySet<string>;
+    offlineLineShown: boolean;
+  }>,
 ) {
   const { translate: t } = useI18n();
   const { query } = useProposals();
   if (query.isPending) {
-    return (
-      <UI.PaneSection data-ui-region="proposals-loading">
-        <UI.Skeleton shape="row" />
-      </UI.PaneSection>
-    );
+    return offlineLineShown
+      ? null
+      : (
+        <UI.PaneSection data-ui-region="proposals-loading">
+          <LoadingArea>
+            <UI.Skeleton shape="row" />
+          </LoadingArea>
+        </UI.PaneSection>
+      );
   }
   if (query.isError) {
     return (

@@ -1,11 +1,13 @@
 import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import {
   afterName,
   type ListStates,
   type NotifyChoice,
   unknownWho,
+  whoIsKnown,
   whoName,
 } from "./notify-copy.ts";
 import {
@@ -58,17 +60,33 @@ function EndNote({ escalates }: { readonly escalates: boolean }) {
   );
 }
 
+function isStillBeingRead(
+  who: string,
+  choices: readonly NotifyChoice[],
+  lists: ListStates,
+): boolean {
+  const list = who.startsWith("person:") ? lists.people : lists.groups;
+  return who !== "" && list === "loading" && !whoIsKnown(who, choices, lists);
+}
+
 function ReadOnlyNotify(
   { fields, choices, lists, documents }: NotifyPanelProps,
 ) {
   const { translate } = useI18n();
+  const offline = useOffline();
+  const whoUnread = offline && isStillBeingRead(fields.who, choices, lists);
+  const nextUnread = offline && fields.next !== null &&
+    isStillBeingRead(fields.next.who, choices, lists);
   return (
     <UI.Stack gap="compact">
-      <UI.Text>
-        {translate("library.editor.notify.read.who", {
-          who: whoName(fields.who, choices, lists, translate),
-        })}
-      </UI.Text>
+      {whoUnread || nextUnread ? <OfflineRead /> : null}
+      {whoUnread ? null : (
+        <UI.Text>
+          {translate("library.editor.notify.read.who", {
+            who: whoName(fields.who, choices, lists, translate),
+          })}
+        </UI.Text>
+      )}
       <UI.Text>
         {translate(`library.editor.notify.need.${fields.need}`)}
       </UI.Text>
@@ -96,7 +114,7 @@ function ReadOnlyNotify(
             : "library.editor.notify.wait.off",
         )}
       </UI.Text>
-      {fields.next === null ? null : (
+      {fields.next === null || nextUnread ? null : (
         <UI.Text>
           {translate("library.editor.notify.read.next", {
             time: afterName(fields.next.after, translate),
@@ -116,6 +134,7 @@ function EditableNotify(
 ) {
   const { fields, onChange, choices, focus } = props;
   const { translate } = useI18n();
+  const offline = useOffline();
   const base = useId();
   const fromId = `${base}-from`;
   const nextId = `${base}-next`;
@@ -154,14 +173,19 @@ function EditableNotify(
   return (
     <UI.Stack gap="standard" data-testid="notify-fields">
       <UI.Stack gap="tight">
-        <UI.Combobox
-          disabled={loading}
-          label={translate("library.editor.notify.who.label")}
-          onChange={(event) =>
-            onChange({ ...fields, who: event.currentTarget.value })}
-          options={options(fields.who)}
-          value={fields.who}
-        />
+        {offline && isStillBeingRead(fields.who, choices, props.lists)
+          ? null
+          : (
+            <UI.Combobox
+              disabled={loading}
+              label={translate("library.editor.notify.who.label")}
+              onChange={(event) =>
+                onChange({ ...fields, who: event.currentTarget.value })}
+              options={options(fields.who)}
+              value={fields.who}
+            />
+          )}
+        {offline && loading ? <OfflineRead /> : null}
         <UI.Text variant="caption">
           {translate("library.editor.notify.who.help")}
         </UI.Text>
@@ -312,21 +336,25 @@ function EditableNotify(
                     }))}
                   value={String(next.after)}
                 />
-                <UI.Combobox
-                  error={props.nextProblem}
-                  id={nextId}
-                  label={translate("library.editor.notify.next.who")}
-                  onChange={(event) =>
-                    setNext({ ...next, who: event.currentTarget.value })}
-                  options={[
-                    {
-                      value: "",
-                      label: translate("library.editor.notify.next.choose"),
-                    },
-                    ...options(next.who),
-                  ]}
-                  value={next.who}
-                />
+                {offline && isStillBeingRead(next.who, choices, props.lists)
+                  ? <OfflineRead />
+                  : (
+                    <UI.Combobox
+                      error={props.nextProblem}
+                      id={nextId}
+                      label={translate("library.editor.notify.next.who")}
+                      onChange={(event) =>
+                        setNext({ ...next, who: event.currentTarget.value })}
+                      options={[
+                        {
+                          value: "",
+                          label: translate("library.editor.notify.next.choose"),
+                        },
+                        ...options(next.who),
+                      ]}
+                      value={next.who}
+                    />
+                  )}
                 {props.nextWarning === undefined
                   ? null
                   : (

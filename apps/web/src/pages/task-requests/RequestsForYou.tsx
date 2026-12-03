@@ -20,6 +20,7 @@ import { failureStatus } from "../../app/async-state.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { actionOf, stepWords, visibleRequests } from "./model.ts";
 import { rereadRequests } from "./reread.ts";
 
@@ -108,7 +109,7 @@ function RequestItem(
     readonly copy: Copy;
   },
 ) {
-  const { locale, timeZone } = useI18n();
+  const { translate, locale, timeZone } = useI18n();
   const date = formatDate(new Date(request.expiresAt), locale, {
     timeZone,
     dateStyle: "medium",
@@ -116,7 +117,7 @@ function RequestItem(
   const asker = request.askedBy?.displayName ??
     copy(request.askedByKind === "workflow" ? "theWorkflow" : "someone");
   const group = request.audience?.name;
-  const step = stepWords(request);
+  const step = stepWords(translate, request);
   const action = actionOf(request);
   const title = group === undefined
     ? copy(`title.${request.intent}`, { asker })
@@ -233,7 +234,11 @@ function ReviewLink(
     const pending = artifacts.isPending ||
       versions.some((read) => read.isPending);
     return pending
-      ? <UI.Skeleton shape="row" />
+      ? (
+        <LoadingArea>
+          <UI.Skeleton shape="row" />
+        </LoadingArea>
+      )
       : <UI.Text variant="hint">{copy("documentGone")}</UI.Text>;
   }
   return (
