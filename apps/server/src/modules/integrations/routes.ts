@@ -14,6 +14,7 @@ import {
   suppliedCorrelationId,
 } from "@bakery/contracts/http";
 import type { SecretsKeyConfig } from "@bakery/config";
+import type { LocalReceiver } from "./destination-safety.ts";
 import type { PgDatabase } from "../../platform/database.ts";
 import { type AuthVariables, createActionContext } from "../auth/middleware.ts";
 import { createIntegrationsActionRegistry } from "./actions.ts";
@@ -123,6 +124,7 @@ export function createIntegrationsRoutes(options: {
   browserSession: MiddlewareHandler<{ Variables: AuthVariables }>;
   publicBaseUrl: string;
   secretsKey?: SecretsKeyConfig;
+  localReceiver?: LocalReceiver;
   githubAppClient?: GitHubAppClient;
   /** The process's token broker; one per registry when absent. */
   broker?: InstallationTokenBroker;
@@ -147,6 +149,9 @@ export function createIntegrationsRoutes(options: {
   const registry = createIntegrationsActionRegistry(options.database, {
     publicBaseUrl: options.publicBaseUrl,
     secretsKey: options.secretsKey,
+    ...(options.localReceiver === undefined
+      ? {}
+      : { localReceiver: options.localReceiver }),
     github: options.githubAppClient ?? createFetchGitHubAppClient(),
     cursorSecret: options.cursorSecret,
     broker: options.broker,

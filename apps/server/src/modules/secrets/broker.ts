@@ -158,10 +158,51 @@ export const VerifiedModelKeySchema = z.object({
   "A model API key a provider accepted; no response fields are kept.",
 );
 
+export const SIGNING_SECRET_KIND = "signing";
+export const SIGNING_SECRET_MIN_BYTES = 32;
+
+export const SigningSecretIdentitySchema = z.object({
+  provider: z.literal(SIGNING_SECRET_KIND).describe(
+    "A signing secret Bakery holds to sign what it sends; no provider owns it.",
+  ),
+  action: z.literal("none").describe(
+    "A signing secret is never sent to a provider to be checked.",
+  ),
+  accountId: z.null().describe("A signing secret names no account."),
+  login: z.null().describe("A signing secret names no login."),
+}).strict().describe(
+  "A signing secret long enough to key an HMAC; never checked against a provider.",
+);
+
 export const VerifiedSecretIdentitySchema = z.union([
   VerifiedGitHubIdentitySchema,
   VerifiedModelKeySchema,
+  SigningSecretIdentitySchema,
 ]).describe("The verified identity of a stored credential.");
+
+function acceptSigningSecret(
+  value: string,
+): z.infer<typeof SigningSecretIdentitySchema> {
+  if (new TextEncoder().encode(value).byteLength < SIGNING_SECRET_MIN_BYTES) {
+    throw new StandardError({
+      code: "VALIDATION_FAILED",
+      params: {
+        issues: [{
+          path: ["value"],
+          code: "signing_secret_too_short",
+          message:
+            `A signing secret needs at least ${SIGNING_SECRET_MIN_BYTES} bytes.`,
+        }],
+      },
+    });
+  }
+  return SigningSecretIdentitySchema.parse({
+    provider: SIGNING_SECRET_KIND,
+    action: "none",
+    accountId: null,
+    login: null,
+  });
+}
 export type VerifiedSecretIdentity = z.infer<
   typeof VerifiedSecretIdentitySchema
 >;
@@ -209,6 +250,13 @@ export function verifySecretCredential(
 ): Promise<VerifiedSecretIdentity> {
   if (provider === "github") {
     return verifyGitHubCredential(value, signal, fetcher);
+  }
+  if (provider === SIGNING_SECRET_KIND) {
+    try {
+      return Promise.resolve(acceptSigningSecret(value));
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
   if ((MODEL_KEY_PROVIDERS as readonly string[]).includes(provider)) {
     return verifyModelKey(provider as ModelKeyProvider, value, signal, fetcher);

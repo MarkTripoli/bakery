@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { SIGNING_SECRET_KIND } from "./broker.ts";
 import { appendAudit } from "@bakery/persistence";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { contractSchemas } from "@bakery/contracts/contracts";
@@ -121,6 +122,7 @@ function secretActionsFitProvider(
   provider: string | null | undefined,
   actions: readonly string[],
 ): boolean {
+  if (provider === SIGNING_SECRET_KIND) return actions.length === 0;
   const fitting = provider === "github" ? "identity.read" : "model.inference";
   return actions.every((action) => action === fitting);
 }

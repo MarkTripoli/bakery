@@ -1073,7 +1073,10 @@ Deno.test("real deployed registry activates and discovery lists bakery.github", 
   const registry = activateDeployedIntegrations(deployedIntegrations);
   const found = discoverProviders(registry);
   assertEquals(found.map((p) => p.providerId), ["bakery.github"]);
-  assertEquals(found[0]!.scopes, { required: [], optional: [] });
+  assertEquals(found[0]!.scopes, {
+    required: [],
+    optional: ["events:subscribe"],
+  });
   assertEquals(found[0]!.actions, [
     { id: "github.issue.comment.create", version: 1, effect: "write" },
     { id: "github.issue.comment.update", version: 1, effect: "write" },

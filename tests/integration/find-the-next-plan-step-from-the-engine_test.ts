@@ -577,7 +577,6 @@ Deno.test("a run that is no longer open has no next step, and its old owner is r
       `update bakery.workflow_runs set status = 'canceled', finished_at = now() where id = $1`,
       [seeded.job.runId],
     );
-    // The ownership fence ends with the run, as it does for a flat run.
     await assertRejects(
       () => seeded.repository.findNext(seeded.job.runId, seeded.owner),
       Error,
@@ -597,7 +596,6 @@ Deno.test("an engine failure between plan steps ends the run, by owner object an
       const seeded = await seedPlanRun(fixture, await chain());
       await setRow(fixture, seeded, seeded.firstKey, "completed", { n: 1 });
       await setRow(fixture, seeded, "second", "completed", {});
-      // No open row is left: a flat run would find nothing to fail.
       await seeded.repository.markEngineFailure(
         seeded.job.runId,
         "ATTEMPT_BUDGET_EXHAUSTED:no attempts left",

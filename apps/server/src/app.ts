@@ -432,6 +432,9 @@ export function createApp(options: {
   const integrations = {
     github: githubAppClient,
     secretsKey: options.config.secretsKey,
+    ...(options.config.eventExportLocalReceiver === undefined
+      ? {}
+      : { localReceiver: options.config.eventExportLocalReceiver }),
     broker: installationTokenBroker,
     // The activated registry travels with the other integration dependencies, so
     // a consumer that holds a provider NAME can resolve it instead of re-deriving
@@ -1183,6 +1186,9 @@ export function createApp(options: {
       browserSession,
       publicBaseUrl: options.config.publicBaseUrl,
       secretsKey: options.config.secretsKey,
+      ...(options.config.eventExportLocalReceiver === undefined
+        ? {}
+        : { localReceiver: options.config.eventExportLocalReceiver }),
       githubAppClient,
       broker: installationTokenBroker,
       cursorSecret: options.config.auth.secret,

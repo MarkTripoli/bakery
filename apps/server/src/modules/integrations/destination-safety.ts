@@ -63,6 +63,13 @@ export function isPrivateIpv6(value: string): boolean {
   if (parsed[0] === 0xfe && (parsed[1]! & 0xc0) === 0xc0) return true;
   if ((parsed[0]! & 0xfe) === 0xfc) return true;
   if (parsed[0] === 0xff) return true;
+  if (parsed[0] === 0x01 && parsed[1] === 0x00 && isAllZero(parsed, 2, 8)) {
+    return true;
+  }
+  if (parsed[0] === 0x3f && parsed[1] === 0xff && (parsed[2]! & 0xf0) === 0) {
+    return true;
+  }
+  if (parsed[0] === 0x5f && parsed[1] === 0x00) return true;
 
   if (
     parsed[0] === 0x00 && parsed[1] === 0x64 && parsed[2] === 0xff &&
@@ -196,4 +203,30 @@ export function checkResolvedAddresses(
     if (isPrivateAddress(address)) return refuse("resolves_to_private_address");
   }
   return allow;
+}
+
+export type LocalReceiver = Readonly<{ origin: string }>;
+
+export function isLocalReceiverOrigin(
+  origin: string,
+  local: LocalReceiver | undefined,
+): boolean {
+  return local !== undefined && origin === local.origin;
+}
+
+function isLoopbackAddress(address: string): boolean {
+  const octets = parseIpv4(address);
+  if (octets !== null) return octets[0] === 127;
+  const parsed = parseIpv6(address);
+  return parsed !== null && parsed.slice(0, 15).every((part) => part === 0) &&
+    parsed[15] === 1;
+}
+
+export function checkLocalReceiverAddresses(
+  addresses: readonly string[],
+): DestinationDecision {
+  if (addresses.length === 0) return refuse("unresolved");
+  return addresses.every(isLoopbackAddress)
+    ? allow
+    : refuse("resolves_to_private_address");
 }

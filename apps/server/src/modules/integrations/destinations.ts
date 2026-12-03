@@ -10,7 +10,9 @@ import { organizationActor } from "./auth-attempts.ts";
 import { resourceColumns } from "./connections.ts";
 import {
   checkDestinationUrl,
+  isLocalReceiverOrigin,
   isPrivateAddress,
+  type LocalReceiver,
   parseIpv4,
   parseIpv6,
 } from "./destination-safety.ts";
@@ -34,7 +36,10 @@ export type DestinationAddress = {
   readonly url: string;
 };
 
-export function parseDestinationUrl(raw: string): DestinationAddress {
+export function parseDestinationUrl(
+  raw: string,
+  local?: LocalReceiver,
+): DestinationAddress {
   let url: URL;
   try {
     url = new URL(raw);
@@ -61,6 +66,9 @@ export function parseDestinationUrl(raw: string): DestinationAddress {
   }
   if (url.search !== "" || raw.includes("?")) {
     throw unprocessable(["url"], "The address cannot carry a query string.");
+  }
+  if (isLocalReceiverOrigin(url.origin, local)) {
+    return { origin: url.origin, path: url.pathname, url: url.href };
   }
   const checked = checkDestinationUrl(url.origin, url.pathname);
   if (!checked.ok) {
@@ -111,18 +119,19 @@ async function currentSecretVersion(
     `select version.id
        from bakery.secrets as secret
        join bakery.secret_versions as version
-         on version.secret_id = secret.id
+         on version.id = secret.active_version_id
       where secret.organization_id = $1 and secret.id = $2
-        and (version.expires_at is null or version.expires_at > now())
-      order by version.revision desc
-      limit 1`,
+        and secret.provider = 'signing'
+        and secret.revoked_at is null
+        and (secret.expires_at is null or secret.expires_at > now())
+        and (version.expires_at is null or version.expires_at > now())`,
     [organizationId, secretId],
   );
   const id = result.rows[0]?.id;
   if (id === undefined) {
     throw unprocessable(
       ["secretId"],
-      "Choose a stored secret in this organization that has a current value.",
+      "Choose a signing secret in this organization that has a current value.",
     );
   }
   return id;
@@ -159,11 +168,12 @@ function isUniqueViolation(error: unknown): boolean {
 export async function createDestination(
   context: ActionContext,
   input: DestinationCreate,
+  local?: LocalReceiver,
 ): Promise<Resource> {
   const { context: value, actor } = organizationActor(context);
   const connectionId = connectionPath(value);
   const { transaction } = value;
-  const address = parseDestinationUrl(input.url);
+  const address = parseDestinationUrl(input.url, local);
   const { installationId } = await requireLiveConnection(
     transaction,
     actor.organizationId,

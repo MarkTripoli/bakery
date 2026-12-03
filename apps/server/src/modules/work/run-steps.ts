@@ -370,7 +370,6 @@ export function extractFixedWorkflowSteps(
     ) {
       throw invalidWorkflowVersion();
     }
-    // The pre-failed gate step that records a stopped loop owns this key.
     if (seen.has(id) || id === DELIVERY_GATE_STEP_KEY) {
       throw invalidWorkflowVersion();
     }
