@@ -2633,8 +2633,8 @@ that failed on the judged head as
 receives; `blocking_fingerprints` lists the fingerprints of the review's
 blocking findings; `limits` freezes
 `{maxRepairCycles, maxLoopDurationMs, maxFindings}` as they stood for the run. A
-stop decision is paired with a pre-failed `delivery_gate` run step whose error
-names the decision. UNIQUE(organization_id,id); FK(organization_id,run_id) to
+stop decision adds no step row: the engine halts the run with
+`delivery_loop_stopped` on its next pass. UNIQUE(organization_id,id); FK(organization_id,run_id) to
 workflow_runs(organization_id,id) and FK(organization_id,review_cycle_id) to
 review_cycles(organization_id,id) cascade. A decision is never an approval: the
 delivery gate reads the newest decision and re-reads the required checks, so a

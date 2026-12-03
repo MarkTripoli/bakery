@@ -648,9 +648,12 @@ async function appendVersion(
   );
   if (prune.length > 0) {
     await tx.query(
-      "delete from bakery.storage_file_versions" +
-        " where organization_id = $1 and entry_id = $2" +
-        " and revision = any($3::int[])",
+      "delete from bakery.storage_file_versions as version" +
+        " where version.organization_id = $1 and version.entry_id = $2" +
+        " and version.revision = any($3::int[])" +
+        " and not exists (select 1 from bakery.storage_snapshot_files pin" +
+        " where pin.organization_id = version.organization_id" +
+        " and pin.file_version_id = version.id)",
       [input.organizationId, input.entry.id, prune],
     );
   }
@@ -1802,7 +1805,20 @@ export async function deleteSubtree(
   const rows = await subtree(tx, organizationId, id);
   const ids = rows.map((row) => row.id);
   const bytes = await subtreeBytes(tx, organizationId, ids);
-  // The parent key restricts deletes, so the deepest level goes first.
+  await tx.query(
+    "select id from bakery.storage_entries" +
+      " where organization_id = $1 and id = any($2::uuid[]) and kind = 'file'" +
+      " order by id for update",
+    [organizationId, ids],
+  );
+  await tx.query(
+    "delete from bakery.storage_snapshot_files as pin" +
+      " using bakery.storage_file_versions as version" +
+      " where pin.organization_id = $1 and version.organization_id = $1" +
+      " and pin.file_version_id = version.id" +
+      " and version.entry_id = any($2::uuid[])",
+    [organizationId, ids],
+  );
   const byDepth = new Map<number, string[]>();
   for (const row of rows) {
     byDepth.set(row.depth, [...(byDepth.get(row.depth) ?? []), row.id]);

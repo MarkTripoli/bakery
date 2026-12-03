@@ -55,16 +55,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * The runtime a run was admitted under, or `null` for a run admitted before
- * plans existed (no `runtime` section), which keeps running on the flat loop.
- * A section that is there but wrong is refused by name, never read as legacy:
- * a half-written pin must not turn a plan run into a flat one.
- *
- * The pinned revision must still be deployed and the frozen document must
- * still match its pin, both checked by `resolveWorkflowRuntime`, so an old run
- * resumes on the semantics it started with or is refused.
- */
 export async function planRuntimeFromSnapshot(
   snapshot: unknown,
   available: Readonly<Record<string, InterpreterRevision>> =
@@ -285,6 +275,7 @@ export type PlanStateInput = Readonly<{
   task: JsonValue;
   /** `$delivery`, resolved by the engine; absent until it is. */
   delivery?: JsonValue;
+  workspaces?: Readonly<Record<string, Readonly<{ revision: string }>>>;
   /** Tries the host allowed beyond a repeat's `max`, by the repeat's step key. */
   repeatExtra?: Readonly<Record<string, number>>;
   rows: readonly PlanStepRow[];
@@ -300,6 +291,7 @@ export function nextPlanStep(
     inputs: input.inputs,
     task: input.task,
     ...(input.delivery === undefined ? {} : { delivery: input.delivery }),
+    ...(input.workspaces === undefined ? {} : { workspaces: input.workspaces }),
     ...(input.repeatExtra === undefined
       ? {}
       : { repeatExtra: input.repeatExtra }),
