@@ -134,6 +134,7 @@ import type {
   RoleBindingListResponse,
   RouteContinuationOffersResponse,
   RouteHealthResponse,
+  RunActivityListResponse,
   RunControlCapabilities,
   RunDeliveryResponse,
   RunListResponse,
@@ -1784,6 +1785,32 @@ const deliveryScope = (scope: ApiScope): string => {
   }
   return scope.organizationId;
 };
+
+export function runActivityQueryOptions(
+  client: Pick<BakeryApiClient, "listRunActivity">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<RunActivityListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runActivity.list", { runId }),
+    queryFn: ({ signal }) => {
+      const organizationId = deliveryScope(scope);
+      return allPages(async (cursor) =>
+        unwrap(
+          await client.listRunActivity({
+            organizationId,
+            runId,
+            cursor,
+            limit: DELIVERY_PAGE_LIMIT,
+            signal,
+          }),
+        )
+      );
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
 
 export function runChecksQueryOptions(
   client: Pick<BakeryApiClient, "listRunChecks">,

@@ -335,3 +335,69 @@ Deno.test("granted, an agent comments and edits as the person, audit names its s
       );
     }
   }));
+
+async function waitForBlockedWrite(fixture: Fixture, relation: string) {
+  for (let attempt = 0; attempt < 300; attempt++) {
+    const waiting = await fixture.pgDatabase.query<{ n: number }>(
+      "select count(*)::int as n from pg_locks where relation = $1::regclass and not granted",
+      [relation],
+    );
+    if (waiting.rows[0]!.n > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("the operation never reached its write");
+}
+
+Deno.test("a session call whose lease lapses during the operation records its outcome", () =>
+  withWorkerFixture(async (fixture) => {
+    const agent = await agentSession(
+      fixture,
+      "agent-413-late",
+      async (job) => {
+        await grantPower(fixture, "comment", job.workflowId);
+      },
+    );
+    const versionId = await seedVersion(fixture, agent.job.taskId);
+    await fixture.pgDatabase.query(
+      "update bakery.job_attempts set lease_expires_at = clock_timestamp() + interval '12 seconds' where id = $1",
+      [agent.attemptId],
+    );
+    const holder = await fixture.pgDatabase.connect();
+    try {
+      await holder.query("begin");
+      await holder.query(
+        "lock table bakery.artifact_comments in share row exclusive mode",
+      );
+      const pending = agent.call("artifactComments.create", {
+        id: versionId,
+        body: "written as the lease lapsed",
+      });
+      await waitForBlockedWrite(fixture, "bakery.artifact_comments");
+      await holder.query(
+        "select pg_sleep(greatest(0, extract(epoch from lease_expires_at - clock_timestamp()) + 0.5)) from bakery.job_attempts where id = $1",
+        [agent.attemptId],
+      );
+      await holder.query("commit");
+      const response = await pending;
+      assertEquals(response.status, 409, await response.clone().text());
+      assertEquals((await json(response, 409)).code, "LEASE_EXPIRED");
+      assertEquals(
+        (await fixture.pgDatabase.query<{ outcome: string }>(
+          "select outcome from bakery.session_operation_audits where organization_id = $1 and attempt_id = $2 and operation = 'artifactComments.create'",
+          [fixture.organizationId, agent.attemptId],
+        )).rows.map((row) => row.outcome),
+        ["unknown"],
+      );
+    } finally {
+      await holder.query("rollback");
+      holder.release();
+      await fixture.pgDatabase.query(
+        "delete from bakery.artifact_comment_mentions where organization_id = $1",
+        [fixture.organizationId],
+      );
+      await fixture.pgDatabase.query(
+        "delete from bakery.artifact_comments where organization_id = $1",
+        [fixture.organizationId],
+      );
+    }
+  }));

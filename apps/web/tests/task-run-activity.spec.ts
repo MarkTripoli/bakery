@@ -1,0 +1,359 @@
+import { expect, type Page, type Route, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
+import { registerPageHealth } from "./helpers/page-health.ts";
+
+registerPageHealth(test);
+
+const EVIDENCE = process.env.BAKERY_EVIDENCE_DIR;
+const SCHEME = process.env.BAKERY_EVIDENCE_SCHEME === "dark" ? "dark" : "light";
+
+const uuid = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const taskId = uuid(12);
+const runId = uuid(20);
+const childTaskId = uuid(13);
+const parentTaskId = uuid(14);
+const stamp = (second: number) =>
+  `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z`;
+
+const run = {
+  id: runId,
+  taskId,
+  workflowVersionId: uuid(22),
+  repositoryProfileId: null,
+  repositoryProfileRevision: null,
+  repositoryProfileDigest: null,
+  observationId: null,
+  observationDigest: null,
+  baseSha: "a".repeat(40),
+  workspaceBaseSha: null,
+  requestedBy: uuid(1),
+  inngestRunId: null,
+  environment: "live",
+  status: "running",
+  budgetLimitUsd: "10.00",
+  startedAt: stamp(1),
+  finishedAt: null,
+  createdAt: stamp(0),
+  updatedAt: stamp(1),
+  version: 4,
+  waitingOnModel: false,
+  budgetSummary: {
+    installation: null,
+    run: {
+      scope: "run",
+      runId,
+      periodStart: null,
+      periodEnd: null,
+      limitUsd: "10",
+      reservedUsd: "2",
+      settledUsd: "1",
+      availableUsd: "7",
+      unknownCount: 0,
+    },
+  },
+};
+
+const task = {
+  id: taskId,
+  applicationId: uuid(4),
+  repositoryId: uuid(5),
+  conversationId: uuid(6),
+  parentTaskId: null,
+  title: "Add partial refunds",
+  description: "Persisted description",
+  taskType: "feature",
+  status: "draft",
+  priority: 50,
+  createdBy: uuid(1),
+  currentRunId: runId,
+  archivedAt: null,
+  createdAt: stamp(0),
+  updatedAt: stamp(0),
+  version: 1,
+  repositoryProfileId: null,
+  repositoryProfileRevision: null,
+  repositoryProfileDigest: null,
+  observationId: null,
+  observationDigest: null,
+  baseSha: "a".repeat(40),
+};
+
+const step = (n: number, stepKey: string, status: string) => ({
+  id: uuid(n),
+  runId,
+  stepKey,
+  iteration: 1,
+  status,
+  input: {},
+  output: null,
+  error: null,
+  startedAt: stamp(2),
+  finishedAt: status === "completed" ? stamp(20) : null,
+  createdAt: stamp(2),
+  updatedAt: stamp(3),
+  version: 1,
+  handoffManifest: null,
+});
+
+const entry = (n: number, over: Record<string, unknown>) => ({
+  id: uuid(200 + n),
+  at: stamp(20 + n),
+  actorKind: "agent",
+  actorName: null,
+  stepKey: null,
+  message: null,
+  steersReviewer: false,
+  taskId: null,
+  taskTitle: null,
+  refusalReason: null,
+  limit: null,
+  ...over,
+});
+
+const ACTIVITY = [
+  entry(0, {
+    kind: "started_by_agent",
+    taskId: parentTaskId,
+    taskTitle: "Rework the refund flow",
+  }),
+  entry(1, {
+    kind: "steered",
+    stepKey: "review",
+    message: "Check the rounding on partial refunds before you finish.",
+    steersReviewer: true,
+  }),
+  entry(2, {
+    at: stamp(10),
+    kind: "steered",
+    actorKind: "person",
+    actorName: "Ana Silva",
+    stepKey: "implement",
+    message: "Keep the public API as it is.",
+  }),
+  entry(3, {
+    kind: "started_task",
+    taskId: childTaskId,
+    taskTitle: "Add refund rounding tests",
+  }),
+  entry(4, {
+    kind: "refused_steer",
+    stepKey: "implement",
+    refusalReason: "steer_own_run",
+  }),
+  entry(5, {
+    kind: "refused_start_task",
+    refusalReason: "spawn_count_exceeded",
+    limit: 5,
+  }),
+  entry(6, {
+    kind: "refused_steer",
+    refusalReason: "steer_requires_grant",
+  }),
+];
+
+const pageOf = <T>(items: T[]) => ({ items, nextCursor: null });
+
+async function open(
+  page: Page,
+  over: Readonly<{ steps?: unknown[]; activity?: "failing" | unknown[] }> = {},
+) {
+  await mockAuthenticatedSession(page);
+  const empty = (route: Route) => route.fulfill({ json: pageOf([]) });
+  for (
+    const pattern of [
+      "**/v1/artifacts?*",
+      "**/v1/conversations/*/workflow-definition-proposals*",
+      "**/v1/conversations/*/messages*",
+      "**/v1/conversations/*/turns*",
+      "**/v1/conversations/*/participants*",
+      "**/v1/plan-revisions*",
+      "**/v1/questions*",
+      "**/v1/coordination-plans*",
+      "**/v1/approvals?*",
+      "**/v1/pull-requests?*",
+      "**/v1/merge-attempts?*",
+      "**/v1/output-streams?*",
+      `**/v1/runs/${runId}/checks*`,
+      `**/v1/runs/${runId}/reviews*`,
+      `**/v1/runs/${runId}/delivery-decisions*`,
+      `**/v1/runs/${runId}/route-continuations`,
+    ]
+  ) await page.route(pattern, empty);
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine*`,
+    (r) => r.fulfill({ json: { requests: [] } }),
+  );
+  await page.route(
+    `**/v1/tasks/${taskId}/runs*`,
+    (r) => r.fulfill({ json: pageOf([run]) }),
+  );
+  await page.route(`**/v1/tasks/${taskId}`, (r) => r.fulfill({ json: task }));
+  await page.route(`**/v1/runs/${runId}`, (r) => r.fulfill({ json: run }));
+  await page.route("**/v1/runs?*", (r) => r.fulfill({ json: pageOf([run]) }));
+  await page.route(`**/v1/runs/${runId}/steps*`, (r) =>
+    r.fulfill({
+      json: pageOf(
+        over.steps ??
+          [step(21, "implement", "running"), step(23, "review", "completed")],
+      ),
+    }));
+  await page.route(`**/v1/runs/${runId}/steps/*/given*`, (r) =>
+    r.fulfill({
+      json: {
+        stepKey: new URL(r.request().url()).pathname.split("/").at(-2),
+        startedAt: stamp(2),
+        ranAnAgent: false,
+        facts: [],
+        factsOmitted: 0,
+        documents: [],
+        documentsHidden: 0,
+        documentsGone: 0,
+        documentsUnchecked: 0,
+      },
+    }));
+  await page.route(
+    `**/v1/runs/${runId}/controls`,
+    (r) => r.fulfill({ json: { runId, actions: [] } }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/activity*`,
+    (r) =>
+      over.activity === "failing"
+        ? r.fulfill({ status: 500, json: { code: "INTERNAL_ERROR" } })
+        : r.fulfill({ json: pageOf(over.activity ?? ACTIVITY) }),
+  );
+  await page.routeWebSocket("**/v1/events?*", () => {});
+  await page.route("**/v1/sync*", (r) =>
+    r.fulfill({
+      json: {
+        resourceState: {},
+        highwater: "0",
+        events: [],
+        nextCursor: new URL(r.request().url()).searchParams.has("after")
+          ? null
+          : "cursor-0",
+        resetRequired: false,
+      },
+    }));
+  await page.goto(`/tasks/${taskId}`);
+}
+
+const rows = (page: Page) => page.locator(".ui-run-timeline__event");
+const row = (page: Page, text: string) => rows(page).filter({ hasText: text });
+
+test.describe("what agents did, in the run record", () => {
+  test("steers, started tasks and refusals are rows with the actor's name", async ({ page }) => {
+    await open(page);
+
+    const agentSteer = row(page, "Agent steered Review");
+    await expect(agentSteer).toContainText(
+      "Check the rounding on partial refunds before you finish.",
+    );
+    await expect(row(page, "Ana Silva steered Implement")).toContainText(
+      "Keep the public API as it is.",
+    );
+    const started = row(page, "Agent started Add refund rounding tests");
+    await expect(
+      started.getByRole("link", { name: "Add refund rounding tests" }),
+    ).toHaveAttribute("href", `/tasks/${childTaskId}`);
+
+    for (
+      const sentence of [
+        "Agent tried to steer Implement, and Bakery didn't allow it: an agent can't steer its own run.",
+        "Agent tried to start a task, and Bakery didn't allow it: it has already started 5 tasks, the most allowed.",
+        "Agent tried to steer a step, and Bakery didn't allow it: the workflow doesn't let agents do this.",
+      ]
+    ) await expect(row(page, sentence)).toHaveAttribute("data-tone", "muted");
+
+    const reviewRow = rows(page).filter({
+      has: page.getByText("Steered", { exact: true }),
+    });
+    await expect(reviewRow).toHaveCount(1);
+    await expect(reviewRow).toContainText("Review");
+
+    const startedBy = page.locator('[data-ui-region="started-by-agent"]');
+    await expect(startedBy).toHaveText(
+      "Started by Agent from Rework the refund flow",
+    );
+    await expect(
+      startedBy.getByRole("link", { name: "Rework the refund flow" }),
+    ).toHaveAttribute("href", `/tasks/${parentTaskId}`);
+    await expect(row(page, "Started by Agent")).toHaveCount(0);
+
+    const axe = await new AxeBuilder({ page })
+      .include(".ui-run-timeline")
+      .include('[data-ui-region="started-by-agent"]')
+      .analyze();
+    expect(axe.violations).toEqual([]);
+
+    if (EVIDENCE) {
+      const phone = test.info().project.name === "mobile";
+      await page.emulateMedia({ colorScheme: SCHEME });
+      const suffix = `${phone ? "mobile" : "desktop"}-${SCHEME}`;
+      await page.setViewportSize(
+        phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+      );
+      await page.screenshot({
+        path: `${EVIDENCE}/task-title--${suffix}.png`,
+        animations: "disabled",
+      });
+      await row(page, "tried to start a task").scrollIntoViewIfNeeded();
+      await page.setViewportSize(
+        phone ? { width: 390, height: 2000 } : { width: 1440, height: 1400 },
+      );
+      await page.locator(".ui-run-timeline").screenshot({
+        path: `${EVIDENCE}/run-record--${suffix}.png`,
+        animations: "disabled",
+      });
+    }
+  });
+
+  test("steps, steers and started tasks read newest first", async ({ page }) => {
+    await open(page);
+
+    await expect(row(page, "Ana Silva steered Implement")).toBeVisible();
+    await expect(rows(page)).toHaveText([
+      /tried to steer a step/,
+      /tried to start a task/,
+      /tried to steer Implement/,
+      /Agent started Add refund rounding tests/,
+      /Agent steered Review/,
+      /^Review/,
+      /Ana Silva steered Implement/,
+      /^Implement/,
+    ]);
+  });
+
+  test("a linked task with no id stays an unlinked row", async ({ page }) => {
+    await open(page, {
+      activity: [
+        entry(0, { kind: "started_by_agent" }),
+        entry(3, { kind: "started_task" }),
+      ],
+    });
+
+    const started = row(page, "Agent started a task");
+    await expect(started).toBeVisible();
+    await expect(started.getByRole("link")).toHaveCount(0);
+    const startedBy = page.locator('[data-ui-region="started-by-agent"]');
+    await expect(startedBy).toHaveText("Started by Agent from another task");
+    await expect(startedBy.getByRole("link")).toHaveCount(0);
+  });
+
+  test("a run with no steps yet still shows a refusal", async ({ page }) => {
+    await open(page, { steps: [], activity: [ACTIVITY[5]] });
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page)).toContainText("Agent tried to start a task");
+  });
+
+  test("a task a person started has no started-by line, and a failed read leaves the steps", async ({ page }) => {
+    await open(page, { activity: "failing" });
+    await expect(row(page, "Implement")).toBeVisible();
+    await expect(row(page, "Review")).toBeVisible();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(page.locator('[data-ui-region="started-by-agent"]'))
+      .toHaveCount(0);
+  });
+});

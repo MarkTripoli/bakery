@@ -22455,6 +22455,10 @@ const transportSchemas = {
       "pageOf": "Run",
       "description": "Cursor page of a task's runs — pinned execution attempts with domain-visible state — returned by GET /v1/tasks/{id}/runs. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, totalPages or offsets."
     },
+    "Page<RunActivityEntry>": {
+      "pageOf": "RunActivityEntry",
+      "description": "Cursor page of a run's steers, agent-started tasks and refused agent attempts, oldest first, returned by GET /v1/runs/{id}/activity. items and nextCursor are always present, with nextCursor=null marking the last page."
+    },
     "Page<RunStep>": {
       "pageOf": "RunStep",
       "description": "Cursor page of a run's stable semantic step attempts, returned by GET /v1/runs/{id}/steps. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, totalPages or offsets."
@@ -41489,6 +41493,65 @@ const transportSchemas = {
         "sizeBytes": "The pinned byte size, always shown so a count stays truthful."
       },
       "description": "One document the step was given, redacted to the reader."
+    },
+    "RunActivityEntry": {
+      "fields": [
+        "id",
+        "kind",
+        "at",
+        "actorKind",
+        "actorName",
+        "stepKey",
+        "message",
+        "steersReviewer",
+        "taskId",
+        "taskTitle",
+        "refusalReason",
+        "limit"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "kind": "enum(steered|started_task|started_by_agent|refused_steer|refused_start_task)",
+        "at": "timestamp",
+        "actorKind": "enum(person|agent)",
+        "actorName": "string|null",
+        "stepKey": "string|null",
+        "message": "string|null",
+        "steersReviewer": "boolean",
+        "taskId": "uuid|null",
+        "taskTitle": "string|null",
+        "refusalReason": "enum(spawn_requires_grant|spawn_depth_exceeded|spawn_count_exceeded|spawn_budget_required|spawn_budget_exceeded|steer_requires_grant|steer_own_run|steer_reviewer_unavailable|steer_count_exceeded)|null",
+        "limit": "integer|null"
+      },
+      "nullableFields": [
+        "actorName",
+        "stepKey",
+        "message",
+        "taskId",
+        "taskTitle",
+        "refusalReason",
+        "limit"
+      ],
+      "fieldBounds": {
+        "limit": {
+          "min": 0
+        }
+      },
+      "fieldDescriptions": {
+        "id": "Stable id of the record this entry reads, used to order and de-duplicate entries.",
+        "kind": "steered: someone steered this run. started_task: an agent in this run started a task. started_by_agent: an agent started this run. refused_steer and refused_start_task: an agent in this run asked and Bakery did not allow it.",
+        "at": "UTC time the steer, start or first refusal was recorded.",
+        "actorKind": "Whether a person or an agent acted.",
+        "actorName": "The person's name, or null for an agent or a person who can no longer be named.",
+        "stepKey": "The step steered, or the step a refused steer named inside the agent's own tree; null otherwise.",
+        "message": "The steer's text, shortened to the decision ledger's limit; null for other kinds.",
+        "steersReviewer": "True when the steered step is a reviewer's.",
+        "taskId": "The task an agent started, or the parent task that started this run, when the reader can open it; null otherwise.",
+        "taskTitle": "The current title of taskId; null when taskId is null.",
+        "refusalReason": "Why Bakery refused; null unless the entry is a refusal.",
+        "limit": "The bound that was reached, for a depth or count refusal; null otherwise."
+      },
+      "description": "One line of a run's record of steering and agent-started work: who steered, which tasks an agent started, what started this run, and what Bakery refused an agent."
     },
     "StepGiven": {
       "fields": [
