@@ -4,7 +4,11 @@ import {
   seedOrganization,
   sendMessage,
 } from "../helpers/coordinator-turns.ts";
-import { claimNextTurn } from "../../apps/server/src/modules/conversation/turn-runtime.ts";
+import {
+  claimNextTurn,
+  processNextConversationTurn,
+} from "../../apps/server/src/modules/conversation/turn-runtime.ts";
+import { holdRow, raceInOrder } from "../helpers/lock-race.ts";
 import type { CoordinatorTurnInput } from "../../apps/server/src/modules/conversation/coordinator.ts";
 import {
   agentToken,
@@ -1071,3 +1075,124 @@ Deno.test("a turn claimed again after its lease expired keeps the draft it first
       [draft.version],
     );
   }));
+
+Deno.test("publishing while a replying turn proposes a change lets both finish (#39)", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-publish-race", {
+      role: "admin",
+    });
+    const person = { seed };
+    const { workflowId, draft } = await seedWaitingProposal(fixture, seed);
+    const hold = await holdRow(
+      fixture.pgDatabase,
+      `select 1 from bakery.workflow_drafts
+        where organization_id = $1 and workflow_id = $2 for update`,
+      [seed.organizationId, workflowId],
+    );
+    const [published, turn] = await raceInOrder(
+      fixture.pgDatabase,
+      hold,
+      () => publish(fixture, person, workflowId, draft),
+      () =>
+        runExecutorTurn(fixture, seed, {
+          execute: () =>
+            Promise.resolve({
+              status: "completed",
+              effects: [
+                { type: "reply", body: "I changed it." },
+                {
+                  type: "definitionProposal",
+                  workflowId,
+                  name: "Proposed flow",
+                  definition: PROPOSED,
+                },
+              ],
+            }),
+        }),
+    );
+    assert(published.status === "fulfilled", String(published));
+    await json(published.value, 200);
+    assert(
+      turn.status === "fulfilled",
+      String((turn as { reason?: unknown }).reason),
+    );
+    const proposal = await latestProposal(fixture, seed);
+    assertEquals(
+      [proposal.state, proposal.supersededByVersionId],
+      ["superseded", draft.id],
+    );
+    assertEquals(
+      await countRows(
+        fixture,
+        `select count(*)::text as count from bakery.conversation_turns
+          where organization_id = $1 and status <> 'completed'`,
+        [seed.organizationId],
+      ),
+      0,
+    );
+  }));
+
+Deno.test("a turn claimed again follows the requester's current role (#39)", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-reclaim-role", {
+      role: "admin",
+    });
+    const { draft } = await seedWaitingProposal(fixture, seed);
+    assertEquals(
+      (await sendMessage(fixture, seed, "agent_request", "refine it")).status,
+      201,
+    );
+    const identity = {
+      organizationId: seed.organizationId,
+      conversationId: seed.conversationId,
+    };
+    const first = await claimNextTurn(fixture.runtimePgDatabase, {
+      ...identity,
+      leaseMs: 1,
+    });
+    assert(first.kind === "claimed", first.kind);
+    await moveToRole(fixture, seed, [
+      "conversation:read",
+      "message:read",
+      "message:write",
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    let opened: CoordinatorTurnInput["workflowDrafts"] = [];
+    await processNextConversationTurn({
+      database: fixture.runtimePgDatabase,
+      executor: {
+        execute: (input) => {
+          opened = input.workflowDrafts;
+          return Promise.resolve({
+            status: "completed",
+            effects: [{ type: "noop" }],
+          });
+        },
+      },
+      leaseMs: 60_000,
+      heartbeatMs: 100,
+    }, identity);
+    assertEquals(
+      opened.map((entry) => [entry.draftVersion, entry.definition]),
+      [[draft.version, null]],
+    );
+  }));
+
+async function moveToRole(
+  fixture: Fixture,
+  seed: Seed,
+  permissions: readonly string[],
+) {
+  const role = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.organization_roles (
+       organization_id, key, name, permissions, created_by_principal_id
+     ) values ($1, 'narrower', 'Narrower', $2, $3) returning id`,
+    [seed.organizationId, [...permissions], seed.principalId],
+  );
+  await fixture.pgDatabase.query(
+    `update bakery.organization_memberships
+        set role = 'guest', custom_role_id = $3
+      where organization_id = $1 and principal_id = $2`,
+    [seed.organizationId, seed.principalId, role.rows[0]!.id],
+  );
+}

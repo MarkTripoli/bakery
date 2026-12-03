@@ -14,8 +14,8 @@ import { resolveOrganizationActor } from "../auth/adapters/authority-postgres.ts
 import { authorize } from "../auth/application/authorize.ts";
 import type { OrganizationActor } from "../auth/application/authority.ts";
 import {
-  openConversationWorkflowDrafts,
   type OpenedWorkflowDraft,
+  openTurnWorkflowDrafts,
 } from "../workflows/opened-drafts.ts";
 import { lockConversationScope } from "./postgres.ts";
 import {
@@ -27,6 +27,7 @@ import { slackStopTurnBlock } from "../integrations/slack-question-buttons.ts";
 import { allocateConversationFeedSequence } from "./feed-sequence.ts";
 import {
   definitionProposalProblem,
+  lockProposalTargets,
   proposeWorkflowDefinitions,
 } from "../workflows/definition-proposals.ts";
 import { pushCoordinatorCancelToWorker } from "./coordinator-worker.ts";
@@ -375,16 +376,16 @@ export async function claimNextTurn(
         code: failure.code,
       } as const;
     }
-    const openedDrafts = await openConversationWorkflowDrafts(transaction, {
+    const openedDrafts = await openTurnWorkflowDrafts(transaction, {
       organizationId,
       conversationId,
+      turnId: turn.id,
       showDefinitions: mayReadWorkflows(requester),
     });
     const claimed = await transaction.query<{ version: number }>(
       `update bakery.conversation_turns
           set status = 'active', started_at = coalesce(started_at, now()),
-              opened_workflow_drafts =
-                coalesce(opened_workflow_drafts, $4::jsonb),
+              opened_workflow_drafts = $4::jsonb,
               lease_expires_at = now() + ($3 || ' milliseconds')::interval,
               updated_at = now(), version = version + 1
         where organization_id = $1 and id = $2
@@ -630,6 +631,10 @@ async function applyOutcome(
       );
       return { kind: "processed", turnId, status: "failed" } as const;
     }
+    await lockProposalTargets(transaction, {
+      organizationId,
+      effects: outcome.effects,
+    });
     const replies = outcome.effects.filter((effect) => effect.type === "reply");
     let outputMessageId: string | undefined;
     let sessionId: string | undefined;

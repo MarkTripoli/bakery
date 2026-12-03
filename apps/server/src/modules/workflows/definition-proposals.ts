@@ -316,7 +316,7 @@ export async function proposeWorkflowDefinitions(
     const workflowId = effect.workflowId ?? null;
     const head = workflowId === null
       ? undefined
-      : await lockWorkflowHead(transaction, facts.organizationId, workflowId);
+      : await readWorkflowHead(transaction, facts.organizationId, workflowId);
     const opened = openedDrafts.find((draft) =>
       draft.workflowId === workflowId
     );
@@ -378,16 +378,31 @@ export async function proposeWorkflowDefinitions(
   }
 }
 
-async function lockWorkflowHead(
+export async function lockProposalTargets(
+  transaction: PgTransactionClient,
+  facts: Readonly<{
+    organizationId: string;
+    effects: readonly CoordinatorEffect[];
+  }>,
+): Promise<void> {
+  const targets = proposalEffects(facts.effects).flatMap((effect) =>
+    effect.workflowId === undefined ? [] : [effect.workflowId]
+  );
+  if (targets.length === 0) return;
+  await transaction.query(
+    `select 1 from bakery.workflow_definitions
+      where organization_id = $1 and id = any($2::uuid[])
+      order by id
+      for share`,
+    [facts.organizationId, targets],
+  );
+}
+
+async function readWorkflowHead(
   transaction: PgTransactionClient,
   organizationId: string,
   workflowId: string,
 ): Promise<{ draftVersion: number | null; latestVersionId: string | null }> {
-  await transaction.query(
-    `select 1 from bakery.workflow_definitions
-      where organization_id = $1 and id = $2 for share`,
-    [organizationId, workflowId],
-  );
   const found = await transaction.query<
     { draft_version: number | null; latest_version_id: string | null }
   >(

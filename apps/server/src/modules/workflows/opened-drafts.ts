@@ -11,6 +11,27 @@ export type OpenedWorkflowDraft =
   & CoordinatorWorkflowDraft
   & Readonly<{ latestVersionId: string | null }>;
 
+export async function openTurnWorkflowDrafts(
+  transaction: PgTransactionClient,
+  facts: Readonly<{
+    organizationId: string;
+    conversationId: string;
+    turnId: string;
+    showDefinitions: boolean;
+  }>,
+): Promise<readonly OpenedWorkflowDraft[]> {
+  const pinned = await pinnedWorkflowDrafts(
+    transaction,
+    facts.organizationId,
+    facts.turnId,
+  );
+  const drafts = pinned ??
+    await openConversationWorkflowDrafts(transaction, facts);
+  return facts.showDefinitions
+    ? drafts
+    : drafts.map((draft) => ({ ...draft, definition: null }));
+}
+
 export async function openConversationWorkflowDrafts(
   transaction: PgTransactionClient,
   facts: Readonly<{
@@ -78,6 +99,14 @@ export async function readOpenedWorkflowDrafts(
   organizationId: string,
   turnId: string,
 ): Promise<readonly OpenedWorkflowDraft[]> {
+  return await pinnedWorkflowDrafts(transaction, organizationId, turnId) ?? [];
+}
+
+async function pinnedWorkflowDrafts(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  turnId: string,
+): Promise<readonly OpenedWorkflowDraft[] | null> {
   const found = await transaction.query<
     { opened_workflow_drafts: OpenedWorkflowDraft[] | null }
   >(
@@ -85,5 +114,5 @@ export async function readOpenedWorkflowDrafts(
       where organization_id = $1 and id = $2`,
     [organizationId, turnId],
   );
-  return found.rows[0]?.opened_workflow_drafts ?? [];
+  return found.rows[0]?.opened_workflow_drafts ?? null;
 }
