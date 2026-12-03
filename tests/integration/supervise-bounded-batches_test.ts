@@ -38,6 +38,7 @@ import {
   EXECUTE_LABEL,
   HOLD_LABEL,
   recordOpenIssues,
+  seedDefaultAgents,
   seedLabeler,
   type TicketFixture,
   withTicketFixture,
@@ -935,6 +936,42 @@ Deno.test("batches: a request a person made for the issue is not taken, only pas
     assertEquals(
       (await batchRow(fx, batchId)).finish_reason,
       "nothing_eligible",
+    );
+  }));
+
+Deno.test("issue 442: a content-factory batch admits its issue through the real port and starts a cloud_only run", () =>
+  withBatches(async (fx) => {
+    await seedDefaultAgents(fx);
+    const sourceId = await fx.insertSource({
+      policy: { ...automaticPolicy(fx), preset: "content-factory" },
+    });
+    seedLabeler(fx);
+    fx.reader.setIssue({ number: 5, labels: [EXECUTE_LABEL] });
+    fx.reader.setLabelApplied(5, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    await recordOpenIssues(fx, sourceId);
+    const batchId = await insertBatch(fx, { presetId: "content-factory" });
+
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+
+    const issues = await issueRows(fx, batchId);
+    assertEquals(issues.map((issue) => issue.state), ["started"]);
+    const run = (await fx.owner.query<{
+      preset: string;
+      snapshot: Record<string, unknown>;
+    }>(
+      `select request.pinned_preset->>'id' as preset, run.snapshot
+         from bakery.ticket_requests request
+         join bakery.workflow_runs run on run.id = request.workflow_run_id
+        where request.id = $1`,
+      [issues[0].ticket_request_id],
+    )).rows[0]!;
+    assertEquals(run.preset, "content-factory");
+    assertEquals(run.snapshot.executionMode, "cloud_only");
+    assertEquals(
+      JSON.stringify({ ...run.snapshot, task: null }).includes(
+        '"repositoryProfileId":"',
+      ),
+      false,
     );
   }));
 

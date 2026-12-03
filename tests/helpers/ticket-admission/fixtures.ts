@@ -988,6 +988,7 @@ export async function openTicketFixture(
           prefetch?: TicketPrefetch | null;
           requirementsDigest?: string | null;
           requirePlanApproval?: boolean;
+          preset?: AdmissionCall["preset"];
           deps?: AdmissionDeps;
         },
       ): Promise<AdmissionResult> {
@@ -1011,6 +1012,7 @@ export async function openTicketFixture(
           signal: new AbortController().signal,
           requirementsDigest: call.requirementsDigest ?? null,
           requirePlanApproval: call.requirePlanApproval,
+          ...(call.preset === undefined ? {} : { preset: call.preset }),
         };
         return await admitTicket(
           call.deps ?? fixture.automationDeps(),
