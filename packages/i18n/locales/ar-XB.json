@@ -9015,5 +9015,7 @@
   "tasks.run.activity.reason.steerCount": "⟪it has already steered {count, plural, one {# time} other {# times}}, the most allowed⟫",
   "tasks.run.activity.reason.ownRun": "⟪an agent can't steer its own run⟫",
   "tasks.run.activity.reason.reviewer": "⟪the workflow doesn't let agents steer a reviewer⟫",
-  "tasks.run.activity.steeredLabel": "⟪Steered⟫"
+  "tasks.run.activity.steeredLabel": "⟪Steered⟫",
+  "tasks.run.activity.startedByUnlinked": "⟪Started by {actor} from another task⟫",
+  "tasks.run.activity.startedUnlinked": "⟪{actor} started a task⟫"
 }

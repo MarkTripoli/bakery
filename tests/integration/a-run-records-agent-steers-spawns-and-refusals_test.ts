@@ -2,9 +2,11 @@ import { assert, assertEquals } from "@std/assert";
 import {
   type AgentFixture,
   agentSession,
+  copyRunTo,
   insertChildTask,
   seedOtherRun,
 } from "../helpers/agent-session.ts";
+import { addMember } from "../helpers/run-requests.ts";
 import { apiCall, expectJson } from "../helpers/fixed-coding-preset.ts";
 import type { JobSeed } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -317,5 +319,139 @@ Deno.test("activity of a run that does not exist is not found", () =>
         `/v1/runs/${crypto.randomUUID()}/activity`,
       )),
       404,
+    );
+  }));
+
+async function childInSecondRepository(
+  fixture: AgentFixture,
+  session: Session,
+) {
+  const parent = await fixture.pgDatabase.query<{ repository_id: string }>(
+    `select repository_id from bakery.tasks
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, session.own.taskId],
+  );
+  const parentRepository = parent.rows[0].repository_id;
+  const second = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.repositories
+       (organization_id, application_id, integration_connection_id,
+        provider_repo_id, owner, name, default_branch)
+     select organization_id, application_id, integration_connection_id,
+            'second-' || gen_random_uuid()::text, owner, name || '-second',
+            default_branch
+       from bakery.repositories
+      where organization_id = $1 and id = $2
+     returning id`,
+    [fixture.organizationId, parentRepository],
+  );
+  const childRepository = second.rows[0].id;
+  const child = await insertChildTask(fixture, session.own);
+  await fixture.pgDatabase.query(
+    `update bakery.tasks
+        set repository_id = $3, repository_profile_id = null,
+            repository_profile_revision = null,
+            repository_profile_digest = null
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, child.taskId, childRepository],
+  );
+  await fixture.pgDatabase.query(
+    `update bakery.conversations set repository_id = $3
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, child.conversationId, childRepository],
+  );
+  const childRunId = await copyRunTo(fixture, session.own.runId, {
+    taskId: child.taskId,
+  });
+  await fixture.pgDatabase.query(
+    `update bakery.workflow_runs set spawned_by_run_id = $3
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, childRunId, session.own.runId],
+  );
+  return { parentRepository, childRepository, childRunId, child };
+}
+
+async function repositoryGuest(
+  fixture: AgentFixture,
+  label: string,
+  repositoryIds: readonly string[],
+) {
+  const member = await addMember(fixture, label, "guest");
+  for (const repositoryId of repositoryIds) {
+    await fixture.pgDatabase.query(
+      `insert into bakery.access_bindings
+         (organization_id, principal_id, role_key, scope_type, repository_id,
+          granted_by_principal_id)
+       values ($1, $2, 'developer', 'repository', $3, $4)`,
+      [
+        fixture.organizationId,
+        member.principalId,
+        repositoryId,
+        fixture.principalId,
+      ],
+    );
+  }
+  return member;
+}
+
+async function linkedTasks(
+  fixture: AgentFixture,
+  cookie: string,
+  runId: string,
+) {
+  const page = await expectJson<Page>(
+    await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}/activity`, {
+      cookie,
+    }),
+    200,
+  );
+  return page.items.map((item) => [item.kind, item.taskId, item.taskTitle]);
+}
+
+Deno.test("run activity resolves linked tasks per reader", () =>
+  withWorkerFixture(async (fixture) => {
+    const session = await agentSession(fixture, { granted: null });
+    const made = await childInSecondRepository(fixture, session);
+    const titles = await fixture.pgDatabase.query<
+      { id: string; title: string }
+    >(
+      `select id, title from bakery.tasks
+        where organization_id = $1 and id = any($2::uuid[])`,
+      [fixture.organizationId, [session.own.taskId, made.child.taskId]],
+    );
+    const linked = (kind: string, taskId: string) => [
+      kind,
+      taskId,
+      titles.rows.find((row) => row.id === taskId)!.title,
+    ];
+    const parentReader = await repositoryGuest(fixture, "parent", [
+      made.parentRepository,
+    ]);
+    const childReader = await repositoryGuest(fixture, "child", [
+      made.childRepository,
+    ]);
+    const bothReader = await repositoryGuest(fixture, "both", [
+      made.parentRepository,
+      made.childRepository,
+    ]);
+
+    assertEquals(
+      await linkedTasks(fixture, parentReader.cookie, session.own.runId),
+      [["started_task", null, null]],
+    );
+    assertEquals(
+      await linkedTasks(fixture, childReader.cookie, made.childRunId),
+      [["started_by_agent", null, null]],
+    );
+    assertEquals(
+      await linkedTasks(fixture, bothReader.cookie, session.own.runId),
+      [linked("started_task", made.child.taskId)],
+    );
+    assertEquals(
+      await linkedTasks(fixture, bothReader.cookie, made.childRunId),
+      [linked("started_by_agent", session.own.taskId)],
+    );
+    assertEquals(
+      await linkedTasks(fixture, fixture.adminCookie, session.own.runId),
+      [linked("started_task", made.child.taskId)],
     );
   }));

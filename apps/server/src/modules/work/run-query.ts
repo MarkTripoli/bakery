@@ -19,8 +19,9 @@ import { readRunBudgetSummary } from "./budget.ts";
 import { isTaskStatus, toIso } from "./postgres.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 import {
-  RUN_ACTIVITY_SQL,
+  readableTaskClause,
   type RunActivityRow,
+  runActivitySql,
   toRunActivityEntry,
 } from "./run-activity.ts";
 import { readRunsWaitingOnModel } from "../execution/route-continuations.ts";
@@ -433,7 +434,7 @@ export function createRunQueryHandlers(secret: string) {
     },
 
     async runActivityList(context: ActionContext, input: unknown) {
-      const { transaction, organizationId, principalId } =
+      const { transaction, organizationId, principalId, actor } =
         requireWorkTransaction(context);
       const runId = context.params.id;
       if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
@@ -442,13 +443,18 @@ export function createRunQueryHandlers(secret: string) {
       const binding = runActivityBinding(organizationId, principalId, runId);
       const position = await decodeCursor(secret, query.cursor, binding);
       const limit = query.limit ?? 25;
-      const result = await transaction.query<RunActivityRow>(RUN_ACTIVITY_SQL, [
-        organizationId,
-        runId,
-        position?.createdAt ?? null,
-        position?.id ?? null,
-        limit + 1,
-      ]);
+      const reach = readableTaskClause(actor, 6);
+      const result = await transaction.query<RunActivityRow>(
+        runActivitySql(reach.sql),
+        [
+          organizationId,
+          runId,
+          position?.createdAt ?? null,
+          position?.id ?? null,
+          limit + 1,
+          ...reach.values,
+        ],
+      );
       const visible = result.rows.slice(0, limit);
       const last = visible.at(-1);
       return {

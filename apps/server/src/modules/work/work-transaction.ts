@@ -9,6 +9,7 @@ import type {
 
 export type WorkTransaction = {
   transaction: PgTransactionClient;
+  actor: OrganizationActor;
   organizationId: string;
   principalId: string;
   /** Set when only resource bindings allowed this list: return nothing else. */
@@ -30,7 +31,7 @@ export function requireWorkTransaction(
   const actor = authority as OrganizationActor;
   return {
     transaction,
-
+    actor,
     organizationId: actor.organizationId as string,
     principalId: actor.subject.principalId as string,
     ...(actor.accessScope === undefined

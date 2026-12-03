@@ -36,6 +36,7 @@ import {
   useRunRules,
 } from "./RunRules.tsx";
 import {
+  mergeByTime,
   passName,
   repeatedStepKeys,
   stepLabels,
@@ -637,20 +638,20 @@ export function TaskRunSection(
       !invalidSteps && steps.data &&
       (steps.data.items.length > 0 || activityEvents.length > 0)
       ? [
-        ...stepTimelineEvents(
-          steps.data.items,
-          t,
-          new Map(
-            [
-              ...waitingOffers.map((offer) =>
-                [offer.runStepId, stepRowCopy(offer, t)] as const
-              ),
-            ],
-          ),
-          formatRowTime,
-        ).map(withGiven).map(withSteered),
-        ...[...handoverEvents, ...activityEvents].sort((a, b) =>
-          (a.time ?? "").localeCompare(b.time ?? "")
+        ...mergeByTime(
+          stepTimelineEvents(
+            steps.data.items,
+            t,
+            new Map(
+              [
+                ...waitingOffers.map((offer) =>
+                  [offer.runStepId, stepRowCopy(offer, t)] as const
+                ),
+              ],
+            ),
+            formatRowTime,
+          ).map(withGiven).map(withSteered),
+          [...handoverEvents, ...activityEvents],
         ),
         ...(receipts.authority === authority ? receipts.events : []),
       ].reverse()

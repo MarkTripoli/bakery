@@ -1132,6 +1132,8 @@
   "tasks.run.activity.steeredRun": "{actor} steered this run",
   "tasks.run.activity.started": "{actor} started {task}",
   "tasks.run.activity.startedBy": "Started by {actor} from {task}",
+  "tasks.run.activity.startedByUnlinked": "Started by {actor} from another task",
+  "tasks.run.activity.startedUnlinked": "{actor} started a task",
   "tasks.run.activity.refused.steer": "{actor} tried to steer {step}, and Bakery didn't allow it: {reason}.",
   "tasks.run.activity.refused.steerUnnamed": "{actor} tried to steer a step, and Bakery didn't allow it: {reason}.",
   "tasks.run.activity.refused.start": "{actor} tried to start a task, and Bakery didn't allow it: {reason}.",

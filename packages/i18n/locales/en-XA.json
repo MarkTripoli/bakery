@@ -9015,5 +9015,7 @@
   "tasks.run.activity.reason.steerCount": "⟦ïŧ ĥàš àļŕëàðÿ šŧëëŕëð {count, plural, one {# time} other {# times}}, ŧĥë ɱôšŧ àļļôŵëð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.run.activity.reason.ownRun": "⟦àñ àĝëñŧ çàñ'ŧ šŧëëŕ ïŧš ôŵñ ŕûñ ŧëšŧ çôþÿ⟧",
   "tasks.run.activity.reason.reviewer": "⟦ŧĥë ŵôŕķƒļôŵ ðôëšñ'ŧ ļëŧ àĝëñŧš šŧëëŕ à ŕëṽïëŵëŕ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "tasks.run.activity.steeredLabel": "⟦Šŧëëŕëð…⟧"
+  "tasks.run.activity.steeredLabel": "⟦Šŧëëŕëð…⟧",
+  "tasks.run.activity.startedByUnlinked": "⟦Šŧàŕŧëð ƀÿ {actor} ƒŕôɱ àñôŧĥëŕ ŧàšķ ŧëšŧ çôþÿŧ⟧",
+  "tasks.run.activity.startedUnlinked": "⟦{actor} šŧàŕŧëð à ŧàšķ ŧëšŧŧ⟧"
 }

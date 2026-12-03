@@ -13,19 +13,23 @@ export function StartedByAgent({ runId }: { readonly runId: string }) {
   if (entry === undefined) return null;
   return (
     <UI.Text data-ui-region="started-by-agent" variant="muted">
-      {withLink(
-        t("tasks.run.activity.startedBy", {
+      {entry.taskId === null
+        ? t("tasks.run.activity.startedByUnlinked", {
           actor: actorLabel(t, entry),
-          task: LINK_SLOT,
-        }),
-        <RouterLink
-          params={{ taskId: entry.taskId! }}
-          to="/tasks/$taskId"
-          variant="sentence"
-        >
-          {entry.taskTitle}
-        </RouterLink>,
-      )}
+        })
+        : withLink(
+          t("tasks.run.activity.startedBy", {
+            actor: actorLabel(t, entry),
+            task: LINK_SLOT,
+          }),
+          <RouterLink
+            params={{ taskId: entry.taskId }}
+            to="/tasks/$taskId"
+            variant="sentence"
+          >
+            {entry.taskTitle}
+          </RouterLink>,
+        )}
     </UI.Text>
   );
 }

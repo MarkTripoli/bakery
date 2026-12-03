@@ -37,19 +37,23 @@ export function runActivityEvents(
       case "started_task":
         return [{
           ...row,
-          title: withLink(
-            t("tasks.run.activity.started", {
+          title: entry.taskId === null
+            ? t("tasks.run.activity.startedUnlinked", {
               actor: actorLabel(t, entry),
-              task: LINK_SLOT,
-            }),
-            <RouterLink
-              params={{ taskId: entry.taskId! }}
-              to="/tasks/$taskId"
-              variant="sentence"
-            >
-              {entry.taskTitle}
-            </RouterLink>,
-          ),
+            })
+            : withLink(
+              t("tasks.run.activity.started", {
+                actor: actorLabel(t, entry),
+                task: LINK_SLOT,
+              }),
+              <RouterLink
+                params={{ taskId: entry.taskId }}
+                to="/tasks/$taskId"
+                variant="sentence"
+              >
+                {entry.taskTitle}
+              </RouterLink>,
+            ),
         }];
       case "refused_steer":
       case "refused_start_task":

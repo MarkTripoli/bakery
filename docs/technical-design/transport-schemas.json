@@ -41527,7 +41527,7 @@
         "stepKey": "The step steered, or the step a refused steer named inside the agent's own tree; null otherwise.",
         "message": "The steer's text, shortened to the decision ledger's limit; null for other kinds.",
         "steersReviewer": "True when the steered step is a reviewer's.",
-        "taskId": "The task an agent started, or the parent task that started this run; null for other kinds.",
+        "taskId": "The task an agent started, or the parent task that started this run, when the reader can open it; null otherwise.",
         "taskTitle": "The current title of taskId; null when taskId is null.",
         "refusalReason": "Why Bakery refused; null unless the entry is a refusal.",
         "limit": "The bound that was reached, for a depth or count refusal; null otherwise."

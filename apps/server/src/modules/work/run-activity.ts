@@ -1,8 +1,40 @@
 import type { z } from "zod";
 import { contractSchemas } from "@bakery/contracts/contracts";
+import { StandardError } from "@bakery/contracts/http";
+import type { OrganizationActor } from "../auth/application/authority.ts";
+import { authorize } from "../auth/application/authorize.ts";
+import {
+  accessScopeClause,
+  accessScopeFor,
+} from "../auth/application/bindings.ts";
+import { scopeAllows } from "../auth/application/scopes.ts";
 import { toIso } from "./postgres.ts";
 
-export const RUN_ACTIVITY_SQL = `
+const TASK_READ = "task:read";
+const TASK_COLUMNS_IN_SCOPE = {
+  application: "task.application_id",
+  repository: "task.repository_id",
+} as const;
+
+export function readableTaskClause(
+  actor: OrganizationActor,
+  firstParam: number,
+): { sql: string; values: unknown[] } {
+  try {
+    authorize(actor, TASK_READ);
+    return { sql: "true", values: [] };
+  } catch (error) {
+    if (!(error instanceof StandardError)) throw error;
+  }
+  const tokenAllows = actor.tokenScopes === undefined ||
+    scopeAllows(TASK_READ, actor.tokenScopes);
+  const reach = accessScopeFor(actor.bindings ?? [], TASK_READ);
+  return tokenAllows && reach !== undefined
+    ? accessScopeClause(reach, TASK_COLUMNS_IN_SCOPE, firstParam)
+    : { sql: "false", values: [] };
+}
+
+export const runActivitySql = (taskReach: string) => `
 with entries as (
   select decision.id, 'steered' as kind, decision.decided_at as at,
          coalesce(decision.detail ->> 'actorKind', 'person') as actor_kind,
@@ -29,8 +61,9 @@ with entries as (
   select child.id, 'started_task', child.created_at, 'agent', null, null, null,
          false, task.id, task.title, null, null
     from bakery.workflow_runs as child
-    join bakery.tasks as task
+    left join bakery.tasks as task
       on task.organization_id = child.organization_id and task.id = child.task_id
+     and ${taskReach}
    where child.organization_id = $1 and child.spawned_by_run_id = $2::uuid
   union all
   select run.id, 'started_by_agent', run.created_at, 'agent', null, null, null,
@@ -39,9 +72,10 @@ with entries as (
     join bakery.workflow_runs as parent
       on parent.organization_id = run.organization_id
      and parent.id = run.spawned_by_run_id
-    join bakery.tasks as task
+    left join bakery.tasks as task
       on task.organization_id = parent.organization_id
      and task.id = parent.task_id
+     and ${taskReach}
    where run.organization_id = $1 and run.id = $2::uuid
   union all
   select event.id,
