@@ -1178,6 +1178,87 @@ Deno.test("a turn claimed again follows the requester's current role (#39)", () 
     );
   }));
 
+Deno.test("a re-claim under a narrower role keeps the unmasked draft it first pinned (#39)", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-reclaim-pin", {
+      role: "admin",
+    });
+    const { draft } = await seedWaitingProposal(fixture, seed);
+    assertEquals(
+      (await sendMessage(fixture, seed, "agent_request", "refine it")).status,
+      201,
+    );
+    const identity = {
+      organizationId: seed.organizationId,
+      conversationId: seed.conversationId,
+    };
+    const pinned = async () =>
+      (await fixture.pgDatabase.query<
+        {
+          opened_workflow_drafts: {
+            draftVersion: number;
+            definition: unknown;
+          }[];
+        }
+      >(
+        `select opened_workflow_drafts from bakery.conversation_turns
+          where organization_id = $1 and conversation_id = $2`,
+        [seed.organizationId, seed.conversationId],
+      )).rows[0].opened_workflow_drafts.map((opened) => [
+        opened.draftVersion,
+        opened.definition,
+      ]);
+    const first = await claimNextTurn(fixture.runtimePgDatabase, {
+      ...identity,
+      leaseMs: 1,
+    });
+    assert(first.kind === "claimed", first.kind);
+    const unmasked = await pinned();
+    assertEquals(
+      unmasked.map(([version, definition]) => [version, definition !== null]),
+      [[draft.version, true]],
+    );
+    await moveToRole(fixture, seed, [
+      "conversation:read",
+      "message:read",
+      "message:write",
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const second = await claimNextTurn(fixture.runtimePgDatabase, {
+      ...identity,
+      leaseMs: 1,
+    });
+    assert(second.kind === "claimed", second.kind);
+    assertEquals(await pinned(), unmasked);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    let opened: CoordinatorTurnInput["workflowDrafts"] = [];
+    await processNextConversationTurn({
+      database: fixture.runtimePgDatabase,
+      executor: {
+        execute: (input) => {
+          opened = input.workflowDrafts;
+          return Promise.resolve({
+            status: "completed",
+            effects: [{ type: "noop" }],
+          });
+        },
+      },
+      leaseMs: 60_000,
+      heartbeatMs: 100,
+    }, identity);
+    assertEquals(
+      opened.map((entry) => [entry.draftVersion, entry.definition]),
+      [[draft.version, null]],
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.organization_memberships
+          set role = 'admin', custom_role_id = null
+        where organization_id = $1 and principal_id = $2`,
+      [seed.organizationId, seed.principalId],
+    );
+    assertEquals(await pinned(), unmasked);
+  }));
+
 async function moveToRole(
   fixture: Fixture,
   seed: Seed,

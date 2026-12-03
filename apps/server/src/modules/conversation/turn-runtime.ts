@@ -14,8 +14,9 @@ import { resolveOrganizationActor } from "../auth/adapters/authority-postgres.ts
 import { authorize } from "../auth/application/authorize.ts";
 import type { OrganizationActor } from "../auth/application/authority.ts";
 import {
+  maskWorkflowDefinitions,
   type OpenedWorkflowDraft,
-  openTurnWorkflowDrafts,
+  pinTurnWorkflowDrafts,
 } from "../workflows/opened-drafts.ts";
 import { lockConversationScope } from "./postgres.ts";
 import {
@@ -284,6 +285,23 @@ function mayReadWorkflows(actor: OrganizationActor): boolean {
   }
 }
 
+async function requesterMayReadWorkflows(
+  database: PgDatabase,
+  organizationId: string,
+  conversationId: string,
+  authorId: string | null,
+): Promise<boolean> {
+  return await withPgTransaction(database, async (transaction) => {
+    const requester = await authorizedRequester(
+      transaction,
+      organizationId,
+      conversationId,
+      authorId,
+    );
+    return requester !== null && mayReadWorkflows(requester);
+  });
+}
+
 /**
  * Database-authoritative claim. Takes the oldest queued turn (or a stale
  * active one) to `active`, after re-checking the requester's current authority
@@ -376,16 +394,15 @@ export async function claimNextTurn(
         code: failure.code,
       } as const;
     }
-    const openedDrafts = await openTurnWorkflowDrafts(transaction, {
+    const openedDrafts = await pinTurnWorkflowDrafts(transaction, {
       organizationId,
       conversationId,
       turnId: turn.id,
-      showDefinitions: mayReadWorkflows(requester),
     });
     const claimed = await transaction.query<{ version: number }>(
       `update bakery.conversation_turns
           set status = 'active', started_at = coalesce(started_at, now()),
-              opened_workflow_drafts = $4::jsonb,
+              opened_workflow_drafts = coalesce(opened_workflow_drafts, $4::jsonb),
               lease_expires_at = now() + ($3 || ' milliseconds')::interval,
               updated_at = now(), version = version + 1
         where organization_id = $1 and id = $2
@@ -438,8 +455,9 @@ async function loadInput(
     application_id: string | null;
     repository_id: string | null;
     opened_workflow_drafts: readonly OpenedWorkflowDraft[] | null;
+    author_id: string | null;
   }>(
-    `select turn.trigger_message_id, turn.context_through_sequence::text,
+    `select turn.trigger_message_id, trigger.author_id, turn.context_through_sequence::text,
             turn.opened_workflow_drafts,
             turn.agent_version_id, version.agent_id, version.revision,
             version.config, conversation.application_id,
@@ -451,6 +469,10 @@ async function loadInput(
        join bakery.conversations conversation
          on conversation.organization_id = turn.organization_id
         and conversation.id = turn.conversation_id
+       join bakery.messages trigger
+         on trigger.organization_id = turn.organization_id
+        and trigger.conversation_id = turn.conversation_id
+        and trigger.id = turn.trigger_message_id
       where turn.organization_id = $1 and turn.id = $2`,
     [organizationId, turnId],
   );
@@ -521,7 +543,15 @@ async function loadInput(
       organizationId,
       task.rows[0]?.id ?? null,
     ),
-    workflowDrafts: (row.opened_workflow_drafts ?? []).map(
+    workflowDrafts: maskWorkflowDefinitions(
+      row.opened_workflow_drafts ?? [],
+      await requesterMayReadWorkflows(
+        database,
+        organizationId,
+        conversationId,
+        row.author_id,
+      ),
+    ).map(
       ({ workflowId, name, draftVersion, definition }) => ({
         workflowId,
         name,

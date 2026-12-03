@@ -11,23 +11,30 @@ export type OpenedWorkflowDraft =
   & CoordinatorWorkflowDraft
   & Readonly<{ latestVersionId: string | null }>;
 
-export async function openTurnWorkflowDrafts(
+export async function pinTurnWorkflowDrafts(
   transaction: PgTransactionClient,
   facts: Readonly<{
     organizationId: string;
     conversationId: string;
     turnId: string;
-    showDefinitions: boolean;
   }>,
 ): Promise<readonly OpenedWorkflowDraft[]> {
-  const pinned = await pinnedWorkflowDrafts(
+  return await pinnedWorkflowDrafts(
     transaction,
     facts.organizationId,
     facts.turnId,
-  );
-  const drafts = pinned ??
-    await openConversationWorkflowDrafts(transaction, facts);
-  return facts.showDefinitions
+  ) ??
+    await openConversationWorkflowDrafts(transaction, {
+      ...facts,
+      showDefinitions: true,
+    });
+}
+
+export function maskWorkflowDefinitions(
+  drafts: readonly OpenedWorkflowDraft[],
+  showDefinitions: boolean,
+): readonly OpenedWorkflowDraft[] {
+  return showDefinitions
     ? drafts
     : drafts.map((draft) => ({ ...draft, definition: null }));
 }
