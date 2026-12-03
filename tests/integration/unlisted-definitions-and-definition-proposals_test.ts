@@ -49,6 +49,11 @@ type Workflow = {
 };
 
 const definition = JSON.parse(JSON.stringify(FIXED_CODING_PRESET.spec));
+const issueOpenedStart = {
+  id: "issue-opened",
+  budgetUsd: 5,
+  on: { kind: "event", eventKind: "work_item.opened", filter: {} },
+};
 
 async function withFixture(work: (fixture: Fixture) => Promise<void>) {
   const fixture = await openAuthFixture();
@@ -655,18 +660,34 @@ Deno.test("an unlisted definition runs at its exact published version through no
       ),
       201,
     );
+    await expectJson(
+      await apiCall(
+        fixture,
+        scope,
+        "PATCH",
+        `/v1/workflows/${workflow.id}/versions/${draft.id}`,
+        {
+          body: { definition, starts: [issueOpenedStart] },
+          headers: { "If-Match": '"1"' },
+        },
+      ),
+      200,
+    );
     // Run freezes the draft into an immutable version with the existing publish.
-    const published = await expectJson<{ id: string; status: string }>(
+    const published = await expectJson<
+      { id: string; status: string; starts: unknown[] }
+    >(
       await apiCall(
         fixture,
         scope,
         "POST",
         `/v1/workflows/${workflow.id}/versions/${draft.id}/publish`,
-        { body: {}, headers: { "If-Match": '"1"' } },
+        { body: {}, headers: { "If-Match": '"2"' } },
       ),
       200,
     );
     assertEquals(published.status, "published");
+    assertEquals(published.starts.length, 1);
     // "Use this version" is a library act an unlisted definition does not get.
     const current = await expectJson<{ version: number }>(
       await apiCall(fixture, scope, "GET", `/v1/workflows/${workflow.id}`),
@@ -743,7 +764,9 @@ Deno.test("an unlisted definition runs at its exact published version through no
     assertEquals(copy.origin.sourceWorkflowId, workflow.id);
     assertEquals(copy.origin.sourceVersionId, published.id);
     const copyVersions = await expectJson<
-      { items: { status: string; normalizedSpec: unknown }[] }
+      {
+        items: { status: string; normalizedSpec: unknown; starts: unknown[] }[];
+      }
     >(
       await apiCall(fixture, scope, "GET", `/v1/workflows/${copy.id}/versions`),
       200,
@@ -751,6 +774,7 @@ Deno.test("an unlisted definition runs at its exact published version through no
     assertEquals(copyVersions.items.length, 1);
     assertEquals(copyVersions.items[0].status, "draft");
     assertEquals(copyVersions.items[0].normalizedSpec, definition);
+    assertEquals(copyVersions.items[0].starts, published.starts);
     const sourceAfter = await expectJson<Workflow>(
       await apiCall(fixture, scope, "GET", `/v1/workflows/${workflow.id}`),
       200,
