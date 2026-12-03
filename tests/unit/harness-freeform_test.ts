@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
+import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
 import {
   FREEFORM_MAX_ANSWER_BYTES,
   freeformOutcome,
@@ -193,12 +194,11 @@ const finish = (
 ): Promise<ExecutionOutcome> =>
   freeformOutcome({
     assignment: visit(sessionInput),
-    publish: () =>
-      Promise.resolve({
-        artifactId: "22222222-2222-4222-8222-222222222222",
-        versionId: "33333333-3333-4333-8333-333333333333",
-        sha256: "c".repeat(64),
-      }),
+    publish: async (request) => ({
+      artifactId: "22222222-2222-4222-8222-222222222222",
+      versionId: "33333333-3333-4333-8333-333333333333",
+      sha256: await sha256Hex(request.bytes),
+    }),
     signal: new AbortController().signal,
     bytes: new TextEncoder().encode(answer),
     answer,

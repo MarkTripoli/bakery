@@ -9051,7 +9051,6 @@
   "library.editor.team.title": "⟦Ŧëàɱ: {name} ŧë⟧",
   "library.editor.team.limit": "⟦Ûþ ŧô {max, plural, one {# handoff} other {# handoffs}}, ŧĥëñ {person} ðëçïðëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "library.editor.team.limitOnly": "⟦Ûþ ŧô {max, plural, one {# handoff} other {# handoffs}}. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "library.editor.team.notice": "⟦Ŕûñš çàñ'ŧ šŧàŕŧ à ŧëàɱ šŧëþ ÿëŧ. ŧëšŧ çôþÿ⟧",
   "library.editor.team.startsHere": "⟦Šŧàŕŧš ĥëŕë ŧ⟧",
   "library.editor.team.handsTo": "⟦Ĥàñðš ŧô {seats} ŧëš⟧",
   "library.editor.team.handsToNone": "⟦Ðôëšñ'ŧ ĥàñð ôñ ŧëš⟧",
@@ -9078,5 +9077,6 @@
   "library.editor.publish.teamHops": "⟦{name}: Ûþ ŧô {max, plural, one {# handoff} other {# handoffs}}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "library.editor.publish.teamExits": "⟦{name}: Ëñðš ŵĥëñ: {exits}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧë⟧",
   "library.editor.publish.teamEntry": "⟦{name}: Šŧàŕŧš ŵïŧĥ {seat}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧë⟧",
-  "library.editor.publish.teamEscalation": "⟦{name}: {seat} ðëçïðëš àŧ ŧĥë ļïɱïŧ. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "library.editor.publish.teamEscalation": "⟦{name}: {seat} ðëçïðëš àŧ ŧĥë ļïɱïŧ. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "library.editor.team.notice": "⟦Ŕûñš çàñ'ŧ šŧàŕŧ ŧĥïš ŧëàɱ ÿëŧ. Ṁàķë ëṽëŕÿ šëàŧ àñ àĝëñŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }

@@ -6875,7 +6875,7 @@
   "library.editor.team.title": "Team: {name}",
   "library.editor.team.limit": "Up to {max, plural, one {# handoff} other {# handoffs}}, then {person} decides.",
   "library.editor.team.limitOnly": "Up to {max, plural, one {# handoff} other {# handoffs}}.",
-  "library.editor.team.notice": "Runs can't start a team step yet.",
+  "library.editor.team.notice": "Runs can't start this team yet. Make every seat an agent.",
   "library.editor.team.startsHere": "Starts here",
   "library.editor.team.handsTo": "Hands to {seats}",
   "library.editor.team.handsToNone": "Doesn't hand on",

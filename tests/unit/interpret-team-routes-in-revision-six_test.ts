@@ -149,7 +149,7 @@ Deno.test("revision 6 tells each visit its seat, where it may hand the work and 
     {
       route: {
         seat: "reviewer",
-        handsTo: ["writer", "done", "escalate"],
+        handsTo: ["done", "writer", "escalate"],
         fromSeat: "writer",
         fromSummary: "to reviewer",
       },
@@ -158,11 +158,6 @@ Deno.test("revision 6 tells each visit its seat, where it may hand the work and 
 });
 
 Deno.test("revision 6 gives every seat visit a second attempt and keeps a larger retry", async () => {
-  const generous = {
-    maxAttempts: 4,
-    backoff: "30s",
-    on: ["WORKER_UNAVAILABLE"],
-  };
   const document = await compiled([{
     id: "team",
     route: {
@@ -171,7 +166,12 @@ Deno.test("revision 6 gives every seat visit a second attempt and keeps a larger
       exits: ["done"],
       seats: [
         seat("writer", ["reviewer"]),
-        { ...seat("reviewer", ["done"]), retry: generous },
+        {
+          ...seat("reviewer", ["done"]),
+          uses: "delivery.health",
+          with: { deploymentId: "00000000-0000-4000-8000-0000000000d1" },
+          retry: { maxAttempts: 3 },
+        },
       ],
     },
   }]);
@@ -180,7 +180,7 @@ Deno.test("revision 6 gives every seat visit a second attempt and keeps a larger
     run.dispatched.map((step) =>
       step.kind === "action" ? step.retry.maxAttempts : null
     ),
-    [2, 4],
+    [2, 3],
   );
 });
 
