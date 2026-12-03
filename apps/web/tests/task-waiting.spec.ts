@@ -897,7 +897,11 @@ test("a team run names each visit by seat and turn, the last as deciding, and lo
 
 test("a seat stopped by its limit says why and what to do on its step", async ({ page }) => {
   await openWaiting(page, [], {
-    runOver: { status: "failed", finishedAt: "2026-01-01T00:03:00.000Z" },
+    runOver: {
+      status: "failed",
+      finishedAt: "2026-01-01T00:03:00.000Z",
+      seatLimitStop: true,
+    },
     steps: [
       teamStep(1, "team@1.writer", "route", 1),
       {
@@ -910,8 +914,12 @@ test("a seat stopped by its limit says why and what to do on its step", async ({
   const steps = page.getByRole("list", { name: "Run steps" });
   await expect(steps).toContainText("Lead reviewer · turn 2");
   await expect(steps).toContainText(
-    "Reached its limit before handing the work on. Raise the seat's limit, then start a new run.",
+    "Reached its limit before handing the work on. Raise the seat's limit, then send a message to start a new run.",
   );
+  await expect(page.locator('[data-placement="line"]')).toHaveText(
+    "Raise the seat's limit, then send a message to start a new run.",
+  );
+  await expect(page.getByText("Send a message to try again.")).toHaveCount(0);
   await still(page, "team-seat-capped");
 });
 

@@ -500,7 +500,11 @@ export function TaskRunSection(
           ? null
           : (
             <UI.Text data-placement="line">
-              {t("tasks.run.line.failed")}
+              {t(
+                current.seatLimitStop
+                  ? "tasks.run.line.seatCapped"
+                  : "tasks.run.line.failed",
+              )}
             </UI.Text>
           );
       case "canceled":

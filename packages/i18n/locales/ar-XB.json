@@ -9101,5 +9101,6 @@
   "tasks.run.activity.reason.reviewer": "⟪the workflow doesn't let agents steer a reviewer⟫",
   "tasks.run.activity.steeredLabel": "⟪Steered⟫",
   "library.editor.team.notice": "⟪Runs can't start this team yet. Make every seat an agent.⟫",
-  "tasks.timeline.seatCapped": "⟪Reached its limit before handing the work on. Raise the seat's limit, then start a new run.⟫"
+  "tasks.timeline.seatCapped": "⟪Reached its limit before handing the work on. Raise the seat's limit, then start a new run.⟫",
+  "tasks.run.line.seatCapped": "⟪Raise the seat's limit, then send a message to start a new run.⟫"
 }

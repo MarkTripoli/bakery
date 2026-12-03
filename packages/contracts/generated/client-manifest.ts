@@ -44955,6 +44955,10 @@ export const clientManifest = {
                   }
                 ]
               },
+              "seatLimitStop": {
+                "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+                "type": "boolean"
+              },
               "agentWaitAgentKey": {
                 "description": "Run.agentWaitAgentKey may be null in this transport value.",
                 "anyOf": [
@@ -68245,6 +68249,10 @@ export const clientManifest = {
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "seatLimitStop": {
+          "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+          "type": "boolean"
         },
         "agentWaitAgentKey": {
           "description": "Run.agentWaitAgentKey may be null in this transport value.",

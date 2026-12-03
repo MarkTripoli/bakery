@@ -320,6 +320,13 @@ Deno.test({
           (await state(fixture, team.seeded)).run.status,
           "completed",
         );
+        assertEquals(
+          (await expectJson<{ seatLimitStop?: boolean }>(
+            await apiCall(fixture, fixture, "GET", `/v1/runs/${team.runId}`),
+            200,
+          )).seatLimitStop,
+          false,
+        );
       } finally {
         await worker.close();
       }
@@ -338,6 +345,10 @@ Deno.test({
       try {
         await dispatcher(team)("team@1.writer");
         await worker.answerNext("Half a note.", "error_max_budget_usd");
+        assertEquals(
+          await team.engine.findNext(team.runId, team.owner),
+          undefined,
+        );
         const steps = await expectJson<
           { items: { status: string; error: { code?: string } | null }[] }
         >(
@@ -353,6 +364,13 @@ Deno.test({
           steps.items.map((step) => [step.status, step.error?.code]),
           [["failed", "FREEFORM_HANDOFF_CAPPED"]],
         );
+        const run = await expectJson<
+          { status: string; seatLimitStop?: boolean }
+        >(
+          await apiCall(fixture, fixture, "GET", `/v1/runs/${team.runId}`),
+          200,
+        );
+        assertEquals([run.status, run.seatLimitStop], ["failed", true]);
       } finally {
         await worker.close();
       }

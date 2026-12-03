@@ -24991,6 +24991,7 @@ const transportSchemas = {
         "agentWaitReason",
         "releaseStep",
         "limitStop",
+        "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines"
       ],
@@ -25023,6 +25024,7 @@ const transportSchemas = {
         "waitingOnModel": "boolean",
         "releaseStep": "enum(yes|no|unknown)",
         "limitStop": "RunLimitStop|null",
+        "seatLimitStop": "boolean",
         "agentWaitReason": "enum(agent_not_enabled)",
         "agentWaitAgentKey": "string|null",
         "agentWaitMachines": "AgentWaitMachine[]"
@@ -25057,10 +25059,12 @@ const transportSchemas = {
         "agentWaitReason",
         "releaseStep",
         "limitStop",
+        "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines"
       ],
       "computedFields": {
+        "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
         "budgetSummary": "Join budget_accounts + outstanding reservations for this run and the applicable installation period under one consistent read snapshot.",
         "workspaceBaseSha": "Base commit reported by the first completed harness step of this run: the step's output baseSha when it is a git SHA, else null. Read from run_steps joined to jobs by harness action; never written to workflow_runs.",
         "blockedReason": "snapshot.admission.reason of the run while status is blocked; null otherwise.",
@@ -25070,6 +25074,7 @@ const transportSchemas = {
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read."
       },
       "fieldDescriptions": {
+        "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",
         "taskId": "Task UUID for workflow runs; null for skill import runs.",
         "workflowVersionId": "Workflow version UUID for workflow runs; null for skill import runs.",
