@@ -66,6 +66,8 @@ function exitCodeOf(events: readonly ExecutionCommandEvent[]): number {
   return last.exitCode;
 }
 
+const nodeScript = (source: string) => ["node", "-e", source];
+
 async function assertFailsWith(
   call: () => Promise<unknown>,
   code: ExecutionEnvironmentError["code"],
@@ -133,11 +135,9 @@ export function registerExecutionEnvironmentContract(
   test("run streams stdout and stderr in order and ends with the exit code", async ({ port }) => {
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
     const events = await collectCommand(port, environmentId, {
-      argv: [
-        "sh",
-        "-c",
-        "echo one; echo two; echo warn 1>&2; echo three; exit 3",
-      ],
+      argv: nodeScript(
+        "process.stdout.write('one\\ntwo\\n'); process.stderr.write('warn\\n'); process.stdout.write('three\\n', () => process.exit(3));",
+      ),
     });
     assertEquals(stdoutOf(events), "one\ntwo\nthree\n");
     assert(
@@ -157,7 +157,9 @@ export function registerExecutionEnvironmentContract(
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
     await port.writeFile(environmentId, "sub/marker.txt", encode("here"));
     const events = await collectCommand(port, environmentId, {
-      argv: ["sh", "-c", 'printf "%s:" "$GREETING"; cat marker.txt'],
+      argv: nodeScript(
+        "process.stdout.write(process.env.GREETING + ':' + require('node:fs').readFileSync('marker.txt', 'utf8'));",
+      ),
       cwd: "sub",
       env: { GREETING: "hello" },
     });
@@ -169,11 +171,9 @@ export function registerExecutionEnvironmentContract(
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
     await port.writeFile(environmentId, "notes/in.txt", encode("from port"));
     const events = await collectCommand(port, environmentId, {
-      argv: [
-        "sh",
-        "-c",
-        "cat notes/in.txt > out.txt; printf ' and command' >> out.txt",
-      ],
+      argv: nodeScript(
+        "const fs = require('node:fs'); fs.writeFileSync('out.txt', fs.readFileSync('notes/in.txt', 'utf8') + ' and command');",
+      ),
     });
     assertEquals(exitCodeOf(events), 0);
     assertEquals(
@@ -185,11 +185,216 @@ export function registerExecutionEnvironmentContract(
   test("a path outside the workspace is refused", async ({ port }) => {
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
     await assertFailsWith(
-      () => port.writeFile(environmentId, "../escape.txt", encode("x")),
+      () => port.writeFile(environmentId, "../outside.txt", encode("x")),
       "invalid_request",
       port.provider.name,
     );
   });
+
+  test("the suite pins workspace bounds for ../ paths and links that lead outside, on read and write", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const setup = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "const fs = require('node:fs'); fs.mkdirSync('../outside-folder', { recursive: true }); fs.writeFileSync('../outside-folder/note.txt', 'kept'); fs.symlinkSync('../outside-folder', 'linked-folder'); fs.symlinkSync('../outside-folder/note.txt', 'linked-note');",
+      ),
+    });
+    assertEquals(exitCodeOf(setup), 0);
+    for (
+      const path of [
+        "../outside-folder/note.txt",
+        "linked-note",
+        "linked-folder/note.txt",
+      ]
+    ) {
+      await assertFailsWith(
+        () => port.readFile(environmentId, path),
+        "invalid_request",
+        port.provider.name,
+      );
+    }
+    for (
+      const path of [
+        "../outside-folder/new.txt",
+        "linked-note",
+        "linked-folder/new.txt",
+      ]
+    ) {
+      await assertFailsWith(
+        () => port.writeFile(environmentId, path, encode("changed")),
+        "invalid_request",
+        port.provider.name,
+      );
+    }
+    const after = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "const fs = require('node:fs'); process.stdout.write(fs.readFileSync('../outside-folder/note.txt', 'utf8') + fs.readdirSync('../outside-folder').join(',') + '\\n');",
+      ),
+    });
+    assertEquals(stdoutOf(after), "keptnote.txt\n");
+  });
+
+  test("file calls on a folder, or through a file, fail with a plain invalid_request", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    await port.writeFile(environmentId, "folder/inner.txt", encode("x"));
+    await port.writeFile(environmentId, "plain.txt", encode("x"));
+    for (
+      const [call, path] of [
+        [() => port.readFile(environmentId, "folder"), "folder"],
+        [() => port.writeFile(environmentId, "folder", encode("x")), "folder"],
+        [
+          () => port.writeFile(environmentId, "plain.txt/child", encode("x")),
+          "plain.txt/child",
+        ],
+      ] as const
+    ) {
+      const error = await assertFailsWith(
+        call,
+        "invalid_request",
+        port.provider.name,
+      );
+      assert(error.message.includes(path), error.message);
+      assert(!/E[A-Z]{3,}/.test(error.message), error.message);
+    }
+  });
+
+  test("a program that can't start fails with a named error or a non-zero exit, never as empty success", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    let events: ExecutionCommandEvent[] = [];
+    try {
+      events = await collectCommand(port, environmentId, {
+        argv: ["bakery-missing-program"],
+      });
+    } catch (error) {
+      assert(error instanceof ExecutionEnvironmentError, String(error));
+      ExecutionEnvironmentFailureSchema.parse(error.failure);
+      assert(error.message.includes("bakery-missing-program"), error.message);
+      return;
+    }
+    assert(exitCodeOf(events) !== 0, JSON.stringify(events));
+  });
+
+  test("run in a missing working directory fails naming that directory", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const error = await assertFailsWith(
+      () =>
+        collectCommand(port, environmentId, {
+          argv: nodeScript(""),
+          cwd: "missing-folder",
+        }),
+      "invalid_request",
+      port.provider.name,
+    );
+    assert(error.message.includes("missing-folder"), error.message);
+  });
+
+  test("output that ends partway through a character is kept, not dropped", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const events = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "process.stdout.write(Buffer.from([0x61, 0xe2, 0x82]));",
+      ),
+    });
+    assertEquals(exitCodeOf(events), 0);
+    assertEquals(stdoutOf(events), "a\uFFFD");
+  });
+
+  test("links keep their relative target across pause, resume and snapshot", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const setup = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "const fs = require('node:fs'); fs.writeFileSync('target.txt', 'original'); fs.symlinkSync('target.txt', 'link.txt');",
+      ),
+    });
+    assertEquals(exitCodeOf(setup), 0);
+    const readLink = async (id: string) =>
+      stdoutOf(
+        await collectCommand(port, id, {
+          argv: nodeScript(
+            "process.stdout.write(require('node:fs').readlinkSync('link.txt') + '\\n');",
+          ),
+        }),
+      );
+    if (port.capabilities.has("pause_resume")) {
+      await port.pause(environmentId);
+      await port.resume(environmentId);
+      assertEquals(await readLink(environmentId), "target.txt\n");
+    }
+    if (
+      !port.capabilities.has("snapshot") ||
+      !port.capabilities.has("create_from_snapshot")
+    ) return;
+    const snapshot = await port.snapshot(environmentId);
+    const restored = await port.create({
+      ...CONTRACT_CREATE_REQUEST,
+      source: { kind: "snapshot", snapshotId: snapshot.snapshotId },
+    });
+    assertEquals(await readLink(restored.environmentId), "target.txt\n");
+    await port.writeFile(
+      restored.environmentId,
+      "link.txt",
+      encode("restored"),
+    );
+    assertEquals(
+      decode(await port.readFile(environmentId, "target.txt")),
+      "original",
+    );
+    assertEquals(
+      decode(await port.readFile(restored.environmentId, "target.txt")),
+      "restored",
+    );
+  });
+
+  for (
+    const [action, code, capability] of [
+      ["destroy", "environment_destroyed", undefined],
+      ["pause", "environment_paused", "pause_resume"],
+    ] as const
+  ) {
+    test(`${action} stops a running command and its stream ends with ${code}`, async ({ port }) => {
+      if (capability !== undefined && !port.capabilities.has(capability)) {
+        return;
+      }
+      const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+      const stream = port.run(environmentId, {
+        argv: nodeScript(
+          "console.log('started'); setTimeout(() => { require('node:fs').writeFileSync('late.txt', 'x'); console.log('late'); }, 1500);",
+        ),
+      })[Symbol.asyncIterator]();
+      const first = await stream.next();
+      assert(
+        !first.done && first.value.kind === "output",
+        "the command started",
+      );
+      const began = Date.now();
+      if (action === "destroy") await port.destroy(environmentId);
+      else await port.pause(environmentId);
+      const rest: ExecutionCommandEvent[] = [];
+      const error = await assertFailsWith(
+        async () => {
+          for (
+            let next = await stream.next();
+            !next.done;
+            next = await stream.next()
+          ) {
+            rest.push(next.value);
+          }
+        },
+        code,
+        port.provider.name,
+      );
+      assert(Date.now() - began < 10_000, error.message);
+      assertEquals(stdoutOf(rest), "");
+      if (action === "pause") {
+        await port.resume(environmentId);
+        const after = await collectCommand(port, environmentId, {
+          argv: nodeScript(
+            "setTimeout(() => console.log(require('node:fs').existsSync('late.txt') ? 'alive' : 'stopped'), 2500);",
+          ),
+        });
+        assertEquals(stdoutOf(after), "stopped\n");
+      }
+    });
+  }
 
   test("expose port returns a reachable URL or a named unsupported error", async ({ port }) => {
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
@@ -228,13 +433,15 @@ export function registerExecutionEnvironmentContract(
     }
     assertEquals((await port.pause(environmentId)).state, "paused");
     await assertFailsWith(
-      () => collectCommand(port, environmentId, { argv: ["true"] }),
+      () => collectCommand(port, environmentId, { argv: nodeScript("") }),
       "environment_paused",
       port.provider.name,
     );
     assertEquals((await port.resume(environmentId)).state, "running");
     const events = await collectCommand(port, environmentId, {
-      argv: ["cat", "repo/README.md"],
+      argv: nodeScript(
+        "process.stdout.write(require('node:fs').readFileSync('repo/README.md', 'utf8'));",
+      ),
     });
     assertEquals(stdoutOf(events), "cloned once");
     await assertFailsWith(
@@ -292,7 +499,7 @@ export function registerExecutionEnvironmentContract(
         () => port.describe(environmentId),
         () => port.readFile(environmentId, "work.txt"),
         () => port.writeFile(environmentId, "work.txt", encode("y")),
-        () => collectCommand(port, environmentId, { argv: ["true"] }),
+        () => collectCommand(port, environmentId, { argv: nodeScript("") }),
         () => port.destroy(environmentId),
       ]
     ) {

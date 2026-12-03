@@ -1,7 +1,17 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
+import process from "node:process";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import {
   type CreateExecutionEnvironmentRequest,
@@ -44,10 +54,21 @@ export type LocalFakeExecutionEnvironmentPort = ExecutionEnvironmentPort & {
   close(): Promise<void>;
 };
 
+type RunningCommand = {
+  stop(reason: Error): Promise<void>;
+};
+
 type LocalEnvironment = {
   descriptor: ExecutionEnvironmentDescriptor;
   readonly directory: string;
+  readonly commands: Set<RunningCommand>;
 };
+
+const COPY_TREE = { recursive: true, verbatimSymlinks: true } as const;
+
+function errorCodeOf(error: unknown): string | undefined {
+  return (error as { code?: string }).code;
+}
 
 const WORKSPACE = "workspace";
 const PAUSED = "paused";
@@ -56,8 +77,17 @@ class EventQueue {
   readonly #events: ExecutionCommandEvent[] = [];
   #wake: (() => void) | undefined;
   #done = false;
+  #failure: Error | undefined;
+
+  fail(error: Error): void {
+    this.#failure = error;
+    this.#done = true;
+    this.#wake?.();
+    this.#wake = undefined;
+  }
 
   push(event: ExecutionCommandEvent): void {
+    if (this.#failure !== undefined) return;
     this.#events.push(event);
     if (event.kind === "exit") this.#done = true;
     this.#wake?.();
@@ -66,6 +96,7 @@ class EventQueue {
 
   async *drain(): AsyncGenerator<ExecutionCommandEvent> {
     while (true) {
+      if (this.#failure !== undefined) throw this.#failure;
       const next = this.#events.shift();
       if (next !== undefined) {
         yield next;
@@ -158,6 +189,37 @@ export function createLocalFakeExecutionEnvironmentPort(
     return target;
   }
 
+  function within(base: string, target: string): boolean {
+    const fromBase = relative(base, target);
+    return !fromBase.startsWith("..") && !isAbsolute(fromBase);
+  }
+
+  async function nearestRealPath(target: string): Promise<string> {
+    try {
+      return await realpath(target);
+    } catch (error) {
+      const parent = dirname(target);
+      const missing = ["ENOENT", "ENOTDIR"].includes(errorCodeOf(error) ?? "");
+      if (!missing || parent === target) throw error;
+      return await nearestRealPath(parent);
+    }
+  }
+
+  async function resolvedInsideWorkspace(
+    environment: LocalEnvironment,
+    path: string,
+  ): Promise<string> {
+    const target = insideWorkspace(environment, path);
+    const workspace = await realpath(join(environment.directory, WORKSPACE));
+    if (!within(workspace, await nearestRealPath(target))) {
+      fail(
+        "invalid_request",
+        `path ${path} resolves outside the workspace through a link.`,
+      );
+    }
+    return target;
+  }
+
   function withState(
     environment: LocalEnvironment,
     state: ExecutionEnvironmentDescriptor["state"],
@@ -188,7 +250,7 @@ export function createLocalFakeExecutionEnvironmentPort(
       await mkdir(workspace, { recursive: true });
     } else {
       await mkdir(directory, { recursive: true });
-      await cp(snapshotDirectory, workspace, { recursive: true });
+      await cp(snapshotDirectory, workspace, COPY_TREE);
     }
     const createdAt = now();
     const descriptor: ExecutionEnvironmentDescriptor = {
@@ -202,7 +264,11 @@ export function createLocalFakeExecutionEnvironmentPort(
         createdAt.getTime() + limits.timeLimitSeconds * 1000,
       ).toISOString(),
     };
-    environments.set(environmentId, { descriptor, directory });
+    environments.set(environmentId, {
+      descriptor,
+      directory,
+      commands: new Set(),
+    });
     return descriptor;
   }
 
@@ -213,7 +279,18 @@ export function createLocalFakeExecutionEnvironmentPort(
     const parsed = ExecutionCommandSchema.safeParse(command);
     if (!parsed.success) fail("invalid_request", parsed.error.message);
     const environment = runningEnvironment(environmentId);
-    const cwd = insideWorkspace(environment, parsed.data.cwd ?? ".");
+    const workingDirectory = parsed.data.cwd ?? ".";
+    const cwd = await resolvedInsideWorkspace(environment, workingDirectory);
+    const cwdIsDirectory = await stat(cwd).then(
+      (entry) => entry.isDirectory(),
+      () => false,
+    );
+    if (!cwdIsDirectory) {
+      fail(
+        "invalid_request",
+        `working directory ${workingDirectory} does not exist in the workspace.`,
+      );
+    }
     const [program, ...args] = parsed.data.argv;
     const queue = new EventQueue();
     let sequence = 0;
@@ -221,7 +298,26 @@ export function createLocalFakeExecutionEnvironmentPort(
       cwd,
       env: { ...options.commandEnvironment, ...parsed.data.env },
       stdio: ["ignore", "pipe", "pipe"],
+      detached: true,
     });
+    const closed = new Promise<void>((settle) => child.once("close", settle));
+    const killGroup = () => {
+      if (child.pid === undefined) return;
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch (error) {
+        if (errorCodeOf(error) === "ESRCH") return;
+        child.kill("SIGKILL");
+      }
+    };
+    const runningCommand: RunningCommand = {
+      async stop(reason) {
+        queue.fail(reason);
+        killGroup();
+        if (child.pid !== undefined) await closed;
+      },
+    };
+    environment.commands.add(runningCommand);
     const decoders = {
       stdout: new TextDecoder(),
       stderr: new TextDecoder(),
@@ -237,16 +333,27 @@ export function createLocalFakeExecutionEnvironmentPort(
     let spawnFailed = false;
     child.on("error", (error) => {
       spawnFailed = true;
-      queue.push({
-        kind: "output",
-        sequence: sequence++,
-        stream: "stderr",
-        data: `${error.message}\n`,
-      });
-      queue.push({ kind: "exit", sequence: sequence++, exitCode: 127 });
+      environment.commands.delete(runningCommand);
+      const reason = errorCodeOf(error) === "ENOENT"
+        ? "was not found on the PATH"
+        : "could not start here";
+      queue.fail(
+        executionEnvironmentError(
+          provider,
+          "invalid_request",
+          `program ${program} ${reason}.`,
+        ),
+      );
     });
     child.on("close", (code, signal) => {
+      environment.commands.delete(runningCommand);
       if (spawnFailed) return;
+      for (const stream of ["stdout", "stderr"] as const) {
+        const data = decoders[stream].decode();
+        if (data.length > 0) {
+          queue.push({ kind: "output", sequence: sequence++, stream, data });
+        }
+      }
       queue.push({
         kind: "exit",
         sequence: sequence++,
@@ -256,8 +363,34 @@ export function createLocalFakeExecutionEnvironmentPort(
     try {
       yield* queue.drain();
     } finally {
-      if (child.exitCode === null && child.signalCode === null) child.kill();
+      environment.commands.delete(runningCommand);
+      if (child.exitCode === null && child.signalCode === null) killGroup();
     }
+  }
+
+  async function stopCommands(
+    environment: LocalEnvironment,
+    reason: Error,
+  ): Promise<void> {
+    await Promise.all(
+      [...environment.commands].map((command) => command.stop(reason)),
+    );
+    environment.commands.clear();
+  }
+
+  function fileFailure(error: unknown, path: string): never {
+    const code = errorCodeOf(error);
+    if (code === "ENOENT") fail("invalid_request", `no file ${path}.`);
+    if (code === "EISDIR") {
+      fail("invalid_request", `${path} is a folder, not a file.`);
+    }
+    if (code === "ENOTDIR" || code === "EEXIST") {
+      fail(
+        "invalid_request",
+        `${path} goes through a file where a folder is needed.`,
+      );
+    }
+    throw error;
   }
 
   return {
@@ -272,21 +405,24 @@ export function createLocalFakeExecutionEnvironmentPort(
     },
     async readFile(environmentId, path) {
       const environment = runningEnvironment(environmentId);
+      const target = await resolvedInsideWorkspace(environment, path);
       try {
-        return new Uint8Array(
-          await readFile(insideWorkspace(environment, path)),
-        );
+        return new Uint8Array(await readFile(target));
       } catch (error) {
-        if ((error as { code?: string }).code === "ENOENT") {
-          return fail("invalid_request", `no file ${path}.`);
-        }
-        throw error;
+        return fileFailure(error, path);
       }
     },
     async writeFile(environmentId, path, contents) {
-      const target = insideWorkspace(runningEnvironment(environmentId), path);
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, contents);
+      const target = await resolvedInsideWorkspace(
+        runningEnvironment(environmentId),
+        path,
+      );
+      try {
+        await mkdir(dirname(target), { recursive: true });
+        await writeFile(target, contents);
+      } catch (error) {
+        fileFailure(error, path);
+      }
     },
     async exposePort(environmentId, port): Promise<ExecutionExposedPort> {
       await Promise.resolve();
@@ -302,7 +438,15 @@ export function createLocalFakeExecutionEnvironmentPort(
       const environment = runningEnvironment(environmentId);
       const workspace = join(environment.directory, WORKSPACE);
       const paused = join(environment.directory, PAUSED);
-      await cp(workspace, paused, { recursive: true });
+      await stopCommands(
+        environment,
+        executionEnvironmentError(
+          provider,
+          "environment_paused",
+          `environment ${environmentId} was paused while this command ran; it was stopped.`,
+        ),
+      );
+      await cp(workspace, paused, COPY_TREE);
       await rm(workspace, { recursive: true, force: true });
       return withState(environment, "paused");
     },
@@ -317,7 +461,7 @@ export function createLocalFakeExecutionEnvironmentPort(
       }
       const workspace = join(environment.directory, WORKSPACE);
       const paused = join(environment.directory, PAUSED);
-      await cp(paused, workspace, { recursive: true });
+      await cp(paused, workspace, COPY_TREE);
       await rm(paused, { recursive: true, force: true });
       return withState(environment, "running");
     },
@@ -326,9 +470,7 @@ export function createLocalFakeExecutionEnvironmentPort(
       const environment = runningEnvironment(environmentId);
       const snapshotId = randomUUID();
       const target = join(await rootDirectory, "snapshots", snapshotId);
-      await cp(join(environment.directory, WORKSPACE), target, {
-        recursive: true,
-      });
+      await cp(join(environment.directory, WORKSPACE), target, COPY_TREE);
       snapshots.set(snapshotId, target);
       return {
         snapshotId,
@@ -345,10 +487,26 @@ export function createLocalFakeExecutionEnvironmentPort(
         ...environment.descriptor,
         state: "destroyed",
       };
+      await stopCommands(
+        environment,
+        executionEnvironmentError(
+          provider,
+          "environment_destroyed",
+          `environment ${environmentId} was destroyed while this command ran; it was stopped.`,
+        ),
+      );
       await rm(environment.directory, { recursive: true, force: true });
     },
     async close() {
-      for (const environmentId of [...environments.keys()]) {
+      for (const [environmentId, environment] of [...environments]) {
+        await stopCommands(
+          environment,
+          executionEnvironmentError(
+            provider,
+            "environment_destroyed",
+            `environment ${environmentId} was closed while this command ran.`,
+          ),
+        );
         environments.delete(environmentId);
         destroyed.add(environmentId);
       }

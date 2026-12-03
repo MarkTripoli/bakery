@@ -23,32 +23,44 @@ export const LOCAL_FAKE_EXECUTION_PROVIDER = Object.freeze(
   } as const satisfies ExecutionProviderEntry<LocalFakeProviderOptions>,
 );
 
-export const EXECUTION_PROVIDERS = Object.freeze(
+export const DEPLOYED_EXECUTION_PROVIDERS: readonly ExecutionProviderEntry<
+  never
+>[] = Object.freeze([]);
+
+export const LOCAL_DEVELOPMENT_EXECUTION_PROVIDERS = Object.freeze(
   [LOCAL_FAKE_EXECUTION_PROVIDER] as const,
 );
 
-export type DeployedExecutionProviderSlug =
-  typeof EXECUTION_PROVIDERS[number]["identity"]["slug"];
+export type ExecutionProviderAudience = "deployed" | "local_development";
 
-const BY_SLUG: ReadonlyMap<string, typeof EXECUTION_PROVIDERS[number]> =
-  new Map(
-    EXECUTION_PROVIDERS.map((entry) => [entry.identity.slug, entry]),
-  );
+type AnyExecutionProviderEntry =
+  | typeof DEPLOYED_EXECUTION_PROVIDERS[number]
+  | typeof LOCAL_DEVELOPMENT_EXECUTION_PROVIDERS[number];
+
+function providersFor(
+  audience: ExecutionProviderAudience,
+): readonly AnyExecutionProviderEntry[] {
+  return audience === "deployed" ? DEPLOYED_EXECUTION_PROVIDERS : [
+    ...DEPLOYED_EXECUTION_PROVIDERS,
+    ...LOCAL_DEVELOPMENT_EXECUTION_PROVIDERS,
+  ];
+}
 
 export function deployedExecutionProviderSlugs(): readonly string[] {
-  return EXECUTION_PROVIDERS.map((entry) => entry.identity.slug);
+  return DEPLOYED_EXECUTION_PROVIDERS.map((entry) => entry.identity.slug);
 }
 
 export function executionProviderForSlug(
   slug: string,
-): typeof EXECUTION_PROVIDERS[number] | undefined {
-  return BY_SLUG.get(slug);
+  audience: ExecutionProviderAudience = "deployed",
+): AnyExecutionProviderEntry | undefined {
+  return providersFor(audience).find((entry) => entry.identity.slug === slug);
 }
 
 export function executionProviderDefects(
-  identities: readonly ExecutionProviderIdentity[] = EXECUTION_PROVIDERS.map((
-    entry,
-  ) => entry.identity),
+  identities: readonly ExecutionProviderIdentity[] = providersFor(
+    "local_development",
+  ).map((entry) => entry.identity),
 ): string[] {
   const defects: string[] = [];
   const seen = new Set<string>();

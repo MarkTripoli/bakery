@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -58,14 +58,22 @@ registerExecutionEnvironmentContract(
   }),
 );
 
-Deno.test("the execution provider registry has one entry per adapter and no defects", () => {
-  assertEquals(deployedExecutionProviderSlugs(), ["local-fake"]);
+Deno.test("the deployed execution provider list leaves out the test-only fake provider", () => {
+  assert(!deployedExecutionProviderSlugs().includes("local-fake"));
+  assertEquals(executionProviderForSlug("local-fake"), undefined);
+  assertEquals(executionProviderForSlug("local-fake", "deployed"), undefined);
+});
+
+Deno.test("local development finds the test-only fake provider and the registry has no defects", () => {
   assertEquals(executionProviderDefects(), []);
   assertEquals(
-    executionProviderForSlug("local-fake"),
+    executionProviderForSlug("local-fake", "local_development"),
     LOCAL_FAKE_EXECUTION_PROVIDER,
   );
-  assertEquals(executionProviderForSlug("toString"), undefined);
+  assertEquals(
+    executionProviderForSlug("toString", "local_development"),
+    undefined,
+  );
   assertEquals(LOCAL_FAKE_EXECUTION_PROVIDER.needsHostedAccount, false);
 });
 
