@@ -1566,6 +1566,8 @@ export type ContractOutputName =
   | "FolderRestriction"
   | "GivenDocument"
   | "GivenFact"
+  | "GivenFolder"
+  | "GivenFolderFile"
   | "Group"
   | "GroupFromRole"
   | "GroupMember"

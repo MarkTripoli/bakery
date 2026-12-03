@@ -1,5 +1,10 @@
 import { assert, assertEquals } from "@std/assert";
 import { open } from "node:fs/promises";
+import {
+  projectArtifactEntry,
+  storageQueryOf,
+} from "../../apps/server/src/modules/knowledge/storage-tree.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { join } from "node:path";
 import { blobObjectKey } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts";
@@ -776,4 +781,323 @@ Deno.test("a step's file calls follow its read rules (#446)", () =>
       );
       assertEquals(response.status, 404, await response.text());
     }
+  }, { env: presetBudgetEnv }));
+
+type Given = {
+  documents: { name: string }[];
+  folders: {
+    path: string;
+    files: {
+      entryId: string;
+      path: string;
+      version: number;
+      sizeBytes: number;
+      state: string;
+    }[];
+  }[];
+  documentsHidden: number;
+  documentsGone: number;
+};
+
+type Uses = {
+  items: {
+    runId: string;
+    inputName: string | null;
+    folderPath: string | null;
+    revision: number;
+  }[];
+  nextCursor: string | null;
+};
+
+async function givenTo(
+  fixture: WorkerFixture,
+  runId: string,
+  cookie = fixture.adminCookie,
+) {
+  const step = await fixture.pgDatabase.query<{ step_key: string }>(
+    `select step_key from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and step_key like '%first'`,
+    [fixture.organizationId, runId],
+  );
+  const given = await expectJson<Given>(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/runs/${runId}/steps/${
+        encodeURIComponent(step.rows[0]!.step_key)
+      }/given`,
+      { cookie },
+    ),
+    200,
+  );
+  return {
+    folders: given.folders.map((held) => ({
+      path: held.path,
+      files: held.files.map((file) =>
+        `${file.path} v${file.version} ${file.sizeBytes}b ${file.state}`
+      ),
+    })),
+    documents: given.documents.map((document) => document.name),
+    hidden: given.documentsHidden,
+    gone: given.documentsGone,
+  };
+}
+
+async function usesOf(
+  fixture: WorkerFixture,
+  entryId: string,
+  options: { cookie?: string; query?: string } = {},
+) {
+  return await expectJson<Uses>(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/storage/files/${entryId}/uses${options.query ?? ""}`,
+      { cookie: options.cookie ?? fixture.adminCookie },
+    ),
+    200,
+  );
+}
+
+const through = (uses: Uses) =>
+  uses.items.map((use) => [
+    use.runId,
+    use.revision,
+    use.inputName,
+    use.folderPath,
+  ]);
+
+async function restrict(fixture: WorkerFixture, folderId: string) {
+  await expectJson(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/storage/folders/${folderId}/restriction`,
+      { body: { restricted: true } },
+    ),
+    200,
+  );
+}
+
+Deno.test("what a step was given and a file's uses show a pinned folder's working files at the pinned versions, as far as the reader may see them (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { startRun } = await desk(fixture);
+    const deep = await makeFolder(fixture, `${folder}/deep`);
+    const notes = await putFile(fixture, `${folder}/notes.txt`, "first notes");
+    const more = await putFile(fixture, `${folder}/deep/more.txt`, "more");
+    const spare = await putFile(fixture, `${folder}/spare.txt`, "spare");
+    const gone = await putFile(fixture, `${folder}/gone.txt`, "gone");
+    const run = await expectJson<{ id: string }>(await startRun(folder), 201);
+    await admitFirstStep(fixture, run.id);
+
+    assertEquals(await givenTo(fixture, run.id), {
+      folders: [{
+        path: folder,
+        files: [
+          "deep/more.txt v1 4b as_given",
+          "gone.txt v1 4b as_given",
+          "notes.txt v1 11b as_given",
+          "spare.txt v1 5b as_given",
+        ],
+      }],
+      documents: [],
+      hidden: 0,
+      gone: 0,
+    });
+
+    await putFile(fixture, `${folder}/notes.txt`, "second", notes.version);
+    await expectJson(
+      await apiCall(
+        fixture,
+        fixture,
+        "DELETE",
+        `/v1/storage/entries/${spare.id}`,
+        { headers: { "if-match": `"${spare.version}"` } },
+      ),
+      200,
+    );
+    const purged = await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/storage/entries/${gone.id}/purge`,
+      { headers: { "if-match": `"${gone.version}"` } },
+    );
+    assertEquals(purged.status, 200, await purged.text());
+    const second = await expectJson<{ id: string }>(
+      await startRun(folder),
+      201,
+    );
+
+    assertEquals(await givenTo(fixture, run.id), {
+      folders: [{
+        path: folder,
+        files: [
+          "deep/more.txt v1 4b as_given",
+          "notes.txt v1 11b changed_since",
+          "spare.txt v1 5b deleted_since",
+        ],
+      }],
+      documents: [],
+      hidden: 0,
+      gone: 1,
+    });
+    assertEquals(through(await usesOf(fixture, notes.id)), [
+      [second.id, 2, "docs", folder],
+      [run.id, 1, "docs", folder],
+    ]);
+    const first = await usesOf(fixture, notes.id, { query: "?limit=1" });
+    assert(first.nextCursor);
+    const rest = await usesOf(fixture, notes.id, {
+      query: `?limit=1&cursor=${encodeURIComponent(first.nextCursor)}`,
+    });
+    assertEquals(
+      [...through(first), ...through(rest)].map((use) => use[0]),
+      [second.id, run.id],
+    );
+    assertEquals(rest.nextCursor, null);
+    assertEquals(through(await usesOf(fixture, spare.id)), [
+      [run.id, 1, "docs", folder],
+    ]);
+
+    const member = await addMember(fixture, "bob", "developer");
+    await restrict(fixture, deep);
+    const partly = await givenTo(fixture, run.id, member.cookie);
+    assertEquals(partly.folders[0]!.files, [
+      "notes.txt v1 11b changed_since",
+      "spare.txt v1 5b deleted_since",
+    ]);
+    assertEquals([partly.hidden, partly.gone], [1, 1]);
+
+    const reference = await fixture.pgDatabase.query<{ parent_id: string }>(
+      "select parent_id from bakery.storage_entries where id = $1",
+      [notes.id],
+    );
+    await restrict(fixture, reference.rows[0]!.parent_id);
+    await expectJson(
+      await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/storage/folders/${deep}/grants`,
+        { body: { principalId: member.principalId, level: "view" } },
+      ),
+      200,
+    );
+    const closed = await givenTo(fixture, run.id, member.cookie);
+    assertEquals([closed.folders, closed.hidden + closed.gone], [[], 4]);
+    assertEquals(
+      through(await usesOf(fixture, more.id, { cookie: member.cookie })),
+      [
+        [second.id, 1, "docs", null],
+        [run.id, 1, "docs", null],
+      ],
+    );
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a record file that came through a folder is listed in the folder, and on its own only when the run also named it (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { startRun } = await desk(fixture);
+    const source = await putFile(fixture, `${folder}/seed.txt`, "seed");
+    assert(source.id);
+    const seeded = await expectJson<{ id: string }>(
+      await startRun(folder),
+      201,
+    );
+    const task = await fixture.pgDatabase.query<{ task_id: string }>(
+      "select task_id from bakery.workflow_runs where id = $1",
+      [seeded.id],
+    );
+    const artifactId = crypto.randomUUID();
+    const versionId = crypto.randomUUID();
+    const bytes = new TextEncoder().encode("recorded");
+    const sha = await sha256Bytes(bytes);
+    await fixture.pgDatabase.query(
+      `insert into bakery.artifacts
+         (id, organization_id, task_id, artifact_type, name)
+       values ($1, $2, $3, 'document', 'brief.txt')`,
+      [artifactId, fixture.organizationId, task.rows[0]!.task_id],
+    );
+    await fixture.pgDatabase.query(
+      `insert into bakery.artifact_versions
+         (id, organization_id, artifact_id, task_id, author_id, revision,
+          content, sha256, size_bytes, media_type, retention_class)
+       values ($1, $2, $3, $4, $5, 1, $6, $7, $8, 'text/plain', 'evidence')`,
+      [
+        versionId,
+        fixture.organizationId,
+        artifactId,
+        task.rows[0]!.task_id,
+        fixture.principalId,
+        bytes,
+        sha,
+        bytes.length,
+      ],
+    );
+    await fixture.pgDatabase.query(
+      "update bakery.artifacts set current_version_id = $1 where id = $2",
+      [versionId, artifactId],
+    );
+    const entryId = await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        projectArtifactEntry(storageQueryOf(transaction), {
+          organizationId: fixture.organizationId,
+          artifactId,
+        }),
+    );
+    assert(entryId);
+    const holder = await fixture.pgDatabase.query<{ path: string }>(
+      `with recursive up as (
+         select parent.id, parent.parent_id, parent.name, 0 as depth
+           from bakery.storage_entries child
+           join bakery.storage_entries parent on parent.id = child.parent_id
+          where child.id = $1
+         union all
+         select above.id, above.parent_id, above.name, up.depth + 1
+           from bakery.storage_entries above
+           join up on above.id = up.parent_id
+       )
+       select '/' || string_agg(name, '/' order by depth desc)
+                filter (where parent_id is not null) as path
+         from up`,
+      [entryId],
+    );
+    const path = holder.rows[0]!.path;
+    const run = await expectJson<{ id: string }>(await startRun(path), 201);
+    await admitFirstStep(fixture, run.id);
+
+    assertEquals(await givenTo(fixture, run.id), {
+      folders: [{ path, files: ["brief.txt v1 8b as_given"] }],
+      documents: [],
+      hidden: 0,
+      gone: 0,
+    });
+    assertEquals(through(await usesOf(fixture, entryId)), [
+      [run.id, 1, "docs", path],
+    ]);
+
+    await fixture.pgDatabase.query(
+      `insert into bakery.run_input_paths
+         (organization_id, run_id, input_name, storage_path, entry_id,
+          artifact_id, artifact_version_id, sha256)
+       values ($1, $2, 'brief', $3, $4, $5, $6, $7)`,
+      [
+        fixture.organizationId,
+        run.id,
+        `${path}/brief.txt`,
+        entryId,
+        artifactId,
+        versionId,
+        sha,
+      ],
+    );
+    const both = await givenTo(fixture, run.id);
+    assertEquals([both.documents, both.folders.length], [["brief.txt"], 1]);
+    assertEquals(through(await usesOf(fixture, entryId)), [
+      [run.id, 1, "brief", null],
+    ]);
   }, { env: presetBudgetEnv }));

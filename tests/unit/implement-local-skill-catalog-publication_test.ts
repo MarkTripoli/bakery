@@ -367,6 +367,7 @@ Deno.test("Bakery migrations follow the globally unique migration sequence", asy
       "0418_sandbox_providers",
       "0419_run_input_folders",
       "0420_artifact_kind_binding_grant",
+      "0422_run_input_folder_files_index",
     ],
   );
 });
