@@ -167,22 +167,23 @@ async function claimStep(fixture: WorkerFixture) {
   const token = (assignment as { sessionCredential?: string })
     .sessionCredential;
   assert(token);
-  const readAsAgent = async (id: string) => {
-    const response = await workerRequest(
-      fixture,
-      worker.credential,
-      "/v1/session/call",
-      { tool: "storageFiles.content", arguments: { id } },
-      { headers: { "x-session-credential": token } },
-    );
-    const answer = await expectJson<{ outcome: string; result: string }>(
-      response,
+  const callAsAgent = async (tool: string, id: string) =>
+    await expectJson<{ outcome: string; result: string }>(
+      await workerRequest(
+        fixture,
+        worker.credential,
+        "/v1/session/call",
+        { tool, arguments: { id } },
+        { headers: { "x-session-credential": token } },
+      ),
       200,
     );
+  const readAsAgent = async (id: string) => {
+    const answer = await callAsAgent("storageFiles.content", id);
     assertEquals(answer.outcome, "allowed", JSON.stringify(answer));
     return atob(answer.result);
   };
-  return { assignment, client, readAsAgent };
+  return { assignment, client, callAsAgent, readAsAgent };
 }
 
 Deno.test("a folder input is frozen at admission: later edits and new files reach neither the context nor the step's reads (#446)", () =>
@@ -199,10 +200,35 @@ Deno.test("a folder input is frozen at admission: later edits and new files reac
       "second notes",
       notes.version,
     );
-    await putFile(fixture, `${folder}/added.txt`, "added later");
+    const added = await putFile(fixture, `${folder}/added.txt`, "added later");
+    await makeFolder(fixture, `${folder}/later`);
+    const nested = await putFile(fixture, `${folder}/later/in.txt`, "later in");
+    const own = await putFile(fixture, `${folder}/own.txt`, "written by run");
+    await fixture.pgDatabase.query(
+      "update bakery.storage_file_versions set run_id = $1 where entry_id = $2",
+      [run.id, own.id],
+    );
 
     await admitFirstStep(fixture, run.id);
-    const { assignment, client, readAsAgent } = await claimStep(fixture);
+    const { assignment, client, callAsAgent, readAsAgent } = await claimStep(
+      fixture,
+    );
+    for (const id of [added.id, nested.id]) {
+      const answer = await callAsAgent("storageFiles.content", id);
+      assert(answer.outcome !== "allowed", JSON.stringify(answer));
+    }
+    assertEquals(await readAsAgent(own.id), "written by run");
+    const reference = await fixture.pgDatabase.query<{ parent_id: string }>(
+      "select parent_id from bakery.storage_entries where id = $1",
+      [notes.id],
+    );
+    const listed = await callAsAgent(
+      "storageFolderEntries.list",
+      reference.rows[0]!.parent_id,
+    );
+    assertEquals(listed.outcome, "allowed", JSON.stringify(listed));
+    const names = JSON.stringify(listed.result);
+    assert(names.includes("notes.txt") && !names.includes("added.txt"), names);
     const [pin] = assignment.contextInputs ?? [];
     assert(pin?.entryKind === "folder", JSON.stringify(pin));
     assertEquals(pin.slot, "docs");
@@ -248,9 +274,10 @@ Deno.test("a folder input is frozen at admission: later edits and new files reac
         group by read.pinned`,
       [fixture.organizationId, assignment.attemptId],
     );
-    assertEquals(rows.map((row) => ({ ...row })), [
-      { pinned: true, versions: "1" },
-    ]);
+    assertEquals(
+      rows.map((row) => ({ ...row })).filter((row) => row.pinned),
+      [{ pinned: true, versions: "1" }],
+    );
     const stored = await fixture.pgDatabase.query<{ n: string }>(
       `select count(*)::text as n from bakery.run_input_folders
         where organization_id = $1 and run_id = $2`,
@@ -294,4 +321,98 @@ Deno.test("a folder input is refused when it is empty or holds a file the starte
     );
     assertEquals(runs.rows[0]!.n, "0");
     await expectJson(await startRun(folder), 201);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a folder larger than one response is delivered to the step through the worker client (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { startRun } = await desk(fixture);
+    const body = (index: number) => String(index % 10).repeat(48_000);
+    for (let index = 0; index < 17; index++) {
+      await putFile(fixture, `${folder}/part-${index}.txt`, body(index));
+    }
+    const run = await expectJson<{ id: string }>(await startRun(folder), 201);
+    await admitFirstStep(fixture, run.id);
+    const { assignment, client } = await claimStep(fixture);
+    const root = await Deno.makeTempDir();
+    try {
+      const context = await prepareHarnessContext({
+        assignment,
+        attemptRoot: root,
+        goal: "Read the reference files.",
+        workDir: join(root, "work"),
+        readAttemptContext: async (attemptId, proof) =>
+          (await client.attemptContext(attemptId, proof)).value,
+      });
+      assert(context.ok, JSON.stringify(context));
+      assertEquals(
+        await Deno.readTextFile(join(root, "context", "docs", "part-16.txt")),
+        body(16),
+      );
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a folder past the file, size, depth or readiness bounds is refused with its reason and records nothing (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { startRun } = await desk(fixture);
+    const refusedAs = async (path: string, reason: string) => {
+      const response = await startRun(path);
+      const text = await response.text();
+      assertEquals(response.status, 422, text);
+      assert(text.includes(reason), text);
+    };
+    const resize = (entryId: string, bytes: number) =>
+      fixture.pgDatabase.query(
+        "update bakery.storage_file_versions set size_bytes = $1 where entry_id = $2",
+        [bytes, entryId],
+      );
+
+    const many = `${folder}/many`;
+    await makeFolder(fixture, many);
+    for (let index = 0; index < 201; index++) {
+      await putFile(fixture, `${many}/${index}.txt`, "x");
+    }
+    await refusedAs(many, "input_storage_folder_too_large");
+
+    const heavy = `${folder}/heavy`;
+    await makeFolder(fixture, heavy);
+    const one = await putFile(fixture, `${heavy}/one.txt`, "x");
+    await resize(one.id, 8 * 1024 * 1024 + 1);
+    await refusedAs(heavy, "input_storage_folder_too_large");
+    for (const name of ["two", "three", "four", "five"]) {
+      const file = await putFile(fixture, `${heavy}/${name}.txt`, "x");
+      await resize(file.id, 8 * 1024 * 1024);
+    }
+    await resize(one.id, 8 * 1024 * 1024);
+    await refusedAs(heavy, "input_storage_folder_too_large");
+
+    const unready = `${folder}/unready`;
+    await makeFolder(fixture, unready);
+    const empty = await putFile(fixture, `${unready}/empty.txt`, "x");
+    await fixture.pgDatabase.query(
+      "update bakery.storage_entries set current_version_id = null where id = $1",
+      [empty.id],
+    );
+    await refusedAs(unready, "input_storage_folder_file_not_ready");
+
+    let deep = `${folder}/deep`;
+    await makeFolder(fixture, deep);
+    await putFile(fixture, `${deep}/top.txt`, "top");
+    const top = deep;
+    for (let level = 0; level < 65; level++) {
+      deep = `${deep}/d`;
+      await makeFolder(fixture, deep);
+    }
+    await putFile(fixture, `${deep}/bottom.txt`, "bottom");
+    await refusedAs(top, "input_storage_folder_too_large");
+
+    const stored = await fixture.pgDatabase.query<{ n: string }>(
+      `select (select count(*) from bakery.run_input_folders
+                where organization_id = $1)
+            + (select count(*) from bakery.workflow_runs
+                where organization_id = $1) as n`,
+      [fixture.organizationId],
+    );
+    assertEquals(String(stored.rows[0]!.n), "0");
   }, { env: presetBudgetEnv }));
