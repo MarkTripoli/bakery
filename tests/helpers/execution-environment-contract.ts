@@ -153,6 +153,30 @@ export function registerExecutionEnvironmentContract(
     assertEquals(exitCodeOf(events), 3);
   });
 
+  test("a command stopped by a signal ends with 128 plus that signal's number", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const events = await collectCommand(port, environmentId, {
+      argv: nodeScript("process.kill(process.pid, 'SIGKILL');"),
+    });
+    assertEquals(exitCodeOf(events), 137);
+  });
+
+  test("a name that starts with two dots stays inside the workspace", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    await port.writeFile(environmentId, "..cache", encode("kept"));
+    await port.writeFile(environmentId, "..cache-dir/..note", encode("deep"));
+    assertEquals(
+      new TextDecoder().decode(await port.readFile(environmentId, "..cache")),
+      "kept",
+    );
+    assertEquals(
+      new TextDecoder().decode(
+        await port.readFile(environmentId, "..cache-dir/..note"),
+      ),
+      "deep",
+    );
+  });
+
   test("run passes per-command environment and working directory", async ({ port }) => {
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
     await port.writeFile(environmentId, "sub/marker.txt", encode("here"));

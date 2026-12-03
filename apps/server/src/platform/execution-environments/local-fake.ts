@@ -13,7 +13,7 @@ import {
   rm,
   stat,
 } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { constants as osConstants, tmpdir } from "node:os";
 import process from "node:process";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
@@ -224,17 +224,19 @@ export function createLocalFakeExecutionEnvironmentPort(
     const target = resolve(workspace, path);
     const fromWorkspace = relative(workspace, target);
     if (
-      isAbsolute(path) || fromWorkspace.startsWith("..") ||
-      isAbsolute(fromWorkspace)
+      isAbsolute(path) || leavesBase(fromWorkspace)
     ) {
       fail("invalid_request", `path ${path} is outside the workspace.`);
     }
     return target;
   }
 
+  function leavesBase(fromBase: string): boolean {
+    return isAbsolute(fromBase) || fromBase.split(sep)[0] === "..";
+  }
+
   function within(base: string, target: string): boolean {
-    const fromBase = relative(base, target);
-    return !fromBase.startsWith("..") && !isAbsolute(fromBase);
+    return !leavesBase(relative(base, target));
   }
 
   function partsOf(path: string): string[] {
@@ -482,7 +484,8 @@ export function createLocalFakeExecutionEnvironmentPort(
       queue.push({
         kind: "exit",
         sequence: sequence++,
-        exitCode: code ?? (signal === null ? 1 : 128),
+        exitCode: code ??
+          (signal === null ? 1 : 128 + osConstants.signals[signal]),
       });
     });
     try {
