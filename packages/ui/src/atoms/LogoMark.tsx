@@ -1,4 +1,10 @@
-import { type HTMLAttributes, useLayoutEffect, useRef, useState } from "react";
+import {
+  type HTMLAttributes,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { logo } from "../brand/logo-assets.ts";
 import "./atoms.css";
@@ -24,6 +30,15 @@ export type LogoMarkProps =
     appearance?: "default" | "inverse";
     variant?: "compact" | "wordmark" | "rail";
   };
+
+function useHeldArt(source: string) {
+  const held = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const image = new Image();
+    image.src = source;
+    held.current = image;
+  }, [source]);
+}
 
 export function LogoMark(
   { appearance = "default", variant = "compact", ...props }: LogoMarkProps,
@@ -54,6 +69,7 @@ export function LogoMark(
   const light = appearance === "inverse" ? pair.dark : pair.light;
   const dark = appearance === "inverse" ? pair.light : pair.dark;
   const selected = darkTheme ? dark : light;
+  useHeldArt(darkTheme ? light.src : dark.src);
   const art = variant === "wordmark" ? "lockup" : "mark";
   return (
     <span

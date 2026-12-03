@@ -96,6 +96,14 @@ for (
       await expect(
         page.getByRole("heading", { name: "Where are we working?" }),
       ).toBeVisible();
+      await page.emulateMedia({ colorScheme: "dark" });
+      const art = page.locator('[data-ui-component="logoMark"] img:visible')
+        .first();
+      await expect(art).toHaveAttribute("data-logo-variant", "color-dark");
+      await expect.poll(() =>
+        art.evaluate((image: HTMLImageElement) => image.naturalWidth)
+      ).toBeGreaterThan(0);
+      await page.emulateMedia({ colorScheme: "light" });
       await page.mouse.move(8, 8);
       await still(page, "offline-organizations");
       await context.setOffline(false);
