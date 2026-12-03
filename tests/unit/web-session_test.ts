@@ -499,6 +499,7 @@ function fakeApi(
     getSkillVersion: rejecting,
     updateAgent: rejecting,
     createWorkflow: rejecting,
+    createWorkflowListing: rejecting,
     createWorkflowVersion: rejecting,
     updateWorkflowVersion: rejecting,
     publishWorkflowVersion: rejecting,

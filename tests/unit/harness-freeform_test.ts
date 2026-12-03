@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { WorkerRequestError } from "../../apps/worker/src/client.ts";
 import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
 import {
@@ -193,15 +194,19 @@ const finish = (
   options: {
     route?: FreeformRoute;
     stop?: "max_turns" | "max_cost" | "timeout" | "canceled";
+    refusal?: WorkerRequestError;
   } = { route },
 ): Promise<ExecutionOutcome> =>
   freeformOutcome({
     assignment: visit(sessionInput),
-    publish: async (request) => ({
-      artifactId: "22222222-2222-4222-8222-222222222222",
-      versionId: "33333333-3333-4333-8333-333333333333",
-      sha256: await sha256Hex(request.bytes),
-    }),
+    publish: async (request) => {
+      if (options.refusal !== undefined) throw options.refusal;
+      return {
+        artifactId: "22222222-2222-4222-8222-222222222222",
+        versionId: "33333333-3333-4333-8333-333333333333",
+        sha256: await sha256Hex(request.bytes),
+      };
+    },
     signal: new AbortController().signal,
     bytes: new TextEncoder().encode(answer),
     answer,
@@ -217,6 +222,26 @@ const faultOf = (outcome: ExecutionOutcome) => {
     fault: { code: string; retryable: boolean; detail: string };
   }).fault;
 };
+
+const unprocessable = (kindRefusal?: string) =>
+  new WorkerRequestError("UNPROCESSABLE", 422, false, undefined, {
+    serverProblem: true,
+    kindRefusal,
+  });
+
+Deno.test("only a document kind's refusal reads as a refused document", async () => {
+  const other = faultOf(await finish("Answer", { refusal: unprocessable() }));
+  assertEquals(other.code, "FREEFORM_PUBLISH_FAILED");
+  assertEquals(other.retryable, true);
+  const reason =
+    'The document kind "draft" refused it under its maxLength rule.';
+  const refused = faultOf(
+    await finish("Answer", { refusal: unprocessable(reason) }),
+  );
+  assertEquals(refused.code, "FREEFORM_DOCUMENT_REFUSED");
+  assertEquals(refused.retryable, false);
+  assertStringIncludes(refused.detail, reason);
+});
 
 const handoffIn = (outcome: ExecutionOutcome) => {
   assert(outcome.status === "completed", JSON.stringify(outcome));

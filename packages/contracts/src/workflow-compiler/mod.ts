@@ -55,6 +55,7 @@ export type {
   WorkflowEffectKey,
   WorkflowExpressionNode,
   WorkflowNode,
+  WorkflowOutputSlot,
   WorkflowReferenceNode,
   WorkflowRouteHandoff,
   WorkflowRouteNode,

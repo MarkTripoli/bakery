@@ -7,6 +7,7 @@ import {
   refusesArtifactKindPublication,
   validateArtifactKindDocument,
 } from "@bakery/contracts/artifact-kinds";
+import { ensureBuiltInArtifactKind } from "./built-in.ts";
 
 /**
  * The gate that makes a kind's rules real.
@@ -92,6 +93,11 @@ export async function resolveArtifactKindBinding(
       definition: row.definition as ArtifactKindDefinition,
     };
   }
+  await ensureBuiltInArtifactKind(
+    transaction,
+    input.organizationId,
+    input.artifactType,
+  );
   const latest = await transaction.query<
     {
       kindVersionId: string;
@@ -121,6 +127,16 @@ export async function resolveArtifactKindBinding(
   };
 }
 
+function kindRefusal(
+  kindKey: string,
+  finding: ArtifactKindFinding | undefined,
+): string {
+  const rule = finding?.ruleType ?? "unknown";
+  return finding?.unavailable === true
+    ? `The document kind "${kindKey}" could not check its ${rule} rule.`
+    : `The document kind "${kindKey}" refused it under its ${rule} rule.`;
+}
+
 /**
  * Runs a binding's rules over one document.
  *
@@ -146,6 +162,11 @@ export function gateArtifactPublication(
     params: {
       field: "content",
       reason: "kind_rule_refused",
+      issues: [{
+        path: ["content"],
+        code: "kind_rule_refused",
+        message: kindRefusal(binding.kindKey, refusing),
+      }],
       kind: binding.kindKey,
       revision: binding.revision,
       rule: refusing?.ruleType ?? "unknown",
