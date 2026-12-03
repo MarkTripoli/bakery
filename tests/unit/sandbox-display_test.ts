@@ -219,7 +219,7 @@ function say(record: SandboxRunRecord, values: Record<string, string> = {}) {
 Deno.test("run lines say where the work runs, why it stopped and why it never started", () => {
   assertEquals(
     say(RECORD, { time: "2:00 PM", cost: "$10.00" }),
-    "Runs in a E2B sandbox. It stops at 2:00 PM or after $10.00, whichever comes first.",
+    "Runs in a sandbox from E2B. It stops at 2:00 PM or after $10.00, whichever comes first.",
   );
   assertEquals(
     say({ ...RECORD, stopReason: "time_limit", state: "destroyed" }),
