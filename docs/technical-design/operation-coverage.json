@@ -892,11 +892,11 @@
       },
       "sandbox_environments": {
         "module": "work",
-        "migration": "apps/server/src/modules/work/migrations/bakery/0415_sandbox_providers.sql"
+        "migration": "apps/server/src/modules/work/migrations/bakery/0418_sandbox_providers.sql"
       },
       "sandbox_providers": {
         "module": "work",
-        "migration": "apps/server/src/modules/work/migrations/bakery/0415_sandbox_providers.sql"
+        "migration": "apps/server/src/modules/work/migrations/bakery/0418_sandbox_providers.sql"
       },
       "scimConnectionBinding": {
         "module": "auth",
