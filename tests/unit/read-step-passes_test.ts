@@ -49,6 +49,21 @@ Deno.test("a step key reads back as the loops the frozen plan puts it in", () =>
   assertEquals(passes("team@3.writer"), [{ loop: "route", pass: 3, max: 3 }]);
 });
 
+Deno.test("the turn a step was sent to decide on says so, whichever turn that is", () => {
+  const passes = stepPassesOf(
+    frozen,
+    new Set(["team@2.writer", "files@2.fixes@3.repair"]),
+  );
+  assertEquals(passes("team@2.writer"), [
+    { loop: "route", pass: 2, max: 3, deciding: true },
+  ]);
+  assertEquals(passes("team@1.writer"), [{ loop: "route", pass: 1, max: 3 }]);
+  assertEquals(passes("files@2.fixes@3.repair"), [
+    { loop: "forEach", pass: 2, max: 5 },
+    { loop: "repeat", pass: 3, max: 3 },
+  ]);
+});
+
 Deno.test("a key outside every loop, or one the plan cannot place, has no passes", () => {
   assertEquals(stepPassesOf(frozen)("publish"), []);
   assertEquals(stepPassesOf(frozen)(null), []);

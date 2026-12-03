@@ -9153,5 +9153,7 @@
   "installation.sandbox.test.testing": "⟦Ŧëšŧïñĝ. Ɓàķëŕÿ šŧàŕŧš àñð šŧôþš à šàñðƀôẋ, ŵĥïçĥ çàñ ŧàķë ûþ ŧô 90 šëçôñðš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "installation.sandbox.test.needsSave": "⟦Šàṽë ÿôûŕ çĥàñĝëš ƀëƒôŕë ÿôû ŧëšŧ ŧĥëɱ. ŧëšŧ çôþÿ ŧ⟧",
   "installation.sandbox.test.worked": "⟦Ŵôŕķëð ïñ {seconds, plural, one {# second} other {# seconds}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "installation.sandbox.test.noReason": "⟦Ïŧ ðïðñ'ŧ ŵôŕķ, àñð ŧĥë þŕôṽïðëŕ ĝàṽë ñô ŕëàšôñ. ŧëšŧ çôþÿ ŧëšŧ⟧"
+  "installation.sandbox.test.noReason": "⟦Ïŧ ðïðñ'ŧ ŵôŕķ, àñð ŧĥë þŕôṽïðëŕ ĝàṽë ñô ŕëàšôñ. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "library.editor.team.panel.pingPong": "⟦Ŧĥë šàɱë ŧŵô šëàŧš çàñ þàšš ŵôŕķ ƀàçķ àñð ƒôŕŧĥ ûþ ŧô {max, plural, one {# time} other {# times}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "library.editor.publish.teamPingPong": "⟦{name}: ŧĥë šàɱë ŧŵô šëàŧš çàñ þàšš ŵôŕķ ƀàçķ àñð ƒôŕŧĥ ûþ ŧô {max, plural, one {# time} other {# times}}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
 }

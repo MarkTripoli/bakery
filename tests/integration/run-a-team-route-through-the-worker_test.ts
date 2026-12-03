@@ -46,7 +46,10 @@ const seat = (id: string, agentVersionId: string, handsTo: string[]) => ({
   },
 });
 
-async function startTeam(fixture: WorkerFixture, maxHops = 4) {
+async function startTeam(
+  fixture: WorkerFixture,
+  limits: { maxHops?: number; maxPingPong?: number } = {},
+) {
   const agent = await seedFundedCodingAgent(fixture, fixture, "team");
   const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
     agentVersionId: agent,
@@ -71,7 +74,8 @@ async function startTeam(fixture: WorkerFixture, maxHops = 4) {
       id: "team",
       route: {
         entry: "writer",
-        maxHops,
+        maxHops: 4,
+        ...limits,
         exits: ["done"],
         seats: [
           seat("writer", agent, ["reviewer"]),
@@ -129,6 +133,7 @@ async function claudeWorker(fixture: WorkerFixture) {
   );
   const executable = `${scratch.dir}/fake-claude`;
   const promptPath = `${scratch.dir}/prompt.txt`;
+  const argumentsPath = `${scratch.dir}/arguments.txt`;
 
   async function answerNext(answer: string, subtype = "success") {
     const lines = [
@@ -150,7 +155,7 @@ async function claudeWorker(fixture: WorkerFixture) {
     ].map((line) => `printf '%s\\n' '${JSON.stringify(line)}'`);
     await Deno.writeTextFile(
       executable,
-      `#!/bin/sh\n${FAKE_CLAUDE_VERSION_PRELUDE}\ncat > '${promptPath}'\n${
+      `#!/bin/sh\n${FAKE_CLAUDE_VERSION_PRELUDE}\nprintf '%s\\n' "$@" > '${argumentsPath}'\ncat > '${promptPath}'\n${
         lines.join("\n")
       }\n`,
     );
@@ -195,6 +200,7 @@ async function claudeWorker(fixture: WorkerFixture) {
     return {
       jobId: assignment.jobId,
       prompt: await Deno.readTextFile(promptPath),
+      arguments: (await Deno.readTextFile(argumentsPath)).split("\n"),
       outcome,
     };
   }
@@ -223,7 +229,7 @@ Deno.test({
   sanitizeOps: false,
   fn: () =>
     withWorkerFixture(async (fixture) => {
-      const team = await startTeam(fixture, 2);
+      const team = await startTeam(fixture, { maxHops: 2 });
       const worker = await claudeWorker(fixture);
       try {
         const dispatch = dispatcher(team);
@@ -249,7 +255,9 @@ Deno.test({
           ),
           201,
         );
-        const decidingTurn = [{ loop: "route", pass: 3, max: 3 }];
+        const decidingTurn = [
+          { loop: "route", pass: 3, max: 3, deciding: true },
+        ];
         for (
           const asked of [
             await apiCall(
@@ -303,7 +311,11 @@ Deno.test({
         );
         assertEquals(
           steps.items.map((step) => step.passes),
-          [1, 2, 3].map((pass) => [{ loop: "route", pass, max: 3 }]),
+          [
+            [{ loop: "route", pass: 1, max: 3 }],
+            [{ loop: "route", pass: 2, max: 3 }],
+            decidingTurn,
+          ],
         );
         assertEquals(
           steps.items.find((step) => step.stepKey === "team@3.writer")?.input
@@ -326,6 +338,78 @@ Deno.test({
             200,
           )).seatLimitStop,
           false,
+        );
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "two seats that keep passing the work between them are stopped early, and a seat visited again starts a new session",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeam(fixture, { maxHops: 8, maxPingPong: 2 });
+      const worker = await claudeWorker(fixture);
+      try {
+        const dispatch = dispatcher(team);
+        await dispatch("team@1.writer");
+        await worker.answerNext(handoff("reviewer", "Drafted the note."));
+        await dispatch("team@2.reviewer");
+        await worker.answerNext(handoff("writer", "Fix the dates."));
+        await dispatch("team@3.writer");
+        const again = await worker.answerNext(
+          handoff("reviewer", "Fixed the dates."),
+        );
+        assert(again.arguments.includes("-p"), again.arguments.join(" "));
+        assert(
+          !again.arguments.includes("--resume"),
+          again.arguments.join(" "),
+        );
+        await dispatch("team@4.writer");
+        const decided = await worker.answerNext(
+          handoff("done", "Kept the fixed note."),
+        );
+        assert(
+          decided.prompt.includes(
+            '"writer" tried to hand this work to "reviewer":\nFixed the dates.',
+          ),
+          decided.prompt,
+        );
+        assert(!decided.arguments.includes("--resume"));
+        assertEquals(
+          await team.engine.findNext(team.runId, team.owner),
+          undefined,
+        );
+        const steps = await expectJson<
+          { items: { stepKey: string; passes?: unknown }[] }
+        >(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/runs/${team.runId}/steps`,
+          ),
+          200,
+        );
+        assertEquals(
+          steps.items.map((step) => [step.stepKey, step.passes]),
+          [
+            ["team@1.writer", [{ loop: "route", pass: 1, max: 9 }]],
+            ["team@2.reviewer", [{ loop: "route", pass: 2, max: 9 }]],
+            ["team@3.writer", [{ loop: "route", pass: 3, max: 9 }]],
+            [
+              "team@4.writer",
+              [{ loop: "route", pass: 4, max: 9, deciding: true }],
+            ],
+          ],
+        );
+        assertEquals(
+          (await state(fixture, team.seeded)).run.status,
+          "completed",
         );
       } finally {
         await worker.close();

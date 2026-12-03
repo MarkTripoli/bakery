@@ -9153,5 +9153,7 @@
   "installation.sandbox.test.testing": "⟪Testing. Bakery starts and stops a sandbox, which can take up to 90 seconds.⟫",
   "installation.sandbox.test.needsSave": "⟪Save your changes before you test them.⟫",
   "installation.sandbox.test.worked": "⟪Worked in {seconds, plural, one {# second} other {# seconds}}.⟫",
-  "installation.sandbox.test.noReason": "⟪It didn't work, and the provider gave no reason.⟫"
+  "installation.sandbox.test.noReason": "⟪It didn't work, and the provider gave no reason.⟫",
+  "library.editor.team.panel.pingPong": "⟪The same two seats can pass work back and forth up to {max, plural, one {# time} other {# times}}.⟫",
+  "library.editor.publish.teamPingPong": "⟪{name}: the same two seats can pass work back and forth up to {max, plural, one {# time} other {# times}}. Before: {was}.⟫"
 }

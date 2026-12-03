@@ -76,7 +76,7 @@ export function unplacedStepTitle(t: Translator, stepKey: string): string {
 function passTitle(
   t: Translator,
   title: string,
-  { loop, pass, max }: StepPass,
+  { loop, pass, deciding }: StepPass,
 ): string {
   if (loop === "forEach") {
     return t("tasks.run.step.item", { step: title, item: pass });
@@ -84,7 +84,7 @@ function passTitle(
   if (loop === "repeat") {
     return t("tasks.run.step.round", { step: title, round: pass });
   }
-  return pass === max
+  return deciding
     ? t("tasks.run.step.decides", { seat: title })
     : t("tasks.run.step.turn", { seat: title, turn: pass });
 }

@@ -112,6 +112,7 @@ Deno.test("without an escalation the entry seat decides, and without any seat to
   assertEquals(teamSubtitle(lone, say), "Up to 4 handoffs.");
   assertEquals(teamLimitLines(lone, say), [
     "Up to 4 handoffs.",
+    "The same two seats can pass work back and forth up to 3 times.",
     "Then the run stops.",
   ]);
 });
@@ -181,8 +182,13 @@ Deno.test("the side panel lists seats, exits and limits", () => {
   ]);
   assertEquals(teamLimitLines(route, say), [
     "Up to 4 handoffs.",
+    "The same two seats can pass work back and forth up to 3 times.",
     "Then Lead is asked to decide.",
   ]);
+  assertEquals(
+    teamLimitLines(routeOf({ ...authored, maxPingPong: 1 }), say)[1],
+    "The same two seats can pass work back and forth up to 1 time.",
+  );
 });
 
 Deno.test("outline rows name each seat with what fills it", () => {

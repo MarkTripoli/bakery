@@ -193,6 +193,37 @@ test.describe("workflow editor: what publishing changes", () => {
     await still(page, "publish-changed");
   });
 
+  test("a team's ping-pong limit change is said in words", async ({ page }) => {
+    const team = (extra: Record<string, unknown>) => ({
+      id: "team",
+      name: "Draft and review",
+      route: {
+        entry: "writer",
+        maxHops: 8,
+        exits: ["done"],
+        seats: [
+          { id: "writer", uses: "agent.freeform", handsTo: ["reviewer"] },
+          {
+            id: "reviewer",
+            uses: "agent.freeform",
+            handsTo: ["writer", "done"],
+          },
+        ],
+        ...extra,
+      },
+    });
+    await editor(page, {
+      inUseSteps: [team({})],
+      draftSteps: [team({ maxPingPong: 5 })],
+    });
+    const dialog = await openPublish(page);
+    await expect(dialog).toContainText(
+      "Draft and review: the same two seats can pass work back and forth up to 5 times. Before: 3.",
+    );
+    await expect(dialog).not.toContainText("Changed:");
+    await still(page, "publish-team-ping-pong");
+  });
+
   test("new and removed steps are named", async ({ page }) => {
     await editor(page, {
       draftSteps: [repeat(3), { id: "check", uses: "review.independent" }],

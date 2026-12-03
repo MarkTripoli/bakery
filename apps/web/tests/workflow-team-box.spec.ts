@@ -52,6 +52,17 @@ async function editor(page: Page, reviewerUses: string) {
   await expect(page.getByText("Team: Draft and review").first()).toBeVisible();
 }
 
+test("a team's side panel says how often the same two seats can pass work back and forth", async ({ page }) => {
+  await editor(page, "agent.freeform");
+  await page.getByText("Team: Draft and review").first().click();
+  await expect(
+    page.getByText(
+      "The same two seats can pass work back and forth up to 3 times.",
+    ).locator("visible=true"),
+  ).toBeVisible();
+  await still(page, "team-panel-limits");
+});
+
 test("a team of agent seats carries no notice", async ({ page }) => {
   await editor(page, "agent.freeform");
   await expect(page.getByText(NOTICE)).toHaveCount(0);

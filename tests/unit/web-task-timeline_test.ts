@@ -110,16 +110,26 @@ const named =
         Object.values(values).join(":")
       }`) as typeof t;
 
-const team = (pass: number) => [{ loop: "route" as const, pass, max: 3 }];
+const team = (pass: number, deciding?: true) => [
+  { loop: "route" as const, pass, max: 3, ...(deciding && { deciding }) },
+];
 
-Deno.test("a team visit reads as its seat and turn, and the last one as deciding", () => {
+Deno.test("a team visit reads as its seat and turn, and one sent to decide as deciding, whichever turn it is", () => {
   assertEquals(
     stepTitle(named, { stepKey: "team@2.lead_reviewer", passes: team(2) }),
     "turn:Lead reviewer:2",
   );
   assertEquals(
-    stepTitle(named, { stepKey: "team@3.writer", passes: team(3) }),
+    stepTitle(named, { stepKey: "team@3.writer", passes: team(3, true) }),
     "decides:Writer",
+  );
+  assertEquals(
+    stepTitle(named, { stepKey: "team@2.writer", passes: team(2, true) }),
+    "decides:Writer",
+  );
+  assertEquals(
+    stepTitle(named, { stepKey: "team@3.writer", passes: team(3) }),
+    "turn:Writer:3",
   );
   assertEquals(
     [

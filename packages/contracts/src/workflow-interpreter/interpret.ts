@@ -15,6 +15,7 @@ import {
   type WorkflowRouteHandoff,
   WorkflowRouteHandoffSchema,
 } from "../workflow-compiler/schema.ts";
+import { WORKFLOW_COMPILER_LIMITS } from "../workflow-compiler/limits.ts";
 import {
   evaluateCondition,
   evaluateValue,
@@ -179,9 +180,21 @@ type RouteVisit = {
   seat: string;
   handsTo: string[];
   deciding?: boolean;
+  pingPongWith?: string;
   fromSeat?: string;
   fromSummary?: string;
 };
+
+function countPass(
+  passes: Map<string, number>,
+  from: string,
+  to: string,
+): number {
+  const pair = [from, to].sort().join(" ");
+  const count = (passes.get(pair) ?? 0) + 1;
+  passes.set(pair, count);
+  return count;
+}
 
 function handoffOf(record: StepRecord | undefined): WorkflowRouteHandoff {
   const output = record?.status === "completed" ? record.output : null;
@@ -257,6 +270,7 @@ class Run {
     private readonly loopBounds: boolean = false,
     private readonly collectedLoops: boolean = false,
     private readonly routes: boolean = false,
+    private readonly pingPong: boolean = false,
   ) {}
 
   next(): NextStep {
@@ -860,8 +874,12 @@ class Run {
     const exits = new Set(node.exits);
     let target = node.entry;
     let received: RouteSummary | undefined;
+    let refused: string | undefined;
+    const passes = new Map<string, number>();
+    const mostPasses = node.maxPingPong ??
+      WORKFLOW_COMPILER_LIMITS.routePingPong;
     for (let hop = 1;; hop += 1) {
-      const deciding = hop > node.maxHops;
+      const deciding = refused !== undefined || hop > node.maxHops;
       const seat = seats.get(deciding ? node.escalation : target);
       if (!seat) throw new WorkflowInterpreterError("document_invalid");
       const visit: Scope = {
@@ -874,6 +892,7 @@ class Run {
         seat: seat.step.id,
         handsTo: [...handsTo],
         ...(deciding ? { deciding } : {}),
+        ...(refused === undefined ? {} : { pingPongWith: refused }),
         ...(received === undefined
           ? {}
           : { fromSeat: received.seat, fromSummary: received.summary }),
@@ -895,6 +914,9 @@ class Run {
         return { t: "done" };
       }
       received = { seat: seat.step.id, summary: handoff.summary };
+      if (this.pingPong && countPass(passes, seat.step.id, next) > mostPasses) {
+        refused = next;
+      }
       target = next;
     }
   }
@@ -1101,5 +1123,14 @@ export function nextStepWithRoutes(
 ): NextStep {
   return cloneJson(
     new Run(document, state, true, true, true, true, true).next(),
+  ) as NextStep;
+}
+
+export function nextStepWithRoutePingPong(
+  document: WorkflowSemanticDocument,
+  state: RunState,
+): NextStep {
+  return cloneJson(
+    new Run(document, state, true, true, true, true, true, true).next(),
   ) as NextStep;
 }

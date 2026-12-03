@@ -1,3 +1,4 @@
+import { WORKFLOW_COMPILER_LIMITS } from "@bakery/contracts/workflow-compiler/limits";
 import { APPROVAL_ACTION, approvalOfNode } from "./approval-step.ts";
 import { NOTIFY_ACTION, notifyOfNode } from "./notify-step.ts";
 import { TASK_ACTION, taskOfNode } from "./task-step.ts";
@@ -80,6 +81,7 @@ export type TreeRoute = {
   readonly entry: string;
   readonly escalation: string | null;
   readonly maxHops: number | null;
+  readonly maxPingPong: number | null;
   readonly exits: readonly string[];
   readonly seats: readonly TreeSeat[];
 };
@@ -151,6 +153,7 @@ function withKind(node: Record<string, unknown>): Record<string, unknown> {
       entry: route.entry,
       escalation: route.escalation,
       maxHops: route.maxHops,
+      maxPingPong: route.maxPingPong,
       exits: route.exits,
       seats: route.seats,
     };
@@ -578,6 +581,9 @@ function routeOf(node: Record<string, unknown>): TreeRoute {
       ? entry
       : null,
     maxHops: wholeOrNull(node.maxHops),
+    maxPingPong: node.maxPingPong === undefined
+      ? WORKFLOW_COMPILER_LIMITS.routePingPong
+      : wholeOrNull(node.maxPingPong),
     exits: names(node.exits),
     seats: [
       ...seats.filter((seat) => seat.id === entry),

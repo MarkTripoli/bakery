@@ -45871,7 +45871,11 @@ export const clientManifest = {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -64690,7 +64694,11 @@ export const clientManifest = {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                "description": "The most turns, rounds or items this loop can run."
+              },
+              "deciding": {
+                "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -124875,7 +124883,11 @@ export const clientManifest = {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                "description": "The most turns, rounds or items this loop can run."
+              },
+              "deciding": {
+                "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -125272,7 +125284,11 @@ export const clientManifest = {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
                     }
                   },
                   "required": [
