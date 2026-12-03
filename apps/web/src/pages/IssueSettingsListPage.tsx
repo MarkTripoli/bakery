@@ -13,6 +13,7 @@ import { useConnectivity } from "../app/connectivity.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { sourceRows } from "./issue-sources.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import {
   badgeOf,
   formOf,
@@ -64,6 +65,10 @@ export function IssueSettingsListPage() {
   const loading = repositories.isPending || sources.isPending ||
     connection.isPending;
   const failed = repositories.isError || sources.isError || connection.isError;
+  const refuses = useAccessRefusal();
+  const refused = [repositories, sources, connection, access].some((read) =>
+    read.isError && refuses(read.error)
+  );
 
   return (
     <UI.Stack gap="spacious" data-testid="issue-settings-list">
@@ -73,14 +78,16 @@ export function IssueSettingsListPage() {
         subtitle={translate("issues.settings.description")}
         variant="list"
       />
-      {isAdmin === false
+      {isAdmin === false && !refused
         ? (
           <UI.InlineNotice tone="information">
             {translate("issues.settings.adminOnly")}
           </UI.InlineNotice>
         )
         : null}
-      {loading
+      {refused
+        ? <NoAccess page={translate("issues.settings.title")} />
+        : loading
         ? (
           <LoadingArea>
             <UI.Skeleton shape="row" />

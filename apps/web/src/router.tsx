@@ -113,6 +113,8 @@ import { AlertRulePage } from "./pages/AlertRulePage.tsx";
 import { InstallationAlertsPage } from "./pages/InstallationAlertsPage.tsx";
 import { InstallationMonitoringPage } from "./pages/InstallationMonitoringPage.tsx";
 import { MonitoringDestinationPage } from "./pages/MonitoringDestinationPage.tsx";
+import { InstallationSandboxProvidersPage } from "./pages/InstallationSandboxProvidersPage.tsx";
+import { SandboxProviderPage } from "./pages/SandboxProviderPage.tsx";
 import { InstallationBackupsPage } from "./pages/InstallationBackupsPage.tsx";
 import { InstallationBackupsSettingsPage } from "./pages/InstallationBackupsSettingsPage.tsx";
 import { InstallationRestorePage } from "./pages/InstallationRestorePage.tsx";
@@ -919,6 +921,24 @@ export const routeCoverage = [
     path: "/installation/monitoring",
     classification: "production",
     states: ["loading", "default", "empty", "error", "forbidden"],
+  },
+  {
+    id: "installation-sandbox-providers",
+    path: "/installation/sandbox-providers",
+    classification: "production",
+    states: ["loading", "default", "empty", "error", "forbidden"],
+  },
+  {
+    id: "installation-sandbox-provider-new",
+    path: "/installation/sandbox-providers/new",
+    classification: "production",
+    states: ["loading", "default", "error", "forbidden", "conflict"],
+  },
+  {
+    id: "installation-sandbox-provider",
+    path: "/installation/sandbox-providers/$providerId",
+    classification: "production",
+    states: ["loading", "default", "error", "forbidden", "conflict"],
   },
   {
     id: "installation-usage",
@@ -2391,6 +2411,37 @@ const installationMonitoringDestinationRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const installationSandboxProvidersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/sandbox-providers",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <InstallationBreadcrumbs section="installation.sandbox.title">
+      <InstallationSandboxProvidersPage />
+    </InstallationBreadcrumbs>
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const installationSandboxProviderNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/sandbox-providers/new",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <SandboxProviderPage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const installationSandboxProviderRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/sandbox-providers/$providerId",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <SandboxProviderPage />,
+  errorComponent: ProtectedRouteError,
+});
+
 const installationUsageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/installation/usage",
@@ -3476,6 +3527,9 @@ const routeTree = rootRoute.addChildren([
   installationAlertChannelRoute,
   installationMonitoringNewRoute,
   installationMonitoringDestinationRoute,
+  installationSandboxProvidersRoute,
+  installationSandboxProviderNewRoute,
+  installationSandboxProviderRoute,
   installationUsageRoute,
   installationRestoreRoute,
   installationUpdatesRoute,

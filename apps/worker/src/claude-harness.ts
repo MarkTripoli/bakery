@@ -2,6 +2,7 @@ import { basename, join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
+  changedContextFault,
   prepareHarnessContext,
   type ReadAttemptContext,
 } from "./harness-context.ts";
@@ -1662,6 +1663,8 @@ async function executeClaudeHarness(
         parser.state.apiRetryEvents,
       );
     }
+    const changed = await changedContextFault(context, CLAUDE_FAULT_NAMING);
+    if (changed) return changed;
     // The child may have refreshed its token mid-run: scan for that too.
     let refreshedSecrets: readonly string[];
     try {
@@ -2018,6 +2021,8 @@ async function runClaudeFreeform(
     ) {
       if (secret.length >= 8) answer = answer.replaceAll(secret, "[redacted]");
     }
+    const changed = await changedContextFault(context, CLAUDE_FREEFORM_NAMING);
+    if (changed) return changed;
     return await freeformOutcome({
       assignment,
       publish: options.publishFor(assignment),

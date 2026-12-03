@@ -5,7 +5,9 @@ import {
   artifactKindDefinitionBytes,
   artifactKindDefinitionDefects,
   ArtifactKindDefinitionSchema,
+  isReservedArtifactKindKey,
   MAX_KIND_DEFINITION_BYTES,
+  RESERVED_ARTIFACT_KIND_PREFIX,
 } from "@bakery/contracts/artifact-kinds";
 import { appendAudit, appendDomainEvent } from "@bakery/persistence";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
@@ -291,6 +293,14 @@ export async function publishArtifactKindVersion(
       code: "kind_key_mismatch",
       message:
         `The definition names ${key} but the path addresses ${pathKey}; a publication must not rename the kind it addresses.`,
+    }]);
+  }
+  if (isReservedArtifactKindKey(pathKey)) {
+    refuse([{
+      path: ["definition", "key"],
+      code: "kind_key_reserved",
+      message:
+        `Keys starting with ${RESERVED_ARTIFACT_KIND_PREFIX} belong to Bakery's own kinds. Publish ${pathKey} under another key.`,
     }]);
   }
   const kind = await transaction.query<{ id: string }>(

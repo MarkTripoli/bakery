@@ -10,6 +10,8 @@ import {
   openDatabase,
 } from "../../apps/server/src/platform/database.ts";
 import { resetTestDatabase } from "../../apps/server/src/platform/migrate.ts";
+import { ensureBuiltInArtifactKind } from "../../apps/server/src/modules/artifact-kinds/built-in.ts";
+import { withPgTransaction } from "../../packages/persistence/src/postgres.ts";
 import {
   authTestOrigin,
   openAuthFixture,
@@ -694,6 +696,35 @@ Deno.test("a real workflow that names a skill and an agent goes through export a
       assert(text.includes(code), `${field}: ${text}`);
       assertEquals(text.includes(skillVersion.id), false);
       assertEquals(text.includes(agentVersion.id), false);
+    }
+
+    await withPgTransaction(
+      fixture.pgDatabase,
+      (transaction) =>
+        ensureBuiltInArtifactKind(
+          transaction,
+          from.organizationId,
+          "bakery-research",
+        ),
+    );
+    for (const keys of [["bakery-research"], ["brief", "bakery-research"]]) {
+      const response = await from.send(
+        "POST",
+        "/v1/library-packages/export",
+        { name: "Built in", artifactKindKeys: keys },
+      );
+      const text = await response.text();
+      assertEquals(response.status, 422, text);
+      const { issues } = JSON.parse(text) as {
+        issues: { path: unknown[]; code: string }[];
+      };
+      assert(
+        issues.some((issue) =>
+          issue.code === "artifact_kind_package_source_unavailable" &&
+          issue.path[1] === keys.length - 1
+        ),
+        text,
+      );
     }
 
     // The owner exports the workflow with the skill and the agent it names.

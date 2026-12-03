@@ -6625,3 +6625,64 @@ test.describe("a video task's approval", () => {
     await still(page, "task-video-request-changes");
   });
 });
+
+test("a guest whose output reads are refused sees one line in the run and no outputs, delivery or badge", async ({ page }) => {
+  await openRun(page, "running", { role: "guest" });
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "RESOURCE_NOT_FOUND",
+          status: 404,
+          code: "RESOURCE_NOT_FOUND",
+          detail: "The server refused the request.",
+          requestId: "00000000-0000-4000-8000-000000000110",
+          traceId: "00000000-0000-4000-8000-000000000111",
+          retryable: false,
+        },
+      }),
+  );
+  await page.route("**/v1/organizations", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          id: organizationId,
+          name: "Fixture Org",
+          slug: "fixture",
+          logo: null,
+          metadata: {},
+          defaultLocale: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
+          role: "guest",
+        }],
+        nextCursor: null,
+      },
+    }));
+  await page.reload();
+  const lines = page.getByTestId("outputs-no-access");
+  await expect(lines).toHaveCount(1);
+  await expect(page.getByText("Raw output", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("delivery-section")).toHaveCount(0);
+  await expect(page.getByTestId("outputs-no-access-pane")).toHaveCount(0);
+  await expect(lines.first()).toHaveText(
+    "You don't have access to this task's outputs. Ask an administrator.",
+  );
+  await expect(page.getByTestId("no-access")).toHaveCount(0);
+  await expect(page.getByText(/You don.t have access to Artifact/))
+    .toHaveCount(0);
+  await expect(page.getByText("The changes could not be loaded."))
+    .toHaveCount(0);
+  await expect(page.getByText("Artifacts could not be loaded")).toHaveCount(0);
+  await expect(page.getByText("The artifact could not be read.")).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("heading", { name: "Current run" }))
+    .toBeVisible();
+  await expect(page.getByText(/Connection unknown/)).toHaveCount(0);
+});

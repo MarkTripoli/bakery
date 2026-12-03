@@ -6509,6 +6509,15 @@ const transportSchemas = {
             "maxItems": 32
           },
           "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation."
+        },
+        {
+          "name": "starts",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 32000
+          },
+          "description": "The new draft's whole list of starts, in the shape WorkflowDraftUpdate takes, as when a copy keeps what its source starts on. Omit it for a draft that starts nothing. A list the contract refuses fails with UNPROCESSABLE start_invalid, and a schedule that cannot be read fails with VALIDATION_FAILED naming the start. A start is switched on only when a person uses the published version."
         }
       ],
       "description": "Creates the definition's single shared mutable draft; publication is the separate publish action."

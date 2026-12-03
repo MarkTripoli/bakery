@@ -14,9 +14,11 @@
  * the server's digest is comparing two things it already believes are equal.
  */
 
+import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { sha256Hex } from "./harness-common.ts";
 import {
+  CONTEXT_INDEX_FILE,
   type ContextDocument,
   type ContextInputEntry,
   isSafeRelativePath,
@@ -108,17 +110,21 @@ export async function materializeContext(
     }
     checked.push(input);
   }
+  await rm(contextDir, { recursive: true, force: true });
+  await mkdir(contextDir, { recursive: true, mode: 0o700 });
   for (const input of checked) {
     const target = join(contextDir, input.entry.path);
-    await Deno.mkdir(dirname(target), { recursive: true, mode: 0o700 });
-    await Deno.writeFile(target, input.bytes, { mode: 0o600 });
+    await mkdir(dirname(target), { recursive: true, mode: 0o700 });
+    await writeReadOnly(target, input.bytes);
   }
-  // Last, deliberately: the index is the promise that the bytes above are all
-  // there, so it is only written once they are.
-  await Deno.writeTextFile(
-    join(contextDir, "CONTEXT.md"),
-    renderContextDocument(document),
-    { mode: 0o600 },
+  await writeReadOnly(
+    join(contextDir, CONTEXT_INDEX_FILE),
+    new TextEncoder().encode(renderContextDocument(document)),
   );
   return { document, faults: [] };
+}
+
+async function writeReadOnly(target: string, bytes: Uint8Array): Promise<void> {
+  await writeFile(target, bytes, { mode: 0o600 });
+  await chmod(target, 0o400);
 }

@@ -55,6 +55,7 @@ export type CopySource = {
   readonly revision: number;
   readonly definition: WorkflowVersionCreate["definition"];
   readonly sourceYaml?: string;
+  readonly starts?: WorkflowVersionCreate["starts"];
 };
 
 export function presetSource(
@@ -74,7 +75,7 @@ export function versionSource(
   workflow: { readonly name: string; readonly description?: string | null },
   version: Pick<
     WorkflowVersionResponse,
-    "revision" | "normalizedSpec" | "sourceYaml"
+    "revision" | "normalizedSpec" | "sourceYaml" | "starts"
   >,
 ): CopySource {
   return {
@@ -84,6 +85,9 @@ export function versionSource(
     definition: version.normalizedSpec as WorkflowVersionCreate["definition"],
     ...(typeof version.sourceYaml === "string" && version.sourceYaml !== ""
       ? { sourceYaml: version.sourceYaml }
+      : {}),
+    ...(Array.isArray(version.starts) && version.starts.length > 0
+      ? { starts: version.starts as WorkflowVersionCreate["starts"] }
       : {}),
   };
 }

@@ -2,6 +2,7 @@ import {
   documentOutputSlot,
   parseStepKey,
   type WorkflowNode,
+  type WorkflowOutputSlot,
   type WorkflowSemanticDocument,
   WorkflowSemanticDocumentSchema,
 } from "@bakery/contracts/workflow-compiler";
@@ -144,9 +145,7 @@ export function documentSlotsOf(
   document: WorkflowSemanticDocument,
 ): ReadonlyMap<string, string> {
   return new Map(
-    [...declaredDocumentOutputsOf(document)].map((
-      [id, slot],
-    ) => [id, slot.name]),
+    [...documentOutputSlotsOf(document)].map(([id, slot]) => [id, slot.name]),
   );
 }
 
@@ -162,24 +161,23 @@ export function declaredDocumentOutputOf(
   } catch {
     return undefined;
   }
-  return declaredDocumentOutputsOf(document).get(qualifiedId);
+  const slot = documentOutputSlotsOf(document).get(qualifiedId);
+  return slot === undefined
+    ? undefined
+    : { name: slot.name, kind: slot.kind ?? slot.name };
 }
 
-function declaredDocumentOutputsOf(
+export function documentOutputSlotsOf(
   document: WorkflowSemanticDocument,
-): ReadonlyMap<string, DeclaredDocumentOutput> {
-  const slots = new Map<string, DeclaredDocumentOutput>();
+): ReadonlyMap<string, WorkflowOutputSlot> {
+  const slots = new Map<string, WorkflowOutputSlot>();
   const visit = (nodes: readonly WorkflowNode[], prefix: readonly string[]) => {
     for (const node of nodes) {
       const qualified = [...prefix, node.id];
       switch (node.kind) {
         case "action": {
-          const slot = documentOutputSlot(node.action, node.outputs);
-          if (slot !== undefined) {
-            slots.set(qualified.join("."), {
-              name: slot,
-              kind: node.outputs?.[0]?.kind ?? slot,
-            });
+          if (documentOutputSlot(node.action, node.outputs) !== undefined) {
+            slots.set(qualified.join("."), node.outputs![0]!);
           }
           break;
         }

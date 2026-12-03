@@ -140,7 +140,11 @@ Deno.test("live updates accept a desktop credential and close when it is revoked
       scopes: [{ type: "task", id: f.taskId }],
       after: null,
     }));
-    const subscribed = await client.next(2_500);
+    let subscribed = await client.next(2_500);
+    while (
+      typeof subscribed === "string" &&
+      f.assertFrame(subscribed).type === "ping"
+    ) subscribed = await client.next(2_500);
     assertEquals(typeof subscribed, "string");
     assertEquals(f.assertFrame(subscribed as string).type, "cursor");
 

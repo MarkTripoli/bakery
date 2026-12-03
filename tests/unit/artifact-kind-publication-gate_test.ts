@@ -98,6 +98,11 @@ Deno.test("a require rule refuses, and names the kind, revision and rule that re
   assertEquals(body.params.kind, "brief");
   assertEquals(body.params.revision, 7);
   assertEquals(body.params.rule, "mediaType");
+  assertEquals(body.params.issues, [{
+    path: ["content"],
+    code: "kind_rule_refused",
+    message: 'The document kind "brief" refused it under its mediaType rule.',
+  }]);
   // The refusal says whether the rule ran at all. A publisher chasing a binary
   // document under a text rule needs "could not check", not "failed the check".
   assertEquals(body.params.unavailable, "false");
