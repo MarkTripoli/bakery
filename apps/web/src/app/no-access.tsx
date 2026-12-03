@@ -8,14 +8,17 @@ import { useProtectedScope } from "./query-scope-context.tsx";
 
 const NOT_FOUND = 404;
 
-export function useAccessRefusal(): (error: unknown) => boolean {
+export function useGuestRole(): boolean {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const organizations = useQuery(organizationsListQueryOptions(api, scope));
-  const guest =
-    organizations.data?.items.some((item) =>
-      item.id === scope.organizationId && item.role === "guest"
-    ) ?? false;
+  return organizations.data?.items.some((item) =>
+    item.id === scope.organizationId && item.role === "guest"
+  ) ?? false;
+}
+
+export function useAccessRefusal(): (error: unknown) => boolean {
+  const guest = useGuestRole();
   return (error) =>
     isForbiddenFailure(error) || (guest && failureStatus(error) === NOT_FOUND);
 }

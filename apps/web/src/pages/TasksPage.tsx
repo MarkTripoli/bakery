@@ -983,8 +983,8 @@ function TaskArtifacts(
       limit: 25,
     }),
   );
-  const forbidden = query.error?.kind === "problem" &&
-    query.error.problem.status === 403;
+  const refuses = useAccessRefusal();
+  const forbidden = query.isError && refuses(query.error);
   if (hideEmpty && query.data?.items.length === 0 && !query.data.nextCursor) {
     return null;
   }
@@ -1008,11 +1008,7 @@ function TaskArtifacts(
         )
         : query.isError
         ? forbidden
-          ? (
-            <UI.Text variant="muted">
-              {t("tasks.live.artifactsForbidden")}
-            </UI.Text>
-          )
+          ? <NoAccess page={t("tasks.artifactPane.label")} />
           : (
             <UI.ErrorState
               title={t("tasks.live.artifactsError")}

@@ -23,6 +23,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
+import { useGuestRole } from "../app/no-access.tsx";
 import { formatDate } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
@@ -207,6 +208,7 @@ export function TaskRunSection(
   const navigate = useNavigate();
   const { translate: t, locale, timeZone } = useI18n();
   const online = useConnectivity() === "online";
+  const guest = useGuestRole();
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
   const [changed, setChanged] = useState<
     { readonly runId: string; readonly files: number } | null
@@ -634,9 +636,12 @@ export function TaskRunSection(
       run.data.status,
     ) &&
     stepEvents.length > 3;
+  const liveRefused = guest && connectivity === "unknown";
   const timelineProps = {
     label: t("tasks.run.timeline"),
-    connectivity: connectivity === "online" ? undefined : connectivity,
+    connectivity: connectivity === "online" || liveRefused
+      ? undefined
+      : connectivity,
     connectivityLabel: t(
       `tasks.timeline.connectivity.${
         connectivity === "online" ? "unknown" : connectivity

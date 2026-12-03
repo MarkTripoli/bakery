@@ -949,7 +949,6 @@
   "tasks.detail.loading": "Loading the task…",
   "tasks.live.artifactsLoading": "Loading artifacts…",
   "tasks.live.artifactsError": "Artifacts could not be loaded",
-  "tasks.live.artifactsForbidden": "You do not have access to this task's artifacts.",
   "tasks.error.description": "Check your connection, then try again.",
   "tasks.detail.pageTitle": "Task",
   "tasks.detail.unavailable.title": "This task is not available",

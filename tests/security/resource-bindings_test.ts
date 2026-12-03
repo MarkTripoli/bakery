@@ -779,3 +779,60 @@ Deno.test("an invited guest lands with no access, then reaches only what a bindi
     await f.finish();
   }
 });
+
+Deno.test("task reads follow the repository binding", async () => {
+  const f = await openInstallationFixture();
+  try {
+    const w = await buildWorld(f);
+    await setMemberRole(f, f.developerId!, "guest");
+    const conversationOf = async (taskId: string) => {
+      const result = await f.pgDatabase.query<{ id: string }>(
+        `select conversation_id as id from bakery.tasks
+          where organization_id = $1 and id = $2`,
+        [f.organizationId, taskId],
+      );
+      return result.rows[0].id;
+    };
+    const reads = async (taskId: string) => [
+      `/v1/conversations/${await conversationOf(taskId)}/messages`,
+      `/v1/conversations/${await conversationOf(taskId)}/participants`,
+      `/v1/conversations/${await conversationOf(
+        taskId,
+      )}/workflow-definition-proposals`,
+      `/v1/plan-revisions?taskId=${taskId}`,
+      `/v1/approvals?taskId=${taskId}`,
+      `/v1/questions?taskId=${taskId}`,
+      `/v1/output-streams?taskId=${taskId}`,
+    ];
+    const binding = await bind(
+      f,
+      f.developerId!,
+      "developer",
+      "repository",
+      w.repoA1,
+    );
+    for (const path of await reads(w.taskA1)) {
+      const response = await asDeveloper(f, "GET", path);
+      assertEquals(response.status, 200, `${path} ${await response.text()}`);
+    }
+    for (const taskId of [w.taskA2, w.taskB1]) {
+      for (const path of await reads(taskId)) {
+        const response = await asDeveloper(f, "GET", path);
+        assertEquals(response.status, 404, `${path} ${await response.text()}`);
+      }
+    }
+    const artifacts = await asDeveloper(
+      f,
+      "GET",
+      `/v1/artifacts?taskId=${w.taskA1}`,
+    );
+    assertEquals(artifacts.status, 404, await artifacts.text());
+    await unbind(f, binding);
+    for (const path of await reads(w.taskA1)) {
+      const response = await asDeveloper(f, "GET", path);
+      assertEquals(response.status, 404, `${path} ${await response.text()}`);
+    }
+  } finally {
+    await f.finish();
+  }
+});

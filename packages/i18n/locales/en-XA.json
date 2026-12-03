@@ -3967,7 +3967,6 @@
   "tasks.detail.loading": "⟦Ļôàðïñĝ ŧĥë ŧàšķ… ŧëš⟧",
   "tasks.live.artifactsLoading": "⟦Ļôàðïñĝ àŕŧïƒàçŧš… ŧëšŧ⟧",
   "tasks.live.artifactsError": "⟦Àŕŧïƒàçŧš çôûļð ñôŧ ƀë ļôàðëð ŧëšŧ çôþ⟧",
-  "tasks.live.artifactsForbidden": "⟦Ÿôû ðô ñôŧ ĥàṽë àççëšš ŧô ŧĥïš ŧàšķ'š àŕŧïƒàçŧš. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "tasks.run.rules.heading": "⟦Ŕûļëš ŧĥïš ŕûñ ûšëð ŧëšŧ⟧",
   "tasks.run.rules.fixed": "⟦Ƒïẋëð ŵĥëñ ŧĥë ŕûñ šŧàŕŧëð. Ëðïŧïñĝ ŧĥë ŕûļëš ðôëš ñôŧ çĥàñĝë à ŕûñ ïñ þŕôĝŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.run.rules.fixed.finished": "⟦Ƒïẋëð ŵĥëñ ŧĥë ŕûñ šŧàŕŧëð. ŧëšŧ çô⟧",

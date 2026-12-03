@@ -15,6 +15,7 @@ import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { protectedQueryKey } from "../app/query-scope.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { formatFileSize } from "./file-size.ts";
 import {
   isDiffMediaType,
@@ -45,6 +46,7 @@ export function TaskArtifactPane(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t, locale } = useI18n();
+  const refuses = useAccessRefusal();
   const translateForSize = (
     key: string,
     values?: Record<string, string | number>,
@@ -273,6 +275,9 @@ export function TaskArtifactPane(
   // A run that has published nothing draws no pane: the section appears with its
   // first artifact (the run section design, "Removed").
   if (state === "empty") return null;
+  if (failure && refuses(failure)) {
+    return <NoAccess page={t("tasks.artifactPane.label")} />;
+  }
   const labels: UI.ArtifactPaneLabels = {
     paneTitle: t("tasks.artifactPane.label"),
     versionSelect: t("tasks.artifactPane.versionSelect"),

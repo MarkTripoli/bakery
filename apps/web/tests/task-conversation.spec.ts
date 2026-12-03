@@ -6362,3 +6362,57 @@ test.describe("a written content task", () => {
     await still(page, "content-task-publish");
   });
 });
+
+test("a guest whose artifact and live reads are refused sees the card in the panel and no connection badge", async ({ page }) => {
+  await openRun(page, "running", { role: "guest" });
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: "application/problem+json",
+        json: {
+          type: "about:blank",
+          title: "RESOURCE_NOT_FOUND",
+          status: 404,
+          code: "RESOURCE_NOT_FOUND",
+          detail: "The server refused the request.",
+          requestId: "00000000-0000-4000-8000-000000000110",
+          traceId: "00000000-0000-4000-8000-000000000111",
+          retryable: false,
+        },
+      }),
+  );
+  await page.route("**/v1/organizations", (route) =>
+    route.fulfill({
+      json: {
+        items: [{
+          id: organizationId,
+          name: "Fixture Org",
+          slug: "fixture",
+          logo: null,
+          metadata: {},
+          defaultLocale: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
+          role: "guest",
+        }],
+        nextCursor: null,
+      },
+    }));
+  await page.reload();
+  const cards = page.getByTestId("no-access");
+  await expect(cards.first()).toContainText(
+    "You don’t have access to Artifact",
+  );
+  await expect(page.getByText("Artifacts could not be loaded")).toHaveCount(0);
+  const card = cards.first();
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(page.getByText("The artifact could not be read.")).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("heading", { name: "Current run" }))
+    .toBeVisible();
+  await expect(page.getByText(/Connection unknown/)).toHaveCount(0);
+});
