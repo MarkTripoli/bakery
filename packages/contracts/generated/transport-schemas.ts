@@ -10109,6 +10109,61 @@ const transportSchemas = {
             "maxItems": 20
           },
           "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused."
+        },
+        {
+          "name": "route",
+          "type": "RouteVisit",
+          "required": false,
+          "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff."
+        }
+      ]
+    },
+    "RouteVisit": {
+      "description": "One seat visit of a team route, as the engine dispatches it to the agent.freeform session that runs the seat.",
+      "fields": [
+        {
+          "name": "seat",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "Identifier of the seat this visit runs as, as the route declares it."
+        },
+        {
+          "name": "handsTo",
+          "type": "string[]",
+          "required": true,
+          "bounds": {
+            "minItems": 1,
+            "maxItems": 33
+          },
+          "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused."
+        },
+        {
+          "name": "deciding",
+          "type": "boolean",
+          "required": false,
+          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit."
+        },
+        {
+          "name": "fromSeat",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 64
+          },
+          "description": "Seat that handed the work to this visit; absent on the first visit of the route."
+        },
+        {
+          "name": "fromSummary",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 1200
+          },
+          "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit."
         }
       ]
     },
@@ -23514,7 +23569,8 @@ const transportSchemas = {
         "createdAt",
         "updatedAt",
         "version",
-        "handoffManifest"
+        "handoffManifest",
+        "passes"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -23530,7 +23586,8 @@ const transportSchemas = {
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "handoffManifest": "RunStepHandoffManifest|null"
+        "handoffManifest": "RunStepHandoffManifest|null",
+        "passes": "StepPass[]"
       },
       "nullableFields": [
         "output",
@@ -23554,7 +23611,35 @@ const transportSchemas = {
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
         "version": "Optimistic-concurrency version used when updating the record.",
-        "handoffManifest": "The newest handoff manifest an attempt of this step saved, so a reader can tell the step has somewhere to continue from; null until one is saved. Read the whole manifest with GET /v1/handoff-manifests/{id}."
+        "handoffManifest": "The newest handoff manifest an attempt of this step saved, so a reader can tell the step has somewhere to continue from; null until one is saved. Read the whole manifest with GET /v1/handoff-manifests/{id}.",
+        "passes": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say."
+      },
+      "optionalFields": [
+        "passes"
+      ],
+      "fieldBounds": {
+        "passes": {
+          "maxItems": 8
+        }
+      }
+    },
+    "StepPass": {
+      "fields": [
+        "loop",
+        "pass",
+        "max"
+      ],
+      "fieldTypes": {
+        "loop": "enum(repeat|forEach|route)",
+        "pass": "integer",
+        "max": "integer"
+      },
+      "nullableFields": [],
+      "description": "One loop a run step sits in and which time round it this is.",
+      "fieldDescriptions": {
+        "loop": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats.",
+        "pass": "Which round, item or turn this is, counted from 1.",
+        "max": "The most this loop can run; in a team the turn equal to it is the deciding one."
       }
     },
     "RunStepHandoffManifest": {
@@ -25075,6 +25160,7 @@ const transportSchemas = {
         "agentWaitReason",
         "releaseStep",
         "limitStop",
+        "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines"
       ],
@@ -25107,6 +25193,7 @@ const transportSchemas = {
         "waitingOnModel": "boolean",
         "releaseStep": "enum(yes|no|unknown)",
         "limitStop": "RunLimitStop|null",
+        "seatLimitStop": "boolean",
         "agentWaitReason": "enum(agent_not_enabled)",
         "agentWaitAgentKey": "string|null",
         "agentWaitMachines": "AgentWaitMachine[]"
@@ -25141,10 +25228,12 @@ const transportSchemas = {
         "agentWaitReason",
         "releaseStep",
         "limitStop",
+        "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines"
       ],
       "computedFields": {
+        "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
         "budgetSummary": "Join budget_accounts + outstanding reservations for this run and the applicable installation period under one consistent read snapshot.",
         "workspaceBaseSha": "Base commit reported by the first completed harness step of this run: the step's output baseSha when it is a git SHA, else null. Read from run_steps joined to jobs by harness action; never written to workflow_runs.",
         "blockedReason": "snapshot.admission.reason of the run while status is blocked; null otherwise.",
@@ -25154,6 +25243,7 @@ const transportSchemas = {
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read."
       },
       "fieldDescriptions": {
+        "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",
         "taskId": "Task UUID for workflow runs; null for skill import runs.",
         "workflowVersionId": "Workflow version UUID for workflow runs; null for skill import runs.",
@@ -38368,7 +38458,8 @@ const transportSchemas = {
         "audience",
         "artifactVersionId",
         "nextAsk",
-        "passedOn"
+        "passedOn",
+        "passes"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -38391,7 +38482,8 @@ const transportSchemas = {
         "audience": "RunRequestAudience|null",
         "artifactVersionId": "uuid|null",
         "nextAsk": "RunRequestNextAsk|null",
-        "passedOn": "boolean"
+        "passedOn": "boolean",
+        "passes": "StepPass[]"
       },
       "nullableFields": [
         "stepKey",
@@ -38426,13 +38518,20 @@ const transportSchemas = {
         "audience": "The role or group this request was asked of, or null when one person was asked.",
         "artifactVersionId": "The artifact version the request asks someone to review, or null when it asks for none.",
         "nextAsk": "Who the step asks next if nobody answers this first request, and when; null when the step names nobody to ask next or this request was itself the next ask.",
-        "passedOn": "True when this request is the step's next ask, made because nobody answered the first one in time."
+        "passedOn": "True when this request is the step's next ask, made because nobody answered the first one in time.",
+        "passes": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say."
       },
       "optionalFields": [
         "questionId",
         "audience",
-        "artifactVersionId"
-      ]
+        "artifactVersionId",
+        "passes"
+      ],
+      "fieldBounds": {
+        "passes": {
+          "maxItems": 8
+        }
+      }
     },
     "RunRequests": {
       "fields": [

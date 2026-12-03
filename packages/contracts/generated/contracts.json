@@ -80184,6 +80184,29 @@
                             }
                           },
                           "additionalProperties": false
+                        },
+                        "handoff": {
+                          "description": "Where a team route seat visit handed the work; present exactly when the input named a route visit. FreeformOutput.handoff output may be omitted by adapters that do not expose it.",
+                          "type": "object",
+                          "properties": {
+                            "to": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64,
+                              "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+                            },
+                            "summary": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1200,
+                              "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+                            }
+                          },
+                          "required": [
+                            "to",
+                            "summary"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -89223,6 +89246,48 @@
                 "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. Each array item follows this format."
               },
               "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. FreeformInput.allowedTools must contain at most 20 items."
+            },
+            "route": {
+              "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff.",
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+                },
+                "handsTo": {
+                  "minItems": 1,
+                  "maxItems": 33,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
+                  },
+                  "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                },
+                "deciding": {
+                  "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                  "type": "boolean"
+                },
+                "fromSeat": {
+                  "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "fromSummary": {
+                  "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+                  "type": "string",
+                  "maxLength": 1200
+                }
+              },
+              "required": [
+                "seat",
+                "handsTo"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -89234,6 +89299,49 @@
           ],
           "additionalProperties": false,
           "description": "Input to the agent.freeform workflow action: an unstructured prompt plus its bounded turn count, wall-clock timeout, spending ceiling, and tool allowlist for one open-ended agent session."
+        },
+        "RouteVisit": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+            },
+            "handsTo": {
+              "minItems": 1,
+              "maxItems": 33,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
+              },
+              "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+            },
+            "deciding": {
+              "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+              "type": "boolean"
+            },
+            "fromSeat": {
+              "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+              "type": "string",
+              "maxLength": 64
+            },
+            "fromSummary": {
+              "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+              "type": "string",
+              "maxLength": 1200
+            }
+          },
+          "required": [
+            "seat",
+            "handsTo"
+          ],
+          "additionalProperties": false,
+          "description": "One seat visit of a team route, as the engine dispatches it to the agent.freeform session that runs the seat."
         },
         "Finding": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -105052,6 +105160,44 @@
                 }
               ],
               "description": "RunStep.handoffManifest may be null in this transport value."
+            },
+            "passes": {
+              "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunStep.passes must contain at most 8 items.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "loop": {
+                    "type": "string",
+                    "enum": [
+                      "repeat",
+                      "forEach",
+                      "route"
+                    ],
+                    "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                  },
+                  "pass": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Which round, item or turn this is, counted from 1."
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                  }
+                },
+                "required": [
+                  "loop",
+                  "pass",
+                  "max"
+                ],
+                "additionalProperties": false,
+                "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -165373,6 +165519,10 @@
                       }
                     ]
                   },
+                  "seatLimitStop": {
+                    "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+                    "type": "boolean"
+                  },
                   "agentWaitAgentKey": {
                     "description": "Run.agentWaitAgentKey may be null in this transport value.",
                     "anyOf": [
@@ -165991,6 +166141,44 @@
                       }
                     ],
                     "description": "RunStep.handoffManifest may be null in this transport value."
+                  },
+                  "passes": {
+                    "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunStep.passes must contain at most 8 items.",
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "loop": {
+                          "type": "string",
+                          "enum": [
+                            "repeat",
+                            "forEach",
+                            "route"
+                          ],
+                          "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                        },
+                        "pass": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Which round, item or turn this is, counted from 1."
+                        },
+                        "max": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                        }
+                      },
+                      "required": [
+                        "loop",
+                        "pass",
+                        "max"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+                    }
                   }
                 },
                 "required": [
@@ -185430,6 +185618,40 @@
           ],
           "description": "JSON value node."
         },
+        "StepPass": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "loop": {
+              "type": "string",
+              "enum": [
+                "repeat",
+                "forEach",
+                "route"
+              ],
+              "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+            },
+            "pass": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Which round, item or turn this is, counted from 1."
+            },
+            "max": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+            }
+          },
+          "required": [
+            "loop",
+            "pass",
+            "max"
+          ],
+          "additionalProperties": false,
+          "description": "One loop a run step sits in and which time round it this is."
+        },
         "RunStepHandoffManifest": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -191389,6 +191611,10 @@
                   "description": "Null indicates that the value is unavailable."
                 }
               ]
+            },
+            "seatLimitStop": {
+              "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+              "type": "boolean"
             },
             "agentWaitAgentKey": {
               "description": "Run.agentWaitAgentKey may be null in this transport value.",
@@ -228504,6 +228730,48 @@
                         "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. Each array item follows this format."
                       },
                       "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. FreeformInput.allowedTools must contain at most 20 items."
+                    },
+                    "route": {
+                      "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff.",
+                      "type": "object",
+                      "properties": {
+                        "seat": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+                        },
+                        "handsTo": {
+                          "minItems": 1,
+                          "maxItems": 33,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
+                          },
+                          "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                        },
+                        "deciding": {
+                          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                          "type": "boolean"
+                        },
+                        "fromSeat": {
+                          "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+                          "type": "string",
+                          "maxLength": 64
+                        },
+                        "fromSummary": {
+                          "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+                          "type": "string",
+                          "maxLength": 1200
+                        }
+                      },
+                      "required": [
+                        "seat",
+                        "handsTo"
+                      ],
+                      "additionalProperties": false
                     },
                     "repositoryProfile": {
                       "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
@@ -297014,6 +297282,44 @@
             "passedOn": {
               "type": "boolean",
               "description": "True when this request is the step's next ask, made because nobody answered the first one in time."
+            },
+            "passes": {
+              "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunRequest.passes must contain at most 8 items.",
+              "maxItems": 8,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "loop": {
+                    "type": "string",
+                    "enum": [
+                      "repeat",
+                      "forEach",
+                      "route"
+                    ],
+                    "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                  },
+                  "pass": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Which round, item or turn this is, counted from 1."
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                  }
+                },
+                "required": [
+                  "loop",
+                  "pass",
+                  "max"
+                ],
+                "additionalProperties": false,
+                "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -297373,6 +297679,44 @@
                   "passedOn": {
                     "type": "boolean",
                     "description": "True when this request is the step's next ask, made because nobody answered the first one in time."
+                  },
+                  "passes": {
+                    "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunRequest.passes must contain at most 8 items.",
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "loop": {
+                          "type": "string",
+                          "enum": [
+                            "repeat",
+                            "forEach",
+                            "route"
+                          ],
+                          "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                        },
+                        "pass": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Which round, item or turn this is, counted from 1."
+                        },
+                        "max": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                        }
+                      },
+                      "required": [
+                        "loop",
+                        "pass",
+                        "max"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+                    }
                   }
                 },
                 "required": [
@@ -317863,6 +318207,30 @@
           "additionalProperties": false,
           "description": "ReviewOutput is the pinned worker action output contract."
         },
+        "RouteHandoff": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200,
+              "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+            }
+          },
+          "required": [
+            "to",
+            "summary"
+          ],
+          "additionalProperties": false,
+          "description": "RouteHandoff is the pinned worker action output contract."
+        },
         "FreeformTelemetry": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -318047,6 +318415,29 @@
                   "maximum": 9007199254740991
                 }
               },
+              "additionalProperties": false
+            },
+            "handoff": {
+              "description": "Where a team route seat visit handed the work; present exactly when the input named a route visit. FreeformOutput.handoff output may be omitted by adapters that do not expose it.",
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+                },
+                "summary": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1200,
+                  "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+                }
+              },
+              "required": [
+                "to",
+                "summary"
+              ],
               "additionalProperties": false
             }
           },
@@ -336106,6 +336497,29 @@
                         }
                       },
                       "additionalProperties": false
+                    },
+                    "handoff": {
+                      "description": "Where a team route seat visit handed the work; present exactly when the input named a route visit. FreeformOutput.handoff output may be omitted by adapters that do not expose it.",
+                      "type": "object",
+                      "properties": {
+                        "to": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+                        },
+                        "summary": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1200,
+                          "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+                        }
+                      },
+                      "required": [
+                        "to",
+                        "summary"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -345185,6 +345599,48 @@
             "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. Each array item follows this format."
           },
           "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. FreeformInput.allowedTools must contain at most 20 items."
+        },
+        "route": {
+          "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff.",
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+            },
+            "handsTo": {
+              "minItems": 1,
+              "maxItems": 33,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
+              },
+              "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+            },
+            "deciding": {
+              "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+              "type": "boolean"
+            },
+            "fromSeat": {
+              "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+              "type": "string",
+              "maxLength": 64
+            },
+            "fromSummary": {
+              "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+              "type": "string",
+              "maxLength": 1200
+            }
+          },
+          "required": [
+            "seat",
+            "handsTo"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -345196,6 +345652,49 @@
       ],
       "additionalProperties": false,
       "description": "Input to the agent.freeform workflow action: an unstructured prompt plus its bounded turn count, wall-clock timeout, spending ceiling, and tool allowlist for one open-ended agent session."
+    },
+    "RouteVisit": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "seat": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+        },
+        "handsTo": {
+          "minItems": 1,
+          "maxItems": 33,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
+          },
+          "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+        },
+        "deciding": {
+          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+          "type": "boolean"
+        },
+        "fromSeat": {
+          "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+          "type": "string",
+          "maxLength": 64
+        },
+        "fromSummary": {
+          "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+          "type": "string",
+          "maxLength": 1200
+        }
+      },
+      "required": [
+        "seat",
+        "handsTo"
+      ],
+      "additionalProperties": false,
+      "description": "One seat visit of a team route, as the engine dispatches it to the agent.freeform session that runs the seat."
     },
     "Finding": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -361058,6 +361557,44 @@
             }
           ],
           "description": "RunStep.handoffManifest may be null in this transport value."
+        },
+        "passes": {
+          "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunStep.passes must contain at most 8 items.",
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "loop": {
+                "type": "string",
+                "enum": [
+                  "repeat",
+                  "forEach",
+                  "route"
+                ],
+                "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+              },
+              "pass": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Which round, item or turn this is, counted from 1."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              }
+            },
+            "required": [
+              "loop",
+              "pass",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -421581,6 +422118,10 @@
                   }
                 ]
               },
+              "seatLimitStop": {
+                "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+                "type": "boolean"
+              },
               "agentWaitAgentKey": {
                 "description": "Run.agentWaitAgentKey may be null in this transport value.",
                 "anyOf": [
@@ -422199,6 +422740,44 @@
                   }
                 ],
                 "description": "RunStep.handoffManifest may be null in this transport value."
+              },
+              "passes": {
+                "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunStep.passes must contain at most 8 items.",
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "loop": {
+                      "type": "string",
+                      "enum": [
+                        "repeat",
+                        "forEach",
+                        "route"
+                      ],
+                      "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                    },
+                    "pass": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which round, item or turn this is, counted from 1."
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    }
+                  },
+                  "required": [
+                    "loop",
+                    "pass",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -441690,6 +442269,40 @@
         }
       }
     },
+    "StepPass": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "loop": {
+          "type": "string",
+          "enum": [
+            "repeat",
+            "forEach",
+            "route"
+          ],
+          "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+        },
+        "pass": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Which round, item or turn this is, counted from 1."
+        },
+        "max": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+        }
+      },
+      "required": [
+        "loop",
+        "pass",
+        "max"
+      ],
+      "additionalProperties": false,
+      "description": "One loop a run step sits in and which time round it this is."
+    },
     "RunStepHandoffManifest": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -447649,6 +448262,10 @@
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "seatLimitStop": {
+          "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+          "type": "boolean"
         },
         "agentWaitAgentKey": {
           "description": "Run.agentWaitAgentKey may be null in this transport value.",
@@ -484810,6 +485427,48 @@
                     "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. Each array item follows this format."
                   },
                   "description": "Allowlist of tool names the freeform agent may invoke; any tool call outside this list is refused. FreeformInput.allowedTools must contain at most 20 items."
+                },
+                "route": {
+                  "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff.",
+                  "type": "object",
+                  "properties": {
+                    "seat": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "Identifier of the seat this visit runs as, as the route declares it. RouteVisit.seat must contain at least 1 characters. RouteVisit.seat must contain at most 64 characters."
+                    },
+                    "handsTo": {
+                      "minItems": 1,
+                      "maxItems": 33,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. Each array item follows this format."
+                      },
+                      "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
+                    },
+                    "deciding": {
+                      "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                      "type": "boolean"
+                    },
+                    "fromSeat": {
+                      "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "fromSummary": {
+                      "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit. RouteVisit.fromSummary must contain at most 1200 characters.",
+                      "type": "string",
+                      "maxLength": 1200
+                    }
+                  },
+                  "required": [
+                    "seat",
+                    "handsTo"
+                  ],
+                  "additionalProperties": false
                 },
                 "repositoryProfile": {
                   "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
@@ -553406,6 +554065,44 @@
         "passedOn": {
           "type": "boolean",
           "description": "True when this request is the step's next ask, made because nobody answered the first one in time."
+        },
+        "passes": {
+          "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunRequest.passes must contain at most 8 items.",
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "loop": {
+                "type": "string",
+                "enum": [
+                  "repeat",
+                  "forEach",
+                  "route"
+                ],
+                "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+              },
+              "pass": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Which round, item or turn this is, counted from 1."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              }
+            },
+            "required": [
+              "loop",
+              "pass",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -553765,6 +554462,44 @@
               "passedOn": {
                 "type": "boolean",
                 "description": "True when this request is the step's next ask, made because nobody answered the first one in time."
+              },
+              "passes": {
+                "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunRequest.passes must contain at most 8 items.",
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "loop": {
+                      "type": "string",
+                      "enum": [
+                        "repeat",
+                        "forEach",
+                        "route"
+                      ],
+                      "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                    },
+                    "pass": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which round, item or turn this is, counted from 1."
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    }
+                  },
+                  "required": [
+                    "loop",
+                    "pass",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -574295,6 +575030,30 @@
       "additionalProperties": false,
       "description": "ReviewOutput is the pinned worker action output contract."
     },
+    "RouteHandoff": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+        }
+      },
+      "required": [
+        "to",
+        "summary"
+      ],
+      "additionalProperties": false,
+      "description": "RouteHandoff is the pinned worker action output contract."
+    },
     "FreeformTelemetry": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -574479,6 +575238,29 @@
               "maximum": 9007199254740991
             }
           },
+          "additionalProperties": false
+        },
+        "handoff": {
+          "description": "Where a team route seat visit handed the work; present exactly when the input named a route visit. FreeformOutput.handoff output may be omitted by adapters that do not expose it.",
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Seat or exit the visit hands the work to, or escalate; one of the paths the visit was given. RouteHandoff.to must contain at least 1 characters. RouteHandoff.to must contain at most 64 characters."
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200,
+              "description": "What the visit did and what the next seat should know, as the session wrote it. RouteHandoff.summary must contain at least 1 characters. RouteHandoff.summary must contain at most 1200 characters."
+            }
+          },
+          "required": [
+            "to",
+            "summary"
+          ],
           "additionalProperties": false
         }
       },

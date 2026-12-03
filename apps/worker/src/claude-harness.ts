@@ -2028,7 +2028,10 @@ async function runClaudeFreeform(
         turns: parser.state.assistantTurns,
         limits: request,
       }),
+      answer,
+      route: request.route,
       stop,
+      limits: request,
       source: "claude-harness",
       extra: {
         claudeCodeVersion: parser.state.claudeCodeVersion ?? null,

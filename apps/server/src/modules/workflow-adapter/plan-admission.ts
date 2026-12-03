@@ -134,7 +134,9 @@ export function planHoldsUnsupportedNodes(
         case "forEach":
           return unsupported(node.steps);
         case "route":
-          return true;
+          return node.seats.some((seat) =>
+            seat.step.action !== "agent.freeform"
+          );
         default:
           return false;
       }

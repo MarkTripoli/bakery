@@ -171,6 +171,17 @@ type RouteResult = {
 };
 
 const ROUTE_ESCALATE = "escalate";
+const ROUTE_VISIT_MIN_ATTEMPTS = 2;
+
+type RouteSummary = Readonly<{ seat: string; summary: string }>;
+
+type RouteVisit = {
+  seat: string;
+  handsTo: string[];
+  deciding?: boolean;
+  fromSeat?: string;
+  fromSummary?: string;
+};
 
 function handoffOf(record: StepRecord | undefined): WorkflowRouteHandoff {
   const output = record?.status === "completed" ? record.output : null;
@@ -537,7 +548,11 @@ class Run {
       : { t: "halt", outcome: record.status, key };
   }
 
-  private walkAction(node: WorkflowActionNode, scope: Scope): Walk {
+  private walkAction(
+    node: WorkflowActionNode,
+    scope: Scope,
+    visit?: RouteVisit,
+  ): Walk {
     const key = keyOf(scope.segments, node.id);
     const recorded = this.recorded(key);
     if (recorded) return recorded;
@@ -548,6 +563,7 @@ class Run {
       throw new WorkflowInterpreterError("document_invalid");
     }
     const input: { [name: string]: JsonValue } = { ...resolved };
+    if (visit !== undefined) input["route"] = visit;
     // The compiler keeps `checks` out of `with`; the executor puts them in.
     if (node.checks !== undefined) input["checks"] = [...node.checks];
 
@@ -583,7 +599,13 @@ class Run {
         }),
         requires: node.requires,
         timeoutMs: node.timeoutMs,
-        retry: node.retry,
+        retry: visit === undefined ? node.retry : {
+          ...node.retry,
+          maxAttempts: Math.max(
+            node.retry.maxAttempts,
+            ROUTE_VISIT_MIN_ATTEMPTS,
+          ),
+        },
         ...(node.limits === undefined ? {} : { limits: node.limits }),
         iterationPath: iterationPathOf(scope.segments),
       },
@@ -837,27 +859,33 @@ class Run {
     const seats = new Map(node.seats.map((seat) => [seat.step.id, seat]));
     const exits = new Set(node.exits);
     let target = node.entry;
+    let received: RouteSummary | undefined;
     for (let hop = 1;; hop += 1) {
-      if (hop > node.maxHops) {
-        return { t: "halt", outcome: "needs_human", key };
-      }
-      const seat = seats.get(target);
+      const deciding = hop > node.maxHops;
+      const seat = seats.get(deciding ? node.escalation : target);
       if (!seat) throw new WorkflowInterpreterError("document_invalid");
       const visit: Scope = {
         segments: [...scope.segments, { id: node.id, iteration: hop }],
         frames: scope.frames,
         each: scope.each,
       };
-      const walk = this.walkAction(seat.step, visit);
+      const handsTo = deciding ? node.exits : [...seat.handsTo, ROUTE_ESCALATE];
+      const walk = this.walkAction(seat.step, visit, {
+        seat: seat.step.id,
+        handsTo: [...handsTo],
+        ...(deciding ? { deciding } : {}),
+        ...(received === undefined
+          ? {}
+          : { fromSeat: received.seat, fromSummary: received.summary }),
+      });
       if (walk.t !== "done") return walk;
       const handoff = handoffOf(
         this.state.steps.get(keyOf(visit.segments, seat.step.id)),
       );
-      const escalated = handoff.to === ROUTE_ESCALATE;
-      if (!escalated && !seat.handsTo.includes(handoff.to)) {
+      if (!handsTo.includes(handoff.to)) {
         throw new WorkflowInterpreterError("route_handoff_invalid");
       }
-      const next = escalated ? node.escalation : handoff.to;
+      const next = handoff.to === ROUTE_ESCALATE ? node.escalation : handoff.to;
       if (exits.has(next)) {
         this.routeResults.set(key, {
           exit: next,
@@ -866,6 +894,7 @@ class Run {
         });
         return { t: "done" };
       }
+      received = { seat: seat.step.id, summary: handoff.summary };
       target = next;
     }
   }
