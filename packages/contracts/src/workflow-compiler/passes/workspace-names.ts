@@ -27,6 +27,9 @@ export function declaredWorkspaceActions(
         case "parallel":
           for (const lane of node.lanes) visit(lane.steps);
           break;
+        case "route":
+          visit(node.seats.map((seat) => seat.step));
+          break;
       }
     }
   };

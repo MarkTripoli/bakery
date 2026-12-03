@@ -14,8 +14,24 @@ import { CONTENT_FACTORY_DEFINITION } from "../../packages/contracts/src/content
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 import { workflowActionBinding } from "../../packages/persistence/src/action-admission.ts";
-import { FIXED_CODING_DEFINITION } from "../../packages/contracts/src/workflow-presets.ts";
+import {
+  FIXED_CODING_DEFINITION,
+  workflowPresetById,
+} from "../../packages/contracts/src/workflow-presets.ts";
+import {
+  canonicalJson,
+  sha256Hex,
+} from "../../apps/server/src/platform/canonical-json.ts";
 import { deriveRunWorkspaceRequirement } from "../../apps/server/src/modules/work/run-steps.ts";
+
+Deno.test("the content factory preset's digest is the digest of its definition (#442)", async () => {
+  const preset = workflowPresetById("content-factory");
+  assert(preset);
+  assertEquals(
+    preset.digest,
+    await sha256Hex(canonicalJson(CONTENT_FACTORY_DEFINITION)),
+  );
+});
 
 const compile = async () => {
   const { result } = await compileWorkflowDocumentDetailed(
@@ -30,6 +46,21 @@ const actionsOf = (): string[] =>
   (CONTENT_FACTORY_DEFINITION.steps as readonly { uses: string }[]).map((
     step,
   ) => step.uses);
+
+Deno.test("each content factory step after the brief says what it does (#442)", () => {
+  assertEquals(
+    (CONTENT_FACTORY_DEFINITION.steps as readonly { name?: string }[]).map((
+      step,
+    ) => step.name),
+    [
+      undefined,
+      "Write the draft",
+      "Review the draft",
+      "Approve the draft",
+      "Publish a document",
+    ],
+  );
+});
 
 Deno.test("the content factory compiles in the published grammar (#442)", async () => {
   const compiled = await compile();

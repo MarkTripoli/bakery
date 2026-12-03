@@ -107,7 +107,7 @@ coordination lane gate. After convergence there is one.
 - The **plan interpreter becomes the engine**. Its revisions stay append-only
   and pinned per run: revision 3 adds delivery facts and `forEach`, revision 4
   adds loop bounds, revision 5 adds bounded parallel `forEach` and ordered
-  collection, and a later revision adds `route`.
+  collection, and revision 6 adds `route`.
 
 The decision is recorded in
 [chapter 6, "Decision record: one interpreter"](06-workflows-delivery-and-acceptance.md#decision-record-one-interpreter-15-november-2026),
@@ -504,7 +504,7 @@ paths.
     coordinator effect; coordinator skills; save as workflow.
 14. **Split: lanes run definitions.** The five changes in section 5, capacity
     keys and the dispatcher (O2).
-15. **Teams.** `route` (revision 4), seats, the handoff kind, guards and
+15. **Teams.** `route` (revision 6), seats, the handoff kind, guards and
     counters, person and workflow seats, stuck signals, seat memory (O4, O5).
 16. **Boards.** Status starts, overlap per work item, event provenance, the
     board view (O9). After V2.
@@ -608,8 +608,18 @@ run's chain. When a step that declares `write` completes, the host snapshots the
 folder again and appends the revision if it changed. A snapshot is the list of
 paths, storage file versions and hashes, kept in `bakery.storage_snapshot_files`
 under its revision; version pruning keeps any version a snapshot names. Every
-new project gets its `workspaces` folder when it is created. Mount scopes and
-the one-writer rule across runs are not shipped yet.
+new project gets its `workspaces` folder when it is created.
+
+**As shipped (#450, mounts).** A step with a files workspace gets a session
+mount on that folder: it reads it when its files section reads `workspace`, and
+writes it when it declares `write` and its files section writes `workspace`.
+Across runs, one live attempt at a time holds a folder its step writes. Another
+writing step stays queued until that attempt ends or its lease lapses. Other
+agents' storage writes into the folder are refused `agent_file_workspace_held`,
+finishing a writing step by hand is refused `workspace_folder_busy`, and a
+writing step the engine settles adds no revision while the folder is held. A run
+may still start, and a step may still read, while another writes. A person's own
+writes are not held.
 
 ### 15.3 Kernel, review loop module and packs
 
@@ -905,6 +915,7 @@ somewhere to attach.
 ### 17.2 The default layout (O35)
 
 ```text
+/projects/No project/artifacts/     work items that belong to no project
 /projects/<project>/
     artifacts/<work item>/          one folder per work item, made by Bakery
         plan.md, script.md, cut.mp4 the item's named documents

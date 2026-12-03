@@ -12,6 +12,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
+import { useBuiltInNames } from "./built-in-names.ts";
 import { gateLine, pinTitle, runBadge } from "./evaluations-state.ts";
 
 export function EvaluationsTab() {
@@ -26,8 +27,9 @@ export function EvaluationsTab() {
     new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
       new Date(iso),
     );
+  const named = useBuiltInNames();
   const rows: EvaluationBatch[] =
-    runs.data?.pages.flatMap((page) => page.items) ?? [];
+    runs.data?.pages.flatMap((page) => page.items).map(named) ?? [];
   const title = (run: EvaluationBatch) => {
     const words = pinTitle(run.candidate, run.candidateDefinition);
     return translate(words.key, words.values);

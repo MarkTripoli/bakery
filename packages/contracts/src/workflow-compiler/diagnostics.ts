@@ -95,6 +95,7 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "reference_parallel_scope",
     "reference_repeat_scope",
     "reference_each_scope",
+    "reference_route_scope",
     "reference_input_unknown",
     "reference_step_unknown",
     "reference_field_unknown",
@@ -120,6 +121,16 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "for_each_items_invalid",
     "for_each_parallel_workspace_write",
     "parallel_lanes_workspace_write",
+    "route_shape_invalid",
+    "route_max_hops_invalid",
+    "route_seats_invalid",
+    "route_exits_invalid",
+    "route_name_conflict",
+    "route_seat_unknown",
+    "route_target_unknown",
+    "route_seat_unreachable",
+    "route_exit_unreachable",
+    "route_expansion_exceeded",
     // Calls and declared workflow outputs.
     "call_shape_invalid",
     "call_version_unavailable",
@@ -262,6 +273,8 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
   reference_repeat_scope: "A reference is outside the repeat scope.",
   reference_each_scope:
     "A reference reads a forEach item or step from outside that loop.",
+  reference_route_scope:
+    "A reference reads a route seat; a seat's output is readable only through the route's exit, hops and summary.",
   reference_input_unknown: "A reference names an undeclared input.",
   reference_step_unknown: "A reference names an unknown step.",
   reference_field_unknown: "A reference names an unknown field.",
@@ -290,6 +303,22 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "A parallel forEach step cannot write to the workspace. Set maxConcurrency to 1 or narrow the step's files.write paths.",
   parallel_lanes_workspace_write:
     "Only one parallel lane can write to the workspace. Narrow this step's files.write, or set the parallel step's maxConcurrency to 1. A step with no files section writes the workspace.",
+  route_shape_invalid:
+    "A route needs a route object with entry, maxHops, exits and seats, and each seat needs an id, handsTo and uses.",
+  route_max_hops_invalid:
+    "The route maxHops must be a whole number from 1 to 50.",
+  route_seats_invalid: "A route has 1 to 24 seats.",
+  route_exits_invalid:
+    "The route exits must be 1 to 8 unique identifiers, and escalate and blocked are reserved.",
+  route_name_conflict: "A seat and an exit of one route share an id.",
+  route_seat_unknown: "The route entry or escalation is not one of its seats.",
+  route_target_unknown:
+    "A seat hands the work to something that is not a seat or exit of its route.",
+  route_seat_unreachable:
+    "No path from the entry seat reaches this seat, counting escalation as a path to the escalation seat.",
+  route_exit_unreachable: "No path from the entry seat reaches an exit.",
+  route_expansion_exceeded:
+    "The route's seats times its maxHops exceeds the expanded step limit of 1000.",
   call_shape_invalid:
     "A call needs a `call` object with a published `workflow` version id and, when the child declares inputs, a `with` object.",
   call_version_unavailable:

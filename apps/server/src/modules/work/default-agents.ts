@@ -139,6 +139,14 @@ function mapActionNodes(
             : node.seed,
           steps: within(node.steps),
         };
+      case "route":
+        return {
+          ...node,
+          seats: node.seats.map((seat) => ({
+            ...seat,
+            step: change(seat.step, [...qualified, seat.step.id].join(".")),
+          })),
+        };
       case "parallel":
         return {
           ...node,

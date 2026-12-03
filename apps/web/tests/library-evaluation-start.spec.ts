@@ -520,3 +520,92 @@ for (
     });
   });
 }
+
+for (
+  const viewport of [
+    { name: "desktop", width: 1440, height: 900 },
+    { name: "phone", width: 390, height: 844 },
+  ]
+) {
+  test.describe(viewport.name + ": built-in workflows", () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test("each is offered once by its plain name, and copies keep their own", async ({ page }) => {
+      await evaluationsFixture(page);
+      const origin = (kind: string, catalogKey: string | null) => ({
+        kind,
+        catalogKey,
+        catalogVersion: catalogKey === null ? null : 1,
+        sourceWorkflowId: null,
+        sourceVersionId: null,
+        sourceDigest: null,
+      });
+      const row = (
+        n: number,
+        name: string,
+        kind: string,
+        catalogKey: string | null,
+      ) => ({
+        id: `00000000-0000-4000-8000-0000000009${n}`,
+        slug: catalogKey === null ? `workflow-${n}` : `preset:${catalogKey}`,
+        name,
+        description: "A workflow.",
+        activeVersionId: null,
+        enabled: true,
+        createdAt: "2026-11-20T12:00:00.000Z",
+        updatedAt: "2026-11-20T12:00:00.000Z",
+        version: 1,
+        origin: origin(kind, catalogKey),
+      });
+      await page.route(
+        (url) => url.pathname === "/v1/workflows",
+        (route) =>
+          route.fulfill({
+            json: {
+              items: [
+                row(11, "content-factory", "catalog", "content-factory"),
+                row(12, "fixed-coding", "catalog", "fixed-coding"),
+                row(13, "Release notes copy", "copy", "content-factory"),
+              ],
+              nextCursor: null,
+            },
+          }),
+      );
+      await page.goto(TAB);
+      await page.getByRole("button", { name: "Start a run" }).click();
+      const subjects = page.getByRole("dialog", { name: "Start a run" })
+        .getByRole("combobox", { name: /What to measure/ });
+      await expect(subjects.locator("option", { hasText: "Written content" }))
+        .toHaveCount(1);
+      const options = await subjects.locator("option").allTextContents();
+      expect(options.filter((option) => option.endsWith("· workflow"))).toEqual(
+        [
+          "Written content · workflow",
+          "Fixed coding · workflow",
+          "Release notes copy · workflow",
+        ],
+      );
+      expect(options.join("\n")).not.toContain("content-factory");
+      await subjects.selectOption({ label: "Written content · workflow" });
+      await still(page, "evaluation-start-built-ins");
+    });
+
+    test("a run of one is titled by the plain name", async ({ page }) => {
+      const { runs } = await evaluationsFixture(page);
+      for (const run of runs) {
+        Object.assign(run, {
+          candidateDefinition: {
+            definitionId: IDS.workflow,
+            name: "content-factory",
+            catalogKey: "content-factory",
+          },
+        });
+      }
+      await page.goto(TAB);
+      const list = page.getByTestId("library-evaluations");
+      await expect(list.getByText(/^Written content/).first()).toBeVisible();
+      await expect(list).not.toContainText("content-factory");
+      await still(page, "evaluation-list-built-in");
+    });
+  });
+}

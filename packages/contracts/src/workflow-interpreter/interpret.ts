@@ -7,8 +7,13 @@ import type {
   WorkflowParallelNode,
   WorkflowReferenceNode,
   WorkflowRepeatNode,
+  WorkflowRouteNode,
   WorkflowSemanticDocument,
   WorkflowWaitNode,
+} from "../workflow-compiler/schema.ts";
+import {
+  type WorkflowRouteHandoff,
+  WorkflowRouteHandoffSchema,
 } from "../workflow-compiler/schema.ts";
 import {
   evaluateCondition,
@@ -159,6 +164,25 @@ type ForEachResult = {
   collected: Readonly<Record<string, readonly JsonValue[]>>;
 };
 
+type RouteResult = {
+  exit: string;
+  hops: number;
+  summary: string;
+};
+
+const ROUTE_ESCALATE = "escalate";
+
+function handoffOf(record: StepRecord | undefined): WorkflowRouteHandoff {
+  const output = record?.status === "completed" ? record.output : null;
+  const parsed = WorkflowRouteHandoffSchema.safeParse(
+    isJsonObject(output) ? output["handoff"] : undefined,
+  );
+  if (!parsed.success) {
+    throw new WorkflowInterpreterError("route_handoff_invalid");
+  }
+  return parsed.data;
+}
+
 type RepeatResult = {
   iterations: number;
   currentCandidate: JsonValue;
@@ -205,6 +229,7 @@ function iterationPathOf(segments: readonly Segment[]): readonly number[] {
 class Run {
   private readonly repeatResults = new Map<string, RepeatResult>();
   private readonly forEachResults = new Map<string, ForEachResult>();
+  private readonly routeResults = new Map<string, RouteResult>();
   private readonly branchExports = new Map<
     string,
     Record<string, JsonValue>
@@ -220,6 +245,7 @@ class Run {
     private readonly loops: boolean = false,
     private readonly loopBounds: boolean = false,
     private readonly collectedLoops: boolean = false,
+    private readonly routes: boolean = false,
   ) {}
 
   next(): NextStep {
@@ -401,6 +427,20 @@ class Run {
           nodes = node.steps;
           break;
         }
+        case "route": {
+          if (!this.routes) {
+            throw new WorkflowInterpreterError("route_unsupported");
+          }
+          const name = rest[0];
+          if (name === "exit" || name === "hops" || name === "summary") {
+            const result = this.routeResults.get(keyOf(segments, node.id));
+            if (!result) {
+              throw new WorkflowInterpreterError("reference_unresolved");
+            }
+            return readFields(result[name], rest.slice(1));
+          }
+          throw new WorkflowInterpreterError("reference_unresolved");
+        }
         case "parallel": {
           if (!this.groups) {
             throw new WorkflowInterpreterError("parallel_unsupported");
@@ -481,6 +521,11 @@ class Run {
           throw new WorkflowInterpreterError("for_each_unsupported");
         }
         return this.walkForEach(node, scope);
+      case "route":
+        if (!this.routes) {
+          throw new WorkflowInterpreterError("route_unsupported");
+        }
+        return this.walkRoute(node, scope);
     }
   }
 
@@ -787,6 +832,44 @@ class Run {
     return { t: "done" };
   }
 
+  private walkRoute(node: WorkflowRouteNode, scope: Scope): Walk {
+    const key = keyOf(scope.segments, node.id);
+    const seats = new Map(node.seats.map((seat) => [seat.step.id, seat]));
+    const exits = new Set(node.exits);
+    let target = node.entry;
+    for (let hop = 1;; hop += 1) {
+      if (hop > node.maxHops) {
+        return { t: "halt", outcome: "needs_human", key };
+      }
+      const seat = seats.get(target);
+      if (!seat) throw new WorkflowInterpreterError("document_invalid");
+      const visit: Scope = {
+        segments: [...scope.segments, { id: node.id, iteration: hop }],
+        frames: scope.frames,
+        each: scope.each,
+      };
+      const walk = this.walkAction(seat.step, visit);
+      if (walk.t !== "done") return walk;
+      const handoff = handoffOf(
+        this.state.steps.get(keyOf(visit.segments, seat.step.id)),
+      );
+      const escalated = handoff.to === ROUTE_ESCALATE;
+      if (!escalated && !seat.handsTo.includes(handoff.to)) {
+        throw new WorkflowInterpreterError("route_handoff_invalid");
+      }
+      const next = escalated ? node.escalation : handoff.to;
+      if (exits.has(next)) {
+        this.routeResults.set(key, {
+          exit: next,
+          hops: hop,
+          summary: handoff.summary,
+        });
+        return { t: "done" };
+      }
+      target = next;
+    }
+  }
+
   private walkForEach(node: WorkflowForEachNode, scope: Scope): Walk {
     const key = keyOf(scope.segments, node.id);
     const items = evaluateValue(node.items, this.reader(scope));
@@ -980,5 +1063,14 @@ export function nextStepWithCollectedLoops(
 ): NextStep {
   return cloneJson(
     new Run(document, state, true, true, true, true).next(),
+  ) as NextStep;
+}
+
+export function nextStepWithRoutes(
+  document: WorkflowSemanticDocument,
+  state: RunState,
+): NextStep {
+  return cloneJson(
+    new Run(document, state, true, true, true, true, true).next(),
   ) as NextStep;
 }

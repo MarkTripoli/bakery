@@ -1,8 +1,16 @@
 import { assertEquals } from "@std/assert";
 import {
+  answerOrder,
+  checkAnswered,
+  checkFailed,
+  checkSent,
+  checkStateOf,
+  NO_CHECK,
   nodeIdAt,
+  problemChipOf,
   problemSentence,
   problemsOf,
+  publishCheckLineOf,
   SKILL_PROBLEM_SENTENCE,
   stepProblemLine,
   stepProblemLines,
@@ -138,4 +146,68 @@ Deno.test("an unbound agent is advice: it leaves the problems and names its acti
     "agent.freeform",
   ]);
   assertEquals(unboundActionsOf([real], definition).size, 0);
+});
+
+Deno.test("the header claims no clean draft before the checker has answered for it", () => {
+  assertEquals(problemChipOf(0, false, "idle"), "hidden");
+  assertEquals(problemChipOf(0, false, "pending"), "hidden");
+  assertEquals(problemChipOf(0, false, "answered"), "clean");
+  assertEquals(problemChipOf(0, true, "answered"), "hidden");
+  assertEquals(problemChipOf(1, false, "pending"), "problems");
+  assertEquals(problemChipOf(2, true, "answered"), "problems");
+});
+
+Deno.test("a failed check reads as not checked in the header", () => {
+  assertEquals(problemChipOf(0, false, "failed"), "unchecked");
+  assertEquals(problemChipOf(1, false, "failed"), "problems");
+});
+
+Deno.test("the check state follows the steps and loops it was sent for", () => {
+  const steps = ["a"];
+  const loops = { again: 3 };
+  const input = { steps, loops };
+  assertEquals(checkStateOf(NO_CHECK, input), "idle");
+  const sent = checkSent(NO_CHECK, input);
+  assertEquals(checkStateOf(sent, input), "pending");
+  const answered = checkAnswered(sent, input);
+  assertEquals(checkStateOf(answered, input), "answered");
+  assertEquals(checkStateOf(answered, { steps, loops: { again: 2 } }), "idle");
+  assertEquals(checkStateOf(answered, { steps: ["a"], loops }), "idle");
+  const failed = checkFailed(answered, { steps, loops: { again: 2 } });
+  const loopEdit = { steps, loops: failed.failed?.loops };
+  assertEquals(checkStateOf(failed, loopEdit), "failed");
+  assertEquals(
+    checkStateOf(checkAnswered(failed, loopEdit), loopEdit),
+    "answered",
+  );
+});
+
+Deno.test("check again after a failure reads as checking until it answers", () => {
+  const input = { steps: [], loops: {} };
+  const failed = checkFailed(checkSent(NO_CHECK, input), input);
+  assertEquals(checkStateOf(failed, input), "failed");
+  const retried = checkSent(failed, input);
+  assertEquals(checkStateOf(retried, input), "pending");
+  assertEquals(problemChipOf(0, false, checkStateOf(retried, input)), "hidden");
+  assertEquals(
+    publishCheckLineOf(checkStateOf(retried, input), 0, false),
+    "checking",
+  );
+});
+
+Deno.test("the publish dialog claims no problems only once the check answered", () => {
+  assertEquals(publishCheckLineOf("answered", 0, false), "clean");
+  assertEquals(publishCheckLineOf("pending", 0, false), "checking");
+  assertEquals(publishCheckLineOf("idle", 0, false), "checking");
+  assertEquals(publishCheckLineOf("failed", 0, false), "failed");
+  assertEquals(publishCheckLineOf("failed", 1, false), "none");
+  assertEquals(publishCheckLineOf("answered", 0, true), "none");
+});
+
+Deno.test("a late answer to an older draft check is ignored, the newest one is kept", () => {
+  const order = answerOrder();
+  const older = order.send();
+  const newer = order.send();
+  assertEquals(order.isLatest(older), false);
+  assertEquals(order.isLatest(newer), true);
 });
