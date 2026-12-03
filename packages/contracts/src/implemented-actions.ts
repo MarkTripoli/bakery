@@ -862,6 +862,18 @@ export const telemetryDestinationImplementedActions = Object.freeze(
   Object.values(TelemetryDestinationImplementedAction),
 );
 
+export const SandboxProviderImplementedAction = Object.freeze(
+  {
+    SandboxProvidersList: "sandboxProviders.list",
+    SandboxProvidersCreate: "sandboxProviders.create",
+    SandboxProvidersUpdate: "sandboxProviders.update",
+    SandboxProvidersTest: "sandboxProviders.test",
+  } as const satisfies Record<string, CatalogActionName>,
+);
+export const sandboxProviderImplementedActions = Object.freeze(
+  Object.values(SandboxProviderImplementedAction),
+);
+
 export const AlertChannelImplementedAction = Object.freeze(
   {
     AlertChannelsList: "alertChannels.list",
@@ -1117,6 +1129,7 @@ export const implementedActions = Object.freeze(
     ...skillStorageImplementedActions,
     ...backupImplementedActions,
     ...telemetryDestinationImplementedActions,
+    ...sandboxProviderImplementedActions,
     ...alertChannelImplementedActions,
     ...alertRuleImplementedActions,
     ...integrationClientCredentialsImplementedActions,

@@ -64,6 +64,7 @@ Deno.test("stream delivers every settled event once, oldest first, redacted and 
   const key = await matrixSecretsKey();
   const f = await openInstallationFixture(true, {
     secretsKey: key.secretsKey,
+    sandboxes: key.sandboxes,
     githubAppClient: key.githubAppClient,
     backupDestinationProbe: key.backupDestinationProbe,
   });
