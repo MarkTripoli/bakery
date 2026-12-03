@@ -13,7 +13,8 @@ export type ScopeKind =
   | "body"
   | "lane"
   /** The steps of a forEach, run once per item. */
-  | "each";
+  | "each"
+  | "seats";
 
 /** One ordered list of sibling nodes sharing an identifier namespace. */
 export type Scope = {
@@ -170,6 +171,12 @@ export function buildFlowIndex(
         flow.bodyScope = makeScope("each", flow);
         flow.scopes.push(flow.bodyScope);
         fill(flow.bodyScope, node.steps);
+        return;
+      }
+      case "route": {
+        flow.bodyScope = makeScope("seats", flow);
+        flow.scopes.push(flow.bodyScope);
+        fill(flow.bodyScope, node.seats.map((seat) => seat.step));
         return;
       }
       case "parallel": {
