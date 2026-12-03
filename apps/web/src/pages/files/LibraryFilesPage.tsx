@@ -297,7 +297,11 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
             </UI.AlertBanner>
           )
           : list.isPending
-          ? <UI.Text role="status">{translate("files.loading")}</UI.Text>
+          ? (
+            <UI.Text aria-busy="true" role="status">
+              {translate("files.loading")}
+            </UI.Text>
+          )
           : rows.length === 0
           ? (
             <UI.EmptyState

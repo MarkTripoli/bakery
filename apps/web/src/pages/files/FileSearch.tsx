@@ -452,7 +452,11 @@ export function FileSearchResults(
     );
   }
   if (search.isPending) {
-    return <UI.Text role="status">{translate("files.loading")}</UI.Text>;
+    return (
+      <UI.Text aria-busy="true" role="status">
+        {translate("files.loading")}
+      </UI.Text>
+    );
   }
   if (hits.length === 0) {
     // The hint names what is set: letters, filters, or both, and offers

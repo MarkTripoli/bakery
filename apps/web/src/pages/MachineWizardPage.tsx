@@ -609,7 +609,7 @@ export function MachineWizardPage(
   // Nothing of the form until it is known who is asking.
   if (access.isPending) {
     return frame(
-      <UI.Text variant="muted" role="status">
+      <UI.Text aria-busy="true" variant="muted" role="status">
         {translate("machines.loading" as never)}
       </UI.Text>,
     );
