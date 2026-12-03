@@ -218,6 +218,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
       "**/v1/plan-revisions*",
       "**/v1/questions*",
       "**/v1/coordination-plans*",
+      "**/v1/conversations/*/workflow-definition-proposals*",
       "**/v1/pull-requests?*",
       "**/v1/merge-attempts?*",
       `**/v1/runs/${runId}/checks*`,
@@ -239,6 +240,14 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
   await page.route(
     "**/v1/approvals?*",
     (r) => r.fulfill({ json: list(state.approvals) }),
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${id}/runs`,
+    (r) => r.fulfill({ json: list([{ ...run, status: state.runStatus }]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine*`,
+    (r) => r.fulfill({ json: { requests: [] } }),
   );
   await page.route("**/v1/approvals/*/decision", async (r) => {
     const request = r.request();
@@ -398,6 +407,9 @@ test("a run with no open step approval shows no review", async ({ page }) => {
 test("the pane is titled by its step and leads with the workflow's question", async ({ page }) => {
   await open(page);
   await review(page);
+  await expect(page.getByText("What you were asked did not load.")).toHaveCount(
+    0,
+  );
   await still(page, "step-approval-pane");
   const region = page.locator('[data-ui-region="step-approval"]');
   await expect(region).toContainText(
