@@ -1,0 +1,288 @@
+import { expect, type Page, test } from "@playwright/test";
+import { registerPageHealth } from "./helpers/page-health.ts";
+import {
+  MOCK_ORGANIZATION_ID,
+  mockAuthenticatedSession,
+} from "./helpers/mock-session.ts";
+
+registerPageHealth(test);
+
+const STAMP = "2026-12-01T09:00:00.000Z";
+const LIST = "/installation/sandbox-providers";
+const E2B_ID = "00000000-0000-4000-8000-000000008601";
+
+type Provider = {
+  id: string;
+  organizationId: string;
+  provider: string;
+  providerName: string;
+  region: string | null;
+  timeLimitHours: number;
+  spendCapUsdCents: number;
+  status: "ready" | "key_rejected" | "not_tested";
+  apiKeySet: boolean;
+  credentialUpdatedAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+};
+
+const CHOICES = [
+  { slug: "local-fake", name: "Local sandbox", needsHostedAccount: false },
+  { slug: "e2b", name: "E2B", needsHostedAccount: true },
+];
+
+const provider = (patch: Partial<Provider> = {}): Provider => ({
+  id: E2B_ID,
+  organizationId: MOCK_ORGANIZATION_ID,
+  provider: "e2b",
+  providerName: "E2B",
+  region: null,
+  timeLimitHours: 4,
+  spendCapUsdCents: 1000,
+  status: "not_tested",
+  apiKeySet: true,
+  credentialUpdatedAt: STAMP,
+  lastUsedAt: null,
+  createdAt: STAMP,
+  updatedAt: STAMP,
+  version: 1,
+  ...patch,
+});
+
+const json = (body: unknown, status = 200) => ({
+  status,
+  contentType: status >= 400 ? "application/problem+json" : "application/json",
+  body: JSON.stringify(body),
+});
+
+async function sandboxFixture(
+  page: Page,
+  options: {
+    providers?: Provider[];
+    testResult?: Record<string, unknown>;
+  } = {},
+) {
+  await mockAuthenticatedSession(page);
+  await page.route(
+    `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
+    (route) =>
+      route.fulfill(json({
+        organizationId: MOCK_ORGANIZATION_ID,
+        role: "admin",
+        capabilities: [],
+      })),
+  );
+  const providers = options.providers ?? [];
+  const seen = {
+    creates: [] as Record<string, unknown>[],
+    updates: [] as { body: Record<string, unknown>; ifMatch: string | null }[],
+    tests: [] as Record<string, unknown>[],
+  };
+  await page.route(
+    (url) => url.pathname === "/v1/installation/sandbox-providers",
+    (route) => {
+      const request = route.request();
+      if (request.method() === "GET") {
+        return route.fulfill(
+          json({ items: providers, choices: CHOICES, nextCursor: null }),
+        );
+      }
+      const body = request.postDataJSON() as Record<string, unknown>;
+      seen.creates.push(body);
+      const made = provider({
+        id: "00000000-0000-4000-8000-000000008602",
+        provider: String(body.provider),
+        providerName: CHOICES.find((choice) => choice.slug === body.provider)
+          ?.name ?? "",
+        timeLimitHours: Number(body.timeLimitHours),
+        spendCapUsdCents: Number(body.spendCapUsdCents),
+        apiKeySet: body.apiKey !== undefined,
+      });
+      providers.push(made);
+      return route.fulfill(json(made, 201));
+    },
+  );
+  await page.route(
+    /\/v1\/installation\/sandbox-providers\/[^/]+$/,
+    (route) => {
+      const request = route.request();
+      const id = new URL(request.url()).pathname.split("/").at(-1);
+      const at = providers.findIndex((entry) => entry.id === id);
+      const body = request.postDataJSON() as Record<string, unknown>;
+      seen.updates.push({
+        body,
+        ifMatch: request.headers()["if-match"] ?? null,
+      });
+      providers[at] = {
+        ...providers[at],
+        ...(typeof body.spendCapUsdCents === "number"
+          ? { spendCapUsdCents: body.spendCapUsdCents }
+          : {}),
+        ...(body.apiKey === undefined ? {} : { status: "not_tested" }),
+        version: providers[at].version + 1,
+      };
+      return route.fulfill(json(providers[at]));
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/installation/sandbox-provider-tests",
+    (route) => {
+      seen.tests.push(
+        route.request().postDataJSON() as Record<string, unknown>,
+      );
+      return route.fulfill(json(
+        options.testResult ??
+          { ok: true, seconds: 2, reason: null, status: "ready" },
+      ));
+    },
+  );
+  return { seen, providers };
+}
+
+for (
+  const viewport of [
+    { name: "desktop", width: 1440, height: 900 },
+    { name: "phone", width: 390, height: 844 },
+  ]
+) {
+  test.describe(`${viewport.name}: sandbox providers`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test("with no provider the page says work runs on your own machines and Add provider opens a page", async ({ page }) => {
+      await sandboxFixture(page);
+      await page.goto(LIST);
+      await expect(
+        page.getByRole("heading", { name: "Sandbox providers", level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByText("No sandbox provider yet.")).toBeVisible();
+      await expect(page.getByText("Work runs on your own machines."))
+        .toBeVisible();
+      await page.getByRole("button", { name: "Add provider" }).click();
+      await expect(page).toHaveURL(/\/installation\/sandbox-providers\/new$/);
+      await expect(
+        page.getByRole("heading", { name: "Add a sandbox provider", level: 1 }),
+      ).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+
+    test("saving an empty hosted provider shows each field's error under it, then saves in cents", async ({ page }) => {
+      const { seen } = await sandboxFixture(page);
+      await page.goto(`${LIST}/new`);
+      await page.getByLabel("Spend cap per sandbox (USD)").fill("");
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.getByText("Choose a provider.")).toBeVisible();
+      await expect(
+        page.getByText("Enter an amount in US dollars, such as 10 or 2.50."),
+      ).toBeVisible();
+      await page.locator("#sandbox-provider").selectOption("e2b");
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.getByText("Enter the provider's API key."))
+        .toBeVisible();
+      await page.getByLabel("API key", { exact: true }).fill("e2b-secret");
+      await page.getByLabel("Spend cap per sandbox (USD)").fill("2.50");
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page).toHaveURL(
+        /sandbox-providers\/0{8}-0{4}-4000-8000-000000008602$/,
+      );
+      expect(seen.creates).toEqual([{
+        organizationId: MOCK_ORGANIZATION_ID,
+        provider: "e2b",
+        timeLimitHours: 4,
+        spendCapUsdCents: 250,
+        apiKey: "e2b-secret",
+      }]);
+      await expect(page.getByText("Saved. Enter a new key to replace it."))
+        .toBeVisible();
+      await expect(page.getByLabel("API key", { exact: true })).toHaveValue("");
+    });
+
+    test("the table shows each provider's status, limits and last use", async ({ page }) => {
+      await sandboxFixture(page, {
+        providers: [
+          provider({ status: "key_rejected" }),
+          provider({
+            id: "00000000-0000-4000-8000-000000008603",
+            provider: "local-fake",
+            providerName: "Local sandbox",
+            status: "ready",
+            apiKeySet: false,
+            timeLimitHours: 1,
+            spendCapUsdCents: 250,
+            lastUsedAt: STAMP,
+          }),
+        ],
+      });
+      await page.goto(LIST);
+      if (viewport.name === "desktop") {
+        const table = page.getByRole("table");
+        for (
+          const header of [
+            "Provider",
+            "Status",
+            "Time limit",
+            "Spend cap",
+            "Last used",
+          ]
+        ) {
+          await expect(table.getByRole("columnheader", { name: header }))
+            .toBeVisible();
+        }
+      }
+      const e2b = page.locator(`[data-provider="${E2B_ID}"]`);
+      await expect(e2b.getByText("Key rejected")).toBeVisible();
+      await expect(e2b.getByText("4 hours")).toBeVisible();
+      await expect(e2b.getByText("$10.00")).toBeVisible();
+      await expect(e2b.getByText("Not used yet")).toBeVisible();
+      const local = page.locator(
+        '[data-provider="00000000-0000-4000-8000-000000008603"]',
+      );
+      await expect(local.getByText("Ready")).toBeVisible();
+      await expect(local.getByText("$2.50")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add provider" }))
+        .toHaveCount(0);
+    });
+
+    test("Test connection says how long it took, or the provider's reason", async ({ page }) => {
+      const { seen } = await sandboxFixture(page, { providers: [provider()] });
+      await page.goto(`${LIST}/${E2B_ID}`);
+      await expect(page.getByRole("heading", { name: "E2B", level: 1 }))
+        .toBeVisible();
+      await expect(page.getByText("Not tested")).toBeVisible();
+      await page.getByRole("button", { name: "Test connection" }).click();
+      await expect(page.getByText("Worked in 2 seconds.")).toBeVisible();
+      expect(seen.tests).toEqual([{ id: E2B_ID }]);
+    });
+
+    test("a rejected key shows the provider's reason", async ({ page }) => {
+      await sandboxFixture(page, {
+        providers: [provider()],
+        testResult: {
+          ok: false,
+          seconds: 1,
+          reason: "E2B refused the API key. Enter a new key and save it.",
+          status: "key_rejected",
+        },
+      });
+      await page.goto(`${LIST}/${E2B_ID}`);
+      await page.getByRole("button", { name: "Test connection" }).click();
+      await expect(
+        page.getByText("E2B refused the API key. Enter a new key and save it."),
+      ).toBeVisible();
+    });
+
+    test("editing a limit sends only that change with the provider's version", async ({ page }) => {
+      const { seen } = await sandboxFixture(page, { providers: [provider()] });
+      await page.goto(`${LIST}/${E2B_ID}`);
+      await page.getByLabel("Spend cap per sandbox (USD)").fill("25");
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect.poll(() => seen.updates.length).toBe(1);
+      expect(seen.updates[0].body).toEqual({
+        id: E2B_ID,
+        spendCapUsdCents: 2500,
+      });
+      expect(seen.updates[0].ifMatch).toContain("1");
+    });
+  });
+}

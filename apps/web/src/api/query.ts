@@ -141,6 +141,7 @@ import type {
   RunRequestsResponse,
   RunResponse,
   RunStepListResponse,
+  SandboxProviderList,
   SavedDataPage,
   ScimConnection,
   SkillDraftFileResponse,
@@ -5513,6 +5514,22 @@ export function alertRulesQueryOptions(
     refetchInterval: ALERT_POLL_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
+    retry: retryNetworkOnce,
+  });
+}
+
+export function sandboxProvidersQueryOptions(
+  client: Pick<BakeryApiClient, "sandboxProviders">,
+  scope: ApiScope,
+) {
+  const organizationId = scope.organizationId ?? "";
+  return queryOptions<SandboxProviderList, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "sandboxProviders.list", {
+      organizationId,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(await client.sandboxProviders.list(organizationId, signal)),
+    enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
   });
 }

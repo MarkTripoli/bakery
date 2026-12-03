@@ -228,6 +228,12 @@ export type AlertChannelUpdate = ClientInputMap["AlertChannelUpdate"];
 export type AlertChannelSecretIssued =
   ClientOutputMap["AlertChannelSecretIssued"];
 export type AlertChannelTestResult = ClientOutputMap["AlertChannelTestResult"];
+export type SandboxProvider = ClientOutputMap["SandboxProvider"];
+export type SandboxProviderList = ClientOutputMap["SandboxProviderList"];
+export type SandboxProviderCreate = ClientInputMap["SandboxProviderCreate"];
+export type SandboxProviderUpdate = ClientInputMap["SandboxProviderUpdate"];
+export type SandboxProviderTestResult =
+  ClientOutputMap["SandboxProviderTestResult"];
 export type AlertList = ClientOutputMap["AlertList"];
 export type AlertListQuery = ClientInputMap["AlertListQuery"];
 export type AgentDefaults = ClientOutputMap["AgentDefaults"];
@@ -1882,6 +1888,29 @@ export type BakeryApiClient = {
       readonly idempotencyKey: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<AlertChannelSecretIssued>>;
+  };
+  readonly sandboxProviders: {
+    readonly list: (
+      organizationId: string,
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<SandboxProviderList>>;
+    readonly create: (options: {
+      readonly input: SandboxProviderCreate;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<SandboxProvider>>;
+    readonly update: (options: {
+      readonly id: string;
+      readonly input: Omit<SandboxProviderUpdate, "id">;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<SandboxProvider>>;
+    readonly test: (options: {
+      readonly id: string;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<SandboxProviderTestResult>>;
   };
   readonly alerts: {
     readonly list: (
@@ -5875,6 +5904,71 @@ export function createBakeryApiClient({
               { id: options.id },
               {
                 ifMatch: versionEtag(options.version),
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    sandboxProviders: {
+      async list(organizationId, signal) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["sandboxProviders.list"](
+              { organizationId, limit: 100 },
+              { signal },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async create(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["sandboxProviders.create"](
+              options.input,
+              {
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async update(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["sandboxProviders.update"](
+              { id: options.id, ...options.input },
+              {
+                ifMatch: versionEtag(options.version),
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async test(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["sandboxProviders.test"](
+              { id: options.id },
+              {
                 idempotencyKey: options.idempotencyKey,
                 signal: options.signal,
               },

@@ -1,0 +1,161 @@
+import * as UI from "@bakery/ui";
+import { formatDate, formatNumber } from "@bakery/i18n";
+import type { SandboxProvider } from "../api/client.ts";
+import { RouterLink } from "../app/router-link.tsx";
+import { useI18n } from "../i18n/I18nProvider.tsx";
+import { SANDBOX_STATUS_WORDS } from "./sandbox/sandbox-display.ts";
+
+const S = "installation.sandbox." as const;
+
+export type InstallationSandboxProvidersScreenProps = {
+  readonly state: "loading" | "error" | "notFound" | "ready";
+  readonly providers: readonly SandboxProvider[];
+  readonly canAdd: boolean;
+  readonly onAdd: () => void;
+  readonly onRetry: () => void;
+};
+
+export function InstallationSandboxProvidersScreen(
+  props: InstallationSandboxProvidersScreenProps,
+) {
+  const { translate, locale, timeZone } = useI18n();
+  const header = (
+    <UI.PageHeader
+      actions={props.state === "ready" && props.providers.length > 0 &&
+          props.canAdd
+        ? (
+          <UI.Button onClick={props.onAdd} type="button" variant="primary">
+            {translate(`${S}add`)}
+          </UI.Button>
+        )
+        : undefined}
+      description={translate(`${S}description`)}
+      flush
+      title={translate(`${S}title`)}
+      variant="list"
+    />
+  );
+
+  if (props.state === "notFound") {
+    return (
+      <UI.EmptyState
+        description={translate(`${S}notFound.body`)}
+        inset="page"
+        layout="centered"
+        title={translate(`${S}notFound.title`)}
+        variant="filtered"
+      />
+    );
+  }
+  if (props.state !== "ready") {
+    return (
+      <UI.SettingsContent data-page="installation-sandbox-providers">
+        {header}
+        {props.state === "loading"
+          ? (
+            <UI.Stack aria-busy="true" gap="compact">
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          )
+          : (
+            <UI.ErrorState
+              action={
+                <UI.Button onClick={props.onRetry} type="button">
+                  {translate(`${S}retry`)}
+                </UI.Button>
+              }
+              title={translate(`${S}error`)}
+            />
+          )}
+      </UI.SettingsContent>
+    );
+  }
+  if (props.providers.length === 0) {
+    return (
+      <UI.SettingsContent data-page="installation-sandbox-providers">
+        {header}
+        <UI.EmptyState
+          action={
+            <UI.Button onClick={props.onAdd} type="button" variant="primary">
+              {translate(`${S}add`)}
+            </UI.Button>
+          }
+          description={translate(`${S}empty.body`)}
+          title={translate(`${S}empty.title`)}
+        />
+      </UI.SettingsContent>
+    );
+  }
+
+  const columns: UI.DataTableColumn<SandboxProvider>[] = [
+    {
+      id: "provider",
+      header: translate(`${S}column.provider`),
+      cell: (provider) => (
+        <RouterLink
+          data-name="true"
+          params={{ providerId: provider.id }}
+          to="/installation/sandbox-providers/$providerId"
+          variant="quiet"
+        >
+          {provider.providerName}
+        </RouterLink>
+      ),
+    },
+    {
+      id: "status",
+      header: translate(`${S}column.status`),
+      width: "150px",
+      cell: (provider) => {
+        const words = SANDBOX_STATUS_WORDS[provider.status];
+        return <UI.Badge tone={words.tone}>{translate(words.key)}</UI.Badge>;
+      },
+    },
+    {
+      id: "timeLimit",
+      header: translate(`${S}column.timeLimit`),
+      width: "130px",
+      cell: (provider) =>
+        translate(`${S}hours`, { count: provider.timeLimitHours }),
+    },
+    {
+      id: "spendCap",
+      header: translate(`${S}column.spendCap`),
+      width: "130px",
+      cell: (provider) =>
+        formatNumber(provider.spendCapUsdCents / 100, locale, {
+          style: "currency",
+          currency: "USD",
+        }),
+    },
+    {
+      id: "lastUsed",
+      header: translate(`${S}column.lastUsed`),
+      width: "180px",
+      cell: (provider) =>
+        provider.lastUsedAt === null
+          ? translate(`${S}neverUsed`)
+          : formatDate(new Date(provider.lastUsedAt), locale, {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone,
+          }),
+    },
+  ];
+
+  return (
+    <UI.SettingsContent data-page="installation-sandbox-providers">
+      {header}
+      <UI.DataTable
+        caption={translate(`${S}title`)}
+        captionHidden
+        columns={columns}
+        getRowAttributes={(provider) => ({ "data-provider": provider.id })}
+        getRowKey={(provider) => provider.id}
+        rows={[...props.providers]}
+        variant="ruled"
+      />
+    </UI.SettingsContent>
+  );
+}
