@@ -10,6 +10,7 @@ import {
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
+import { NoAccess } from "../app/no-access.tsx";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import {
   type ContinueMode,
@@ -438,6 +439,23 @@ export function BatchStartPage() {
       description={description}
     />
   );
+
+  if (lookups.refused) {
+    return (
+      <>
+        <ShellActiveNavigation id="issues" />
+        <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
+        <UI.Stack gap="spacious" data-testid="batch-start-page">
+          <UI.PageHeader
+            variant="list"
+            flush
+            title={translate("batches.start.title" as never)}
+          />
+          <NoAccess page={translate("batches.title" as never)} />
+        </UI.Stack>
+      </>
+    );
+  }
 
   if (lookups.sourcesReady && choices.length === 0) {
     return (

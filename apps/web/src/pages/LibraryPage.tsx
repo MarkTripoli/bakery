@@ -131,6 +131,7 @@ export function LibraryPage() {
   const failure = active.find((query) => query.isError)?.error;
   const refuses = useAccessRefusal();
   const forbidden = failure !== undefined && refuses(failure);
+  const refused = forbidden || (access.isError && refuses(access.error));
   const offline = failure !== undefined && !forbidden &&
     asyncKindForError(failure) === "offline";
   const regionsLoadAlone = tab === "workflows";
@@ -593,7 +594,7 @@ export function LibraryPage() {
       </UI.Button>
     )
     : null;
-  const importButton = newSkillButton ?? startRunButton ??
+  const importButton = refused ? null : newSkillButton ?? startRunButton ??
     (canManage && tab === "workflows"
       ? (
         <UI.Button

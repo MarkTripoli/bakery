@@ -107,8 +107,11 @@ export function TasksPage(
   if (composing && phone) {
     // Phones get the composer as a full page, not a panel beside the queue.
     return (
-      <>
-        <ShellSlot name="actions">
+      <NewTaskComposer
+        key={scopeKey}
+        draft={draft}
+        layout="sheet"
+        actions={
           <RouterLink
             to="/tasks/new"
             activeProps={{}}
@@ -118,9 +121,8 @@ export function TasksPage(
           >
             <UI.IconGlyph name="plus" size="large" />
           </RouterLink>
-        </ShellSlot>
-        <NewTaskComposer key={scopeKey} draft={draft} layout="sheet" />
-      </>
+        }
+      />
     );
   }
   return taskId === undefined
@@ -422,7 +424,7 @@ function InboxResults(
   return (
     <WorkQueueView
       layout={layout}
-      inspector={composer}
+      inspector={state === "forbidden" ? undefined : composer}
       state={state}
       filters={hideFilters ? undefined : filtersContent}
       groups={groups}
@@ -551,10 +553,12 @@ function Detail(
     enabled: valid && scope.organizationId !== null,
   });
   const scopeFailure = scopeFailureState(scope, scopeRestore);
+  const refuses = useAccessRefusal();
   const forbidden = scopeFailure === "forbidden" ||
-    (query.error?.kind === "problem" && query.error.problem.status === 403);
+    (query.isError && refuses(query.error));
   const missing = !valid ||
-    (query.error?.kind === "problem" && query.error.problem.status === 404);
+    (!forbidden && query.error?.kind === "problem" &&
+      query.error.problem.status === 404);
   // A notification's landing: bring its part into view, say when it is gone,
   // mark the notification read once the part is on screen.
   const landingStep = parseLanding(landing.at);
@@ -738,7 +742,9 @@ function Detail(
         : "ready"}
       messages={[]}
     >
-      {missing || forbidden
+      {forbidden
+        ? <NoAccess page={t("tasks.queue.title")} />
+        : missing
         ? (
           <UI.EmptyState
             title={t("tasks.detail.unavailable.title")}

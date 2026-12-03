@@ -140,3 +140,81 @@ test("a member whose read is not found is not told their role is the reason", as
     .toContainText("The library could not be loaded.");
   await expect(page.getByTestId("no-access")).toHaveCount(0);
 });
+
+const MORE = [
+  { path: "/tasks/new", name: "Work" },
+  { path: "/machines/new", name: "Machines" },
+  { path: "/settings/organization/plugins", name: "Plugins" },
+  { path: "/issues/settings", name: "Issue settings" },
+  { path: "/notifications", name: "Notifications" },
+  { path: `/library/workflows/${ID}/edit`, name: "Library" },
+  { path: "/issues/batches/new", name: "Batches" },
+  { path: `/library/skills/${ID}`, name: "Library" },
+  { path: `/library/evaluations/${ID}`, name: "Library" },
+  { path: `/tasks/${ID}`, name: "Work" },
+  { path: `/issues/${ID}`, name: "Issues" },
+  { path: `/projects/repositories/${ID}/rules`, name: "Projects" },
+  { path: `/files/versions/${ID}`, name: "Files" },
+  { path: "/settings/organization/access", name: "Members" },
+  {
+    path: "/settings/organization/service-accounts",
+    name: "Service accounts & tokens",
+  },
+] as const;
+
+for (const { path, name } of MORE) {
+  test(`a guest opening ${path} sees only the no-access card`, async ({ page }) => {
+    await refuseEverything(page, "guest", 404);
+    await page.goto(path);
+    const state = page.getByTestId("no-access");
+    await expect(state).toBeVisible();
+    await expect(state).toHaveCount(1);
+    await expect(state).toContainText(`You don’t have access to ${name}`);
+    await expect(state.getByRole("button")).toHaveCount(0);
+    await expect(page.locator('[data-ui-component="errorState"]'))
+      .toHaveCount(0);
+    await expect(
+      page.getByText(
+        /not found|could not be loaded|could not load|Who can use|0 people/i,
+      ),
+    )
+      .toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
+        name:
+          /^(Try again|Retry|Start batch|New skill|Add skill|Add machine|Invite)/,
+      }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  });
+}
+
+test("a guest on Library Skills is offered no skill actions", async ({ page }) => {
+  await refuseEverything(page, "guest", 404);
+  await page.goto("/library?tab=skills");
+  await expect(page.getByTestId("no-access")).toBeVisible();
+  await expect(page.getByRole("button", { name: /New skill|Add skill/ }))
+    .toHaveCount(0);
+});
+
+const MEMBER_MISSING = [
+  {
+    path: `/library/workflows/${ID}/edit`,
+    copy: "This workflow was not found",
+  },
+  { path: `/library/skills/${ID}`, copy: "This skill is not here" },
+  { path: `/library/evaluations/${ID}`, copy: "This run was not found" },
+  {
+    path: `/issues/${ID}`,
+    copy: "This issue was not found, or you do not have access to it.",
+  },
+] as const;
+
+for (const { path, copy } of MEMBER_MISSING) {
+  test(`a member whose ${path} is not found keeps the not-found copy`, async ({ page }) => {
+    await refuseEverything(page, "developer", 404);
+    await page.goto(path);
+    await expect(page.getByText(copy).first()).toBeVisible();
+    await expect(page.getByTestId("no-access")).toHaveCount(0);
+  });
+}

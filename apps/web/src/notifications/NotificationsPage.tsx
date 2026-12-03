@@ -15,6 +15,7 @@ import {
 import { useConnectivity } from "../app/connectivity.ts";
 import type { NotificationResponse } from "../api/client.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { MarkAllReadToast } from "./MarkAllReadToast.tsx";
 import { NotificationsList } from "./NotificationsList.tsx";
@@ -182,6 +183,8 @@ export function NotificationsPage(
   }));
 
   const empty = rows.length === 0 && !list.isPending && !list.isError;
+  const refuses = useAccessRefusal();
+  const refused = list.isError && refuses(list.error);
   const emptyKey = (): { title: string; sentence: string } => {
     if (view === "unread") {
       return {
@@ -200,6 +203,19 @@ export function NotificationsPage(
       sentence: translate("notifications.empty.all.sentence"),
     };
   };
+
+  if (refused) {
+    return (
+      <UI.Stack gap="spacious">
+        <UI.NotificationPageHeader>
+          <UI.Heading level="page">
+            {translate("notifications.title")}
+          </UI.Heading>
+        </UI.NotificationPageHeader>
+        <NoAccess page={translate("notifications.title")} />
+      </UI.Stack>
+    );
+  }
 
   return (
     <UI.Stack gap="spacious">

@@ -20,6 +20,7 @@ import {
   organizationQueryOptions,
 } from "../api/query.ts";
 import { asyncKindForError, failureStatus } from "../app/async-state.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import * as organizationSelection from "../app/organization-selection.ts";
 import { protectedQueryKey } from "../app/query-scope.ts";
@@ -129,6 +130,7 @@ export function OrganizationAccessPage({
     ...effectiveAccessQueryOptions(api, scoped),
     retry: false,
   });
+  const refuses = useAccessRefusal();
   const organization = useQuery(organizationQueryOptions(api, scoped));
   const isAdmin = access.data?.role === "admin";
   const myPrincipalId = useSession().identity?.principalId ?? null;
@@ -617,6 +619,8 @@ export function OrganizationAccessPage({
   ].filter((query) => query.isError);
 
   const loading = organizationId === null ? restoring : access.isPending;
+  const refused = !loading &&
+    [access, members].some((query) => query.isError && refuses(query.error));
   const forbidden = !loading && organizationId !== null &&
     (access.isError ||
       (access.data !== undefined && !isAdmin && page === "members"));
@@ -732,7 +736,7 @@ export function OrganizationAccessPage({
 
   const editBindings = editing === null ? [] : bindingsOf(editing.principalId);
 
-  const showSections = !loading && !forbidden &&
+  const showSections = !loading && !forbidden && !refused &&
     loadFailures.length === 0 &&
     (isAdmin || page === "service-accounts");
   const regionsLoading: Readonly<Record<string, boolean>> = {
@@ -770,7 +774,7 @@ export function OrganizationAccessPage({
       : section;
   const pageState = loading
     ? "loading"
-    : forbidden
+    : forbidden || refused
     ? "default"
     : loadFailures.length > 0
     ? "error"
@@ -1381,7 +1385,7 @@ export function OrganizationAccessPage({
         title={page === "service-accounts"
           ? translate("settings.orgAccess.serviceAccounts.title")
           : translate("settings.orgAccess.title")}
-        description={pageState === "default"
+        description={pageState === "default" && !refused
           ? translate(
             page === "service-accounts"
               ? "settings.orgAccess.serviceAccounts.description"
@@ -1425,7 +1429,15 @@ export function OrganizationAccessPage({
           : undefined}
         notice={
           <>
-            {forbidden
+            {refused
+              ? (
+                <NoAccess
+                  page={page === "service-accounts"
+                    ? translate("settings.orgAccess.serviceAccounts.title")
+                    : translate("settings.orgAccess.title")}
+                />
+              )
+              : forbidden
               ? (
                 <UI.AlertBanner
                   tone="warning"
@@ -1654,6 +1666,7 @@ export function OrganizationAccessPage({
             : translate("settings.orgAccess.clients.emptyHelp"),
         }] satisfies UI.AccessSettingsSection[])
           .filter((section) => {
+            if (refused) return false;
             const onServiceAccounts = section.id === "org-access-accounts" ||
               section.id === "org-access-personal-tokens";
             // Service accounts and tokens are their own page; Members and

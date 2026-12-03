@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type { EvaluationBatch, EvaluationBatchResult } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
@@ -20,11 +21,7 @@ import {
   evaluationBatchQueryOptions,
   evaluationResultsQueryOptions,
 } from "../api/query.ts";
-import {
-  asyncKindForError,
-  failureStatus,
-  isForbiddenFailure,
-} from "../app/async-state.ts";
+import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useShellViewport } from "../app/responsive.ts";
@@ -416,6 +413,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const phone = useShellViewport() === "phone";
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const run = useQuery(evaluationBatchQueryOptions(api, scope, batchId));
+  const refuses = useAccessRefusal();
   const named = useBuiltInNames();
   const batch = run.data && named(run.data);
   const live = batch !== undefined && evaluationBatchIsLive(batch.state);
@@ -578,13 +576,16 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   }
   if (run.isError || batch === undefined) {
     const status = failureStatus(run.error);
-    const missing = status === 404 || isForbiddenFailure(run.error);
+    const refused = run.isError && refuses(run.error);
+    const missing = !refused && status === 404;
     return (
       <>
         {breadcrumbs}
         <UI.SettingsContent data-testid="evaluation-page" variant="wide">
           {heading}
-          {missing
+          {refused
+            ? <NoAccess page={translate("library.title")} />
+            : missing
             ? (
               <UI.EmptyState
                 title={translate("library.evaluation.notFound.title")}

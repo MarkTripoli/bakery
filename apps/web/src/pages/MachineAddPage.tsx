@@ -15,6 +15,7 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { MACHINES_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import {
   type AddAnswers,
   commandInput,
@@ -207,6 +208,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     await afterCommand();
   };
   const toList = () => void navigate({ to: "/machines" });
+  const refuses = useAccessRefusal();
   const frame = (content: React.ReactNode) => (
     <>
       <ShellActiveNavigation id="machines" />
@@ -243,6 +245,9 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
         {translate("machines.loading" as never)}
       </UI.Text>,
     );
+  }
+  if (access.isError && refuses(access.error)) {
+    return frame(<NoAccess page={translate("machines.title" as never)} />);
   }
   if (access.isError) {
     return frame(
