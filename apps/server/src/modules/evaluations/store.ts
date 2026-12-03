@@ -534,21 +534,35 @@ async function pinDefinition(
   tx: PgTransactionClient,
   organizationId: string,
   pin: unknown,
-): Promise<{ definitionId: string; name: string | null } | null> {
+): Promise<
+  | { definitionId: string; name: string | null; catalogKey: string | null }
+  | null
+> {
   if (typeof pin !== "object" || pin === null) return null;
   const { kind, id } = pin as { kind?: unknown; id?: unknown };
   if (typeof id !== "string" || !UUID.test(id)) return null;
-  const table = kind === "agentVersion" || kind === "agent"
-    ? "agent_definitions"
+  const source = kind === "agentVersion" || kind === "agent"
+    ? "select name, null as catalog_key from bakery.agent_definitions"
     : kind === "workflowVersion" || kind === "workflow"
-    ? "workflow_definitions"
+    ? `select name,
+              case when origin_kind = 'catalog' then origin_catalog_key end
+                as catalog_key
+         from bakery.workflow_definitions`
     : null;
-  if (table === null) return { definitionId: id, name: null };
-  const found = await tx.query<{ name: string }>(
-    `select name from bakery.${table} where organization_id = $1 and id = $2`,
+  if (source === null) {
+    return { definitionId: id, name: null, catalogKey: null };
+  }
+  const found = await tx.query<
+    { name: string; catalog_key: string | null }
+  >(
+    `${source} where organization_id = $1 and id = $2`,
     [organizationId, id],
   );
-  return { definitionId: id, name: found.rows[0]?.name ?? null };
+  return {
+    definitionId: id,
+    name: found.rows[0]?.name ?? null,
+    catalogKey: found.rows[0]?.catalog_key ?? null,
+  };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

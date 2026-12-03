@@ -5997,3 +5997,368 @@ test.describe("workflow proposals", () => {
     await still(page, "proposal-phone");
   });
 });
+
+const contentTask = {
+  ...baseTask,
+  title: "Write the release note",
+  description: "Two paragraphs about upload retry for operators.",
+  taskType: "content",
+  repositoryId: null,
+  repositoryProfileId: null,
+  repositoryProfileRevision: null,
+  repositoryProfileDigest: null,
+  approvalPolicy: { plan: "automatic" },
+};
+
+const contentUuid = (n: number) =>
+  `00000000-0000-4000-8000-0000000007${String(n).padStart(2, "0")}`;
+
+const contentPieces = [
+  {
+    key: "review",
+    type: "other",
+    name: "freeform-review.md",
+    text: "Review notes: say who has to act.",
+    n: 3,
+  },
+  {
+    key: "draft",
+    type: "other",
+    name: "freeform-draft.md",
+    text: "Upload retry now resumes where it stopped.",
+    n: 2,
+  },
+  {
+    key: "brief",
+    type: "plan",
+    name: "task-brief.md",
+    text: "Brief: two paragraphs for operators.",
+    n: 1,
+  },
+];
+
+async function openContentRun(
+  page: Page,
+  reached: readonly (readonly [key: string, status: string])[],
+  overrides: Partial<World> = {},
+) {
+  const state = world({
+    task: { ...contentTask, status: "active", currentRunId: runId },
+    revisions: [],
+    approvals: [],
+    questions: [],
+    ...overrides,
+  });
+  await mockWorld(page, state);
+  const steps = reached.map(([key, status], index) => ({
+    ...stepFixture,
+    id: contentUuid(10 + index),
+    stepKey: key,
+    iteration: 0,
+    status,
+    output: status === "completed" ? {} : null,
+    finishedAt: status === "completed" ? stepFixture.finishedAt : null,
+  }));
+  const pieces = contentPieces.filter((piece) =>
+    steps.some((step) => step.stepKey === piece.key)
+  );
+  const artifactOf = (piece: typeof contentPieces[number]) => ({
+    ...notesArtifact,
+    id: contentUuid(20 + piece.n),
+    artifactType: piece.type,
+    name: piece.name,
+    currentVersionId: contentUuid(30 + piece.n),
+  });
+  const digestOf = (text: string) =>
+    createHash("sha256").update(text).digest("hex");
+  const versionOf = (piece: typeof contentPieces[number]) => ({
+    ...versionFixture(
+      artifactOf(piece),
+      contentUuid(30 + piece.n),
+      1,
+      "text/markdown",
+      Buffer.byteLength(piece.text),
+    ),
+    runStepId: steps.find((step) => step.stepKey === piece.key)!.id,
+    sha256: digestOf(piece.text),
+  });
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: runFixture("running") }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) => route.fulfill({ json: page_(steps) }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: page_(pieces.map(artifactOf)) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  for (
+    const empty of [
+      "**/v1/pull-requests?*",
+      "**/v1/merge-attempts?*",
+      `**/v1/runs/${runId}/checks*`,
+      `**/v1/runs/${runId}/reviews*`,
+      `**/v1/runs/${runId}/delivery-decisions*`,
+      `**/v1/runs/${runId}/route-continuations`,
+    ]
+  ) await page.route(empty, (route) => route.fulfill({ json: page_([]) }));
+  for (const piece of pieces) {
+    await page.route(
+      `**/v1/artifacts/${artifactOf(piece).id}/versions*`,
+      (route) => route.fulfill({ json: page_([versionOf(piece)]) }),
+    );
+    await page.route(
+      `**/v1/artifact-versions/${contentUuid(30 + piece.n)}/content*`,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          headers: {
+            "content-type": "text/markdown",
+            "content-length": String(Buffer.byteLength(piece.text)),
+            etag: `"${digestOf(piece.text)}"`,
+          },
+          body: piece.text,
+        }),
+    );
+    await page.route(
+      `**/v1/artifact-versions/${contentUuid(30 + piece.n)}/extract*`,
+      (route) =>
+        route.fulfill({
+          json: {
+            versionId: contentUuid(30 + piece.n),
+            sha256: digestOf(piece.text),
+            mediaType: "text/markdown",
+            startByte: 0,
+            endByteExclusive: Buffer.byteLength(piece.text),
+            text: piece.text,
+            hasMore: false,
+          },
+        }),
+    );
+  }
+  await firstRender(
+    () => page.goto(`/tasks/${taskId}`),
+    (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+  );
+  return state;
+}
+
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 744;
+
+const stageStrip = (page: Page) =>
+  page.locator('[data-ui-region="stage-strip"]');
+
+async function expectContentStage(
+  page: Page,
+  number: number,
+  name: string,
+  wait: "Automatic" | "Human approval",
+) {
+  if (isPhone(page)) {
+    await expect(stageStrip(page)).toContainText(`${name} · ${wait}`);
+  } else {
+    await expect(stageStrip(page)).toContainText(
+      `${number} · ${name} · Current stage`,
+    );
+  }
+}
+
+test.describe("a written content task", () => {
+  test("a start with an empty brief says what is missing, once", async ({ page }) => {
+    await mockWorld(
+      page,
+      world({
+        canWrite: true,
+        task: { ...contentTask, description: "" },
+        revisions: [],
+        approvals: [],
+        questions: [],
+      }),
+    );
+    await page.route("**/v1/workflow-presets*", (route) =>
+      route.fulfill({
+        json: page_([presetRead({
+          id: "content-factory",
+          revision: 2,
+          digest: "a".repeat(64),
+          nameKey: "workflowPresets.contentFactory.name",
+          steps: [{ id: "draft", uses: "agent.work" }],
+          defaultBudgetLimitUsd: "5.00",
+          availability: {
+            minimumBudgetLimitUsd: null,
+            status: "ready",
+            reasons: [],
+          },
+        })]),
+      }));
+    await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      return route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        json: {
+          ...problem(422, "UNPROCESSABLE"),
+          issues: [{
+            path: ["inputs", "brief"],
+            code: "brief_required",
+            message: "brief required",
+          }],
+        },
+      });
+    });
+    await firstRender(
+      () => page.goto(`/tasks/${taskId}`),
+      (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+    );
+    const region = page.locator('[data-ui-region="start-run"]');
+    await region.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+      label: "Written content",
+    });
+    await region.getByRole("button", { name: "Start run", exact: true })
+      .click();
+    const missing = region.getByText(
+      "Describe what to write. Use Edit title and brief, then start the run.",
+    );
+    await expect(missing).toBeVisible();
+    await expect(region.locator('[data-ui-component="inlineNotice"]'))
+      .toHaveCount(1);
+    await expect(region).not.toContainText("The run could not be started");
+    await expect(region).not.toContainText("The server did not admit the run");
+    await still(page, "content-start-run-empty-brief");
+    await editBrief(page).click();
+    await brief(page).getByLabel("Brief").fill("Two paragraphs for operators.");
+    await saveBrief(page).click();
+    await expect(missing).toHaveCount(0);
+  });
+
+  test("shows Draft, Review, Approve and Publish, with no plan", async ({ page }) => {
+    await open(
+      page,
+      world({
+        task: { ...contentTask },
+        messages: [],
+        revisions: [],
+        approvals: [],
+        questions: [],
+      }),
+    );
+    await expect(conversation(page)).toContainText(
+      "No messages yet. Say what you want changed, or ask the agent about the draft.",
+    );
+    const strip = stageStrip(page);
+    await expectContentStage(page, 1, "Draft", "Automatic");
+    if (!isPhone(page)) {
+      await expect(strip.locator("li")).toHaveCount(4);
+      await expect(strip.locator("li").nth(1)).toContainText("2 · Review");
+      await expect(strip.locator("li").nth(2)).toContainText("3 · Approve");
+      await expect(strip.locator("li").nth(2)).toContainText("Human approval");
+      await expect(strip.locator("li").nth(3)).toContainText("4 · Publish");
+      await expect(strip.locator("li").nth(3)).toContainText("Automatic");
+    }
+    for (const gone of ["Discuss", "Plan", "Implement", "Planning only"]) {
+      await expect(strip).not.toContainText(gone);
+    }
+    await expect(page.locator('[data-ui-component="planSummaryCard"]'))
+      .toHaveCount(0);
+    await expect(conversation(page)).toContainText(contentTask.description);
+    if (isPhone(page)) {
+      await page.getByRole("button", { name: "Task details and people" })
+        .click();
+      const sheet = page.locator('[data-ui-region="plan-sheet"]');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByText("Details", { exact: true })).toBeVisible();
+      await expect(sheet.getByTestId("task-id-row")).toBeVisible();
+      await expect(sheet).not.toContainText("Planning only");
+    } else {
+      await expect(page.getByRole("complementary", { name: "Details" }))
+        .toBeVisible();
+      await expect(page.getByRole("complementary", { name: "Plan" }))
+        .toHaveCount(0);
+    }
+    await still(page, "content-task-draft");
+  });
+
+  test("marks Review while the reviewer works and shows the draft", async ({ page }) => {
+    await openContentRun(page, [
+      ["brief", "completed"],
+      ["draft", "completed"],
+      ["review", "running"],
+    ]);
+    await expectContentStage(page, 2, "Review", "Automatic");
+    await expect(page.getByText(contentPieces[1].text).first()).toBeVisible();
+    await expect(page.getByText(contentPieces[0].text)).toHaveCount(0);
+  });
+
+  test("asks for the draft's approval at Approve, beside the latest draft", async ({ page }) => {
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "completed"],
+        ["review", "completed"],
+        ["approve", "waiting"],
+      ],
+      {
+        approvals: [
+          approval(1, {
+            prompt: "Approve the reviewed draft.",
+            subjectType: "run_step",
+            subjectId: runId,
+            runId,
+            scope: { stage: "step" },
+            expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+          }),
+        ],
+      },
+    );
+    await expectContentStage(page, 3, "Approve", "Human approval");
+    await expect(page.getByText(contentPieces[1].text).first()).toBeVisible();
+    await expect(page.getByText(contentPieces[0].text)).toHaveCount(0);
+    await expect(page.getByText(contentPieces[2].text)).toHaveCount(0);
+    await expect(
+      page.getByText(
+        "The draft needs your approval before Bakery publishes it.",
+      ),
+    ).toBeVisible();
+    await still(page, "content-task-approve");
+    await page.getByRole("button", { name: "Review the draft" }).click();
+    const pane = page.locator('[data-ui-region="step-approval"]');
+    await expect(pane).toBeVisible();
+    await expect(pane).toHaveAttribute("aria-label", "Draft");
+    await expect(pane).toContainText(
+      /the request expires [A-Z][a-z]{2} \d{1,2}, \d{4}/,
+    );
+    await still(page, "content-task-approval");
+    await page.getByRole("button", { name: "Reject", exact: true }).click();
+    const dialog = page.getByRole("alertdialog", { name: "Reject the draft?" });
+    await expect(dialog).toContainText(
+      "This ends the run, and nothing is published. Your decision is recorded on the task.",
+    );
+    await still(page, "content-task-reject");
+  });
+
+  test("marks Publish once the approved draft is being published", async ({ page }) => {
+    await openContentRun(page, [
+      ["brief", "completed"],
+      ["draft", "completed"],
+      ["review", "completed"],
+      ["approve", "completed"],
+      ["publish", "running"],
+    ]);
+    await expectContentStage(page, 4, "Publish", "Automatic");
+    await expect(page.getByText(contentPieces[1].text).first()).toBeVisible();
+    await expect(page.getByText("What you were asked did not load."))
+      .toHaveCount(0);
+    await still(page, "content-task-publish");
+  });
+});
