@@ -139,6 +139,7 @@ export type PlanStepRow = Readonly<{
   iteration: number;
   status: string;
   output: unknown;
+  documentPhases?: unknown;
 }>;
 
 export function documentSlotsOf(
@@ -193,10 +194,11 @@ export function documentOutputSlotsOf(
 }
 
 function withDocumentSlot(
-  stepKey: string,
-  output: JsonValue,
+  row: PlanStepRow,
   slots: ReadonlyMap<string, string>,
 ): JsonValue {
+  const { stepKey } = row;
+  const output = (row.output ?? null) as JsonValue;
   if (slots.size === 0 || !isRecord(output)) return output;
   let qualifiedId: string;
   try {
@@ -211,8 +213,12 @@ function withDocumentSlot(
   ) {
     return output;
   }
-  const document = artifacts[0];
-  if (!isRecord(document)) return output;
+  const published = artifacts[0];
+  if (!isRecord(published)) return output;
+  const { facts: _claimed, ...reference } = published;
+  const document = Array.isArray(row.documentPhases)
+    ? { ...reference, facts: { phases: row.documentPhases } }
+    : reference;
   return { ...output, outputs: { [slot]: document } } as JsonValue;
 }
 
@@ -241,11 +247,7 @@ export function recordsFromRows(
       case "completed":
         records.set(row.stepKey, {
           status: "completed",
-          output: withDocumentSlot(
-            row.stepKey,
-            (row.output ?? null) as JsonValue,
-            slots,
-          ),
+          output: withDocumentSlot(row, slots),
         });
         break;
       case "failed":
