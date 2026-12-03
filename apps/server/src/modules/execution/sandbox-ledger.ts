@@ -705,11 +705,14 @@ async function destroyThroughProvider(
 ): Promise<void> {
   const identity = sandboxProviderIdentity(row.provider);
   if (row.provider_environment_id === null) {
-    throw executionEnvironmentError(
-      identity,
-      "provider_unavailable",
-      "Bakery never received this sandbox's ID, so it cannot confirm that it stopped.",
-    );
+    throw new ExecutionEnvironmentError({
+      ...executionEnvironmentError(
+        identity,
+        "provider_unavailable",
+        "Bakery never received this sandbox's ID, so it cannot confirm that it stopped.",
+      ).failure,
+      fix: "Check the provider for a sandbox that is still running.",
+    });
   }
   const settings = await readSandboxProviderSettings(
     database,
@@ -744,7 +747,7 @@ function destroyErrorText(error: unknown, provider: string): string {
   }
   return `${
     sandboxProviderIdentity(provider).name
-  }: the sandbox could not be destroyed; Bakery will try again.`;
+  }: the sandbox could not be destroyed.`;
 }
 
 async function destroyAndRecord(

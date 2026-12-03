@@ -629,6 +629,10 @@ Deno.test("the reaper never claims it destroyed a sandbox whose ID it never rece
       waiting.error ?? "",
       "never received this sandbox's ID",
     );
+    assertStringIncludes(
+      waiting.error ?? "",
+      "Check the provider for a sandbox",
+    );
     held.release();
     await pending;
     assertEquals((await ledgerRows(harness))[0].state, "destroyed");
