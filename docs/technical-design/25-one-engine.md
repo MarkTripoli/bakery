@@ -608,8 +608,18 @@ run's chain. When a step that declares `write` completes, the host snapshots the
 folder again and appends the revision if it changed. A snapshot is the list of
 paths, storage file versions and hashes, kept in `bakery.storage_snapshot_files`
 under its revision; version pruning keeps any version a snapshot names. Every
-new project gets its `workspaces` folder when it is created. Mount scopes and
-the one-writer rule across runs are not shipped yet.
+new project gets its `workspaces` folder when it is created.
+
+**As shipped (#450, mounts).** A step with a files workspace gets a session
+mount on that folder: it reads it when its files section reads `workspace`, and
+writes it when it declares `write` and its files section writes `workspace`.
+Across runs, one live attempt at a time holds a folder its step writes. Another
+writing step stays queued until that attempt ends or its lease lapses. Other
+agents' storage writes into the folder are refused `agent_file_workspace_held`,
+finishing a writing step by hand is refused `workspace_folder_busy`, and a
+writing step the engine settles adds no revision while the folder is held. A run
+may still start, and a step may still read, while another writes. A person's own
+writes are not held.
 
 ### 15.3 Kernel, review loop module and packs
 
