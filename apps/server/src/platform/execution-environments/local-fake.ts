@@ -1,18 +1,20 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { constants as fsConstants } from "node:fs";
 import {
   cp,
+  lstat,
   mkdir,
   mkdtemp,
-  readFile,
+  open,
+  readlink,
   realpath,
   rm,
   stat,
-  writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import process from "node:process";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   type CreateExecutionEnvironmentRequest,
   CreateExecutionEnvironmentRequestSchema,
@@ -62,7 +64,25 @@ type LocalEnvironment = {
   descriptor: ExecutionEnvironmentDescriptor;
   readonly directory: string;
   readonly commands: Set<RunningCommand>;
+  readonly processGroups: Set<number>;
 };
+
+const NO_FOLLOW = fsConstants.O_NOFOLLOW ?? 0;
+const MAX_LINK_HOPS = 40;
+const STOP_WAIT_MS = 500;
+
+function killProcessGroup(groupId: number): void {
+  try {
+    process.kill(-groupId, "SIGKILL");
+  } catch (error) {
+    if (errorCodeOf(error) === "ESRCH") return;
+    try {
+      spawnSync("kill", ["-KILL", "--", `-${groupId}`], { stdio: "ignore" });
+    } catch {
+      return;
+    }
+  }
+}
 
 const COPY_TREE = { recursive: true, verbatimSymlinks: true } as const;
 
@@ -194,15 +214,63 @@ export function createLocalFakeExecutionEnvironmentPort(
     return !fromBase.startsWith("..") && !isAbsolute(fromBase);
   }
 
-  async function nearestRealPath(target: string): Promise<string> {
-    try {
-      return await realpath(target);
-    } catch (error) {
-      const parent = dirname(target);
-      const missing = ["ENOENT", "ENOTDIR"].includes(errorCodeOf(error) ?? "");
-      if (!missing || parent === target) throw error;
-      return await nearestRealPath(parent);
+  function partsOf(path: string): string[] {
+    return path.split(sep).filter((part) => part.length > 0 && part !== ".");
+  }
+
+  function outsideThroughLink(path: string): never {
+    return fail(
+      "invalid_request",
+      `path ${path} resolves outside the workspace through a link.`,
+    );
+  }
+
+  async function walkInsideWorkspace(
+    workspace: string,
+    relativePath: string,
+    path: string,
+  ): Promise<string> {
+    const pending = partsOf(relativePath);
+    let current = workspace;
+    let hops = 0;
+    while (pending.length > 0) {
+      const part = pending.shift()!;
+      if (part === "..") {
+        current = dirname(current);
+        if (!within(workspace, current)) outsideThroughLink(path);
+        continue;
+      }
+      const next = join(current, part);
+      let entry;
+      try {
+        entry = await lstat(next);
+      } catch (error) {
+        if (!["ENOENT", "ENOTDIR"].includes(errorCodeOf(error) ?? "")) {
+          throw error;
+        }
+        const rest = resolve(next, ...pending);
+        if (!within(workspace, rest)) outsideThroughLink(path);
+        return rest;
+      }
+      if (!entry.isSymbolicLink()) {
+        current = next;
+        continue;
+      }
+      hops += 1;
+      if (hops > MAX_LINK_HOPS) {
+        fail("invalid_request", `path ${path} goes through a link that loops.`);
+      }
+      const linkTarget = await readlink(next);
+      if (isAbsolute(linkTarget)) {
+        const absolute = resolve(linkTarget);
+        if (!within(workspace, absolute)) outsideThroughLink(path);
+        current = workspace;
+        pending.unshift(...partsOf(relative(workspace, absolute)));
+      } else {
+        pending.unshift(...partsOf(linkTarget));
+      }
     }
+    return current;
   }
 
   async function resolvedInsideWorkspace(
@@ -210,14 +278,17 @@ export function createLocalFakeExecutionEnvironmentPort(
     path: string,
   ): Promise<string> {
     const target = insideWorkspace(environment, path);
-    const workspace = await realpath(join(environment.directory, WORKSPACE));
-    if (!within(workspace, await nearestRealPath(target))) {
-      fail(
-        "invalid_request",
-        `path ${path} resolves outside the workspace through a link.`,
+    const workspaceRoot = join(environment.directory, WORKSPACE);
+    try {
+      const workspace = await realpath(workspaceRoot);
+      return await walkInsideWorkspace(
+        workspace,
+        relative(workspaceRoot, target),
+        path,
       );
+    } catch (error) {
+      return fileFailure(error, path);
     }
-    return target;
   }
 
   function withState(
@@ -268,6 +339,7 @@ export function createLocalFakeExecutionEnvironmentPort(
       descriptor,
       directory,
       commands: new Set(),
+      processGroups: new Set(),
     });
     return descriptor;
   }
@@ -300,13 +372,12 @@ export function createLocalFakeExecutionEnvironmentPort(
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
     });
-    const closed = new Promise<void>((settle) => child.once("close", settle));
+    const exited = new Promise<void>((settle) => child.once("exit", settle));
+    if (child.pid !== undefined) environment.processGroups.add(child.pid);
     const killGroup = () => {
       if (child.pid === undefined) return;
-      try {
-        process.kill(-child.pid, "SIGKILL");
-      } catch (error) {
-        if (errorCodeOf(error) === "ESRCH") return;
+      killProcessGroup(child.pid);
+      if (child.exitCode === null && child.signalCode === null) {
         child.kill("SIGKILL");
       }
     };
@@ -314,7 +385,17 @@ export function createLocalFakeExecutionEnvironmentPort(
       async stop(reason) {
         queue.fail(reason);
         killGroup();
-        if (child.pid !== undefined) await closed;
+        child.stdout.destroy();
+        child.stderr.destroy();
+        if (child.pid === undefined) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([
+          exited,
+          new Promise<void>((settle) => {
+            timer = setTimeout(settle, STOP_WAIT_MS);
+          }),
+        ]);
+        clearTimeout(timer);
       },
     };
     environment.commands.add(runningCommand);
@@ -376,6 +457,8 @@ export function createLocalFakeExecutionEnvironmentPort(
       [...environment.commands].map((command) => command.stop(reason)),
     );
     environment.commands.clear();
+    for (const groupId of environment.processGroups) killProcessGroup(groupId);
+    environment.processGroups.clear();
   }
 
   function fileFailure(error: unknown, path: string): never {
@@ -389,6 +472,12 @@ export function createLocalFakeExecutionEnvironmentPort(
         "invalid_request",
         `${path} goes through a file where a folder is needed.`,
       );
+    }
+    if (code === "ELOOP") {
+      fail("invalid_request", `path ${path} goes through a link that loops.`);
+    }
+    if (code === "ENAMETOOLONG") {
+      fail("invalid_request", `path ${path} has a name that is too long.`);
     }
     throw error;
   }
@@ -407,7 +496,12 @@ export function createLocalFakeExecutionEnvironmentPort(
       const environment = runningEnvironment(environmentId);
       const target = await resolvedInsideWorkspace(environment, path);
       try {
-        return new Uint8Array(await readFile(target));
+        const handle = await open(target, fsConstants.O_RDONLY | NO_FOLLOW);
+        try {
+          return new Uint8Array(await handle.readFile());
+        } finally {
+          await handle.close();
+        }
       } catch (error) {
         return fileFailure(error, path);
       }
@@ -419,7 +513,17 @@ export function createLocalFakeExecutionEnvironmentPort(
       );
       try {
         await mkdir(dirname(target), { recursive: true });
-        await writeFile(target, contents);
+        const handle = await open(
+          target,
+          fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC |
+            NO_FOLLOW,
+          0o644,
+        );
+        try {
+          await handle.writeFile(contents);
+        } finally {
+          await handle.close();
+        }
       } catch (error) {
         fileFailure(error, path);
       }

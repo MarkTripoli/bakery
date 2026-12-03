@@ -233,6 +233,119 @@ export function registerExecutionEnvironmentContract(
     assertEquals(stdoutOf(after), "keptnote.txt\n");
   });
 
+  test("the suite pins workspace bounds for dangling links, single-level, deeper and chained, on read and write", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const setup = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "const fs = require('node:fs'); fs.mkdirSync('../outside-folder', { recursive: true }); fs.writeFileSync('../outside-folder/note.txt', 'kept'); fs.symlinkSync('../outside-folder/made.txt', 'dangling'); fs.symlinkSync('../outside-folder/missing/deeper/made.txt', 'dangling-deep'); fs.symlinkSync('dangling', 'chained');",
+      ),
+    });
+    assertEquals(exitCodeOf(setup), 0);
+    for (const path of ["dangling", "dangling-deep", "chained"]) {
+      const written = await assertFailsWith(
+        () => port.writeFile(environmentId, path, encode("changed")),
+        "invalid_request",
+        port.provider.name,
+      );
+      assert(
+        written.message.includes("outside the workspace"),
+        written.message,
+      );
+      assert(written.message.includes(path), written.message);
+      const read = await assertFailsWith(
+        () => port.readFile(environmentId, path),
+        "invalid_request",
+        port.provider.name,
+      );
+      assert(read.message.includes("outside the workspace"), read.message);
+    }
+    const after = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "const fs = require('node:fs'); process.stdout.write(fs.readdirSync('../outside-folder').join(',') + ':' + fs.readFileSync('../outside-folder/note.txt', 'utf8') + '\\n');",
+      ),
+    });
+    assertEquals(stdoutOf(after), "note.txt:kept\n");
+  });
+
+  test("a looping link or an over-long name fails with a plain invalid_request naming the path", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const setup = await collectCommand(port, environmentId, {
+      argv: nodeScript("require('node:fs').symlinkSync('loop', 'loop');"),
+    });
+    assertEquals(exitCodeOf(setup), 0);
+    const longName = "n".repeat(300);
+    for (
+      const [call, path] of [
+        [() => port.readFile(environmentId, "loop"), "loop"],
+        [() => port.writeFile(environmentId, "loop", encode("x")), "loop"],
+        [
+          () =>
+            collectCommand(port, environmentId, {
+              argv: nodeScript(""),
+              cwd: "loop",
+            }),
+          "loop",
+        ],
+        [() => port.readFile(environmentId, longName), longName],
+      ] as const
+    ) {
+      const error = await assertFailsWith(
+        call,
+        "invalid_request",
+        port.provider.name,
+      );
+      assert(error.message.includes(path), error.message);
+    }
+  });
+
+  test("destroy stops background processes left by commands that already finished", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const started = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 8000)'], { stdio: 'ignore' }); child.unref(); process.stdout.write(String(child.pid));",
+      ),
+    });
+    assertEquals(exitCodeOf(started), 0);
+    const backgroundPid = Number(stdoutOf(started));
+    assert(backgroundPid > 0, stdoutOf(started));
+    await port.destroy(environmentId);
+    const checker = await port.create(CONTRACT_CREATE_REQUEST);
+    const probe = await collectCommand(port, checker.environmentId, {
+      argv: nodeScript(
+        `const deadline = Date.now() + 3000; const check = () => { try { process.kill(${backgroundPid}, 0); } catch { return console.log('stopped'); }  if (Date.now() > deadline) return console.log('alive'); setTimeout(check, 100); }; check();`,
+      ),
+    });
+    assertEquals(stdoutOf(probe), "stopped\n");
+  });
+
+  test("destroy returns promptly when a detached child still holds the output", async ({ port }) => {
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const stream = port.run(environmentId, {
+      argv: nodeScript(
+        "require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 4000)'], { stdio: 'inherit', detached: true }).unref(); console.log('started'); setTimeout(() => {}, 4000);",
+      ),
+    })[Symbol.asyncIterator]();
+    const first = await stream.next();
+    assert(!first.done && first.value.kind === "output", "the command started");
+    const began = Date.now();
+    await port.destroy(environmentId);
+    const elapsed = Date.now() - began;
+    assert(elapsed < 1000, `destroy took ${elapsed} ms`);
+    await assertFailsWith(
+      async () => {
+        for (
+          let next = await stream.next();
+          !next.done;
+          next = await stream.next()
+        ) {
+          continue;
+        }
+      },
+      "environment_destroyed",
+      port.provider.name,
+    );
+  });
+
   test("file calls on a folder, or through a file, fail with a plain invalid_request", async ({ port }) => {
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
     await port.writeFile(environmentId, "folder/inner.txt", encode("x"));
