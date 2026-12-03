@@ -85,11 +85,14 @@ async function runtimeOf(document: Awaited<ReturnType<typeof looping>>) {
 
 // --- the snapshot
 
-Deno.test("a run admitted before plans has no runtime and stays on the flat loop", async () => {
-  assertEquals(
-    await planRuntimeFromSnapshot({ schemaVersion: 1, inputs: {} }),
-    null,
-  );
+Deno.test("a snapshot without a runtime section is refused by name", async () => {
+  for (const snapshot of [{ schemaVersion: 1, inputs: {} }, {}]) {
+    const refused = await assertRejects(
+      () => planRuntimeFromSnapshot(snapshot),
+      PlanStateError,
+    );
+    assertEquals(refused.code, "plan_snapshot_invalid");
+  }
 });
 
 Deno.test("the frozen $task is the snapshot's own task object, and a snapshot without one is refused by name", () => {
@@ -118,7 +121,10 @@ Deno.test("the persistence marker and the adapter agree on which snapshots belon
   ];
   for (const snapshot of flat) {
     assertEquals(carriesPlanRuntime(snapshot), false);
-    assertEquals(await planRuntimeFromSnapshot(snapshot), null);
+    await assertRejects(
+      () => planRuntimeFromSnapshot(snapshot),
+      PlanStateError,
+    );
   }
   const plan: [string, unknown][] = [
     ["a valid runtime", valid],

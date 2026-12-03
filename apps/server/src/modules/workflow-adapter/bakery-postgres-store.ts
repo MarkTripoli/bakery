@@ -965,7 +965,6 @@ async function askPlan(
   repeatExtra?: Readonly<Record<string, number>>,
 ) {
   const runtime = await planRuntimeFromSnapshot(run.runSnapshot);
-  if (runtime === null) throw new PlanStateError("plan_snapshot_invalid");
   const rows = await transaction.query<
     { stepKey: string; iteration: number; status: string; output: unknown }
   >(
