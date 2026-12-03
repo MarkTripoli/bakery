@@ -167,6 +167,26 @@ Deno.test("admission pins a declared slot onto the job and the claim hands it to
     );
   }));
 
+Deno.test("a job stored without a kind on its slot is handed out as a file pin", () =>
+  withWorkerFixture(async (fixture) => {
+    const versionId = crypto.randomUUID();
+    const seeded = await seedGate(fixture, withBrief, versionId);
+    await seedVersion(fixture, seeded.job.taskId, versionId, "# The brief");
+    await seeded.repository.admit(seeded.key, seeded.owner);
+    await fixture.pgDatabase.query(
+      `update bakery.jobs
+          set context_inputs =
+                (select jsonb_agg(pin - 'entryKind')
+                   from jsonb_array_elements(context_inputs) pin)
+        where context_inputs <> '[]'::jsonb`,
+    );
+    const assignment = await claimGate(fixture, seeded, "context-pin-older");
+    const handed = (assignment as unknown as {
+      contextInputs?: readonly Readonly<{ entryKind?: string }>[];
+    }).contextInputs;
+    assertEquals(handed?.map((pin) => pin.entryKind), ["file"]);
+  }));
+
 Deno.test("a step with no declared slot has no pins and an assignment without the field", () =>
   withWorkerFixture(async (fixture) => {
     const seeded = await seedGate(fixture, gate(), crypto.randomUUID());

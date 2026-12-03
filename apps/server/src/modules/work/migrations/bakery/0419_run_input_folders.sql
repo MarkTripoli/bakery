@@ -19,11 +19,3 @@ create table bakery.run_input_folders (
 );
 
 grant select, insert on bakery.run_input_folders to bakery_app;
-
-update bakery.jobs
-   set context_inputs = (
-     select jsonb_agg(pins.pin || '{"entryKind":"file"}'::jsonb order by pins.position)
-       from jsonb_array_elements(context_inputs)
-         with ordinality as pins(pin, position)
-   )
- where context_inputs <> '[]'::jsonb;
