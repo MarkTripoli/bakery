@@ -6098,6 +6098,10 @@ async function openContentRun(
     `**/v1/runs/${runId}/requests/mine`,
     (route) => route.fulfill({ json: { requests: [] } }),
   );
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
   for (
     const empty of [
       "**/v1/pull-requests?*",
@@ -6348,6 +6352,9 @@ test.describe("a written content task", () => {
       ["publish", "running"],
     ]);
     await expectContentStage(page, 4, "Publish", "Automatic");
+    await expect(page.getByText(contentPieces[1].text).first()).toBeVisible();
+    await expect(page.getByText("What you were asked did not load."))
+      .toHaveCount(0);
     await still(page, "content-task-publish");
   });
 });
