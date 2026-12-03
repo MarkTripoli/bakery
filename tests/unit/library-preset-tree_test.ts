@@ -64,6 +64,18 @@ Deno.test("a Deliver template draws its phase loop by name, and its repair block
     drawn.map((group) => [group.label, group.named, group.max]),
     [["each", "Build each phase", 12], ["fix", undefined, 3]],
   );
+  assertEquals(
+    stepsOfTree({ ...treeOf(preset("deliver-lean")), nodes: [drawn[0]] })
+      .map((step) => step.name),
+    [
+      "Build the phase",
+      "Check the phase",
+      "Review the phase",
+      "Fix the review findings",
+      "Check the fix",
+      "Review the fix",
+    ],
+  );
   const coding = groups(treeOf(preset("fixed-coding-reviewed")).nodes);
   assertEquals(coding.some((group) => group.perPhase), false);
 });

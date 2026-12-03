@@ -349,9 +349,15 @@ function candidate(
   });
 }
 
-function checked(id: string, built: string, head: string): Json {
+function checked(
+  id: string,
+  name: string,
+  built: string,
+  head: string,
+): Json {
   return Object.freeze({
     id,
+    name,
     needs: Object.freeze([built]),
     uses: "quality.check",
     with: Object.freeze({
@@ -364,12 +370,14 @@ function checked(id: string, built: string, head: string): Json {
 
 function reviewed(
   id: string,
+  name: string,
   check: string,
   head: string,
   evidence: string,
 ): Json {
   return Object.freeze({
     id,
+    name,
     needs: Object.freeze([check]),
     uses: "review.independent",
     with: Object.freeze({
@@ -386,6 +394,7 @@ function buildPhase(planStep: string): Json[] {
   return [
     Object.freeze({
       id: "build_the_phase",
+      name: "Build the phase",
       uses: "harness.implement",
       with: Object.freeze({
         repositoryId: "$input.repositoryId",
@@ -393,9 +402,10 @@ function buildPhase(planStep: string): Json[] {
         phase: "$each.phase",
       }),
     }),
-    checked("check_the_phase", "build_the_phase", built),
+    checked("check_the_phase", "Check the phase", "build_the_phase", built),
     reviewed(
       "review_the_phase",
+      "Review the phase",
       "check_the_phase",
       built,
       `${PHASE_STEP}.check_the_phase`,
@@ -418,6 +428,7 @@ function buildPhase(planStep: string): Json[] {
         steps: Object.freeze([
           Object.freeze({
             id: "fix_the_review_findings",
+            name: "Fix the review findings",
             uses: "harness.repair",
             with: Object.freeze({
               repositoryId: "$input.repositoryId",
@@ -426,9 +437,15 @@ function buildPhase(planStep: string): Json[] {
               failedChecks: "$delivery.failedChecks",
             }),
           }),
-          checked("check_the_fix", "fix_the_review_findings", repaired),
+          checked(
+            "check_the_fix",
+            "Check the fix",
+            "fix_the_review_findings",
+            repaired,
+          ),
           reviewed(
             "review_the_fix",
+            "Review the fix",
             "check_the_fix",
             repaired,
             `${FIX_STEP}.check_the_fix`,
