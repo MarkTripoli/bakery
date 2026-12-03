@@ -914,10 +914,10 @@ test("a seat stopped by its limit says why and what to do on its step", async ({
   const steps = page.getByRole("list", { name: "Run steps" });
   await expect(steps).toContainText("Lead reviewer · turn 2");
   await expect(steps).toContainText(
-    "Reached its limit before handing the work on. Raise the seat's limit, then send a message to start a new run.",
+    "Reached its limit before handing the work on. Raise the seat's limit, then send a message with Ask agent to start a new run.",
   );
   await expect(page.locator('[data-placement="line"]')).toHaveText(
-    "Raise the seat's limit, then send a message to start a new run.",
+    "Raise the seat's limit, then send a message with Ask agent to start a new run.",
   );
   await expect(page.getByText("Send a message to try again.")).toHaveCount(0);
   await still(page, "team-seat-capped");
