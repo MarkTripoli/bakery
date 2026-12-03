@@ -31,6 +31,7 @@
     "@bakery/contracts/repository-inspection": "./packages/contracts/src/repository-inspection.ts",
     "@bakery/contracts/coordinator-turn": "./packages/contracts/src/coordinator-turn.ts",
     "@bakery/contracts/coding-agents": "./packages/contracts/src/coding-agents.ts",
+    "@bakery/contracts/execution-environments": "./packages/contracts/src/execution-environments.ts",
     "@bakery/contracts/installation-settings": "./packages/contracts/src/installation-settings.ts",
     "@bakery/contracts/integrations": "./packages/contracts/src/integrations.ts",
     "@bakery/contracts/description-quality": "./packages/contracts/src/description-quality.ts",
