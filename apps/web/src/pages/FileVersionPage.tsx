@@ -9,6 +9,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../shell/offline-read.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 
 /**
  * A link to one saved version (a memory's source, say): finds the file the
@@ -23,6 +24,7 @@ export function FileVersionPage({ versionId }: { readonly versionId: string }) {
     storageFileAtVersionQueryOptions(api, scope, versionId),
   );
   const target = found.data;
+  const refuses = useAccessRefusal();
   useEffect(() => {
     if (target === undefined) return;
     const parent = target.file.path.slice(0, target.file.path.lastIndexOf("/"));
@@ -45,7 +47,9 @@ export function FileVersionPage({ versionId }: { readonly versionId: string }) {
           title={translate("files.title")}
           subtitle={translate("files.description")}
         />
-        {found.isError
+        {found.isError && refuses(found.error)
+          ? <NoAccess page={translate("files.title")} />
+          : found.isError
           ? (
             <UI.EmptyState
               title={translate("files.version.notFound.title")}

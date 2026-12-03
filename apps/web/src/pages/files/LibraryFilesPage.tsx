@@ -9,6 +9,7 @@ import { leaveDeadEnd } from "../../app/dead-end.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
 import { ShellActiveNavigation } from "../../shell/shell-slots.tsx";
 import {
@@ -48,6 +49,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
   const list = useInfiniteQuery(
     fileLibraryEntriesQueryOptions(api, scope, path),
   );
+  const refuses = useAccessRefusal();
   const search = useSearch({ strict: false }) as {
     q?: string;
     type?: MediaGroup;
@@ -191,8 +193,26 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
         </UI.Link>
       )
       : <UI.Text variant="body">{entry.name}</UI.Text>;
+  const refused = list.isError && refuses(list.error);
   const missing = list.isError && list.error.kind === "problem" &&
     list.error.problem.status === 404;
+
+  if (refused) {
+    return (
+      <>
+        <ShellActiveNavigation id="files" />
+        <UI.Stack gap="spacious" data-testid="files-page">
+          <UI.PageHeader
+            variant="list"
+            flush
+            title={translate("files.title")}
+            subtitle={translate("files.description")}
+          />
+          <NoAccess page={translate("files.title")} />
+        </UI.Stack>
+      </>
+    );
+  }
 
   return (
     <>

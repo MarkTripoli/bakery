@@ -7,6 +7,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { expectScene } from "./helpers/scene.ts";
+import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 import { still } from "./helpers/stills.ts";
 import { usageFixture } from "./helpers/usage-fixture.ts";
 
@@ -188,7 +189,8 @@ test("the sidebar draws no placeholder for an organization it cannot read offlin
   );
   await page.goto("/notifications");
   await asked;
-  const rail = page.locator('[data-ui-component="sidebarNav"]').first();
+  await revealShellNavigation(page);
+  const rail = page.locator('[data-ui-component="sidebarNav"]:visible');
   await expect(rail.locator("[data-ui-component=skeleton]")).not.toHaveCount(0);
   await goOffline(page);
   release();

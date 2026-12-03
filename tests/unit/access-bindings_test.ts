@@ -95,12 +95,24 @@ Deno.test("bindable actions are real catalog actions limited to work-resource pe
     "run",
     "runStep",
   ]);
+  const taskReadResources = new Set([
+    "message",
+    "conversationTurn",
+    "conversation",
+    "planRevision",
+    "approval",
+    "question",
+    "outputStream",
+    "session",
+  ]);
   for (const [name, kind] of Object.entries(BINDABLE_ACTIONS)) {
     const action = byName.get(name as never);
     assert(action !== undefined, `${name} is not a catalog action`);
     const permission = action.permission!;
+    const [resource, verb] = permission.split(":");
     assert(
-      allowedResources.has(permission.split(":")[0]),
+      allowedResources.has(resource) ||
+        (taskReadResources.has(resource) && verb === "read"),
       `${name} unlocks ${permission}`,
     );
     // Reads and developer writes only: a binding can never confer an admin verb.

@@ -11,6 +11,7 @@ import {
   pluginVersionsQueryOptions,
 } from "../api/query.ts";
 import { isForbiddenFailure } from "../app/async-state.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import {
   type AvailablePlugin,
@@ -132,6 +133,9 @@ export function PluginsPage() {
     : installs.isError
     ? installs.error
     : undefined;
+  const refuses = useAccessRefusal();
+  const refused = (loadFailure !== undefined && refuses(loadFailure)) ||
+    (access.isError && refuses(access.error));
   const loading = loadFailure === undefined &&
     (packages.isPending || installs.isPending ||
       versionReads.some((read) => read.isPending));
@@ -259,13 +263,17 @@ export function PluginsPage() {
           flush
           variant="list"
           title={translate("settings.plugins.title")}
-          subtitle={translate("settings.plugins.description", {
-            organization: organization.data?.name ?? "",
-          })}
-          actions={createWithAi && phone ? createWithAi : undefined}
-          aside={createWithAi && !phone ? createWithAi : undefined}
+          subtitle={refused
+            ? undefined
+            : translate("settings.plugins.description", {
+              organization: organization.data?.name ?? "",
+            })}
+          actions={createWithAi && phone && !refused ? createWithAi : undefined}
+          aside={createWithAi && !phone && !refused ? createWithAi : undefined}
         />
-        {readOnly
+        {refused
+          ? <NoAccess page={translate("settings.plugins.title")} />
+          : readOnly
           ? (
             <UI.InlineNotice tone="neutral">
               {translate("settings.plugins.readOnly")}
@@ -292,7 +300,7 @@ export function PluginsPage() {
             </UI.InlineNotice>
           )
           : null}
-        {loadFailure !== undefined
+        {refused ? null : loadFailure !== undefined
           ? (
             <UI.ErrorState
               title={translate("settings.plugins.loadFailed.title")}

@@ -27,11 +27,11 @@ import {
   lockInstallationPrincipals,
   readInstallationSettings,
 } from "./installation-settings-postgres.ts";
-import {
-  type PgDatabase,
-  type PgTransactionClient,
-  withPgTransaction,
+import type {
+  PgDatabase,
+  PgTransactionClient,
 } from "../../../platform/database.ts";
+import { withActionTransaction } from "../../../platform/call-transaction.ts";
 import { type AuthenticatedSubject } from "../application/identity.ts";
 import {
   AUTHORITY_POLICY_REVISION,
@@ -895,8 +895,10 @@ export class PostgresAuthorityRunner implements ActionAuthorityRunner {
     }
 
     try {
-      return await withPgTransaction(
+      return await withActionTransaction(
         this.database,
+        action,
+        context,
         async (transaction) => {
           if (token !== undefined) {
             await assertAccessTokenLive(
@@ -1040,7 +1042,6 @@ export class PostgresAuthorityRunner implements ActionAuthorityRunner {
           };
           return await next(authorized);
         },
-        context.signal,
         action.transactionIsolation ?? TransactionIsolation.ReadCommitted,
       );
     } catch (error) {

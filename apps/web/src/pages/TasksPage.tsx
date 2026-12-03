@@ -37,6 +37,11 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 
 import { useConnectivity } from "../app/connectivity.ts";
 import { useShellViewport } from "../app/responsive.ts";
+import {
+  NoAccess,
+  OutputsNoAccess,
+  useAccessRefusal,
+} from "../app/no-access.tsx";
 import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import { type ComposerDraft, NewTaskComposer } from "./NewTaskComposer.tsx";
@@ -107,8 +112,11 @@ export function TasksPage(
   if (composing && phone) {
     // Phones get the composer as a full page, not a panel beside the queue.
     return (
-      <>
-        <ShellSlot name="actions">
+      <NewTaskComposer
+        key={scopeKey}
+        draft={draft}
+        layout="sheet"
+        actions={
           <RouterLink
             to="/tasks/new"
             activeProps={{}}
@@ -118,9 +126,8 @@ export function TasksPage(
           >
             <UI.IconGlyph name="plus" size="large" />
           </RouterLink>
-        </ShellSlot>
-        <NewTaskComposer key={scopeKey} draft={draft} layout="sheet" />
-      </>
+        }
+      />
     );
   }
   return taskId === undefined
@@ -265,8 +272,8 @@ function InboxResults(
     refetching: query.isFetching,
     dataUpdatedAt: query.dataUpdatedAt,
   });
-  const forbidden = query.error?.kind === "problem" &&
-    query.error.problem.status === 403;
+  const refuses = useAccessRefusal();
+  const forbidden = query.isError && refuses(query.error);
   const refusedPage = cursors.length > 1 && query.error?.kind === "problem" &&
     [400, 404, 422].includes(query.error.problem.status);
   useEffect(() => {
@@ -405,13 +412,7 @@ function InboxResults(
       />
     )
     : state === "forbidden"
-    ? (
-      <UI.EmptyState
-        title={t("tasks.error.forbidden.title")}
-        description={t("tasks.error.forbidden.body")}
-        variant="firstUse"
-      />
-    )
+    ? <NoAccess page={t("tasks.queue.title")} />
     : state === "offline" || state === "reconnecting"
     ? !unread
       ? hasRows
@@ -431,7 +432,7 @@ function InboxResults(
   return (
     <WorkQueueView
       layout={layout}
-      inspector={composer}
+      inspector={state === "forbidden" ? undefined : composer}
       state={state}
       filters={hideFilters ? undefined : filtersContent}
       groups={groups}
@@ -560,10 +561,12 @@ function Detail(
     enabled: valid && scope.organizationId !== null,
   });
   const scopeFailure = scopeFailureState(scope, scopeRestore);
+  const refuses = useAccessRefusal();
   const forbidden = scopeFailure === "forbidden" ||
-    (query.error?.kind === "problem" && query.error.problem.status === 403);
+    (query.isError && refuses(query.error));
   const missing = !valid ||
-    (query.error?.kind === "problem" && query.error.problem.status === 404);
+    (!forbidden && query.error?.kind === "problem" &&
+      query.error.problem.status === 404);
   // A notification's landing: bring its part into view, say when it is gone,
   // mark the notification read once the part is on screen.
   const landingStep = parseLanding(landing.at);
@@ -747,7 +750,9 @@ function Detail(
         : "ready"}
       messages={[]}
     >
-      {missing || forbidden
+      {forbidden
+        ? <NoAccess page={t("tasks.queue.title")} />
+        : missing
         ? (
           <UI.EmptyState
             title={t("tasks.detail.unavailable.title")}
@@ -972,8 +977,8 @@ function TaskArtifacts(
       limit: 25,
     }),
   );
-  const forbidden = query.error?.kind === "problem" &&
-    query.error.problem.status === 403;
+  const refuses = useAccessRefusal();
+  const forbidden = query.isError && refuses(query.error);
   if (hideEmpty && query.data?.items.length === 0 && !query.data.nextCursor) {
     return null;
   }
@@ -998,25 +1003,19 @@ function TaskArtifacts(
           </LoadingArea>
         )
         : query.isError
-        ? forbidden
-          ? (
-            <UI.Text variant="muted">
-              {t("tasks.live.artifactsForbidden")}
-            </UI.Text>
-          )
-          : (
-            <UI.ErrorState
-              title={t("tasks.live.artifactsError")}
-              action={
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => void query.refetch()}
-                >
-                  {t("tasks.live.retry")}
-                </UI.Button>
-              }
-            />
-          )
+        ? forbidden ? <OutputsNoAccess /> : (
+          <UI.ErrorState
+            title={t("tasks.live.artifactsError")}
+            action={
+              <UI.Button
+                variant="secondary"
+                onClick={() => void query.refetch()}
+              >
+                {t("tasks.live.retry")}
+              </UI.Button>
+            }
+          />
+        )
         : (
           <>
             {query.data.items.length === 0 && (

@@ -40,6 +40,7 @@ import {
 import { resolveSessionCredential } from "./session-credential-store.ts";
 import { SessionToolError } from "./session-tools.ts";
 import { recordAgentRefusal } from "./agent-refusal-record.ts";
+import { joinCallTransaction } from "../../platform/call-transaction.ts";
 import {
   type PgTransactionClient,
   withPgTransaction,
@@ -367,7 +368,10 @@ export function createSessionRoutes(
             execute: (offered, claim) =>
               options.sessionTools.execute(
                 offered.name,
-                dispatchedContext(request, claim.attemptId, claim),
+                joinCallTransaction(
+                  dispatchedContext(request, claim.attemptId, claim),
+                  transaction,
+                ),
                 body.arguments ?? {},
               ),
           })]);

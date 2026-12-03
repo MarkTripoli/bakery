@@ -3,6 +3,7 @@ import * as UI from "@bakery/ui";
 import { MenuPicker } from "./MenuPicker.tsx";
 import { formatDate, formatNumber } from "@bakery/i18n";
 import { DeliveryChart } from "./delivery/DeliveryChart.tsx";
+import { NoAccess } from "../app/no-access.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -61,7 +62,7 @@ export type DeliveryScreenProps = {
     | "noRepository"
     | "emptyPeriod"
     | "badPeriod"
-    | "notFound";
+    | "noAccess";
   readonly figures: Readonly<Record<(typeof FIGURES)[number]["show"], Figure>>;
   readonly freshness: Freshness | null;
   readonly offline: boolean;
@@ -188,15 +189,17 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
   const { state } = props;
   const phone = useShellViewport() === "phone";
 
-  if (state === "notFound") {
+  if (state === "noAccess") {
     return (
-      <UI.EmptyState
-        description={translate("delivery.notFound.body")}
-        inset="page"
-        layout="centered"
-        title={translate("delivery.notFound.title")}
-        variant="filtered"
-      />
+      <UI.Stack data-testid="delivery-page" gap="spacious">
+        <UI.PageHeader
+          description={translate("delivery.description")}
+          flush
+          title={translate("delivery.title")}
+          variant="list"
+        />
+        <NoAccess page={translate("delivery.title")} />
+      </UI.Stack>
     );
   }
 

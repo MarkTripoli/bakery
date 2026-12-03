@@ -14,6 +14,7 @@ import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { FileDetails, type FileTab } from "./files/FileDetails.tsx";
 import { FileOpened } from "./files/FileOpened.tsx";
@@ -228,6 +229,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   ];
 
   const failed = atTop ? roots.isError : chain.isError || entries.isError;
+  const refuses = useAccessRefusal();
+  const refused = failed &&
+    refuses(atTop ? roots.error : chain.error ?? entries.error);
   const retry = () => {
     if (atTop) void roots.refetch();
     else if (chain.isError) void chain.refetch();
@@ -283,6 +287,23 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         })}
     />
   );
+
+  if (refused) {
+    return (
+      <>
+        <ShellActiveNavigation id="files" />
+        <UI.Stack gap="spacious" data-testid="files-page">
+          <UI.PageHeader
+            variant="list"
+            flush
+            title={translate("files.title")}
+            subtitle={translate("files.description")}
+          />
+          <NoAccess page={translate("files.title")} />
+        </UI.Stack>
+      </>
+    );
+  }
 
   return (
     <>

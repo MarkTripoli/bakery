@@ -1233,7 +1233,7 @@ test("a denied read says there is no access and draws no steps", async ({ page }
   await page.goto(`/tasks/${id}`);
   const section = page.getByTestId("delivery-section");
   await expect(section).toContainText(
-    "You do not have access to this run's delivery status.",
+    "You don't have access to this task's outputs. Ask an administrator.",
   );
   await expect(section.getByTestId("delivery-settled")).toHaveCount(0);
   await expect(section.getByTestId("delivery-details")).toHaveCount(0);
