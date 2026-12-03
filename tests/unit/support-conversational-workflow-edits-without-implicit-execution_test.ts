@@ -1,5 +1,9 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertStringIncludes } from "@std/assert";
 import { summarizeWorkflowEdit } from "../../apps/server/src/modules/workflows/edit-proposal-summary.ts";
+import { openConversationWorkflowDrafts } from "../../apps/server/src/modules/workflows/opened-drafts.ts";
+import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
+import { coordinatorPrompt } from "../../apps/worker/src/claude-coordinator.ts";
+import { buildCoordinatorTurnJobInput } from "../../packages/contracts/src/coordinator-turn.ts";
 
 const VALID = Object.freeze({
   valid: true,
@@ -114,4 +118,63 @@ Deno.test("a non-object document counts as having no steps", () => {
     steps: [{ id: "a", uses: "workflow.noop" }],
   }, VALID);
   assertEquals(summary.stepsAdded, ["a"]);
+});
+
+Deno.test("the coordinator is told how to refine a listed workflow and that a proposal never publishes or runs", () => {
+  const workflowId = crypto.randomUUID();
+  const prompt = coordinatorPrompt(buildCoordinatorTurnJobInput({
+    turnId: crypto.randomUUID(),
+    conversationId: crypto.randomUUID(),
+    contextThroughSequence: "1",
+    messages: [],
+    scope: { applicationId: null, repositoryId: null, taskId: null },
+    openQuestions: [],
+    currentPlanRevision: null,
+    workflowDrafts: [{
+      workflowId,
+      name: "Weekly update",
+      draftVersion: 3,
+      definition: { kind: "fixed", steps: [] },
+    }],
+  }));
+  assertStringIncludes(prompt, '"type":"definitionProposal"');
+  assertStringIncludes(prompt, "A proposal never publishes, activates or runs");
+  assertStringIncludes(prompt, "agent.freeform");
+  assertStringIncludes(prompt, workflowId);
+});
+
+function openedBy(rows: readonly unknown[], showDefinitions: boolean) {
+  return openConversationWorkflowDrafts(
+    {
+      query: () => Promise.resolve({ rows }),
+    } as unknown as PgTransactionClient,
+    {
+      organizationId: crypto.randomUUID(),
+      conversationId: crypto.randomUUID(),
+      showDefinitions,
+    },
+  );
+}
+
+Deno.test("definitions that do not fit the turn's room are withheld while every draft version stays pinned", async () => {
+  const row = (index: number, size: number) => ({
+    workflow_id: `workflow-${index}`,
+    name: `flow ${index}`,
+    latest_version_id: `version-${index}`,
+    draft_version: index,
+    definition: { filler: "x".repeat(size) },
+  });
+  const rows = [row(1, 20_000), row(2, 20_000), row(3, 100)];
+  assertEquals(
+    (await openedBy(rows, true)).map((
+      { draftVersion, definition },
+    ) => [draftVersion, definition !== null]),
+    [[1, true], [2, false], [3, true]],
+  );
+  assertEquals(
+    (await openedBy(rows, false)).map((
+      { draftVersion, definition },
+    ) => [draftVersion, definition]),
+    [[1, null], [2, null], [3, null]],
+  );
 });

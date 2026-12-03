@@ -21,6 +21,7 @@ export type { CoordinatorEffect } from "@bakery/contracts/coordinator-turn";
 import {
   type CoordinatorEffect,
   CoordinatorEffectSchema,
+  type CoordinatorWorkflowDraft,
 } from "@bakery/contracts/coordinator-turn";
 
 export const CoordinatorFailureSchema = z.object({
@@ -70,6 +71,7 @@ export type CoordinatorTurnInput = Readonly<{
   }>;
   openQuestions: readonly unknown[];
   currentPlanRevision: unknown | null;
+  workflowDrafts: readonly CoordinatorWorkflowDraft[];
 }>;
 
 export type CoordinatorTurnResult =

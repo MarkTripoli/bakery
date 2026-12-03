@@ -122,6 +122,8 @@ export const COORDINATOR_TURN_ACTION = "coordinator.turn";
 export const COORDINATOR_INPUT_MAX_BYTES = 100_000;
 /** `buildCoordinatorTurnJobInput` trims the transcript to this many bytes. */
 export const COORDINATOR_INPUT_TARGET_BYTES = 90_000;
+export const COORDINATOR_WORKFLOW_DRAFTS_MAX = 20;
+export const COORDINATOR_DRAFT_DEFINITIONS_MAX_BYTES = 24_000;
 /**
  * Worker terminal result payload cap is `WORKER_RESULT_MAX_BYTES` = 32_000
  * (apps/worker/src/types.ts:19, enforced at supervisor-execution.ts:1111).
@@ -245,6 +247,27 @@ export const CoordinatorTurnMessageSchema = z.object({
   body: z.string().max(100_000).describe("Message body text."),
 }).strict().describe("One transcript message shown to the coordinator agent.");
 
+export const CoordinatorWorkflowDraftSchema = z.object({
+  workflowId: z.uuid().describe(
+    "Workflow this conversation's coordinator proposed and a person accepted; a definition proposal naming it changes it.",
+  ),
+  name: z.string().min(1).max(200).describe("Workflow name a person sees."),
+  draftVersion: orNull(
+    z.number().int().positive().describe("Draft version number."),
+    "Draft version the turn opened; null when the workflow has only a published version.",
+  ),
+  definition: orNull(
+    z.record(recordKey, z.unknown().describe("Definition field value."))
+      .describe("Workflow definition document."),
+    "Workflow definition as the turn opened it; null when it is not shown to this turn.",
+  ),
+}).strict().describe(
+  "One workflow this conversation may refine, as it stood when the turn started.",
+);
+export type CoordinatorWorkflowDraft = z.infer<
+  typeof CoordinatorWorkflowDraftSchema
+>;
+
 export const CoordinatorTurnJobInputSchema = z.object({
   turnId: z.uuid().describe("Conversation turn this job answers."),
   conversationId: z.uuid().describe("Conversation the turn belongs to."),
@@ -275,6 +298,13 @@ export const CoordinatorTurnJobInputSchema = z.object({
     ).describe("Current plan revision context as stored."),
     "Current plan revision context, or null.",
   ),
+  workflowDrafts: z.array(CoordinatorWorkflowDraftSchema).max(
+    COORDINATOR_WORKFLOW_DRAFTS_MAX,
+  ).describe("Workflows this conversation may refine, newest first.")
+    .optional()
+    .describe(
+      "Workflows this conversation may refine; omitted when it has none.",
+    ),
   limits: z.object({
     maxEffects: z.number().int().describe("Most effects the answer may hold."),
     maxReplyBytes: z.number().int().describe("Largest reply body in bytes."),
@@ -320,6 +350,7 @@ export type CoordinatorTurnSource = Readonly<{
   }>;
   openQuestions: readonly unknown[];
   currentPlanRevision: unknown | null;
+  workflowDrafts?: readonly CoordinatorWorkflowDraft[];
 }>;
 
 /** Build the job input, dropping oldest messages until it fits 90000 bytes. */
@@ -353,6 +384,14 @@ export function buildCoordinatorTurnJobInput(
         .currentPlanRevision as CoordinatorTurnJobInput[
           "currentPlanRevision"
         ],
+      ...(source.workflowDrafts?.length
+        ? {
+          workflowDrafts: source.workflowDrafts.slice(
+            0,
+            COORDINATOR_WORKFLOW_DRAFTS_MAX,
+          ),
+        }
+        : {}),
       limits: {
         maxEffects: 20,
         maxReplyBytes: MAX_REPLY_BYTES,
