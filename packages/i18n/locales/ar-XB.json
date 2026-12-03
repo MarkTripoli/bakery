@@ -9110,5 +9110,6 @@
   "library.workflow.editor.unlisted.failure.changed": "⟪This workflow changed since you opened it. Try again.⟫",
   "library.workflow.editor.unlisted.failure.forbidden": "⟪Only organization administrators can save to the Library.⟫",
   "library.workflow.editor.unlisted.failure.offline": "⟪You are offline. Try again when you are back online.⟫",
-  "library.workflow.editor.unlisted.failure.failed": "⟪It could not be saved. Try again in a moment.⟫"
+  "library.workflow.editor.unlisted.failure.failed": "⟪It could not be saved. Try again in a moment.⟫",
+  "library.workflow.editor.unlisted.published": "⟪This workflow came from a conversation and is not in the Library yet. Save it to the Library to use it elsewhere.⟫"
 }

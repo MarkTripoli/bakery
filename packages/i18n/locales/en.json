@@ -7178,6 +7178,7 @@
   "library.workflow.editor.history.reload": "Reload",
   "library.workflow.editor.history.undoFailed": "The change could not be undone. Try again.",
   "library.workflow.editor.unlisted.notice": "This workflow came from a conversation and is not in the Library yet. Publish it, then save it to the Library to use it elsewhere.",
+  "library.workflow.editor.unlisted.published": "This workflow came from a conversation and is not in the Library yet. Save it to the Library to use it elsewhere.",
   "library.workflow.editor.unlisted.openConversation": "Open the conversation",
   "library.workflow.editor.unlisted.saved": "It is already in the Library.",
   "library.workflow.editor.unlisted.earlier": "An earlier version is in the Library.",

@@ -430,7 +430,7 @@ export function WorkflowEditorPage(
   const [historyOpen, setHistoryOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [savingToLibrary, setSavingToLibrary] = useState<string | null>(null);
-  const library = useLibraryListing(workflow.data, versions.data?.items ?? []);
+  const library = useLibraryListing(workflow.data, versions.data?.items);
   const [notice, setNotice] = useEditorNotice(editor);
   // null until the version being edited is known: an unknown baseline is not a
   // change, so the leave warning is never armed on a page nobody has touched.

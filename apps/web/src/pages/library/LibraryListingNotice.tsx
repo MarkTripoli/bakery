@@ -16,11 +16,13 @@ export function LibraryListingNotice(
       <UI.Stack gap="compact">
         <UI.Text>
           {translate(
-            listing.kind === "saved"
+            listing.kind === "unsaved"
+              ? listing.published
+                ? "library.workflow.editor.unlisted.published"
+                : "library.workflow.editor.unlisted.notice"
+              : listing.kind === "saved"
               ? "library.workflow.editor.unlisted.saved"
-              : listing.kind === "earlier"
-              ? "library.workflow.editor.unlisted.earlier"
-              : "library.workflow.editor.unlisted.notice",
+              : "library.workflow.editor.unlisted.earlier",
           )}
         </UI.Text>
         {listing.kind === "unsaved"

@@ -48,6 +48,8 @@ const savedCopy = (revision: number) =>
 
 const NOT_SAVED =
   "This workflow came from a conversation and is not in the Library yet. Publish it, then save it to the Library to use it elsewhere.";
+const PUBLISHED_NOT_SAVED =
+  "This workflow came from a conversation and is not in the Library yet. Save it to the Library to use it elsewhere.";
 const SAVED = "It is already in the Library.";
 const EARLIER = "An earlier version is in the Library.";
 const SAVE = "Save to the Library…";
@@ -109,7 +111,7 @@ test("before publishing, the editor says it is not in the Library and links back
 
 test("Save to the Library copies the published version under the name given", async ({ page }) => {
   const seen = await open(page);
-  await expect(page.getByText(NOT_SAVED)).toBeVisible();
+  await expect(page.getByText(PUBLISHED_NOT_SAVED)).toBeVisible();
   await openDialog(page);
   await expect(dialog(page).getByLabel("Name")).toHaveValue("Release train");
   await expect(dialog(page)).toContainText(
@@ -120,7 +122,7 @@ test("Save to the Library copies the published version under the name given", as
   await submit(page).click();
   await expect(dialog(page)).toBeHidden();
   await expect(page.getByText(SAVED)).toBeVisible();
-  await expect(page.getByText(NOT_SAVED)).toHaveCount(0);
+  await expect(page.getByText(PUBLISHED_NOT_SAVED)).toHaveCount(0);
   await expect(openIt(page)).toHaveAttribute(
     "href",
     `/library/workflows/${uuid(501)}`,
@@ -227,7 +229,7 @@ test("a refusal for permission is said in the dialog", async ({ page }) => {
 
 test("someone who cannot manage workflows reads the notice and gets no Save", async ({ page }) => {
   await open(page, { role: "developer" });
-  await expect(page.getByText(NOT_SAVED)).toBeVisible();
+  await expect(page.getByText(PUBLISHED_NOT_SAVED)).toBeVisible();
   await expect(more(page)).toHaveCount(0);
 });
 
@@ -235,6 +237,6 @@ test("a Library workflow shows no notice and no Save", async ({ page }) => {
   await open(page, {
     workflows: [{ ...WORKFLOW, visibility: "listed", origin: {} }],
   });
-  await expect(page.getByText(NOT_SAVED)).toHaveCount(0);
+  await expect(page.getByText("came from a conversation")).toHaveCount(0);
   await offersNoSave(page);
 });

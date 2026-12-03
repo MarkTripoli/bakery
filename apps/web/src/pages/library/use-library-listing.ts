@@ -10,7 +10,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 export type LibraryListing =
   | { readonly kind: "listed" }
   | { readonly kind: "unknown" }
-  | { readonly kind: "unsaved" }
+  | { readonly kind: "unsaved"; readonly published: boolean }
   | {
     readonly kind: "saved" | "earlier";
     readonly copy: WorkflowDefinitionResponse;
@@ -18,7 +18,7 @@ export type LibraryListing =
 
 export function useLibraryListing(
   workflow: WorkflowDefinitionResponse | undefined,
-  versions: readonly WorkflowVersionResponse[],
+  versions: readonly WorkflowVersionResponse[] | undefined,
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -27,7 +27,7 @@ export function useLibraryListing(
     ...libraryWorkflowsQueryOptions(api, scope),
     enabled: unlisted && Boolean(scope.organizationId),
   });
-  const published = versions
+  const published = (versions ?? [])
     .filter((item) => item.status === "published")
     .sort((a, b) => b.revision - a.revision);
   const newest = published[0];
@@ -39,13 +39,17 @@ export function useLibraryListing(
 
   const listing = ((): LibraryListing => {
     if (!unlisted) return { kind: "listed" };
-    if (library.data === undefined) return { kind: "unknown" };
+    if (library.data === undefined || versions === undefined) {
+      return { kind: "unknown" };
+    }
     for (const version of published) {
       const copy = copyOf(version.id);
       if (copy === undefined) continue;
       return { kind: version === newest ? "saved" : "earlier", copy };
     }
-    return library.data.truncated ? { kind: "unknown" } : { kind: "unsaved" };
+    return library.data.truncated
+      ? { kind: "unknown" }
+      : { kind: "unsaved", published: newest !== undefined };
   })();
 
   return {
