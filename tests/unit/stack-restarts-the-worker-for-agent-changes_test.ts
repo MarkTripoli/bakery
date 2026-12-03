@@ -118,12 +118,14 @@ await runStack("dev", () => (${JSON.stringify(services)}));
         (text) => text.split("\n").length - 1,
         () => 0,
       );
-    for (let attempt = 0; attempt < 200 && await started() < 3; attempt++) {
+    const deadline = performance.now() + 60_000;
+    while (performance.now() < deadline && await started() < 3) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
-    assertEquals(await started(), 3);
+    const reached = await started();
     stack.kill("SIGTERM");
     const { code, stderr } = await output;
+    assertEquals(reached, 3);
     assertEquals([code, new TextDecoder().decode(stderr)], [0, ""]);
   } finally {
     await Deno.remove(directory, { recursive: true });

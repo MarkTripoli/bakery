@@ -10,8 +10,10 @@ import {
   RPI_MAX_COST_USD,
   RPI_MAX_TURNS,
   RPI_PLAN_ACTION,
+  RPI_RESEARCH_ACTION,
   rpiFreeformAssignment,
   rpiOutcome,
+  rpiResearchAssignment,
 } from "../../apps/worker/src/harness-rpi.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 
@@ -92,6 +94,27 @@ Deno.test("a plan runs as a read-only freeform session on the worker's own bound
     "timeout",
   ]);
   assertEquals(derived.contextInputs, [PIN]);
+});
+
+Deno.test("notes left for a plan or research step reach the session it becomes", () => {
+  const stepNotes = ["Mind the dates."];
+  const sessions = [
+    rpiFreeformAssignment(
+      assignment(RPI_PLAN_ACTION, { ...planInput, stepNotes }),
+      { designToolAvailable: false },
+    ),
+    rpiResearchAssignment(
+      assignment(RPI_RESEARCH_ACTION, {
+        taskId: "44444444-4444-4444-8444-444444444444",
+        repositoryId: "55555555-5555-4555-8555-555555555555",
+        stepNotes,
+      }),
+    ),
+  ];
+  for (const session of sessions) {
+    const input = (session as JobAssignment).input as Record<string, unknown>;
+    assertEquals(input.stepNotes, stepNotes);
+  }
 });
 
 Deno.test("an input that is not the registered one is refused before anything runs", () => {

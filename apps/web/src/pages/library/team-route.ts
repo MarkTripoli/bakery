@@ -52,6 +52,12 @@ export function escalationName(
     : targetName(route, route.escalation, translate);
 }
 
+export function holdsSeatRunsCannotStart(route: TreeRoute): boolean {
+  return route.seats.some((seat) =>
+    seat.workflow !== undefined || seat.step.uses !== "agent.freeform"
+  );
+}
+
 export function teamSubtitle(
   route: TreeRoute,
   translate: Say,

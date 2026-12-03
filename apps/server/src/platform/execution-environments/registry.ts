@@ -14,6 +14,11 @@ export type ExecutionProviderEntry<Options> = {
   readonly createPort: (options: Options) => ExecutionEnvironmentPort;
 };
 
+export type HostedProviderOptions = {
+  readonly apiKey: string | null;
+  readonly region: string | null;
+};
+
 export const LOCAL_FAKE_EXECUTION_PROVIDER = Object.freeze(
   {
     identity: LOCAL_FAKE_PROVIDER_IDENTITY,
@@ -24,7 +29,7 @@ export const LOCAL_FAKE_EXECUTION_PROVIDER = Object.freeze(
 );
 
 export const DEPLOYED_EXECUTION_PROVIDERS: readonly ExecutionProviderEntry<
-  never
+  HostedProviderOptions
 >[] = Object.freeze([]);
 
 export const LOCAL_DEVELOPMENT_EXECUTION_PROVIDERS = Object.freeze(
@@ -37,7 +42,7 @@ type AnyExecutionProviderEntry =
   | typeof DEPLOYED_EXECUTION_PROVIDERS[number]
   | typeof LOCAL_DEVELOPMENT_EXECUTION_PROVIDERS[number];
 
-function providersFor(
+export function executionProvidersFor(
   audience: ExecutionProviderAudience,
 ): readonly AnyExecutionProviderEntry[] {
   return audience === "deployed" ? DEPLOYED_EXECUTION_PROVIDERS : [
@@ -54,11 +59,13 @@ export function executionProviderForSlug(
   slug: string,
   audience: ExecutionProviderAudience = "deployed",
 ): AnyExecutionProviderEntry | undefined {
-  return providersFor(audience).find((entry) => entry.identity.slug === slug);
+  return executionProvidersFor(audience).find((entry) =>
+    entry.identity.slug === slug
+  );
 }
 
 export function executionProviderDefects(
-  identities: readonly ExecutionProviderIdentity[] = providersFor(
+  identities: readonly ExecutionProviderIdentity[] = executionProvidersFor(
     "local_development",
   ).map((entry) => entry.identity),
 ): string[] {

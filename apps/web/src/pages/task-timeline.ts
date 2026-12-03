@@ -52,9 +52,73 @@ const KNOWN_STEPS = {
   implement: "tasks.timeline.step.implement",
 } as const;
 
-export function stepTitle(t: Translator, stepKey: string): string {
+const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
+
+export function loopedStep(
+  stepKey: string,
+): { leaf: string; pass: number } | null {
+  const match = LOOPED_STEP_KEY.exec(stepKey);
+  return match === null ? null : { pass: Number(match[1]), leaf: match[2]! };
+}
+
+type StepPass = NonNullable<RunStep["passes"]>[number];
+
+export type PlacedStep = {
+  stepKey: string;
+  passes?: readonly StepPass[];
+};
+
+export function unplacedStepTitle(t: Translator, stepKey: string): string {
   const known = KNOWN_STEPS[stepKey as keyof typeof KNOWN_STEPS];
   return known ? t(known) : capitalized(stepName(stepKey));
+}
+
+function passTitle(
+  t: Translator,
+  title: string,
+  { loop, pass, max }: StepPass,
+): string {
+  if (loop === "forEach") {
+    return t("tasks.run.step.item", { step: title, item: pass });
+  }
+  if (loop === "repeat") {
+    return t("tasks.run.step.round", { step: title, round: pass });
+  }
+  return pass === max
+    ? t("tasks.run.step.decides", { seat: title })
+    : t("tasks.run.step.turn", { seat: title, turn: pass });
+}
+
+export function stepTitle(t: Translator, step: PlacedStep): string {
+  const looped = loopedStep(step.stepKey);
+  if (looped === null) return unplacedStepTitle(t, step.stepKey);
+  const title = unplacedStepTitle(t, looped.leaf);
+  if (step.passes !== undefined && step.passes.length > 0) {
+    return step.passes.reduceRight(
+      (inner, pass) => passTitle(t, inner, pass),
+      title,
+    );
+  }
+  return looped.pass === 0
+    ? title
+    : t("tasks.run.step.numbered", { step: title, number: looped.pass });
+}
+
+export function stepTitleAmong(
+  t: Translator,
+  steps: readonly PlacedStep[],
+  stepKey: string,
+): string {
+  return stepTitle(
+    t,
+    steps.find((step) => step.stepKey === stepKey) ?? { stepKey },
+  );
+}
+
+export function stepPhrase(t: Translator, step: PlacedStep): string {
+  return loopedStep(step.stepKey) === null
+    ? stepName(step.stepKey)
+    : stepTitle(t, step);
 }
 
 export function repeatedStepKeys(
@@ -77,12 +141,15 @@ export function passName(
 
 export function stepLabels(
   t: Translator,
-  steps: readonly Pick<RunStep, "id" | "stepKey" | "iteration">[],
+  steps: readonly (
+    & Pick<RunStep, "id" | "stepKey" | "iteration">
+    & Partial<Pick<RunStep, "passes">>
+  )[],
 ): ReadonlyMap<string, string> {
   const repeated = repeatedStepKeys(steps);
   return new Map(steps.map((step) => [
     step.id,
-    passName(t, stepTitle(t, step.stepKey), step, repeated),
+    passName(t, stepTitle(t, step), step, repeated),
   ]));
 }
 
@@ -140,6 +207,11 @@ export function mergeByTime<Step extends Dated, Extra extends Dated>(
   return [...merged, ...waiting];
 }
 
+function reachedSeatLimit(step: Pick<RunStep, "error">): boolean {
+  return (step.error as { code?: unknown } | null | undefined)?.code ===
+    "FREEFORM_HANDOFF_CAPPED";
+}
+
 export function stepTimelineEvents(
   steps: readonly RunStep[],
   t: Translator,
@@ -160,6 +232,8 @@ export function stepTimelineEvents(
         ? undefined
         : hasHarnessFault(step)
         ? t("tasks.timeline.stepFault")
+        : reachedSeatLimit(step)
+        ? t("tasks.timeline.seatCapped")
         : budgetKey
         ? t(budgetKey)
         : undefined,

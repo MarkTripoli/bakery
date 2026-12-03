@@ -1,12 +1,13 @@
 import type * as UI from "@bakery/ui";
 import type { Translator } from "@bakery/i18n";
 import { RouterLink } from "../../app/router-link.tsx";
-import { stepTitle } from "../task-timeline.ts";
+import { type PlacedStep, stepTitleAmong } from "../task-timeline.ts";
 import { LINK_SLOT, withLink } from "../with-link.tsx";
 import { actorLabel, refusalSentence, type RunActivity } from "./model.ts";
 
 export function runActivityEvents(
   entries: readonly RunActivity[],
+  steps: readonly PlacedStep[],
   t: Translator,
   formatTime: (iso: string) => string,
 ): UI.RunTimelineEvent[] {
@@ -17,7 +18,9 @@ export function runActivityEvents(
       time: entry.at,
       timeLabel: formatTime(entry.at),
     };
-    const step = entry.stepKey === null ? null : stepTitle(t, entry.stepKey);
+    const step = entry.stepKey === null
+      ? null
+      : stepTitleAmong(t, steps, entry.stepKey);
     switch (entry.kind) {
       case "started_by_agent":
         return [];

@@ -6,7 +6,7 @@ import { useBakeryApi } from "../../api/context.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { stepTitle } from "../task-timeline.ts";
+import { type PlacedStep, stepTitleAmong } from "../task-timeline.ts";
 import { Chooser } from "./Chooser.tsx";
 import {
   cardCopy,
@@ -28,11 +28,12 @@ type Notice = Readonly<{ tone: "success" | "warning"; text: string }>;
  * incident closes the offer goes and the card goes with it, without a notice.
  */
 export function RouteWaiting(
-  { taskId, runId, offers, failed, retrying, onRetry }: {
+  { taskId, runId, offers, steps, failed, retrying, onRetry }: {
     readonly taskId: string;
     readonly runId: string;
     /** The offers old enough to show, oldest first. */
     readonly offers: readonly Offer[];
+    readonly steps: readonly PlacedStep[];
     /** The run waits on a model, but the choices could not be read. */
     readonly failed: boolean;
     readonly retrying: boolean;
@@ -199,7 +200,7 @@ export function RouteWaiting(
           offer,
           t,
           when,
-          (key) => stepTitle(t, key),
+          (key) => stepTitleAmong(t, steps, key),
         );
         const isOpen = openStep === offer.runStepId;
         return (
@@ -241,6 +242,7 @@ export function RouteWaiting(
                   key={`${open.runStepId}:${open.incidentGeneration}:${open.runVersion}`}
                   money={money}
                   offer={open}
+                  stepName={stepTitleAmong(t, steps, open.stepKey)}
                   onContinue={(target) => void submit(target)}
                   onKeep={closeChooser}
                   phone={phone}

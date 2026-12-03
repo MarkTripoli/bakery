@@ -1,4 +1,6 @@
 import { assertEquals } from "@std/assert";
+import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
+import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
   mergeByTime,
   stepLabels,
@@ -66,9 +68,12 @@ Deno.test("the list holds the steps and nothing about the run itself", () => {
 });
 
 Deno.test("a step reads as its title, or as its key in words", () => {
-  assertEquals(stepTitle(t, "implement"), "tasks.timeline.step.implement");
-  assertEquals(stepTitle(t, "flow.hold"), "Flow hold");
-  assertEquals(stepTitle(t, "design_signoff"), "Design signoff");
+  assertEquals(
+    stepTitle(t, { stepKey: "implement" }),
+    "tasks.timeline.step.implement",
+  );
+  assertEquals(stepTitle(t, { stepKey: "flow.hold" }), "Flow hold");
+  assertEquals(stepTitle(t, { stepKey: "design_signoff" }), "Design signoff");
   assertEquals(
     stepTimelineEvents([step("s1", { stepKey: "flow.hold" })], t)[0]!.title,
     "Flow hold",
@@ -94,5 +99,90 @@ Deno.test("each pass of a repeated step is named by its pass number", () => {
   assertEquals(
     stepTimelineEvents(steps, withPass).map((row) => row.title),
     ["Gate, pass 1", "Gate, pass 2", "Flow hold"],
+  );
+});
+
+const named =
+  ((key: string, values?: Record<string, unknown>) =>
+    values === undefined
+      ? key
+      : `${key.split(".").at(-1)}:${
+        Object.values(values).join(":")
+      }`) as typeof t;
+
+const team = (pass: number) => [{ loop: "route" as const, pass, max: 3 }];
+
+Deno.test("a team visit reads as its seat and turn, and the last one as deciding", () => {
+  assertEquals(
+    stepTitle(named, { stepKey: "team@2.lead_reviewer", passes: team(2) }),
+    "turn:Lead reviewer:2",
+  );
+  assertEquals(
+    stepTitle(named, { stepKey: "team@3.writer", passes: team(3) }),
+    "decides:Writer",
+  );
+  assertEquals(
+    [
+      ...stepLabels(named, [
+        step("s1", { stepKey: "team@1.writer", passes: team(1) }),
+      ]),
+    ],
+    [["s1", "turn:Writer:1"]],
+  );
+});
+
+Deno.test("a repeat reads as a round and a for-each as an item, outer loops included", () => {
+  assertEquals(
+    stepTitle(named, {
+      stepKey: "fixes@1.repair",
+      passes: [{ loop: "repeat", pass: 1, max: 4 }],
+    }),
+    "round:Repair:1",
+  );
+  assertEquals(
+    stepTitle(named, {
+      stepKey: "files@2.fixes@3.repair",
+      passes: [
+        { loop: "forEach", pass: 2, max: 5 },
+        { loop: "repeat", pass: 3, max: 3 },
+      ],
+    }),
+    "item:round:Repair:3:2",
+  );
+});
+
+Deno.test("only a seat stopped by its limit is told to raise it", () => {
+  const reason = (code: string) =>
+    stepTimelineEvents(
+      [step("s1", { status: "failed", error: { code } })],
+      t,
+    )[0]!.reason;
+  assertEquals(reason("FREEFORM_HANDOFF_CAPPED"), "tasks.timeline.seatCapped");
+  assertEquals(reason("FREEFORM_HANDOFF_INVALID"), undefined);
+});
+
+Deno.test("a loop step the server did not place keeps its number, and the first attempt reads as the step", () => {
+  assertEquals(
+    stepTitle(named, { stepKey: "fixes@2.repair" }),
+    "numbered:Repair:2",
+  );
+  assertEquals(stepTitle(named, { stepKey: "fixes@0.repair" }), "Repair");
+});
+
+Deno.test("requests from two turns of a team read apart", () => {
+  const request = (pass: number) =>
+    ({
+      stepKey: `team@${pass}.reviewer`,
+      passes: team(pass),
+    }) as unknown as RunRequestResponse;
+  assertEquals(stepWords(named, request(1)), "turn:Reviewer:1");
+  assertEquals(stepWords(named, request(2)), "turn:Reviewer:2");
+  assertEquals(
+    stepWords(named, { stepKey: "implement" } as RunRequestResponse),
+    "implement",
+  );
+  assertEquals(
+    stepWords(named, { stepKey: null } as RunRequestResponse),
+    null,
   );
 });

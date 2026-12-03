@@ -50,6 +50,7 @@ export function idempotencyLockKey(options: {
 const IDEMPOTENCY_TTL_SQL = "interval '24 hours'";
 type IdempotencyRow = {
   request_digest: string;
+  status: string;
   response_status: number | null;
   response_body: string | null;
   response_headers: unknown;
@@ -148,7 +149,7 @@ export async function readScopedCommandReplay(options: {
   }
   const digest = await commandFingerprint({ metadata, input });
   const existing = await transaction.query<IdempotencyRow>(
-    `select request_digest, response_status, response_body,
+    `select request_digest, status, response_status, response_body,
             response_headers
          from bakery.idempotency_records
          where scope = $1 and organization_id is not distinct from $2
@@ -167,9 +168,90 @@ export async function readScopedCommandReplay(options: {
     if (row.request_digest !== digest) {
       throw new StandardError({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" });
     }
+    if (row.status === "in_progress") {
+      throw new StandardError({ code: "IDEMPOTENCY_IN_FLIGHT" });
+    }
     return decodeEnvelope(row);
   }
   return undefined;
+}
+
+export type CommandClaim = Readonly<{
+  scope: ReplayScope["scope"];
+  organizationId: string | null;
+  principalId: string;
+  operation: string;
+  key: string;
+}>;
+
+export async function claimCommandReplay(options: {
+  context: ActionContext;
+  input: unknown;
+  metadata: NormalizedCommandMetadata;
+  holdMs: number;
+}): Promise<CommandClaim> {
+  const { transaction, scope, organizationId, principalId } =
+    requireReplayScope(options.context);
+  const claim = {
+    scope,
+    organizationId,
+    principalId,
+    operation: options.metadata.operation,
+    key: options.metadata.idempotencyKey,
+  };
+  await transaction.query(
+    `insert into bakery.idempotency_records as record (
+       scope, organization_id, principal_id, operation, key,
+       request_digest, status, expires_at
+     ) values (
+       $1, $2, $3, $4, $5, $6, 'in_progress',
+       now() + make_interval(secs => $7)
+     )
+     on conflict on constraint idempotency_records_scope_unique
+     do update set
+       request_digest = excluded.request_digest,
+       status = excluded.status,
+       response_status = null,
+       response_body = null,
+       response_headers = null,
+       updated_at = current_timestamp,
+       expires_at = excluded.expires_at
+     where record.expires_at <= current_timestamp`,
+    [
+      claim.scope,
+      claim.organizationId,
+      claim.principalId,
+      claim.operation,
+      claim.key,
+      await commandFingerprint(options),
+      options.holdMs / 1000,
+    ],
+  );
+  return claim;
+}
+
+export async function releaseCommandClaim(
+  queryable: Pick<PgTransactionClient, "query">,
+  claim: CommandClaim,
+): Promise<void> {
+  await queryable.query(
+    "select pg_advisory_xact_lock(hashtextextended($1::text, 0))",
+    [idempotencyLockKey(claim)],
+  );
+  await queryable.query(
+    `update bakery.idempotency_records
+        set expires_at = current_timestamp, updated_at = current_timestamp
+      where scope = $1 and organization_id is not distinct from $2
+        and principal_id = $3 and operation = $4 and key = $5
+        and status = 'in_progress'`,
+    [
+      claim.scope,
+      claim.organizationId,
+      claim.principalId,
+      claim.operation,
+      claim.key,
+    ],
+  );
 }
 
 export async function storeScopedCommandReplay(options: {
