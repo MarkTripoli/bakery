@@ -229,7 +229,7 @@ export function StepPanel(
           ),
         })}
       >
-        <TeamPanelBody target={target} />
+        <TeamPanelBody target={target} canViewCode={onViewAsCode !== null} />
       </UI.InspectorPanel>
     );
   }
@@ -883,8 +883,9 @@ function SkillRow(
 }
 
 export function TeamPanelBody(
-  { target }: {
+  { target, canViewCode }: {
     readonly target: Extract<PanelTarget, { readonly kind: "team" }>;
+    readonly canViewCode: boolean;
   },
 ) {
   const { translate } = useI18n();
@@ -960,7 +961,13 @@ export function TeamPanelBody(
         </UI.Text>
         {target.limits.map((line) => <UI.Text key={line}>{line}</UI.Text>)}
       </UI.Stack>
-      <UI.Text variant="muted">{say("library.editor.team.panel.edit")}</UI.Text>
+      {canViewCode
+        ? (
+          <UI.Text variant="muted">
+            {say("library.editor.team.panel.edit")}
+          </UI.Text>
+        )
+        : null}
     </UI.Stack>
   );
 }

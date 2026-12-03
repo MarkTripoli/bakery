@@ -340,7 +340,6 @@ export function WorkflowDiagram(
         <UI.StepCard
           aria-label={seatName(seat, say)}
           title={seatName(seat, say)}
-          selected={selectedId === group.id}
           summary={filledBy(seat, say, agentName)}
           detail={
             <>
@@ -800,7 +799,6 @@ export function WorkflowDiagram(
               data-seat={seat.id}
               key={seat.step.id}
               onSelect={canManage ? () => onSelect(node.id) : undefined}
-              selected={selectedId === node.id}
               summary={
                 <>
                   {seat.id === route.entry ? startsHere : null}{" "}
