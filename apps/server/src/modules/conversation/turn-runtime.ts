@@ -12,6 +12,12 @@ import { organizationId as toOrganizationId } from "@bakery/contracts/contracts"
 import { principalId as toPrincipalId } from "@bakery/contracts/contracts";
 import { resolveOrganizationActor } from "../auth/adapters/authority-postgres.ts";
 import { authorize } from "../auth/application/authorize.ts";
+import type { OrganizationActor } from "../auth/application/authority.ts";
+import {
+  maskWorkflowDefinitions,
+  type OpenedWorkflowDraft,
+  pinTurnWorkflowDrafts,
+} from "../workflows/opened-drafts.ts";
 import { lockConversationScope } from "./postgres.ts";
 import {
   queueSlackProgressClose,
@@ -22,6 +28,7 @@ import { slackStopTurnBlock } from "../integrations/slack-question-buttons.ts";
 import { allocateConversationFeedSequence } from "./feed-sequence.ts";
 import {
   definitionProposalProblem,
+  lockProposalTargets,
   proposeWorkflowDefinitions,
 } from "../workflows/definition-proposals.ts";
 import { pushCoordinatorCancelToWorker } from "./coordinator-worker.ts";
@@ -241,13 +248,12 @@ async function finishTurn(
   return version;
 }
 
-/** Current authority and scope of the requester; any denial revokes the turn. */
-async function authorityHolds(
+async function authorizedRequester(
   transaction: PgTransactionClient,
   organizationId: string,
   conversationId: string,
   authorId: string | null,
-): Promise<boolean> {
+): Promise<OrganizationActor | null> {
   try {
     await lockConversationScope(
       transaction,
@@ -255,18 +261,45 @@ async function authorityHolds(
       conversationId,
       "update",
     );
-    if (authorId === null) return false;
+    if (authorId === null) return null;
     const actor = await resolveOrganizationActor(
       transaction,
       toPrincipalId(authorId),
       toOrganizationId(organizationId),
     );
     authorize(actor, "message:write");
+    return actor;
+  } catch (error) {
+    if (error instanceof StandardError) return null;
+    throw error;
+  }
+}
+
+function mayReadWorkflows(actor: OrganizationActor): boolean {
+  try {
+    authorize(actor, "workflow:read");
     return true;
   } catch (error) {
     if (error instanceof StandardError) return false;
     throw error;
   }
+}
+
+async function requesterMayReadWorkflows(
+  database: PgDatabase,
+  organizationId: string,
+  conversationId: string,
+  authorId: string | null,
+): Promise<boolean> {
+  return await withPgTransaction(database, async (transaction) => {
+    const requester = await authorizedRequester(
+      transaction,
+      organizationId,
+      conversationId,
+      authorId,
+    );
+    return requester !== null && mayReadWorkflows(requester);
+  });
 }
 
 /**
@@ -329,50 +362,52 @@ export async function claimNextTurn(
         code: "canceled",
       } as const;
     }
-    const allowed = await authorityHolds(
+    const requester = await authorizedRequester(
       transaction,
       organizationId,
       conversationId,
       turn.author_id,
     );
-    const refusal = !allowed
-      ? problem(
-        "authority_revoked",
-        "Requester authority or conversation scope was revoked before execution",
-        403,
-      )
-      : turn.agent_version_id === null
-      ? problem(
-        "coordinator_unconfigured",
-        "No coordinator agent is configured",
-      )
-      : null;
-    if (refusal) {
+    if (!requester || turn.agent_version_id === null) {
+      const failure = requester
+        ? problem(
+          "coordinator_unconfigured",
+          "No coordinator agent is configured",
+        )
+        : problem(
+          "authority_revoked",
+          "Requester authority or conversation scope was revoked before execution",
+          403,
+        );
       await finishTurn(
         transaction,
         turn,
         organizationId,
         conversationId,
         "failed",
-        {
-          failure: refusal,
-        },
+        { failure },
       );
       return {
         kind: "terminal",
         turnId: turn.id,
         status: "failed",
-        code: refusal.code,
+        code: failure.code,
       } as const;
     }
+    const openedDrafts = await pinTurnWorkflowDrafts(transaction, {
+      organizationId,
+      conversationId,
+      turnId: turn.id,
+    });
     const claimed = await transaction.query<{ version: number }>(
       `update bakery.conversation_turns
           set status = 'active', started_at = coalesce(started_at, now()),
+              opened_workflow_drafts = coalesce(opened_workflow_drafts, $4::jsonb),
               lease_expires_at = now() + ($3 || ' milliseconds')::interval,
               updated_at = now(), version = version + 1
         where organization_id = $1 and id = $2
         returning version`,
-      [organizationId, turn.id, String(leaseMs)],
+      [organizationId, turn.id, String(leaseMs), JSON.stringify(openedDrafts)],
     );
     const version = claimed.rows[0]?.version;
     if (!version) throw new Error("CONVERSATION_TURN_CLAIM_FAILED");
@@ -419,8 +454,11 @@ async function loadInput(
     config: unknown;
     application_id: string | null;
     repository_id: string | null;
+    opened_workflow_drafts: readonly OpenedWorkflowDraft[] | null;
+    author_id: string | null;
   }>(
-    `select turn.trigger_message_id, turn.context_through_sequence::text,
+    `select turn.trigger_message_id, trigger.author_id, turn.context_through_sequence::text,
+            turn.opened_workflow_drafts,
             turn.agent_version_id, version.agent_id, version.revision,
             version.config, conversation.application_id,
             conversation.repository_id
@@ -431,6 +469,10 @@ async function loadInput(
        join bakery.conversations conversation
          on conversation.organization_id = turn.organization_id
         and conversation.id = turn.conversation_id
+       join bakery.messages trigger
+         on trigger.organization_id = turn.organization_id
+        and trigger.conversation_id = turn.conversation_id
+        and trigger.id = turn.trigger_message_id
       where turn.organization_id = $1 and turn.id = $2`,
     [organizationId, turnId],
   );
@@ -500,6 +542,22 @@ async function loadInput(
       database,
       organizationId,
       task.rows[0]?.id ?? null,
+    ),
+    workflowDrafts: maskWorkflowDefinitions(
+      row.opened_workflow_drafts ?? [],
+      await requesterMayReadWorkflows(
+        database,
+        organizationId,
+        conversationId,
+        row.author_id,
+      ),
+    ).map(
+      ({ workflowId, name, draftVersion, definition }) => ({
+        workflowId,
+        name,
+        draftVersion,
+        definition,
+      }),
     ),
   };
 }
@@ -603,6 +661,10 @@ async function applyOutcome(
       );
       return { kind: "processed", turnId, status: "failed" } as const;
     }
+    await lockProposalTargets(transaction, {
+      organizationId,
+      effects: outcome.effects,
+    });
     const replies = outcome.effects.filter((effect) => effect.type === "reply");
     let outputMessageId: string | undefined;
     let sessionId: string | undefined;

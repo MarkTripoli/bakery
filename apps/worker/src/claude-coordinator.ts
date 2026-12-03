@@ -18,6 +18,7 @@ import {
   CoordinatorTurnJobInputSchema,
   CoordinatorTurnJobOutputSchema,
 } from "../../../packages/contracts/src/coordinator-turn.ts";
+import { WORKFLOW_ACTION_NAMES } from "@bakery/contracts/workflow-action-registry";
 
 /** Default wall-clock limit of one coordinator turn. */
 export const CLAUDE_COORDINATOR_DEFAULT_TIME_LIMIT_MS = 180_000;
@@ -44,7 +45,15 @@ const SYSTEM_TEXT = [
   '- {"type":"reply","body":...}: a message to the participants.',
   '- {"type":"question","prompt":...,"options"?:[{"id","label"}],"allowFreeText"?,"expiresInSeconds"?}: ask the participants one question you need answered before planning further. Never set an audience.',
   '- {"type":"planRevision","title":...,"steps":[{"id","title","detail"}]}: propose the next plan revision. Prefer a plan once the goal is clear; ask a question first only when a real choice blocks the plan.',
+  '- {"type":"definitionProposal","workflowId"?,"name":...,"definition":{...}}: propose a new workflow, or a change to one listed under `workflowDrafts`. A person accepts or rejects it; nothing is saved before that.',
   '- {"type":"noop"}: change nothing.',
+  "",
+  "Workflow proposals:",
+  "- To change a listed workflow, pass its `workflowId` and its whole `definition` with only the requested changes. Keep every other field and step exactly as it is. Omit `workflowId` only for a new workflow.",
+  "- You cannot change a listed workflow whose `definition` is null. Say so in a reply instead.",
+  '- A new definition has the form {"kind":"fixed","steps":[{"id":...,"uses":...,"needs"?:[...],"with"?:{...}}]}. A step id is lowercase letters, digits and underscores.',
+  `- \`uses\` is one of: ${WORKFLOW_ACTION_NAMES.join(", ")}.`,
+  "- A proposal never publishes, activates or runs a workflow. When someone asks for that, or something a step needs is not set up, tell them in a reply what a person has to do.",
   "",
   "Rules:",
   "- You can never approve a plan, start work, or act for a participant. Humans approve plans.",
