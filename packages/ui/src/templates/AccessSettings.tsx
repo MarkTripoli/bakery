@@ -174,6 +174,7 @@ export function AccessSettings(
       {state === "loading"
         ? (
           <div
+            aria-busy="true"
             className="ui-access-settings__loading"
             data-testid={status?.testId}
             role="status"

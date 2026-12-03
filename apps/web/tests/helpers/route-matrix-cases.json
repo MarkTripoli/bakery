@@ -124,12 +124,12 @@
     "path": "/machines/$machineId"
   },
   {
-    "id": "machine-checks",
-    "path": "/machines/$machineId/checks"
-  },
-  {
     "id": "machine-accounts",
     "path": "/machines/$machineId/accounts"
+  },
+  {
+    "id": "machine-checks",
+    "path": "/machines/$machineId/checks"
   },
   {
     "id": "machine-work",
@@ -218,6 +218,22 @@
   {
     "id": "installation-settings",
     "path": "/installation/settings"
+  },
+  {
+    "id": "installation-alerts",
+    "path": "/installation/monitoring/alerts"
+  },
+  {
+    "id": "installation-alert-rule",
+    "path": "/installation/monitoring/alerts/$rule"
+  },
+  {
+    "id": "installation-alert-channel-new",
+    "path": "/installation/monitoring/alerts/channels/new"
+  },
+  {
+    "id": "installation-alert-channel",
+    "path": "/installation/monitoring/alerts/channels/$channelId"
   },
   {
     "id": "installation-monitoring-new",
@@ -338,6 +354,14 @@
   {
     "id": "artifact-retrieval",
     "path": "/tasks/$taskId/artifacts/$artifactId"
+  },
+  {
+    "id": "shared-document",
+    "path": "/shared/documents/$artifactId"
+  },
+  {
+    "id": "shared-conversation",
+    "path": "/shared/conversations/$conversationId"
   },
   {
     "id": "security",

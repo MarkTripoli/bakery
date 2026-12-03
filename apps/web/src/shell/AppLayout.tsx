@@ -583,6 +583,7 @@ function ShellFrame() {
   const viewport = useShellViewport();
   const navigate = useNavigate();
   const priorPath = useRef<string | null>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   // Match the presented Outlet, not the URL of a still-pending destination.
   // Switching shells early remounts the departing page and loses auth recovery.
   const pathname = useMatches({
@@ -939,15 +940,12 @@ function ShellFrame() {
       <UpdateNotices update={update} />
       <MarkAllReadToast surface="bell" />
       {update.updating ? <UpdatingPage update={update} /> : null}
-      {
-        /* Hidden, never unmounted, while Bakery is being updated (#59): what
-          was typed on the page is still there when Bakery is back. */
-      }
       <div
         data-update-cover=""
         hidden={update.updating}
+        ref={pageRef}
       >
-        <OfflineGate>
+        <OfflineGate page={pageRef}>
           <StartupGate
             enabled={needsOrganization}
             failure={restore.failure}
