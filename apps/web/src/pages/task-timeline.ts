@@ -120,12 +120,6 @@ export function budgetFaultReason(
     : undefined;
 }
 
-/**
- * The step rows of a run, from server records only: its steps and their
- * recorded faults. Nothing is inferred from timing or order. The run's own
- * state (queued, completed, failed, blocked) is not a row: the run line says it
- * once, so the list never repeats it.
- */
 type Dated = Readonly<{ time?: string }>;
 
 export function mergeByTime<Step extends Dated, Extra extends Dated>(
