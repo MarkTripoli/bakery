@@ -45168,7 +45168,7 @@ export const clientManifest = {
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                    "description": "The task an agent started, or the parent task that started this run; null for other kinds."
+                    "description": "The task an agent started, or the parent task that started this run, when the reader can open it; null otherwise."
                   },
                   {
                     "type": "null",

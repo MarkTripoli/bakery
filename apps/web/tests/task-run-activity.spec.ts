@@ -125,6 +125,7 @@ const ACTIVITY = [
     steersReviewer: true,
   }),
   entry(2, {
+    at: stamp(10),
     kind: "steered",
     actorKind: "person",
     actorName: "Ana Silva",
@@ -307,6 +308,38 @@ test.describe("what agents did, in the run record", () => {
         animations: "disabled",
       });
     }
+  });
+
+  test("steps, steers and started tasks read newest first", async ({ page }) => {
+    await open(page);
+
+    await expect(row(page, "Ana Silva steered Implement")).toBeVisible();
+    await expect(rows(page)).toHaveText([
+      /tried to steer a step/,
+      /tried to start a task/,
+      /tried to steer Implement/,
+      /Agent started Add refund rounding tests/,
+      /Agent steered Review/,
+      /^Review/,
+      /Ana Silva steered Implement/,
+      /^Implement/,
+    ]);
+  });
+
+  test("a linked task with no id stays an unlinked row", async ({ page }) => {
+    await open(page, {
+      activity: [
+        entry(0, { kind: "started_by_agent" }),
+        entry(3, { kind: "started_task" }),
+      ],
+    });
+
+    const started = row(page, "Agent started a task");
+    await expect(started).toBeVisible();
+    await expect(started.getByRole("link")).toHaveCount(0);
+    const startedBy = page.locator('[data-ui-region="started-by-agent"]');
+    await expect(startedBy).toHaveText("Started by Agent from another task");
+    await expect(startedBy.getByRole("link")).toHaveCount(0);
   });
 
   test("a run with no steps yet still shows a refusal", async ({ page }) => {
