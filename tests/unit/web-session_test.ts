@@ -404,6 +404,7 @@ function fakeApi(
     getHandoffManifest: rejecting,
     continueHandoff: rejecting,
     listRunSteps: rejecting,
+    listRunActivity: rejecting,
     listRunChecks: rejecting,
     listRunReviews: rejecting,
     listReviewFindings: rejecting,

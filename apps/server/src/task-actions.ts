@@ -75,6 +75,12 @@ export type TaskActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas.Run>
     | Promise<z.output<typeof contractSchemas.Run>>;
+  runActivityList: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.CursorQuery>,
+  ) =>
+    | z.output<typeof contractSchemas["Page<RunActivityEntry>"]>
+    | Promise<z.output<typeof contractSchemas["Page<RunActivityEntry>"]>>;
   runStepsList: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.CursorQuery>,
@@ -209,6 +215,16 @@ export function createTaskActionRegistry(
     output: contractSchemas.Run,
     policy,
     handler: handlers.runsGet,
+  });
+  registry.register({
+    name: TaskImplementedAction.RunActivityList,
+    method: HttpMethod.Get,
+    path: "/v1/runs/:id/activity",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas["Page<RunActivityEntry>"],
+    policy,
+    transactionIsolation: TransactionIsolation.RepeatableRead,
+    handler: handlers.runActivityList,
   });
   registry.register({
     name: TaskImplementedAction.RunStepsList,

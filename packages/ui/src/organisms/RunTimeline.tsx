@@ -25,6 +25,7 @@ export type RunTimelineEvent = {
   /** The time as the person reads it; `time` stays the machine value. */
   timeLabel?: string;
   title: ReactNode;
+  tone?: "muted";
 };
 
 export type RunTimelineConnectivity = "unknown" | "offline" | "reconnecting";
@@ -87,6 +88,7 @@ export function RunTimeline(
             time,
             timeLabel,
             title,
+            tone,
           },
         ) => (
           <li
@@ -95,6 +97,7 @@ export function RunTimeline(
             }`}
             data-scope={scope}
             data-state={status}
+            data-tone={tone}
             key={id}
           >
             {variant === "steps"

@@ -39,6 +39,7 @@ import {
 } from "./session-credential.ts";
 import { resolveSessionCredential } from "./session-credential-store.ts";
 import { SessionToolError } from "./session-tools.ts";
+import { recordAgentRefusal } from "./agent-refusal-record.ts";
 import {
   type PgTransactionClient,
   withPgTransaction,
@@ -299,7 +300,7 @@ async function loadHostIdentityForSession(
 async function resolveSession(
   transaction: PgTransactionClient,
   credentialToken: string,
-): Promise<{ attemptId: string; identity: WorkerIdentity }> {
+): Promise<{ claim: SessionOperationClaim; identity: WorkerIdentity }> {
   const { claim } = await resolveSessionCredential(
     transaction,
     credentialToken,
@@ -314,7 +315,7 @@ async function resolveSession(
     throw new SessionOperationError("SESSION_CREDENTIAL_INVALID");
   }
   const identity = await loadHostIdentityForSession(transaction, hostId);
-  return { attemptId: claim.attemptId, identity };
+  return { claim, identity };
 }
 
 export function createSessionRoutes(
@@ -330,7 +331,7 @@ export function createSessionRoutes(
         return await listSessionToolsForCredential({
           transaction,
           identity: session.identity,
-          attemptId: session.attemptId,
+          attemptId: session.claim.attemptId,
           credentialToken: token,
           registry: options.sessionTools.list(),
         });
@@ -350,26 +351,46 @@ export function createSessionRoutes(
     const tool = body.tool;
     const request = context.req.raw;
 
-    const result = await refusing(() =>
-      withPgTransaction(options.database, async (transaction) => {
-        const session = await resolveSession(transaction, token);
-        return await callSessionTool({
-          transaction,
-          identity: session.identity,
-          attemptId: session.attemptId,
-          credentialToken: token,
-          registry: options.sessionTools.list(),
-          tool,
-          arguments: body.arguments ?? {},
-          execute: (offered, claim) =>
-            options.sessionTools.execute(
-              offered.name,
-              dispatchedContext(request, claim.attemptId, claim),
-              body.arguments ?? {},
-            ),
-        });
-      })
-    );
+    const result = await refusing(async () => {
+      const call = await withPgTransaction(
+        options.database,
+        async (transaction) => {
+          const session = await resolveSession(transaction, token);
+          const [settled] = await Promise.allSettled([callSessionTool({
+            transaction,
+            identity: session.identity,
+            attemptId: session.claim.attemptId,
+            credentialToken: token,
+            registry: options.sessionTools.list(),
+            tool,
+            arguments: body.arguments ?? {},
+            execute: (offered, claim) =>
+              options.sessionTools.execute(
+                offered.name,
+                dispatchedContext(request, claim.attemptId, claim),
+                body.arguments ?? {},
+              ),
+          })]);
+          if (settled.status === "rejected") {
+            await recordAgentRefusal(transaction, {
+              organizationId: session.claim.organizationId,
+              principalId: session.claim.actsForPrincipalId,
+              attemptId: session.claim.attemptId,
+              tool,
+              arguments: body.arguments,
+              error: settled.reason,
+              requestId: suppliedCorrelationId(
+                request.headers.get("x-request-id"),
+              ) ?? crypto.randomUUID(),
+              traceId: getTraceId(request),
+            });
+          }
+          return settled;
+        },
+      );
+      if (call.status === "rejected") throw call.reason;
+      return call.value;
+    });
     return context.json(result);
   });
 
