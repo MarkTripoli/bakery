@@ -159,6 +159,8 @@ const STEP_CAUSED_READ_ERRORS = new Set([
   "EPERM",
   "ENOENT",
   "ENOTDIR",
+  "ELOOP",
+  "ENAMETOOLONG",
 ]);
 
 export async function contextChangeDetail(
@@ -169,11 +171,13 @@ export async function contextChangeDetail(
     const faults = await verifyContextTree(contextDir, document);
     if (faults.length === 0) return null;
     const changes = new Set(
-      faults.map((fault) =>
-        fault.reason === "added"
-          ? "a file was added beside them"
-          : `${fault.path} is ${fault.reason}`
-      ),
+      faults.map((fault) => {
+        if (fault.reason === "added") return "a file was added beside them";
+        if (fault.reason === "replaced") {
+          return "the folder holding them was replaced";
+        }
+        return `${fault.path} is ${fault.reason}`;
+      }),
     );
     return `The step changed its own pinned inputs: ${
       [...changes].join("; ")
