@@ -7,7 +7,7 @@ import {
   effectiveAccessQueryOptions,
   workflowPresetsQueryOptions,
 } from "../api/query.ts";
-import { asyncKindForError, isForbiddenFailure } from "../app/async-state.ts";
+import { asyncKindForError } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
 import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
@@ -16,6 +16,7 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { MakeCopyDialog } from "./library/MakeCopyDialog.tsx";
 import { presetSource } from "./library/copy-workflow.ts";
@@ -47,6 +48,7 @@ export function BuiltInWorkflowPage(
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
   const presets = useQuery(workflowPresetsQueryOptions(api, scope, null));
+  const refuses = useAccessRefusal();
   const [copying, setCopying] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
 
@@ -120,16 +122,8 @@ export function BuiltInWorkflowPage(
                 variant="firstUse"
               />
             )
-            : isForbiddenFailure(presets.error)
-            ? (
-              <UI.EmptyState
-                title={translate("library.forbidden.title" as never)}
-                description={translate(
-                  "library.forbidden.description" as never,
-                )}
-                variant="firstUse"
-              />
-            )
+            : refuses(presets.error)
+            ? <NoAccess page={translate("library.title" as never)} />
             : (
               <UI.ErrorState
                 title={translate(

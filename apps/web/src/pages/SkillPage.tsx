@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type {
   SkillResponse,
   SkillUsage,
@@ -989,6 +990,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
   const { translate } = useI18n();
   useRestoreOrganizationScope();
   const read = useQuery(skillQueryOptions(api, scope, skillId));
+  const refuses = useAccessRefusal();
   const skill = read.data;
 
   const breadcrumbs = (
@@ -1037,15 +1039,17 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
     );
   }
   if (read.isError || skill === undefined) {
-    const missing = failureStatus(read.error) === 404 ||
-      isForbiddenFailure(read.error);
+    const refused = read.isError && refuses(read.error);
+    const missing = !refused && failureStatus(read.error) === 404;
     const offline = asyncKindForError(read.error) === "offline";
     return (
       <>
         {breadcrumbs}
         <UI.SettingsContent data-testid="skill-page" variant="wide">
           {heading}
-          {missing
+          {refused
+            ? <NoAccess page={translate("library.title")} />
+            : missing
             ? (
               <UI.EmptyState
                 title={translate("library.skill.notFound.title")}
