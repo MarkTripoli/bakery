@@ -181,3 +181,14 @@ export function stepProblemLine(
   const lines = stepProblemLines(problems);
   return lines.length === 0 ? null : lines[0];
 }
+
+export type ProblemChip = "hidden" | "clean" | "problems";
+
+export function problemChipOf(
+  problemCount: number,
+  unsent: boolean,
+  checked: boolean,
+): ProblemChip {
+  if (problemCount > 0) return "problems";
+  return unsent || !checked ? "hidden" : "clean";
+}

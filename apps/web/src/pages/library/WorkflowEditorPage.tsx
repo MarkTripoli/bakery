@@ -94,6 +94,7 @@ import { useStepKeys } from "./use-step-keys.ts";
 import { DraftHistoryPanel } from "./DraftHistoryPanel.tsx";
 import { useEscapeClosesPanel } from "./use-escape-closes-panel.ts";
 import {
+  problemChipOf,
   problemSentence,
   problemsOf,
   SKILL_PROBLEM_CODES,
@@ -843,7 +844,9 @@ export function WorkflowEditorPage(
     readonly unmapped: readonly string[];
     readonly workflow: readonly string[];
     readonly unboundActions: ReadonlySet<string>;
+    readonly checkedSteps: readonly EditorStep[] | null;
   }>({
+    checkedSteps: null,
     byStep: new Map(),
     skillOnly: new Set(),
     refused: new Set(),
@@ -867,7 +870,7 @@ export function WorkflowEditorPage(
       if (!result.ok) throw result.error;
       return { report: result.data, definition };
     },
-    onSuccess: ({ report, definition }) => {
+    onSuccess: ({ report, definition }, held) => {
       const found = [...(report.errors ?? []), ...(report.warnings ?? [])];
       const sorted = problemsOf(withoutUnboundAgent(found), definition);
       const byStep = new Map<string, string>();
@@ -883,6 +886,7 @@ export function WorkflowEditorPage(
         definition,
       );
       setChecker({
+        checkedSteps: held,
         byStep,
         skillOnly,
         refused: new Set(refused.byStep.keys()),
@@ -901,6 +905,7 @@ export function WorkflowEditorPage(
   useEffect(() => {
     if (steps.length === 0) {
       setChecker({
+        checkedSteps: steps,
         byStep: new Map(),
         skillOnly: new Set(),
         refused: new Set(),
@@ -2088,8 +2093,15 @@ export function WorkflowEditorPage(
       : null
   );
   const notSaved = unsent;
-  const problems = problemCount === 0
-    ? notSaved ? null : (
+  const chip = problemChipOf(
+    problemCount,
+    notSaved,
+    checker.checkedSteps === steps,
+  );
+  const problems = chip === "hidden"
+    ? null
+    : chip === "clean"
+    ? (
       <span data-testid="editor-problems">
         <UI.Badge tone="neutral">{problemWord}</UI.Badge>
       </span>

@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import {
   nodeIdAt,
+  problemChipOf,
   problemSentence,
   problemsOf,
   SKILL_PROBLEM_SENTENCE,
@@ -138,4 +139,12 @@ Deno.test("an unbound agent is advice: it leaves the problems and names its acti
     "agent.freeform",
   ]);
   assertEquals(unboundActionsOf([real], definition).size, 0);
+});
+
+Deno.test("the header claims no clean draft before the checker has answered for it", () => {
+  assertEquals(problemChipOf(0, false, false), "hidden");
+  assertEquals(problemChipOf(0, false, true), "clean");
+  assertEquals(problemChipOf(0, true, true), "hidden");
+  assertEquals(problemChipOf(1, false, false), "problems");
+  assertEquals(problemChipOf(2, true, true), "problems");
 });
