@@ -258,7 +258,9 @@ export const SandboxEnvironmentRecordSchema = z.object({
   ownerPrincipalId: z.string().uuid().describe(
     "Principal that started the sandbox.",
   ),
-  taskId: z.string().uuid().describe("Task the sandbox serves."),
+  taskId: z.string().uuid().nullable().describe(
+    "Task the sandbox serves, or null for the sandbox a connection test starts.",
+  ),
   runId: z.string().uuid().nullable().describe(
     "Workflow run the sandbox serves, or null when it serves the task alone.",
   ),

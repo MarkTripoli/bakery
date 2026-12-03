@@ -51,11 +51,11 @@ import {
   writeInstallationSecretVersion,
 } from "../secrets/installation-secrets.ts";
 import {
-  executionFailureOf,
+  closeSandboxEnvironment,
+  createTrackedSandbox,
   readSandboxProviderSettings,
   type SandboxDependencies,
   sandboxFailureMessage,
-  sandboxPortFor,
   sandboxProviderIdentity,
 } from "./sandbox-ledger.ts";
 
@@ -313,24 +313,12 @@ export async function updateSandboxProviderSettings(
   return sandboxProviderProjection(row);
 }
 
-function withTimeout<T>(
-  work: Promise<T>,
-  ms: number,
-  onTimeout: () => Error,
-): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(onTimeout()), ms);
-  });
-  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
-}
-
 export async function testSandboxProviderSettings(
+  database: Pick<PgDatabase, "query">,
   transaction: SecretQueryable,
   dependencies: SandboxDependencies,
   principalId: string,
   id: string,
-  timeoutMs = SANDBOX_PROVIDER_TEST_TIMEOUT_MS,
 ): Promise<TestResult> {
   const current = await readRow(transaction, id);
   if (current === undefined) {
@@ -344,54 +332,50 @@ export async function testSandboxProviderSettings(
   if (settings === undefined) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
-  const identity = sandboxProviderIdentity(settings.provider);
   const started = performance.now();
-  let status = current.status;
+  const sandbox = await createTrackedSandbox(database, dependencies, {
+    settings,
+    principalId,
+    taskId: null,
+    runId: null,
+    source: { kind: "image", image: "bakery/connection-test" },
+    timeLimitSeconds: 300,
+    spendCapUsdCents: 1,
+    createTimeoutMs: dependencies.providerTimeoutMs ??
+      SANDBOX_PROVIDER_TEST_TIMEOUT_MS,
+  });
   let reason: string | null = null;
-  try {
-    const port = await sandboxPortFor(transaction, dependencies, settings);
-    const creating = port.create({
-      ownership: {
-        organizationId: settings.organization_id,
-        ownerId: principalId,
-        taskId: "connection-test",
-      },
-      source: { kind: "image", image: "bakery/connection-test" },
-      limits: { timeLimitSeconds: 300, spendCapUsdCents: 1 },
-    });
-    const descriptor = await withTimeout(
-      creating,
-      timeoutMs,
-      () => {
-        creating.then((late) => port.destroy(late.environmentId)).catch(
-          () => undefined,
-        );
-        return new Error("SANDBOX_TEST_TIMEOUT");
-      },
+  let verdict: "ready" | "key_rejected" | null = null;
+  if (sandbox.ok) {
+    const removal = await closeSandboxEnvironment(
+      database,
+      dependencies,
+      sandbox.record,
     );
-    await port.destroy(descriptor.environmentId);
-    status = "ready";
-  } catch (error) {
-    if (error instanceof Error && error.message === "SANDBOX_TEST_TIMEOUT") {
-      reason = `${identity.name} did not start a sandbox within ${
-        Math.round(timeoutMs / 1000)
-      } seconds. Check that the provider is up, then try again.`;
-    } else {
-      const failure = executionFailureOf(error, identity);
-      reason = sandboxFailureMessage(failure);
-      if (failure.code === "credentials_rejected") status = "key_rejected";
+    if (removal.destroyed) verdict = "ready";
+    else {
+      reason =
+        `${removal.error} Bakery will keep trying to destroy the test sandbox.`;
+    }
+  } else {
+    reason = sandboxFailureMessage(sandbox.failure);
+    if (sandbox.failure.code === "credentials_rejected") {
+      verdict = "key_rejected";
     }
   }
-  await transaction.query(
-    `update bakery.sandbox_providers set status = $2, updated_at = now()
-      where id = $1`,
-    [id, status],
-  );
+  if (verdict !== null) {
+    await transaction.query(
+      `update bakery.sandbox_providers set status = $2, updated_at = now()
+        where id = $1 and credential_updated_at::text is not distinct from $3
+          and region is not distinct from $4`,
+      [id, verdict, settings.credential_stamp, settings.region],
+    );
+  }
   return contractSchemas.SandboxProviderTestResult.parse({
     ok: reason === null,
     seconds: Math.ceil((performance.now() - started) / 1000),
     reason,
-    status,
+    status: (await readRow(transaction, id))?.status ?? current.status,
   });
 }
 
@@ -513,11 +497,13 @@ async function updateHandler(
 async function testHandler(
   context: ActionContext,
   input: TestInput,
+  database: PgDatabase,
   dependencies: SandboxDependencies,
 ): Promise<TestResult> {
   const { context: value, actor } = installationActor(context);
   const principalId = actor.subject.principalId;
   const result = await testSandboxProviderSettings(
+    database,
     value.transaction,
     dependencies,
     principalId,
@@ -585,7 +571,8 @@ export function createSandboxProviderActionRegistry(
     explicitIdempotency: "key",
     successStatus: 200,
     policy: { ...policy, type: ActionKind.Command, sessionOnly: true },
-    handler: (context, input) => testHandler(context, input, dependencies),
+    handler: (context, input) =>
+      testHandler(context, input, database, dependencies),
   });
   assertRegisteredActions(registry);
   assertImplementedActionRegistry(registry, sandboxProviderImplementedActions);

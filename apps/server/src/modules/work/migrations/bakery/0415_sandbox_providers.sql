@@ -19,16 +19,6 @@ create table bakery.sandbox_providers (
     unique (organization_id, id),
   constraint sandbox_providers_organization_provider_key
     unique (organization_id, provider),
-  constraint sandbox_providers_provider_check
-    check (provider ~ '^[a-z][a-z0-9-]*$' and length(provider) <= 64),
-  constraint sandbox_providers_region_check
-    check (region is null or length(region) between 1 and 64),
-  constraint sandbox_providers_time_limit_check
-    check (time_limit_hours between 1 and 168),
-  constraint sandbox_providers_spend_cap_check
-    check (spend_cap_usd_cents between 1 and 100000000),
-  constraint sandbox_providers_status_check
-    check (status in ('ready', 'key_rejected', 'not_tested')),
   constraint sandbox_providers_secret_fk
     foreign key (secret_id) references bakery.secrets (id),
   constraint sandbox_providers_created_by_fk
@@ -46,7 +36,7 @@ create table bakery.sandbox_environments (
     references bakery.organizations (id) on delete cascade,
   sandbox_provider_id uuid not null,
   owner_principal_id uuid not null,
-  task_id uuid not null,
+  task_id uuid,
   run_id uuid,
   provider text not null,
   provider_environment_id text,
@@ -60,6 +50,7 @@ create table bakery.sandbox_environments (
   stop_decided_at timestamptz,
   destroyed_at timestamptz,
   destroy_attempts integer not null default 0,
+  destroy_attempted_at timestamptz,
   last_destroy_error text,
   updated_at timestamptz not null default now(),
   constraint sandbox_environments_organization_id_key
@@ -75,20 +66,7 @@ create table bakery.sandbox_environments (
     foreign key (organization_id, run_id)
     references bakery.workflow_runs (organization_id, id) on delete cascade,
   constraint sandbox_environments_owner_fk
-    foreign key (owner_principal_id) references bakery.principals (id),
-  constraint sandbox_environments_state_check
-    check (state in ('running', 'paused', 'destroyed')),
-  constraint sandbox_environments_stop_reason_check
-    check (
-      stop_reason is null
-      or stop_reason in ('time_limit', 'spend_cap', 'finished', 'start_failed')
-    ),
-  constraint sandbox_environments_destroyed_reason_check
-    check (state <> 'destroyed' or (stop_reason is not null and destroyed_at is not null)),
-  constraint sandbox_environments_spend_check
-    check (spend_usd_cents >= 0 and spend_cap_usd_cents > 0),
-  constraint sandbox_environments_provider_environment_check
-    check (provider_environment_id is null or length(provider_environment_id) between 1 and 200)
+    foreign key (owner_principal_id) references bakery.principals (id)
 );
 
 create index sandbox_environments_live_deadline_idx
@@ -107,5 +85,5 @@ revoke all on bakery.sandbox_environments from bakery_app;
 grant select, insert on bakery.sandbox_environments to bakery_app;
 grant update (provider_environment_id, deadline_at, spend_usd_cents, state,
   stop_reason, stop_message, stop_decided_at, destroyed_at, destroy_attempts,
-  last_destroy_error, updated_at)
+  destroy_attempted_at, last_destroy_error, updated_at)
   on bakery.sandbox_environments to bakery_app;

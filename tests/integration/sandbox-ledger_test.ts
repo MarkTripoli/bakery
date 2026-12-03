@@ -8,6 +8,7 @@ import {
   type LocalFakeProviderHealth,
 } from "../../apps/server/src/platform/execution-environments/local-fake.ts";
 import {
+  finishSandboxEnvironment,
   listTaskSandboxEnvironments,
   readSandboxEnvironment,
   reapSandboxEnvironments,
@@ -200,6 +201,7 @@ Deno.test("provider settings keep the key encrypted and write-only, and a new ke
       fixture.runtimePgDatabase,
       (transaction) =>
         testSandboxProviderSettings(
+          harness.fixture.runtimePgDatabase,
           transaction,
           harness.dependencies,
           fixture.principalId,
@@ -260,6 +262,7 @@ Deno.test("a rejected key fails the connection test and marks the provider key_r
       harness.fixture.runtimePgDatabase,
       (transaction) =>
         testSandboxProviderSettings(
+          harness.fixture.runtimePgDatabase,
           transaction,
           harness.dependencies,
           harness.fixture.principalId,
@@ -446,5 +449,324 @@ Deno.test("a provider that cannot start a sandbox leaves a start_failed record a
       harness.dependencies,
     );
     assertEquals(reaped, { stopped: 0, destroyed: 0, failed: 0 });
+  });
+});
+
+function withPort(
+  harness: Harness,
+  overrides: Partial<ExecutionEnvironmentPort>,
+  providerTimeoutMs?: number,
+): SandboxDependencies {
+  const port: ExecutionEnvironmentPort = { ...harness.port, ...overrides };
+  return { ...harness.dependencies, ports: () => port, providerTimeoutMs };
+}
+
+function heldCreate(harness: Harness, providerTimeoutMs?: number) {
+  const entered = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  let environmentId = "";
+  const dependencies = withPort(harness, {
+    async create(request) {
+      const descriptor = await harness.port.create(request);
+      environmentId = descriptor.environmentId;
+      entered.resolve();
+      await released.promise;
+      return descriptor;
+    },
+  }, providerTimeoutMs);
+  return {
+    dependencies,
+    entered: entered.promise,
+    release: () => released.resolve(),
+    environmentId: () => environmentId,
+  };
+}
+
+function startWith(harness: Harness, dependencies: SandboxDependencies) {
+  return start({ ...harness, dependencies });
+}
+
+function testWith(harness: Harness, dependencies: SandboxDependencies) {
+  return withPgTransaction(
+    harness.fixture.runtimePgDatabase,
+    (transaction) =>
+      testSandboxProviderSettings(
+        harness.fixture.runtimePgDatabase,
+        transaction,
+        dependencies,
+        harness.fixture.principalId,
+        harness.providerId,
+      ),
+  );
+}
+
+async function ledgerRows(harness: Harness) {
+  return (await harness.fixture.pgDatabase.query<{
+    id: string;
+    taskId: string | null;
+    environmentId: string | null;
+    state: string;
+    reason: string | null;
+    error: string | null;
+  }>(
+    `select id, task_id as "taskId", provider_environment_id as "environmentId",
+            state, stop_reason as reason, last_destroy_error as error
+       from bakery.sandbox_environments
+      where organization_id = $1 order by started_at, id`,
+    [harness.fixture.organizationId],
+  )).rows;
+}
+
+async function untilDestroyed(harness: Harness) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const [row] = await ledgerRows(harness);
+    if (row?.state === "destroyed") return row;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("the sandbox was never destroyed");
+}
+
+async function storedStatus(harness: Harness) {
+  return (await harness.fixture.pgDatabase.query<{ status: string }>(
+    "select status from bakery.sandbox_providers where id = $1",
+    [harness.providerId],
+  )).rows[0].status;
+}
+
+function replaceKeyNow(harness: Harness) {
+  return withPgTransaction(
+    harness.fixture.runtimePgDatabase,
+    (transaction) =>
+      updateSandboxProviderSettings(
+        transaction,
+        harness.dependencies.secretsKey,
+        harness.fixture.principalId,
+        {
+          id: harness.providerId,
+          expectedVersion: 1,
+          apiKey: "sk-sandbox-replaced",
+        },
+      ),
+  );
+}
+
+Deno.test("a connection test that cannot destroy its sandbox keeps it tracked until it is gone", async () => {
+  await withSandboxHarness(async (harness) => {
+    harness.failDestroys(1);
+
+    const tested = await testWith(harness, harness.dependencies);
+
+    assertEquals(tested.ok, false);
+    assertEquals(tested.status, "not_tested");
+    assertStringIncludes(tested.reason ?? "", "Bakery will keep trying");
+    const [row] = await ledgerRows(harness);
+    assertEquals([row.taskId, row.state, row.reason], [
+      null,
+      "running",
+      "finished",
+    ]);
+    assert(row.environmentId !== null);
+    assertEquals(await providerState(harness, row.environmentId), "running");
+    const reaped = await reapSandboxEnvironments(
+      harness.fixture.runtimePgDatabase,
+      harness.dependencies,
+    );
+    assertEquals(reaped, { stopped: 0, destroyed: 1, failed: 0 });
+    assertEquals(
+      await providerState(harness, row.environmentId),
+      "environment_destroyed",
+    );
+  });
+});
+
+Deno.test("a sandbox finished while it is still starting is destroyed when it arrives", async () => {
+  await withSandboxHarness(async (harness) => {
+    const held = heldCreate(harness);
+    const pending = startWith(harness, held.dependencies);
+    await held.entered;
+    const [starting] = await ledgerRows(harness);
+    await finishSandboxEnvironment(harness.fixture.runtimePgDatabase, {
+      organizationId: harness.fixture.organizationId,
+      id: starting.id,
+    });
+    const early = await reapSandboxEnvironments(
+      harness.fixture.runtimePgDatabase,
+      held.dependencies,
+    );
+    assertEquals(early, { stopped: 0, destroyed: 0, failed: 1 });
+
+    held.release();
+    const result = await pending;
+
+    assert(!result.ok);
+    assertEquals(result.failure.code, "environment_destroyed");
+    assertEquals(result.record.state, "destroyed");
+    assertEquals(result.record.stopReason, "finished");
+    assertEquals(
+      await providerState(harness, held.environmentId()),
+      "environment_destroyed",
+    );
+  });
+});
+
+Deno.test("the reaper never claims it destroyed a sandbox whose ID it never received", async () => {
+  await withSandboxHarness(async (harness) => {
+    const held = heldCreate(harness);
+    const pending = startWith(harness, held.dependencies);
+    await held.entered;
+    const [starting] = await ledgerRows(harness);
+    await pastDeadline(harness, starting.id);
+
+    const reaped = await reapSandboxEnvironments(
+      harness.fixture.runtimePgDatabase,
+      held.dependencies,
+    );
+
+    assertEquals(reaped, { stopped: 1, destroyed: 0, failed: 1 });
+    const [waiting] = await ledgerRows(harness);
+    assertEquals([waiting.state, waiting.reason], ["running", "time_limit"]);
+    assertStringIncludes(
+      waiting.error ?? "",
+      "never received this sandbox's ID",
+    );
+    held.release();
+    await pending;
+    assertEquals((await ledgerRows(harness))[0].state, "destroyed");
+    assertEquals(
+      await providerState(harness, held.environmentId()),
+      "environment_destroyed",
+    );
+  });
+});
+
+Deno.test("a destroy that never answers counts as a failure and the next sandbox is still destroyed", async () => {
+  await withSandboxHarness(async (harness) => {
+    const released = Promise.withResolvers<void>();
+    let hung = "";
+    const dependencies = withPort(harness, {
+      async destroy(id) {
+        if (id === hung) await released.promise;
+        await harness.port.destroy(id);
+      },
+    }, 200);
+    const first = await startWith(harness, dependencies);
+    const second = await startWith(harness, dependencies);
+    assert(first.ok && second.ok);
+    hung = first.descriptor.environmentId;
+    await pastDeadline(harness, first.record.id);
+    await pastDeadline(harness, second.record.id);
+
+    const reaped = await reapSandboxEnvironments(
+      harness.fixture.runtimePgDatabase,
+      dependencies,
+    );
+
+    assertEquals(reaped, { stopped: 2, destroyed: 1, failed: 1 });
+    assertStringIncludes(
+      (await ledgerRows(harness)).find((row) => row.id === first.record.id)
+        ?.error ?? "",
+      "did not destroy the sandbox",
+    );
+    assertEquals(
+      await providerState(harness, second.descriptor.environmentId),
+      "environment_destroyed",
+    );
+    released.resolve();
+  });
+});
+
+Deno.test("a start that never answers fails in time and destroys what arrives later", async () => {
+  await withSandboxHarness(async (harness) => {
+    const held = heldCreate(harness, 200);
+
+    const result = await startWith(harness, held.dependencies);
+
+    assert(!result.ok);
+    assertStringIncludes(result.failure.message, "did not start the sandbox");
+    assertEquals(result.record.state, "running");
+    assertEquals(result.record.stopReason, "start_failed");
+    held.release();
+    await untilDestroyed(harness);
+    assertEquals(
+      await providerState(harness, held.environmentId()),
+      "environment_destroyed",
+    );
+  });
+});
+
+Deno.test("a connection test says nothing about a key that replaced the tested one", async () => {
+  await withSandboxHarness(async (harness) => {
+    const dependencies = withPort(harness, {
+      async create(request) {
+        await replaceKeyNow(harness);
+        return await harness.port.create(request);
+      },
+    });
+
+    const tested = await testWith(harness, dependencies);
+
+    assertEquals(tested.ok, true);
+    assertEquals(tested.status, "not_tested");
+    assertEquals(await storedStatus(harness), "not_tested");
+  });
+});
+
+Deno.test("a start refused for an old key leaves the replacement key unjudged", async () => {
+  await withSandboxHarness(async (harness) => {
+    const dependencies = withPort(harness, {
+      async create(request) {
+        await replaceKeyNow(harness);
+        harness.setHealth("credentials_rejected");
+        return await harness.port.create(request);
+      },
+    });
+
+    const result = await startWith(harness, dependencies);
+
+    assert(!result.ok);
+    assertEquals(result.failure.code, "credentials_rejected");
+    assertEquals(await storedStatus(harness), "not_tested");
+  });
+});
+
+Deno.test("sandboxes that keep failing to destroy do not crowd later ones out of the batch", async () => {
+  await withSandboxHarness(async (harness) => {
+    const stuck = new Set<string>();
+    const dependencies = withPort(harness, {
+      destroy: (id) =>
+        stuck.has(id)
+          ? Promise.reject(new Error("provider hung up"))
+          : harness.port.destroy(id),
+    });
+    const started = [];
+    for (const minutes of [30, 29, 28]) {
+      const one = await startWith(harness, dependencies);
+      assert(one.ok);
+      started.push(one);
+      await harness.fixture.pgDatabase.query(
+        `update bakery.sandbox_environments
+            set deadline_at = now() - make_interval(mins => $2)
+          where id = $1`,
+        [one.record.id, minutes],
+      );
+    }
+    stuck.add(started[0].descriptor.environmentId);
+    stuck.add(started[1].descriptor.environmentId);
+
+    await reapSandboxEnvironments(
+      harness.fixture.runtimePgDatabase,
+      dependencies,
+      2,
+    );
+    await reapSandboxEnvironments(
+      harness.fixture.runtimePgDatabase,
+      dependencies,
+      2,
+    );
+
+    assertEquals(
+      await providerState(harness, started[2].descriptor.environmentId),
+      "environment_destroyed",
+    );
   });
 });

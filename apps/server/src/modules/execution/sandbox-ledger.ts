@@ -41,9 +41,12 @@ export type SandboxDependencies = Readonly<{
   ports: SandboxPortResolver;
   secretsKey: SecretsKeyConfig | undefined;
   now?: () => Date;
+  providerTimeoutMs?: number;
 }>;
 
 export const SANDBOX_REAP_BATCH = 100;
+const SANDBOX_CREATE_TIMEOUT_MS = 120_000;
+const SANDBOX_DESTROY_TIMEOUT_MS = 30_000;
 const SANDBOX_REAPER_FUNCTION_ID = "bakery-execution-sandbox-reaper";
 const UNREACHED_ENVIRONMENT_CODES = new Set([
   "environment_not_found",
@@ -100,6 +103,7 @@ export type SandboxProviderSettingsRow = {
   spend_cap_usd_cents: number;
   status: string;
   secret_id: string | null;
+  credential_stamp: string | null;
 };
 
 export async function readSandboxProviderSettings(
@@ -109,7 +113,8 @@ export async function readSandboxProviderSettings(
 ): Promise<SandboxProviderSettingsRow | undefined> {
   const result = await query.query<SandboxProviderSettingsRow>(
     `select id, organization_id, provider, region, time_limit_hours,
-            spend_cap_usd_cents, status, secret_id
+            spend_cap_usd_cents, status, secret_id,
+            credential_updated_at::text as credential_stamp
        from bakery.sandbox_providers
       where organization_id = $1 and id = $2`,
     [organizationId, id],
@@ -220,7 +225,7 @@ type RecordRow = {
   id: string;
   organization_id: string;
   owner_principal_id: string;
-  task_id: string;
+  task_id: string | null;
   run_id: string | null;
   sandbox_provider_id: string;
   provider: string;
@@ -332,16 +337,59 @@ export type SandboxStartResult =
     failure: ExecutionEnvironmentFailure;
   };
 
+export type TrackedSandboxRequest = Readonly<{
+  settings: SandboxProviderSettingsRow;
+  principalId: string;
+  taskId: string | null;
+  runId: string | null;
+  source: ExecutionEnvironmentSource;
+  timeLimitSeconds: number;
+  spendCapUsdCents: number;
+  createTimeoutMs: number;
+}>;
+
+export const SANDBOX_CONNECTION_TEST_TASK = "connection-test";
+
+class SandboxCallTimeout extends Error {
+  override readonly name = "SandboxCallTimeout";
+}
+
+function withinTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new SandboxCallTimeout()), ms);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+function timedOutFailure(
+  identity: ExecutionProviderIdentity,
+  action: "start" | "destroy",
+  ms: number,
+): ExecutionEnvironmentFailure {
+  return executionEnvironmentError(
+    identity,
+    "provider_unavailable",
+    `it did not ${action} the sandbox within ${Math.ceil(ms / 1000)} seconds.`,
+  ).failure;
+}
+
 async function markKeyRejected(
   database: Pick<PgDatabase, "query">,
-  organizationId: string,
-  sandboxProviderId: string,
+  settings: SandboxProviderSettingsRow,
 ): Promise<void> {
   await database.query(
     `update bakery.sandbox_providers
         set status = 'key_rejected', updated_at = now()
-      where organization_id = $1 and id = $2`,
-    [organizationId, sandboxProviderId],
+      where organization_id = $1 and id = $2
+        and credential_updated_at::text is not distinct from $3
+        and region is not distinct from $4`,
+    [
+      settings.organization_id,
+      settings.id,
+      settings.credential_stamp,
+      settings.region,
+    ],
   );
 }
 
@@ -363,6 +411,183 @@ async function recordStartFailure(
   return recordOf(result.rows[0]);
 }
 
+async function recordStartAbandoned(
+  database: Pick<PgDatabase, "query">,
+  organizationId: string,
+  id: string,
+  failure: ExecutionEnvironmentFailure,
+): Promise<SandboxEnvironmentRecord> {
+  const result = await database.query<RecordRow>(
+    `update bakery.sandbox_environments
+        set stop_reason = coalesce(stop_reason, 'start_failed'),
+            stop_message = coalesce(stop_message, $3),
+            stop_decided_at = coalesce(stop_decided_at, now()),
+            updated_at = now()
+      where organization_id = $1 and id = $2
+      returning ${RECORD_COLUMNS}`,
+    [organizationId, id, sandboxFailureMessage(failure)],
+  );
+  return recordOf(result.rows[0]);
+}
+
+async function recordProviderReference(
+  database: Pick<PgDatabase, "query">,
+  organizationId: string,
+  id: string,
+  providerEnvironmentId: string,
+): Promise<RecordRow> {
+  const result = await database.query<RecordRow>(
+    `update bakery.sandbox_environments
+        set provider_environment_id = $3, updated_at = now()
+      where organization_id = $1 and id = $2
+      returning ${RECORD_COLUMNS}`,
+    [organizationId, id, providerEnvironmentId],
+  );
+  const row = result.rows[0];
+  if (row === undefined) throw new Error("SANDBOX_RECORD_MISSING");
+  return row;
+}
+
+async function settleLateStart(
+  database: Pick<PgDatabase, "query">,
+  dependencies: SandboxDependencies,
+  port: ExecutionEnvironmentPort,
+  organizationId: string,
+  id: string,
+  creating: Promise<ExecutionEnvironmentDescriptor>,
+): Promise<void> {
+  let descriptor: ExecutionEnvironmentDescriptor;
+  try {
+    descriptor = await creating;
+  } catch (error) {
+    await recordStartFailure(
+      database,
+      organizationId,
+      id,
+      executionFailureOf(error, port.provider),
+    );
+    return;
+  }
+  let row: RecordRow;
+  try {
+    row = await recordProviderReference(
+      database,
+      organizationId,
+      id,
+      descriptor.environmentId,
+    );
+  } catch (error) {
+    await port.destroy(descriptor.environmentId);
+    throw error;
+  }
+  await destroyAndRecord(database, dependencies, row);
+}
+
+export async function createTrackedSandbox(
+  database: Pick<PgDatabase, "query">,
+  dependencies: SandboxDependencies,
+  request: TrackedSandboxRequest,
+): Promise<SandboxStartResult> {
+  const { settings } = request;
+  const organizationId = settings.organization_id;
+  const identity = sandboxProviderIdentity(settings.provider);
+  const now = dependencies.now?.() ?? new Date();
+  const deadline = new Date(now.getTime() + request.timeLimitSeconds * 1000);
+  const id = randomUUID();
+  await database.query(
+    `insert into bakery.sandbox_environments (
+       id, organization_id, sandbox_provider_id, owner_principal_id, task_id,
+       run_id, provider, started_at, deadline_at, spend_cap_usd_cents
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    [
+      id,
+      organizationId,
+      settings.id,
+      request.principalId,
+      request.taskId,
+      request.runId,
+      settings.provider,
+      now,
+      deadline,
+      request.spendCapUsdCents,
+    ],
+  );
+  const refused = async (failure: ExecutionEnvironmentFailure) => ({
+    ok: false as const,
+    record: await recordStartFailure(database, organizationId, id, failure),
+    failure,
+  });
+  let port: ExecutionEnvironmentPort;
+  let creating: Promise<ExecutionEnvironmentDescriptor>;
+  try {
+    port = await sandboxPortFor(database, dependencies, settings);
+    creating = port.create({
+      ownership: {
+        organizationId,
+        ownerId: request.principalId,
+        taskId: request.taskId ?? SANDBOX_CONNECTION_TEST_TASK,
+      },
+      source: request.source,
+      limits: {
+        timeLimitSeconds: request.timeLimitSeconds,
+        spendCapUsdCents: request.spendCapUsdCents,
+      },
+    });
+  } catch (error) {
+    return await refused(executionFailureOf(error, identity));
+  }
+  let descriptor: ExecutionEnvironmentDescriptor;
+  try {
+    descriptor = await withinTimeout(creating, request.createTimeoutMs);
+  } catch (error) {
+    if (!(error instanceof SandboxCallTimeout)) {
+      return await refused(executionFailureOf(error, identity));
+    }
+    const failure = timedOutFailure(identity, "start", request.createTimeoutMs);
+    const record = await recordStartAbandoned(
+      database,
+      organizationId,
+      id,
+      failure,
+    );
+    settleLateStart(
+      database,
+      dependencies,
+      port,
+      organizationId,
+      id,
+      creating,
+    ).catch(() => undefined);
+    return { ok: false, record, failure };
+  }
+  let row: RecordRow;
+  try {
+    row = await recordProviderReference(
+      database,
+      organizationId,
+      id,
+      descriptor.environmentId,
+    );
+  } catch (error) {
+    await port.destroy(descriptor.environmentId).catch(() => undefined);
+    throw error;
+  }
+  if (row.stop_reason === null) {
+    return { ok: true, record: recordOf(row), descriptor };
+  }
+  await destroyAndRecord(database, dependencies, row);
+  const record = await readSandboxEnvironment(database, organizationId, id);
+  return {
+    ok: false,
+    record: record ?? recordOf(row),
+    failure: executionEnvironmentError(
+      identity,
+      "environment_destroyed",
+      "Bakery stopped this sandbox while it was still starting.",
+    ).failure,
+  };
+}
+
 export async function startSandboxEnvironment(
   database: Pick<PgDatabase, "query">,
   dependencies: SandboxDependencies,
@@ -376,80 +601,27 @@ export async function startSandboxEnvironment(
   if (settings === undefined) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
-  const identity = sandboxProviderIdentity(settings.provider);
-  const now = dependencies.now?.() ?? new Date();
-  const deadline = new Date(
-    now.getTime() + settings.time_limit_hours * 60 * 60 * 1000,
-  );
-  const id = randomUUID();
-  await database.query(
-    `insert into bakery.sandbox_environments (
-       id, organization_id, sandbox_provider_id, owner_principal_id, task_id,
-       run_id, provider, started_at, deadline_at, spend_cap_usd_cents
-     ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-    [
-      id,
-      input.organizationId,
-      settings.id,
-      input.principalId,
-      input.taskId,
-      input.runId ?? null,
-      settings.provider,
-      now,
-      deadline,
-      settings.spend_cap_usd_cents,
-    ],
-  );
-  let port: ExecutionEnvironmentPort;
-  let descriptor: ExecutionEnvironmentDescriptor;
-  try {
-    port = await sandboxPortFor(database, dependencies, settings);
-    descriptor = await port.create({
-      ownership: {
-        organizationId: input.organizationId,
-        ownerId: input.principalId,
-        taskId: input.taskId,
-      },
-      source: input.source,
-      limits: {
-        timeLimitSeconds: settings.time_limit_hours * 60 * 60,
-        spendCapUsdCents: settings.spend_cap_usd_cents,
-      },
-    });
-  } catch (error) {
-    const failure = executionFailureOf(error, identity);
-    if (failure.code === "credentials_rejected") {
-      await markKeyRejected(database, input.organizationId, settings.id);
-    }
-    return {
-      ok: false,
-      record: await recordStartFailure(
-        database,
-        input.organizationId,
-        id,
-        failure,
-      ),
-      failure,
-    };
-  }
-  try {
-    const result = await database.query<RecordRow>(
-      `update bakery.sandbox_environments
-          set provider_environment_id = $3, updated_at = now()
-        where organization_id = $1 and id = $2
-        returning ${RECORD_COLUMNS}`,
-      [input.organizationId, id, descriptor.environmentId],
-    );
+  const result = await createTrackedSandbox(database, dependencies, {
+    settings,
+    principalId: input.principalId,
+    taskId: input.taskId,
+    runId: input.runId ?? null,
+    source: input.source,
+    timeLimitSeconds: settings.time_limit_hours * 60 * 60,
+    spendCapUsdCents: settings.spend_cap_usd_cents,
+    createTimeoutMs: dependencies.providerTimeoutMs ??
+      SANDBOX_CREATE_TIMEOUT_MS,
+  });
+  if (result.ok) {
     await database.query(
       `update bakery.sandbox_providers set last_used_at = now()
         where organization_id = $1 and id = $2`,
       [input.organizationId, settings.id],
     );
-    return { ok: true, record: recordOf(result.rows[0]), descriptor };
-  } catch (error) {
-    await port.destroy(descriptor.environmentId).catch(() => undefined);
-    throw error;
+  } else if (result.failure.code === "credentials_rejected") {
+    await markKeyRejected(database, settings);
   }
+  return result;
 }
 
 export async function recordSandboxSpend(
@@ -517,12 +689,28 @@ type CandidateRow = {
   stop_reason: SandboxStopReason | null;
 };
 
+type DestroyTarget = Pick<
+  CandidateRow,
+  | "id"
+  | "organization_id"
+  | "sandbox_provider_id"
+  | "provider"
+  | "provider_environment_id"
+>;
+
 async function destroyThroughProvider(
   database: Pick<PgDatabase, "query">,
   dependencies: SandboxDependencies,
-  row: CandidateRow,
+  row: DestroyTarget,
 ): Promise<void> {
-  if (row.provider_environment_id === null) return;
+  const identity = sandboxProviderIdentity(row.provider);
+  if (row.provider_environment_id === null) {
+    throw executionEnvironmentError(
+      identity,
+      "provider_unavailable",
+      "Bakery never received this sandbox's ID, so it cannot confirm that it stopped.",
+    );
+  }
   const settings = await readSandboxProviderSettings(
     database,
     row.organization_id,
@@ -532,9 +720,16 @@ async function destroyThroughProvider(
     throw new Error("SANDBOX_PROVIDER_SETTINGS_MISSING");
   }
   const port = await sandboxPortFor(database, dependencies, settings);
+  const timeoutMs = dependencies.providerTimeoutMs ??
+    SANDBOX_DESTROY_TIMEOUT_MS;
   try {
-    await port.destroy(row.provider_environment_id);
+    await withinTimeout(port.destroy(row.provider_environment_id), timeoutMs);
   } catch (error) {
+    if (error instanceof SandboxCallTimeout) {
+      throw new ExecutionEnvironmentError(
+        timedOutFailure(identity, "destroy", timeoutMs),
+      );
+    }
     if (
       error instanceof ExecutionEnvironmentError &&
       UNREACHED_ENVIRONMENT_CODES.has(error.code)
@@ -550,6 +745,54 @@ function destroyErrorText(error: unknown, provider: string): string {
   return `${
     sandboxProviderIdentity(provider).name
   }: the sandbox could not be destroyed; Bakery will try again.`;
+}
+
+async function destroyAndRecord(
+  database: Pick<PgDatabase, "query">,
+  dependencies: SandboxDependencies,
+  row: DestroyTarget,
+): Promise<{ destroyed: boolean; error: string | null }> {
+  const now = dependencies.now?.() ?? new Date();
+  try {
+    await destroyThroughProvider(database, dependencies, row);
+  } catch (error) {
+    const text = destroyErrorText(error, row.provider);
+    await database.query(
+      `update bakery.sandbox_environments
+          set destroy_attempts = destroy_attempts + 1,
+              destroy_attempted_at = $4, last_destroy_error = $3,
+              updated_at = now()
+        where organization_id = $1 and id = $2 and state <> 'destroyed'`,
+      [row.organization_id, row.id, text, now],
+    );
+    return { destroyed: false, error: text };
+  }
+  await database.query(
+    `update bakery.sandbox_environments
+        set state = 'destroyed', destroyed_at = now(),
+            last_destroy_error = null, updated_at = now()
+      where organization_id = $1 and id = $2 and state <> 'destroyed'`,
+    [row.organization_id, row.id],
+  );
+  return { destroyed: true, error: null };
+}
+
+export async function closeSandboxEnvironment(
+  database: Pick<PgDatabase, "query">,
+  dependencies: SandboxDependencies,
+  record: SandboxEnvironmentRecord,
+): Promise<{ destroyed: boolean; error: string | null }> {
+  await finishSandboxEnvironment(database, {
+    organizationId: record.organizationId,
+    id: record.id,
+  });
+  return await destroyAndRecord(database, dependencies, {
+    id: record.id,
+    organization_id: record.organizationId,
+    sandbox_provider_id: record.sandboxProviderId,
+    provider: record.provider,
+    provider_environment_id: record.providerEnvironmentId,
+  });
 }
 
 export async function reapSandboxEnvironments(
@@ -569,7 +812,7 @@ export async function reapSandboxEnvironments(
       where state <> 'destroyed'
         and (stop_reason is not null or deadline_at <= $2
           or spend_usd_cents >= spend_cap_usd_cents)
-      order by deadline_at, id
+      order by destroy_attempted_at nulls first, deadline_at, id
       limit $1`,
     [limit, now],
   );
@@ -603,27 +846,9 @@ export async function reapSandboxEnvironments(
       if (claimed.rowCount === 0) continue;
       result.stopped += 1;
     }
-    try {
-      await destroyThroughProvider(database, dependencies, row);
-    } catch (error) {
-      await database.query(
-        `update bakery.sandbox_environments
-            set destroy_attempts = destroy_attempts + 1,
-                last_destroy_error = $3, updated_at = now()
-          where organization_id = $1 and id = $2 and state <> 'destroyed'`,
-        [row.organization_id, row.id, destroyErrorText(error, row.provider)],
-      );
-      result.failed += 1;
-      continue;
-    }
-    await database.query(
-      `update bakery.sandbox_environments
-          set state = 'destroyed', destroyed_at = now(),
-              last_destroy_error = null, updated_at = now()
-        where organization_id = $1 and id = $2 and state <> 'destroyed'`,
-      [row.organization_id, row.id],
-    );
-    result.destroyed += 1;
+    const outcome = await destroyAndRecord(database, dependencies, row);
+    if (outcome.destroyed) result.destroyed += 1;
+    else result.failed += 1;
   }
   return result;
 }
