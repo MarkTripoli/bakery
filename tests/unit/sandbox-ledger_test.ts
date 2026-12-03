@@ -13,6 +13,7 @@ import {
   createRegistrySandboxPortResolver,
   executionFailureOf,
   registrySandboxDependencies,
+  type SandboxPortResolver,
   sandboxStopMessage,
   sandboxStopReason,
   startSandboxEnvironment,
@@ -110,19 +111,56 @@ Deno.test("an unknown failure still names the provider and a fix", () => {
   assert(failure.fix.length > 0);
 });
 
+function portRequest(
+  overrides: Partial<Parameters<SandboxPortResolver>[0]> = {},
+): Parameters<SandboxPortResolver>[0] {
+  return {
+    sandboxProviderId: "00000000-0000-4000-8000-0000000000d1",
+    credentialStamp: null,
+    provider: "local-fake",
+    region: null,
+    apiKey: null,
+    ...overrides,
+  };
+}
+
+async function closePorts(ports: readonly unknown[]): Promise<void> {
+  for (const port of new Set(ports)) {
+    if (
+      port !== null && typeof port === "object" && "close" in port &&
+      typeof port.close === "function"
+    ) await port.close();
+  }
+}
+
 Deno.test("the registry resolver reuses one port per provider and knows no strangers", async () => {
   const resolve = createRegistrySandboxPortResolver("local_development");
-  const first = resolve({ provider: "local-fake", region: null, apiKey: null });
-  const again = resolve({ provider: "local-fake", region: null, apiKey: null });
+  const first = resolve(portRequest());
+  const again = resolve(portRequest());
   assert(first !== undefined);
   assert(first === again);
-  if ("close" in first && typeof first.close === "function") {
-    await first.close();
-  }
-  assertEquals(
-    resolve({ provider: "nowhere", region: null, apiKey: null }),
-    undefined,
-  );
+  await closePorts([first]);
+  assertEquals(resolve(portRequest({ provider: "nowhere" })), undefined);
+});
+
+Deno.test("a saved provider has one port, for its latest saved key", async () => {
+  const resolve = createRegistrySandboxPortResolver("local_development");
+  const earlier = portRequest({ credentialStamp: "1", apiKey: "sk-first" });
+  const latest = portRequest({ credentialStamp: "2", apiKey: "sk-second" });
+  const other = portRequest({
+    ...latest,
+    sandboxProviderId: "00000000-0000-4000-8000-0000000000d2",
+  });
+
+  const before = resolve(earlier);
+  const after = resolve(latest);
+  const neighbour = resolve(other);
+  const rebuilt = resolve(earlier);
+
+  assert(after !== before);
+  assert(neighbour !== after);
+  assert(rebuilt !== before);
+  await closePorts([before, after, neighbour, rebuilt]);
 });
 
 Deno.test("a deployed server offers, accepts and starts no test-only provider", async () => {
@@ -130,7 +168,7 @@ Deno.test("a deployed server offers, accepts and starts no test-only provider", 
   assertEquals(dependencies.audience, "deployed");
   assertEquals(sandboxProviderChoices(dependencies.audience), []);
   assertEquals(
-    dependencies.ports({ provider: "local-fake", region: null, apiKey: null }),
+    dependencies.ports(portRequest()),
     undefined,
   );
   const scripted = scriptedDatabase();

@@ -27,6 +27,8 @@ import {
 } from "../secrets/installation-secrets.ts";
 
 export type SandboxPortRequest = Readonly<{
+  sandboxProviderId: string;
+  credentialStamp: string | null;
   provider: string;
   region: string | null;
   apiKey: string | null;
@@ -67,22 +69,25 @@ export function registrySandboxDependencies(
 export function createRegistrySandboxPortResolver(
   audience: ExecutionProviderAudience = "deployed",
 ): SandboxPortResolver {
-  const ports = new Map<string, ExecutionEnvironmentPort>();
+  const ports = new Map<
+    string,
+    { savedAs: string; port: ExecutionEnvironmentPort }
+  >();
   return (request) => {
-    const key = JSON.stringify([
+    const savedAs = JSON.stringify([
       request.provider,
       request.region,
-      request.apiKey,
+      request.credentialStamp,
     ]);
-    const cached = ports.get(key);
-    if (cached !== undefined) return cached;
+    const cached = ports.get(request.sandboxProviderId);
+    if (cached?.savedAs === savedAs) return cached.port;
     const entry = executionProviderForSlug(request.provider, audience);
     if (entry === undefined) return undefined;
     const port = entry.createPort({
       apiKey: request.apiKey,
       region: request.region,
     });
-    ports.set(key, port);
+    ports.set(request.sandboxProviderId, { savedAs, port });
     return port;
   };
 }
@@ -145,6 +150,8 @@ export async function sandboxPortFor(
     }
   }
   const port = dependencies.ports({
+    sandboxProviderId: settings.id,
+    credentialStamp: settings.credential_stamp,
     provider: settings.provider,
     region: settings.region,
     apiKey,
