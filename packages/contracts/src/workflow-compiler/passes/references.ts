@@ -62,6 +62,8 @@ const FOR_EACH_OUTCOMES: readonly string[] = Object.freeze([
   "timed_out",
 ]);
 
+const ROUTE_EXPORTS: ReadonlySet<string> = new Set(["exit", "hops", "summary"]);
+
 function field(type: ValueType, required = true): ObjectField {
   return { type, required, sensitive: false };
 }
@@ -437,6 +439,23 @@ function resolveStep(
         node = scope.byId.get(segment)!;
         position += 1;
         continue;
+      }
+      case "route": {
+        if (segment === undefined) return fieldUnknown;
+        if (ROUTE_EXPORTS.has(segment)) {
+          const failure = flowCheck(reader, flow, undefined);
+          if (failure) return { ok: false, code: failure };
+          return finishWalk(
+            segment === "exit"
+              ? { kind: "string", enum: authored.exits }
+              : segment === "hops"
+              ? { kind: "number", integer: true }
+              : { kind: "string" },
+            path.slice(position + 1),
+          );
+        }
+        if (!flow.bodyScope!.byId.has(segment)) return fieldUnknown;
+        return { ok: false, code: "reference_route_scope" };
       }
       case "parallel": {
         if (segment === undefined) return fieldUnknown;

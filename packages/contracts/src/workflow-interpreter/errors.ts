@@ -18,6 +18,10 @@ export const WORKFLOW_INTERPRETER_ERRORS = {
     "This workflow contains a parallel group, which this interpreter revision does not run.",
   for_each_unsupported:
     "This workflow contains a forEach loop, which this interpreter revision does not run.",
+  route_unsupported:
+    "This workflow contains a route, which this interpreter revision does not run.",
+  route_handoff_invalid:
+    "A route seat completed without a handoff to one of the paths its seat declares. The run cannot continue.",
   document_invalid:
     "The workflow document does not have the shape this interpreter runs.",
   state_not_json:

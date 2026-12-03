@@ -2,6 +2,7 @@ import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { PublishChanges } from "./publish-changes.ts";
+import type { PublishCheckLine } from "./editor-validation.ts";
 
 type PublishKey = MessageKey extends infer Key
   ? Key extends `library.editor.publish.${infer Suffix}` ? Suffix : never
@@ -13,15 +14,15 @@ export function PublishSummary(
     inUseRevision,
     publishedBefore,
     startsChanged,
-    problemCount,
-    blocked,
+    checkLine,
+    onCheckAgain,
   }: {
     readonly changes: PublishChanges;
     readonly inUseRevision: number | null;
     readonly publishedBefore: boolean;
     readonly startsChanged: boolean;
-    readonly problemCount: number;
-    readonly blocked: boolean;
+    readonly checkLine: PublishCheckLine;
+    readonly onCheckAgain: () => void;
   },
 ) {
   const { translate } = useI18n();
@@ -57,6 +58,7 @@ export function PublishSummary(
           })}
         </UI.Text>
       ))}
+      {changes.teams.map((line) => <UI.Text key={line}>{line}</UI.Text>)}
       {changes.reordered ? <UI.Text>{copy("reordered")}</UI.Text> : null}
       {changes.grouped ? <UI.Text>{copy("grouped")}</UI.Text> : null}
       {changes.other ? <UI.Text>{copy("other")}</UI.Text> : null}
@@ -64,9 +66,20 @@ export function PublishSummary(
       {startsChanged && inUseRevision !== null
         ? <UI.Text>{copy("starts")}</UI.Text>
         : null}
-      {blocked || problemCount > 0
-        ? null
-        : <UI.Text variant="muted">{copy("noProblems")}</UI.Text>}
+      {checkLine === "clean"
+        ? <UI.Text variant="muted">{copy("noProblems")}</UI.Text>
+        : checkLine === "checking"
+        ? <UI.Text variant="muted">{copy("checking")}</UI.Text>
+        : checkLine === "failed"
+        ? (
+          <UI.Inline gap="compact" data-testid="publish-check-failed">
+            <UI.Text>{copy("checkFailed")}</UI.Text>
+            <UI.Button variant="secondary" onClick={onCheckAgain}>
+              {translate("library.editor.check.again")}
+            </UI.Button>
+          </UI.Inline>
+        )
+        : null}
     </UI.Stack>
   );
 }

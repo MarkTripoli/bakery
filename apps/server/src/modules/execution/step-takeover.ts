@@ -11,6 +11,7 @@ import {
   appendAudit,
   appendDomainEvent,
   carriesPlanRuntime,
+  takeStepFilesFolder,
 } from "@bakery/persistence";
 import { executionJobInputFitsTransport } from "@bakery/persistence/repository-admission";
 import { releaseCanceledUnclaimedJobReservation } from "../work/budget.ts";
@@ -159,6 +160,12 @@ export async function takeOverRunStep(
   if (!input.artifactId || !input.versionId) {
     throw new StandardError({ code: "MALFORMED_REQUEST" });
   }
+  if (
+    !await takeStepFilesFolder(transaction, {
+      organizationId,
+      runStepId: stepRow.id,
+    })
+  ) conflict("workspace_folder_busy");
 
   const metadata = Object.hasOwn(WORKFLOW_ACTION_METADATA, jobRow.action)
     ? WORKFLOW_ACTION_METADATA[jobRow.action as WorkflowActionName]

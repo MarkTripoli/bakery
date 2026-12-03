@@ -582,6 +582,18 @@ Deno.test("an event wait or a group with lanes of several repository aliases is 
       id: "outer",
       steps: [{ id: "inner", steps: [wait] }],
     }]],
+    ["a route", [{
+      id: "team",
+      route: {
+        entry: "writer",
+        maxHops: 3,
+        exits: ["done"],
+        seats: [
+          { ...noop("writer"), handsTo: ["reviewer"] },
+          { ...noop("reviewer"), handsTo: ["writer", "done"] },
+        ],
+      },
+    }]],
   ];
   for (const [name, steps] of found) {
     assertEquals(

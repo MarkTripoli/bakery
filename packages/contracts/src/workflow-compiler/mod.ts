@@ -45,6 +45,7 @@ export {
   WorkflowNodeSchema,
   WorkflowPlanStepSchema,
   WorkflowReferenceNodeSchema,
+  WorkflowRouteHandoffSchema,
   WorkflowSemanticDocumentSchema,
   WorkflowValueNodeSchema,
   WorkflowWorstCaseSchema,
@@ -56,6 +57,9 @@ export type {
   WorkflowNode,
   WorkflowOutputSlot,
   WorkflowReferenceNode,
+  WorkflowRouteHandoff,
+  WorkflowRouteNode,
+  WorkflowRouteSeat,
   WorkflowSemanticDocument,
   WorkflowValueNode,
 } from "./schema.ts";

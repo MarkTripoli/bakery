@@ -180,6 +180,9 @@ export function documentOutputSlotsOf(
             visit(lane.steps, [...qualified, lane.id]);
           }
           break;
+        case "route":
+          visit(node.seats.map((seat) => seat.step), qualified);
+          break;
         default:
           break;
       }
