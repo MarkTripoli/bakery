@@ -172,19 +172,24 @@ async function claimStep(fixture: WorkerFixture) {
   const token = (assignment as { sessionCredential?: string })
     .sessionCredential;
   assert(token);
-  const callAsAgent = (
+  const callWith = (
     tool: string,
-    id: string,
-    others: Record<string, string> = {},
+    args: Record<string, unknown>,
     headers: Record<string, string> = {},
   ) =>
     workerRequest(
       fixture,
       worker.credential,
       "/v1/session/call",
-      { tool, arguments: { id, ...others } },
+      { tool, arguments: args },
       { headers: { "x-session-credential": token, ...headers } },
     );
+  const callAsAgent = (
+    tool: string,
+    id: string,
+    others: Record<string, unknown> = {},
+    headers: Record<string, string> = {},
+  ) => callWith(tool, { id, ...others }, headers);
   const answerTo = async <Result = string>(
     tool: string,
     id: string,
@@ -200,7 +205,7 @@ async function claimStep(fixture: WorkerFixture) {
     assertEquals(answer.outcome, "allowed", JSON.stringify(answer));
     return atob(answer.result);
   };
-  return { assignment, client, answerTo, callAsAgent, readAsAgent };
+  return { assignment, client, answerTo, callAsAgent, callWith, readAsAgent };
 }
 
 Deno.test("a folder input is frozen at admission: later edits and new files reach neither the context nor the step's reads (#446)", () =>
@@ -448,7 +453,7 @@ Deno.test("a folder past the file, size, depth or readiness bounds is refused wi
     assertEquals(String(stored.rows[0]!.n), "0");
   }, { env: presetBudgetEnv }));
 
-Deno.test("a step's copy and move follow the source read rule (#446)", () =>
+Deno.test("a step's file calls follow its read rules (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun, workflowId } = await desk(fixture);
     const notes = await putFile(fixture, `${folder}/notes.txt`, "first notes");
@@ -487,7 +492,9 @@ Deno.test("a step's copy and move follow the source read rule (#446)", () =>
     const later = await makeFolder(fixture, `${folder}/later`);
     await putFile(fixture, `${folder}/later/in.txt`, "later in");
     await admitFirstStep(fixture, run.id);
-    const { answerTo, callAsAgent, readAsAgent } = await claimStep(fixture);
+    const { answerTo, callAsAgent, callWith, readAsAgent } = await claimStep(
+      fixture,
+    );
 
     const copies: [string, number][] = [[outside.id, 403], [added.id, 404]];
     for (const [id, status] of copies) {
@@ -527,4 +534,27 @@ Deno.test("a step's copy and move follow the source read rule (#446)", () =>
       [outId],
     );
     assertEquals(landed.rows.map((row) => row.name), ["notes.txt"]);
+
+    const rewritten = await callWith(
+      "storageFiles.put",
+      {
+        path: `${folder}/added.txt`,
+        mediaType: "text/plain",
+        content: btoa("rewritten by the step"),
+      },
+      {
+        "if-match": `"${added.version}"`,
+        "idempotency-key": crypto.randomUUID(),
+      },
+    );
+    assertEquals(rewritten.status, 200, await rewritten.text());
+    const revisions: Record<string, number>[] = [{ revision: 1 }, {}];
+    for (const asked of revisions) {
+      const response = await callAsAgent(
+        "storageFiles.content",
+        added.id,
+        asked,
+      );
+      assertEquals(response.status, 404, await response.text());
+    }
   }, { env: presetBudgetEnv }));

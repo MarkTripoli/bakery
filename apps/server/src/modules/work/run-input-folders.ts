@@ -134,20 +134,27 @@ export async function filesAddedSinceFolderPin(
               select 1 from bakery.run_input_pins pin
                where pin.organization_id = $1 and pin.run_id = $2
                  and pin.artifact_id = entry.artifact_id)
-        and not exists (
-              select 1 from bakery.storage_file_versions own
-               where own.organization_id = $1
-                 and own.id = entry.current_version_id and own.run_id = $2)
-        and not exists (
-              select 1 from bakery.artifacts artifact
-                join bakery.artifact_versions own
-                  on own.organization_id = artifact.organization_id
-                 and own.id = artifact.current_version_id
-                join bakery.run_steps step
-                  on step.organization_id = own.organization_id
-                 and step.id = own.run_step_id
-               where artifact.organization_id = $1
-                 and artifact.id = entry.artifact_id and step.run_id = $2)`,
+        and not (
+              exists (
+                select 1 from bakery.storage_file_versions own
+                 where own.organization_id = $1
+                   and own.id = entry.current_version_id and own.run_id = $2)
+              and not exists (
+                select 1 from bakery.storage_file_versions other
+                 where other.organization_id = $1
+                   and other.entry_id = entry.id
+                   and other.run_id is distinct from $2))
+        and not (
+              entry.artifact_id is not null
+              and not exists (
+                select 1 from bakery.artifact_versions other
+                 where other.organization_id = $1
+                   and other.artifact_id = entry.artifact_id
+                   and not exists (
+                     select 1 from bakery.run_steps step
+                      where step.organization_id = other.organization_id
+                        and step.id = other.run_step_id
+                        and step.run_id = $2)))`,
     [options.organizationId, options.runId, options.entryIds],
   );
   return new Set(found.rows.map((row) => row.id));
