@@ -323,10 +323,12 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
         subtitle={words === null
           ? undefined
           : <UI.Badge tone={words.tone}>{translate(words.key)}</UI.Badge>}
+        flush
+        ruled={false}
         title={editing === null
           ? translate(`${S}form.titleNew`)
           : editing.providerName}
-        variant="split"
+        variant="list"
       />
       {props.notice !== null
         ? (

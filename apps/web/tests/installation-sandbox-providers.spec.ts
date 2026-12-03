@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import {
@@ -136,14 +136,20 @@ async function sandboxFixture(
   await page.route(
     (url) => url.pathname === "/v1/installation/sandbox-provider-tests",
     async (route) => {
-      seen.tests.push(
-        route.request().postDataJSON() as Record<string, unknown>,
-      );
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      seen.tests.push(body);
       await options.testHeld;
-      return route.fulfill(json(
-        options.testResult ??
-          { ok: true, seconds: 2, reason: null, status: "ready" },
-      ));
+      const result = options.testResult ??
+        { ok: true, seconds: 2, reason: null, status: "ready" };
+      const at = providers.findIndex((entry) => entry.id === body.id);
+      if (at >= 0) {
+        providers[at] = {
+          ...providers[at],
+          status: result.status as Provider["status"],
+          version: providers[at].version + 1,
+        };
+      }
+      return route.fulfill(json(result));
     },
   );
   return { seen, providers };
@@ -302,6 +308,52 @@ for (
       await still(page, "sandbox-table");
     });
 
+    test("page titles start where the form does and phone rows name each value", async ({ page }) => {
+      await sandboxFixture(page, {
+        providers: [provider({ status: "key_rejected" })],
+      });
+      const textLeft = (locator: Locator) =>
+        locator.evaluate((element) => {
+          const walker = document.createTreeWalker(
+            element,
+            NodeFilter.SHOW_TEXT,
+          );
+          let node = walker.nextNode();
+          while (node !== null && (node.textContent ?? "").trim() === "") {
+            node = walker.nextNode();
+          }
+          if (node === null) return Number.NaN;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect().left;
+        });
+      await page.goto(`${LIST}/${E2B_ID}`);
+      const title = page.getByRole("heading", { name: "E2B", level: 1 });
+      await expect(title).toBeVisible();
+      const formStart = await textLeft(page.getByText("API key").first());
+      expect(Math.abs(await textLeft(title) - formStart)).toBeLessThanOrEqual(
+        1,
+      );
+      await page.goto(`${LIST}/new`);
+      const addTitle = page.getByRole("heading", {
+        name: "Add a sandbox provider",
+        level: 1,
+      });
+      await expect(addTitle).toBeVisible();
+      const addFormStart = await textLeft(
+        page.getByText("Spend cap per sandbox (USD)").first(),
+      );
+      expect(Math.abs(await textLeft(addTitle) - addFormStart))
+        .toBeLessThanOrEqual(1);
+      if (viewport.name === "phone") {
+        await page.goto(LIST);
+        const row = page.locator(`[data-provider="${E2B_ID}"]`);
+        await expect(row.getByText("Time limit: 4 hours")).toBeVisible();
+        await expect(row.getByText("Spend cap: $10.00")).toBeVisible();
+        await expect(row.getByText("Last used: Not used yet")).toBeVisible();
+      }
+    });
+
     test("Test connection says how long it took, or the provider's reason", async ({ page }) => {
       const { seen } = await sandboxFixture(page, { providers: [provider()] });
       await page.goto(`${LIST}/${E2B_ID}`);
@@ -310,6 +362,8 @@ for (
       await expect(page.getByText("Not tested")).toBeVisible();
       await page.getByRole("button", { name: "Test connection" }).click();
       await expect(page.getByText("Worked in 2 seconds.")).toBeVisible();
+      await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+      await expect(page.getByText("Not tested")).toHaveCount(0);
       await still(page, "sandbox-test-worked");
       expect(seen.tests).toEqual([{ id: E2B_ID }]);
     });
@@ -349,6 +403,8 @@ for (
       await expect(
         page.getByText("E2B refused the API key. Enter a new key and save it."),
       ).toBeVisible();
+      await expect(page.getByText("Key rejected", { exact: true }))
+        .toBeVisible();
       await still(page, "sandbox-key-rejected");
     });
 

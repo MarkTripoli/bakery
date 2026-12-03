@@ -2,6 +2,7 @@ import * as UI from "@bakery/ui";
 import { formatDate, formatNumber } from "@bakery/i18n";
 import type { SandboxProvider } from "../api/client.ts";
 import { RouterLink } from "../app/router-link.tsx";
+import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SANDBOX_STATUS_WORDS } from "./sandbox/sandbox-display.ts";
 
@@ -19,6 +20,7 @@ export function InstallationSandboxProvidersScreen(
   props: InstallationSandboxProvidersScreenProps,
 ) {
   const { translate, locale, timeZone } = useI18n();
+  const phone = useShellViewport() === "phone";
   const header = (
     <UI.PageHeader
       actions={props.state === "ready" && props.providers.length > 0 &&
@@ -31,6 +33,7 @@ export function InstallationSandboxProvidersScreen(
         : undefined}
       description={translate(`${S}description`)}
       flush
+      ruled={false}
       title={translate(`${S}title`)}
       variant="list"
     />
@@ -151,15 +154,47 @@ export function InstallationSandboxProvidersScreen(
   return (
     <UI.SettingsContent data-page="installation-sandbox-providers">
       {header}
-      <UI.DataTable
-        caption={translate(`${S}title`)}
-        captionHidden
-        columns={columns}
-        getRowAttributes={(provider) => ({ "data-provider": provider.id })}
-        getRowKey={(provider) => provider.id}
-        rows={[...props.providers]}
-        variant="ruled"
-      />
+      {phone
+        ? (
+          <UI.Stack
+            aria-label={translate(`${S}title`)}
+            gap="none"
+            role="list"
+          >
+            {props.providers.map((provider) => (
+              <div
+                data-provider={provider.id}
+                key={provider.id}
+                role="listitem"
+              >
+                <UI.StackedRow
+                  flush
+                  status={columns[1].cell(provider)}
+                  title={columns[0].cell(provider)}
+                >
+                  {columns.slice(2).map((column) => (
+                    <UI.Text key={column.id} variant="caption">
+                      {column.header}: {column.cell(provider)}
+                    </UI.Text>
+                  ))}
+                </UI.StackedRow>
+              </div>
+            ))}
+          </UI.Stack>
+        )
+        : (
+          <UI.DataTable
+            caption={translate(`${S}title`)}
+            captionHidden
+            columns={columns}
+            getRowAttributes={(provider) => ({ "data-provider": provider.id })}
+            getRowKey={(provider) => provider.id}
+            inset="edge"
+            rowSize="single"
+            rows={[...props.providers]}
+            variant="ruled"
+          />
+        )}
     </UI.SettingsContent>
   );
 }
