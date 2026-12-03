@@ -552,6 +552,26 @@ for (
       await expect(row(page, 1)).toBeVisible();
     });
 
+    test("a fact first opened offline with another read unanswered says its history waits", async ({ page, context }) => {
+      await memoryFixture(page);
+      await page.route("**/v1/plugin-pages**", () => {});
+      await page.goto("/library?tab=memory");
+      await expect(row(page, 1)).toBeVisible();
+      await goOffline(page);
+      await row(page, 1).getByRole("button", { name: /^Open fact:/ }).click();
+      const sheet = page.getByTestId("memory-fact");
+      await expect(
+        sheet.getByRole("status").filter({
+          hasText:
+            "You’re offline. The history loads when the connection is back.",
+        }),
+      ).toBeVisible();
+      await expect(page.getByTestId("status-offline")).toHaveCount(0);
+      await context.setOffline(false);
+      await expect(sheet.getByTestId("memory-history").getByRole("listitem"))
+        .toHaveCount(3);
+    });
+
     test("a fact first opened offline says its history waits, and loads it when back", async ({ page, context }) => {
       await memoryFixture(page);
       await page.goto("/library?tab=memory");

@@ -651,7 +651,7 @@ function RepositoriesSection(
       {repositories.state === "loading"
         ? (
           <LoadingArea>
-            <UI.Text role="status">
+            <UI.Text aria-busy="true" role="status">
               {translate("settings.connections.repositories.loading")}
             </UI.Text>
           </LoadingArea>

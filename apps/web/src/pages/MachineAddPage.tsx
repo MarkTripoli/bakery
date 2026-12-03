@@ -241,7 +241,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
   if (access.isPending) {
     return frame(
       <LoadingArea>
-        <UI.Text variant="muted" role="status">
+        <UI.Text aria-busy="true" variant="muted" role="status">
           {translate("machines.loading" as never)}
         </UI.Text>
       </LoadingArea>,

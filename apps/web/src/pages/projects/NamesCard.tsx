@@ -94,7 +94,7 @@ export function NamesCard(
       {roles.state === "loading"
         ? (
           <LoadingArea>
-            <UI.Text variant="muted" role="status">
+            <UI.Text aria-busy="true" variant="muted" role="status">
               {translate("projects.repository.names.loading" as never)}
             </UI.Text>
           </LoadingArea>

@@ -1952,7 +1952,7 @@ export function WorkflowEditorPage(
     : loading
     ? (
       <LoadingArea>
-        <UI.Text role="status">
+        <UI.Text aria-busy="true" role="status">
           {translate("library.workflow.loading" as never)}
         </UI.Text>
       </LoadingArea>

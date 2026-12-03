@@ -63,6 +63,7 @@ export function OrganizationRolesPage() {
           ? (
             <LoadingArea>
               <UI.AlertBanner
+                aria-busy="true"
                 tone="information"
                 data-testid="org-roles-loading"
               >

@@ -327,7 +327,7 @@ export function CustomRolesPanel({ organizationId }: {
       {roles.isPending
         ? (
           <LoadingArea>
-            <UI.Text variant="muted">
+            <UI.Text aria-busy="true" variant="muted" role="status">
               {translate("settings.roles.loading")}
             </UI.Text>
           </LoadingArea>

@@ -194,7 +194,7 @@ export function ProviderCredentialsSection(
         {view === "loading"
           ? (
             <LoadingArea>
-              <UI.AlertBanner tone="information">
+              <UI.AlertBanner aria-busy="true" tone="information">
                 {translate(key("loading"))}
               </UI.AlertBanner>
             </LoadingArea>

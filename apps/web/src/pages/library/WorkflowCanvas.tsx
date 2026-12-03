@@ -221,6 +221,8 @@ function Surface(props: WorkflowCanvasProps) {
           id: block.id,
           type: container ? "box" : "step",
           position: { x: one.x, y: one.y },
+          measured: stores.nodesStore.getState().nodeLookup.get(block.id)
+            ?.measured,
           ...(block.parent === null ? {} : { parentId: block.parent }),
           data: { block },
           width: one.width,

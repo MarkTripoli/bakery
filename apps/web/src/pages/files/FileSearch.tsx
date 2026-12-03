@@ -455,7 +455,9 @@ export function FileSearchResults(
   if (search.isPending) {
     return (
       <LoadingArea>
-        <UI.Text role="status">{translate("files.loading")}</UI.Text>
+        <UI.Text aria-busy="true" role="status">
+          {translate("files.loading")}
+        </UI.Text>
       </LoadingArea>
     );
   }

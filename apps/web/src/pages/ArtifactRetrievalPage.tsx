@@ -1311,6 +1311,7 @@ export function ArtifactRetrievalPage(
   if (view.kind === "loading") {
     return (
       <ArtifactUnavailableView
+        busy
         title={title}
         description={translate("artifact.view.loadingDescription")}
         testId="artifact-retrieval-loading"

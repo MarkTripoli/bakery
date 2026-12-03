@@ -295,7 +295,8 @@ export function ArtifactPreviewView(props: ArtifactPreviewViewProps) {
 }
 
 export function ArtifactUnavailableView(
-  { title, description, preview, status, testId }: {
+  { title, description, preview, status, testId, busy = false }: {
+    readonly busy?: boolean;
     readonly title: string;
     readonly description: string;
     /** A forbidden read never mounts the artifact viewer, only a denial. */
@@ -338,6 +339,12 @@ export function ArtifactUnavailableView(
                   </UI.Button>
                 )}
             />
+          )
+          : busy
+          ? (
+            <UI.Stack aria-busy="true" role="status">
+              <ArtifactPreviewView {...preview} />
+            </UI.Stack>
           )
           : <ArtifactPreviewView {...preview} />}
         {status ? <UI.Text role="status">{status}</UI.Text> : null}

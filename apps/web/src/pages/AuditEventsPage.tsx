@@ -375,7 +375,7 @@ export function AuditEventsPage({ scope: audience }: {
             )
             : events.isPending && !offlineRead
             ? (
-              <UI.AlertBanner tone="information">
+              <UI.AlertBanner aria-busy="true" tone="information">
                 {translate("settings.audit.loading")}
               </UI.AlertBanner>
             )
