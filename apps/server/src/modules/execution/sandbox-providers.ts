@@ -38,8 +38,9 @@ import {
   postgresErrorCode,
 } from "../../platform/postgres-errors.ts";
 import {
-  EXECUTION_PROVIDERS,
+  type ExecutionProviderAudience,
   executionProviderForSlug,
+  executionProvidersFor,
 } from "../../platform/execution-environments/registry.ts";
 import { installationActor } from "../integrations/postgres.ts";
 import {
@@ -117,8 +118,8 @@ export function sandboxProviderProjection(row: Row): SandboxProvider {
   });
 }
 
-export function sandboxProviderChoices() {
-  return EXECUTION_PROVIDERS.map((entry) => ({
+export function sandboxProviderChoices(audience: ExecutionProviderAudience) {
+  return executionProvidersFor(audience).map((entry) => ({
     slug: entry.identity.slug,
     name: entry.identity.name,
     needsHostedAccount: entry.needsHostedAccount,
@@ -202,11 +203,11 @@ export async function listSandboxProviderSettings(
 
 export async function createSandboxProviderSettings(
   transaction: SecretQueryable,
-  secretsKey: SecretsKeyConfig | undefined,
+  dependencies: Pick<SandboxDependencies, "audience" | "secretsKey">,
   principalId: string,
   input: CreateInput,
 ): Promise<SandboxProvider> {
-  const entry = executionProviderForSlug(input.provider);
+  const entry = executionProviderForSlug(input.provider, dependencies.audience);
   if (entry === undefined) {
     throw unprocessable(
       "provider",
@@ -218,7 +219,7 @@ export async function createSandboxProviderSettings(
   }
   const secretId = input.apiKey === undefined ? null : await sealKey(
     transaction,
-    secretsKey,
+    dependencies.secretsKey,
     null,
     input.apiKey,
     `Sandbox provider ${entry.identity.name}`,
@@ -413,6 +414,7 @@ async function listHandler(
   context: ActionContext,
   input: ListInput,
   cursorSecret: string,
+  audience: ExecutionProviderAudience,
 ): Promise<SandboxProviderList> {
   const { context: value, actor } = installationActor(context);
   const organization = await value.transaction.query(
@@ -437,7 +439,7 @@ async function listHandler(
   const last = page.rows.at(-1);
   return contractSchemas.SandboxProviderList.parse({
     items: page.rows.map(sandboxProviderProjection),
-    choices: sandboxProviderChoices(),
+    choices: sandboxProviderChoices(audience),
     nextCursor: page.more && last !== undefined
       ? await encodeCursor(cursorSecret, binding, {
         createdAt: last.created_at,
@@ -456,7 +458,7 @@ async function createHandler(
   const principalId = actor.subject.principalId;
   const created = await createSandboxProviderSettings(
     value.transaction,
-    dependencies.secretsKey,
+    dependencies,
     principalId,
     input,
   );
@@ -555,7 +557,8 @@ export function createSandboxProviderActionRegistry(
     input: contractSchemas.SandboxProviderListQuery,
     output: contractSchemas.SandboxProviderList,
     policy: { ...policy, type: ActionKind.Query },
-    handler: (context, input) => listHandler(context, input, cursorSecret),
+    handler: (context, input) =>
+      listHandler(context, input, cursorSecret, dependencies.audience),
   }).register({
     name: Action.SandboxProvidersCreate,
     method: HttpMethod.Post,

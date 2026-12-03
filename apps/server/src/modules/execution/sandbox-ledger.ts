@@ -17,7 +17,10 @@ import {
   type ExecutionEnvironmentPort,
   type ExecutionProviderIdentity,
 } from "../../platform/execution-environments/port.ts";
-import { executionProviderForSlug } from "../../platform/execution-environments/registry.ts";
+import {
+  type ExecutionProviderAudience,
+  executionProviderForSlug,
+} from "../../platform/execution-environments/registry.ts";
 import {
   openInstallationSecret,
   type SecretQueryable,
@@ -34,6 +37,7 @@ export type SandboxPortResolver = (
 ) => ExecutionEnvironmentPort | undefined;
 
 export type SandboxDependencies = Readonly<{
+  audience: ExecutionProviderAudience;
   ports: SandboxPortResolver;
   secretsKey: SecretsKeyConfig | undefined;
   now?: () => Date;
@@ -46,7 +50,20 @@ const UNREACHED_ENVIRONMENT_CODES = new Set([
   "environment_destroyed",
 ]);
 
-export function createRegistrySandboxPortResolver(): SandboxPortResolver {
+export function registrySandboxDependencies(
+  secretsKey: SecretsKeyConfig | undefined,
+  audience: ExecutionProviderAudience = "deployed",
+): SandboxDependencies {
+  return {
+    audience,
+    ports: createRegistrySandboxPortResolver(audience),
+    secretsKey,
+  };
+}
+
+export function createRegistrySandboxPortResolver(
+  audience: ExecutionProviderAudience = "deployed",
+): SandboxPortResolver {
   const ports = new Map<string, ExecutionEnvironmentPort>();
   return (request) => {
     const key = JSON.stringify([
@@ -56,9 +73,12 @@ export function createRegistrySandboxPortResolver(): SandboxPortResolver {
     ]);
     const cached = ports.get(key);
     if (cached !== undefined) return cached;
-    const entry = executionProviderForSlug(request.provider);
+    const entry = executionProviderForSlug(request.provider, audience);
     if (entry === undefined) return undefined;
-    const port = entry.createPort({});
+    const port = entry.createPort({
+      apiKey: request.apiKey,
+      region: request.region,
+    });
     ports.set(key, port);
     return port;
   };
@@ -67,7 +87,8 @@ export function createRegistrySandboxPortResolver(): SandboxPortResolver {
 export function sandboxProviderIdentity(
   slug: string,
 ): ExecutionProviderIdentity {
-  return executionProviderForSlug(slug)?.identity ?? { slug, name: slug };
+  return executionProviderForSlug(slug, "local_development")?.identity ??
+    { slug, name: slug };
 }
 
 export type SandboxProviderSettingsRow = {

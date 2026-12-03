@@ -1,7 +1,18 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "@std/assert";
+import { StandardError } from "../../packages/contracts/src/http.ts";
+import {
+  createSandboxProviderSettings,
+  sandboxProviderChoices,
+} from "../../apps/server/src/modules/execution/sandbox-providers.ts";
 import {
   createRegistrySandboxPortResolver,
   executionFailureOf,
+  registrySandboxDependencies,
   sandboxStopMessage,
   sandboxStopReason,
   startSandboxEnvironment,
@@ -100,7 +111,7 @@ Deno.test("an unknown failure still names the provider and a fix", () => {
 });
 
 Deno.test("the registry resolver reuses one port per provider and knows no strangers", async () => {
-  const resolve = createRegistrySandboxPortResolver();
+  const resolve = createRegistrySandboxPortResolver("local_development");
   const first = resolve({ provider: "local-fake", region: null, apiKey: null });
   const again = resolve({ provider: "local-fake", region: null, apiKey: null });
   assert(first !== undefined);
@@ -112,6 +123,34 @@ Deno.test("the registry resolver reuses one port per provider and knows no stran
     resolve({ provider: "nowhere", region: null, apiKey: null }),
     undefined,
   );
+});
+
+Deno.test("a deployed server offers, accepts and starts no test-only provider", async () => {
+  const dependencies = registrySandboxDependencies(undefined);
+  assertEquals(dependencies.audience, "deployed");
+  assertEquals(sandboxProviderChoices(dependencies.audience), []);
+  assertEquals(
+    dependencies.ports({ provider: "local-fake", region: null, apiKey: null }),
+    undefined,
+  );
+  const scripted = scriptedDatabase();
+  const refused = await assertRejects(
+    () =>
+      createSandboxProviderSettings(
+        scripted.database as never,
+        dependencies,
+        "00000000-0000-4000-8000-0000000000c1",
+        {
+          organizationId: "00000000-0000-4000-8000-0000000000b1",
+          provider: "local-fake",
+          timeLimitHours: 2,
+          spendCapUsdCents: 500,
+        },
+      ),
+    StandardError,
+  );
+  assertEquals(refused.code, "UNPROCESSABLE");
+  assertEquals(scripted.calls, []);
 });
 
 type Call = { sql: string; params: unknown[] };
@@ -198,7 +237,12 @@ async function startWith(health: LocalFakeProviderHealth) {
   const scripted = scriptedDatabase();
   const result = await startSandboxEnvironment(
     scripted.database as never,
-    { ports: () => watched, secretsKey: undefined, now: () => NOW },
+    {
+      audience: "local_development",
+      ports: () => watched,
+      secretsKey: undefined,
+      now: () => NOW,
+    },
     {
       organizationId: "00000000-0000-4000-8000-0000000000b1",
       principalId: "00000000-0000-4000-8000-0000000000c1",

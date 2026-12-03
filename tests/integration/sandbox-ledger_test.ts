@@ -70,6 +70,7 @@ async function withSandboxHarness(
     },
   };
   const dependencies: SandboxDependencies = {
+    audience: "local_development",
     ports: (request) => request.provider === "local-fake" ? flaky : undefined,
     secretsKey: { file: keyFile, keyId: "sandbox-ledger-v1" },
   };
@@ -85,7 +86,7 @@ async function withSandboxHarness(
         (transaction) =>
           createSandboxProviderSettings(
             transaction,
-            dependencies.secretsKey,
+            dependencies,
             fixture.principalId,
             {
               organizationId: fixture.organizationId,

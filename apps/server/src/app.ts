@@ -33,7 +33,7 @@ import {
 } from "./modules/monitoring/telemetry-destinations.ts";
 import { createSandboxProviderRoutes } from "./modules/execution/sandbox-providers.ts";
 import {
-  createRegistrySandboxPortResolver,
+  registrySandboxDependencies,
   type SandboxDependencies,
 } from "./modules/execution/sandbox-ledger.ts";
 import {
@@ -1316,10 +1316,8 @@ export function createApp(options: {
       browserSession,
       publicBaseUrl: options.config.publicBaseUrl,
       cursorSecret: options.config.auth.secret,
-      dependencies: options.sandboxes ?? {
-        ports: createRegistrySandboxPortResolver(),
-        secretsKey: options.config.secretsKey,
-      },
+      dependencies: options.sandboxes ??
+        registrySandboxDependencies(options.config.secretsKey),
     }),
   );
   app.route(

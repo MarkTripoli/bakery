@@ -30,8 +30,8 @@ import {
 import { createIntegrationIntakeRetention } from "../integrations/intake-retention.ts";
 import { createBlobUploadReaper } from "../knowledge/blob-upload-reaper.ts";
 import {
-  createRegistrySandboxPortResolver,
   createSandboxReaper,
+  registrySandboxDependencies,
 } from "./sandbox-ledger.ts";
 import { createStorageRetentionReaper } from "../knowledge/storage-retention-reaper.ts";
 import {
@@ -304,10 +304,9 @@ export function createDefaultInngestFunctions(options: {
         createSandboxReaper({
           client: options.client,
           database: options.database,
-          dependencies: {
-            ports: createRegistrySandboxPortResolver(),
-            secretsKey: options.integrations.secretsKey,
-          },
+          dependencies: registrySandboxDependencies(
+            options.integrations.secretsKey,
+          ),
         }),
         createStorageRetentionReaper({
           client: options.client,
