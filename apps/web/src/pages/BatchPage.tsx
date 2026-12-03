@@ -319,10 +319,11 @@ export function BatchPage({ batchId }: { batchId: string }) {
               variant="primary"
               disabled={busy}
               onClick={() => {
-                setResumedWithoutAgents(
-                  batch.pauseReason === "default_agents_required",
-                );
-                control.mutate("resume");
+                const waitedForAgents =
+                  batch.pauseReason === "default_agents_required";
+                control.mutate("resume", {
+                  onSuccess: () => setResumedWithoutAgents(waitedForAgents),
+                });
               }}
             >
               {translate("batches.action.resume" as never)}

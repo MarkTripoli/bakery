@@ -1,3 +1,7 @@
+import {
+  canonicalJson,
+  sha256Hex,
+} from "../../../apps/server/src/platform/canonical-json.ts";
 import { issueNumberFromRef } from "../../../apps/server/src/modules/integrations/ticket-reads.ts";
 /**
  * Shared fixtures for the issue 82 lanes. This is not a test module: it only
@@ -1244,6 +1248,45 @@ export async function seedDefaultAgents(
     [fx.organizationId, agentIds[0], agentIds[1], fx.adminId],
   );
   return { writerVersionId: versions[0]!, reviewerVersionId: versions[1]! };
+}
+
+export async function bindRepositoryWriter(
+  fx: Pick<
+    TicketFixture,
+    "f" | "owner" | "organizationId" | "adminId" | "repositoryId"
+  >,
+): Promise<string> {
+  const versionId = await seedFundedCodingAgent(fx.f, {
+    organizationId: fx.organizationId,
+    principalId: fx.adminId,
+    adminCookie: fx.f.adminCookie,
+  }, "repository-writer");
+  const bound = await fx.owner.query(
+    `update bakery.repository_profiles profile
+        set config = jsonb_set(
+          profile.config, '{agentBindings,agent.freeform}', to_jsonb($3::text)
+        )
+       from bakery.repositories repository
+      where repository.organization_id = $1 and repository.id = $2
+        and profile.id = repository.active_profile_id`,
+    [fx.organizationId, fx.repositoryId, versionId],
+  );
+  if (bound.rowCount !== 1) {
+    throw new Error("the repository has an active profile");
+  }
+  const profile = (await fx.owner.query<{ id: string; config: unknown }>(
+    `select profile.id, profile.config from bakery.repository_profiles profile
+       join bakery.repositories repository
+         on repository.organization_id = profile.organization_id
+        and repository.active_profile_id = profile.id
+      where repository.organization_id = $1 and repository.id = $2`,
+    [fx.organizationId, fx.repositoryId],
+  )).rows[0]!;
+  await fx.owner.query(
+    "update bakery.repository_profiles set digest = $2 where id = $1",
+    [profile.id, await sha256Hex(canonicalJson(profile.config))],
+  );
+  return versionId;
 }
 
 /** A delegated, automatic-admission source policy: the labeler may admit as the Developer. */

@@ -649,6 +649,54 @@ for (
       });
     }
 
+    for (const answer of ["500", "409", "offline"] as const) {
+      test(`a refused Resume (${answer}) of a batch paused for default agents does not say they are still unset`, async ({ page }) => {
+        await batchesFixture(page, {
+          role: "admin",
+          batches: [
+            batch({
+              id: batchId(1),
+              repositoryId: STOREFRONT.id,
+              presetId: "content-factory",
+              state: "paused",
+              pauseReason: "default_agents_required",
+            }),
+          ],
+          ...(answer === "409" ? { conflictOnce: true } : {}),
+        });
+        let hits = 0;
+        await page.route(
+          (url) => /^\/v1\/batches\/[^/]+\/resume$/.test(url.pathname),
+          (route) => {
+            hits += 1;
+            if (answer === "409") return route.fallback();
+            return answer === "offline"
+              ? route.abort("internetdisconnected")
+              : route.fulfill({
+                status: 500,
+                contentType: "application/problem+json",
+                body: JSON.stringify({
+                  type: "about:blank",
+                  title: "Internal",
+                  status: 500,
+                  code: "INTERNAL",
+                  requestId: "spec",
+                  traceId: "spec",
+                  retryable: true,
+                }),
+              });
+          },
+        );
+        await page.goto(`/issues/batches/${batchId(1)}`);
+        await banner(page).getByRole("button", { name: "Resume" }).click();
+        await expect.poll(() => hits).toBe(1);
+        await expect(banner(page).getByRole("button", { name: "Resume" }))
+          .toBeEnabled();
+        await expect(page.getByText("Default agents still aren't set."))
+          .toHaveCount(0);
+      });
+    }
+
     test("a repository with a batch already running says so and opens it", async ({ page }) => {
       await batchesFixture(page, {
         workflows: { [WEB.id]: "fixed-coding" },

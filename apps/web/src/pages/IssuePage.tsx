@@ -903,6 +903,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
             intent={dialog}
             row={row}
             policyRevision={policyRevision}
+            repositoryId={source?.repositoryId ?? null}
             sourcePreset={sourcePreset}
             onClose={() => {
               setDialog(null);

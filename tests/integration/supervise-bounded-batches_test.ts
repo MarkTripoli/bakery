@@ -35,6 +35,7 @@ import {
   ACCEPTANCE_BODY,
   AFTER_SINCE,
   automaticPolicy,
+  bindRepositoryWriter,
   EXECUTE_LABEL,
   HOLD_LABEL,
   recordOpenIssues,
@@ -1011,6 +1012,25 @@ Deno.test("issue 442: a content-factory batch without default agents pauses for 
       [batchId],
     );
     await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+    assertEquals(
+      (await issueRows(fx, batchId)).map((issue) => issue.state),
+      ["started"],
+    );
+  }));
+
+Deno.test("issue 442: a content-factory batch in a repository that binds its own writing agent starts with no organization defaults", () =>
+  withBatches(async (fx) => {
+    await bindRepositoryWriter(fx);
+    const sourceId = await fx.insertSource({
+      policy: { ...automaticPolicy(fx), preset: "content-factory" },
+    });
+    seedLabeler(fx);
+    fx.reader.setIssue({ number: 8, labels: [EXECUTE_LABEL] });
+    fx.reader.setLabelApplied(8, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    await recordOpenIssues(fx, sourceId);
+    const batchId = await insertBatch(fx, { presetId: "content-factory" });
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+    assertEquals((await batchRow(fx, batchId)).pause_reason, null);
     assertEquals(
       (await issueRows(fx, batchId)).map((issue) => issue.state),
       ["started"],

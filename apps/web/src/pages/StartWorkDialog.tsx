@@ -23,6 +23,31 @@ const DEFAULT_AGENT_REASONS = new Set([
   "default_reviewer_agent_unusable",
 ]);
 
+function agentsMissing(
+  availability:
+    | { status: string; reasons: readonly string[] }
+    | null
+    | undefined,
+): boolean {
+  return availability?.status === "setup_required" &&
+    availability.reasons.some((reason) => DEFAULT_AGENT_REASONS.has(reason));
+}
+
+function presetSetupRefusal(error: unknown): boolean {
+  if (failureStatus(error) !== 409) return false;
+  const problem = (error as {
+    problem?: {
+      issueCodes?: readonly string[];
+      issues?: readonly { code?: string }[];
+    };
+  }).problem;
+  const codes = [
+    ...(problem?.issueCodes ?? []),
+    ...(problem?.issues ?? []).map((issue) => issue.code),
+  ];
+  return codes.includes("preset_setup_required");
+}
+
 /** What a refused start says, from the server's answer. */
 export type StartRefusal =
   | "notReady"
@@ -51,13 +76,23 @@ export function startRefusal(error: unknown): StartRefusal {
  * already under way and is shown that, not an error.
  */
 export function StartWorkDialog(
-  { intent, onClose, onDone, onRefused, policyRevision, row, sourcePreset }: {
+  {
+    intent,
+    onClose,
+    onDone,
+    onRefused,
+    policyRevision,
+    repositoryId,
+    row,
+    sourcePreset,
+  }: {
     readonly intent: TicketRequestIntent;
     readonly onClose: () => void;
     /** The request was made, or the issue was already being worked on. */
     readonly onDone: () => void;
     readonly onRefused: (refusal: StartRefusal) => void;
     readonly policyRevision: number | null;
+    readonly repositoryId: string | null;
     readonly row: IssueRow;
     readonly sourcePreset: TicketPresetId | null;
   },
@@ -72,17 +107,17 @@ export function StartWorkDialog(
   const [attempts, setAttempts] = useState(0);
   const [agentsTried, setAgentsTried] = useState(false);
   const tried = attempts > 0;
-  const presets = useQuery(workflowPresetsQueryOptions(api, scope, null));
+  const presets = useQuery(
+    workflowPresetsQueryOptions(api, scope, repositoryId),
+  );
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
   const chosenAvailability = presets.data?.items.find((item) =>
     item.id === preset
   )?.availability;
   const needsDefaultAgents = preset === "content-factory" &&
-    chosenAvailability?.status === "setup_required" &&
-    chosenAvailability.reasons.some((reason) =>
-      DEFAULT_AGENT_REASONS.has(reason)
-    );
+    agentsMissing(chosenAvailability);
+  const presetsLoading = preset === "content-factory" && presets.isPending;
   const fieldId = useId();
   useEffect(() => {
     if (attempts === 0) return;
@@ -110,9 +145,13 @@ export function StartWorkDialog(
       onDone();
     },
     onError: (error) => {
-      // Refused: read the issue again, so the page shows what is true now (a
-      // second press finds the work already under way).
       void queryClient.invalidateQueries({ queryKey: ["protected"] });
+      if (preset === "content-factory" && presetSetupRefusal(error)) {
+        void presets.refetch();
+        setAgentsTried(true);
+        setAttempts((count) => count + 1);
+        return;
+      }
       onRefused(startRefusal(error));
     },
   });
@@ -135,14 +174,22 @@ export function StartWorkDialog(
       confirmAction={
         <UI.Button
           variant="primary"
-          disabled={start.isPending || policyRevision === null}
-          aria-busy={start.isPending || undefined}
-          onClick={() => {
+          disabled={start.isPending || presetsLoading ||
+            policyRevision === null}
+          aria-busy={start.isPending || presetsLoading || undefined}
+          onClick={async () => {
             if (preset === null) {
               setAttempts((count) => count + 1);
               return;
             }
-            if (needsDefaultAgents) {
+            const missing = preset === "content-factory" && presets.isError
+              ? agentsMissing(
+                (await presets.refetch()).data?.items.find((item) =>
+                  item.id === preset
+                )?.availability,
+              )
+              : needsDefaultAgents;
+            if (missing) {
               setAgentsTried(true);
               setAttempts((count) => count + 1);
               return;

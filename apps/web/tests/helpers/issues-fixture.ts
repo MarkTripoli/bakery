@@ -246,7 +246,8 @@ export type Options = {
     | "unavailable"
     | "notAllowed"
     | "gone"
-    | "alreadyRunning";
+    | "alreadyRunning"
+    | "presetSetup";
 };
 
 /**
@@ -534,6 +535,21 @@ export async function issuesFixture(page: Page, options: Options = {}) {
       }
       if (answer === "notReady") {
         return route.fulfill(problem(409, "STATE_CONFLICT"));
+      }
+      if (answer === "presetSetup") {
+        return route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            ...JSON.parse(problem(409, "STATE_CONFLICT").body),
+            reason: "ticket_not_ready",
+            issues: [{
+              path: ["preset"],
+              message: "preset setup required",
+              code: "preset_setup_required",
+            }],
+          }),
+        });
       }
       if (answer === "notAllowed") {
         return route.fulfill(problem(403, "FORBIDDEN"));

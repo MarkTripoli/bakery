@@ -10,6 +10,7 @@ import {
   AFTER_SINCE,
   automaticPolicy,
   BEFORE_SINCE,
+  bindRepositoryWriter,
   EXECUTE_LABEL,
   HOLD_LABEL,
   insertBareTask,
@@ -301,6 +302,38 @@ const NOTHING_STORED = {
   conversations: 0,
   runs: 0,
 };
+
+Deno.test("issue 442: a repository that binds its own writing agent saves content-factory and starts on that agent with no organization defaults", async () => {
+  await withTicketFixture(async (fx) => {
+    seedLabeler(fx);
+    const versionId = await bindRepositoryWriter(fx);
+    const policy = { ...automaticPolicy(fx), preset: "content-factory" };
+    const saved = await read<SourceView>(
+      await post(fx, SOURCES, sourceBody(fx, { policy })),
+      201,
+    );
+    fx.reader.setIssue({ number: 44, labels: [EXECUTE_LABEL] });
+    const started = await fx.admit(saved.id, { number: 44, intent: "start" });
+    assertEquals(started.kind, "admitted", JSON.stringify(started.report));
+    const run = (await fx.owner.query<{
+      snapshot: { executionMode: string };
+    }>(
+      `select run.snapshot from bakery.workflow_runs run
+         join bakery.ticket_requests request on request.workflow_run_id = run.id
+        where request.id = $1`,
+      [started.request!.id],
+    )).rows[0]!;
+    assertEquals(run.snapshot.executionMode, "cloud_only");
+    assert(JSON.stringify(run.snapshot).includes(versionId));
+    assertEquals(
+      (await fx.owner.query<{ count: number }>(
+        "select count(*)::int as count from bakery.organization_agent_defaults where organization_id = $1",
+        [fx.organizationId],
+      )).rows[0]!.count,
+      0,
+    );
+  });
+});
 
 Deno.test("issue 442: saving content-factory on a repository source needs default agents, and admission waits once they are gone", async () => {
   await withTicketFixture(async (fx) => {
