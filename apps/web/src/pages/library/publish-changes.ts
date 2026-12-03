@@ -1,4 +1,8 @@
-import type { MessageKey } from "@bakery/i18n";
+import {
+  formatList,
+  type MessageKey,
+  type SupportedLocale,
+} from "@bakery/i18n";
 import { canonicalJson } from "../projects/repository-state.ts";
 import { ACTION_TITLES } from "./workflow-state.ts";
 import { type BlockKind, blockKindOf, planGateOf } from "./workflow-tree.ts";
@@ -241,6 +245,7 @@ export function publishChanges(
     key: MessageKey,
     values?: Record<string, string | number>,
   ) => string,
+  locale: SupportedLocale,
 ): PublishChanges {
   const held = read(before);
   const next = read(after);
@@ -261,7 +266,7 @@ export function publishChanges(
   const limits: LimitChange[] = [];
   const teams: string[] = [];
   const anyOf = (exits: readonly string[]) =>
-    new Intl.ListFormat("en", { type: "disjunction" }).format(exits);
+    formatList(exits, locale, { type: "disjunction" });
   for (const [card, earlier] of matched) {
     if (canonicalJson(card.own) === canonicalJson(earlier.own)) continue;
     if (card.node.route !== undefined && earlier.node.route !== undefined) {

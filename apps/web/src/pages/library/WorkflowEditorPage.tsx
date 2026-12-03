@@ -278,7 +278,7 @@ export function WorkflowEditorPage(
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
   const queryClient = useQueryClient();
-  const { translate } = useI18n();
+  const { translate, locale } = useI18n();
   const [diagramView, setDiagramView] = useDiagramView();
   const phone = useShellViewport() === "phone";
 
@@ -714,8 +714,9 @@ export function WorkflowEditorPage(
           ? null
           : definitionOf(record(draft.normalizedSpec), steps, editor.loops),
         (key, values) => translate(key, values),
+        locale,
       ),
-    [inUse, draft, steps, editor.loops, translate],
+    [inUse, draft, steps, editor.loops, translate, locale],
   );
   const startsChanged = !sameStarts(editor.starts, inUseStarts);
   const pendingChanges = draft !== null && (changes.differs || startsChanged);
@@ -1416,6 +1417,7 @@ export function WorkflowEditorPage(
         inUse?.normalizedSpec,
         record(otherUnused.normalizedSpec),
         (key, values) => translate(key, values),
+        locale,
       ),
       startsChanged: !sameStarts(
         startsOfVersion(otherUnused.starts),

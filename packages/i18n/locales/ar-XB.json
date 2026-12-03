@@ -9025,9 +9025,9 @@
   "library.editor.team.panel.thenStop": "⟪Then the run stops.⟫",
   "library.editor.team.panel.edit": "⟪Change a team in View as code.⟫",
   "library.editor.publish.teamSeats": "⟪{name} (seats: {seats})⟫",
-  "library.editor.publish.teamHops": "⟪{name}: up to {max, plural, one {# handoff} other {# handoffs}}, was {was}⟫",
-  "library.editor.publish.teamEntry": "⟪{name}: starts with {seat}, was {was}⟫",
-  "library.editor.publish.teamEscalation": "⟪{name}: {seat} decides at the limit, was {was}⟫",
-  "library.editor.publish.teamExits": "⟪{name}: now ends when {exits} (before: {was})⟫",
-  "library.editor.group.steps": "⟪Group of steps⟫"
+  "library.editor.group.steps": "⟪Group of steps⟫",
+  "library.editor.publish.teamHops": "⟪{name}: Up to {max, plural, one {# handoff} other {# handoffs}}. Before: {was}.⟫",
+  "library.editor.publish.teamExits": "⟪{name}: Ends when: {exits}. Before: {was}.⟫",
+  "library.editor.publish.teamEntry": "⟪{name}: Starts with {seat}. Before: {was}.⟫",
+  "library.editor.publish.teamEscalation": "⟪{name}: {seat} decides at the limit. Before: {was}.⟫"
 }

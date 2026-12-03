@@ -15,6 +15,7 @@ Deno.test("the same steps in another key order are no change", () => {
     { steps: [{ uses: "task.brief", id: "brief" }] },
     { steps: [brief] },
     t,
+    "en",
   );
   assertEquals(changes.differs, false);
 });
@@ -24,6 +25,7 @@ Deno.test("steps are listed as new, changed and removed by name", () => {
     { steps: [brief, work] },
     { steps: [{ ...brief, name: "Set the scene" }, loop(3)] },
     t,
+    "en",
   );
   assertEquals(changes.added, ["repeat", "harnessImplement"]);
   assertEquals(changes.changed, ["Set the scene"]);
@@ -35,6 +37,7 @@ Deno.test("a repeat number alone changes the block and nothing inside it", () =>
     { steps: [loop(3)] },
     { steps: [loop(5)] },
     t,
+    "en",
   );
   assertEquals(
     [changes.added, changes.changed, changes.removed, changes.limits.length],
@@ -47,13 +50,14 @@ Deno.test("a move is reported as a change of order only", () => {
     { steps: [brief, work] },
     { steps: [work, brief] },
     t,
+    "en",
   );
   assertEquals(changes.changed, []);
   assertEquals(changes.reordered, true);
 });
 
 Deno.test("a first version lists every step as new", () => {
-  const changes = publishChanges(null, { steps: [brief, work] }, t);
+  const changes = publishChanges(null, { steps: [brief, work] }, t, "en");
   assertEquals(changes.added, ["taskBrief", "harnessImplement"]);
   assertEquals(changes.settings, false);
 });
@@ -63,26 +67,32 @@ Deno.test("a change outside the steps is a change of settings", () => {
     { description: "a", steps: [brief] },
     { description: "b", steps: [brief] },
     t,
+    "en",
   );
   assertEquals(changes.settings, true);
 });
 
 Deno.test("blocks are named as the diagram names them, and wrappers are not listed", () => {
-  const changes = publishChanges(null, {
-    steps: [
-      { id: "flow", steps: [brief] },
-      {
-        id: "repair",
-        repeat: {
-          max: 2,
-          steps: [
-            { id: "mend", uses: "harness.repair" },
-            { id: "look", uses: "review.independent" },
-          ],
+  const changes = publishChanges(
+    null,
+    {
+      steps: [
+        { id: "flow", steps: [brief] },
+        {
+          id: "repair",
+          repeat: {
+            max: 2,
+            steps: [
+              { id: "mend", uses: "harness.repair" },
+              { id: "look", uses: "review.independent" },
+            ],
+          },
         },
-      },
-    ],
-  }, t);
+      ],
+    },
+    t,
+    "en",
+  );
   assertEquals(changes.added, [
     "taskBrief",
     "fixUntilPasses",
@@ -96,6 +106,7 @@ Deno.test("a change to a wrapper alone is still something to publish", () => {
     { steps: [{ id: "flow", steps: [brief] }] },
     { steps: [{ id: "flow", if: "$inputs.go", steps: [brief] }] },
     t,
+    "en",
   );
   assertEquals([changes.changed, changes.grouped], [[], true]);
 });
@@ -117,10 +128,11 @@ Deno.test("a change to the first of two steps that share an id is listed", () =>
     twoGates("Approve the requirements"),
     twoGates("Approve the budget"),
     t,
+    "en",
   );
   assertEquals(changes.changed, ["Approve the budget"]);
   assertEquals(changes.differs, true);
-  assertEquals(publishChanges(null, twoGates("One"), t).added, [
+  assertEquals(publishChanges(null, twoGates("One"), t, "en").added, [
     "One",
     "Approve the plan",
   ]);
@@ -136,7 +148,12 @@ Deno.test("adding or removing a group around a step is something to publish", ()
     for (
       const [before, after] of [[[wrapper], [brief]], [[brief], [wrapper]]]
     ) {
-      const changes = publishChanges({ steps: before }, { steps: after }, t);
+      const changes = publishChanges(
+        { steps: before },
+        { steps: after },
+        t,
+        "en",
+      );
       assertEquals(
         [changes.added, changes.removed, changes.grouped, changes.differs],
         [[], [], true, true],
@@ -146,22 +163,32 @@ Deno.test("adding or removing a group around a step is something to publish", ()
 });
 
 Deno.test("a plan gate is listed once, by the name its card shows", () => {
-  const changes = publishChanges(null, {
-    steps: [{
-      id: "gate",
-      branch: {
-        when: '$input.gates == "plan"',
-        then: [gate("Approve the plan")],
-      },
-    }],
-  }, t);
+  const changes = publishChanges(
+    null,
+    {
+      steps: [{
+        id: "gate",
+        branch: {
+          when: '$input.gates == "plan"',
+          then: [gate("Approve the plan")],
+        },
+      }],
+    },
+    t,
+    "en",
+  );
   assertEquals(changes.added, ["Approve the plan"]);
 });
 
 Deno.test("the closing stop is called End", () => {
-  const changes = publishChanges(null, {
-    steps: [brief, { id: "done", uses: "workflow.stop" }],
-  }, t);
+  const changes = publishChanges(
+    null,
+    {
+      steps: [brief, { id: "done", uses: "workflow.stop" }],
+    },
+    t,
+    "en",
+  );
   assertEquals(changes.added, ["taskBrief", "pathEnd"]);
 });
 
@@ -170,6 +197,7 @@ Deno.test("a limit change says the new and the old number", () => {
     { steps: [loop(2)] },
     { steps: [loop(3)] },
     t,
+    "en",
   );
   assertEquals(changes.limits, [{
     name: "repeat",
@@ -185,6 +213,7 @@ Deno.test("a difference the list cannot name still counts", () => {
     { steps: [brief], extra: [] },
     { steps: [brief, 1], extra: [] },
     t,
+    "en",
   );
   assertEquals([changes.other, changes.differs], [true, true]);
 });
@@ -212,11 +241,16 @@ const team = (over: Record<string, unknown> = {}, name?: string) => ({
 });
 
 Deno.test("a first publish lists a team as one card with its seats", () => {
-  const changes = publishChanges(null, {
-    steps: [team({}, "Draft and review")],
-  }, english);
+  const changes = publishChanges(
+    null,
+    {
+      steps: [team({}, "Draft and review")],
+    },
+    english,
+    "en",
+  );
   assertEquals(changes.added, ["Draft and review (seats: Writer, reviewer)"]);
-  const plain = publishChanges(null, { steps: [team()] }, english);
+  const plain = publishChanges(null, { steps: [team()] }, english, "en");
   assertEquals(plain.added, ["Team (seats: Writer, reviewer)"]);
 });
 
@@ -232,11 +266,12 @@ Deno.test("a team's limit, exits, entry and escalation changes are said in words
       })],
     },
     english,
+    "en",
   );
   assertEquals(changes.teams, [
-    "Team: up to 9 handoffs, was 4",
-    "Team: now ends when done or dropped (before: done)",
-    "Team: starts with reviewer, was Writer",
+    "Team: Up to 9 handoffs. Before: 4.",
+    "Team: Ends when: done or dropped. Before: done.",
+    "Team: Starts with reviewer. Before: Writer.",
   ]);
   assertEquals(changes.changed, []);
   assertEquals(changes.other, false);
@@ -244,9 +279,10 @@ Deno.test("a team's limit, exits, entry and escalation changes are said in words
     { steps: [team()] },
     { steps: [team({ escalation: "reviewer" })] },
     english,
+    "en",
   );
   assertEquals(asked.teams, [
-    "Team: reviewer decides at the limit, was Writer",
+    "Team: reviewer decides at the limit. Before: Writer.",
   ]);
 });
 
@@ -255,6 +291,7 @@ Deno.test("a team whose seats changed is a changed card, not loose steps", () =>
     { steps: [team()] },
     { steps: [team({ seats: [seat("writer", ["done"])] })] },
     english,
+    "en",
   );
   assertEquals(changes.changed, ["Team"]);
   assertEquals(changes.added, []);
