@@ -2627,7 +2627,7 @@
   "installation.sandbox.test.heading": "Test connection",
   "installation.sandbox.test.line": "Starts and destroys a tiny sandbox with the saved key, and shows what happened.",
   "installation.sandbox.test.button": "Test connection",
-  "installation.sandbox.test.testing": "Testing. Starting and stopping a sandbox can take up to 90 seconds.",
+  "installation.sandbox.test.testing": "Testing. Bakery starts and stops a sandbox, which can take up to 90 seconds.",
   "installation.sandbox.test.needsSave": "Save your changes before you test them.",
   "installation.sandbox.test.worked": "Worked in {seconds, plural, one {# second} other {# seconds}}.",
   "installation.sandbox.test.noReason": "It didn't work, and the provider gave no reason.",

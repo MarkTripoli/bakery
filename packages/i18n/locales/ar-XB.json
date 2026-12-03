@@ -9143,5 +9143,5 @@
   "installation.sandbox.empty.noneToAdd": "⟪This version of Bakery has no sandbox provider to add. Work runs on your own machines.⟫",
   "installation.sandbox.form.allAdded.title": "⟪Every sandbox provider is already added⟫",
   "installation.sandbox.form.allAdded.body": "⟪Open one from the list to change its key or limits.⟫",
-  "installation.sandbox.test.testing": "⟪Testing. Starting and stopping a sandbox can take up to 90 seconds.⟫"
+  "installation.sandbox.test.testing": "⟪Testing. Bakery starts and stops a sandbox, which can take up to 90 seconds.⟫"
 }

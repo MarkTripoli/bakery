@@ -324,7 +324,7 @@ for (
       await page.getByRole("button", { name: "Test connection" }).click();
       await expect(
         page.getByText(
-          "Testing. Starting and stopping a sandbox can take up to 90 seconds.",
+          "Testing. Bakery starts and stops a sandbox, which can take up to 90 seconds.",
         ),
       ).toBeVisible();
       await expect(page.getByRole("button", { name: "Test connection" }))
