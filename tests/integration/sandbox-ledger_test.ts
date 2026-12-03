@@ -19,7 +19,9 @@ import {
 import {
   createSandboxProviderSettings,
   listSandboxProviderSettings,
-  testSandboxProviderSettings,
+  probeSandboxProvider,
+  readSandboxConnectionTest,
+  recordSandboxConnectionTest,
   updateSandboxProviderSettings,
 } from "../../apps/server/src/modules/execution/sandbox-providers.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -197,17 +199,7 @@ Deno.test("provider settings keep the key encrypted and write-only, and a new ke
       ),
     );
 
-    const tested = await withPgTransaction(
-      fixture.runtimePgDatabase,
-      (transaction) =>
-        testSandboxProviderSettings(
-          harness.fixture.runtimePgDatabase,
-          transaction,
-          harness.dependencies,
-          fixture.principalId,
-          harness.providerId,
-        ),
-    );
+    const tested = await testWith(harness, harness.dependencies);
     assertEquals(tested.ok, true);
     assertEquals(tested.status, "ready");
     assertEquals(tested.reason, null);
@@ -258,17 +250,7 @@ Deno.test("provider settings keep the key encrypted and write-only, and a new ke
 Deno.test("a rejected key fails the connection test and marks the provider key_rejected", async () => {
   await withSandboxHarness(async (harness) => {
     harness.setHealth("credentials_rejected");
-    const tested = await withPgTransaction(
-      harness.fixture.runtimePgDatabase,
-      (transaction) =>
-        testSandboxProviderSettings(
-          harness.fixture.runtimePgDatabase,
-          transaction,
-          harness.dependencies,
-          harness.fixture.principalId,
-          harness.providerId,
-        ),
-    );
+    const tested = await testWith(harness, harness.dependencies);
     assertEquals(tested.ok, false);
     assertEquals(tested.status, "key_rejected");
     assertStringIncludes(tested.reason ?? "", "Local sandbox");
@@ -486,17 +468,21 @@ function startWith(harness: Harness, dependencies: SandboxDependencies) {
   return start({ ...harness, dependencies });
 }
 
-function testWith(harness: Harness, dependencies: SandboxDependencies) {
-  return withPgTransaction(
-    harness.fixture.runtimePgDatabase,
+async function testWith(harness: Harness, dependencies: SandboxDependencies) {
+  const database = harness.fixture.runtimePgDatabase;
+  const target = await withPgTransaction(
+    database,
     (transaction) =>
-      testSandboxProviderSettings(
-        harness.fixture.runtimePgDatabase,
+      readSandboxConnectionTest(
         transaction,
-        dependencies,
         harness.fixture.principalId,
         harness.providerId,
       ),
+  );
+  const probe = await probeSandboxProvider(database, dependencies, target);
+  return withPgTransaction(
+    database,
+    (transaction) => recordSandboxConnectionTest(transaction, probe),
   );
 }
 
@@ -606,6 +592,44 @@ Deno.test("a sandbox finished while it is still starting is destroyed when it ar
       await providerState(harness, held.environmentId()),
       "environment_destroyed",
     );
+  });
+});
+
+Deno.test("a sandbox stopped while starting is not reported destroyed when the destroy fails", async () => {
+  await withSandboxHarness(async (harness) => {
+    const held = heldCreate(harness);
+    const stuck: SandboxDependencies = {
+      ...held.dependencies,
+      ports: (request) => ({
+        ...held.dependencies.ports(request)!,
+        destroy: () => Promise.reject(new Error("provider hung up")),
+      }),
+    };
+    const pending = startWith(harness, stuck);
+    await held.entered;
+    const [starting] = await ledgerRows(harness);
+    await finishSandboxEnvironment(harness.fixture.runtimePgDatabase, {
+      organizationId: harness.fixture.organizationId,
+      id: starting.id,
+    });
+
+    held.release();
+    const result = await pending;
+
+    assert(!result.ok);
+    assertEquals(result.failure.code, "provider_unavailable");
+    assertStringIncludes(result.failure.message, "could not destroy it yet");
+    assertStringIncludes(result.failure.fix, "Bakery will keep trying.");
+    assertEquals(result.record.state, "running");
+    assertEquals(
+      await providerState(harness, held.environmentId()),
+      "running",
+    );
+    const reaped = await reapSandboxEnvironments(
+      harness.fixture.runtimePgDatabase,
+      held.dependencies,
+    );
+    assertEquals(reaped.destroyed, 1);
   });
 });
 

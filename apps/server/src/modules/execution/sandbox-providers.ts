@@ -1,7 +1,9 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import type { SecretsKeyConfig } from "@bakery/config";
 import {
+  type ActionAuthorityRunner,
   type ActionContext,
+  type ActionDefinition,
   ActionKind,
   ActionRegistry,
   assertRegisteredActions,
@@ -19,6 +21,7 @@ import {
 } from "@bakery/contracts/implemented-actions";
 import {
   createApiRouter,
+  createNormalizedCommandMetadata,
   requireCommandMetadata,
   StandardError,
 } from "@bakery/contracts/http";
@@ -26,7 +29,10 @@ import type { z } from "zod";
 import { PostgresAuthorityRunner } from "../auth/adapters/authority-postgres.ts";
 import { recordAuthAudit } from "../auth/application/audit.ts";
 import { type AuthVariables, createActionContext } from "../auth/middleware.ts";
-import { createPostgresCommandRunner } from "../../platform/command-replay.ts";
+import {
+  createPostgresCommandRunner,
+  readCompletedCommandReplay,
+} from "../../platform/command-replay.ts";
 import {
   type CursorBinding,
   decodeCursor,
@@ -57,6 +63,7 @@ import {
   type SandboxDependencies,
   sandboxFailureMessage,
   sandboxProviderIdentity,
+  type SandboxProviderSettingsRow,
 } from "./sandbox-ledger.ts";
 
 type SandboxProvider = z.output<typeof contractSchemas.SandboxProvider>;
@@ -313,13 +320,25 @@ export async function updateSandboxProviderSettings(
   return sandboxProviderProjection(row);
 }
 
-export async function testSandboxProviderSettings(
-  database: Pick<PgDatabase, "query">,
+type ConnectionTestTarget = Readonly<{
+  principalId: string;
+  id: string;
+  status: string;
+  settings: SandboxProviderSettingsRow;
+}>;
+
+type ConnectionProbe = Readonly<{
+  target: ConnectionTestTarget;
+  seconds: number;
+  reason: string | null;
+  verdict: "ready" | "key_rejected" | null;
+}>;
+
+export async function readSandboxConnectionTest(
   transaction: SecretQueryable,
-  dependencies: SandboxDependencies,
   principalId: string,
   id: string,
-): Promise<TestResult> {
+): Promise<ConnectionTestTarget> {
   const current = await readRow(transaction, id);
   if (current === undefined) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
@@ -332,10 +351,18 @@ export async function testSandboxProviderSettings(
   if (settings === undefined) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
+  return { principalId, id, status: current.status, settings };
+}
+
+export async function probeSandboxProvider(
+  database: Pick<PgDatabase, "query">,
+  dependencies: SandboxDependencies,
+  target: ConnectionTestTarget,
+): Promise<ConnectionProbe> {
   const started = performance.now();
   const sandbox = await createTrackedSandbox(database, dependencies, {
-    settings,
-    principalId,
+    settings: target.settings,
+    principalId: target.principalId,
     taskId: null,
     runId: null,
     source: { kind: "image", image: "bakery/connection-test" },
@@ -345,7 +372,7 @@ export async function testSandboxProviderSettings(
       SANDBOX_PROVIDER_TEST_TIMEOUT_MS,
   });
   let reason: string | null = null;
-  let verdict: "ready" | "key_rejected" | null = null;
+  let verdict: ConnectionProbe["verdict"] = null;
   if (sandbox.ok) {
     const removal = await closeSandboxEnvironment(
       database,
@@ -363,20 +390,105 @@ export async function testSandboxProviderSettings(
       verdict = "key_rejected";
     }
   }
-  if (verdict !== null) {
+  const seconds = Math.ceil((performance.now() - started) / 1000);
+  return { target, seconds, reason, verdict };
+}
+
+export async function recordSandboxConnectionTest(
+  transaction: SecretQueryable,
+  probe: ConnectionProbe,
+): Promise<TestResult> {
+  const { id, settings, status } = probe.target;
+  if (probe.verdict !== null) {
     await transaction.query(
       `update bakery.sandbox_providers set status = $2, updated_at = now()
         where id = $1 and credential_updated_at::text is not distinct from $3
           and region is not distinct from $4`,
-      [id, verdict, settings.credential_stamp, settings.region],
+      [id, probe.verdict, settings.credential_stamp, settings.region],
     );
   }
   return contractSchemas.SandboxProviderTestResult.parse({
-    ok: reason === null,
-    seconds: Math.ceil((performance.now() - started) / 1000),
-    reason,
-    status: (await readRow(transaction, id))?.status ?? current.status,
+    ok: probe.reason === null,
+    seconds: probe.seconds,
+    reason: probe.reason,
+    status: (await readRow(transaction, id))?.status ?? status,
   });
+}
+
+const testSlot = Symbol("sandboxConnectionTest");
+
+type TestedContext = ActionContext & { [testSlot]?: ConnectionProbe };
+
+type TestStage = { readonly replay: unknown } | ConnectionTestTarget;
+
+async function runConnectionTest(
+  authority: ActionAuthorityRunner,
+  action: ActionDefinition,
+  context: ActionContext,
+  input: unknown,
+  next: (context: ActionContext) => Promise<unknown>,
+  database: PgDatabase,
+  dependencies: SandboxDependencies,
+): Promise<unknown> {
+  const parsed = contractSchemas.SandboxProviderTest.parse(input);
+  const metadata = createNormalizedCommandMetadata(
+    action,
+    context.request,
+    context.params,
+    parsed,
+  );
+  const stage = await authority.run(
+    action,
+    context,
+    parsed,
+    async (authorized): Promise<TestStage> => {
+      const { context: value, actor } = installationActor(authorized);
+      const replay = await readCompletedCommandReplay({
+        context: authorized,
+        metadata,
+        input: parsed,
+      });
+      if (replay) return { replay };
+      return await readSandboxConnectionTest(
+        value.transaction,
+        actor.subject.principalId,
+        parsed.id,
+      );
+    },
+  ) as TestStage;
+  if ("replay" in stage) return stage.replay;
+  context.signal.throwIfAborted();
+  const probe = await probeSandboxProvider(database, dependencies, stage);
+  return await authority.run(
+    action,
+    context,
+    parsed,
+    (authorized) =>
+      next(Object.assign(authorized, { [testSlot]: probe }) as TestedContext),
+  );
+}
+
+export function createSandboxProviderAuthorityRunner(
+  authority: ActionAuthorityRunner,
+  database: PgDatabase,
+  dependencies: SandboxDependencies,
+): ActionAuthorityRunner {
+  return {
+    run(action, context, input, next) {
+      if (action.name === Action.SandboxProvidersTest) {
+        return runConnectionTest(
+          authority,
+          action,
+          context,
+          input,
+          next,
+          database,
+          dependencies,
+        );
+      }
+      return authority.run(action, context, input, next);
+    },
+  };
 }
 
 function cursorBindingFor(
@@ -494,27 +606,17 @@ async function updateHandler(
   return updated;
 }
 
-async function testHandler(
-  context: ActionContext,
-  input: TestInput,
-  database: PgDatabase,
-  dependencies: SandboxDependencies,
-): Promise<TestResult> {
+async function testHandler(context: ActionContext): Promise<TestResult> {
   const { context: value, actor } = installationActor(context);
-  const principalId = actor.subject.principalId;
-  const result = await testSandboxProviderSettings(
-    database,
-    value.transaction,
-    dependencies,
-    principalId,
-    input.id,
-  );
+  const probe = (context as TestedContext)[testSlot];
+  if (!probe) throw new StandardError({ code: "INTERNAL" });
+  const result = await recordSandboxConnectionTest(value.transaction, probe);
   await recordAuthAudit(value.transaction, value, {
     organizationId: null,
-    principalId,
+    principalId: actor.subject.principalId,
     operation: Action.SandboxProvidersTest,
     resourceType: "sandbox_provider",
-    resourceId: input.id,
+    resourceId: probe.target.id,
     details: { ok: result.ok, status: result.status },
   });
   return result;
@@ -526,7 +628,11 @@ export function createSandboxProviderActionRegistry(
   cursorSecret: string,
 ): ActionRegistry {
   const registry = new ActionRegistry(
-    new PostgresAuthorityRunner(database),
+    createSandboxProviderAuthorityRunner(
+      new PostgresAuthorityRunner(database),
+      database,
+      dependencies,
+    ),
     createPostgresCommandRunner(),
     "natural-idempotency",
   );
@@ -571,8 +677,7 @@ export function createSandboxProviderActionRegistry(
     explicitIdempotency: "key",
     successStatus: 200,
     policy: { ...policy, type: ActionKind.Command, sessionOnly: true },
-    handler: (context, input) =>
-      testHandler(context, input, database, dependencies),
+    handler: testHandler,
   });
   assertRegisteredActions(registry);
   assertImplementedActionRegistry(registry, sandboxProviderImplementedActions);

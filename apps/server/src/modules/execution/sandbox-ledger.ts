@@ -374,6 +374,28 @@ function timedOutFailure(
   ).failure;
 }
 
+function stoppedWhileStarting(
+  identity: ExecutionProviderIdentity,
+  destroyed: boolean,
+): ExecutionEnvironmentFailure {
+  if (destroyed) {
+    return executionEnvironmentError(
+      identity,
+      "environment_destroyed",
+      "Bakery stopped this sandbox while it was still starting.",
+    ).failure;
+  }
+  return {
+    ...executionEnvironmentError(
+      identity,
+      "provider_unavailable",
+      "Bakery stopped this sandbox while it was still starting, and could not destroy it yet.",
+    ).failure,
+    fix:
+      "Bakery will keep trying. Check the provider for a sandbox that is still running.",
+  };
+}
+
 async function markKeyRejected(
   database: Pick<PgDatabase, "query">,
   settings: SandboxProviderSettingsRow,
@@ -575,16 +597,12 @@ export async function createTrackedSandbox(
   if (row.stop_reason === null) {
     return { ok: true, record: recordOf(row), descriptor };
   }
-  await destroyAndRecord(database, dependencies, row);
+  const removal = await destroyAndRecord(database, dependencies, row);
   const record = await readSandboxEnvironment(database, organizationId, id);
   return {
     ok: false,
     record: record ?? recordOf(row),
-    failure: executionEnvironmentError(
-      identity,
-      "environment_destroyed",
-      "Bakery stopped this sandbox while it was still starting.",
-    ).failure,
+    failure: stoppedWhileStarting(identity, removal.destroyed),
   };
 }
 

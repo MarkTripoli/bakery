@@ -1,5 +1,9 @@
 import { assert, assertEquals } from "@std/assert";
-import { registrySandboxDependencies } from "../../apps/server/src/modules/execution/sandbox-ledger.ts";
+import {
+  registrySandboxDependencies,
+  type SandboxDependencies,
+} from "../../apps/server/src/modules/execution/sandbox-ledger.ts";
+import { SERVER_POOL_MAX } from "../../apps/server/src/platform/database.ts";
 import { authTestOrigin } from "../helpers/auth.ts";
 import {
   call,
@@ -12,15 +16,38 @@ const testsPath = "/v1/installation/sandbox-provider-tests";
 const firstKey = "sk-sandbox-route-first-0123456789";
 const secondKey = "sk-sandbox-route-second-9876543210";
 
+function slowToStart(
+  dependencies: SandboxDependencies,
+  createDelayMs: number,
+): SandboxDependencies {
+  return {
+    ...dependencies,
+    ports: (request) => {
+      const port = dependencies.ports(request);
+      return port && {
+        ...port,
+        async create(creation) {
+          await new Promise((resolve) => setTimeout(resolve, createDelayMs));
+          return await port.create(creation);
+        },
+      };
+    },
+  };
+}
+
 async function withSandboxRoutes(
   work: (fixture: InstallationFixture) => Promise<void>,
+  createDelayMs = 0,
 ): Promise<void> {
   const keyFile = await Deno.makeTempFile({ prefix: "bakery-sandbox-key-" });
   await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
   const fixture = await openInstallationFixture(true, {
-    sandboxes: registrySandboxDependencies(
-      { file: keyFile, keyId: "sandbox-routes-v1" },
-      "local_development",
+    sandboxes: slowToStart(
+      registrySandboxDependencies(
+        { file: keyFile, keyId: "sandbox-routes-v1" },
+        "local_development",
+      ),
+      createDelayMs,
     ),
   });
   try {
@@ -192,4 +219,31 @@ Deno.test("a saved sandbox key is in no response, audit row or plaintext column 
       assert(!text.includes(secondKey), text);
     }
   });
+});
+
+Deno.test("more connection tests at once than database connections all answer (#866)", async () => {
+  await withSandboxRoutes(async (fixture) => {
+    const created = await createProvider(fixture, fixture.adminCookie);
+    assertEquals(created.status, 201, await created.clone().text());
+    const { id } = await created.json() as { id: string };
+
+    const answers = await Promise.all(
+      Array.from(
+        { length: SERVER_POOL_MAX + 1 },
+        () => testProvider(fixture, fixture.adminCookie, id),
+      ),
+    );
+
+    const bodies = await Promise.all(answers.map((answer) => answer.text()));
+    assertEquals(
+      answers.map((answer) => answer.status),
+      answers.map(() => 200),
+      bodies.join("\n"),
+    );
+    assertEquals(
+      bodies.map((body) => JSON.parse(body).ok),
+      answers.map(() => true),
+      bodies.join("\n"),
+    );
+  }, 1_000);
 });
