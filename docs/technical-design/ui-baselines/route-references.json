@@ -5124,6 +5124,13 @@
       "frames": []
     },
     {
+      "routeId": "settings-organization-default-agents",
+      "path": "/settings/organization/default-agents",
+      "status": "no-mock",
+      "rationale": "Default agents page (#442): the writing and reviewing agent for work without a repository, built to the design-ux addendum on #442. No Paper frame draws it and none is bound as a scored baseline, so no golden exists and none is invented.",
+      "frames": []
+    },
+    {
       "routeId": "settings-organization-repository-rules",
       "path": "/settings/organization/repository-rules",
       "status": "no-mock",

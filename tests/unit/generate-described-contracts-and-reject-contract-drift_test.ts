@@ -884,8 +884,14 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "33bdddc5e6cf3d2ff92453e9954320abc9b1502d",
+    "31b20eda50f0311cbc195a9eb19f8a79cdd66c19",
   ];
+  const catalogKeyBase = "efbed25ed2f437d46a36c88a7cd1a09338bc854e";
+  const catalogKeyDigest =
+    "sha256:2df77c2ee36a0b719eaba8abc6199d70395182a3e7cc5ed425cdf3969a02a4dd";
+  const signingSecretBase = "33bdddc5e6cf3d2ff92453e9954320abc9b1502d";
+  const signingSecretDigest =
+    "sha256:f01c2d59a99ca76043fe2ecab9c35ac1e416b7d7cae44db045f8a700a4e41039";
   const scopeApprovalBase = "c2ba1023e31fda5cb230297aec915b823bc2cd50";
   const scopeApprovalDigest =
     "sha256:de00cc6ed9ea27d6d0d4df0234e813aae68bef61317e2c8493f87c5b9c7941fb";
@@ -980,7 +986,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:f01c2d59a99ca76043fe2ecab9c35ac1e416b7d7cae44db045f8a700a4e41039";
+    "sha256:d9a02800f2609d67448ee5dd81832a763810cc9ca133e34982e2f003a3d5e66c";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1428,6 +1434,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    catalogKey,
+    signingSecret,
     scopeApproval,
     contentPreset,
     repoFree,
@@ -1464,6 +1472,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      catalogKey,
+      signingSecret,
       scopeApproval,
       contentPreset,
       repoFree,
@@ -1503,6 +1513,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[catalogKeyBase], catalogKeyDigest],
+      [[signingSecretBase], signingSecretDigest],
       [[scopeApprovalBase], scopeApprovalDigest],
       [[contentPresetBase], contentPresetDigest],
       [[repoFreeBase], repoFreeDigest],

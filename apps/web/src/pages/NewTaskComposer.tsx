@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { RouterLink } from "../app/router-link.tsx";
@@ -37,15 +37,24 @@ import {
 import {
   composerLabels,
   composerSetupReasons,
+  isRepositoryFreePreset,
   presetCopy,
   validBudget,
 } from "./task-composer-labels.ts";
+import { CONTENT_TASK_TYPE } from "./content-task.ts";
 import {
   admissionRefusal,
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
 
 type Values = UI.TaskComposerValues;
+
+export type ComposerDraft = Readonly<{
+  values: Values;
+  planFirst: boolean;
+  approval: boolean;
+  budgetTyped: boolean;
+}>;
 
 const TASK_TITLE_LIMIT = 500;
 
@@ -114,7 +123,10 @@ function useOnlineStatus(onBack: () => Promise<unknown>) {
  * same-key retry whenever the server's outcome is unknown.
  */
 export function NewTaskComposer(
-  { layout }: { layout: "rail" | "sheet" },
+  { draft, layout }: {
+    draft: RefObject<ComposerDraft | null>;
+    layout: "rail" | "sheet";
+  },
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -136,14 +148,15 @@ export function NewTaskComposer(
     [intentKey, store],
   );
   const record = useRef<IntentRecord<ComposerSubmission> | null>(initial);
+  const kept = initial?.submission ? null : draft.current;
   const [values, setValues] = useState<Values>(() =>
-    initial?.submission ? valuesFrom(initial.submission) : EMPTY
+    initial?.submission ? valuesFrom(initial.submission) : kept?.values ?? EMPTY
   );
   const [phase, setPhase] = useState<UI.TaskComposerSubmitState>(() =>
     initial?.submission ? "unknown" : "idle"
   );
   const [planFirst, setPlanFirst] = useState(
-    () => initial?.submission?.run === null,
+    () => kept?.planFirst ?? initial?.submission?.run === null,
   );
   const [branchChangedFor, setBranchChangedFor] = useState<string | null>(null);
   const branchNotice = useRef<HTMLDivElement>(null);
@@ -163,8 +176,9 @@ export function NewTaskComposer(
   const [titleRefusals, setTitleRefusals] = useState(0);
   const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
   const [descriptionRefusals, setDescriptionRefusals] = useState(0);
+  const [briefMissing, setBriefMissing] = useState(false);
   const [approval, setApproval] = useState(
-    () => initial?.submission?.run?.gates !== "none",
+    () => kept?.approval ?? initial?.submission?.run?.gates !== "none",
   );
   const alive = useRef(true);
   useEffect(() => {
@@ -194,24 +208,49 @@ export function NewTaskComposer(
   );
   const declaresGates = preset !== undefined &&
     presetDeclaresGates(preset.definition);
-  const [budgetTyped, setBudgetTyped] = useState(false);
+  const repositoryFree = preset !== undefined &&
+    isRepositoryFreePreset(preset.id);
+  const noRepository = repositories.data?.items.length === 0;
+  const offersRepositoryFree =
+    presets.data?.items.some((item) => isRepositoryFreePreset(item.id)) ===
+      true;
+  const [budgetTyped, setBudgetTyped] = useState(kept?.budgetTyped ?? false);
+  useEffect(() => {
+    draft.current = { values, planFirst, approval, budgetTyped };
+  }, [draft, values, planFirst, approval, budgetTyped]);
   const change = (field: keyof Values, value: string) => {
     if (field === "budget") setBudgetTyped(true);
     if (field === "title") setTitleCount(null);
-    if (field === "description") setDescriptionCount(null);
+    if (field === "description") {
+      setDescriptionCount(null);
+      setBriefMissing(false);
+    }
     if (field === "repositoryId") setBranchChangedFor(null);
+    if (field === "presetId") {
+      setBriefMissing(false);
+      if (isRepositoryFreePreset(value)) setBranchChangedFor(null);
+    }
     setValues((current) => {
       if (field !== "presetId") return { ...current, [field]: value };
       const picked = presets.data?.items.find((item) => item.id === value);
       return {
         ...current,
         presetId: value,
+        repositoryId: isRepositoryFreePreset(value) ? "" : current.repositoryId,
         budget: picked !== undefined && !budgetTyped
           ? picked.defaultBudgetLimitUsd
           : current.budget,
       };
     });
   };
+
+  useEffect(() => {
+    if (!noRepository || values.presetId !== "") return;
+    const only = presets.data?.items.find((item) =>
+      isRepositoryFreePreset(item.id)
+    );
+    if (only !== undefined) change("presetId", only.id);
+  }, [noRepository, values.presetId, presets.data]);
 
   const minimumBudget = preset?.availability?.minimumBudgetLimitUsd ?? null;
   const labels = composerLabels(
@@ -220,8 +259,11 @@ export function NewTaskComposer(
       ? new Intl.NumberFormat(locale, { style: "currency", currency: "USD" })
         .format(Number(minimumBudget))
       : minimumBudget,
+    repositoryFree,
   );
-  const setupReasons = !planFirst && repository && preset?.availability
+  const planning = planFirst && !repositoryFree;
+  const setupReasons = !planning && (repository || repositoryFree) &&
+      preset?.availability
     ? composerSetupReasons(
       preset.availability.reasons,
       values.budget,
@@ -232,7 +274,7 @@ export function NewTaskComposer(
   const view: UI.TaskComposerView = failed ? "ready" : repositories.isPending ||
       (presets.isPending && presets.data === undefined)
     ? "loading"
-    : repositories.data?.items.length === 0
+    : noRepository && !offersRepositoryFree
     ? "empty"
     : !online && phase === "idle"
     ? "offline"
@@ -317,28 +359,14 @@ export function NewTaskComposer(
     await navigate({ to: "/tasks/$taskId", params: { taskId } });
   };
 
-  const submit = () => {
-    if (
-      organizationId === null || intentKey === null ||
-      repository === undefined
-    ) {
-      return setPhase("error");
-    }
-    const titleLength = values.title.trim().length;
-    if (titleLength > TASK_TITLE_LIMIT) {
-      setTitleRefusals((count) => count + 1);
-      return setTitleCount(titleLength);
-    }
-    if (values.description.length > TASK_DESCRIPTION_LIMIT) {
-      setDescriptionRefusals((count) => count + 1);
-      return setDescriptionCount(values.description.length);
-    }
+  const repositoryTask = (): ComposerSubmission | null => {
+    if (repository === undefined) return null;
     const profileId = repository.activeProfileId;
     if (
-      (!planFirst && preset !== undefined &&
-        (profileId === null || !validBudget(values.budget)))
+      !planFirst && preset !== undefined &&
+      (profileId === null || !validBudget(values.budget))
     ) {
-      return setPhase("error");
+      return null;
     }
     const task: TaskCreate = {
       applicationId: repository.applicationId,
@@ -359,15 +387,48 @@ export function NewTaskComposer(
         budgetLimitUsd: values.budget.trim(),
         ...(declaresGates ? { gates: approval ? "plan" : "none" } : {}),
       };
+    return { task, run, ...(planFirst ? { brief: briefOf(task) } : {}) };
+  };
+
+  const writingTask = (presetId: RunCreate["presetId"]) =>
+    validBudget(values.budget)
+      ? {
+        task: {
+          taskType: CONTENT_TASK_TYPE,
+          title: values.title.trim(),
+          description: values.description,
+        },
+        run: {
+          presetId,
+          executionMode: "cloud_only" as const,
+          budgetLimitUsd: values.budget.trim(),
+        },
+      } satisfies ComposerSubmission
+      : null;
+
+  const submit = () => {
+    if (organizationId === null || intentKey === null) {
+      return setPhase("error");
+    }
+    const titleLength = values.title.trim().length;
+    if (titleLength > TASK_TITLE_LIMIT) {
+      setTitleRefusals((count) => count + 1);
+      return setTitleCount(titleLength);
+    }
+    if (values.description.length > TASK_DESCRIPTION_LIMIT) {
+      setDescriptionRefusals((count) => count + 1);
+      return setDescriptionCount(values.description.length);
+    }
+    if (repositoryFree && values.description.trim() === "") {
+      setDescriptionRefusals((count) => count + 1);
+      return setBriefMissing(true);
+    }
+    const submission = repositoryFree
+      ? writingTask(preset.id)
+      : repositoryTask();
+    if (submission === null) return setPhase("error");
     const fresh = loadIntent<ComposerSubmission>(store, intentKey);
-    const next = {
-      intent: fresh.intent,
-      submission: {
-        task,
-        run,
-        ...(planFirst ? { brief: briefOf(task) } : {}),
-      } satisfies ComposerSubmission,
-    };
+    const next = { intent: fresh.intent, submission };
     record.current = next;
     saveIntent(store, intentKey, next);
     void send(next);
@@ -457,19 +518,39 @@ export function NewTaskComposer(
         }}
         presets={(presets.data?.items ?? []).map((item) => {
           const copy = presetCopy(t, item.id);
+          const free = isRepositoryFreePreset(item.id);
+          const unavailable = noRepository && !free;
           return {
             id: item.id,
-            title: copy.title,
+            title: unavailable
+              ? t("tasks.composer.preset.needsRepository", {
+                workflow: copy.title,
+              })
+              : copy.title,
             description: copy.description,
+            disabled: unavailable,
+            repositoryFree: free,
           };
         })}
+        repositoryNeeded={noRepository && offersRepositoryFree
+          ? (
+            <>
+              {t("tasks.composer.codingNeedsRepository")}{" "}
+              <RouterLink to="/projects">
+                {t("tasks.composer.addRepository")}
+              </RouterLink>
+            </>
+          )
+          : undefined}
         repositories={(repositories.data?.items ?? []).map((item) => ({
           id: item.id,
           label: `${item.owner}/${item.name}`,
         }))}
         setupReasons={setupReasons}
         submitState={phase}
-        descriptionError={descriptionCount === null
+        descriptionError={briefMissing
+          ? t("tasks.composer.briefMissing")
+          : descriptionCount === null
           ? undefined
           : t("tasks.composer.descriptionTooLong", {
             count: formatTaskCount(locale, descriptionCount),

@@ -219,6 +219,8 @@ async function expectSelectedParent(page: Page, path: string) {
       ? "/settings/organization/service-accounts"
       : path.startsWith("/settings/organization/roles")
       ? "/settings/organization/roles"
+      : path.startsWith("/settings/organization/default-agents")
+      ? "/settings/organization/default-agents"
       : path.startsWith("/settings/organization/repository-rules")
       ? "/settings/organization/repository-rules"
       : path.startsWith("/settings/organization/integrations")
@@ -728,6 +730,7 @@ test.describe("settings routes and navigation", () => {
       "Service accounts & tokens",
       "Custom roles",
       "Plugins",
+      "Default agents",
       "Repository rules",
       "Integrations",
       "Audit log",
@@ -761,8 +764,8 @@ test.describe("settings routes and navigation", () => {
     )
       .toHaveCount(0);
     const links = sheet.getByRole("link");
-    await expect(links).toHaveCount(15);
-    for (let index = 0; index < 15; index += 1) {
+    await expect(links).toHaveCount(16);
+    for (let index = 0; index < 16; index += 1) {
       const clipped = await links.nth(index).evaluate((node) =>
         node.scrollWidth > node.clientWidth + 1
       );
