@@ -1,9 +1,4 @@
 export {
-  type AppendedIteration,
-  appendIteration,
-  appendStopGate,
-} from "./rounds.ts";
-export {
   decideDelivery,
   DECISION_REVIEW_STATUSES,
   type DecisionBudget,
@@ -45,4 +40,3 @@ export {
   type ReviewIndependenceViolation,
 } from "./independence.ts";
 export { planReviewLoopLimits, planReviewRepeatKey } from "./limits.ts";
-export { type ReviewLoopSteps, reviewLoopSteps } from "./loop-steps.ts";

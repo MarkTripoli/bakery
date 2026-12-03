@@ -4,6 +4,7 @@ import { contractSchemas, PrincipalType } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import { IntegrationsImplementedAction as Action } from "@bakery/contracts/implemented-actions";
 import type { SecretsKeyConfig } from "@bakery/config";
+import type { LocalReceiver } from "./destination-safety.ts";
 import type {
   AuthorizedActionContext,
   InstallationActor,
@@ -77,6 +78,7 @@ export function outcomeRedirect(outcome: RegistrationOutcome): AuthRedirect {
 export type IntegrationsDependencies = {
   publicBaseUrl: string;
   secretsKey?: SecretsKeyConfig;
+  localReceiver?: LocalReceiver;
 };
 
 function authorized(context: ActionContext): AuthorizedActionContext {

@@ -654,6 +654,10 @@
         "module": "integrations",
         "migration": "apps/server/src/modules/integrations/migrations/bakery/0409_event_subscription_admin.sql"
       },
+      "integration_installation_scope_approvals": {
+        "module": "integrations",
+        "migration": "apps/server/src/modules/integrations/migrations/bakery/0412_installation_scope_approvals.sql"
+      },
       "integration_grants": {
         "module": "integrations",
         "migration": "apps/server/src/modules/integrations/migrations/bakery/0155_integration_grants.sql"
@@ -1050,6 +1054,10 @@
         "module": "knowledge",
         "migration": "apps/server/src/modules/knowledge/migrations/bakery/0249_storage_working_areas.sql"
       },
+      "storage_snapshot_files": {
+        "module": "knowledge",
+        "migration": "apps/server/src/modules/knowledge/migrations/bakery/0413_storage_snapshot_files.sql"
+      },
       "storage_folder_grants": {
         "module": "knowledge",
         "migration": "apps/server/src/modules/knowledge/migrations/bakery/0356_folder_grants.sql"
@@ -1211,6 +1219,9 @@
     },
     "tests/e2e/run-plugin-jobs-in-bubblewrap_test.ts": {
       "reason": "Needs bubblewrap with user namespaces, which some hosts refuse."
+    },
+    "tests/integration/event-export-tls-transport_test.ts": {
+      "reason": "The IPv6 literal case needs a ::1 loopback; hosts without IPv6 skip only that case."
     }
   }
 }

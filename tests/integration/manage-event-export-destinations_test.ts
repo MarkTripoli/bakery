@@ -26,6 +26,10 @@ async function withFixture(run: (f: GitHubAppFixture) => Promise<void>) {
       [secrets],
     );
     await f.pgDatabase.query(
+      "update bakery.secrets set active_version_id = null where id = any($1::uuid[])",
+      [secrets],
+    );
+    await f.pgDatabase.query(
       "delete from bakery.secret_versions where secret_id = any($1::uuid[])",
       [secrets],
     );
@@ -40,19 +44,25 @@ async function withFixture(run: (f: GitHubAppFixture) => Promise<void>) {
 async function storedSecret(
   f: GitHubAppFixture,
   organizationId: string,
+  provider = "signing",
 ): Promise<string> {
   const secretId = crypto.randomUUID();
+  const versionId = crypto.randomUUID();
   storedSecrets.push(secretId);
   await f.pgDatabase.query(
-    "insert into bakery.secrets (id, organization_id, name) values ($1, $2, $3)",
-    [secretId, organizationId, `Export signing ${secretId}`],
+    "insert into bakery.secrets (id, organization_id, name, provider) values ($1, $2, $3, $4)",
+    [secretId, organizationId, `Export signing ${secretId}`, provider],
   );
   await f.pgDatabase.query(
     `insert into bakery.secret_versions (
        id, organization_id, secret_id, revision, ciphertext, nonce, key_id,
        created_by
      ) values ($1, $2, $3, 1, '\\x00', '\\x00', 'test-key', $4)`,
-    [crypto.randomUUID(), organizationId, secretId, f.adminId],
+    [versionId, organizationId, secretId, f.adminId],
+  );
+  await f.pgDatabase.query(
+    "update bakery.secrets set active_version_id = $2 where id = $1",
+    [secretId, versionId],
   );
   return secretId;
 }
@@ -247,6 +257,83 @@ Deno.test("a removed connection takes no new destination", async () => {
       },
     );
     assertEquals(refused.status, 404, await refused.clone().text());
+  });
+});
+
+Deno.test("a revoked or expired secret cannot back a new destination", async () => {
+  await withFixture(async (f) => {
+    const { connectionId } = await pendingConnection(f);
+    const path = `${connectionsPath}/${connectionId}/destinations`;
+    const create = (secretId: string) =>
+      call(f, "POST", path, f.adminCookie, {
+        body: {
+          displayName: "Receiver",
+          url: "https://receiver.example.com/hook",
+          secretId,
+        },
+        headers: {
+          "Bakery-Organization-Id": f.organizationId,
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+      });
+    const revoked = await storedSecret(f, f.organizationId);
+    await f.pgDatabase.query(
+      "update bakery.secrets set revoked_at = now() where id = $1",
+      [revoked],
+    );
+    const refusedRevoked = await create(revoked);
+    assertEquals(
+      refusedRevoked.status,
+      422,
+      await refusedRevoked.clone().text(),
+    );
+    const expired = await storedSecret(f, f.organizationId);
+    await f.pgDatabase.query(
+      "update bakery.secrets set expires_at = now() - interval '1 hour' where id = $1",
+      [expired],
+    );
+    const refusedExpired = await create(expired);
+    assertEquals(
+      refusedExpired.status,
+      422,
+      await refusedExpired.clone().text(),
+    );
+    const current = await storedSecret(f, f.organizationId);
+    const accepted = await create(current);
+    assertEquals(accepted.status, 201, await accepted.clone().text());
+  });
+});
+
+Deno.test("only a signing secret can back a destination", async () => {
+  await withFixture(async (f) => {
+    const { connectionId } = await pendingConnection(f);
+    const path = `${connectionsPath}/${connectionId}/destinations`;
+    const credential = await storedSecret(f, f.organizationId, "github");
+    const refused = await call(f, "POST", path, f.adminCookie, {
+      body: {
+        displayName: "Receiver",
+        url: "https://receiver.example.com/hook",
+        secretId: credential,
+      },
+      headers: {
+        "Bakery-Organization-Id": f.organizationId,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+    });
+    assertEquals(refused.status, 422, await refused.clone().text());
+    const signing = await storedSecret(f, f.organizationId);
+    const accepted = await call(f, "POST", path, f.adminCookie, {
+      body: {
+        displayName: "Receiver",
+        url: "https://receiver.example.com/hook",
+        secretId: signing,
+      },
+      headers: {
+        "Bakery-Organization-Id": f.organizationId,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+    });
+    assertEquals(accepted.status, 201, await accepted.clone().text());
   });
 });
 

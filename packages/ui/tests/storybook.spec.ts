@@ -226,6 +226,16 @@ test.describe("canonical Storybook catalog", () => {
             viewportWidth: 320,
           });
         }
+        for (const editor of await specimen.locator(".cm-editor").all()) {
+          await editor.evaluate((element) =>
+            new Promise<void>((measured) => {
+              element.scrollIntoView({ block: "center" });
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => measured())
+              );
+            })
+          );
+        }
         await expect.poll(
           () => page.evaluate(renderedContainmentIssues),
           { message: `${story.title} at ${scenario.viewportMode}` },

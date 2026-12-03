@@ -16,6 +16,12 @@ const diffCode = [
   '-  return "Hello";',
   "+  return `Hello, ${name}`;",
   " }",
+  "diff --git a/README.md b/README.md",
+  "--- a/README.md",
+  "+++ b/README.md",
+  "@@ -1 +1 @@",
+  "-# Old greeting",
+  "+# New greeting",
 ].join("\n");
 
 const meta = {

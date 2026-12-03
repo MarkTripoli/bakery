@@ -1,4 +1,5 @@
-import { request } from "node:https";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import type {
   DeliveryOutcome,
   DeliveryTransport,
@@ -95,6 +96,10 @@ export function armDeadline(
 
 export const EXPORT_TIMEOUT_MS = 10_000;
 
+export function connectHostname(url: URL): string {
+  return url.hostname.replace(/^\[(.*)\]$/, "$1");
+}
+
 export function createPinnedHttpsTransport(
   options: { readonly timeoutMs?: number } = {},
 ): DeliveryTransport {
@@ -113,11 +118,13 @@ export function createPinnedHttpsTransport(
           resolve(outcome);
         };
 
+        const plain = url.protocol === "http:";
+        const request = plain ? httpRequest : httpsRequest;
         const outgoing = request(
           {
-            protocol: "https:",
-            hostname: url.hostname,
-            port: url.port === "" ? 443 : Number(url.port),
+            protocol: plain ? "http:" : "https:",
+            hostname: connectHostname(url),
+            port: url.port === "" ? (plain ? 80 : 443) : Number(url.port),
             path: `${url.pathname}${url.search}`,
             method: "POST",
             headers: {

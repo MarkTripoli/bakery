@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest c6d3a59ab014c98a2ff9a50dbf33df2339919d4cbebd88a597f86ca88c74b884. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 043689cc4c6a9459e63221d4b21b24c93a4999581fc715ac33ee6c9c277a3738. */
 :root {
   --border-default: 1px;
   --border-emphasis: 2px;
@@ -195,6 +195,10 @@
   --color-surface: #FFFFFF;
   --color-surface-raised: #FFFFFF;
   --color-surface-subtle: #EEF0F4;
+  --color-syntax-block-comment: color-mix(in srgb, var(--color-syntax-comment) 45%, var(--color-syntax-foreground));
+  --color-syntax-block-key: color-mix(in srgb, var(--color-syntax-key) 45%, var(--color-syntax-foreground));
+  --color-syntax-block-literal: color-mix(in srgb, var(--color-syntax-literal) 45%, var(--color-syntax-foreground));
+  --color-syntax-block-string: color-mix(in srgb, var(--color-syntax-string) 45%, var(--color-syntax-foreground));
   --color-syntax-comment: #5D6675;
   --color-syntax-danger: #FECACA;
   --color-syntax-foreground: #F9FAFB;

@@ -62,6 +62,7 @@ const implementedIntegrationActions = [
   "integrationConnections.invoke",
   "integrationInstallations.list",
   "integrationInstallations.get",
+  "integrationInstallations.update",
   "intake.webhook",
   "integrationAuth.slackIdentityCallback",
   "mySlackLink.get",

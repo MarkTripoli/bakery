@@ -5,6 +5,7 @@ import {
   MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { goOffline } from "./helpers/go-offline.ts";
 
 // #70 slice 4: the Models tab lists the models this machine may use, with one state each and, for an
 // administrator, a switch; adding a model is a page with three sections. The server is stubbed at the
@@ -104,6 +105,7 @@ type World = {
   listCalls: number;
   /** While true, the read of this machine's sign-ins fails. */
   failBindings: boolean;
+  dropBindings: boolean;
   pi?: boolean;
 };
 
@@ -159,6 +161,7 @@ function world(over: Partial<World> = {}): World {
     gate: null,
     listCalls: 0,
     failBindings: false,
+    dropBindings: false,
     ...over,
   };
 }
@@ -276,6 +279,7 @@ async function open(
     if (url.pathname.endsWith("/provider-bindings")) {
       if (w.role !== "admin") return r.fulfill(problem(403, "AUTH_FORBIDDEN"));
       if (w.gate !== null) await w.gate;
+      if (w.dropBindings) return r.abort("internetdisconnected");
       if (w.failBindings) return r.fulfill(problem(500, "INTERNAL"));
       const signedIn = w.pi
         ? {
@@ -923,6 +927,26 @@ test.describe("machine page: Add a model", () => {
     await expect(page.getByText("Not signed in on this machine.")).toHaveCount(
       0,
     );
+  });
+
+  test("a connection lost during the first read shows the offline page, and the form loads when back", async ({ page, context }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const w = world({ gate });
+    const asked = page.waitForRequest((request) =>
+      new URL(request.url()).pathname.endsWith("/provider-bindings")
+    );
+    await open(page, w, `/machines/${MACHINE_ID}/models/new`);
+    await asked;
+    await goOffline(page);
+    w.dropBindings = true;
+    release();
+    await expect(page.getByTestId("status-offline")).toBeVisible();
+    await still(page, "add-model-offline-first-read");
+    w.dropBindings = false;
+    await context.setOffline(false);
+    await expect(page.getByRole("radio", { name: /Claude Code/ }))
+      .toBeEnabled();
   });
 
   test("when the sign-ins cannot be read, the page says so and does not guess", async ({ page }) => {

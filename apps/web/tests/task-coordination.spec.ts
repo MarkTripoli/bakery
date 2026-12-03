@@ -12,6 +12,7 @@ import {
   mockAuthenticatedSession,
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
+import { PERSON_ORIGIN } from "./helpers/library-fixture.ts";
 import { still } from "./helpers/stills.ts";
 
 const applicationId = "00000000-0000-4000-8000-000000000004";
@@ -369,6 +370,7 @@ async function mockWorld(page: Page, state: World) {
               revision: 3,
               sourceYaml: "steps: []\n",
               normalizedSpec: { steps: [] },
+              ...PERSON_ORIGIN,
               digest: "c".repeat(64),
               status: "published",
               createdBy: "00000000-0000-4000-8000-000000000001",

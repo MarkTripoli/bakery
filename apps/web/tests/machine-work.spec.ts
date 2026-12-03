@@ -324,6 +324,7 @@ test.describe("machine page: Work", () => {
     await page.goto(WORK);
     await expect(page.getByRole("tab")).toHaveText([
       "Overview",
+      "Accounts",
       "Models",
       /^Work/,
       /^Checks and software\s*1 failed$/,

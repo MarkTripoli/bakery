@@ -64,7 +64,7 @@ function Examples() {
         status="Fix 2 problems to publish."
         toggle={{
           open,
-          showLabel: "Show all (3)",
+          showLabel: "Show all (4)",
           hideLabel: "Hide list",
           onOpenChange: setOpen,
         }}

@@ -936,6 +936,7 @@ Deno.test("AC5: WHEN an installation administrator calls integrationInstallation
     assertEquals(
       Object.keys(JSON.parse(body)).sort(),
       [
+        "approvedScopes",
         "authorizationRevision",
         "connectionCount",
         "createdAt",
