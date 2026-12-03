@@ -14,6 +14,7 @@ import {
   type FolderRefusal,
   type FolderSnapshot,
   recordInputFolder,
+  runExceedsFolderBounds,
   snapshotInputFolder,
 } from "./run-input-folders.ts";
 
@@ -425,6 +426,27 @@ export async function recordInputPaths(
         item.versionId,
         item.sha256,
       ],
+    );
+  }
+  await refuseOversizedFolders(transaction, options);
+}
+
+async function refuseOversizedFolders(
+  transaction: PgTransactionClient,
+  options: Parameters<typeof recordInputPaths>[1],
+): Promise<void> {
+  const folders = options.resolved.filter((item) => "folder" in item);
+  const [first] = folders;
+  if (first === undefined) return;
+  const exceeds = await runExceedsFolderBounds(transaction, {
+    organizationId: options.organizationId,
+    runId: options.runId,
+    folders: folders.map((item) => item.folder),
+  });
+  if (exceeds) {
+    throw unprocessable(
+      ["inputPaths", first.inputName],
+      "input_storage_folder_too_large",
     );
   }
 }

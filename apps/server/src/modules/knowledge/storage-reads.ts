@@ -37,6 +37,7 @@ import {
 import { isVisibleTo } from "./storage-areas.ts";
 import {
   agentDeclaredReadAreas,
+  agentEntriesAddedSincePin,
   agentFileReadFor,
   agentReadGrantedFolders,
 } from "./agent-file-guard.ts";
@@ -527,8 +528,13 @@ export function createFolderLister(secret: string) {
     const bound = granted === null || granted.folder ? null : new Set(
       boundConnectionsOf(context.sessionScopes).map(connectionMountKey),
     );
+    const later = await agentEntriesAddedSincePin(tx, context, {
+      organizationId,
+      entryIds: page.map((row) => row.id),
+    });
     const rows = page.filter((row) =>
       !hidden.has(row.id) &&
+      !later.has(row.id) &&
       (bound === null ||
         (row.system_key !== null && bound.has(row.system_key)) ||
         granted?.children.has(row.id) === true)

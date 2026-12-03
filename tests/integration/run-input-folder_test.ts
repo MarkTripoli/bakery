@@ -28,6 +28,7 @@ const definition = {
   inputs: {
     brief: { type: "TaskBrief", required: true },
     docs: { type: "uuid", required: true },
+    more: { type: "uuid", required: false },
   },
   steps: [{
     id: "flow",
@@ -92,7 +93,11 @@ async function desk(fixture: WorkerFixture) {
     "folder-input",
     definition,
   );
-  const startRun = async (path: string, cookie = fixture.adminCookie) => {
+  const startRun = async (
+    path: string,
+    cookie = fixture.adminCookie,
+    others: Record<string, string> = {},
+  ) => {
     const task = await expectJson<{ id: string }>(
       await apiCall(fixture, fixture, "POST", "/v1/tasks", {
         cookie,
@@ -123,7 +128,7 @@ async function desk(fixture: WorkerFixture) {
               taskType: "maintenance",
             },
           },
-          inputPaths: { docs: path },
+          inputPaths: { docs: path, ...others },
         },
       },
     );
@@ -167,23 +172,25 @@ async function claimStep(fixture: WorkerFixture) {
   const token = (assignment as { sessionCredential?: string })
     .sessionCredential;
   assert(token);
-  const callAsAgent = async (tool: string, id: string) =>
+  const callAsAgent = (tool: string, id: string) =>
+    workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/session/call",
+      { tool, arguments: { id } },
+      { headers: { "x-session-credential": token } },
+    );
+  const answerTo = async (tool: string, id: string) =>
     await expectJson<{ outcome: string; result: string }>(
-      await workerRequest(
-        fixture,
-        worker.credential,
-        "/v1/session/call",
-        { tool, arguments: { id } },
-        { headers: { "x-session-credential": token } },
-      ),
+      await callAsAgent(tool, id),
       200,
     );
   const readAsAgent = async (id: string) => {
-    const answer = await callAsAgent("storageFiles.content", id);
+    const answer = await answerTo("storageFiles.content", id);
     assertEquals(answer.outcome, "allowed", JSON.stringify(answer));
     return atob(answer.result);
   };
-  return { assignment, client, callAsAgent, readAsAgent };
+  return { assignment, client, answerTo, callAsAgent, readAsAgent };
 }
 
 Deno.test("a folder input is frozen at admission: later edits and new files reach neither the context nor the step's reads (#446)", () =>
@@ -210,19 +217,18 @@ Deno.test("a folder input is frozen at admission: later edits and new files reac
     );
 
     await admitFirstStep(fixture, run.id);
-    const { assignment, client, callAsAgent, readAsAgent } = await claimStep(
-      fixture,
-    );
+    const { assignment, client, answerTo, callAsAgent, readAsAgent } =
+      await claimStep(fixture);
     for (const id of [added.id, nested.id]) {
-      const answer = await callAsAgent("storageFiles.content", id);
-      assert(answer.outcome !== "allowed", JSON.stringify(answer));
+      const response = await callAsAgent("storageFiles.content", id);
+      assertEquals(response.status, 404, await response.text());
     }
     assertEquals(await readAsAgent(own.id), "written by run");
     const reference = await fixture.pgDatabase.query<{ parent_id: string }>(
       "select parent_id from bakery.storage_entries where id = $1",
       [notes.id],
     );
-    const listed = await callAsAgent(
+    const listed = await answerTo(
       "storageFolderEntries.list",
       reference.rows[0]!.parent_id,
     );
@@ -386,6 +392,21 @@ Deno.test("a folder past the file, size, depth or readiness bounds is refused wi
     }
     await resize(one.id, 8 * 1024 * 1024);
     await refusedAs(heavy, "input_storage_folder_too_large");
+
+    const halves = [`${folder}/left`, `${folder}/right`] as const;
+    for (const half of halves) {
+      await makeFolder(fixture, half);
+      for (const name of ["one", "two", "three"]) {
+        const file = await putFile(fixture, `${half}/${name}.txt`, "x");
+        await resize(file.id, 6 * 1024 * 1024);
+      }
+    }
+    const together = await startRun(halves[0], fixture.adminCookie, {
+      more: halves[1],
+    });
+    const answer = await together.text();
+    assertEquals(together.status, 422, answer);
+    assert(answer.includes("input_storage_folder_too_large"), answer);
 
     const unready = `${folder}/unready`;
     await makeFolder(fixture, unready);

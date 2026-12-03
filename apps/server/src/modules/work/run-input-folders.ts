@@ -3,6 +3,7 @@ import {
   folderInputDigest,
   type FolderInputFile,
   folderInputRevision,
+  folderRunsTooDeep,
   listFolderInputFiles,
 } from "../knowledge/storage-folder-input.ts";
 
@@ -31,6 +32,9 @@ export async function snapshotInputFolder(
     readable: (entryId: string) => Promise<boolean>;
   }>,
 ): Promise<FolderSnapshot | FolderRefusal> {
+  if (await folderRunsTooDeep(transaction, options)) {
+    return "input_storage_folder_too_large";
+  }
   const listed = await listFolderInputFiles(transaction, {
     organizationId: options.organizationId,
     folderId: options.folderId,
@@ -69,6 +73,84 @@ export async function snapshotInputFolder(
     revision: await folderInputRevision(files),
     files,
   };
+}
+
+export async function runExceedsFolderBounds(
+  transaction: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    runId: string;
+    folders: readonly FolderSnapshot[];
+  }>,
+): Promise<boolean> {
+  const files = options.folders.flatMap((folder) => folder.files);
+  if (files.length > MAX_FOLDER_INPUT_FILES) return true;
+  const records = await transaction.query<{ bytes: string }>(
+    `select coalesce(sum(size_bytes), 0)::text as bytes
+       from bakery.run_input_pins
+      where organization_id = $1 and run_id = $2`,
+    [options.organizationId, options.runId],
+  );
+  const working = files
+    .filter((file) => file.artifactId === null)
+    .reduce((sum, file) => sum + file.sizeBytes, 0);
+  return working + Number(records.rows[0]?.bytes ?? 0) >
+    MAX_FOLDER_INPUT_TOTAL_BYTES;
+}
+
+export async function filesAddedSinceFolderPin(
+  transaction: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    runId: string;
+    entryIds: readonly string[];
+  }>,
+): Promise<ReadonlySet<string>> {
+  if (options.entryIds.length === 0) return new Set();
+  const found = await transaction.query<{ id: string }>(
+    `with recursive chain(seed, above_id) as (
+       select id, coalesce(trash_parent_id, parent_id)
+         from bakery.storage_entries
+        where organization_id = $1 and id = any($3::uuid[]) and kind = 'file'
+       union
+       select chain.seed, coalesce(above.trash_parent_id, above.parent_id)
+         from bakery.storage_entries above
+         join chain on above.id = chain.above_id
+        where above.organization_id = $1
+     )
+     select distinct entry.id
+       from chain
+       join bakery.run_input_folders folder
+         on folder.organization_id = $1 and folder.run_id = $2
+        and folder.entry_id = chain.above_id
+       join bakery.storage_entries entry
+         on entry.organization_id = $1 and entry.id = chain.seed
+      where not exists (
+              select 1 from bakery.run_input_folders held
+               where held.organization_id = $1 and held.run_id = $2
+                 and held.files @> jsonb_build_array(
+                       jsonb_build_object('entryId', entry.id::text)))
+        and not exists (
+              select 1 from bakery.run_input_pins pin
+               where pin.organization_id = $1 and pin.run_id = $2
+                 and pin.artifact_id = entry.artifact_id)
+        and not exists (
+              select 1 from bakery.storage_file_versions own
+               where own.organization_id = $1
+                 and own.id = entry.current_version_id and own.run_id = $2)
+        and not exists (
+              select 1 from bakery.artifacts artifact
+                join bakery.artifact_versions own
+                  on own.organization_id = artifact.organization_id
+                 and own.id = artifact.current_version_id
+                join bakery.run_steps step
+                  on step.organization_id = own.organization_id
+                 and step.id = own.run_step_id
+               where artifact.organization_id = $1
+                 and artifact.id = entry.artifact_id and step.run_id = $2)`,
+    [options.organizationId, options.runId, options.entryIds],
+  );
+  return new Set(found.rows.map((row) => row.id));
 }
 
 export async function recordInputFolder(

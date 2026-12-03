@@ -34,6 +34,8 @@ type FileRow = {
   held: boolean | null;
 };
 
+const MAX_FOLDER_DEPTH = 64;
+
 const TREE = `with recursive tree as (
   select id, kind, artifact_id, current_version_id, ''::text as path, 0 as depth
     from bakery.storage_entries
@@ -47,7 +49,24 @@ const TREE = `with recursive tree as (
     from bakery.storage_entries child
     join tree on child.organization_id = $1 and child.parent_id = tree.id
    where child.trashed_at is null and child.purged_at is null
-     and tree.depth < 64)`;
+     and tree.depth < ${MAX_FOLDER_DEPTH})`;
+
+export async function folderRunsTooDeep(
+  transaction: PgTransactionClient,
+  input: Readonly<{ organizationId: string; folderId: string }>,
+): Promise<boolean> {
+  const below = await transaction.query(
+    `${TREE}
+     select 1 from tree
+       join bakery.storage_entries below
+         on below.organization_id = $1 and below.parent_id = tree.id
+      where tree.depth = ${MAX_FOLDER_DEPTH}
+        and below.trashed_at is null and below.purged_at is null
+      limit 1`,
+    [input.organizationId, input.folderId],
+  );
+  return below.rows.length > 0;
+}
 
 export async function listFolderInputFiles(
   transaction: PgTransactionClient,

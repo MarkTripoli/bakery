@@ -237,6 +237,7 @@ type RequestOptions = {
   successStatuses?: readonly number[];
   headers?: Record<string, string>;
   requireNoStore?: boolean;
+  maxResponseBytes?: number;
 };
 /**
  * One pinned input as the attempt-context route serves it.
@@ -422,6 +423,7 @@ function requireOutputBinding(
 }
 
 const MAX_RESPONSE_BYTES = 1_048_576;
+const MAX_CONTEXT_RESPONSE_BYTES = 48 * 1_048_576;
 const MAX_SKILL_FILE_BYTES = 10 * 1024 * 1024;
 const WORKER_PROTOCOL_VERSION = 2;
 const TERMINAL_EVENT_TYPES: Record<string, true> = {
@@ -774,7 +776,10 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(canonical(value));
 }
 
-async function readResponseBody(response: Response): Promise<string> {
+async function readResponseBody(
+  response: Response,
+  maxBytes = MAX_RESPONSE_BYTES,
+): Promise<string> {
   const contentLength = response.headers.get("content-length");
   if (contentLength !== null) {
     if (!/^\d+$/.test(contentLength)) {
@@ -785,7 +790,7 @@ async function readResponseBody(response: Response): Promise<string> {
       );
     }
     const declared = Number(contentLength);
-    if (!Number.isSafeInteger(declared) || declared > MAX_RESPONSE_BYTES) {
+    if (!Number.isSafeInteger(declared) || declared > maxBytes) {
       throw new WorkerRequestError(
         "WORKER_RESPONSE_TOO_LARGE",
         response.status,
@@ -795,27 +800,27 @@ async function readResponseBody(response: Response): Promise<string> {
   }
   if (!response.body) return "";
   const reader = response.body.getReader();
-  const bytes = new Uint8Array(MAX_RESPONSE_BYTES);
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
   let offset = 0;
   try {
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
       const value = chunk.value;
-      if (offset + value.byteLength > MAX_RESPONSE_BYTES) {
+      if (offset + value.byteLength > maxBytes) {
         throw new WorkerRequestError(
           "WORKER_RESPONSE_TOO_LARGE",
           response.status,
           false,
         );
       }
-      bytes.set(value, offset);
+      chunks.push(new Uint8Array(value));
       offset += value.byteLength;
     }
   } finally {
     reader.releaseLock();
   }
-  return new TextDecoder().decode(bytes.subarray(0, offset));
+  return new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
 }
 
 function validateEventBatch(body: WorkerEventBatchRequest): void {
@@ -1081,7 +1086,7 @@ export class WorkerApiClient {
       let body: unknown = null;
       let rawBody: string;
       try {
-        rawBody = await readResponseBody(response);
+        rawBody = await readResponseBody(response, options.maxResponseBytes);
       } catch (error) {
         if (controller.signal.aborted) throw abortError();
         if (error instanceof WorkerRequestError) throw error;
@@ -1859,6 +1864,7 @@ export class WorkerApiClient {
         headers: attemptProofHeaders(proof),
         signal,
         successStatuses: [200],
+        maxResponseBytes: MAX_CONTEXT_RESPONSE_BYTES,
       },
     );
     const read = parseResponse(
