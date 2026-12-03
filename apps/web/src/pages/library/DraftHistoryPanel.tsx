@@ -85,16 +85,18 @@ export function DraftHistoryPanel(
   });
 
   const nameOfStep = (change: StepChange) =>
-    stepName(
-      {
-        kind: "step",
-        id: change.id,
-        uses: change.uses,
-        agentVersionId: null,
-        ...(change.name === undefined ? {} : { name: change.name }),
-      },
-      translate,
-    );
+    change.name === undefined && change.label !== undefined
+      ? translate(change.label)
+      : stepName(
+        {
+          kind: "step",
+          id: change.id,
+          uses: change.uses,
+          agentVersionId: null,
+          ...(change.name === undefined ? {} : { name: change.name }),
+        },
+        translate,
+      );
   const summaryOf = (changes: readonly StepChange[]) => {
     const [only] = changes;
     if (changes.length === 0) return say("other");

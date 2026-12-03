@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import { publishChanges } from "../../apps/web/src/pages/library/publish-changes.ts";
+import { createTranslator } from "../../packages/i18n/src/index.ts";
 
 const t = (key: string) => key.split(".").at(-1)!;
 const brief = { id: "brief", uses: "task.brief" };
@@ -186,4 +187,76 @@ Deno.test("a difference the list cannot name still counts", () => {
     t,
   );
   assertEquals([changes.other, changes.differs], [true, true]);
+});
+
+const english = createTranslator({ locale: "en", surface: "unit" });
+const seat = (id: string, handsTo: string[], name?: string) => ({
+  id,
+  uses: "workflow.noop",
+  handsTo,
+  ...(name === undefined ? {} : { name }),
+});
+const team = (over: Record<string, unknown> = {}, name?: string) => ({
+  id: "team",
+  ...(name === undefined ? {} : { name }),
+  route: {
+    entry: "writer",
+    maxHops: 4,
+    exits: ["done"],
+    seats: [
+      seat("writer", ["reviewer"], "Writer"),
+      seat("reviewer", ["writer", "done"]),
+    ],
+    ...over,
+  },
+});
+
+Deno.test("a first publish lists a team as one card with its seats", () => {
+  const changes = publishChanges(null, {
+    steps: [team({}, "Draft and review")],
+  }, english);
+  assertEquals(changes.added, ["Draft and review (seats: Writer, reviewer)"]);
+  const plain = publishChanges(null, { steps: [team()] }, english);
+  assertEquals(plain.added, ["Team (seats: Writer, reviewer)"]);
+});
+
+Deno.test("a team's limit, exits, entry and escalation changes are said in words", () => {
+  const changes = publishChanges(
+    { steps: [team()] },
+    {
+      steps: [team({
+        maxHops: 9,
+        exits: ["done", "dropped"],
+        entry: "reviewer",
+        escalation: "writer",
+      })],
+    },
+    english,
+  );
+  assertEquals(changes.teams, [
+    "Team: up to 9 handoffs, was 4",
+    "Team: ends when done, dropped, was done",
+    "Team: starts with reviewer, was Writer",
+  ]);
+  assertEquals(changes.changed, []);
+  assertEquals(changes.other, false);
+  const asked = publishChanges(
+    { steps: [team()] },
+    { steps: [team({ escalation: "reviewer" })] },
+    english,
+  );
+  assertEquals(asked.teams, [
+    "Team: reviewer decides at the limit, was Writer",
+  ]);
+});
+
+Deno.test("a team whose seats changed is a changed card, not loose steps", () => {
+  const changes = publishChanges(
+    { steps: [team()] },
+    { steps: [team({ seats: [seat("writer", ["done"])] })] },
+    english,
+  );
+  assertEquals(changes.changed, ["Team"]);
+  assertEquals(changes.added, []);
+  assertEquals(changes.removed, []);
 });

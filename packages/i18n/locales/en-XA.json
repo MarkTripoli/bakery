@@ -9023,5 +9023,10 @@
   "library.editor.team.panel.limits": "⟦Ļïɱïŧš…⟧",
   "library.editor.team.panel.thenPerson": "⟦Ŧĥëñ {person} ïš àšķëð ŧô ðëçïðë. ŧëšŧ çôþÿ⟧",
   "library.editor.team.panel.thenStop": "⟦Ŧĥëñ ŧĥë ŕûñ šŧôþš. ŧëšŧ⟧",
-  "library.editor.team.panel.edit": "⟦Çĥàñĝë à ŧëàɱ ïñ Ṽïëŵ àš çôðë. ŧëšŧ çôþ⟧"
+  "library.editor.team.panel.edit": "⟦Çĥàñĝë à ŧëàɱ ïñ Ṽïëŵ àš çôðë. ŧëšŧ çôþ⟧",
+  "library.editor.publish.teamSeats": "⟦{name} (šëàŧš: {seats}) ŧëšŧ ç⟧",
+  "library.editor.publish.teamHops": "⟦{name}: ûþ ŧô {max, plural, one {# handoff} other {# handoffs}}, ŵàš {was} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "library.editor.publish.teamExits": "⟦{name}: ëñðš ŵĥëñ {exits}, ŵàš {was} ŧëšŧ çôþÿŧ⟧",
+  "library.editor.publish.teamEntry": "⟦{name}: šŧàŕŧš ŵïŧĥ {seat}, ŵàš {was} ŧëšŧ çôþÿŧ⟧",
+  "library.editor.publish.teamEscalation": "⟦{name}: {seat} ðëçïðëš àŧ ŧĥë ļïɱïŧ, ŵàš {was} ŧëšŧ çôþÿ ŧëšŧ⟧"
 }

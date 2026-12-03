@@ -57,6 +57,7 @@ export function PublishSummary(
           })}
         </UI.Text>
       ))}
+      {changes.teams.map((line) => <UI.Text key={line}>{line}</UI.Text>)}
       {changes.reordered ? <UI.Text>{copy("reordered")}</UI.Text> : null}
       {changes.grouped ? <UI.Text>{copy("grouped")}</UI.Text> : null}
       {changes.other ? <UI.Text>{copy("other")}</UI.Text> : null}
