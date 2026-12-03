@@ -9093,8 +9093,5 @@
   "shell.states.areaOfflineTask": "⟪You’re offline. This task loads when the connection is back.⟫",
   "shell.states.noAccessTitle": "⟪You don’t have access to {page}⟫",
   "shell.states.noAccessDescription": "⟪Your role in this organization doesn’t include it. Ask an organization administrator if you need it.⟫",
-  "tasks.offline.title": "⟪You are offline⟫",
-  "tasks.offline.work": "⟪Work appears when you are back online.⟫",
-  "tasks.offline.task": "⟪This task appears when you are back online.⟫",
   "tasks.outputs.noAccess": "⟪You don't have access to this task's outputs. Ask an administrator.⟫"
 }
