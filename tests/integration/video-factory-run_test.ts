@@ -1,0 +1,514 @@
+import { assert, assertEquals } from "@std/assert";
+import { WorkerApiClient } from "../../apps/worker/src/client.ts";
+import { executeTaskBrief } from "../../apps/worker/src/task-brief.ts";
+import type { WorkerResultRequest } from "../../apps/worker/src/types.ts";
+import { createArtifactPublishStepRunner } from "../../apps/server/src/modules/work/artifact-publish-step.ts";
+import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
+import { composeEngineStepRunners } from "../../apps/server/src/modules/workflow-adapter/engine-steps.ts";
+import { createToolCallStepRunner } from "../../apps/server/src/modules/tool-call/tool-call-step.ts";
+import { createPostgresMcpPinnedStatePort } from "../../apps/server/src/modules/mcp/postgres.ts";
+import { createRemoteMcpToolTransport } from "../../apps/server/src/modules/mcp/tool-transport.ts";
+import type { McpTransport } from "../../apps/server/src/modules/mcp/discovery-transport.ts";
+import { describeMedia } from "../../apps/server/src/modules/knowledge/probe-media.ts";
+import {
+  closeDatabase,
+  openDatabase,
+} from "../../apps/server/src/platform/database.ts";
+import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
+import {
+  apiCall,
+  expectJson,
+  presetBudgetEnv,
+  presetBudgetPolicy,
+  seedFundedCodingAgent,
+  seedPresetRepository,
+} from "../helpers/fixed-coding-preset.ts";
+import {
+  registeredWorker,
+  type WorkerFixture,
+  workerFixtureCapabilities,
+} from "../helpers/worker-execution.ts";
+import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+
+const MEDIA_SERVER = new URL(
+  "../fixtures/media-mcp/media-server.sh",
+  import.meta.url,
+).pathname;
+const SCENES = 2;
+
+type Line = Record<string, unknown>;
+
+function mediaStandIn() {
+  const child = new Deno.Command(MEDIA_SERVER, {
+    stdin: "piped",
+    stdout: "piped",
+    stderr: "null",
+  }).spawn();
+  const writer = child.stdin.getWriter();
+  const lines = child.stdout.pipeThrough(new TextDecoderStream()).getReader();
+  let buffered = "";
+  const readLine = async (): Promise<string> => {
+    for (;;) {
+      const end = buffered.indexOf("\n");
+      if (end >= 0) {
+        const line = buffered.slice(0, end);
+        buffered = buffered.slice(end + 1);
+        return line;
+      }
+      const next = await lines.read();
+      if (next.done) throw new Error("media stand-in closed");
+      buffered += next.value;
+    }
+  };
+  const calls: { name: string; arguments: Line }[] = [];
+  let queue: Promise<unknown> = Promise.resolve();
+  const transport: McpTransport = (request) => {
+    const message = JSON.parse(request.body) as Line & {
+      id?: number;
+      params?: Line;
+    };
+    const exchange = queue.then(async () => {
+      await writer.write(new TextEncoder().encode(request.body + "\n"));
+      if (message.id === undefined) {
+        return {
+          kind: "response" as const,
+          status: 202,
+          contentType: "application/json",
+          sessionId: null,
+          body: "",
+        };
+      }
+      if (message.method === "tools/call") {
+        calls.push({
+          name: String(message.params?.name),
+          arguments: (message.params?.arguments ?? {}) as Line,
+        });
+      }
+      return {
+        kind: "response" as const,
+        status: 200,
+        contentType: "application/json",
+        sessionId: null,
+        body: await readLine(),
+      };
+    });
+    queue = exchange.catch(() => undefined);
+    return exchange;
+  };
+  return {
+    transport,
+    calls,
+    async close() {
+      await writer.close().catch(() => undefined);
+      await lines.cancel().catch(() => undefined);
+      await child.status;
+    },
+  };
+}
+
+async function manifestOfStandIn(): Promise<unknown[]> {
+  const media = mediaStandIn();
+  try {
+    const answer = await media.transport({
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      headers: {},
+    } as never);
+    assert(answer.kind === "response");
+    return (JSON.parse(answer.body) as { result: { tools: unknown[] } })
+      .result.tools;
+  } finally {
+    await media.close();
+  }
+}
+
+async function registerMediaConnection(fixture: WorkerFixture) {
+  const db = fixture.pgDatabase;
+  const org = fixture.organizationId;
+  const serverId = crypto.randomUUID();
+  const connectionId = crypto.randomUUID();
+  const snapshotId = crypto.randomUUID();
+  const digest = "c".repeat(64);
+  const tools = await manifestOfStandIn();
+  await db.query(
+    "insert into bakery.mcp_servers (id, organization_id, slug, name, transport, launch_spec, endpoint_template, config_schema, required_capabilities, source_revision, enabled, version) values ($1, $2, $3, 'Media stand-in', 'streamable_http', '{}'::jsonb, 'https://media.example.com/mcp', '{}'::jsonb, '[]'::jsonb, 'rev', true, 1)",
+    [serverId, org, "media-" + serverId.slice(0, 8)],
+  );
+  await db.query(
+    "insert into bakery.mcp_connections (id, organization_id, server_id, label, config, enabled_capabilities, status, current_snapshot_id, version) values ($1, $2, $3, 'Media', '{}'::jsonb, '[\"generate_clip\",\"clip_status\",\"voiceover\",\"render\"]'::jsonb, 'enabled', null, 1)",
+    [connectionId, org, serverId],
+  );
+  await db.query(
+    "insert into bakery.mcp_capability_snapshots (id, organization_id, connection_id, observed_at, protocol_version, manifest, digest) values ($1, $2, $3, now(), '2026-07-28', $4::jsonb, $5)",
+    [snapshotId, org, connectionId, JSON.stringify({ tools }), digest],
+  );
+  await db.query(
+    "update bakery.mcp_connections set current_snapshot_id = $2 where id = $1",
+    [connectionId, snapshotId],
+  );
+  const classify = (
+    tool: string,
+    effectClass: string,
+    keyArgument: string | null,
+    pairedRead: string | null,
+  ) =>
+    db.query(
+      "insert into bakery.mcp_tool_classifications (organization_id, connection_id, tool_name, effect_class, effect_key_argument, paired_read_tool, snapshot_digest, classified_by) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+      [
+        org,
+        connectionId,
+        tool,
+        effectClass,
+        keyArgument,
+        pairedRead,
+        digest,
+        fixture.principalId,
+      ],
+    );
+  await classify("generate_clip", "write_async", "requestKey", "clip_status");
+  await classify("clip_status", "read", null, null);
+  await classify("voiceover", "write_idempotent", "requestKey", null);
+  await classify("render", "write_idempotent", "requestKey", null);
+  return connectionId;
+}
+
+async function activeAgent(fixture: WorkerFixture, label: string) {
+  const versionId = await seedFundedCodingAgent(fixture, fixture, label);
+  const agentId = (await fixture.pgDatabase.query<{ agent_id: string }>(
+    "select agent_id from bakery.agent_versions where id = $1",
+    [versionId],
+  )).rows[0]!.agent_id;
+  await expectJson(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      "/v1/agents/" + agentId + "/activations",
+      { body: { versionId }, headers: { "if-match": '"1"' } },
+    ),
+    200,
+  );
+  return agentId;
+}
+
+async function videoWorld(fixture: WorkerFixture) {
+  await seedPresetRepository(fixture.pgDatabase, fixture, {});
+  const writer = await activeAgent(fixture, "writer");
+  const reviewer = await activeAgent(fixture, "reviewer");
+  await expectJson(
+    await apiCall(fixture, fixture, "PUT", "/v1/agent-defaults", {
+      body: { writerAgentId: writer, reviewerAgentId: reviewer },
+    }),
+    200,
+  );
+  const task = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+      body: {
+        taskType: "content",
+        title: "Launch video",
+        description: "A thirty second launch video for operators.",
+      },
+    }),
+    201,
+  );
+  return task.id;
+}
+
+const startVideo = (
+  fixture: WorkerFixture,
+  taskId: string,
+  budgetLimitUsd: string,
+) =>
+  apiCall(fixture, fixture, "POST", "/v1/tasks/" + taskId + "/runs", {
+    body: {
+      presetId: "video-factory",
+      executionMode: "cloud_only",
+      budgetLimitUsd,
+    },
+  });
+
+async function completeNextJob(fixture: WorkerFixture, stepKey: string) {
+  const worker = await registeredWorker(fixture, { slots: 1 });
+  const client = new WorkerApiClient({
+    baseUrl: fixture.config.publicBaseUrl,
+    credential: worker.credential,
+    fetcher: async (input, init) =>
+      await fixture.app.fetch(new Request(input, init)),
+  });
+  const session = {
+    workerSessionId: worker.registration.workerSessionId,
+    workerSessionGeneration: worker.registration.workerSessionGeneration,
+  };
+  const assignment = (await client.claim({
+    claimKey: crypto.randomUUID(),
+    workerHostId: worker.registration.workerHostId,
+    capabilities: [...workerFixtureCapabilities],
+    ...session,
+  })).value;
+  assert(assignment);
+  const proof = {
+    leaseToken: assignment.leaseToken,
+    fence: String(assignment.fence),
+    workerSessionId: session.workerSessionId,
+    workerSessionGeneration: String(session.workerSessionGeneration),
+  };
+  const publish: Parameters<typeof executeTaskBrief>[2] = async (request) =>
+    await client.publishArtifact(assignment.attemptId, {
+      ...proof,
+      ...request,
+    });
+  const files = stepKey === "storyboard"
+    ? Array.from({ length: SCENES }, (_, i) => "scene-" + (i + 1))
+    : ["document"];
+  const artifacts = [];
+  if (assignment.action !== "task.brief") {
+    for (const name of files) {
+      artifacts.push(
+        await publish({
+          idempotencyKey: name + ":" + assignment.jobId,
+          artifactType: "other",
+          mediaType: "text/markdown",
+          name: name + "-" + assignment.jobId + ".md",
+          bytes: new TextEncoder().encode(name + ": the launch."),
+          metadata: { immutable: true },
+        }),
+      );
+    }
+  }
+  const outcome = assignment.action === "task.brief"
+    ? await executeTaskBrief(assignment, new AbortController().signal, publish)
+    : {
+      status: "completed" as const,
+      result: {
+        sessionId: assignment.agentSessionId,
+        status: "completed",
+        artifacts,
+      },
+    };
+  assert(outcome.status === "completed", JSON.stringify(outcome));
+  await client.postResult(
+    assignment.attemptId,
+    { ...proof, localSeq: "1", ...outcome } as unknown as WorkerResultRequest,
+    crypto.randomUUID(),
+  );
+}
+
+async function decide(
+  fixture: WorkerFixture,
+  taskId: string,
+  decision: "approve" | "request_changes",
+) {
+  const listed = await expectJson<
+    { items: { id: string; version: number; status: string }[] }
+  >(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      "/v1/approvals?taskId=" + taskId + "&limit=100",
+    ),
+    200,
+  );
+  const open = listed.items.find((item) => item.status === "open");
+  assert(open, JSON.stringify(listed));
+  await expectJson(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      "/v1/approvals/" + open.id + "/decision",
+      {
+        body: {
+          decision,
+          expectedVersion: open.version,
+          ...(decision === "request_changes"
+            ? { comment: "Cut the second scene shorter." }
+            : {}),
+        },
+      },
+    ),
+    200,
+  );
+}
+
+async function driveRun(
+  fixture: WorkerFixture,
+  media: ReturnType<typeof mediaStandIn>,
+  taskId: string,
+  runId: string,
+  decisions: ("approve" | "request_changes")[],
+) {
+  const mcpDb = openDatabase(readTestDatabaseConfig().databaseUrl);
+  try {
+    const engine = createBakeryPostgresWorkflowRepository({
+      database: fixture.pgDatabase,
+      maxAttempts: 1,
+      budgetPolicy: presetBudgetPolicy,
+      engineSteps: composeEngineStepRunners([
+        createArtifactPublishStepRunner({ database: fixture.pgDatabase }),
+        createToolCallStepRunner({
+          database: fixture.pgDatabase,
+          registry: { integrations: [] } as never,
+          providerRequests: {} as never,
+          mcp: {
+            pinnedState: createPostgresMcpPinnedStatePort(mcpDb),
+            transport: createRemoteMcpToolTransport({
+              database: fixture.pgDatabase,
+              secretsKey: undefined,
+              transport: media.transport,
+            }),
+          },
+        }),
+      ]),
+    });
+    const owner = await engine.acquireEngineOwner(
+      runId,
+      crypto.randomUUID(),
+      600_000,
+    );
+    assert(owner !== undefined);
+    const visited: string[] = [];
+    for (let turn = 0; turn < 80; turn++) {
+      await fixture.pgDatabase.query(
+        "update bakery.run_steps set dispatch = dispatch - 'stepRetryAt' where run_id = $1 and dispatch ? 'stepRetryAt'",
+        [runId],
+      );
+      const key = await engine.findNext(runId, owner);
+      if (key === undefined) break;
+      visited.push(key.stepKey);
+      if (/(^|[.:/])(re)?approve(@\d+)?$/.test(key.stepKey)) {
+        const decision = decisions.shift();
+        assert(decision, "no decision left for " + key.stepKey);
+        await decide(fixture, taskId, decision);
+        assertEquals(await engine.completeApprovalWait(key, owner), true);
+        continue;
+      }
+      const admitted = await engine.admit(key, owner);
+      if (admitted.jobId !== undefined) {
+        await completeNextJob(fixture, key.stepKey);
+      }
+    }
+    return visited;
+  } finally {
+    await closeDatabase(mcpDb);
+  }
+}
+
+async function stepsOf(fixture: WorkerFixture, runId: string) {
+  return (await fixture.pgDatabase.query<
+    { step_key: string; status: string }
+  >(
+    "select step_key, status from bakery.run_steps where run_id = $1 order by position, iteration",
+    [runId],
+  )).rows;
+}
+
+async function cutVersions(fixture: WorkerFixture, taskId: string) {
+  return (await fixture.pgDatabase.query<
+    { id: string; media_type: string; content: Uint8Array | null }
+  >(
+    "select v.id, v.media_type, v.content from bakery.artifact_versions v join bakery.artifacts a on a.organization_id = v.organization_id and a.id = v.artifact_id where a.task_id = $1 and a.artifact_type = 'video' and a.name = 'cut' order by v.created_at, v.id",
+    [taskId],
+  )).rows;
+}
+
+async function toolReservations(fixture: WorkerFixture, runId: string) {
+  return (await fixture.pgDatabase.query<{ reserved: string }>(
+    "select max(reservation.reserved_usd)::text as reserved from bakery.budget_reservations reservation join bakery.run_steps step on step.organization_id = reservation.organization_id and step.id = reservation.run_step_id where step.run_id = $1 and step.step_key ~ '(clip|voiceover|render)(@[0-9]+)?$' group by step.id order by 1",
+    [runId],
+  )).rows.map((row) => row.reserved);
+}
+
+Deno.test("a video run makes one clip per scene, records each call's cost cap and publishes a probed video (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      const visited = await driveRun(fixture, media, taskId, run.id, [
+        "approve",
+      ]);
+      const steps = await stepsOf(fixture, run.id);
+      assertEquals(
+        steps.find((step) => step.step_key === "publish")?.status,
+        "completed",
+        JSON.stringify({ visited, steps }),
+      );
+      assertEquals(
+        media.calls.filter((call) => call.name === "generate_clip").length,
+        SCENES,
+      );
+      const render = media.calls.find((call) => call.name === "render");
+      assertEquals((render?.arguments.clips as unknown[]).length, SCENES);
+      const caps = await toolReservations(fixture, run.id);
+      assertEquals(caps.filter((cap) => cap === "0.500000").length, SCENES);
+      assert(caps.includes("0.250000"), JSON.stringify(caps));
+      assert(caps.includes("0.750000"), JSON.stringify(caps));
+      const cuts = await cutVersions(fixture, taskId);
+      assertEquals(cuts.length, 1);
+      assertEquals(cuts[0]!.media_type, "video/mp4");
+      assertEquals(
+        describeMedia(new Uint8Array(cuts[0]!.content!), "video/mp4"),
+        { durationMs: SCENES * 1000 },
+      );
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("request changes sends the cut to an editor, renders a new version and publishes it once approved (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      const visited = await driveRun(fixture, media, taskId, run.id, [
+        "request_changes",
+        "approve",
+      ]);
+      const renders = media.calls.filter((call) => call.name === "render");
+      assertEquals(renders.length, 2, JSON.stringify(visited));
+      assert(renders[1]!.arguments.edits !== undefined);
+      const cuts = await cutVersions(fixture, taskId);
+      assertEquals(cuts.length, 2);
+      assertEquals(
+        describeMedia(new Uint8Array(cuts[1]!.content!), "video/mp4"),
+        { durationMs: (SCENES + 1) * 1000 },
+      );
+      assertEquals(
+        (await stepsOf(fixture, run.id)).find((step) =>
+          step.step_key === "publish"
+        )?.status,
+        "completed",
+      );
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a video run whose budget is below the media calls' worst case is refused before it starts (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    await registerMediaConnection(fixture);
+    const taskId = await videoWorld(fixture);
+    const refused = await expectJson<
+      { reason?: string }
+    >(
+      await startVideo(fixture, taskId, "5.99"),
+      409,
+    );
+    assertEquals(refused.reason, "budget_below_reservation");
+    assertEquals(
+      (await fixture.pgDatabase.query(
+        "select 1 from bakery.workflow_runs where task_id = $1",
+        [taskId],
+      )).rows.length,
+      0,
+    );
+  }, { env: presetBudgetEnv }));
