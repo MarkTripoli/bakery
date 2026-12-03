@@ -248,6 +248,7 @@ async function openWaiting(
     failRead?: boolean;
     role?: string;
     runOver?: Record<string, unknown>;
+    steps?: unknown[];
   } = {},
 ): Promise<Waiting> {
   const state: Waiting = {
@@ -326,7 +327,7 @@ async function openWaiting(
   );
   await page.route(
     `**/v1/runs/${runId}/steps*`,
-    (route) => route.fulfill({ json: page_([step]) }),
+    (route) => route.fulfill({ json: page_(options.steps ?? [step]) }),
   );
   await page.route(`**/v1/runs/${runId}/controls`, (route) =>
     route.fulfill({
@@ -820,6 +821,53 @@ test("on a phone the chooser is a sheet in two steps: providers, then models", a
   await expect(providerRow(chooser(page), "anthropic")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(chooser(page)).toHaveCount(0);
+});
+
+const teamStep = (
+  n: number,
+  stepKey: string,
+  input: Record<string, unknown>,
+) => ({
+  ...step,
+  id: uuid(300 + n),
+  stepKey,
+  input,
+  status: "completed",
+  startedAt: `2026-01-01T00:0${n}:00.000Z`,
+  finishedAt: `2026-01-01T00:0${n}:30.000Z`,
+});
+
+test("a team run names each visit by seat and turn, the last as deciding, and a loop step by its round", async ({ page }) => {
+  await openWaiting(page, [], {
+    runOver: { status: "completed", finishedAt: "2026-01-01T00:05:00.000Z" },
+    steps: [
+      teamStep(1, "team@1.writer", { route: { seat: "writer" } }),
+      teamStep(2, "team@2.lead_reviewer", {
+        route: { seat: "lead_reviewer" },
+      }),
+      teamStep(3, "team@3.writer", {
+        route: { seat: "writer", deciding: true },
+      }),
+      teamStep(4, "fixes@1.repair", {}),
+    ],
+  });
+  const steps = page.getByRole("list", { name: "Run steps" });
+  await expect(steps).toContainText("Writer · decides");
+  await page.getByText("Earlier steps (1)").click();
+  for (
+    const name of [
+      "Writer · turn 1",
+      "Lead reviewer · turn 2",
+      "Writer · decides",
+      "Repair · round 1",
+    ]
+  ) {
+    await expect(
+      page.getByText(name, { exact: true }).locator("visible=true").first(),
+    ).toBeVisible();
+  }
+  await expect(page.getByText(/@\d/)).toHaveCount(0);
+  await still(page, "team-run-steps");
 });
 
 // ---- stills for design-ux's and QA's review (only when BAKERY_STILLS_DIR is set).
