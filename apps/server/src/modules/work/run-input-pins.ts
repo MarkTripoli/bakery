@@ -5,10 +5,17 @@ import { isOrganizationAdmin } from "../knowledge/folder-access-store.ts";
 import { readableEntry } from "../knowledge/storage-reads.ts";
 import {
   pinStoragePath,
+  resolveStoragePath,
   StorageNameError,
   type StoragePin,
   storageQueryOf,
 } from "../knowledge/storage-tree.ts";
+import {
+  type FolderRefusal,
+  type FolderSnapshot,
+  recordInputFolder,
+  snapshotInputFolder,
+} from "./run-input-folders.ts";
 
 export type ConnectionInputIngest = (path: string) => Promise<StoragePin>;
 
@@ -171,8 +178,7 @@ export async function pinDeclaredRunInputs(
 /** The most path inputs one run may name, so admission does a bounded number of lookups. */
 export const MAX_INPUT_PATHS = 100;
 
-/** One input's resolution: the pin a storage path became. */
-export type ResolvedInputPath = Readonly<{
+export type ResolvedFilePath = Readonly<{
   inputName: string;
   storagePath: string;
   entryId: string;
@@ -181,17 +187,14 @@ export type ResolvedInputPath = Readonly<{
   sha256: string;
 }>;
 
-/**
- * Resolves the storage paths a run names for its inputs, at admission.
- *
- * `inputPaths` maps a declared input name to an absolute path. Each path is
- * resolved in the caller's organization to the file's current version, and that
- * version id becomes the value of the named input: it fits the declared `uuid`
- * type a plan run checks, and it is the pin the run keeps. The path survives
- * only as a label (see `recordInputPaths`). A path that does not resolve to a
- * file with a current version is refused with one code, whether it is missing or
- * in another organization, so a caller learns nothing about another tree.
- */
+export type ResolvedFolderPath = Readonly<{
+  inputName: string;
+  storagePath: string;
+  folder: FolderSnapshot;
+}>;
+
+export type ResolvedInputPath = ResolvedFilePath | ResolvedFolderPath;
+
 async function readableByCaller(
   transaction: PgTransactionClient,
   options: {
@@ -223,6 +226,26 @@ async function readableByCaller(
     }
     throw error;
   }
+}
+
+async function snapshotFolderPath(
+  transaction: PgTransactionClient,
+  options: Parameters<typeof readableByCaller>[1],
+  path: string,
+): Promise<FolderSnapshot | FolderRefusal | undefined> {
+  const folder = await resolveStoragePath(storageQueryOf(transaction), {
+    organizationId: options.organizationId,
+    path,
+  });
+  if (folder?.kind !== "folder") return undefined;
+  const readable = (entryId: string) =>
+    readableByCaller(transaction, options, entryId);
+  if (!await readable(folder.id)) return "input_storage_path_unavailable";
+  return await snapshotInputFolder(transaction, {
+    organizationId: options.organizationId,
+    folderId: folder.id,
+    readable,
+  });
 }
 
 export async function resolveInputPaths(
@@ -291,6 +314,17 @@ export async function resolveInputPaths(
       }
       throw error;
     }
+    if (!pin && !isConnectionsPath(path)) {
+      const folder = await snapshotFolderPath(transaction, options, path);
+      if (typeof folder === "string") {
+        throw unprocessable(["inputPaths", inputName], folder);
+      }
+      if (folder) {
+        merged[inputName] = folder.id;
+        resolved.push({ inputName, storagePath: path, folder });
+        continue;
+      }
+    }
     if (!pin || !(await readableByCaller(transaction, options, pin.entryId))) {
       throw unprocessable(
         ["inputPaths", inputName],
@@ -310,6 +344,31 @@ export async function resolveInputPaths(
   return { inputs: merged, resolved };
 }
 
+async function recordFolderPath(
+  transaction: PgTransactionClient,
+  run: Readonly<{ organizationId: string; runId: string }>,
+  item: ResolvedFolderPath,
+): Promise<void> {
+  for (const file of item.folder.files) {
+    if (file.artifactId === null) continue;
+    await insertRunInputPin(transaction, {
+      organizationId: run.organizationId,
+      runId: run.runId,
+      artifactId: file.artifactId,
+      versionId: file.versionId,
+      sha256: file.sha256,
+      sizeBytes: file.sizeBytes,
+    });
+  }
+  await recordInputFolder(transaction, {
+    organizationId: run.organizationId,
+    runId: run.runId,
+    inputName: item.inputName,
+    storagePath: item.storagePath,
+    snapshot: item.folder,
+  });
+}
+
 /**
  * Pins what each path resolved to and records the path as a label, in the run's
  * admission transaction. The pin is the same row a declared version input gets,
@@ -325,6 +384,10 @@ export async function recordInputPaths(
   },
 ): Promise<void> {
   for (const item of options.resolved) {
+    if ("folder" in item) {
+      await recordFolderPath(transaction, options, item);
+      continue;
+    }
     const version = await transaction.query<
       { id: string; size_bytes: number; publication_status: string }
     >(

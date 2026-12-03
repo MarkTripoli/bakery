@@ -41,6 +41,7 @@ function withInputs(inputs: unknown): Record<string, unknown> {
 }
 
 const entry = {
+  entryKind: "file",
   slot: "brief",
   path: "inputs/brief.md",
   digest: DIGEST,
@@ -58,6 +59,26 @@ Deno.test("a pinned context input validates and keeps its declared values", () =
   assert(result.success, JSON.stringify(result.error?.issues));
   const parsed = result.data as { contextInputs: typeof entry[] };
   assertEquals(parsed.contextInputs[0], entry);
+});
+
+Deno.test("a pin must say whether it holds a file or a folder", () => {
+  const { entryKind: _, ...unsaid } = entry;
+  assert(!assignment.safeParse(withInputs([unsaid])).success);
+  const folder = {
+    ...entry,
+    entryKind: "folder",
+    path: "docs",
+    mediaType: "inode/directory",
+    files: [{
+      path: "docs/notes.md",
+      digest: DIGEST,
+      sizeBytes: 12,
+      mediaType: "text/markdown",
+      versionId: "11111111-1111-4111-8111-111111111111",
+    }],
+  };
+  const result = assignment.safeParse(withInputs([folder]));
+  assert(result.success, JSON.stringify(result.error?.issues));
 });
 
 Deno.test("an input path that could leave the context directory is refused", () => {

@@ -134,6 +134,7 @@ Deno.test("admission pins a declared slot onto the job and the claim hands it to
     assertEquals(admission.terminal, false);
 
     const expected = [{
+      entryKind: "file",
       slot: "brief",
       path: "brief.md",
       digest: version.sha256,

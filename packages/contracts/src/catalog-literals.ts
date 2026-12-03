@@ -1941,6 +1941,7 @@ export type ContractOutputName =
   | "SkillUseGrant"
   | "SkillVersion"
   | "SlackAcknowledgment"
+  | "StepContextFile"
   | "StepContextInput"
   | "StepGiven"
   | "StepPass"

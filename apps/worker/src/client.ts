@@ -283,6 +283,32 @@ const WorkerContextInputList = z.array(
   "Every pinned input of one attempt, each carrying its own bytes and the server's digest of them.",
 );
 
+const WorkerContextFileList = z.array(
+  z.object({
+    fileVersionId: z.string().uuid().describe(
+      "The immutable working file version the bytes came from.",
+    ),
+    digest: z.string().describe(
+      "SHA-256 the server computed from the bytes in this same response.",
+    ),
+    sizeBytes: z.number().int().nonnegative().describe(
+      "Size of the bytes in the response.",
+    ),
+    mediaType: z.string().describe(
+      "Media type recorded for this file version.",
+    ),
+    contentBase64: z.string().describe(
+      "The pinned bytes, base64-encoded.",
+    ),
+  }).describe(
+    "One working file of a folder snapshot as the attempt-context route serves it.",
+  ),
+).describe(
+  "Every working file the attempt's folder snapshots pinned, each carrying its own bytes.",
+);
+
+export type WorkerContextFile = z.infer<typeof WorkerContextFileList>[number];
+
 const PinnedContextFact = z.object({
   wording: z.string().describe(
     "The fact's wording, exactly as it was recorded when this step started.",
@@ -311,6 +337,9 @@ const PinnedContextRead = z.object({
   inputs: WorkerContextInputList.describe(
     "Every pinned input, with its bytes.",
   ),
+  files: WorkerContextFileList.default([]).describe(
+    "Working files pinned by folder snapshots; empty when the run named no folder holding any.",
+  ),
   facts: PinnedContextFacts.nullable().describe(
     "The remembered facts recorded for this step, or null when none were.",
   ),
@@ -320,6 +349,7 @@ export type PinnedContextFacts = z.infer<typeof PinnedContextFacts>;
 
 export type AttemptContextSlice = Readonly<{
   inputs: readonly WorkerContextInput[];
+  files?: readonly WorkerContextFile[];
   facts: PinnedContextFacts | null;
 }>;
 
@@ -1836,7 +1866,10 @@ export class WorkerApiClient {
       response.value,
       "WORKER_RESPONSE_CONTEXT_INVALID",
     );
-    return { ...response, value: { inputs: read.inputs, facts: read.facts } };
+    return {
+      ...response,
+      value: { inputs: read.inputs, files: read.files, facts: read.facts },
+    };
   }
 
   async providerPlacements(

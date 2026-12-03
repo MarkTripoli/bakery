@@ -27,6 +27,7 @@ import {
   describeSeedingFault,
   fetcherForAttempt,
   seedContext,
+  servedBytes,
 } from "./context-seed.ts";
 import type { AttemptContextSlice } from "./client.ts";
 import { renderContextDocument } from "./context-document.ts";
@@ -103,7 +104,9 @@ export async function prepareHarnessContext(options: {
   const contextDir = join(options.attemptRoot, "context");
   try {
     const slice = await read(options.assignment.attemptId, proof);
-    const fetch = await fetcherForAttempt(() => Promise.resolve(slice.inputs));
+    const fetch = await fetcherForAttempt(() =>
+      Promise.resolve(servedBytes(slice))
+    );
     const seeding = await seedContext(
       {
         // The assignment names a job and an attempt, never a run, so the job id

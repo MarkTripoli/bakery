@@ -802,13 +802,6 @@ export function createFileVersionLister(secret: string) {
   };
 }
 
-/**
- * The runs that used a file, newest first. A use is a run's admission pin of
- * one of the file's versions (bakery.run_input_pins), so only a record-area
- * file, which is an artifact, can have uses; a working-area file is never
- * pinned and lists none. A use whose run or work item the caller cannot read
- * in this organization is left out, not counted.
- */
 export function createFileUseLister(secret: string) {
   return async (
     context: ActionContext,
@@ -1079,22 +1072,18 @@ export function createFileContentReader(blobStore?: OrganizationBlobStore) {
     if (file.purged_at !== null) {
       throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
     }
-    // O46: an agent's read of a declared input serves the version the run
-    // pinned at admission; a named revision is the latest on request.
     const stepReader = await stepReaderOf(tx, context, organizationId);
     const choice = chooseRead({
       reader: stepReader,
-      pin: stepReader !== null && file.artifact_id !== null
-        ? await inputPinFor(
-          tx,
-          organizationId,
-          stepReader.runId,
-          file.artifact_id,
-        )
+      pin: stepReader !== null
+        ? await inputPinFor(tx, organizationId, stepReader.runId, {
+          id: file.id,
+          artifactId: file.artifact_id,
+        })
         : null,
       revision: input.revision,
     });
-    const pinnedId = choice.kind === "pinned" ? choice.artifactVersionId : null;
+    const pinnedId = choice.kind === "pinned" ? choice.versionId : null;
     const found = file.artifact_id !== null
       ? await tx.query<BytesRow>(
         "select v.id, v.revision, v.blob_id, v.content, v.sha256," +
@@ -1114,7 +1103,12 @@ export function createFileContentReader(blobStore?: OrganizationBlobStore) {
           " media_type, false as removed from bakery.storage_file_versions" +
           " where organization_id = $1 and entry_id = $2" +
           " and (($3::int is null and id = $4) or revision = $3)",
-        [organizationId, file.id, input.revision, file.current_version_id],
+        [
+          organizationId,
+          file.id,
+          input.revision,
+          pinnedId ?? file.current_version_id,
+        ],
       );
     const row = found.rows[0];
     if (!row) notFound();

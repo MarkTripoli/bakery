@@ -2,6 +2,8 @@ import type { Context } from "hono";
 import { z } from "zod";
 import { StandardError } from "@bakery/contracts/http";
 import { jsonResponse } from "./http.ts";
+import type { PgTransactionClient } from "@bakery/persistence";
+import { readRunFolderFiles } from "../work/run-input-folders.ts";
 import { claimAttempt, reassertAttempt } from "./attempt-claim.ts";
 import {
   type ExecutionRouteOptions,
@@ -174,6 +176,11 @@ export async function inputReadRoute(
         });
       }
 
+      const files = await readWorkingFolderFiles(transaction, {
+        organizationId: identity.host.organization_id,
+        runId,
+      });
+
       const afterGather = afterGatherForTest;
       if (afterGather) {
         afterGatherForTest = null;
@@ -185,10 +192,49 @@ export async function inputReadRoute(
       await reassertAttempt(claimed);
 
       const facts = readRecordedFacts(run.rows[0]?.facts);
-      return { attemptId, runId, inputs: items, facts };
+      return { attemptId, runId, inputs: items, files, facts };
     },
   );
   return jsonResponse(result, 200);
+}
+
+async function readWorkingFolderFiles(
+  transaction: PgTransactionClient,
+  scope: Readonly<{ organizationId: string; runId: string }>,
+) {
+  const pinned = new Map(
+    (await readRunFolderFiles(transaction, scope))
+      .filter((file) => file.artifactId === null)
+      .map((file) => [file.versionId, file]),
+  );
+  if (pinned.size === 0) return [];
+  const rows = await transaction.query<
+    { id: string; content: Uint8Array | null }
+  >(
+    `select id, content from bakery.storage_file_versions
+      where organization_id = $1 and id = any($2::uuid[])`,
+    [scope.organizationId, [...pinned.keys()]],
+  );
+  const held = new Map(rows.rows.map((row) => [row.id, row.content]));
+  const files = [];
+  for (const [versionId, file] of pinned) {
+    const content = held.get(versionId);
+    if (!content) {
+      throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
+    }
+    const bytes = new Uint8Array(content);
+    if (await sha256Bytes(bytes) !== file.sha256) {
+      throw new StandardError({ code: "PRECONDITION_FAILED" });
+    }
+    files.push({
+      fileVersionId: versionId,
+      digest: file.sha256,
+      sizeBytes: bytes.length,
+      mediaType: file.mediaType,
+      contentBase64: toBase64(bytes),
+    });
+  }
+  return files;
 }
 
 function readRecordedFacts(
