@@ -110,7 +110,7 @@ export function InstallationUsagePage() {
     isForbiddenFailure(summary.error as never);
   const state = forbidden
     ? "notFound"
-    : summary.isLoading
+    : summary.isPending
     ? "loading"
     : summary.isError
     ? "error"

@@ -1,6 +1,7 @@
 import * as UI from "@bakery/ui";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { ACTION_LINES } from "./workflow-state.ts";
 
 import {
@@ -528,9 +529,11 @@ function Skills(
       </UI.Inline>
       {skills.kind === "loading"
         ? (
-          <div aria-busy="true">
-            <UI.Skeleton shape="row" />
-          </div>
+          <LoadingArea>
+            <div aria-busy="true">
+              <UI.Skeleton shape="row" />
+            </div>
+          </LoadingArea>
         )
         : skills.kind === "failed"
         ? (
@@ -618,9 +621,11 @@ function AttachSkill(
   }
   if (attach.state === "loading") {
     return (
-      <UI.Button aria-busy disabled variant="secondary">
-        {t("picker.placeholder")}
-      </UI.Button>
+      <LoadingArea>
+        <UI.Button aria-busy disabled variant="secondary">
+          {t("picker.placeholder")}
+        </UI.Button>
+      </LoadingArea>
     );
   }
   return (

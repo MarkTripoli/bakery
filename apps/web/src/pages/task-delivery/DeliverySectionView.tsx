@@ -5,6 +5,7 @@ import * as UI from "@bakery/ui";
 import { REVIEW_LOOP_LIMITS } from "@bakery/contracts/review-evidence";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import type { MessageKey } from "@bakery/i18n";
 import { RouterLink } from "../../app/router-link.tsx";
 import { DeliveryBody } from "./DeliveryBody.tsx";
@@ -429,11 +430,13 @@ export function DeliverySectionView(
     >
       <UI.Stack>
         {state === "loading" && (
-          <UI.Stack aria-label={t("tasks.delivery.loading")} role="status">
-            <UI.Skeleton shape="surface" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack aria-label={t("tasks.delivery.loading")} role="status">
+              <UI.Skeleton shape="surface" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )}
         {state === "error" && (
           <UI.ErrorState

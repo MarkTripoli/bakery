@@ -42,6 +42,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SETTINGS_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { AuthoringResult } from "./plugins/AuthoringResult.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const PLUGINS_PATH = "/settings/organization/plugins";
 const LOST_STATUSES = [502, 503, 504];
@@ -253,7 +254,11 @@ export function PluginAuthoringPage(
           : author.isPending
           ? <BuildingStatus />
           : loading
-          ? <UI.Skeleton shape="row" />
+          ? (
+            <LoadingArea>
+              <UI.Skeleton shape="row" />
+            </LoadingArea>
+          )
           : revising && !revisable
           ? (
             <UI.Stack gap="standard">

@@ -12,6 +12,7 @@ import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { CopyValueButton } from "./CopyValueButton.tsx";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 type Credential = ScimConnection["credentials"][number];
 type Failure = "error" | "conflict" | "forbidden";
@@ -74,6 +75,7 @@ export function ScimConnectionPage() {
   const [copied, setCopied] = useState(false);
   const connectionOptions = scimConnectionQueryOptions(api, scope);
   const connection = useQuery(connectionOptions);
+  const offline = useOffline();
   useEffect(() => () => setSecret(null), []);
 
   const organizationId = scope.organizationId;
@@ -331,7 +333,9 @@ export function ScimConnectionPage() {
             {translate("settings.scim.description")}
           </UI.Text>
         </UI.Stack>
-        {notice
+        {offline && connection.isPending && !forbidden
+          ? <OfflineRead />
+          : notice
           ? (
             <UI.AlertBanner
               tone={forbidden || connection.isPending ||

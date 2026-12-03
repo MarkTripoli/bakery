@@ -7,6 +7,7 @@ import type { ChannelRow } from "./monitoring/alerts-display.ts";
 import { CHANNEL_STATE_WORDS } from "./monitoring/alerts-words.ts";
 import { TestResult } from "./monitoring/TestResult.tsx";
 import { ViewTabs } from "./monitoring/ViewTabs.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const A = "installation.monitoring.alerts." as const;
 
@@ -116,10 +117,12 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
   if (state === "loading") {
     return (
       <UI.SettingsContent data-page="installation-alert-channel">
-        <UI.Stack aria-busy="true" gap="compact">
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea>
+          <UI.Stack aria-busy="true" gap="compact">
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       </UI.SettingsContent>
     );
   }

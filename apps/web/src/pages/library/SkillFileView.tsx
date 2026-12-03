@@ -5,6 +5,7 @@ import { skillFileQueryOptions } from "../../api/query.ts";
 import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import {
   isMarkdownFile,
   type ManifestFile,
@@ -50,7 +51,13 @@ export function SkillFileView(
       </UI.InlineNotice>
     );
   }
-  if (bytes.data === undefined) return <UI.Skeleton shape="row" />;
+  if (bytes.data === undefined) {
+    return (
+      <LoadingArea>
+        <UI.Skeleton shape="row" />
+      </LoadingArea>
+    );
+  }
   const words = skillFileWords(bytes.data.content);
   if (words === null) return cannot;
   const shownWords = instructions ? withoutFrontMatter(words) : words;

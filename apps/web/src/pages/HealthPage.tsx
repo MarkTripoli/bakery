@@ -4,24 +4,28 @@ import type { ApiFailure } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { readinessQueryOptions } from "../api/query.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 export function HealthPage() {
   const client = useBakeryApi();
   const { translate } = useI18n();
   const readiness = useQuery(readinessQueryOptions(client));
+  const offline = useOffline();
 
   if (readiness.isPending) {
     return (
       <UI.Stack
-        aria-label={translate("shell.health.checking")}
+        aria-label={offline ? undefined : translate("shell.health.checking")}
         data-testid="health-loading"
         gap="spacious"
       >
         <UI.Heading level="page" tabIndex={-1}>
           {translate("shell.health.title")}
         </UI.Heading>
-        <UI.Skeleton shape="text" />
-        <UI.Skeleton shape="surface" />
+        <LoadingArea>
+          <UI.Skeleton shape="text" />
+          <UI.Skeleton shape="surface" />
+        </LoadingArea>
       </UI.Stack>
     );
   }

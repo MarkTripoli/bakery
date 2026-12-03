@@ -2,6 +2,7 @@ import { type FormEvent, useId } from "react";
 import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** What the administrator typed. Credentials are never filled from the server. */
 export type SkillStorageValues = {
@@ -218,9 +219,11 @@ export function SkillStorageSection(
         </UI.Text>
         {view === "loading"
           ? (
-            <UI.AlertBanner tone="information">
-              {translate("settings.storage.loading")}
-            </UI.AlertBanner>
+            <LoadingArea>
+              <UI.AlertBanner tone="information">
+                {translate("settings.storage.loading")}
+              </UI.AlertBanner>
+            </LoadingArea>
           )
           : null}
         {view === "forbidden"

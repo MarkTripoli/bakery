@@ -61,6 +61,7 @@ import {
   sourceLine,
 } from "./library/memory-state.ts";
 import { presetCopy } from "./task-composer-labels.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * The workflows and agents Bakery uses to do work (design-ux, #66): what is
@@ -311,17 +312,19 @@ export function LibraryPage() {
       title={title}
       variant={phone ? "list" : "table"}
     >
-      <UI.Stack
-        aria-busy="true"
-        aria-label={translate("library.loading" as never)}
-        data-testid={`${id}-loading`}
-        gap="compact"
-        role="status"
-      >
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack
+          aria-busy="true"
+          aria-label={translate("library.loading" as never)}
+          data-testid={`${id}-loading`}
+          gap="compact"
+          role="status"
+        >
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     </UI.ListSection>
   );
   const regionFailed = (
@@ -401,14 +404,16 @@ export function LibraryPage() {
     )
     : loading
     ? (
-      <UI.Stack gap="standard" aria-busy="true">
-        <UI.Text variant="muted" role="status">
-          {translate("library.loading" as never)}
-        </UI.Text>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack gap="standard" aria-busy="true">
+          <UI.Text variant="muted" role="status">
+            {translate("library.loading" as never)}
+          </UI.Text>
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     )
     : failure !== undefined && !regionsLoadAlone
     ? (

@@ -1,6 +1,7 @@
 import * as UI from "@bakery/ui";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import {
   emptyRow,
   MAX_RULES,
@@ -48,6 +49,7 @@ export function RoutingRules(
 ) {
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
+  const offline = useOffline();
   const known = labels.state === "ready" ? labels.items : [];
   const labelOptions = (row: RuleRow) => {
     const options = known.map((label) => ({
@@ -124,6 +126,9 @@ export function RoutingRules(
               {translate("issues.settings.routing.labels.error" as never)}
             </UI.InlineNotice>
           )
+          : null}
+        {offline && !disabled && labels.state === "loading" && rows.length > 0
+          ? <OfflineRead />
           : null}
         {rows.length === 0
           ? (

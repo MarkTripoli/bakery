@@ -20,6 +20,11 @@ import { useShellViewport } from "../../app/responsive.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
+  LoadingArea,
+  OfflineRead,
+  useOffline,
+} from "../../shell/offline-read.tsx";
+import {
   createInput,
   EMPTY_START_FORM,
   isCheck,
@@ -52,6 +57,7 @@ export function EvaluationStartDialog(
   const navigate = useNavigate();
   const phone = useShellViewport() === "phone";
   const { translate, locale, timeZone } = useI18n();
+  const offline = useOffline();
   const organizationId = scope.organizationId as string;
   const workflows = useQuery(libraryWorkflowsQueryOptions(api, scope));
   const agents = useQuery(libraryAgentsQueryOptions(api, scope));
@@ -293,9 +299,11 @@ export function EvaluationStartDialog(
 
   const body = loading
     ? (
-      <UI.Text variant="muted" role="status">
-        {translate("library.loading")}
-      </UI.Text>
+      <LoadingArea>
+        <UI.Text variant="muted" role="status">
+          {translate("library.loading")}
+        </UI.Text>
+      </LoadingArea>
     )
     : loadFailed
     ? (
@@ -331,15 +339,17 @@ export function EvaluationStartDialog(
           onChange={(event) =>
             patch({ subject: event.target.value, version: "" })}
         />
-        <UI.Combobox
-          label={translate("library.evaluations.start.version")}
-          required
-          disabled={pending || subject === null || versionsLoading}
-          value={form.version}
-          error={textOf("version")}
-          options={versionOptions}
-          onChange={(event) => patch({ version: event.target.value })}
-        />
+        {offline && versionsLoading ? <OfflineRead /> : (
+          <UI.Combobox
+            label={translate("library.evaluations.start.version")}
+            required
+            disabled={pending || subject === null || versionsLoading}
+            value={form.version}
+            error={textOf("version")}
+            options={versionOptions}
+            onChange={(event) => patch({ version: event.target.value })}
+          />
+        )}
         <UI.Text variant="hint">
           {noVersions
             ? translate("library.evaluations.start.version.none")

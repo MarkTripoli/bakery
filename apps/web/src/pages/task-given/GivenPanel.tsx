@@ -2,9 +2,9 @@ import { useState } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import type { StepGivenResponse } from "../../api/client.ts";
-import { useConnectivity } from "../../app/connectivity.ts";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import { fileSize } from "../library/skills-state.ts";
 import { capitalized } from "../task-step-approval/model.ts";
 import { DocumentList } from "./DocumentList.tsx";
@@ -20,7 +20,7 @@ export function GivenPanel(
   },
 ) {
   const { translate: t } = useI18n();
-  const online = useConnectivity() === "online";
+  const offline = useOffline();
   const { data, isFetching, refetch } = offer.read;
   return (
     <UI.Sheet
@@ -35,8 +35,8 @@ export function GivenPanel(
     >
       {data !== undefined
         ? <Given given={data} />
-        : !online
-        ? <UI.Text role="status">{t("tasks.run.given.offline")}</UI.Text>
+        : offline
+        ? <OfflineRead />
         : isFetching
         ? <UI.Skeleton shape="surface" />
         : (

@@ -33,6 +33,7 @@ import {
   rootNoteKey,
   sizeParts,
 } from "./files/files-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** The files browser (#445): the top folders, one folder's entries, or the Library copy. */
 export function FilesPage({ path }: { readonly path: string }) {
@@ -366,9 +367,11 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           )
           : fileFinding
           ? (
-            <UI.Text variant="muted" role="status">
-              {translate("files.file.finding")}
-            </UI.Text>
+            <LoadingArea>
+              <UI.Text variant="muted" role="status">
+                {translate("files.file.finding")}
+              </UI.Text>
+            </LoadingArea>
           )
           : null}
         {searching
@@ -416,17 +419,19 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           )
           : loading
           ? (
-            <UI.Stack
-              aria-busy="true"
-              aria-label={translate("files.loading")}
-              data-testid="files-loading"
-              gap="compact"
-              role="status"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea>
+              <UI.Stack
+                aria-busy="true"
+                aria-label={translate("files.loading")}
+                data-testid="files-loading"
+                gap="compact"
+                role="status"
+              >
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )
           : detailsPanel !== null && ownPage
           ? detailsPanel

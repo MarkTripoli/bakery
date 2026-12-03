@@ -44,6 +44,7 @@ import { say } from "./batches/say.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/issues/batches";
 const NEW_BATCH_PATH = "/issues/batches/new";
@@ -156,20 +157,22 @@ export function BatchPage({ batchId }: { batchId: string }) {
     return (
       <>
         <ShellActiveNavigation id="issues" />
-        <UI.Stack
-          gap="spacious"
-          aria-busy="true"
-          data-testid="batch-page-loading"
-        >
-          <UI.Skeleton shape="text" />
-          <UI.Skeleton shape="surface" />
-          <UI.Inline gap="standard" variant="thirds">
+        <LoadingArea>
+          <UI.Stack
+            gap="spacious"
+            aria-busy="true"
+            data-testid="batch-page-loading"
+          >
+            <UI.Skeleton shape="text" />
             <UI.Skeleton shape="surface" />
-            <UI.Skeleton shape="surface" />
-            <UI.Skeleton shape="surface" />
-          </UI.Inline>
-          {[0, 1, 2].map((index) => <UI.Skeleton key={index} shape="row" />)}
-        </UI.Stack>
+            <UI.Inline gap="standard" variant="thirds">
+              <UI.Skeleton shape="surface" />
+              <UI.Skeleton shape="surface" />
+              <UI.Skeleton shape="surface" />
+            </UI.Inline>
+            {[0, 1, 2].map((index) => <UI.Skeleton key={index} shape="row" />)}
+          </UI.Stack>
+        </LoadingArea>
       </>
     );
   }

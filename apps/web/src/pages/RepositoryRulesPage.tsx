@@ -21,6 +21,7 @@ import {
   summarize,
 } from "./repository-rules/presentation.ts";
 import { useRulesScope } from "./repository-rules/use-rules-scope.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 type Effective = RepositoryEffectiveRulesResponse;
 type EffectiveEntry = Effective["entries"][number];
@@ -300,18 +301,20 @@ export function RepositoryRulesPage(
           : null}
         {waiting && !refused && rules.isPending
           ? (
-            <div
-              aria-busy="true"
-              aria-label={translate("repository.rules.loading")}
-              data-testid="repository-rules-loading"
-              role="status"
-            >
-              <UI.Stack gap="compact">
-                {[0, 1, 2, 3, 4].map((row) => (
-                  <UI.Skeleton key={row} shape="row" />
-                ))}
-              </UI.Stack>
-            </div>
+            <LoadingArea>
+              <div
+                aria-busy="true"
+                aria-label={translate("repository.rules.loading")}
+                data-testid="repository-rules-loading"
+                role="status"
+              >
+                <UI.Stack gap="compact">
+                  {[0, 1, 2, 3, 4].map((row) => (
+                    <UI.Skeleton key={row} shape="row" />
+                  ))}
+                </UI.Stack>
+              </div>
+            </LoadingArea>
           )
           : null}
         {waiting && rules.isError && !refused

@@ -70,6 +70,7 @@ import {
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** Restore the same authenticated organization used by the existing composer. */
 export function TasksPage(
@@ -729,7 +730,7 @@ function Detail(
         ? "forbidden"
         : missing || query.isError || scopeFailure !== null
         ? "error"
-        : query.isPending
+        : query.isPending && online
         ? "loading"
         : "ready"}
       messages={[]}
@@ -986,14 +987,16 @@ function TaskArtifacts(
     >
       {query.isPending
         ? (
-          <UI.Stack
-            aria-busy="true"
-            aria-label={t("tasks.live.artifactsLoading")}
-            gap="compact"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={t("tasks.live.artifactsLoading")}
+              gap="compact"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )
         : query.isError
         ? forbidden

@@ -8,6 +8,7 @@ import {
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import {
   freeBindingName,
   offeredSkills,
@@ -102,7 +103,11 @@ export function ChooseVersionDialog(
       >
         <UI.Stack gap="standard">
           {versions.isPending
-            ? <UI.Skeleton shape="row" />
+            ? (
+              <LoadingArea>
+                <UI.Skeleton shape="row" />
+              </LoadingArea>
+            )
             : versions.isError
             ? (
               <UI.InlineNotice tone="error">
@@ -261,7 +266,11 @@ export function AddSkillDialog(
             value={typed}
           />
           {skills.isPending
-            ? <UI.Skeleton shape="row" />
+            ? (
+              <LoadingArea>
+                <UI.Skeleton shape="row" />
+              </LoadingArea>
+            )
             : skills.isError
             ? (
               <UI.InlineNotice tone="error">

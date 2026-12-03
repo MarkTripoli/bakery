@@ -11,6 +11,7 @@ import {
   machineReason,
   machineRowAction,
 } from "./machine-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 type MachineRow = WorkerResponse;
 
@@ -159,9 +160,8 @@ export function MachineList(
 ) {
   const { locale, timeZone } = useI18n();
   if (loading && rows.length === 0) {
-    // No headings until there is data: three rows' worth of placeholder.
     return (
-      <>
+      <LoadingArea>
         <UI.Text variant="muted" role="status">
           {translate("machines.loading" as never)}
         </UI.Text>
@@ -178,7 +178,7 @@ export function MachineList(
             </div>
           ))}
         </UI.Stack>
-      </>
+      </LoadingArea>
     );
   }
   if (phone) {

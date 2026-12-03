@@ -23,6 +23,7 @@ import {
   type WorkState,
   workState,
 } from "./machine-work.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export function MachineWork(
   { machineId, slots, occupied, connectivity, lastHeartbeatAt }: {
@@ -148,13 +149,15 @@ export function MachineWork(
     );
   } else if (attempts.isPending) {
     body = (
-      <UI.Stack gap="standard" aria-busy="true">
-        <UI.Text variant="muted" role="status">
-          {message("machines.work.loading")}
-        </UI.Text>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack gap="standard" aria-busy="true">
+          <UI.Text variant="muted" role="status">
+            {message("machines.work.loading")}
+          </UI.Text>
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     );
   } else if (rows.length === 0 && attempts.isError) {
     body = (

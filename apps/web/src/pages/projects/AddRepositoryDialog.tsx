@@ -4,6 +4,7 @@ import * as UI from "@bakery/ui";
 import type { ApplicationResponse } from "../../api/client.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import {
   addRepositoryErrors,
   APPLICATION_SLUG,
@@ -161,9 +162,11 @@ export function AddRepositoryDialog(
               : null}
             {loading
               ? (
-                <UI.Text variant="muted" role="status">
-                  {translate("projects.list.add.loading" as never)}
-                </UI.Text>
+                <LoadingArea>
+                  <UI.Text variant="muted" role="status">
+                    {translate("projects.list.add.loading" as never)}
+                  </UI.Text>
+                </LoadingArea>
               )
               : loadFailed
               ? (

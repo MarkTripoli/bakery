@@ -12,6 +12,7 @@ import {
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { failureStatus } from "../../app/async-state.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { stepLabels } from "../task-timeline.ts";
 import { DocumentList } from "../task-given/DocumentList.tsx";
@@ -55,6 +56,7 @@ export function HandOver(
   const scope = useProtectedScope();
   const cache = useQueryClient();
   const { translate: t } = useI18n();
+  const offline = useOffline();
   const [openStep, setOpenStep] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [tries, setTries] = useState(0);
@@ -138,10 +140,11 @@ export function HandOver(
       : "ok"
     : manifest.isError
     ? failureStatus(manifest.error) === 404 ? "gone" : "failed"
-    : manifest.fetchStatus === "paused"
+    : offline || manifest.fetchStatus === "paused"
     ? "offline"
     : "ok";
-  const rereading = manifest.isPending && tries > 0;
+  const rereading = settledState !== "offline" && manifest.isPending &&
+    tries > 0;
   const readState = rereading ? "failed" : settledState;
   const way: CarryOn | null = manifest.data && view
     ? carryOn(manifest.data, view)
@@ -230,8 +233,8 @@ export function HandOver(
                 <Card
                   key={step.id}
                   stepName={labels.get(step.id)!}
-                  loading={manifest.isPending &&
-                    manifest.fetchStatus !== "paused" && tries === 0}
+                  loading={settledState !== "offline" && manifest.isPending &&
+                    tries === 0}
                   readState={readState}
                   tries={tries}
                   retrying={manifest.isFetching}
@@ -367,6 +370,8 @@ function Card(
               {t("tasks.run.handover.gone")}
             </UI.Text>
           )
+          : readState === "offline"
+          ? <OfflineRead />
           : (
             <UI.InlineNotice
               key={tries}
@@ -374,11 +379,7 @@ function Card(
               role="status"
               data-testid="handover-read-failed"
             >
-              {t(
-                (readState === "offline"
-                  ? "tasks.run.handover.readOffline"
-                  : "tasks.run.handover.readFailed") as never,
-              )}
+              {t("tasks.run.handover.readFailed" as never)}
             </UI.InlineNotice>
           )}
         <UI.Inline variant={phone ? "actions" : "end"} gap="compact">
@@ -689,6 +690,7 @@ function Documents(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t } = useI18n();
+  const offline = useOffline();
   const files = useQueries({
     queries: refs.map((ref) =>
       storageFileAtVersionQueryOptions(api, scope, ref.versionId)
@@ -756,6 +758,8 @@ function Documents(
       title={t("tasks.run.handover.documents", { count: refs.length })}
       description={refs.length === 0
         ? t("tasks.run.handover.documentsNone")
+        : offline && known.length === 0 && files.some((read) => read.isPending)
+        ? <OfflineRead />
         : (
           <DocumentList
             documents={known}

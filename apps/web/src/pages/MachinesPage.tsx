@@ -29,6 +29,7 @@ import {
   type MachineFilter,
   machineMatchesFilter,
 } from "./machine-state.ts";
+import { useOffline } from "../shell/offline-read.tsx";
 
 // Above this many machines the list offers a filter; below it, it is just a list.
 const FILTER_MIN_MACHINES = 10;
@@ -92,6 +93,7 @@ export function MachinesPage() {
   });
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
+  const browserOffline = useOffline();
   const connectivity = useConnectivity({
     refetch: workers.refetch,
     refetching: workers.isFetching || workerContinuation.isFetching,
@@ -178,7 +180,7 @@ export function MachinesPage() {
             actions={canAdd && phone && !emptyCardShown ? addMachine : null}
           />
         </div>
-        {connectivityKind
+        {connectivityKind && !(browserOffline && workers.isPending)
           ? (
             <UI.AlertBanner
               tone={connectivityKind === "offline" ? "warning" : "information"}

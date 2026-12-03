@@ -47,6 +47,7 @@ import {
   SIGN_IN_PASSWORD_FIELD_ID,
   SignInScreen,
 } from "../screens/SignInScreen.tsx";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 /**
  * The message under the form for each failed attempt, one at a time. A rate
@@ -189,6 +190,7 @@ export function SignInPage(
   );
   const [dismissedExpired, setDismissedExpired] = useState(false);
   const [movingOn, setMovingOn] = useState<"two-factor" | null>(null);
+  const offline = useOffline();
   const [postAuthenticationFailure, setPostAuthenticationFailure] = useState(
     false,
   );
@@ -495,10 +497,14 @@ export function SignInPage(
         variant={invitation ? "context" : "brand"}
       >
         <UI.Stack data-testid="sign-in-two-factor" gap="spacious">
-          <UI.Heading level="page" tabIndex={-1}>
-            {translate("shell.states.loadingTitle")}
-          </UI.Heading>
-          <UI.Skeleton shape="text" />
+          {offline && movingOn === null ? <OfflineRead /> : (
+            <>
+              <UI.Heading level="page" tabIndex={-1}>
+                {translate("shell.states.loadingTitle")}
+              </UI.Heading>
+              <UI.Skeleton shape="text" />
+            </>
+          )}
         </UI.Stack>
       </UI.AuthEntry>
     );

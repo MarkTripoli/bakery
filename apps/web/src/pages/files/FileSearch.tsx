@@ -13,6 +13,7 @@ import {
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { sizeParts } from "./files-state.ts";
 
 export const MEDIA_GROUPS = [
@@ -452,7 +453,11 @@ export function FileSearchResults(
     );
   }
   if (search.isPending) {
-    return <UI.Text role="status">{translate("files.loading")}</UI.Text>;
+    return (
+      <LoadingArea>
+        <UI.Text role="status">{translate("files.loading")}</UI.Text>
+      </LoadingArea>
+    );
   }
   if (hits.length === 0) {
     // The hint names what is set: letters, filters, or both, and offers

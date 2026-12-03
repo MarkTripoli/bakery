@@ -27,6 +27,7 @@ import {
   stateWords,
   unavailableFor,
 } from "./monitoring/monitoring-display.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export type MonitoringTest =
   | { readonly state: "sending" }
@@ -110,10 +111,12 @@ export function MonitoringDestinationScreen(
   if (state === "loading") {
     return (
       <UI.SettingsContent data-page="installation-monitoring-destination">
-        <UI.Stack aria-busy="true" gap="compact">
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea>
+          <UI.Stack aria-busy="true" gap="compact">
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       </UI.SettingsContent>
     );
   }

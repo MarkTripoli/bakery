@@ -8,6 +8,7 @@ import type {
 import { useConnectivity } from "../../app/connectivity.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea, useOffline } from "../../shell/offline-read.tsx";
 import {
   CHECK_NAME_KEYS,
   CHECK_REASON_KEYS,
@@ -77,6 +78,7 @@ export function ReadinessStep(
   const { translate, locale, timeZone } = useI18n();
   const phone = useShellViewport() === "phone";
   const offline = useConnectivity() === "offline";
+  const disconnected = useOffline();
   const archived = repository.archivedAt !== null;
   const starter = useStartCheck(repository, onStarted);
   const navigate = useNavigate();
@@ -455,8 +457,13 @@ export function ReadinessStep(
         when: when(view.startedAt),
       });
   } else if (view.kind === "loading") {
-    stepStatus = "running";
-    summary = translate("projects.repository.check.loading" as never);
+    stepStatus = disconnected ? "unknown" : "running";
+    label = status(disconnected ? "unknown" : "todo");
+    summary = (
+      <LoadingArea>
+        {translate("projects.repository.check.loading" as never)}
+      </LoadingArea>
+    );
   } else if (view.kind === "unreadable") {
     stepStatus = "unknown";
     label = status("unknown");

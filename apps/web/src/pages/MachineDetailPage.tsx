@@ -88,6 +88,7 @@ import {
 import { installState } from "./machine-wizard.ts";
 import { hasSetupSteps, processorLabel } from "./machine-systems.ts";
 import { isUuid } from "@bakery/contracts/contracts";
+import { useOffline } from "../shell/offline-read.tsx";
 
 function message(
   translate: Translator,
@@ -143,6 +144,7 @@ export function MachineDetailPage(
   const { translate, locale, timeZone } = useI18n();
   useRestoreOrganizationScope();
   const worker = useQuery(workerQueryOptions(api, scope, machineId));
+  const browserOffline = useOffline();
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
   const canSignIn = isAdmin ||
@@ -366,7 +368,9 @@ export function MachineDetailPage(
     },
   };
   const accountLinesNow = accountLines(agents, accounts.data?.items ?? [], me);
-  const accountsRead = !canSignIn
+  const accountsRead = access.isPending
+    ? "loading"
+    : !canSignIn
     ? "ready"
     : accounts.isError || providers.isError
     ? "failed"
@@ -397,7 +401,7 @@ export function MachineDetailPage(
   // The wizard's last button lands here with the agent whose sign-in to open.
   const openedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!signInAgent || agentAccess !== "full" || providers.isLoading) return;
+    if (!signInAgent || agentAccess !== "full" || providers.isPending) return;
     if (openedFor.current === `${machineId}:${signInAgent}`) return;
     const row = agents.find((entry) => entry.agent === signInAgent);
     if (!row) return;
@@ -419,8 +423,8 @@ export function MachineDetailPage(
   const bannerAgent = agentAccess === "full"
     ? agentNeedingSignIn(agents)
     : null;
-  const componentsRead = !components.isLoading && !components.isError;
-  const agentsKnown = agentAccess === "full" && !providers.isLoading &&
+  const componentsRead = !components.isPending && !components.isError;
+  const agentsKnown = agentAccess === "full" && !providers.isPending &&
     !providers.isError && componentsRead;
   const headerBadge = workerData
     ? pageBadge(
@@ -596,7 +600,8 @@ export function MachineDetailPage(
               : null}
           />
         )}
-        {asyncKindForConnectivity(connectivity)
+        {asyncKindForConnectivity(connectivity) &&
+            !(browserOffline && worker.isPending)
           ? (
             <UI.AlertBanner
               tone={connectivity === "offline" ? "warning" : "information"}

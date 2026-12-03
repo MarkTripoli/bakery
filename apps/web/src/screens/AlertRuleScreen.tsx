@@ -8,6 +8,7 @@ import {
   type RuleRow,
 } from "./monitoring/alerts-display.ts";
 import { ruleName, ruleSentence } from "./monitoring/alerts-words.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const A = "installation.monitoring.alerts." as const;
 
@@ -77,10 +78,12 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
             />
           )
           : (
-            <UI.Stack aria-busy="true" gap="compact">
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea>
+              <UI.Stack aria-busy="true" gap="compact">
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )}
       </UI.SettingsContent>
     );

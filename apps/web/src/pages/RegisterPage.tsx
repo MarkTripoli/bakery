@@ -27,6 +27,7 @@ import {
   REGISTER_PASSWORD_FIELD_ID,
   RegisterScreen,
 } from "../screens/RegisterScreen.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /* Paper's `register` has one notice slot and no throttled artboard, so
    every provider failure resolves to a single param-free sentence — the
@@ -148,10 +149,12 @@ export function RegisterPage(
     return (
       <UI.AuthEntry variant="context">
         <UI.Stack data-testid="register-loading" gap="spacious">
-          <UI.Heading level="page" tabIndex={-1}>
-            {translate("shell.states.loadingTitle")}
-          </UI.Heading>
-          <UI.Skeleton shape="text" />
+          <LoadingArea>
+            <UI.Heading level="page" tabIndex={-1}>
+              {translate("shell.states.loadingTitle")}
+            </UI.Heading>
+            <UI.Skeleton shape="text" />
+          </LoadingArea>
         </UI.Stack>
       </UI.AuthEntry>
     );

@@ -49,6 +49,7 @@ import {
   resultWords,
   type Words,
 } from "./library/evaluations-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const SHORT_ID_LENGTH = 8;
 
@@ -389,14 +390,16 @@ export function EvaluationComparePage(
         {breadcrumbs}
         <UI.SettingsContent data-testid="evaluation-compare" variant="wide">
           {heading}
-          <UI.Stack gap="standard" aria-busy="true">
-            <UI.Text variant="muted" role="status">
-              {translate("library.loading")}
-            </UI.Text>
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack gap="standard" aria-busy="true">
+              <UI.Text variant="muted" role="status">
+                {translate("library.loading")}
+              </UI.Text>
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.SettingsContent>
       </>
     );

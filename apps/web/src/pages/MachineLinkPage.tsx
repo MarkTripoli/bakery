@@ -27,6 +27,11 @@ import {
   useMachineArrival,
 } from "./machine-arrival.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
+import {
+  LoadingArea,
+  OfflineRead,
+  useOffline,
+} from "../shell/offline-read.tsx";
 
 type LinkRequest = WorkerLinkRequestResponse;
 type Refusal = "codeRequired" | "unknownCode" | "tooMany" | "findFailed";
@@ -54,6 +59,7 @@ export function MachineLinkPage() {
   const navigate = useNavigate();
   const { translate, locale } = useI18n();
   useRestoreOrganizationScope();
+  const offline = useOffline();
   const organizationId = scope.organizationId;
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
@@ -214,9 +220,11 @@ export function MachineLinkPage() {
   if (access.isPending) {
     return frame(
       null,
-      <UI.Text variant="muted" role="status">
-        {translate("machines.loading" as never)}
-      </UI.Text>,
+      <LoadingArea>
+        <UI.Text variant="muted" role="status">
+          {translate("machines.loading" as never)}
+        </UI.Text>
+      </LoadingArea>,
     );
   }
   if (access.isError) {
@@ -313,6 +321,8 @@ export function MachineLinkPage() {
               </UI.Inline>
             </>
           )
+          : offline && progress === null
+          ? <OfflineRead />
           : (
             <MachineStatusLine
               progress={progress ?? { kind: "waiting", stillWaiting: false }}

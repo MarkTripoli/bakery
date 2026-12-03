@@ -29,6 +29,7 @@ import {
   validateDraft,
 } from "./machine-models.ts";
 import { codingAgents, hasReportedInventory } from "./machine-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 type Say = (key: string, arguments_?: MessageArguments) => string;
 
@@ -164,7 +165,7 @@ export function MachineModelNewPage(
   const unreadable = access.isError || worker.isError ||
     (isAdmin && (bindings.isError || components.isError));
   const reading = access.isPending || worker.isPending ||
-    (isAdmin && (bindings.isLoading || components.isLoading));
+    (isAdmin && (bindings.isPending || components.isPending));
   const content = unreadable
     ? (
       <UI.ErrorState
@@ -189,9 +190,11 @@ export function MachineModelNewPage(
     )
     : reading
     ? (
-      <UI.AlertBanner tone="information">
-        {say("machines.loading")}
-      </UI.AlertBanner>
+      <LoadingArea>
+        <UI.AlertBanner tone="information">
+          {say("machines.loading")}
+        </UI.AlertBanner>
+      </LoadingArea>
     )
     : !isAdmin
     ? (
@@ -453,7 +456,7 @@ export function MachineModelNewPage(
           variant="list"
           title={say("machines.models.new.title")}
         />
-        {offline && worker.data
+        {offline && worker.data && !reading
           ? (
             <UI.AlertBanner tone="warning">
               {say("machines.offline.lastUpdated", {

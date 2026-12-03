@@ -15,6 +15,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { textContent, useMarkdownLabels } from "../app/text-content.ts";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { FingerprintRow } from "./FingerprintRow.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export function TaskRunRevision(
   { taskId, runId, baseSha, onFiles }: {
@@ -315,7 +316,11 @@ function PatchContent(
             : content.isError
             ? <UI.Text>{t("tasks.run.revision.unavailable")}</UI.Text>
             : content.isPending
-            ? <UI.Text>{t("tasks.run.output.loading")}</UI.Text>
+            ? (
+              <LoadingArea>
+                <UI.Text>{t("tasks.run.output.loading")}</UI.Text>
+              </LoadingArea>
+            )
             : (
               <>
                 <UI.ArtifactViewer

@@ -9,6 +9,7 @@ import { focusAfterPaint } from "../app/focus.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { olderFirst, pickerSections } from "./library/evaluations-compare.ts";
 import { gateLine, pinTitle, runBadge } from "./library/evaluations-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export const COMPARE_OPENER = "evaluation-compare-opener";
 
@@ -87,13 +88,15 @@ function PickerBody(
   }
   if (runs.isPending) {
     return (
-      <UI.Stack aria-busy="true" gap="standard">
-        <UI.Text variant="muted" role="status">
-          {translate("library.loading")}
-        </UI.Text>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack aria-busy="true" gap="standard">
+          <UI.Text variant="muted" role="status">
+            {translate("library.loading")}
+          </UI.Text>
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     );
   }
   const sections = pickerSections(

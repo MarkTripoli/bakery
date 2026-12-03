@@ -43,6 +43,7 @@ import {
   workFinished,
   type WorkStartedBy,
 } from "./issues/work-model.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** Focus the element with this test id once the screen has settled: where each exit of the Stop work question lands. */
 function focusTestId(testId: string): void {
@@ -502,7 +503,11 @@ export function IssueWork(
     (noneOpen ? questionRow(newestQuestions.data?.items ?? []) : null);
 
   if (requests.isPending || links.isPending) {
-    return <UI.Skeleton shape="row" />;
+    return (
+      <LoadingArea>
+        <UI.Skeleton shape="row" />
+      </LoadingArea>
+    );
   }
   if (requests.isError || links.isError) {
     return (

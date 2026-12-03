@@ -9,6 +9,7 @@ import { leaveDeadEnd } from "../../app/dead-end.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { ShellActiveNavigation } from "../../shell/shell-slots.tsx";
 import {
   FileSearchControls,
@@ -297,7 +298,11 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
             </UI.AlertBanner>
           )
           : list.isPending
-          ? <UI.Text role="status">{translate("files.loading")}</UI.Text>
+          ? (
+            <LoadingArea>
+              <UI.Text role="status">{translate("files.loading")}</UI.Text>
+            </LoadingArea>
+          )
           : rows.length === 0
           ? (
             <UI.EmptyState

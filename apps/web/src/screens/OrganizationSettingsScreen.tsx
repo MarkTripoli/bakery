@@ -7,6 +7,7 @@ import {
   SecurityAsyncBoundary,
   type SecurityAsyncKind,
 } from "./security-async.tsx";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 /** Exported so the container can move focus to the control a failure names. */
 export const ORGANIZATION_LOCALE_FIELD_ID = "organization-default-locale";
@@ -75,6 +76,7 @@ export function OrganizationSettingsScreen(
   }: OrganizationSettingsScreenProps,
 ) {
   const { translate } = useI18n();
+  const offline = useOffline();
   const savedLabel =
     localeOptions.find((option) => option.value === savedLocale)?.label ??
       savedLocale;
@@ -171,20 +173,24 @@ export function OrganizationSettingsScreen(
       </SecurityAsyncBoundary>
       <UI.SettingsSection title={translate("features.heading")}>
         <UI.Text variant="muted">{translate("features.description")}</UI.Text>
-        <UI.DescriptionList data-testid="feature-availability">
-          <FeatureRow
-            available={availability?.signups ?? null}
-            availableKey="features.signups.available"
-            pausedKey="features.signups.paused"
-            titleKey="features.signups.title"
-          />
-          <FeatureRow
-            available={availability?.organizationCreation ?? null}
-            availableKey="features.organizationCreation.available"
-            pausedKey="features.organizationCreation.paused"
-            titleKey="features.organizationCreation.title"
-          />
-        </UI.DescriptionList>
+        {offline && availability === null
+          ? <OfflineRead />
+          : (
+            <UI.DescriptionList data-testid="feature-availability">
+              <FeatureRow
+                available={availability?.signups ?? null}
+                availableKey="features.signups.available"
+                pausedKey="features.signups.paused"
+                titleKey="features.signups.title"
+              />
+              <FeatureRow
+                available={availability?.organizationCreation ?? null}
+                availableKey="features.organizationCreation.available"
+                pausedKey="features.organizationCreation.paused"
+                titleKey="features.organizationCreation.title"
+              />
+            </UI.DescriptionList>
+          )}
       </UI.SettingsSection>
     </UI.SettingsContent>
   );

@@ -23,6 +23,7 @@ import {
   type PreviewState,
   previewState,
 } from "./preview-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * The artifact preview, decided by what the probe measured (#437 slice 3).
@@ -239,12 +240,13 @@ export function ArtifactPreviewBody(
       />
     );
   }
+  const pendingPreview = (
+    <div aria-busy="true" data-testid="artifact-preview-pending">
+      <UI.Skeleton shape="surface" />
+    </div>
+  );
   if (probe.isLoading || state.kind === "pending") {
-    return (
-      <div aria-busy="true" data-testid="artifact-preview-pending">
-        <UI.Skeleton shape="surface" />
-      </div>
-    );
+    return <LoadingArea>{pendingPreview}</LoadingArea>;
   }
   const retry: { label: string; onClick: () => void } = {
     label: t("files.preview.state.retry"),
@@ -306,13 +308,8 @@ export function ArtifactPreviewBody(
       </UI.Stack>
     );
   }
-  if (!content.data || (urlKind !== null && mediaUrl === null)) {
-    return (
-      <div aria-busy="true" data-testid="artifact-preview-pending">
-        <UI.Skeleton shape="surface" />
-      </div>
-    );
-  }
+  if (!content.data) return <LoadingArea>{pendingPreview}</LoadingArea>;
+  if (urlKind !== null && mediaUrl === null) return pendingPreview;
   if (state.kind === "video" || state.kind === "audio") {
     return (
       <ArtifactPreviewView

@@ -30,6 +30,7 @@ import {
   InvitationScreen,
   type InvitationScreenProps,
 } from "../screens/InvitationScreen.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * `/invitations/$invitationId`: public. `organizationInvitations.preview` is
@@ -216,10 +217,12 @@ export function InvitationPage() {
     return (
       <UI.AuthEntry variant="context">
         <UI.Stack data-testid="invitation-loading" gap="spacious">
-          <UI.Heading level="page" tabIndex={-1}>
-            {translate("shell.states.loadingTitle")}
-          </UI.Heading>
-          <UI.Skeleton shape="text" />
+          <LoadingArea>
+            <UI.Heading level="page" tabIndex={-1}>
+              {translate("shell.states.loadingTitle")}
+            </UI.Heading>
+            <UI.Skeleton shape="text" />
+          </LoadingArea>
         </UI.Stack>
       </UI.AuthEntry>
     );

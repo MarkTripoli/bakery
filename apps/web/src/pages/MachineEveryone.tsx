@@ -15,6 +15,7 @@ import {
   SignInRows,
   useSignInChanges,
 } from "./SignInRows.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export function MachineEveryone(
   { machineId, machineName, offline, mineAction }: {
@@ -56,11 +57,13 @@ export function MachineEveryone(
   }
   if (list.isPending) {
     return (
-      <UI.Stack gap="compact">
-        <UI.Skeleton shape="text" />
-        <UI.Skeleton shape="text" />
-        <UI.Skeleton shape="text" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack gap="compact">
+          <UI.Skeleton shape="text" />
+          <UI.Skeleton shape="text" />
+          <UI.Skeleton shape="text" />
+        </UI.Stack>
+      </LoadingArea>
     );
   }
   if (rows.length === 0) {

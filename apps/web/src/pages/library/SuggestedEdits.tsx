@@ -19,6 +19,7 @@ import { failureStatus, isNetworkFailure } from "../../app/async-state.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { timeAgo } from "../batches/batch-display.ts";
 import {
   type ChangeKind,
@@ -348,9 +349,11 @@ export function SuggestedEditPanel(
     }
     if (shown === null) {
       return (
-        <UI.Text role="status" variant="muted">
-          {translate("library.suggested.loading")}
-        </UI.Text>
+        <LoadingArea>
+          <UI.Text role="status" variant="muted">
+            {translate("library.suggested.loading")}
+          </UI.Text>
+        </LoadingArea>
       );
     }
     const errors = shown.changeSummary.diagnostics.errors;

@@ -7,6 +7,7 @@ import { outputStreamsQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { StreamOutput } from "./TaskRunOutputStream.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export function TaskRunOutput(
   { taskId, stepId, stepStatus, stepErrorCode, onUsageChange, quiet }: {
@@ -61,7 +62,11 @@ export function TaskRunOutput(
   return (
     <UI.Stack>
       {query.isPending
-        ? <UI.Text>{t("tasks.run.output.loading")}</UI.Text>
+        ? (
+          <LoadingArea>
+            <UI.Text>{t("tasks.run.output.loading")}</UI.Text>
+          </LoadingArea>
+        )
         : streams.length === 0
         ? (
           <>

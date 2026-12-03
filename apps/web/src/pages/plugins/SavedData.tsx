@@ -11,6 +11,7 @@ import { useCursorPages } from "../../app/cursor-pages/useCursorPages.ts";
 import { formatBytes } from "../../app/plugins.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 
 /**
  * "Saved data": what a plugin has kept for itself, as a read-only list. Where it
@@ -66,18 +67,20 @@ export function SavedData(
     return (
       <UI.Stack gap="standard" data-testid="plugin-saved">
         {heading}
-        <UI.Stack
-          gap="standard"
-          role="list"
-          aria-busy="true"
-          aria-label={translate("settings.plugins.saved.loading")}
-        >
-          {[0, 1, 2].map((index) => (
-            <div key={index} role="listitem">
-              <UI.Skeleton shape="row" />
-            </div>
-          ))}
-        </UI.Stack>
+        <LoadingArea>
+          <UI.Stack
+            gap="standard"
+            role="list"
+            aria-busy="true"
+            aria-label={translate("settings.plugins.saved.loading")}
+          >
+            {[0, 1, 2].map((index) => (
+              <div key={index} role="listitem">
+                <UI.Skeleton shape="row" />
+              </div>
+            ))}
+          </UI.Stack>
+        </LoadingArea>
       </UI.Stack>
     );
   }

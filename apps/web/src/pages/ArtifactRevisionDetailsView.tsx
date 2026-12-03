@@ -9,6 +9,7 @@ import type {
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { formatFileSize } from "./file-size.ts";
 import { isExtractableMediaType } from "./artifact-media.ts";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 function displayValue(
   value: string | null | undefined,
@@ -110,6 +111,7 @@ export function ArtifactRevisionDetailsView(
   }: ArtifactRevisionDetailsProps,
 ) {
   const { translate, locale, timeZone: dateTimeZone } = useI18n();
+  const offline = useOffline();
   // The header must use the same formatter as the facts line under the preview:
   // "317705 bytes" above "310.3 KB" is one file described two ways (#437). The
   // translator's keys are a closed union, so the formatter takes the cast the
@@ -386,6 +388,9 @@ export function ArtifactRevisionDetailsView(
                           )}
                         </UI.InlineNotice>
                       )
+                      : offline && extraction.requested &&
+                          extraction.result === null && !extraction.invalid
+                      ? <OfflineRead />
                       : extraction.requested && extraction.loading
                       ? (
                         <UI.InlineNotice tone="information">

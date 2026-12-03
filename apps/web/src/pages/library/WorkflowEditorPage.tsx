@@ -51,6 +51,7 @@ import {
 
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { ShellSlot } from "../../shell/shell-slots.tsx";
@@ -1950,9 +1951,11 @@ export function WorkflowEditorPage(
     )
     : loading
     ? (
-      <UI.Text role="status">
-        {translate("library.workflow.loading" as never)}
-      </UI.Text>
+      <LoadingArea>
+        <UI.Text role="status">
+          {translate("library.workflow.loading" as never)}
+        </UI.Text>
+      </LoadingArea>
     )
     : draft === null
     ? (

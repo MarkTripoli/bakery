@@ -40,6 +40,7 @@ import {
   type RunnerKeyView,
 } from "./backups/RunnerKeyDialog.tsx";
 import { useFormatters } from "./InstallationBackupsScreen.tsx";
+import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 export const BACKUPS_PATH = "/installation/backups";
 
@@ -175,6 +176,10 @@ export function InstallationBackupsSettingsScreen(
 ) {
   const { translate } = useI18n();
   const { state } = props;
+  const disconnected = useOffline();
+  const nothingYet = Object.values(props.load).every((load) =>
+    load === "loading"
+  );
   if (state === "notFound") {
     return (
       <UI.SettingsContent
@@ -221,7 +226,7 @@ export function InstallationBackupsSettingsScreen(
           title={translate("installation.backups.settings.page.title")}
           variant="list"
         />
-        {props.offline
+        {props.offline && !(disconnected && nothingYet)
           ? (
             <UI.InlineNotice data-result="offline" role="status" tone="warning">
               {translate("installation.backups.settings.offline")}
@@ -332,15 +337,17 @@ function SectionPlaceholder(
           </UI.InlineNotice>
         )
         : (
-          <UI.Stack
-            aria-busy="true"
-            aria-label={translate("installation.backups.settings.loading")}
-            gap="standard"
-            role="status"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("installation.backups.settings.loading")}
+              gap="standard"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )}
     </UI.SettingsSection>
   );

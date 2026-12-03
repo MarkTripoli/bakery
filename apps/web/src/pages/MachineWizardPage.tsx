@@ -42,6 +42,7 @@ import {
   type WizardAnswers,
   type WizardStep,
 } from "./machine-wizard.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 type EnrollmentRow = WorkerEnrollmentListResponse["items"][number];
 
@@ -609,9 +610,11 @@ export function MachineWizardPage(
   // Nothing of the form until it is known who is asking.
   if (access.isPending) {
     return frame(
-      <UI.Text variant="muted" role="status">
-        {translate("machines.loading" as never)}
-      </UI.Text>,
+      <LoadingArea>
+        <UI.Text variant="muted" role="status">
+          {translate("machines.loading" as never)}
+        </UI.Text>
+      </LoadingArea>,
     );
   }
   if (access.isError) {

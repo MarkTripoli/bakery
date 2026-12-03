@@ -2,6 +2,7 @@ import * as UI from "@bakery/ui";
 import { SIGN_OUT_PATH } from "../app/auth-paths.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useAuthBrandProps } from "./auth-brand.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export type OrganizationChoice = {
   readonly id: string;
@@ -103,10 +104,12 @@ export function OrganizationsScreen(
         : null}
       {state === "loading"
         ? (
-          <UI.Stack data-testid="organizations-loading" gap="compact">
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack data-testid="organizations-loading" gap="compact">
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )
         : state === "error"
         ? (

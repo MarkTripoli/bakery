@@ -41,6 +41,11 @@ import {
   needsCheck as needsCheckOf,
   setupBadge,
 } from "./projects/repository-state.ts";
+import {
+  LoadingArea,
+  OfflineRead,
+  useOffline,
+} from "../shell/offline-read.tsx";
 
 /** Versions are read a page at a time; the page wants every one so the next number is right. */
 const PROFILE_PAGE = 100;
@@ -61,6 +66,7 @@ export function RepositoryPage(
   const { translate } = useI18n();
   useRestoreOrganizationScope();
   const offline = useConnectivity() === "offline";
+  const browserOffline = useOffline();
   const phone = useShellViewport() === "phone";
   // The check being shown is in the address, so a reload or a shared link
   // shows the same one; no other check is known to the page.
@@ -176,13 +182,15 @@ export function RepositoryPage(
           <UI.PageHeader variant="list" flush title={title} />
           {loadFailure === undefined
             ? (
-              <UI.Stack gap="standard" aria-busy="true">
-                <UI.Text variant="muted" role="status">
-                  {translate("projects.repository.loading" as never)}
-                </UI.Text>
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
+              <LoadingArea>
+                <UI.Stack gap="standard" aria-busy="true">
+                  <UI.Text variant="muted" role="status">
+                    {translate("projects.repository.loading" as never)}
+                  </UI.Text>
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </LoadingArea>
             )
             : notFound || forbidden
             ? (
@@ -239,7 +247,9 @@ export function RepositoryPage(
   }
 
   const active = activeProfile(current, profiles.items);
-  const settingsLoading = profilesQuery.isLoading;
+  const settingsLoading = profilesQuery.isPending;
+  const settingsOffline = browserOffline && settingsLoading;
+  const connectionOffline = browserOffline && connection.isPending;
   const archived = current.archivedAt !== null;
   const status = (value: "done" | "loading" | "todo" | "unknown") =>
     translate(`projects.repository.status.${value}` as never);
@@ -450,14 +460,14 @@ export function RepositoryPage(
             >
               <UI.StepItem
                 data-testid="setup-connection"
-                status={connection.isError
+                status={connection.isError || connectionOffline
                   ? "unknown"
                   : connection.data === undefined
                   ? "running"
                   : connectionWorks
                   ? "done"
                   : "failed"}
-                statusLabel={connection.isError
+                statusLabel={connection.isError || connectionOffline
                   ? status("unknown")
                   : connection.data === undefined
                   ? status("loading")
@@ -471,6 +481,8 @@ export function RepositoryPage(
                   ? translate(
                     "projects.repository.step.connection.unknown" as never,
                   )
+                  : connectionOffline
+                  ? <OfflineRead />
                   : connection.data === undefined
                   ? undefined
                   : translate(
@@ -498,14 +510,22 @@ export function RepositoryPage(
               />
               <UI.StepItem
                 data-testid="setup-settings"
-                status={active === null ? "running" : "done"}
-                statusLabel={settingsLoading
+                status={settingsOffline
+                  ? "unknown"
+                  : active === null
+                  ? "running"
+                  : "done"}
+                statusLabel={settingsOffline
+                  ? status("unknown")
+                  : settingsLoading
                   ? status("loading")
                   : status(active === null ? "todo" : "done")}
                 title={translate(
                   "projects.repository.step.settings.title" as never,
                 )}
-                summary={settingsLoading
+                summary={settingsOffline
+                  ? <OfflineRead />
+                  : settingsLoading
                   ? undefined
                   : active === null
                   ? translate("projects.repository.step.settings.todo" as never)

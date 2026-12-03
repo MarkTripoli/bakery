@@ -11,6 +11,7 @@ import { useConnectivity } from "../../app/connectivity.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import {
   correctionMissing,
   memoryActions,
@@ -40,6 +41,7 @@ export function MemoryFactActions(
   const { translate } = useI18n();
   const queryClient = useQueryClient();
   const offline = useConnectivity() === "offline";
+  const disconnected = useOffline();
   const organizationId = scope.organizationId as string;
   const actions = memoryActions(entry);
   // The fact as last read, so a change made later (Undo) sends its current version.
@@ -424,43 +426,53 @@ export function MemoryFactActions(
               />
             </UI.Field>
             <UI.Stack gap="tight">
-              <UI.Combobox
-                label={`${
-                  translate("library.memory.correct.source" as never)
-                } *`}
-                value={draft.source}
-                state={sources.isPending ? "loading" : undefined}
-                disabled={sources.isPending || sources.isError}
-                required
-                onChange={(event) => edit({ source: event.target.value })}
-                aria-invalid={showMissing(missing.source) || undefined}
-                options={[
-                  {
-                    value: "",
-                    label: translate(
-                      "library.memory.correct.sourceChoose" as never,
-                    ),
-                  },
-                  ...documents.map((artifact) => ({
-                    value: artifact.currentVersionId as string,
-                    label: artifact.name,
-                  })),
-                ]}
-              />
-              <UI.Text variant="caption">
-                {sources.isPending
-                  ? translate("library.memory.correct.sourceLoading" as never)
-                  : sources.isError
-                  ? translate("library.memory.correct.sourceError" as never)
-                  : documents.length === 0
-                  ? translate("library.memory.correct.sourceNone" as never)
-                  : chosenArtifact !== undefined && chosenRevision !== undefined
-                  ? translate("library.memory.correct.sourceVersion" as never, {
-                    name: chosenArtifact.name,
-                    version: chosenRevision,
-                  })
-                  : translate("library.memory.correct.sourceHint" as never)}
-              </UI.Text>
+              {disconnected && sources.isPending ? <OfflineRead /> : (
+                <>
+                  <UI.Combobox
+                    label={`${
+                      translate("library.memory.correct.source" as never)
+                    } *`}
+                    value={draft.source}
+                    state={sources.isPending ? "loading" : undefined}
+                    disabled={sources.isPending || sources.isError}
+                    required
+                    onChange={(event) => edit({ source: event.target.value })}
+                    aria-invalid={showMissing(missing.source) || undefined}
+                    options={[
+                      {
+                        value: "",
+                        label: translate(
+                          "library.memory.correct.sourceChoose" as never,
+                        ),
+                      },
+                      ...documents.map((artifact) => ({
+                        value: artifact.currentVersionId as string,
+                        label: artifact.name,
+                      })),
+                    ]}
+                  />
+                  <UI.Text variant="caption">
+                    {sources.isPending
+                      ? translate(
+                        "library.memory.correct.sourceLoading" as never,
+                      )
+                      : sources.isError
+                      ? translate("library.memory.correct.sourceError" as never)
+                      : documents.length === 0
+                      ? translate("library.memory.correct.sourceNone" as never)
+                      : chosenArtifact !== undefined &&
+                          chosenRevision !== undefined
+                      ? translate(
+                        "library.memory.correct.sourceVersion" as never,
+                        {
+                          name: chosenArtifact.name,
+                          version: chosenRevision,
+                        },
+                      )
+                      : translate("library.memory.correct.sourceHint" as never)}
+                  </UI.Text>
+                </>
+              )}
               {showMissing(missing.source)
                 ? (
                   <UI.Text variant="caption" role="alert">

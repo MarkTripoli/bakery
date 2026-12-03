@@ -16,6 +16,7 @@ import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import {
   AddSkillDialog,
   ChooseVersionDialog,
@@ -64,6 +65,7 @@ export function AgentSkills(
   const queryClient = useQueryClient();
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
+  const disconnected = useOffline();
   const organizationId = scope.organizationId as string;
   const [dialog, setDialog] = useState<Dialog>(null);
   const [failure, setFailure] = useState<Failure>(null);
@@ -251,15 +253,17 @@ export function AgentSkills(
     const line = versionLine(row);
     return (
       <UI.Stack gap="none">
-        {row.kind === "hidden" ? null : (
-          <UI.Text>
-            {row.version === null
-              ? translate("library.agent.skills.table.loading")
-              : translate("library.agent.skills.line.version", {
-                version: row.version.revision,
-              })}
-          </UI.Text>
-        )}
+        {row.kind === "hidden" || (disconnected && row.version === null)
+          ? null
+          : (
+            <UI.Text>
+              {row.version === null
+                ? translate("library.agent.skills.table.loading")
+                : translate("library.agent.skills.line.version", {
+                  version: row.version.revision,
+                })}
+            </UI.Text>
+          )}
         {line === null ? null : <UI.Text variant="caption">{line}</UI.Text>}
       </UI.Stack>
     );
@@ -466,6 +470,9 @@ export function AgentSkills(
             </UI.InlineNotice>
           )}
           {dialog === null ? failureNotice : null}
+          {disconnected && rows.some((row) => row.kind === "loading")
+            ? <OfflineRead />
+            : null}
           {body}
           {canManage ? null : (
             <UI.Text variant="muted">

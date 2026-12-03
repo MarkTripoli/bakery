@@ -34,6 +34,7 @@ import {
 } from "./library/agent-state.ts";
 import { AgentSkills } from "./library/AgentSkills.tsx";
 import { definitionBadge } from "./library/library-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** How many versions the Versions card lists before "Show all". */
 const CARD_VERSIONS = 5;
@@ -172,16 +173,18 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     versions.isPending
       ? (
         <UI.ListSection flush data-testid={id} title={title} variant="list">
-          <UI.Stack
-            aria-busy="true"
-            aria-label={translate("library.agent.loading" as never)}
-            data-testid={`${id}-loading`}
-            gap="compact"
-            role="status"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("library.agent.loading" as never)}
+              data-testid={`${id}-loading`}
+              gap="compact"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.ListSection>
       )
       : versions.isError
@@ -375,13 +378,15 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
         {breadcrumbs}
         <UI.SettingsContent data-testid="agent-page" variant="wide">
           {heading}
-          <UI.Stack gap="standard" aria-busy="true">
-            <UI.Text variant="muted" role="status">
-              {translate("library.agent.loading" as never)}
-            </UI.Text>
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack gap="standard" aria-busy="true">
+              <UI.Text variant="muted" role="status">
+                {translate("library.agent.loading" as never)}
+              </UI.Text>
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.SettingsContent>
       </>
     );

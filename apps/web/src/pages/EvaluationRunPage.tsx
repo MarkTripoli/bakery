@@ -57,6 +57,7 @@ import {
   nextBatchSize,
   pendingMeasurements,
 } from "./library/evaluations-start.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** Money in the page's words: an amount under a cent reads "Less than $0.01", never "$0.00". */
 function useMoney(): (amount: string) => string {
@@ -89,9 +90,11 @@ function Attempts(
   }
   if (attempts.isPending) {
     return (
-      <UI.Text variant="caption" role="status">
-        {translate("library.evaluation.attempts.loading")}
-      </UI.Text>
+      <LoadingArea>
+        <UI.Text variant="caption" role="status">
+          {translate("library.evaluation.attempts.loading")}
+        </UI.Text>
+      </LoadingArea>
     );
   }
   const time = (iso: string) =>
@@ -355,7 +358,11 @@ function SampledSection(
                 </UI.InlineNotice>
               )
               : read.isPending
-              ? <UI.Skeleton shape="row" />
+              ? (
+                <LoadingArea>
+                  <UI.Skeleton shape="row" />
+                </LoadingArea>
+              )
               : (
                 <UI.Stack
                   aria-label={translate("library.evaluation.sampled.listLabel")}
@@ -563,13 +570,15 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         {breadcrumbs}
         <UI.SettingsContent data-testid="evaluation-page" variant="wide">
           {heading}
-          <UI.Stack gap="standard" aria-busy="true">
-            <UI.Text variant="muted" role="status">
-              {translate("library.evaluation.loading")}
-            </UI.Text>
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack gap="standard" aria-busy="true">
+              <UI.Text variant="muted" role="status">
+                {translate("library.evaluation.loading")}
+              </UI.Text>
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.SettingsContent>
       </>
     );
@@ -990,7 +999,11 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                 </UI.InlineNotice>
               )
               : results.isPending
-              ? <UI.Skeleton shape="row" />
+              ? (
+                <LoadingArea>
+                  <UI.Skeleton shape="row" />
+                </LoadingArea>
+              )
               : groups.length === 0
               ? (
                 <UI.Text variant="muted">

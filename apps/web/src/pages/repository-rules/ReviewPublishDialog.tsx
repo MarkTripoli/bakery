@@ -14,6 +14,7 @@ import { failureStatus } from "../../app/async-state.ts";
 import type { ProtectedScope } from "../../app/query-scope.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { sameEntry } from "./draft.ts";
 import { focusAfterPaint } from "./focus.ts";
 import type { RuleEntry } from "./presentation.ts";
@@ -195,16 +196,20 @@ export function ReviewPublishDialog(
     <UI.Stack>
       {preview.isPending
         ? (
-          <div
-            aria-busy="true"
-            aria-label={translate("settings.repositoryRules.publish.checking")}
-            data-testid="org-rules-preview-loading"
-            role="status"
-          >
-            <UI.Stack gap="compact">
-              {[0, 1, 2].map((row) => <UI.Skeleton key={row} shape="row" />)}
-            </UI.Stack>
-          </div>
+          <LoadingArea>
+            <div
+              aria-busy="true"
+              aria-label={translate(
+                "settings.repositoryRules.publish.checking",
+              )}
+              data-testid="org-rules-preview-loading"
+              role="status"
+            >
+              <UI.Stack gap="compact">
+                {[0, 1, 2].map((row) => <UI.Skeleton key={row} shape="row" />)}
+              </UI.Stack>
+            </div>
+          </LoadingArea>
         )
         : null}
       {preview.isError && !preview.data && !previewStale

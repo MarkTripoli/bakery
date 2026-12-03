@@ -85,6 +85,7 @@ import {
 } from "@bakery/contracts/skill-md-rules";
 import { fileSize } from "./library/skills-state.ts";
 import { useSkillDraft } from "./library/useSkillDraft.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 type Removed = {
   readonly path: string;
@@ -966,7 +967,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
             </UI.InlineNotice>
           )
           : state.body === null
-          ? <UI.Skeleton shape="row" />
+          ? (
+            <LoadingArea>
+              <UI.Skeleton shape="row" />
+            </LoadingArea>
+          )
           : language === "markdown"
           ? (
             <SkillWritePreview
@@ -1357,13 +1362,15 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     return frame(
       <>
         {heading}
-        <UI.Stack gap="standard" aria-busy="true">
-          <UI.Text variant="muted" role="status">
-            {translate("library.skills.editor.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea>
+          <UI.Stack gap="standard" aria-busy="true">
+            <UI.Text variant="muted" role="status">
+              {translate("library.skills.editor.loading")}
+            </UI.Text>
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       </>,
     );
   }
@@ -1431,13 +1438,15 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     return frame(
       <>
         {heading}
-        <UI.Stack gap="standard" aria-busy="true">
-          <UI.Text variant="muted" role="status">
-            {translate("library.skills.editor.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea>
+          <UI.Stack gap="standard" aria-busy="true">
+            <UI.Text variant="muted" role="status">
+              {translate("library.skills.editor.loading")}
+            </UI.Text>
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       </>,
     );
   }

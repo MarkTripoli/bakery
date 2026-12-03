@@ -22,6 +22,7 @@ import {
   hasReportedInventory,
   machineReason,
 } from "./machine-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export function useMachineArrival(
   enrollmentId: string | null,
@@ -112,6 +113,7 @@ export function useMachineArrival(
     hostId,
     progress,
     agents,
+    agentsReading: rows === null,
     agentsUnreadable,
   };
 }
@@ -163,12 +165,15 @@ export function MachineArrived(
     );
   }
   if (agents === null || agents.kind === "looking") {
-    return (
+    const checking = (
       <MachineStatusLine
         progress={{ kind: "checking" }}
         translate={translate}
       />
     );
+    return arrival.agentsReading
+      ? <LoadingArea>{checking}</LoadingArea>
+      : checking;
   }
   if (agents.kind === "found") {
     const [first, ...others] = agents.needSignIn;

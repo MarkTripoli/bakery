@@ -24,6 +24,7 @@ import { issueNumber, type IssueRow } from "./issue-state.ts";
 import { say } from "./batches/say.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** Batches are read 25 at a time. */
 const PAGE_SIZE = 25;
@@ -213,18 +214,20 @@ export function BatchesListPage() {
     );
   } else if (list.isPending) {
     body = (
-      <UI.Stack
-        gap="standard"
-        role="list"
-        aria-label={translate("batches.list.caption" as never)}
-        aria-busy="true"
-      >
-        {[0, 1, 2].map((index) => (
-          <div key={index} role="listitem">
-            <UI.Skeleton shape="row" />
-          </div>
-        ))}
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack
+          gap="standard"
+          role="list"
+          aria-label={translate("batches.list.caption" as never)}
+          aria-busy="true"
+        >
+          {[0, 1, 2].map((index) => (
+            <div key={index} role="listitem">
+              <UI.Skeleton shape="row" />
+            </div>
+          ))}
+        </UI.Stack>
+      </LoadingArea>
     );
   } else if (batches.length === 0) {
     body = (

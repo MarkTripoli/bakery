@@ -3,6 +3,7 @@ import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { CopyValueButton } from "../pages/CopyValueButton.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** Longest client ID and secret the server accepts. */
 export const CLIENT_ID_MAX = 200;
@@ -192,9 +193,11 @@ export function ProviderCredentialsSection(
           : null}
         {view === "loading"
           ? (
-            <UI.AlertBanner tone="information">
-              {translate(key("loading"))}
-            </UI.AlertBanner>
+            <LoadingArea>
+              <UI.AlertBanner tone="information">
+                {translate(key("loading"))}
+              </UI.AlertBanner>
+            </LoadingArea>
           )
           : null}
         {view === "forbidden"

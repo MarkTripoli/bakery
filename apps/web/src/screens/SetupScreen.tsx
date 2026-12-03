@@ -2,6 +2,7 @@ import * as UI from "@bakery/ui";
 import { SIGN_IN_PATH } from "../app/auth-paths.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useAuthBrandProps } from "./auth-brand.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export type SetupScreenProps = {
   /**
@@ -31,13 +32,15 @@ export function SetupScreen({ onContinue, onRetry, state }: SetupScreenProps) {
   if (state === "probing") {
     return (
       <UI.AuthEntry variant="brand" {...brand}>
-        <UI.Stack data-testid="setup-loading" gap="spacious">
-          <UI.AuthHeading
-            description={translate("auth.bootstrap.description")}
-            title={translate("shell.states.loadingTitle")}
-          />
-          <UI.Skeleton shape="surface" />
-        </UI.Stack>
+        <LoadingArea>
+          <UI.Stack data-testid="setup-loading" gap="spacious">
+            <UI.AuthHeading
+              description={translate("auth.bootstrap.description")}
+              title={translate("shell.states.loadingTitle")}
+            />
+            <UI.Skeleton shape="surface" />
+          </UI.Stack>
+        </LoadingArea>
       </UI.AuthEntry>
     );
   }

@@ -10,6 +10,7 @@ import {
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import type { LandingSearch } from "../../notifications/landing.ts";
 import { useLandingArrival } from "../../notifications/useLandingArrival.ts";
 import { ArtifactComments } from "../ArtifactComments.tsx";
@@ -32,6 +33,7 @@ export function SharedDocumentPage(
   const scope = useProtectedScope();
   const { translate: t, locale } = useI18n();
   const navigate = useNavigate();
+  const offline = useOffline();
   const landing = useRef(current).current;
   const [commentSettled, setCommentSettled] = useState(false);
   const settleComment = useCallback(() => setCommentSettled(true), []);
@@ -75,6 +77,8 @@ export function SharedDocumentPage(
   }
   if (artifact.data === undefined) return <SharedLoading />;
   const shown = artifact.data;
+  const versionsUnread = offline && versions.isPending &&
+    shown.currentVersionId !== null;
   const sharedBy = target.data?.sharedByName !== undefined &&
       target.data.sharedAt !== undefined
     ? t("shared.document.sharedBy" as never, {
@@ -96,6 +100,8 @@ export function SharedDocumentPage(
         kind={selected?.mediaType ?? shown.artifactType}
         revision={selected
           ? t("artifact.version.label", { revision: selected.revision })
+          : versionsUnread
+          ? ""
           : t("artifact.retrieval.noCurrentVersion")}
         description={sharedBy}
         versionLabel={t("artifact.retrieval.versionsTitle")}
@@ -127,6 +133,8 @@ export function SharedDocumentPage(
               label={t("artifact.preview.title")}
             />
           )
+          : versionsUnread
+          ? <OfflineRead />
           : (
             <UI.InlineNotice tone="information">
               {t("artifact.retrieval.emptyNotice")}

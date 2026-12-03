@@ -20,6 +20,7 @@ import { capabilitiesOf, type PluginCapability } from "../../app/plugins.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import {
   CapabilityList,
   RemoveDialog,
@@ -49,6 +50,7 @@ export function AuthoringResult(
   const navigate = useNavigate();
   const { locale, translate } = useI18n();
   const words = useCapabilityWords();
+  const offline = useOffline();
   const changes = usePluginChanges();
   const [turnedOn, setTurnedOn] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -249,10 +251,14 @@ export function AuthoringResult(
         <UI.Heading level="section">
           {translate("settings.plugins.create.result.may")}
         </UI.Heading>
-        <CapabilityList
-          capabilities={capabilities}
-          label={translate("settings.plugins.create.result.may")}
-        />
+        {offline && packageId !== "" && versions.isPending
+          ? <OfflineRead />
+          : (
+            <CapabilityList
+              capabilities={capabilities}
+              label={translate("settings.plugins.create.result.may")}
+            />
+          )}
         <UI.Text variant="muted">
           {translate("settings.plugins.create.result.checks", {
             tried: tries.tried,

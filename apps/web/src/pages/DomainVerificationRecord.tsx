@@ -1,6 +1,7 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { CopyValueButton } from "./CopyValueButton.tsx";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 /** The DNS host a provider's verification record is published at. */
 export function verificationHost(
@@ -28,6 +29,7 @@ export function DomainVerificationRecord(
   }>,
 ) {
   const { translate } = useI18n();
+  const offline = useOffline();
   const host = verificationHost(provider);
   const checkLabel = translate("settings.sso.verify.checkLabel", {
     name: provider.providerId,
@@ -78,15 +80,17 @@ export function DomainVerificationRecord(
             )
             : undefined}
           actionPlacement="below"
-          description={
-            <UI.DataText
-              data-testid="sso-txt-value"
-              state="wrapped"
-              variant="code"
-            >
-              {token ?? "…"}
-            </UI.DataText>
-          }
+          description={offline && token === undefined
+            ? <OfflineRead />
+            : (
+              <UI.DataText
+                data-testid="sso-txt-value"
+                state="wrapped"
+                variant="code"
+              >
+                {token ?? "…"}
+              </UI.DataText>
+            )}
           title={translate("settings.sso.verify.value")}
         />
       </UI.DescriptionList>

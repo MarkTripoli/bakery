@@ -16,6 +16,7 @@ import {
   splitSlots,
   type UpdateRow,
 } from "./updates/update-history.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export type UpdatesScreenState = "loading" | "error" | "notFound" | "ready";
 export type UpdatePolicyValue = "go_back" | "ask";
@@ -162,20 +163,22 @@ export function InstallationUpdatesScreen(
         />
         {state === "loading"
           ? (
-            <UI.Stack
-              aria-busy="true"
-              aria-label={translate("installation.updates.loading")}
-              gap="standard"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea>
+              <UI.Stack
+                aria-busy="true"
+                aria-label={translate("installation.updates.loading")}
+                gap="standard"
+              >
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )
           : state === "error" || status === null
           ? (
@@ -596,17 +599,19 @@ function History(
     >
       {history.state === "loading"
         ? (
-          <UI.Stack
-            aria-busy="true"
-            aria-label={translate("installation.updates.loading")}
-            gap="tight"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("installation.updates.loading")}
+              gap="tight"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )
         : history.state === "error" && history.rows.length === 0
         ? (

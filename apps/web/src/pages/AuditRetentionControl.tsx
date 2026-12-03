@@ -8,6 +8,7 @@ import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useIdempotentIntent } from "../app/use-idempotent-intent.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 const RETENTION_CHOICES = ["forever", 30, 90, 180, 365, 730] as const;
 
@@ -24,6 +25,7 @@ export function AuditRetentionControl({ organizationId }: {
     "auditRetention.get",
     {},
   );
+  const offline = useOffline();
   const retention = useQuery({
     queryKey: retentionKey,
     queryFn: async ({ signal }) => {
@@ -62,6 +64,16 @@ export function AuditRetentionControl({ organizationId }: {
   const changed = choice !== null && choice !== (
         current === null || current === undefined ? "forever" : String(current)
       );
+  if (offline && retention.isPending) {
+    return (
+      <UI.Stack gap="compact" data-testid="audit-retention">
+        <UI.Heading level="section">
+          {translate("settings.audit.retention.title")}
+        </UI.Heading>
+        <OfflineRead />
+      </UI.Stack>
+    );
+  }
   return (
     <UI.Stack gap="compact" data-testid="audit-retention">
       <UI.Heading level="section">

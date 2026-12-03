@@ -50,6 +50,7 @@ import {
   NO_STATE_COPY,
   usePluginChanges,
 } from "./plugins/use-plugin-changes.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const PLUGINS_PATH = "/settings/organization/plugins";
 
@@ -291,7 +292,11 @@ export function PluginPage({ installId }: { readonly installId: string }) {
       </ShellSlot>
       <UI.SettingsContent data-testid="plugin">
         {loading
-          ? <UI.Skeleton shape="row" />
+          ? (
+            <LoadingArea>
+              <UI.Skeleton shape="row" />
+            </LoadingArea>
+          )
           : notFound
           ? (
             <UI.Stack gap="standard">

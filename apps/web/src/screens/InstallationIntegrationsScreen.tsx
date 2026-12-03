@@ -8,6 +8,7 @@ import {
   ExistingGitHubAppForm,
   type StoredSecretRevisions,
 } from "./ExistingGitHubAppForm.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** Coarse callback outcome the server carries in `?githubAppRegistration=`. */
 export type RegistrationOutcome =
@@ -362,9 +363,11 @@ export function InstallationIntegrationsScreen(
           <>
             {view === "loading"
               ? (
-                <UI.AlertBanner tone="information">
-                  {translate("settings.integrations.loading")}
-                </UI.AlertBanner>
+                <LoadingArea>
+                  <UI.AlertBanner tone="information">
+                    {translate("settings.integrations.loading")}
+                  </UI.AlertBanner>
+                </LoadingArea>
               )
               : null}
             {view === "forbidden"

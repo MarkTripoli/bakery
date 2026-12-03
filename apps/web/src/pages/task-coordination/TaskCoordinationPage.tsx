@@ -19,6 +19,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { NotificationBellControl } from "../../notifications/NotificationBellControl.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { commandFailure } from "../task-conversation/model.ts";
 import { LaneCards, useLaneColumns } from "./LaneRow.tsx";
 import { PlanProvenance, PlanTicketClaim } from "./PlanProvenance.tsx";
@@ -281,11 +282,13 @@ export function TaskCoordinationPage(
     )
     : loading
     ? (
-      <UI.Stack gap="standard" role="status" aria-busy="true">
-        <UI.Text>{t("tasks.coordination.loading")}</UI.Text>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack gap="standard" role="status" aria-busy="true">
+          <UI.Text>{t("tasks.coordination.loading")}</UI.Text>
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     )
     : failure !== null && plans.data === undefined
     ? (

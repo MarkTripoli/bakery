@@ -20,6 +20,7 @@ import { MarkAllReadToast } from "./MarkAllReadToast.tsx";
 import { NotificationsList } from "./NotificationsList.tsx";
 import { useMarkAllRead } from "./useMarkAllRead.ts";
 import { isNotificationView, type NotificationView } from "./presentation.ts";
+import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 export type NotificationsPageProps = {
   readonly view: NotificationView;
@@ -54,6 +55,7 @@ export function NotificationsPage(
   const queryClient = useQueryClient();
 
   const offline = useConnectivity() === "offline";
+  const disconnected = useOffline();
   const entryKey = useRouterState({
     select: (state) => state.location.state.__TSR_key,
   });
@@ -243,7 +245,7 @@ export function NotificationsPage(
           </UI.InlineNotice>
         )
         : null}
-      {offline
+      {offline && !(disconnected && list.isPending)
         ? (
           <UI.InlineNotice tone="information">
             {translate("notifications.offline")}
@@ -280,11 +282,13 @@ export function NotificationsPage(
         : null}
       {list.isPending
         ? (
-          <UI.Stack gap="compact">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <UI.Skeleton key={index} shape="text" />
-            ))}
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack gap="compact">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <UI.Skeleton key={index} shape="text" />
+              ))}
+            </UI.Stack>
+          </LoadingArea>
         )
         : list.isError && rows.length === 0
         ? (

@@ -14,6 +14,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 
 import { TaskRunArchive } from "./TaskRunArchive.tsx";
 import { TaskRunStreamView } from "./task-run-stream-view.tsx";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 /** The machine a try ran on, as a link to that machine's page. */
 function machineLink(attempt: JobAttemptRead) {
@@ -62,6 +63,7 @@ export function StreamOutput({ stream, onUsageChange, onReload, quiet }: {
     return () => onUsageChange(null);
   }, [onUsageChange, usage]);
   const { translate: t } = useI18n();
+  const offline = useOffline();
   const { replay, connection, reconnect } = useOutputStream(stream.streamId);
   const downloadUrl = useDisplayedOutputDownload(
     replay.batches,
@@ -151,7 +153,9 @@ export function StreamOutput({ stream, onUsageChange, onReload, quiet }: {
     void attempts.refetch();
     onReload();
   };
-  const captureNotice = state === "reconnecting"
+  const unread = offline && replay.batches.length === 0 &&
+    (state === "loading" || state === "reconnecting");
+  const captureNotice = unread ? undefined : state === "reconnecting"
     ? {
       title: t("tasks.run.output.notice.reconnecting"),
       description: t("tasks.run.output.notice.reconnectingDescription"),
@@ -180,109 +184,136 @@ export function StreamOutput({ stream, onUsageChange, onReload, quiet }: {
         : undefined,
     }
     : undefined;
+  const selection = (
+    <>
+      {records.length > 1 && (
+        <UI.Combobox
+          label={t("tasks.run.identity.select")}
+          value={attempt?.id ?? ""}
+          options={[
+            { value: "", label: t("tasks.run.identity.current") },
+            ...records.map((record) => ({
+              value: record.id,
+              label: t("tasks.run.identity.attempt", {
+                number: String(record.attemptNo),
+              }),
+            })),
+          ]}
+          onChange={(event) => {
+            const id = event.target.value || null;
+            setAttemptId(id);
+            if (id === null) setAttemptCursor(undefined);
+          }}
+        />
+      )}
+    </>
+  );
+  const identity: UI.RunIdentityProps = {
+    title: t("tasks.run.identity.title"),
+    worker: attempt?.workerName ?? null,
+    attempt: attempt
+      ? t("tasks.run.identity.attempt", {
+        number: String(attempt.attemptNo),
+      })
+      : null,
+    lease: attempt
+      ? t(`tasks.run.identity.lease.${attempt.leaseState}`)
+      : stream.reason === "lease-lost"
+      ? t("tasks.run.identity.lostLease")
+      : null,
+    leaseTone: attempt
+      ? attempt.leaseState === "expired" || attempt.leaseState === "lost"
+        ? "warning" as const
+        : undefined
+      : stream.reason === "lease-lost"
+      ? "warning" as const
+      : undefined,
+    notice: outcome === "running" || outcome === "unknown" ? captureNotice : {
+      title: outcome === "exit" && attempt?.outcome.exitCode !== null &&
+          attempt?.outcome.exitCode !== undefined
+        ? t("tasks.run.outcome.exit.titleCode", {
+          code: String(attempt.outcome.exitCode),
+        })
+        : attempt?.isCurrent || outcome === "lost-lease"
+        ? t(`tasks.run.outcome.${outcome}.title`)
+        : t("tasks.run.outcome.historical", {
+          state: t(`tasks.run.outcome.${outcome}.title`),
+        }),
+      action: outcome === "exit" || outcome === "completed"
+        ? (
+          <UI.Button
+            variant="outline"
+            onClick={() => focusEvidence("task-run-artifacts")}
+          >
+            {t("tasks.run.action.artifacts")}
+          </UI.Button>
+        )
+        : outcome === "timeout"
+        ? (
+          <UI.Button
+            variant="outline"
+            onClick={() => focusEvidence("runTimeline")}
+          >
+            {t("tasks.run.action.details")}
+          </UI.Button>
+        )
+        : outcome === "lost-lease"
+        ? (
+          <UI.Button variant="outline" onClick={reload}>
+            {t("tasks.run.action.reload")}
+          </UI.Button>
+        )
+        : undefined,
+      description: t(`tasks.run.outcome.${outcome}.description`),
+    },
+    unknownLabel: t("tasks.run.unknown"),
+    detail: attempt && !attempt.isCurrent
+      ? withLink(
+        t("tasks.run.identity.recorded", {
+          machine: LINK_SLOT,
+        }),
+        machineLink(attempt),
+      )
+      : attempt
+      ? withLink(
+        t("tasks.run.identity.actor", {
+          machine: LINK_SLOT,
+        }),
+        machineLink(attempt),
+      )
+      : t("tasks.run.identity.unavailable"),
+  };
+  const pagination = (
+    <>
+      {attemptCursor && (
+        <UI.Button onClick={() => setAttemptCursor(undefined)}>
+          {t("tasks.run.revision.first")}
+        </UI.Button>
+      )}
+      {attempts.data?.nextCursor && !attempts.isError && (
+        <UI.Button
+          onClick={() =>
+            setAttemptCursor(attempts.data?.nextCursor ?? undefined)}
+        >
+          {t("projects.onboarding.pagination.next")}
+        </UI.Button>
+      )}
+    </>
+  );
+  if (unread) {
+    return (
+      <UI.Stack>
+        {selection}
+        <UI.RunIdentity {...identity} />
+        <OfflineRead />
+        {pagination}
+      </UI.Stack>
+    );
+  }
   return (
     <TaskRunStreamView
-      selection={
-        <>
-          {records.length > 1 && (
-            <UI.Combobox
-              label={t("tasks.run.identity.select")}
-              value={attempt?.id ?? ""}
-              options={[
-                { value: "", label: t("tasks.run.identity.current") },
-                ...records.map((record) => ({
-                  value: record.id,
-                  label: t("tasks.run.identity.attempt", {
-                    number: String(record.attemptNo),
-                  }),
-                })),
-              ]}
-              onChange={(event) => {
-                const id = event.target.value || null;
-                setAttemptId(id);
-                if (id === null) setAttemptCursor(undefined);
-              }}
-            />
-          )}
-        </>
-      }
-      identity={{
-        title: t("tasks.run.identity.title"),
-        worker: attempt?.workerName ?? null,
-        attempt: attempt
-          ? t("tasks.run.identity.attempt", {
-            number: String(attempt.attemptNo),
-          })
-          : null,
-        lease: attempt
-          ? t(`tasks.run.identity.lease.${attempt.leaseState}`)
-          : stream.reason === "lease-lost"
-          ? t("tasks.run.identity.lostLease")
-          : null,
-        leaseTone: attempt
-          ? attempt.leaseState === "expired" || attempt.leaseState === "lost"
-            ? "warning" as const
-            : undefined
-          : stream.reason === "lease-lost"
-          ? "warning" as const
-          : undefined,
-        notice: outcome === "running" || outcome === "unknown"
-          ? captureNotice
-          : {
-            title: outcome === "exit" && attempt?.outcome.exitCode !== null &&
-                attempt?.outcome.exitCode !== undefined
-              ? t("tasks.run.outcome.exit.titleCode", {
-                code: String(attempt.outcome.exitCode),
-              })
-              : attempt?.isCurrent || outcome === "lost-lease"
-              ? t(`tasks.run.outcome.${outcome}.title`)
-              : t("tasks.run.outcome.historical", {
-                state: t(`tasks.run.outcome.${outcome}.title`),
-              }),
-            action: outcome === "exit" || outcome === "completed"
-              ? (
-                <UI.Button
-                  variant="outline"
-                  onClick={() => focusEvidence("task-run-artifacts")}
-                >
-                  {t("tasks.run.action.artifacts")}
-                </UI.Button>
-              )
-              : outcome === "timeout"
-              ? (
-                <UI.Button
-                  variant="outline"
-                  onClick={() => focusEvidence("runTimeline")}
-                >
-                  {t("tasks.run.action.details")}
-                </UI.Button>
-              )
-              : outcome === "lost-lease"
-              ? (
-                <UI.Button variant="outline" onClick={reload}>
-                  {t("tasks.run.action.reload")}
-                </UI.Button>
-              )
-              : undefined,
-            description: t(`tasks.run.outcome.${outcome}.description`),
-          },
-        unknownLabel: t("tasks.run.unknown"),
-        detail: attempt && !attempt.isCurrent
-          ? withLink(
-            t("tasks.run.identity.recorded", {
-              machine: LINK_SLOT,
-            }),
-            machineLink(attempt),
-          )
-          : attempt
-          ? withLink(
-            t("tasks.run.identity.actor", {
-              machine: LINK_SLOT,
-            }),
-            machineLink(attempt),
-          )
-          : t("tasks.run.identity.unavailable"),
-      }}
+      selection={selection}
+      identity={identity}
       output={{
         title: t("tasks.run.output.title"),
         announce: quiet !== true,
@@ -322,23 +353,7 @@ export function StreamOutput({ stream, onUsageChange, onReload, quiet }: {
           ? t("tasks.run.output.truncated")
           : undefined,
       }}
-      pagination={
-        <>
-          {attemptCursor && (
-            <UI.Button onClick={() => setAttemptCursor(undefined)}>
-              {t("tasks.run.revision.first")}
-            </UI.Button>
-          )}
-          {attempts.data?.nextCursor && !attempts.isError && (
-            <UI.Button
-              onClick={() =>
-                setAttemptCursor(attempts.data?.nextCursor ?? undefined)}
-            >
-              {t("projects.onboarding.pagination.next")}
-            </UI.Button>
-          )}
-        </>
-      }
+      pagination={pagination}
     />
   );
 }

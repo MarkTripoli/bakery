@@ -12,6 +12,7 @@ import {
   type PublishDeps,
 } from "../collaboration/publish-flow.ts";
 import { invalidateArtifactQueries } from "./artifact-live.ts";
+import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 type Previewed = Readonly<{
   checkpointId: string;
@@ -113,16 +114,27 @@ export function usePublish(
     };
   };
 
-  const open = () => {
-    setResult(null);
-    setDialog({ step: "reading" });
-    void read().then((previewed) =>
+  const offline = useOffline();
+  const reading = dialog.step === "reading";
+  useEffect(() => {
+    if (!reading || offline) return;
+    let current = true;
+    void read().then((previewed) => {
+      if (!current) return;
       setDialog(
         previewed
           ? { step: "ready", previewed, moved: false }
           : { step: "read-failed" },
-      )
-    );
+      );
+    });
+    return () => {
+      current = false;
+    };
+  }, [reading, offline]);
+
+  const open = () => {
+    setResult(null);
+    setDialog({ step: "reading" });
   };
 
   const finish = (publication: DraftPublicationResponse) => {
@@ -312,14 +324,16 @@ export function usePublish(
       >
         <UI.Stack gap="standard">
           {dialog.step === "reading" && (
-            <UI.Stack
-              aria-busy="true"
-              aria-label={t("artifact.edit.publish.reading")}
-              gap="compact"
-            >
-              <UI.Skeleton shape="text" />
-              <UI.Skeleton shape="text" />
-            </UI.Stack>
+            <LoadingArea>
+              <UI.Stack
+                aria-busy="true"
+                aria-label={t("artifact.edit.publish.reading")}
+                gap="compact"
+              >
+                <UI.Skeleton shape="text" />
+                <UI.Skeleton shape="text" />
+              </UI.Stack>
+            </LoadingArea>
           )}
           {dialog.step === "read-failed" && (
             <UI.InlineNotice

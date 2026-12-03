@@ -24,6 +24,11 @@ import {
   type DeliveryPeriodProblem,
   isDeliveryPeriod,
 } from "./delivery/delivery-window.ts";
+import {
+  LoadingArea,
+  OfflineRead,
+  useOffline,
+} from "../shell/offline-read.tsx";
 
 /**
  * The Delivery page: what was delivered and how long it took.
@@ -353,6 +358,14 @@ function Filters(props: DeliveryScreenProps) {
 
 function Ready(props: DeliveryScreenProps) {
   const { translate, locale, timeZone } = useI18n();
+  const offline = useOffline();
+  const nothingYet = [
+    props.regions.counts,
+    props.regions.quality,
+    props.regions.time,
+    props.chart.status,
+    props.records.status,
+  ].every((status) => status === "loading");
   const number = (value: number) => formatNumber(value, locale);
   const figureText = (figure: Figure) =>
     figure.kind === "value"
@@ -382,24 +395,28 @@ function Ready(props: DeliveryScreenProps) {
     );
   }
 
+  if (offline && nothingYet) return <OfflineRead />;
+
   return (
     <UI.Stack gap="spacious">
       <FreshnessNotice {...props} />
       <OfflineLine {...props} />
       {props.regions.counts === "loading"
         ? (
-          <UI.Inline
-            aria-busy="true"
-            aria-label={translate("delivery.figures.loading")}
-            data-testid="delivery-figures-loading"
-            gap="standard"
-            role="status"
-            variant="quarters"
-          >
-            {FIGURES.map((figure) => (
-              <UI.Skeleton key={figure.show} shape="surface" />
-            ))}
-          </UI.Inline>
+          <LoadingArea>
+            <UI.Inline
+              aria-busy="true"
+              aria-label={translate("delivery.figures.loading")}
+              data-testid="delivery-figures-loading"
+              gap="standard"
+              role="status"
+              variant="quarters"
+            >
+              {FIGURES.map((figure) => (
+                <UI.Skeleton key={figure.show} shape="surface" />
+              ))}
+            </UI.Inline>
+          </LoadingArea>
         )
         : (
           <UI.Inline gap="standard" variant="quarters">
@@ -468,6 +485,16 @@ function RegionLoading(
     readonly testId: string;
   },
 ) {
+  const offline = useOffline();
+  const title = <UI.Heading level="subsection" rank={2}>{heading}</UI.Heading>;
+  if (offline) {
+    return (
+      <UI.Stack gap="standard">
+        {title}
+        <OfflineRead />
+      </UI.Stack>
+    );
+  }
   return (
     <UI.Stack
       aria-busy="true"
@@ -476,7 +503,7 @@ function RegionLoading(
       gap="standard"
       role="status"
     >
-      <UI.Heading level="subsection" rank={2}>{heading}</UI.Heading>
+      {title}
       <UI.Skeleton shape="row" />
       <UI.Skeleton shape="row" />
     </UI.Stack>
@@ -1112,7 +1139,11 @@ function RecordsSection(
         </UI.Inline>
       </UI.Inline>
       {records.status === "loading"
-        ? <UI.Skeleton aria-label={translate("delivery.records.loading")} />
+        ? (
+          <LoadingArea>
+            <UI.Skeleton aria-label={translate("delivery.records.loading")} />
+          </LoadingArea>
+        )
         : records.status === "error"
         ? (
           <UI.ErrorState

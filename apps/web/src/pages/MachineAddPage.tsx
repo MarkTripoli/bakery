@@ -28,6 +28,7 @@ import {
 } from "./machine-arrival.tsx";
 import { MachineCommand } from "./MachineCommand.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 type EnrollmentRow = WorkerEnrollmentListResponse["items"][number];
 
@@ -239,9 +240,11 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
   );
   if (access.isPending) {
     return frame(
-      <UI.Text variant="muted" role="status">
-        {translate("machines.loading" as never)}
-      </UI.Text>,
+      <LoadingArea>
+        <UI.Text variant="muted" role="status">
+          {translate("machines.loading" as never)}
+        </UI.Text>
+      </LoadingArea>,
     );
   }
   if (access.isError) {
