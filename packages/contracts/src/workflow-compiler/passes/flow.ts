@@ -14,7 +14,12 @@ import type {
 } from "../schema.ts";
 import type { WorkflowJsonValue } from "../json-value.ts";
 import { isSecretName } from "../secrets.ts";
-import { isAssignable, literalMatches, type ValueType } from "../types.ts";
+import {
+  isAssignable,
+  literalMatches,
+  literalOutOfRange,
+  type ValueType,
+} from "../types.ts";
 import {
   buildFlowIndex,
   eachContext,
@@ -69,8 +74,14 @@ function checkAction(
       const member = schema?.get(name);
       const path = member ? [...withPath, name] : withPath;
       const analyzed = analyzeValue(env, reader, value.fields[name]!, path);
-      if (member && !member.sensitive && !matchesType(analyzed, member.type)) {
+      if (!member || member.sensitive) continue;
+      if (!matchesType(analyzed, member.type)) {
         env.collector.add(pointerOf(path), "type_mismatch");
+      } else if (
+        analyzed.kind === "literal" &&
+        literalOutOfRange(analyzed.value, member.type)
+      ) {
+        env.collector.add(pointerOf(path), "input_out_of_range");
       }
     }
   } else if (
@@ -80,11 +91,12 @@ function checkAction(
     const literal = value.value as Record<string, WorkflowJsonValue>;
     for (const name of Object.keys(literal)) {
       const member = schema.get(name);
-      if (
-        member && !member.sensitive &&
-        !literalMatches(literal[name]!, member.type)
-      ) {
-        env.collector.add(pointerOf([...withPath, name]), "type_mismatch");
+      if (!member || member.sensitive) continue;
+      const path = pointerOf([...withPath, name]);
+      if (!literalMatches(literal[name]!, member.type)) {
+        env.collector.add(path, "type_mismatch");
+      } else if (literalOutOfRange(literal[name]!, member.type)) {
+        env.collector.add(path, "input_out_of_range");
       }
     }
   }

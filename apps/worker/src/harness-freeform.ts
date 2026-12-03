@@ -17,7 +17,7 @@ import {
   type WorkflowRouteHandoff,
   WorkflowRouteHandoffSchema,
 } from "../../../packages/contracts/src/workflow-compiler/mod.ts";
-import type { ArtifactRef } from "./client.ts";
+import { type ArtifactRef, WorkerRequestError } from "./client.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import { harnessFault, sha256Hex } from "./harness-common.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
@@ -325,6 +325,13 @@ export function renderFreeformAnswer(options: {
   return kept;
 }
 
+function isRefusedDocument(
+  error: unknown,
+): error is WorkerRequestError & { kindRefusal: string } {
+  return error instanceof WorkerRequestError &&
+    error.kindRefusal !== undefined;
+}
+
 /**
  * Publishes the answer and builds the outcome. A stop is a completed outcome
  * with a non-`completed` status, so the partial answer survives as evidence;
@@ -355,6 +362,14 @@ export async function freeformOutcome(options: {
       metadata: { source: options.source, immutable: true },
     }, options.signal);
   } catch (error) {
+    if (isRefusedDocument(error)) {
+      return harnessFault(
+        "FREEFORM_DOCUMENT_REFUSED",
+        `The answer does not fit the document kind this step has to write, so it was not saved. ${error.kindRefusal}`,
+        422,
+        false,
+      );
+    }
     return harnessFault(
       "FREEFORM_PUBLISH_FAILED",
       `The freeform answer could not be published: ${
