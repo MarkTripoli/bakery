@@ -54,6 +54,7 @@ import {
 } from "../auth/application/agent-power-grants.ts";
 import type { WorkerIdentity } from "./shared.ts";
 import { sha256Hex } from "../../platform/canonical-json.ts";
+import { AgentActionRefused } from "../work/agent-refusal.ts";
 
 /** What the gateway records for a call. Three values, and each means one thing. */
 export type SessionCallOutcome = "allowed" | "denied" | "unknown";
@@ -95,6 +96,7 @@ export function classifySessionFailure(
   if (error instanceof SessionToolError) {
     return POLICY_REFUSALS.has(error.code) ? "denied" : "unknown";
   }
+  if (error instanceof AgentActionRefused) return "denied";
   return "unknown";
 }
 
@@ -316,9 +318,6 @@ export async function callSessionTool(
     // After the work, before the answer: a lease that lapsed while the
     // operation ran must leave the caller with nothing.
     await reassertAttempt(open.claimed);
-    // Same transaction as the operation, so a success is never unaudited. If
-    // this insert fails the whole transaction rolls back, and the operation's
-    // writes roll back with it — which is the point.
     await recordSessionOperationAudit(input.transaction, {
       organizationId: open.claim.organizationId,
       credentialId: open.credentialId,
