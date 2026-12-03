@@ -760,7 +760,7 @@ export const githubIntegration = defineIntegration({
   id: "bakery.github",
   version: "1.0.0",
   authenticationProfile: "github-app",
-  bakery: { required: [], optional: [] },
+  bakery: { required: [], optional: ["events:subscribe"] },
   actions: [
     { ...COMMENT_REF },
     { ...UPDATE_REF },
