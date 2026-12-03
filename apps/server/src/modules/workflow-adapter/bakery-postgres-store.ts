@@ -983,15 +983,6 @@ async function askPlan(
   });
 }
 
-/**
- * What the engine does next for a compiled-plan run. The run's own interpreter revision answers
- * from the frozen document and the stored rows: a dispatch gets its step row
- * appended on demand (idempotent, so a replay finds the same row) and the key
- * goes to the engine; inside a parallel group the answer is a set of steps,
- * each appended the same way; finished or halted ends the run; anything else
- * the plan asks for, or a plan that cannot be read, ends it failed with a
- * stable code. `undefined` means there is nothing more to run.
- */
 async function findNextPlanKeys(
   transaction: PgTransactionClient,
   runId: string,
