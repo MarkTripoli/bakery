@@ -112,20 +112,21 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
   if (state !== "loading" && state !== "error" && state !== "ready") {
     const copy = EMPTY_COPY[state];
     return (
-      <UI.EmptyState
-        action={
-          <UI.Button onClick={props.onBack} type="button" variant="secondary">
-            {translate(`${S}back`)}
-          </UI.Button>
-        }
-        align="start"
-        description={translate(copy.body)}
-        inset="page"
-        layout="centered"
-        title={translate(copy.title)}
-        titleStyle="heading"
-        variant="filtered"
-      />
+      <UI.SettingsContent data-page="installation-sandbox-provider">
+        <UI.EmptyState
+          action={
+            <UI.Button onClick={props.onBack} type="button" variant="secondary">
+              {translate(`${S}back`)}
+            </UI.Button>
+          }
+          align="start"
+          description={translate(copy.body)}
+          layout="centered"
+          title={translate(copy.title)}
+          titleStyle="heading"
+          variant="filtered"
+        />
+      </UI.SettingsContent>
     );
   }
   if (state === "loading") {

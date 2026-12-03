@@ -308,7 +308,7 @@ for (
       await still(page, "sandbox-table");
     });
 
-    test("page titles start where the form does and phone rows name each value", async ({ page }) => {
+    test("page titles start where the form does", async ({ page }) => {
       await sandboxFixture(page, {
         providers: [provider({ status: "key_rejected" })],
       });
@@ -345,13 +345,36 @@ for (
       );
       expect(Math.abs(await textLeft(addTitle) - addFormStart))
         .toBeLessThanOrEqual(1);
-      if (viewport.name === "phone") {
-        await page.goto(LIST);
-        const row = page.locator(`[data-provider="${E2B_ID}"]`);
-        await expect(row.getByText("Time limit: 4 hours")).toBeVisible();
-        await expect(row.getByText("Spend cap: $10.00")).toBeVisible();
-        await expect(row.getByText("Last used: Not used yet")).toBeVisible();
-      }
+      const titleStart = await textLeft(addTitle);
+      await sandboxFixture(page, {
+        providers: [
+          provider(),
+          provider({
+            id: "00000000-0000-4000-8000-000000008603",
+            provider: "local-fake",
+            providerName: "Local sandbox",
+          }),
+        ],
+      });
+      await page.goto(`${LIST}/new`);
+      const allAdded = page.getByText(
+        "Every sandbox provider is already added",
+      );
+      await expect(allAdded).toBeVisible();
+      expect(Math.abs(await textLeft(allAdded) - titleStart))
+        .toBeLessThanOrEqual(1);
+    });
+
+    test("phone rows name each value", async ({ page }) => {
+      test.skip(viewport.name !== "phone", "phone rows only");
+      await sandboxFixture(page, {
+        providers: [provider({ status: "key_rejected" })],
+      });
+      await page.goto(LIST);
+      const row = page.locator(`[data-provider="${E2B_ID}"]`);
+      await expect(row.getByText("Time limit: 4 hours")).toBeVisible();
+      await expect(row.getByText("Spend cap: $10.00")).toBeVisible();
+      await expect(row.getByText("Last used: Not used yet")).toBeVisible();
     });
 
     test("Test connection says how long it took, or the provider's reason", async ({ page }) => {
