@@ -297,3 +297,15 @@ Deno.test("a team whose seats changed is a changed card, not loose steps", () =>
   assertEquals(changes.added, []);
   assertEquals(changes.removed, []);
 });
+
+Deno.test("a team's changed exits are listed in the reader's locale", () => {
+  const pseudo = createTranslator({ locale: "ar-XB", surface: "unit" });
+  const changes = publishChanges(
+    { steps: [team()] },
+    { steps: [team({ exits: ["done", "dropped"] })] },
+    pseudo,
+    "ar-XB",
+  );
+  assertEquals(changes.teams.length, 1);
+  assertEquals(changes.teams[0].includes("done أو dropped"), true);
+});
