@@ -60,6 +60,7 @@ import {
   closeSandboxEnvironment,
   createTrackedSandbox,
   readSandboxProviderSettings,
+  SANDBOX_DESTROY_TIMEOUT_MS,
   type SandboxDependencies,
   sandboxFailureMessage,
   sandboxProviderIdentity,
@@ -77,6 +78,8 @@ type TestInput = z.output<typeof contractSchemas.SandboxProviderTest>;
 type TestResult = z.output<typeof contractSchemas.SandboxProviderTestResult>;
 
 export const SANDBOX_PROVIDER_TEST_TIMEOUT_MS = 60_000;
+const SANDBOX_PROVIDER_REQUEST_DEADLINE_MS = SANDBOX_PROVIDER_TEST_TIMEOUT_MS +
+  SANDBOX_DESTROY_TIMEOUT_MS + 10_000;
 const SECRET_PROVIDER = "sandbox";
 
 type Row = {
@@ -705,6 +708,7 @@ export function createSandboxProviderRoutes(options: {
       ),
       publicBaseUrl: options.publicBaseUrl,
       createContext: createActionContext,
+      deadlineMs: SANDBOX_PROVIDER_REQUEST_DEADLINE_MS,
     }),
   );
   return app;

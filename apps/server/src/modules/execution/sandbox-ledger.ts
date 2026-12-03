@@ -46,7 +46,7 @@ export type SandboxDependencies = Readonly<{
 
 export const SANDBOX_REAP_BATCH = 100;
 const SANDBOX_CREATE_TIMEOUT_MS = 120_000;
-const SANDBOX_DESTROY_TIMEOUT_MS = 30_000;
+export const SANDBOX_DESTROY_TIMEOUT_MS = 30_000;
 const SANDBOX_REAPER_FUNCTION_ID = "bakery-execution-sandbox-reaper";
 const UNREACHED_ENVIRONMENT_CODES = new Set([
   "environment_not_found",
