@@ -178,3 +178,26 @@ Deno.test("outline rows name each seat with what fills it", () => {
     ],
   );
 });
+
+Deno.test("a seat with no name is named by its id, never by its action", () => {
+  const route = routeOf({
+    entry: "writer",
+    maxHops: 2,
+    exits: ["done"],
+    seats: [
+      { id: "writer", uses: "workflow.noop", handsTo: ["reviewer"] },
+      { id: "reviewer", uses: "workflow.noop", handsTo: ["writer", "done"] },
+    ],
+  });
+  const [writer, reviewer] = route.seats;
+  assertEquals(filledBy(writer, say), "Agent: writer");
+  assertEquals(handsToLine(route, reviewer, say), "Hands to writer, done");
+  assertEquals(
+    teamSubtitle(route, say),
+    "Up to 2 handoffs, then writer decides.",
+  );
+  assertEquals(teamSeatRows(route, say).map((row) => row.seat), [
+    "writer",
+    "reviewer",
+  ]);
+});

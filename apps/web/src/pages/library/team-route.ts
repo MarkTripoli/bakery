@@ -28,7 +28,8 @@ const say = (
 ) => translate(key as never, values);
 
 export function seatName(seat: TreeSeat, translate: Say): string {
-  return stepName(seat.step, translate as never);
+  return seat.step.name ??
+    (seat.id === "" ? stepName(seat.step, translate as never) : seat.id);
 }
 
 function targetName(route: TreeRoute, target: string, translate: Say): string {

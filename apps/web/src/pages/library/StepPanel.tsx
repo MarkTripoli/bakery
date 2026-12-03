@@ -904,7 +904,7 @@ export function TeamPanelBody(
               header: say("library.editor.team.panel.seat"),
               cell: (row) => (
                 <UI.Inline gap="compact">
-                  <UI.Text>{row.seat}</UI.Text>
+                  {row.seat}
                   {row.entry
                     ? (
                       <UI.Badge tone="neutral">
@@ -918,12 +918,12 @@ export function TeamPanelBody(
             {
               id: "filledBy",
               header: say("library.editor.team.panel.filledBy"),
-              cell: (row) => <UI.Text>{row.filledBy}</UI.Text>,
+              cell: (row) => row.filledBy,
             },
             {
               id: "handsTo",
               header: say("library.editor.team.panel.handsTo"),
-              cell: (row) => <UI.Text>{row.handsTo}</UI.Text>,
+              cell: (row) => row.handsTo,
             },
           ]}
           getRowAttributes={(row) => ({ "data-seat": row.id })}
@@ -942,12 +942,12 @@ export function TeamPanelBody(
             {
               id: "exit",
               header: say("library.editor.team.panel.exit"),
-              cell: (row) => <UI.Text>{row.exit}</UI.Text>,
+              cell: (row) => row.exit,
             },
             {
               id: "reachedFrom",
               header: say("library.editor.team.panel.reachedFrom"),
-              cell: (row) => <UI.Text>{row.reachedFrom}</UI.Text>,
+              cell: (row) => row.reachedFrom,
             },
           ]}
           getRowKey={(row) => row.exit}

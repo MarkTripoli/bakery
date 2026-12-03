@@ -767,6 +767,7 @@ export function WorkflowDiagram(
     if (route === undefined) return null;
     const title = teamTitle(route, say);
     const subtitle = teamSubtitle(route, say);
+    const exits = exitsLine(route, say);
     return (
       <UI.OutlineRow
         add={addBefore?.has(node.id) ? outlineAdd(node.id) : undefined}
@@ -785,6 +786,14 @@ export function WorkflowDiagram(
         title={title}
       >
         <UI.OutlineList>
+          <UI.OutlineRow
+            caption
+            title={
+              <UI.InlineNotice tone="neutral">
+                {translate("library.editor.team.notice" as never)}
+              </UI.InlineNotice>
+            }
+          />
           {route.seats.map((seat) => (
             <UI.OutlineRow
               data-card={seat.step.id}
@@ -792,13 +801,24 @@ export function WorkflowDiagram(
               key={seat.step.id}
               onSelect={canManage ? () => onSelect(node.id) : undefined}
               selected={selectedId === node.id}
-              summary={seat.id === route.entry ? startsHere : undefined}
+              summary={
+                <>
+                  {seat.id === route.entry ? startsHere : null}{" "}
+                  {handsToLine(route, seat, say)}
+                </>
+              }
               title={translate("library.editor.team.outlineSeat" as never, {
                 seat: seatName(seat, say),
                 filled: filledBy(seat, say, agentName),
               })}
             />
           ))}
+          {exits === undefined ? null : (
+            <UI.OutlineRow
+              caption
+              title={<UI.Text variant="muted">{exits}</UI.Text>}
+            />
+          )}
         </UI.OutlineList>
       </UI.OutlineRow>
     );
