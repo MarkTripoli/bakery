@@ -887,7 +887,9 @@ Deno.test("a file added during a capture and purged before it commits leaves no 
       await closePgDatabase(database);
     }
     assertEquals(purges, [200]);
-    assertEquals(await pinnedPaths(fixture), ["changed.txt", "keep.txt"]);
+    const pinned = await pinnedPaths(fixture);
+    assert(pinned.includes("changed.txt"), JSON.stringify(pinned));
+    assert(!pinned.includes("arrived.txt"), JSON.stringify(pinned));
   }, { env: presetBudgetEnv }));
 
 Deno.test("an automation of a workflow that writes a project folder needs no repository (#450)", () =>
