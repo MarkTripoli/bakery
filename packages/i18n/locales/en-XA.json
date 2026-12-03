@@ -9082,7 +9082,6 @@
   "installation.sandbox.title": "⟦Šàñðƀôẋ þŕôṽïðëŕš ŧëš⟧",
   "installation.sandbox.description": "⟦Ŵĥëŕë àĝëñŧ ŵôŕķ çàñ ŕûñ àŵàÿ ƒŕôɱ ÿôûŕ ôŵñ ɱàçĥïñëš, àñð ŧĥë ļïɱïŧš ëṽëŕÿ šàñðƀôẋ çàŕŕïëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "installation.sandbox.add": "⟦Àðð þŕôṽïðëŕ ŧë⟧",
-  "installation.sandbox.empty.title": "⟦Ñô šàñðƀôẋ þŕôṽïðëŕ ÿëŧ. ŧëšŧ ç⟧",
   "installation.sandbox.empty.body": "⟦Ŵôŕķ ŕûñš ôñ ÿôûŕ ôŵñ ɱàçĥïñëš. ŧëšŧ çôþ⟧",
   "installation.sandbox.column.provider": "⟦Þŕôṽïðëŕ…⟧",
   "installation.sandbox.column.status": "⟦Šŧàŧûš…⟧",
@@ -9139,5 +9138,7 @@
   "installation.sandbox.run.stoppedSpend": "⟦Ɓàķëŕÿ šŧôþþëð ŧĥë {provider} šàñðƀôẋ: ïŧ ŕëàçĥëð ïŧš šþëñð çàþ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "installation.sandbox.run.startFailed": "⟦{provider} çôûļðñ'ŧ šŧàŕŧ à šàñðƀôẋ: {reason}. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "installation.sandbox.run.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
-  "installation.sandbox.run.running": "⟦Ŕûñš ïñ à šàñðƀôẋ ƒŕôɱ {provider}. Ïŧ šŧôþš àŧ {time} ôŕ àƒŧëŕ {cost}, ŵĥïçĥëṽëŕ çôɱëš ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "installation.sandbox.run.running": "⟦Ŕûñš ïñ à šàñðƀôẋ ƒŕôɱ {provider}. Ïŧ šŧôþš àŧ {time} ôŕ àƒŧëŕ {cost}, ŵĥïçĥëṽëŕ çôɱëš ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "installation.sandbox.empty.title": "⟦Ñô šàñðƀôẋ þŕôṽïðëŕ ÿëŧ ŧëšŧ ç⟧",
+  "installation.sandbox.empty.noneToAdd": "⟦Ŧĥïš ṽëŕšïôñ ôƒ Ɓàķëŕÿ ĥàš ñô šàñðƀôẋ þŕôṽïðëŕ ŧô àðð. Ŵôŕķ ŕûñš ôñ ÿôûŕ ôŵñ ɱàçĥïñëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }

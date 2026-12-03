@@ -76,12 +76,16 @@ export function InstallationSandboxProvidersScreen(
       <UI.SettingsContent data-page="installation-sandbox-providers">
         {header}
         <UI.EmptyState
-          action={
-            <UI.Button onClick={props.onAdd} type="button" variant="primary">
-              {translate(`${S}add`)}
-            </UI.Button>
-          }
-          description={translate(`${S}empty.body`)}
+          action={props.canAdd
+            ? (
+              <UI.Button onClick={props.onAdd} type="button" variant="primary">
+                {translate(`${S}add`)}
+              </UI.Button>
+            )
+            : undefined}
+          description={translate(
+            props.canAdd ? `${S}empty.body` : `${S}empty.noneToAdd`,
+          )}
           title={translate(`${S}empty.title`)}
         />
       </UI.SettingsContent>

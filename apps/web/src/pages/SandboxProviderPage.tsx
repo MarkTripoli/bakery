@@ -177,6 +177,8 @@ export function SandboxProviderPage() {
     ? asyncKindForError(read.error) === "forbidden" ? "notFound" : "error"
     : providerId !== undefined && editing === null
     ? "notFound"
+    : providerId === undefined && allChoices.length === 0
+    ? "nothingToAdd"
     : "ready";
 
   return (

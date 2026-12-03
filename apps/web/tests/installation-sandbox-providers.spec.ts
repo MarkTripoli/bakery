@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
@@ -61,6 +62,7 @@ async function sandboxFixture(
   page: Page,
   options: {
     providers?: Provider[];
+    choices?: typeof CHOICES;
     testResult?: Record<string, unknown>;
   } = {},
 ) {
@@ -86,7 +88,11 @@ async function sandboxFixture(
       const request = route.request();
       if (request.method() === "GET") {
         return route.fulfill(
-          json({ items: providers, choices: CHOICES, nextCursor: null }),
+          json({
+            items: providers,
+            choices: options.choices ?? CHOICES,
+            nextCursor: null,
+          }),
         );
       }
       const body = request.postDataJSON() as Record<string, unknown>;
@@ -156,15 +162,37 @@ for (
       await expect(
         page.getByRole("heading", { name: "Sandbox providers", level: 1 }),
       ).toBeVisible();
-      await expect(page.getByText("No sandbox provider yet.")).toBeVisible();
+      await expect(page.getByText("No sandbox provider yet")).toBeVisible();
       await expect(page.getByText("Work runs on your own machines."))
         .toBeVisible();
+      await still(page, "sandbox-empty");
       await page.getByRole("button", { name: "Add provider" }).click();
       await expect(page).toHaveURL(/\/installation\/sandbox-providers\/new$/);
       await expect(
         page.getByRole("heading", { name: "Add a sandbox provider", level: 1 }),
       ).toBeVisible();
       await expect(page.getByRole("dialog")).toHaveCount(0);
+    });
+
+    test("with no provider to offer neither page leads to an empty form", async ({ page }) => {
+      await sandboxFixture(page, { choices: [] });
+      const nothing = page.getByText(
+        "This version of Bakery has no sandbox provider to add. Work runs on your own machines.",
+      );
+      await page.goto(LIST);
+      await expect(nothing).toBeVisible();
+      await expect(page.getByText("No sandbox provider yet")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add provider" }))
+        .toHaveCount(0);
+      await still(page, "sandbox-none-to-add");
+      await page.goto(`${LIST}/new`);
+      await expect(nothing).toBeVisible();
+      await expect(page.getByLabel("Spend cap per sandbox (USD)"))
+        .toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Back to sandbox providers" })
+        .click();
+      await expect(page).toHaveURL(/\/installation\/sandbox-providers$/);
     });
 
     test("saving an empty hosted provider shows each field's error under it, then saves in cents", async ({ page }) => {
@@ -180,6 +208,7 @@ for (
       await page.getByRole("button", { name: "Save" }).click();
       await expect(page.getByText("Enter the provider's API key."))
         .toBeVisible();
+      await still(page, "sandbox-add-errors");
       await page.getByLabel("API key", { exact: true }).fill("e2b-secret");
       await page.getByLabel("Spend cap per sandbox (USD)").fill("2.50");
       await page.getByRole("button", { name: "Save" }).click();
@@ -242,6 +271,7 @@ for (
       await expect(local.getByText("$2.50")).toBeVisible();
       await expect(page.getByRole("button", { name: "Add provider" }))
         .toHaveCount(0);
+      await still(page, "sandbox-table");
     });
 
     test("Test connection says how long it took, or the provider's reason", async ({ page }) => {
@@ -252,6 +282,7 @@ for (
       await expect(page.getByText("Not tested")).toBeVisible();
       await page.getByRole("button", { name: "Test connection" }).click();
       await expect(page.getByText("Worked in 2 seconds.")).toBeVisible();
+      await still(page, "sandbox-test-worked");
       expect(seen.tests).toEqual([{ id: E2B_ID }]);
     });
 
@@ -270,6 +301,7 @@ for (
       await expect(
         page.getByText("E2B refused the API key. Enter a new key and save it."),
       ).toBeVisible();
+      await still(page, "sandbox-key-rejected");
     });
 
     test("editing a limit sends only that change with the provider's version", async ({ page }) => {

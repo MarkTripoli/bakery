@@ -36,7 +36,7 @@ export type SandboxTest =
   | null;
 
 export type SandboxProviderScreenProps = {
-  readonly state: "loading" | "error" | "notFound" | "ready";
+  readonly state: "loading" | "error" | "notFound" | "nothingToAdd" | "ready";
   readonly editing: SandboxProvider | null;
   readonly choices: readonly ProviderChoice[];
   readonly draft: SandboxDraft;
@@ -84,7 +84,8 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
   const { translate } = useI18n();
   const { state, editing, draft, issues } = props;
 
-  if (state === "notFound") {
+  if (state === "notFound" || state === "nothingToAdd") {
+    const missing = state === "notFound";
     return (
       <UI.EmptyState
         action={
@@ -93,10 +94,14 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
           </UI.Button>
         }
         align="start"
-        description={translate(`${S}provider.notFound.body`)}
+        description={translate(
+          missing ? `${S}provider.notFound.body` : `${S}empty.noneToAdd`,
+        )}
         inset="page"
         layout="centered"
-        title={translate(`${S}provider.notFound.title`)}
+        title={translate(
+          missing ? `${S}provider.notFound.title` : `${S}empty.title`,
+        )}
         titleStyle="heading"
         variant="filtered"
       />
