@@ -38,15 +38,19 @@ function slowToStart(
 async function withSandboxRoutes(
   work: (fixture: InstallationFixture) => Promise<void>,
   createDelayMs = 0,
+  now?: () => Date,
 ): Promise<void> {
   const keyFile = await Deno.makeTempFile({ prefix: "bakery-sandbox-key-" });
   await Deno.writeFile(keyFile, crypto.getRandomValues(new Uint8Array(32)));
   const fixture = await openInstallationFixture(true, {
     sandboxes: slowToStart(
-      registrySandboxDependencies(
-        { file: keyFile, keyId: "sandbox-routes-v1" },
-        "local_development",
-      ),
+      {
+        ...registrySandboxDependencies(
+          { file: keyFile, keyId: "sandbox-routes-v1" },
+          "local_development",
+        ),
+        now,
+      },
       createDelayMs,
     ),
   });
@@ -123,11 +127,35 @@ function testProvider(
   fixture: InstallationFixture,
   cookie: string,
   id: string,
+  key: string = crypto.randomUUID(),
 ) {
   return call(fixture, "POST", testsPath, cookie, {
     body: { id },
-    headers: { "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Idempotency-Key": key },
   });
+}
+
+async function startedSandboxes(
+  fixture: InstallationFixture,
+  providerId: string,
+): Promise<number> {
+  const rows = await fixture.pgDatabase.query<{ started: number }>(
+    `select count(*)::int as started from bakery.sandbox_environments
+      where sandbox_provider_id = $1`,
+    [providerId],
+  );
+  return rows.rows[0].started;
+}
+
+async function sandboxStarted(
+  fixture: InstallationFixture,
+  providerId: string,
+): Promise<void> {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    if (await startedSandboxes(fixture, providerId) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error("The connection test never started a sandbox.");
 }
 
 async function storedProviders(fixture: InstallationFixture) {
@@ -254,4 +282,53 @@ Deno.test("a provider slower than the usual request deadline still gets its test
     assertEquals(tested.status, 200, await tested.clone().text());
     assertEquals((await tested.json()).status, "ready");
   }, 11_000);
+});
+
+Deno.test("the same key sent again while its connection test runs starts no second sandbox (#866)", async () => {
+  await withSandboxRoutes(async (fixture) => {
+    const created = await createProvider(fixture, fixture.adminCookie);
+    assertEquals(created.status, 201, await created.clone().text());
+    const { id } = await created.json() as { id: string };
+    const key = crypto.randomUUID();
+
+    const running = testProvider(fixture, fixture.adminCookie, id, key);
+    await sandboxStarted(fixture, id);
+    const repeated = await testProvider(fixture, fixture.adminCookie, id, key);
+    const first = await running;
+
+    assertEquals(repeated.status, 409, await repeated.clone().text());
+    assertEquals((await repeated.json()).code, "IDEMPOTENCY_IN_FLIGHT");
+    assertEquals(first.status, 200, await first.clone().text());
+    const answer = await first.text();
+    const replayed = await testProvider(fixture, fixture.adminCookie, id, key);
+    assertEquals(replayed.status, 200);
+    assertEquals(await replayed.text(), answer);
+    assertEquals(await startedSandboxes(fixture, id), 1);
+  }, 4_000);
+});
+
+Deno.test("a connection test that fails partway frees its key for a retry (#866)", async () => {
+  let breakNextStart = false;
+  await withSandboxRoutes(
+    async (fixture) => {
+      const created = await createProvider(fixture, fixture.adminCookie);
+      assertEquals(created.status, 201, await created.clone().text());
+      const { id } = await created.json() as { id: string };
+      const key = crypto.randomUUID();
+      breakNextStart = true;
+
+      const broken = await testProvider(fixture, fixture.adminCookie, id, key);
+      const retried = await testProvider(fixture, fixture.adminCookie, id, key);
+
+      assertEquals(broken.status, 500, await broken.clone().text());
+      assertEquals(retried.status, 200, await retried.clone().text());
+      assertEquals(await startedSandboxes(fixture, id), 1);
+    },
+    0,
+    () => {
+      if (!breakNextStart) return new Date();
+      breakNextStart = false;
+      throw new Error("The clock is unavailable.");
+    },
+  );
 });

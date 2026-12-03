@@ -116,6 +116,7 @@ export type HandoffContinueInput = ClientInputMap["HandoffContinue"];
 export type HandoffContinuationResponse =
   ClientOutputMap["HandoffContinuation"];
 export type RunStepListResponse = ClientOutputMap["Page<RunStep>"];
+export type RunActivityListResponse = ClientOutputMap["Page<RunActivityEntry>"];
 export type AgentSessionPageResponse = ClientOutputMap["AgentSessionPage"];
 export type SessionFeedResponse = ClientOutputMap["SessionFeed"];
 export type CheckRunListResponse = ClientOutputMap["Page<CheckRun>"];
@@ -2421,6 +2422,13 @@ export type BakeryApiClient = {
     readonly runId: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<RunControlCapabilities>>;
+  readonly listRunActivity: (options: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RunActivityListResponse>>;
   readonly listRunSteps: (options: {
     readonly organizationId: string;
     readonly runId: string;
@@ -8091,6 +8099,25 @@ export function createBakeryApiClient({
         if (data.id !== options.runId) {
           throw new ApiTransportError("protocol", 200);
         }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listRunActivity(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["runActivity.list"](
+          {
+            id: options.runId,
+            ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
         return { ok: true, data };
       } catch (error) {
         return failed(error);
