@@ -6,7 +6,7 @@ import { useBakeryApi } from "../../api/context.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { stepTitleAmong } from "../task-timeline.ts";
+import { type PlacedStep, stepTitleAmong } from "../task-timeline.ts";
 import { Chooser } from "./Chooser.tsx";
 import {
   cardCopy,
@@ -33,7 +33,7 @@ export function RouteWaiting(
     readonly runId: string;
     /** The offers old enough to show, oldest first. */
     readonly offers: readonly Offer[];
-    readonly steps: readonly { stepKey: string; input?: unknown }[];
+    readonly steps: readonly PlacedStep[];
     /** The run waits on a model, but the choices could not be read. */
     readonly failed: boolean;
     readonly retrying: boolean;

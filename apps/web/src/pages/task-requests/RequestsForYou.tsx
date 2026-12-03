@@ -108,7 +108,7 @@ function RequestItem(
     readonly copy: Copy;
   },
 ) {
-  const { locale, timeZone } = useI18n();
+  const { translate, locale, timeZone } = useI18n();
   const date = formatDate(new Date(request.expiresAt), locale, {
     timeZone,
     dateStyle: "medium",
@@ -116,7 +116,7 @@ function RequestItem(
   const asker = request.askedBy?.displayName ??
     copy(request.askedByKind === "workflow" ? "theWorkflow" : "someone");
   const group = request.audience?.name;
-  const step = stepWords(request);
+  const step = stepWords(translate, request);
   const action = actionOf(request);
   const title = group === undefined
     ? copy(`title.${request.intent}`, { asker })

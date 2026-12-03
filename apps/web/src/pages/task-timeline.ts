@@ -61,61 +61,64 @@ export function loopedStep(
   return match === null ? null : { pass: Number(match[1]), leaf: match[2]! };
 }
 
-function seatVisit(
-  input: unknown,
-): { seat: string; deciding: boolean } | null {
-  const route = (input as { route?: unknown } | null | undefined)?.route as
-    | { seat?: unknown; deciding?: unknown }
-    | undefined;
-  return typeof route?.seat === "string"
-    ? { seat: route.seat, deciding: route.deciding === true }
-    : null;
-}
+type StepPass = NonNullable<RunStep["passes"]>[number];
+
+export type PlacedStep = {
+  stepKey: string;
+  passes?: readonly StepPass[];
+};
 
 export function unplacedStepTitle(t: Translator, stepKey: string): string {
   const known = KNOWN_STEPS[stepKey as keyof typeof KNOWN_STEPS];
   return known ? t(known) : capitalized(stepName(stepKey));
 }
 
-export function stepTitle(
+function passTitle(
   t: Translator,
-  stepKey: string,
-  input?: unknown,
+  title: string,
+  { loop, pass, max }: StepPass,
 ): string {
-  const looped = loopedStep(stepKey);
-  if (looped === null) return unplacedStepTitle(t, stepKey);
-  const visit = seatVisit(input);
-  if (visit !== null) {
-    const seat = capitalized(stepName(visit.seat));
-    return visit.deciding
-      ? t("tasks.run.step.decides", { seat })
-      : t("tasks.run.step.turn", { seat, turn: looped.pass });
+  if (loop === "forEach") {
+    return t("tasks.run.step.item", { step: title, item: pass });
   }
-  const step = unplacedStepTitle(t, looped.leaf);
+  if (loop === "repeat") {
+    return t("tasks.run.step.round", { step: title, round: pass });
+  }
+  return pass === max
+    ? t("tasks.run.step.decides", { seat: title })
+    : t("tasks.run.step.turn", { seat: title, turn: pass });
+}
+
+export function stepTitle(t: Translator, step: PlacedStep): string {
+  const looped = loopedStep(step.stepKey);
+  if (looped === null) return unplacedStepTitle(t, step.stepKey);
+  const title = unplacedStepTitle(t, looped.leaf);
+  if (step.passes !== undefined && step.passes.length > 0) {
+    return step.passes.reduceRight(
+      (inner, pass) => passTitle(t, inner, pass),
+      title,
+    );
+  }
   return looped.pass === 0
-    ? step
-    : t("tasks.run.step.round", { step, round: looped.pass });
+    ? title
+    : t("tasks.run.step.numbered", { step: title, number: looped.pass });
 }
 
 export function stepTitleAmong(
   t: Translator,
-  steps: readonly { stepKey: string; input?: unknown }[],
+  steps: readonly PlacedStep[],
   stepKey: string,
 ): string {
   return stepTitle(
     t,
-    stepKey,
-    steps.find((step) => step.stepKey === stepKey)?.input,
+    steps.find((step) => step.stepKey === stepKey) ?? { stepKey },
   );
 }
 
-export function stepPhrase(
-  t: Translator,
-  step: { stepKey: string; input?: unknown },
-): string {
+export function stepPhrase(t: Translator, step: PlacedStep): string {
   return loopedStep(step.stepKey) === null
     ? stepName(step.stepKey)
-    : stepTitle(t, step.stepKey, step.input);
+    : stepTitle(t, step);
 }
 
 export function repeatedStepKeys(
@@ -140,13 +143,13 @@ export function stepLabels(
   t: Translator,
   steps: readonly (
     & Pick<RunStep, "id" | "stepKey" | "iteration">
-    & Partial<Pick<RunStep, "input">>
+    & Partial<Pick<RunStep, "passes">>
   )[],
 ): ReadonlyMap<string, string> {
   const repeated = repeatedStepKeys(steps);
   return new Map(steps.map((step) => [
     step.id,
-    passName(t, stepTitle(t, step.stepKey, step.input), step, repeated),
+    passName(t, stepTitle(t, step), step, repeated),
   ]));
 }
 

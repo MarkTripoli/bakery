@@ -109,7 +109,7 @@ export type StepProgress =
     RunStepListResponse["items"][number],
     "stepKey" | "iteration" | "status"
   >
-  & Partial<Pick<RunStepListResponse["items"][number], "input">>;
+  & Partial<Pick<RunStepListResponse["items"][number], "passes">>;
 
 export function expiryOutcome(
   steps: readonly StepProgress[],

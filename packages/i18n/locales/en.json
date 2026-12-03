@@ -1066,6 +1066,8 @@
   "tasks.run.step.canceled": "Canceled",
   "tasks.run.step.needs_human": "Needs input",
   "tasks.run.step.decides": "{seat} · decides",
+  "tasks.run.step.item": "{step} · item {item, number}",
+  "tasks.run.step.numbered": "{step} · {number, number}",
   "tasks.run.step.pass": "{step}, pass {pass, number}",
   "tasks.run.step.round": "{step} · round {round, number}",
   "tasks.run.step.turn": "{seat} · turn {turn, number}",

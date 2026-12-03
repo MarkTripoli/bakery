@@ -24,6 +24,7 @@ import {
   readRunsWaitingOnAgent,
 } from "../execution/worker-agents.ts";
 import { readRunReleaseStep } from "../workflow-adapter/release-step.ts";
+import { withStepPasses } from "../workflow-adapter/step-passes.ts";
 import { readLimitStop } from "../workflow-adapter/limit-stop.ts";
 
 const RUN_ORDERING = "createdAt:desc,id:desc";
@@ -450,7 +451,11 @@ export function createRunQueryHandlers(secret: string) {
       );
       const visible = result.rows.slice(0, limit);
       const last = visible.at(-1);
-      const items = visible.map(toRunStep);
+      const items = await withStepPasses(
+        transaction,
+        { organizationId, runId },
+        visible.map(toRunStep),
+      );
       const terminalStep = items.find((step) =>
         terminalRunStepStatuses[step.status] === true
       );

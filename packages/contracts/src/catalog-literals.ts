@@ -1929,6 +1929,7 @@ export type ContractOutputName =
   | "SlackAcknowledgment"
   | "StepContextInput"
   | "StepGiven"
+  | "StepPass"
   | "StorageConnectionExport"
   | "StorageConnectionItem"
   | "StorageConnectionMount"

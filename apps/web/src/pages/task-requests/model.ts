@@ -1,6 +1,6 @@
+import type { Translator } from "@bakery/i18n";
 import type { RunRequestResponse } from "../../api/client.ts";
-import { stepName } from "../task-step-approval/model.ts";
-import { loopedStep } from "../task-timeline.ts";
+import { stepPhrase } from "../task-timeline.ts";
 
 export type RequestAction =
   | "approve"
@@ -51,7 +51,9 @@ export function visibleRequests(
   return [...open, ...ordered.slice(open.length, open.length + CLOSED_SHOWN)];
 }
 
-export function stepWords(request: RunRequestResponse): string | null {
-  if (request.stepKey === null) return null;
-  return stepName(loopedStep(request.stepKey)?.leaf ?? request.stepKey);
+export function stepWords(
+  t: Translator,
+  { stepKey, passes }: RunRequestResponse,
+): string | null {
+  return stepKey === null ? null : stepPhrase(t, { stepKey, passes });
 }

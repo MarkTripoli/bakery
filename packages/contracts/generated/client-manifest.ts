@@ -45322,6 +45322,44 @@ export const clientManifest = {
                   }
                 ],
                 "description": "RunStep.handoffManifest may be null in this transport value."
+              },
+              "passes": {
+                "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunStep.passes must contain at most 8 items.",
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "loop": {
+                      "type": "string",
+                      "enum": [
+                        "repeat",
+                        "forEach",
+                        "route"
+                      ],
+                      "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                    },
+                    "pass": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which round, item or turn this is, counted from 1."
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    }
+                  },
+                  "required": [
+                    "loop",
+                    "pass",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -64098,6 +64136,44 @@ export const clientManifest = {
             }
           ],
           "description": "RunStep.handoffManifest may be null in this transport value."
+        },
+        "passes": {
+          "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunStep.passes must contain at most 8 items.",
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "loop": {
+                "type": "string",
+                "enum": [
+                  "repeat",
+                  "forEach",
+                  "route"
+                ],
+                "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+              },
+              "pass": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Which round, item or turn this is, counted from 1."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              }
+            },
+            "required": [
+              "loop",
+              "pass",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -124236,6 +124312,44 @@ export const clientManifest = {
         "passedOn": {
           "type": "boolean",
           "description": "True when this request is the step's next ask, made because nobody answered the first one in time."
+        },
+        "passes": {
+          "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunRequest.passes must contain at most 8 items.",
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "loop": {
+                "type": "string",
+                "enum": [
+                  "repeat",
+                  "forEach",
+                  "route"
+                ],
+                "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+              },
+              "pass": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Which round, item or turn this is, counted from 1."
+              },
+              "max": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              }
+            },
+            "required": [
+              "loop",
+              "pass",
+              "max"
+            ],
+            "additionalProperties": false,
+            "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -124595,6 +124709,44 @@ export const clientManifest = {
               "passedOn": {
                 "type": "boolean",
                 "description": "True when this request is the step's next ask, made because nobody answered the first one in time."
+              },
+              "passes": {
+                "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. RunRequest.passes must contain at most 8 items.",
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "loop": {
+                      "type": "string",
+                      "enum": [
+                        "repeat",
+                        "forEach",
+                        "route"
+                      ],
+                      "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                    },
+                    "pass": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which round, item or turn this is, counted from 1."
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    }
+                  },
+                  "required": [
+                    "loop",
+                    "pass",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
+                }
               }
             },
             "required": [

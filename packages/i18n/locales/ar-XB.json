@@ -9081,5 +9081,7 @@
   "library.editor.team.notice": "⟪Runs can't start this team yet. Make every seat an agent.⟫",
   "tasks.run.step.decides": "⟪{seat} · decides⟫",
   "tasks.run.step.round": "⟪{step} · round {round, number}⟫",
-  "tasks.run.step.turn": "⟪{seat} · turn {turn, number}⟫"
+  "tasks.run.step.turn": "⟪{seat} · turn {turn, number}⟫",
+  "tasks.run.step.item": "⟪{step} · item {item, number}⟫",
+  "tasks.run.step.numbered": "⟪{step} · {number, number}⟫"
 }

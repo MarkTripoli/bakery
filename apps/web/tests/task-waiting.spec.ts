@@ -249,6 +249,7 @@ async function openWaiting(
     role?: string;
     runOver?: Record<string, unknown>;
     steps?: unknown[];
+    requests?: unknown[];
   } = {},
 ): Promise<Waiting> {
   const state: Waiting = {
@@ -342,7 +343,7 @@ async function openWaiting(
     }));
   await page.route(
     `**/v1/runs/${runId}/requests/mine*`,
-    (route) => route.fulfill({ json: { requests: [] } }),
+    (route) => route.fulfill({ json: { requests: options.requests ?? [] } }),
   );
   await page.route(
     `**/v1/tasks/${id}/runs*`,
@@ -823,43 +824,67 @@ test("on a phone the chooser is a sheet in two steps: providers, then models", a
   await expect(chooser(page)).toHaveCount(0);
 });
 
+const turnRequest = (n: number, stepKey: string, pass: number) => ({
+  id: uuid(400 + n),
+  runId,
+  stepKey,
+  intent: "fyi",
+  recipient: { principalId: uuid(1), displayName: "Fixture Admin" },
+  askedBy: { principalId: uuid(2), displayName: "Sam Rivera" },
+  askedByKind: "person",
+  note: null,
+  neededBy: null,
+  status: "open",
+  expiresAt: "2027-01-01T00:00:00.000Z",
+  ownerFallback: false,
+  fallbackForName: null,
+  createdAt: `2026-01-01T00:0${n}:00.000Z`,
+  updatedAt: `2026-01-01T00:0${n}:00.000Z`,
+  version: 1,
+  questionId: null,
+  audience: null,
+  artifactVersionId: null,
+  nextAsk: null,
+  passedOn: false,
+  passes: [{ loop: "route", pass, max: 3 }],
+});
+
 const teamStep = (
   n: number,
   stepKey: string,
-  input: Record<string, unknown>,
+  loop: "repeat" | "forEach" | "route",
+  pass: number,
 ) => ({
   ...step,
   id: uuid(300 + n),
   stepKey,
-  input,
+  passes: [{ loop, pass, max: 3 }],
   status: "completed",
   startedAt: `2026-01-01T00:0${n}:00.000Z`,
   finishedAt: `2026-01-01T00:0${n}:30.000Z`,
 });
 
-test("a team run names each visit by seat and turn, the last as deciding, and a loop step by its round", async ({ page }) => {
+test("a team run names each visit by seat and turn, the last as deciding, and loop steps by round or item", async ({ page }) => {
   await openWaiting(page, [], {
     runOver: { status: "completed", finishedAt: "2026-01-01T00:05:00.000Z" },
     steps: [
-      teamStep(1, "team@1.writer", { route: { seat: "writer" } }),
-      teamStep(2, "team@2.lead_reviewer", {
-        route: { seat: "lead_reviewer" },
-      }),
-      teamStep(3, "team@3.writer", {
-        route: { seat: "writer", deciding: true },
-      }),
-      teamStep(4, "fixes@1.repair", {}),
+      teamStep(1, "team@1.writer", "route", 1),
+      teamStep(2, "team@2.lead_reviewer", "route", 2),
+      teamStep(3, "team@3.writer", "route", 3),
+      teamStep(4, "fixes@1.repair", "repeat", 1),
+      teamStep(5, "files@2.summarize", "forEach", 2),
     ],
   });
   const steps = page.getByRole("list", { name: "Run steps" });
   await expect(steps).toContainText("Writer · decides");
-  await page.getByText("Earlier steps (1)").click();
+  await page.getByText(/^Earlier steps/).click();
   for (
     const name of [
       "Writer · turn 1",
       "Lead reviewer · turn 2",
       "Writer · decides",
       "Repair · round 1",
+      "Summarize · item 2",
     ]
   ) {
     await expect(
@@ -868,6 +893,23 @@ test("a team run names each visit by seat and turn, the last as deciding, and a 
   }
   await expect(page.getByText(/@\d/)).toHaveCount(0);
   await still(page, "team-run-steps");
+});
+
+test("requests from two turns of a team name the turn each is on", async ({ page }) => {
+  await openWaiting(page, [], {
+    steps: [
+      teamStep(1, "team@1.writer", "route", 1),
+      teamStep(2, "team@2.lead_reviewer", "route", 2),
+    ],
+    requests: [
+      turnRequest(1, "team@1.writer", 1),
+      turnRequest(2, "team@2.lead_reviewer", 2),
+    ],
+  });
+  const asked = page.getByRole("region", { name: "Asked of you" });
+  await expect(asked).toContainText("Step: Writer · turn 1.");
+  await expect(asked).toContainText("Step: Lead reviewer · turn 2.");
+  await still(page, "team-requests", asked);
 });
 
 // ---- stills for design-ux's and QA's review (only when BAKERY_STILLS_DIR is set).

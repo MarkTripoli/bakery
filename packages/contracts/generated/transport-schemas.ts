@@ -23396,7 +23396,8 @@ const transportSchemas = {
         "createdAt",
         "updatedAt",
         "version",
-        "handoffManifest"
+        "handoffManifest",
+        "passes"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -23412,7 +23413,8 @@ const transportSchemas = {
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "handoffManifest": "RunStepHandoffManifest|null"
+        "handoffManifest": "RunStepHandoffManifest|null",
+        "passes": "StepPass[]"
       },
       "nullableFields": [
         "output",
@@ -23436,7 +23438,35 @@ const transportSchemas = {
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
         "version": "Optimistic-concurrency version used when updating the record.",
-        "handoffManifest": "The newest handoff manifest an attempt of this step saved, so a reader can tell the step has somewhere to continue from; null until one is saved. Read the whole manifest with GET /v1/handoff-manifests/{id}."
+        "handoffManifest": "The newest handoff manifest an attempt of this step saved, so a reader can tell the step has somewhere to continue from; null until one is saved. Read the whole manifest with GET /v1/handoff-manifests/{id}.",
+        "passes": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say."
+      },
+      "optionalFields": [
+        "passes"
+      ],
+      "fieldBounds": {
+        "passes": {
+          "maxItems": 8
+        }
+      }
+    },
+    "StepPass": {
+      "fields": [
+        "loop",
+        "pass",
+        "max"
+      ],
+      "fieldTypes": {
+        "loop": "enum(repeat|forEach|route)",
+        "pass": "integer",
+        "max": "integer"
+      },
+      "nullableFields": [],
+      "description": "One loop a run step sits in and which time round it this is.",
+      "fieldDescriptions": {
+        "loop": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats.",
+        "pass": "Which round, item or turn this is, counted from 1.",
+        "max": "The most this loop can run; in a team the turn equal to it is the deciding one."
       }
     },
     "RunStepHandoffManifest": {
@@ -38250,7 +38280,8 @@ const transportSchemas = {
         "audience",
         "artifactVersionId",
         "nextAsk",
-        "passedOn"
+        "passedOn",
+        "passes"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -38273,7 +38304,8 @@ const transportSchemas = {
         "audience": "RunRequestAudience|null",
         "artifactVersionId": "uuid|null",
         "nextAsk": "RunRequestNextAsk|null",
-        "passedOn": "boolean"
+        "passedOn": "boolean",
+        "passes": "StepPass[]"
       },
       "nullableFields": [
         "stepKey",
@@ -38308,13 +38340,20 @@ const transportSchemas = {
         "audience": "The role or group this request was asked of, or null when one person was asked.",
         "artifactVersionId": "The artifact version the request asks someone to review, or null when it asks for none.",
         "nextAsk": "Who the step asks next if nobody answers this first request, and when; null when the step names nobody to ask next or this request was itself the next ask.",
-        "passedOn": "True when this request is the step's next ask, made because nobody answered the first one in time."
+        "passedOn": "True when this request is the step's next ask, made because nobody answered the first one in time.",
+        "passes": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say."
       },
       "optionalFields": [
         "questionId",
         "audience",
-        "artifactVersionId"
-      ]
+        "artifactVersionId",
+        "passes"
+      ],
+      "fieldBounds": {
+        "passes": {
+          "maxItems": 8
+        }
+      }
     },
     "RunRequests": {
       "fields": [

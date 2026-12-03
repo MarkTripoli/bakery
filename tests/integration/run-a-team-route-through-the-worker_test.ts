@@ -22,6 +22,7 @@ import {
 import { prepareScratchRepository } from "../helpers/harness.ts";
 import { publishWorkflow } from "../helpers/pinned-rules.ts";
 import { rows, state } from "../helpers/plan-run.ts";
+import { addMember, api } from "../helpers/run-requests.ts";
 import {
   registeredWorker,
   type WorkerFixture,
@@ -231,6 +232,45 @@ Deno.test({
         await dispatch("team@2.reviewer");
         await worker.answerNext(handoff("writer", "Fix the dates."));
         await dispatch("team@3.writer");
+        const reader = await addMember(fixture, "Rae", "developer");
+        await expectJson(
+          await apiCall(
+            fixture,
+            fixture,
+            "POST",
+            `/v1/runs/${team.runId}/requests`,
+            {
+              body: {
+                recipientId: reader.principalId,
+                intent: "fyi",
+                stepKey: "team@3.writer",
+              },
+            },
+          ),
+          201,
+        );
+        const decidingTurn = [{ loop: "route", pass: 3, max: 3 }];
+        for (
+          const asked of [
+            await apiCall(
+              fixture,
+              fixture,
+              "GET",
+              `/v1/runs/${team.runId}/requests`,
+            ),
+            await api(
+              fixture,
+              reader.cookie,
+              "GET",
+              `/v1/runs/${team.runId}/requests/mine`,
+            ),
+          ]
+        ) {
+          const { requests } = await expectJson<
+            { requests: { passes?: unknown }[] }
+          >(asked, 200);
+          assertEquals(requests.map((one) => one.passes), [decidingTurn]);
+        }
         const decided = await worker.answerNext(
           handoff("done", "Kept the note as it is."),
         );
@@ -245,7 +285,13 @@ Deno.test({
           undefined,
         );
         const steps = await expectJson<
-          { items: { stepKey: string; input: { route?: unknown } }[] }
+          {
+            items: {
+              stepKey: string;
+              input: { route?: unknown };
+              passes?: unknown;
+            }[];
+          }
         >(
           await apiCall(
             fixture,
@@ -254,6 +300,10 @@ Deno.test({
             `/v1/runs/${team.runId}/steps`,
           ),
           200,
+        );
+        assertEquals(
+          steps.items.map((step) => step.passes),
+          [1, 2, 3].map((pass) => [{ loop: "route", pass, max: 3 }]),
         );
         assertEquals(
           steps.items.find((step) => step.stepKey === "team@3.writer")?.input

@@ -731,7 +731,7 @@ export function TaskRunSection(
                 stepName={waitingStep === null
                   ? null
                   : labels.get(waitingStep.id) ??
-                    stepTitle(t, waitingStep.stepKey, waitingStep.input)}
+                    stepTitle(t, waitingStep)}
               />
             )
             : null}

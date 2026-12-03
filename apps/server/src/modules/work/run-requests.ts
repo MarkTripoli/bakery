@@ -43,6 +43,7 @@ import {
   matchingGrants,
 } from "../auth/application/agent-power-grants.ts";
 import { passedOnFromJoin } from "./request-passed-on.ts";
+import { withStepPasses } from "../workflow-adapter/step-passes.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
 /** An agent asked on a run other than the one its session belongs to. */
@@ -1834,7 +1835,13 @@ export async function listRunRequests(context: ActionContext) {
       order by request.created_at desc, request.id desc limit $3`,
     [organizationId, run.id, REQUEST_LIST_LIMIT],
   );
-  return { requests: found.rows.map(toRunRequest) };
+  return {
+    requests: await withStepPasses(
+      transaction,
+      { organizationId, runId: run.id },
+      found.rows.map(toRunRequest),
+    ),
+  };
 }
 
 /**
@@ -1856,7 +1863,13 @@ export async function myRunRequests(context: ActionContext) {
       order by request.created_at desc, request.id desc limit $4`,
     [organizationId, runId, principalId, REQUEST_LIST_LIMIT],
   );
-  return { requests: found.rows.map(toRunRequest) };
+  return {
+    requests: await withStepPasses(
+      transaction,
+      { organizationId, runId },
+      found.rows.map(toRunRequest),
+    ),
+  };
 }
 
 const PROJECT_RUN_PRINCIPALS_SQL = `
