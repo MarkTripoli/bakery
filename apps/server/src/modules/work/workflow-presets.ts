@@ -421,7 +421,9 @@ export async function presetAvailability(
       organizationId,
       preset,
     );
-    if (typeof media === "string") reasons.add(media);
+    if ("problem" in media && media.problem !== "media_connection_unusable") {
+      reasons.add(media.problem);
+    }
   }
 
   if (needsRepository && config === null) {

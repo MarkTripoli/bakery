@@ -3936,6 +3936,12 @@
           "description": "Whether a preset run pauses for a person to approve the plan the run writes: plan pauses at the plan sign-off, none does not. Accepted only with a presetId whose definition declares a gates input (the Deliver templates), otherwise 422 gates_not_accepted; omitted means plan."
         },
         {
+          "name": "mediaConnectionId",
+          "type": "uuid",
+          "required": false,
+          "description": "Integration connection that serves the media tools of a preset run that makes media (the Video Factory). Needed when more than one connection offers every required tool; omitted means the one connection that does. It must be an enabled organization connection offering every required tool, otherwise 409 media_connection_unusable listing the required tools and the usable connections. Accepted only with a presetId whose definition declares a media input, otherwise 422 media_connection_not_accepted."
+        },
+        {
           "name": "workflowId",
           "type": "uuid",
           "required": false,

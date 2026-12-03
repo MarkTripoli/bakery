@@ -23564,6 +23564,12 @@ export const clientManifest = {
             "none"
           ]
         },
+        "mediaConnectionId": {
+          "description": "Integration connection that serves the media tools of a preset run that makes media (the Video Factory). Needed when more than one connection offers every required tool; omitted means the one connection that does. It must be an enabled organization connection offering every required tool, otherwise 409 media_connection_unusable listing the required tools and the usable connections. Accepted only with a presetId whose definition declares a media input, otherwise 422 media_connection_not_accepted.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
         "workflowId": {
           "description": "Workflow definition whose active published version this run starts; admission pins that exact version id and rejects code-owned preset definitions. Exactly one of workflowVersionId, presetId and workflowId must be supplied.",
           "type": "string",

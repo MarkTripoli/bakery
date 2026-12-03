@@ -1046,6 +1046,12 @@ export async function createRunCommand(
   ) {
     throw unprocessable(["gates"], "gates_not_accepted");
   }
+  if (
+    input.mediaConnectionId !== undefined &&
+    (!preset || !presetDeclaresMedia(preset))
+  ) {
+    throw unprocessable(["mediaConnectionId"], "media_connection_not_accepted");
+  }
   const workflowVersionId = preset
     ? await ensurePresetWorkflowVersion(
       transaction,
@@ -1089,6 +1095,7 @@ export async function createRunCommand(
       workflowId: workflow.workflow_id,
       workflowVersionId,
       preset,
+      chosenConnectionId: input.mediaConnectionId,
     })
     : undefined;
   const suppliedInputs = preset

@@ -11,7 +11,20 @@ const MEDIA_REFERENCE = "$input.media";
 
 export type MediaConnectionProblem =
   | "media_connection_missing"
-  | "media_connection_ambiguous";
+  | "media_connection_ambiguous"
+  | "media_connection_unusable";
+
+export type MediaConnectionCandidate = Readonly<{ id: string; label: string }>;
+
+export type MediaConnectionChoice =
+  | Readonly<{ connectionId: string }>
+  | Readonly<{
+    problem: MediaConnectionProblem;
+    tools: readonly string[];
+    candidates: readonly MediaConnectionCandidate[];
+  }>;
+
+const MEDIA_CANDIDATES_SHOWN = 12;
 
 type Json = Readonly<Record<string, unknown>>;
 
@@ -56,14 +69,64 @@ function withMediaConnection(node: unknown, connectionId: string): unknown {
   );
 }
 
+export function presetMediaTools(
+  preset: WorkflowPresetDefinition,
+): readonly string[] {
+  return [...mediaToolsOf(preset.spec, new Set())].sort();
+}
+
+export function chooseMediaConnection(
+  tools: readonly string[],
+  offered: readonly MediaConnectionCandidate[],
+  chosenId?: string,
+): MediaConnectionChoice {
+  const candidates = offered.slice(0, MEDIA_CANDIDATES_SHOWN);
+  if (chosenId !== undefined) {
+    return offered.some((candidate) => candidate.id === chosenId)
+      ? { connectionId: chosenId }
+      : { problem: "media_connection_unusable", tools, candidates };
+  }
+  if (offered.length === 0) {
+    return { problem: "media_connection_missing", tools, candidates };
+  }
+  if (offered.length > 1) {
+    return { problem: "media_connection_ambiguous", tools, candidates };
+  }
+  return { connectionId: offered[0]!.id };
+}
+
+export function mediaConnectionRefusal(
+  refusal: Extract<MediaConnectionChoice, { problem: string }>,
+): StandardError {
+  return new StandardError({
+    code: "STATE_CONFLICT",
+    params: {
+      reason: refusal.problem,
+      issues: [
+        ...refusal.tools.map((tool) => ({
+          path: ["mediaTools", tool],
+          code: "media_tool_required",
+          message: `A media connection must offer the tool ${tool}`,
+        })),
+        ...refusal.candidates.map((candidate) => ({
+          path: ["mediaConnectionId", candidate.id],
+          code: "media_connection_candidate",
+          message: candidate.label,
+        })),
+      ],
+    },
+  });
+}
+
 export async function findMediaConnection(
   transaction: PgTransactionClient,
   organizationId: string,
   preset: WorkflowPresetDefinition,
-): Promise<Readonly<{ connectionId: string }> | MediaConnectionProblem> {
-  const tools = [...mediaToolsOf(preset.spec, new Set())];
-  const offered = await transaction.query<{ id: string }>(
-    `select c.id
+  chosenId?: string,
+): Promise<MediaConnectionChoice> {
+  const tools = presetMediaTools(preset);
+  const offered = await transaction.query<MediaConnectionCandidate>(
+    `select c.id, c.label
        from bakery.mcp_connections c
        join lateral (
          select manifest from bakery.mcp_capability_snapshots
@@ -78,12 +141,10 @@ export async function findMediaConnection(
             from jsonb_array_elements(coalesce(s.manifest -> 'tools', '[]'::jsonb)) tool
            where tool ->> 'name' = any($3::text[])
         ) = cardinality($3::text[])
-      order by c.id`,
+      order by c.label, c.id`,
     [organizationId, JSON.stringify(tools), tools],
   );
-  if (offered.rows.length === 0) return "media_connection_missing";
-  if (offered.rows.length > 1) return "media_connection_ambiguous";
-  return { connectionId: offered.rows[0]!.id };
+  return chooseMediaConnection(tools, offered.rows, chosenId);
 }
 
 export async function bindPresetMedia(
@@ -94,19 +155,16 @@ export async function bindPresetMedia(
     workflowId: string;
     workflowVersionId: string;
     preset: WorkflowPresetDefinition;
+    chosenConnectionId?: string;
   }>,
 ): Promise<string> {
   const found = await findMediaConnection(
     transaction,
     facts.organizationId,
     facts.preset,
+    facts.chosenConnectionId,
   );
-  if (typeof found === "string") {
-    throw new StandardError({
-      code: "STATE_CONFLICT",
-      params: { reason: found },
-    });
-  }
+  if ("problem" in found) throw mediaConnectionRefusal(found);
   await transaction.query(
     `select pg_advisory_xact_lock(hashtextextended($1, 0))`,
     [`preset-media:${facts.organizationId}:${facts.workflowVersionId}`],

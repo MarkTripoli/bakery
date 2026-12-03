@@ -227,12 +227,14 @@ const startVideo = (
   fixture: WorkerFixture,
   taskId: string,
   budgetLimitUsd: string,
+  mediaConnectionId?: string,
 ) =>
   apiCall(fixture, fixture, "POST", "/v1/tasks/" + taskId + "/runs", {
     body: {
       presetId: "video-factory",
       executionMode: "cloud_only",
       budgetLimitUsd,
+      ...(mediaConnectionId === undefined ? {} : { mediaConnectionId }),
     },
   });
 
@@ -731,6 +733,44 @@ Deno.test("a video preset stays pinned to its first media connection and a swap 
       [refused.code, refused.reason],
       ["STATE_CONFLICT", "media_connection_changed"],
     );
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a video run names its media connection when two offer the tools and a foreign or short one is refused (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const first = await registerMediaConnection(fixture);
+    const second = await registerMediaConnection(fixture);
+    const short = await registerMediaConnection(fixture);
+    await fixture.pgDatabase.query(
+      'update bakery.mcp_connections set enabled_capabilities = \'["generate_clip","clip_status","voiceover"]\'::jsonb where id = $1',
+      [short],
+    );
+    const taskId = await videoWorld(fixture);
+    const ambiguous = await expectJson<
+      { reason?: string; issues?: { path: string[]; code: string }[] }
+    >(await startVideo(fixture, taskId, "20"), 409);
+    assertEquals(ambiguous.reason, "media_connection_ambiguous");
+    assertEquals(
+      ambiguous.issues?.filter((issue) =>
+        issue.code === "media_connection_candidate"
+      ).map((issue) => issue.path[1]).sort(),
+      [first, second].sort(),
+    );
+    for (const refused of [crypto.randomUUID(), short]) {
+      const problem = await expectJson<{ code: string; reason?: string }>(
+        await startVideo(fixture, taskId, "20", refused),
+        409,
+      );
+      assertEquals(
+        [problem.code, problem.reason],
+        ["STATE_CONFLICT", "media_connection_unusable"],
+      );
+    }
+    await expectJson(await startVideo(fixture, taskId, "20", second), 201);
+    const bound = await fixture.pgDatabase.query<{ connection_id: string }>(
+      "select distinct mcp_connection_id as connection_id from bakery.capability_bindings where organization_id = $1 and mcp_connection_id is not null",
+      [fixture.organizationId],
+    );
+    assertEquals(bound.rows.map((row) => row.connection_id), [second]);
   }, { env: presetBudgetEnv }));
 
 Deno.test("the video read shows spend against the cap, the six stages, each scene and every cut (#442)", () =>
