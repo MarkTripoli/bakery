@@ -138,6 +138,7 @@ import type {
   RunControlCapabilities,
   RunDeliveryResponse,
   RunListResponse,
+  RunMediaResponse,
   RunPreviewResponse,
   RunRequestsResponse,
   RunResponse,
@@ -185,7 +186,6 @@ import type {
   UserPreferences,
   UserProfile,
   ValidationReportResponse,
-  VideoRunResponse,
   WorkerAgentListResponse,
   WorkerAttemptListResponse,
   WorkerAttemptState,
@@ -1602,19 +1602,19 @@ export function runQueryOptions(
   });
 }
 
-export function videoRunQueryOptions(
-  client: Pick<BakeryApiClient, "readVideoRun">,
+export function runMediaQueryOptions(
+  client: Pick<BakeryApiClient, "readRunMedia">,
   scope: ApiScope,
   runId: string,
 ) {
-  return queryOptions<VideoRunResponse, ApiFailure>({
-    queryKey: protectedQueryKey(scope, "runs.video", { runId }),
+  return queryOptions<RunMediaResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runs.media", { runId }),
     queryFn: async ({ signal }) => {
       if (!scope.organizationId) {
         throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
       }
       return unwrap(
-        await client.readVideoRun({
+        await client.readRunMedia({
           organizationId: scope.organizationId,
           runId,
           signal,

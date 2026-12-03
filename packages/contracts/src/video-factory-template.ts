@@ -1,4 +1,7 @@
-import type { WorkflowPresetDocument } from "./workflow-presets.ts";
+import type {
+  PresetMediaRead,
+  WorkflowPresetDocument,
+} from "./workflow-presets.ts";
 
 type Json = Readonly<Record<string, unknown>>;
 
@@ -55,6 +58,12 @@ export const VIDEO_FACTORY_STEP_STAGES: Readonly<
   rerender: "cut",
   reapprove: "approve",
   publish: "publish",
+});
+
+export const VIDEO_FACTORY_MEDIA_READ: PresetMediaRead = Object.freeze({
+  stages: VIDEO_FACTORY_STAGES,
+  stepStages: VIDEO_FACTORY_STEP_STAGES,
+  repeated: Object.freeze({ group: "scenes", step: "clip" }),
 });
 
 type StepWords = Readonly<{ name: string; description: string }>;

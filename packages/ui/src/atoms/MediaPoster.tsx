@@ -3,21 +3,21 @@ import type { SemanticNativeProps } from "../foundations/semantic-native-props.t
 import { IconGlyph } from "./IconGlyph.tsx";
 import "./atoms.css";
 
-export type VideoPosterProps =
+export type MediaPosterProps =
   & SemanticNativeProps<Omit<HTMLAttributes<HTMLSpanElement>, "children">>
   & {
     label?: string;
   };
 
-export function VideoPoster({ label, ...props }: VideoPosterProps) {
+export function MediaPoster({ label, ...props }: MediaPosterProps) {
   return (
     <span
       {...props}
-      className="ui-video-poster"
+      className="ui-media-poster"
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      data-ui-component="videoPoster"
+      data-ui-component="mediaPoster"
       data-variant="placeholder"
       data-state="default"
     >

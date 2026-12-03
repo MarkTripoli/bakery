@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
-import type { VideoRunResponse } from "../../api/client.ts";
+import type { RunMediaResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
-import { videoRunQueryOptions } from "../../api/query.ts";
+import { runMediaQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { usd } from "../../screens/usage/usage-money.ts";
 import { formatFileSize } from "../file-size.ts";
 
-type Scene = VideoRunResponse["scenes"][number];
+type Scene = RunMediaResponse["scenes"][number];
 
 const SCENE_STATUS = {
   waiting: "queued",
@@ -18,7 +18,7 @@ const SCENE_STATUS = {
 } as const satisfies Record<Scene["state"], UI.StatusBadgeProps["status"]>;
 
 export function spendShare(
-  read: Pick<VideoRunResponse, "spentUsd" | "capUsd">,
+  read: Pick<RunMediaResponse, "spentUsd" | "capUsd">,
 ) {
   const cap = Number(read.capUsd);
   return cap > 0 ? Number(read.spentUsd) / cap : 0;
@@ -29,24 +29,24 @@ export function durationText(durationMs: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function useVideoRun(runId: string | null) {
+export function useRunMedia(runId: string | null) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   return useQuery({
-    ...videoRunQueryOptions(api, scope, runId ?? ""),
+    ...runMediaQueryOptions(api, scope, runId ?? ""),
     enabled: runId !== null && Boolean(scope.organizationId),
     retry: false,
   });
 }
 
-export function VideoRunPanel(
+export function RunMediaPanel(
   { taskId, runId }: {
     readonly taskId: string;
     readonly runId: string;
   },
 ) {
   const { translate: t, locale, timeZone } = useI18n();
-  const read = useVideoRun(runId);
+  const read = useRunMedia(runId);
   if (read.data === undefined) return null;
   const video = read.data;
   const money = (amount: string) =>
@@ -166,7 +166,7 @@ export function VideoRunPanel(
                       scene.state === "ready"
                         ? (
                           <UI.Inline gap="compact">
-                            <UI.VideoPoster />
+                            <UI.MediaPoster />
                             {scene.durationMs === null
                               ? null
                               : durationText(scene.durationMs)}

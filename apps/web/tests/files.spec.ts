@@ -1393,7 +1393,7 @@ test.describe("a video in Files", () => {
     await page.goto("/files/projects/web-app");
     const row = page.locator(`[data-entry-id="${uuid(41)}"]`);
     await expect(row).toBeVisible();
-    await expect(row.locator('[data-ui-component="videoPoster"]'))
+    await expect(row.locator('[data-ui-component="mediaPoster"]'))
       .toBeVisible();
     await expect(row).toContainText("0:30");
     if ((page.viewportSize()?.width ?? 1280) >= 744) {

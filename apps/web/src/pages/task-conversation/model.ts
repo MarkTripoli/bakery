@@ -56,14 +56,21 @@ export function stagesOf(
   return isContentTask(task) ? CONTENT_STAGES : BUILD_STAGES;
 }
 
+function isVideoStage(key: string): key is StageId {
+  return (VIDEO_STAGES as readonly string[]).includes(key);
+}
+
 export function videoStage(
-  stages: readonly Readonly<{ key: StageId; state: string }>[],
+  stages: readonly Readonly<{ key: string; state: string }>[],
 ): StageId {
-  const live = stages.find((stage) =>
+  const known = stages.flatMap((stage) =>
+    isVideoStage(stage.key) ? [{ key: stage.key, state: stage.state }] : []
+  );
+  const live = known.find((stage) =>
     stage.state === "running" || stage.state === "failed"
   );
   if (live !== undefined) return live.key;
-  const done = stages.filter((stage) => stage.state === "done").at(-1);
+  const done = known.filter((stage) => stage.state === "done").at(-1);
   return done?.key ?? "script";
 }
 

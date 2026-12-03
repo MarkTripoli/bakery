@@ -1,10 +1,10 @@
 import type { z } from "zod";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import {
-  VIDEO_FACTORY_STAGES,
-  VIDEO_FACTORY_STEP_STAGES,
-  type VideoFactoryStage,
-} from "@bakery/contracts/video-factory-template";
+  type PresetMediaRead,
+  WORKFLOW_PRESETS,
+  type WorkflowPresetDefinition,
+} from "@bakery/contracts/workflow-presets";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { StandardError } from "@bakery/contracts/http";
 import {
@@ -13,9 +13,9 @@ import {
   readRunBudgetSummary,
 } from "./budget.ts";
 
-type VideoRun = z.output<typeof contractSchemas.VideoRun>;
-type StageState = VideoRun["stages"][number]["state"];
-type SceneState = VideoRun["scenes"][number]["state"];
+type RunMedia = z.output<typeof contractSchemas.RunMedia>;
+type StageState = RunMedia["stages"][number]["state"];
+type SceneState = RunMedia["scenes"][number]["state"];
 
 type StepRow = Readonly<{
   id: string;
@@ -28,8 +28,7 @@ type StepRow = Readonly<{
   cost_usd: string | null;
 }>;
 
-const VIDEO_WORKFLOW_NAME = "video-factory";
-const CLIP_KEY = /^scenes@(\d+)\.clip$/;
+type StepStatus = Readonly<{ step_key: string; status: string }>;
 
 export function baseStepKey(stepKey: string): string {
   return (stepKey.split(".").at(-1) ?? stepKey).replace(/@\d+$/, "");
@@ -56,6 +55,50 @@ export function sceneState(status: string): SceneState {
   if (status === "failed" || status === "canceled") return "failed";
   if (status === "running" || status === "waiting") return "rendering";
   return "waiting";
+}
+
+export function mediaReadFor(
+  workflowName: string | null,
+  presets: readonly WorkflowPresetDefinition[] = WORKFLOW_PRESETS,
+): PresetMediaRead | null {
+  const preset = presets.find((candidate) =>
+    "name" in candidate.spec && candidate.spec.name === workflowName
+  );
+  const media = preset?.media;
+  return media !== undefined && media.stages.length > 0 ? media : null;
+}
+
+export function mediaStages(
+  media: PresetMediaRead,
+  steps: readonly StepStatus[],
+  runFinished: boolean,
+): RunMedia["stages"] {
+  const byStage = new Map<string, string[]>();
+  for (const step of steps) {
+    const stage = media.stepStages[baseStepKey(step.step_key)];
+    if (stage === undefined) continue;
+    byStage.set(stage, [...(byStage.get(stage) ?? []), step.status]);
+  }
+  return media.stages.map((key) => ({
+    key,
+    state: stageState(byStage.get(key) ?? [], runFinished),
+  }));
+}
+
+export function repeatedItems<Step extends StepStatus>(
+  media: PresetMediaRead,
+  steps: readonly Step[],
+): { number: number; step: Step }[] {
+  const repeated = media.repeated;
+  if (repeated === null) return [];
+  const prefix = repeated.group + "@";
+  const suffix = "." + repeated.step;
+  return steps.flatMap((step) => {
+    const key = step.step_key;
+    if (!key.startsWith(prefix) || !key.endsWith(suffix)) return [];
+    const digits = key.slice(prefix.length, key.length - suffix.length);
+    return /^\d+$/.test(digits) ? [{ number: Number(digits), step }] : [];
+  }).sort((left, right) => left.number - right.number);
 }
 
 function field(value: unknown, path: readonly string[]): unknown {
@@ -90,11 +133,11 @@ function failureReason(error: unknown): string | null {
   return typeof message === "string" ? message.slice(0, 2000) : null;
 }
 
-export async function readVideoRun(
+export async function readRunMedia(
   transaction: PgTransactionClient,
   organizationId: string,
   runId: string,
-): Promise<VideoRun> {
+): Promise<RunMedia> {
   const run = (await transaction.query<
     { status: string; budget_limit_usd: string; name: string | null }
   >(
@@ -108,10 +151,11 @@ export async function readVideoRun(
     [organizationId, runId],
   )).rows[0];
   if (!run) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  if (run.name !== VIDEO_WORKFLOW_NAME) {
+  const media = mediaReadFor(run.name);
+  if (media === null) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "run_not_video" },
+      params: { reason: "run_has_no_media_stages" },
     });
   }
   const steps = (await transaction.query<StepRow>(
@@ -139,17 +183,7 @@ export async function readVideoRun(
       parseMicroUsd(budget.reservedUsd, "run_reserved"),
   );
   const finished = ["completed", "failed", "canceled"].includes(run.status);
-  const byStage = new Map<VideoFactoryStage, string[]>();
-  for (const step of steps) {
-    const stage = VIDEO_FACTORY_STEP_STAGES[baseStepKey(step.step_key)];
-    if (stage === undefined) continue;
-    byStage.set(stage, [...(byStage.get(stage) ?? []), step.status]);
-  }
-  const clips = steps
-    .map((step) => ({ step, match: CLIP_KEY.exec(step.step_key) }))
-    .filter((entry) => entry.match !== null)
-    .map((entry) => ({ number: Number(entry.match![1]), step: entry.step }))
-    .sort((a, b) => a.number - b.number);
+  const clips = repeatedItems(media, steps);
   const sceneIds = clips.map((clip) => sceneArtifactId(clip.step.input))
     .filter((id): id is string => id !== null);
   const names = new Map(
@@ -205,14 +239,11 @@ export async function readVideoRun(
       order by question.decided_at, question.id`,
     [organizationId, runId],
   )).rows;
-  return contractSchemas.VideoRun.parse({
+  return contractSchemas.RunMedia.parse({
     runId,
     capUsd: run.budget_limit_usd,
     spentUsd: spent,
-    stages: VIDEO_FACTORY_STAGES.map((key) => ({
-      key,
-      state: stageState(byStage.get(key) ?? [], finished),
-    })),
+    stages: mediaStages(media, steps, finished),
     scenes: clips.map(({ number, step }) => {
       const sceneId = sceneArtifactId(step.input);
       const state = sceneState(step.status);

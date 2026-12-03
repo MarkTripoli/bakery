@@ -96,7 +96,7 @@ import { rereadRequests } from "../task-requests/reread.ts";
 
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
 import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
-import { useVideoRun } from "../task-video/VideoRunPanel.tsx";
+import { useRunMedia } from "../task-media/RunMediaPanel.tsx";
 import { TurnStatus } from "./TurnStatus.tsx";
 
 const POLL_MS = 3_000;
@@ -501,7 +501,7 @@ export function TaskConversation(
     enabled: enabled && content && task.currentRunId !== null,
     refetchInterval: poll,
   });
-  const videoRead = useVideoRun(
+  const videoRead = useRunMedia(
     content && enabled ? task.currentRunId : null,
   );
   const video = videoRead.data !== undefined;

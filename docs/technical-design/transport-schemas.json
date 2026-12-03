@@ -42286,7 +42286,7 @@
         "status": "The provider's status after the test."
       }
     },
-    "VideoRun": {
+    "RunMedia": {
       "fields": [
         "runId",
         "capUsd",
@@ -42299,36 +42299,41 @@
         "runId": "uuid",
         "capUsd": "decimal",
         "spentUsd": "decimal",
-        "stages": "VideoRunStage[]",
-        "scenes": "VideoRunScene[]",
-        "cuts": "VideoRunCut[]"
+        "stages": "RunMediaStage[]",
+        "scenes": "RunMediaScene[]",
+        "cuts": "RunMediaCut[]"
       },
       "fieldDescriptions": {
-        "runId": "The video run this describes.",
+        "runId": "The run this describes.",
         "capUsd": "The run's budget cap in US dollars; the run stops before spending past it.",
         "spentUsd": "What the run has spent so far in US dollars: settled media and agent costs, plus what open calls still hold.",
-        "stages": "The six stages a person follows, in order, each with its state now.",
-        "scenes": "One row per storyboard scene, in scene order, each with its clip's state.",
-        "cuts": "Every rendered cut of the video, newest first."
+        "stages": "The stages the run's preset declares, in order, each with its state now.",
+        "scenes": "One row per repeated item the preset declares, such as a storyboard scene, in order, each with its step's state.",
+        "cuts": "Every rendered cut of the run's media, newest first."
       },
-      "description": "A video run read for its task page: spend against the cap, the six stages, each scene's clip and every rendered cut."
+      "description": "A media run read for its task page: spend against the cap, the stages its preset declares, each repeated item and every rendered cut."
     },
-    "VideoRunStage": {
+    "RunMediaStage": {
       "fields": [
         "key",
         "state"
       ],
       "fieldTypes": {
-        "key": "enum(script|storyboard|scenes|cut|approve|publish)",
+        "key": "string",
         "state": "enum(waiting|running|done|failed|skipped)"
       },
+      "fieldBounds": {
+        "key": {
+          "maxLength": 64
+        }
+      },
       "fieldDescriptions": {
-        "key": "Which stage this is.",
+        "key": "Which stage this is: a stage key the run's preset declares.",
         "state": "waiting before any of its steps start; running while one runs or waits; done when they all finished; failed when one failed; skipped when the run will not reach it."
       },
-      "description": "One stage of a video run and its state."
+      "description": "One stage of a media run and its state."
     },
-    "VideoRunScene": {
+    "RunMediaScene": {
       "fields": [
         "number",
         "shows",
@@ -42377,9 +42382,9 @@
         "durationMs": "The clip's length in milliseconds when the provider reported it, else null.",
         "costUsd": "What the clip cost in US dollars once settled, else what it holds, or null before it reserves anything."
       },
-      "description": "One storyboard scene of a video run and the state of its clip."
+      "description": "One repeated item of a media run, such as a storyboard scene, and the state of its step."
     },
-    "VideoRunCut": {
+    "RunMediaCut": {
       "fields": [
         "number",
         "artifactId",
@@ -42447,7 +42452,7 @@
         "decidedAt": "When the approver decided on this cut, or null while nobody has decided.",
         "decisionNote": "The note the approver left with the decision, such as what to change, or null when there is none."
       },
-      "description": "One rendered cut of a video run."
+      "description": "One rendered cut of a media run."
     }
   },
   "pageEnvelope": {

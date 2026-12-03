@@ -10,7 +10,10 @@ import {
   type DeliverTemplateId,
 } from "./deliver-templates.ts";
 import { CONTENT_FACTORY_DEFINITION } from "./content-factory-template.ts";
-import { VIDEO_FACTORY_DEFINITION } from "./video-factory-template.ts";
+import {
+  VIDEO_FACTORY_DEFINITION,
+  VIDEO_FACTORY_MEDIA_READ,
+} from "./video-factory-template.ts";
 
 export const WORKFLOW_PRESET_IDS = Object.freeze(
   [
@@ -59,6 +62,12 @@ export type WorkflowPresetDocument = Readonly<{
     >
   >;
   steps: readonly Readonly<Record<string, unknown>>[];
+}>;
+
+export type PresetMediaRead = Readonly<{
+  stages: readonly string[];
+  stepStages: Readonly<Record<string, string>>;
+  repeated: Readonly<{ group: string; step: string }> | null;
 }>;
 
 /** The flat form, under the name every reader knows it by today. */
@@ -142,6 +151,7 @@ export type WorkflowPresetDefinition = Readonly<{
    * stage can wait for a human today; the others run automatically.
    */
   stages: readonly WorkflowStageDefinition[];
+  media?: PresetMediaRead;
 }>;
 
 /** Longest instruction text, in UTF-16 code units, the implement step accepts. */
@@ -585,6 +595,7 @@ function videoFactoryPreset(): WorkflowPresetDefinition {
     sourceYaml: JSON.stringify(VIDEO_FACTORY_DEFINITION, null, 2),
     spec: VIDEO_FACTORY_DEFINITION,
     stages: Object.freeze([]),
+    media: VIDEO_FACTORY_MEDIA_READ,
   });
 }
 

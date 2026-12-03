@@ -56,7 +56,7 @@ import {
   approvalCopy,
   approvalSubject,
 } from "./task-step-approval/approval-copy.ts";
-import { useVideoRun } from "./task-video/VideoRunPanel.tsx";
+import { useRunMedia } from "./task-media/RunMediaPanel.tsx";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
@@ -295,7 +295,7 @@ export function TaskRunSection(
       repeated,
     )
     : stepName(null);
-  const videoRead = useVideoRun(content ? runId : null).data;
+  const videoRead = useRunMedia(content ? runId : null).data;
   const video = videoRead !== undefined;
   const recutCut = videoRead?.cuts[0];
   const recutting = recutCut?.decision === "request_changes"
@@ -481,9 +481,14 @@ export function TaskRunSection(
     }
     if (recutting !== null && current.status === "running") {
       return (
-        <UI.Text data-placement="line">
-          {t("tasks.video.recutAnnounce", { next: recutting })}
-        </UI.Text>
+        <>
+          <UI.Text data-placement="line">
+            {t("tasks.video.recutAnnounce", { next: recutting })}
+          </UI.Text>
+          <UI.Button onClick={onReviewStep}>
+            {copy.review}
+          </UI.Button>
+        </>
       );
     }
     if (waitingOnYou && online) {

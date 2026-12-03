@@ -49,7 +49,7 @@ import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
-import { VideoRunPanel } from "./task-video/VideoRunPanel.tsx";
+import { RunMediaPanel } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { TaskStartRun } from "./TaskStartRun.tsx";
 import { RunPreviewCard } from "./RunPreviewCard.tsx";
@@ -669,7 +669,7 @@ function Detail(
             <UI.Stack gap="standard">
               {isContentTask(task)
                 ? (
-                  <VideoRunPanel
+                  <RunMediaPanel
                     key={`video-${task.currentRunId}`}
                     taskId={id}
                     runId={task.currentRunId}

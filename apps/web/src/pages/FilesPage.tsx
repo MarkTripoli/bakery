@@ -36,7 +36,7 @@ import {
 } from "./files/files-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 import { unplacedStepTitle } from "./task-timeline.ts";
-import { durationText } from "./task-video/VideoRunPanel.tsx";
+import { durationText } from "./task-media/RunMediaPanel.tsx";
 
 /** The files browser (#445): the top folders, one folder's entries, or the Library copy. */
 export function FilesPage({ path }: { readonly path: string }) {
@@ -215,7 +215,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     isVideo(item)
       ? (
         <UI.Inline gap="compact">
-          <UI.VideoPoster />
+          <UI.MediaPoster />
           {name(item)}
         </UI.Inline>
       )

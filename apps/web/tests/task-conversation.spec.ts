@@ -6103,14 +6103,19 @@ async function openContentRun(
     (route) => route.fulfill({ json: { requests: [] } }),
   );
   await page.route(
-    `**/v1/runs/${runId}/video`,
+    `**/v1/runs/${runId}/media`,
     async (route) => {
       await videoReadHeld;
       return video === null
         ? route.fulfill({
           status: 409,
           contentType: "application/problem+json",
-          json: problem(409, "STATE_CONFLICT", false, "run_not_video"),
+          json: problem(
+            409,
+            "STATE_CONFLICT",
+            false,
+            "run_has_no_media_stages",
+          ),
         })
         : route.fulfill({ json: video });
     },
@@ -6487,9 +6492,9 @@ test.describe("a video task", () => {
         "Close to the cap. The run stops if it reaches $20.00.",
       ),
     ).toBeVisible();
-    await page.unroute(`**/v1/runs/${runId}/video`);
+    await page.unroute(`**/v1/runs/${runId}/media`);
     await page.route(
-      `**/v1/runs/${runId}/video`,
+      `**/v1/runs/${runId}/media`,
       (route) => route.fulfill({ json: videoRead({ spentUsd: "20.000000" }) }),
     );
     await page.reload();
@@ -6691,6 +6696,60 @@ test.describe("a video task's approval", () => {
     await expect(page.getByText("The run has ended.")).toHaveCount(0);
     await page.mouse.move(5, 5);
     await still(page, "task-video-recutting");
+    const cutArtifactId = "00000000-0000-4000-8000-000000000791";
+    const cut1 = "00000000-0000-4000-8000-000000000793";
+    const cutDigest = createHash("sha256").update(DEMO_WEBM).digest("hex");
+    await page.route(
+      `**/v1/artifacts/${cutArtifactId}/versions*`,
+      (route) =>
+        route.fulfill({
+          json: page_([{
+            ...versionFixture(
+              { ...notesArtifact, id: cutArtifactId },
+              cut1,
+              1,
+              "video/webm",
+              DEMO_WEBM.length,
+            ),
+            sha256: cutDigest,
+          }]),
+        }),
+    );
+    await page.route(
+      `**/v1/artifact-versions/${cut1}/probe`,
+      (route) =>
+        route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          json: problem(404, "RESOURCE_NOT_FOUND"),
+        }),
+    );
+    await page.route(
+      `**/v1/artifact-versions/${cut1}/content*`,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          headers: {
+            "content-type": "video/webm",
+            "content-length": String(DEMO_WEBM.length),
+            etag: `"${cutDigest}"`,
+          },
+          body: DEMO_WEBM,
+        }),
+    );
+    await page.getByRole("button", { name: "Review the video" }).click();
+    const pane = page.locator('[data-ui-region="step-approval"]');
+    await expect(pane).toBeVisible();
+    await expect(pane.getByText("Making cut 2…")).toBeVisible();
+    await expect(pane).toContainText("Cut the second scene shorter.");
+    const player = pane.locator('[data-video-cut="1"]');
+    await expect(player).toContainText("Cut 1");
+    await expect(pane.locator("video")).toBeVisible();
+    await expect(
+      pane.getByRole("button", { name: "Approve", exact: true }),
+    ).toHaveCount(0);
+    await page.mouse.move(5, 5);
+    await still(page, "task-video-recutting-pane");
   });
 });
 

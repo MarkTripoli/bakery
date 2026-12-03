@@ -499,7 +499,7 @@ function fakeApi(
     listWorkflowEditProposals: rejecting,
     getWorkflowEditProposal: rejecting,
     decideWorkflowEditProposal: rejecting,
-    readVideoRun: rejecting,
+    readRunMedia: rejecting,
   };
 }
 

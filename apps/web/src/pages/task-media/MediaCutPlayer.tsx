@@ -7,9 +7,9 @@ import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { ArtifactPreviewBody } from "../ArtifactContentPreview.tsx";
 import { formatFileSize } from "../file-size.ts";
-import { durationText, useVideoRun } from "./VideoRunPanel.tsx";
+import { durationText, useRunMedia } from "./RunMediaPanel.tsx";
 
-export function VideoCutPlayer(
+export function MediaCutPlayer(
   { runId, nameOf = () => null }: {
     readonly runId: string;
     readonly nameOf?: (principalId: string | null) => string | null;
@@ -18,7 +18,7 @@ export function VideoCutPlayer(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t, locale, timeZone } = useI18n();
-  const read = useVideoRun(runId);
+  const read = useRunMedia(runId);
   const latest = read.data?.cuts[0];
   const version = useQuery({
     ...artifactVersionAmongQueryOptions(
@@ -82,7 +82,7 @@ export function VideoCutPlayer(
         )
         : (
           <UI.Inline gap="compact">
-            <UI.VideoPoster />
+            <UI.MediaPoster />
             <UI.Text variant="muted">{t("tasks.video.loading")}</UI.Text>
           </UI.Inline>
         )}

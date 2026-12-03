@@ -503,7 +503,7 @@
 .ui-inline[data-touch-targets="coarse"] {
   --target-min: var(--target-coarse);
 }
-.ui-video-poster {
+.ui-media-poster {
   align-items: center;
   background: var(--color-surface-subtle);
   border-radius: var(--radius-control);

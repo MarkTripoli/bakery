@@ -927,10 +927,10 @@
       "context": "desktop-light-fine"
     },
     {
-      "id": "ui.videoPoster.contract.desktop-light-fine",
-      "catalogId": "ui.videoPoster",
+      "id": "ui.mediaPoster.contract.desktop-light-fine",
+      "catalogId": "ui.mediaPoster",
       "requiredCaseId": "contract",
-      "storyId": "bakery-atoms-videoposter--contract",
+      "storyId": "bakery-atoms-mediaposter--contract",
       "context": "desktop-light-fine"
     },
     {

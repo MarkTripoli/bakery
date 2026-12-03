@@ -515,7 +515,7 @@ Deno.test("request changes sends the cut to an editor, renders a new version and
           decisionNote: string | null;
         }[];
       }>(
-        await apiCall(fixture, fixture, "GET", "/v1/runs/" + run.id + "/video"),
+        await apiCall(fixture, fixture, "GET", "/v1/runs/" + run.id + "/media"),
         200,
       );
       const decided = JSON.stringify(read.cuts);
@@ -765,7 +765,7 @@ Deno.test("the video read shows spend against the cap, the six stages, each scen
           sizeBytes: number;
         }[];
       }>(
-        await apiCall(fixture, fixture, "GET", `/v1/runs/${run.id}/video`),
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${run.id}/media`),
         200,
       );
       const shown = JSON.stringify(read);
@@ -862,7 +862,7 @@ Deno.test("the video read is not found to another organization and to a non-memb
     const stranger = await seedOrganization(fixture, "stranger", {
       role: "admin",
     });
-    const path = `/v1/runs/${run.id}/video`;
+    const path = `/v1/runs/${run.id}/media`;
     const fromOtherOrganization = await apiCall(
       fixture,
       {

@@ -992,14 +992,14 @@ export const clientManifest = {
     {
       "group": "Work",
       "method": "GET",
-      "path": "/v1/runs/{id}/video",
-      "action": "runs.video",
+      "path": "/v1/runs/{id}/media",
+      "action": "runs.media",
       "access": "Developer",
       "permission": "run:read",
       "input": "IdPath",
-      "output": "VideoRun",
+      "output": "RunMedia",
       "event": "",
-      "mcp": "bakery_runs_video",
+      "mcp": "bakery_runs_media",
       "idempotency": "read",
       "errors": [
         "AUTH_REQUIRED",
@@ -21763,7 +21763,7 @@ export const clientManifest = {
             "runSteps.list",
             "runActivity.list",
             "runSteps.given",
-            "runs.video",
+            "runs.media",
             "output.streams.list",
             "output.streams.read",
             "runs.controlCapabilities",
@@ -54580,7 +54580,7 @@ export const clientManifest = {
                   "runSteps.list",
                   "runActivity.list",
                   "runSteps.given",
-                  "runs.video",
+                  "runs.media",
                   "output.streams.list",
                   "output.streams.read",
                   "runs.controlCapabilities",
@@ -82093,7 +82093,7 @@ export const clientManifest = {
             "runSteps.list",
             "runActivity.list",
             "runSteps.given",
-            "runs.video",
+            "runs.media",
             "output.streams.list",
             "output.streams.read",
             "runs.controlCapabilities",
@@ -139519,7 +139519,7 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "What happened when Bakery started and destroyed one tiny sandbox with the provider."
     },
-    "VideoRun": {
+    "RunMedia": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
@@ -139527,7 +139527,7 @@ export const clientManifest = {
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "The video run this describes."
+          "description": "The run this describes."
         },
         "capUsd": {
           "type": "string",
@@ -139546,15 +139546,8 @@ export const clientManifest = {
             "properties": {
               "key": {
                 "type": "string",
-                "enum": [
-                  "script",
-                  "storyboard",
-                  "scenes",
-                  "cut",
-                  "approve",
-                  "publish"
-                ],
-                "description": "Which stage this is."
+                "maxLength": 64,
+                "description": "Which stage this is: a stage key the run's preset declares. RunMediaStage.key must contain at most 64 characters."
               },
               "state": {
                 "type": "string",
@@ -139573,9 +139566,9 @@ export const clientManifest = {
               "state"
             ],
             "additionalProperties": false,
-            "description": "The six stages a person follows, in order, each with its state now. Each array item follows this format."
+            "description": "The stages the run's preset declares, in order, each with its state now. Each array item follows this format."
           },
-          "description": "The six stages a person follows, in order, each with its state now."
+          "description": "The stages the run's preset declares, in order, each with its state now."
         },
         "scenes": {
           "type": "array",
@@ -139586,21 +139579,21 @@ export const clientManifest = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 9007199254740991,
-                "description": "The scene's place in the storyboard, from 1. VideoRunScene.number must be at least 1."
+                "description": "The scene's place in the storyboard, from 1. RunMediaScene.number must be at least 1."
               },
               "shows": {
                 "anyOf": [
                   {
                     "type": "string",
                     "maxLength": 200,
-                    "description": "What the scene shows: its storyboard file name, or null before the storyboard names it. VideoRunScene.shows must contain at most 200 characters."
+                    "description": "What the scene shows: its storyboard file name, or null before the storyboard names it. RunMediaScene.shows must contain at most 200 characters."
                   },
                   {
                     "type": "null",
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunScene.shows may be null in this transport value."
+                "description": "RunMediaScene.shows may be null in this transport value."
               },
               "state": {
                 "type": "string",
@@ -139625,21 +139618,21 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunScene.startedAt may be null in this transport value."
+                "description": "RunMediaScene.startedAt may be null in this transport value."
               },
               "reason": {
                 "anyOf": [
                   {
                     "type": "string",
                     "maxLength": 2000,
-                    "description": "Why the clip failed, or null unless it did. VideoRunScene.reason must contain at most 2000 characters."
+                    "description": "Why the clip failed, or null unless it did. RunMediaScene.reason must contain at most 2000 characters."
                   },
                   {
                     "type": "null",
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunScene.reason may be null in this transport value."
+                "description": "RunMediaScene.reason may be null in this transport value."
               },
               "durationMs": {
                 "anyOf": [
@@ -139647,14 +139640,14 @@ export const clientManifest = {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991,
-                    "description": "The clip's length in milliseconds when the provider reported it, else null. VideoRunScene.durationMs must be at least 0."
+                    "description": "The clip's length in milliseconds when the provider reported it, else null. RunMediaScene.durationMs must be at least 0."
                   },
                   {
                     "type": "null",
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunScene.durationMs may be null in this transport value."
+                "description": "RunMediaScene.durationMs may be null in this transport value."
               },
               "costUsd": {
                 "anyOf": [
@@ -139668,7 +139661,7 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunScene.costUsd may be null in this transport value."
+                "description": "RunMediaScene.costUsd may be null in this transport value."
               }
             },
             "required": [
@@ -139681,9 +139674,9 @@ export const clientManifest = {
               "costUsd"
             ],
             "additionalProperties": false,
-            "description": "One row per storyboard scene, in scene order, each with its clip's state. Each array item follows this format."
+            "description": "One row per repeated item the preset declares, such as a storyboard scene, in order, each with its step's state. Each array item follows this format."
           },
-          "description": "One row per storyboard scene, in scene order, each with its clip's state."
+          "description": "One row per repeated item the preset declares, such as a storyboard scene, in order, each with its step's state."
         },
         "cuts": {
           "type": "array",
@@ -139694,7 +139687,7 @@ export const clientManifest = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 9007199254740991,
-                "description": "Which cut this is, from 1 for the first render. VideoRunCut.number must be at least 1."
+                "description": "Which cut this is, from 1 for the first render. RunMediaCut.number must be at least 1."
               },
               "artifactId": {
                 "type": "string",
@@ -139723,34 +139716,34 @@ export const clientManifest = {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991,
-                    "description": "The cut's length in milliseconds as the probe measured it, or null before it has. VideoRunCut.durationMs must be at least 0."
+                    "description": "The cut's length in milliseconds as the probe measured it, or null before it has. RunMediaCut.durationMs must be at least 0."
                   },
                   {
                     "type": "null",
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunCut.durationMs may be null in this transport value."
+                "description": "RunMediaCut.durationMs may be null in this transport value."
               },
               "sizeBytes": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "The cut's size in bytes. VideoRunCut.sizeBytes must be at least 0."
+                "description": "The cut's size in bytes. RunMediaCut.sizeBytes must be at least 0."
               },
               "mediaType": {
                 "anyOf": [
                   {
                     "type": "string",
                     "maxLength": 200,
-                    "description": "The cut's media type, for example video/mp4. VideoRunCut.mediaType must contain at most 200 characters."
+                    "description": "The cut's media type, for example video/mp4. RunMediaCut.mediaType must contain at most 200 characters."
                   },
                   {
                     "type": "null",
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunCut.mediaType may be null in this transport value."
+                "description": "RunMediaCut.mediaType may be null in this transport value."
               },
               "createdAt": {
                 "type": "string",
@@ -139774,7 +139767,7 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunCut.decision may be null in this transport value."
+                "description": "RunMediaCut.decision may be null in this transport value."
               },
               "decidedBy": {
                 "anyOf": [
@@ -139789,7 +139782,7 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunCut.decidedBy may be null in this transport value."
+                "description": "RunMediaCut.decidedBy may be null in this transport value."
               },
               "decidedAt": {
                 "anyOf": [
@@ -139804,21 +139797,21 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunCut.decidedAt may be null in this transport value."
+                "description": "RunMediaCut.decidedAt may be null in this transport value."
               },
               "decisionNote": {
                 "anyOf": [
                   {
                     "type": "string",
                     "maxLength": 8000,
-                    "description": "The note the approver left with the decision, such as what to change, or null when there is none. VideoRunCut.decisionNote must contain at most 8000 characters."
+                    "description": "The note the approver left with the decision, such as what to change, or null when there is none. RunMediaCut.decisionNote must contain at most 8000 characters."
                   },
                   {
                     "type": "null",
                     "description": "Null indicates that the value is unavailable."
                   }
                 ],
-                "description": "VideoRunCut.decisionNote may be null in this transport value."
+                "description": "RunMediaCut.decisionNote may be null in this transport value."
               }
             },
             "required": [
@@ -139836,9 +139829,9 @@ export const clientManifest = {
               "decisionNote"
             ],
             "additionalProperties": false,
-            "description": "Every rendered cut of the video, newest first. Each array item follows this format."
+            "description": "Every rendered cut of the run's media, newest first. Each array item follows this format."
           },
-          "description": "Every rendered cut of the video, newest first."
+          "description": "Every rendered cut of the run's media, newest first."
         }
       },
       "required": [
@@ -139850,7 +139843,7 @@ export const clientManifest = {
         "cuts"
       ],
       "additionalProperties": false,
-      "description": "A video run read for its task page: spend against the cap, the six stages, each scene's clip and every rendered cut."
+      "description": "A media run read for its task page: spend against the cap, the stages its preset declares, each repeated item and every rendered cut."
     }
   }
 } as const;

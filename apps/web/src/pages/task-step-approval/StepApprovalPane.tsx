@@ -7,8 +7,8 @@ import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
 import { approvalCopy, approvalSubject } from "./approval-copy.ts";
 import { type Decision, decisionOf, refusalOf, stepName } from "./model.ts";
 import { useStepApproval } from "./use-step-approval.ts";
-import { VideoCutPlayer } from "../task-video/VideoCutPlayer.tsx";
-import { useVideoRun } from "../task-video/VideoRunPanel.tsx";
+import { MediaCutPlayer } from "../task-media/MediaCutPlayer.tsx";
+import { useRunMedia } from "../task-media/RunMediaPanel.tsx";
 
 type Asking = "request_changes" | "reject" | null;
 
@@ -35,7 +35,7 @@ export function StepApprovalPane(
   const [empty, setEmpty] = useState(false);
   const approval = read.approval ?? read.latest;
   const open = read.approval !== null;
-  const videoRead = useVideoRun(content ? runId : null).data;
+  const videoRead = useRunMedia(content ? runId : null).data;
   const video = videoRead !== undefined;
   const shownCut = videoRead?.cuts[0];
   const recutting = shownCut !== undefined && !open &&
@@ -152,7 +152,7 @@ export function StepApprovalPane(
           </UI.Text>
         )}
         {approval && <UI.Text>{approval.prompt}</UI.Text>}
-        {content ? <VideoCutPlayer runId={runId} nameOf={read.nameOf} /> : null}
+        {content ? <MediaCutPlayer runId={runId} nameOf={read.nameOf} /> : null}
         <UI.Link
           href="#task-run-artifacts"
           variant="sentence"

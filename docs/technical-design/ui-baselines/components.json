@@ -26294,12 +26294,12 @@
       }
     },
     {
-      "id": "ui.videoPoster",
-      "name": "VideoPoster",
+      "id": "ui.mediaPoster",
+      "name": "MediaPoster",
       "description": "A 48 px muted box with a film glyph that stands in for a video's poster frame until one exists.",
       "level": "atom",
       "owner": "Mark Tripoli",
-      "storyTitle": "Bakery/Atoms/VideoPoster",
+      "storyTitle": "Bakery/Atoms/MediaPoster",
       "usage": {
         "whenToUse": "A 48 px muted box with a film glyph that stands in for a video's poster frame until one exists.",
         "whenNotToUse": "Show a real image with Avatar or the artifact preview once a poster frame exists.",
@@ -26378,7 +26378,7 @@
       "coverage": {
         "automated": {
           "theme:light": [
-            "runtime:ui.videoPoster.contract.desktop-light-fine"
+            "runtime:ui.mediaPoster.contract.desktop-light-fine"
           ],
           "theme:dark": [
             "suite:storybook.canonical-dark-axe"
@@ -26390,10 +26390,10 @@
             "suite:storybook.canonical-reflow"
           ],
           "layout:rail": [
-            "runtime:ui.videoPoster.contract.desktop-light-fine"
+            "runtime:ui.mediaPoster.contract.desktop-light-fine"
           ],
           "pointer:fine": [
-            "runtime:ui.videoPoster.contract.desktop-light-fine"
+            "runtime:ui.mediaPoster.contract.desktop-light-fine"
           ],
           "pointer:coarse": [
             "suite:storybook.coarse-targets"
