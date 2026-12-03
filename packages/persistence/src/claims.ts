@@ -21,6 +21,11 @@ import {
 } from "./machine-readiness.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { executionActionCapabilities } from "./action-admission.ts";
+import {
+  otherLiveFolderWriterSql,
+  takeFilesFolder,
+  writtenFolderSql,
+} from "./files-workspace-holds.ts";
 import { hasHeldJobBudgetReservation } from "./budget-admission.ts";
 import {
   markJobAssignmentPayloadInvalid,
@@ -462,6 +467,18 @@ export function createClaimsRepository(
                and claim_step.id = jobs.run_step_id
              limit 1
           ) as acts_for_principal_type,
+          run_step_id,
+          (
+            select ${
+          writtenFolderSql("claim_step.step_key", "candidate_run.snapshot")
+        }
+              from bakery.run_steps claim_step
+              join bakery.workflow_runs candidate_run
+                on candidate_run.organization_id = claim_step.organization_id
+               and candidate_run.id = claim_step.run_id
+             where claim_step.organization_id = jobs.organization_id
+               and claim_step.id = jobs.run_step_id
+          ) as written_folder_id,
           (
             select event.traceparent
               from bakery.run_steps claim_step
@@ -536,6 +553,24 @@ export function createClaimsRepository(
                 and candidate_task.status not in ('completed', 'failed', 'canceled')
                 and candidate_task.current_run_id = candidate_run.id
            )
+         )
+         and not exists (
+           select 1
+             from bakery.run_steps writing_step
+             join bakery.workflow_runs writing_run
+               on writing_run.organization_id = writing_step.organization_id
+              and writing_run.id = writing_step.run_id
+            where writing_step.organization_id = jobs.organization_id
+              and writing_step.id = jobs.run_step_id
+              and ${
+          otherLiveFolderWriterSql(
+            "jobs.organization_id",
+            `array[${
+              writtenFolderSql("writing_step.step_key", "writing_run.snapshot")
+            }]`,
+            "writing_step.id",
+          )
+        }
          )
          and ($3::text[] is null or action = any($3::text[]))
          and (
@@ -622,6 +657,8 @@ export function createClaimsRepository(
           acts_for_principal_id: string | null;
           acts_for_principal_type: string | null;
           original_traceparent: string | null;
+          run_step_id: string | null;
+          written_folder_id: string | null;
         }>("fetch forward 1 from claim_candidates");
         const row = jobs.rows[0];
         if (!row) {
@@ -761,6 +798,18 @@ export function createClaimsRepository(
           } else {
             await transaction.query("rollback to savepoint claim_candidate");
           }
+          await transaction.query("release savepoint claim_candidate");
+          continue;
+        }
+        if (
+          row.run_step_id !== null && row.written_folder_id !== null &&
+          !await takeFilesFolder(transaction, {
+            organizationId,
+            folderId: row.written_folder_id,
+            runStepId: row.run_step_id,
+          })
+        ) {
+          await transaction.query("rollback to savepoint claim_candidate");
           await transaction.query("release savepoint claim_candidate");
           continue;
         }

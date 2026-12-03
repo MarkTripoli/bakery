@@ -166,6 +166,14 @@ export {
   liveEffectsHoldReservations,
   noLiveEffectOnReservationsSql,
 } from "./external-effect-holds.ts";
+export {
+  otherLiveFolderWriterSql,
+  otherStepWritesFolders,
+  shareFilesFoldersForAttempt,
+  takeFilesFolder,
+  takeStepFilesFolder,
+  writtenFolderSql,
+} from "./files-workspace-holds.ts";
 export type {
   OutputBatchRead,
   OutputStreamDiscoveryPosition,

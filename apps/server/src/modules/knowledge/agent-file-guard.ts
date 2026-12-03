@@ -10,7 +10,10 @@
 
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError } from "@bakery/contracts/http";
-import type { PgTransactionClient } from "@bakery/persistence";
+import {
+  type PgTransactionClient,
+  shareFilesFoldersForAttempt,
+} from "@bakery/persistence";
 import { attemptOrigin } from "../auth/application/agent-power-grants.ts";
 import {
   agentAreaRefusal,
@@ -28,6 +31,7 @@ import {
   connectionMountKey,
   declaredTreeAreas,
   grantRefusal,
+  mountedFolderOf,
   pathSpellingRefusal,
   personalOwnerOf,
   principalAuthorityRefusal,
@@ -163,6 +167,7 @@ export type AgentFileWriteScope = Readonly<{
   defaults?: Readonly<{
     declared: readonly AgentTreeArea[];
     own: AgentOwnPlaces;
+    mounted?: string;
   }>;
 }>;
 
@@ -241,9 +246,10 @@ export async function assertAgentFileWrite(
     const defaults = scope.defaults;
     if (
       defaults === undefined ||
-      !defaults.declared.includes(
-        agentTreeAreaOf(chainEntries(chain), defaults.own),
-      )
+      !(underMount(chain, defaults.mounted) ||
+        defaults.declared.includes(
+          agentTreeAreaOf(chainEntries(chain), defaults.own),
+        ))
     ) forbidden(decision.refusal);
     fileGrantId = null;
     grantedById = scope.principalId;
@@ -299,7 +305,15 @@ export type AgentFileReadScope = Readonly<{
    */
   reviewedOutput?: boolean;
   boundConnections?: readonly string[];
+  mounted?: string;
 }>;
+
+function underMount(
+  chain: readonly ChainRow[],
+  mounted: string | undefined,
+): boolean {
+  return chain.some((row) => row.id === mounted);
+}
 
 function underBoundConnection(
   entries: readonly ChainEntry[],
@@ -338,16 +352,17 @@ function agentReadRefusal(
     folderChain: chain.map((row) => row.id),
     now: scope.now,
   });
-  const refusal = scope.reviewedOutput === true
-    ? undefined
-    : agentReadAreaRefusal({
-      area,
-      declared: scope.declared,
-      liveGrant: grant.grant,
-      personalOwnerId: personalOwnerOf(entries),
-      boundConnection: area === AgentTreeArea.Connections &&
-        underBoundConnection(entries, scope.boundConnections ?? []),
-    });
+  const refusal =
+    scope.reviewedOutput === true || underMount(chain, scope.mounted)
+      ? undefined
+      : agentReadAreaRefusal({
+        area,
+        declared: scope.declared,
+        liveGrant: grant.grant,
+        personalOwnerId: personalOwnerOf(entries),
+        boundConnection: area === AgentTreeArea.Connections &&
+          underBoundConnection(entries, scope.boundConnections ?? []),
+      });
   if (refusal !== undefined) return refusal;
   if (
     !isVisibleTo({
@@ -467,6 +482,7 @@ export async function agentReadableFileIds(
       target,
       declared: declaredTreeAreas(context.sessionScopes, AgentFileAccess.Read),
       boundConnections: boundConnectionsOf(context.sessionScopes),
+      mounted: mountedFolderOf(context.sessionScopes, AgentFileAccess.Read),
       own,
       now,
     };
@@ -518,6 +534,7 @@ export async function agentFileReadFor(
     target: scope.target,
     declared: declaredTreeAreas(context.sessionScopes, AgentFileAccess.Read),
     boundConnections: boundConnectionsOf(context.sessionScopes),
+    mounted: mountedFolderOf(context.sessionScopes, AgentFileAccess.Read),
     own: await ownPlaces(tx, scope.organizationId, origin.taskId),
     now: scope.now ?? new Date(),
     reviewedOutput: await reviewerDeclaredOutput(
@@ -598,6 +615,7 @@ export async function agentFileWriteFor(
     target: AgentFileTarget;
     rawPath?: string;
     access?: AgentFileAccess;
+    leaving?: string;
     now?: Date;
   }>,
 ): Promise<AgentWrite | null> {
@@ -611,7 +629,7 @@ export async function agentFileWriteFor(
   if (
     (await reviewerIsolationOf(tx, context, scope.organizationId)) !== null
   ) forbidden(AgentFileRefusal.ReviewerOutputsOnly);
-  return await assertAgentFileWrite(tx, {
+  const write = await assertAgentFileWrite(tx, {
     organizationId: scope.organizationId,
     principalId: scope.principalId,
     workflowId: origin.workflowId,
@@ -632,8 +650,25 @@ export async function agentFileWriteFor(
             AgentFileAccess.Write,
           ),
           own: await ownPlaces(tx, scope.organizationId, origin.taskId),
+          mounted: mountedFolderOf(
+            context.sessionScopes,
+            AgentFileAccess.Write,
+          ),
         },
       }
       : {}),
   });
+  if ((scope.access ?? "write") === "write") {
+    const chain = await folderChain(tx, scope.organizationId, scope.target.id);
+    const free = await shareFilesFoldersForAttempt(tx, {
+      organizationId: scope.organizationId,
+      attemptId,
+      folderIds: [
+        ...chain.map((row) => row.id),
+        ...(scope.leaving === undefined ? [] : [scope.leaving]),
+      ],
+    });
+    if (!free) forbidden(AgentFileRefusal.WorkspaceHeld);
+  }
+  return write;
 }
