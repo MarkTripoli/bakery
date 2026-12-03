@@ -1,0 +1,17 @@
+QAR C writer {"artifacts":[{"artifactId":"bed66ace-8c4b-425f-b83f-2361038601a2","versionId":"a983b8c7-6973-4c05-bc53-d364ba010d29","sha256":"a322f51af80b39a061e605914479bff442894b746641ca8211a9e62ef01b5f24"}],"status":"completed","handoff":{"to":"reviewer","summary":"one"},"claudeCodeVersion":"2.1.0","model":"m","telemetry":{"total_cost_usd":null}}
+QAR C reviewer {"artifacts":[{"artifactId":"a5f19497-e6e0-44bf-9fcb-3970530771eb","versionId":"a09ddd26-cef5-4ada-8087-d9ed2b9b2ea6","sha256":"8bfa3f77397c136047db6bbc21802455ee2f6adef147280a4ce49b0b4f219673"}],"status":"completed","handoff":{"to":"writer","summary":"two"},"claudeCodeVersion":"2.1.0","model":"m","telemetry":{"total_cost_usd":null}}
+QAR C after "none"
+QAR C rows [["team@1.writer","completed"],["team@2.reviewer","completed"]]
+QAR C run "needs_human"
+QAR C GET /v1/runs/{run} 200 "{\"status\":\"needs_human\"}"
+QAR C GET /v1/runs/{run}/controls 200 "{\"runId\":\"4eec8683-9b59-4f24-bbc7-ab2bfb77ee21\",\"actions\":[{\"action\":\"pause\",\"canRequest\":false,\"reason\":\"already_terminal\"},{\"action\":\"resume\",\"canRequest\":false,\"reason\":\"already_terminal\"},{\"action\":\"cancel\",\"canRequest\":false,\"reason\":\"already_terminal\"},{\"action\":\"interrupt\",\"canRequest\":false,\"reason\":\"already_terminal\"}]}"
+QAR C GET /v1/runs/{run}/requests/mine 200 "{\"requests\":[]}"
+QAR C GET /v1/approvals 400 "{\"status\":400}"
+QAR C GET /v1/questions 400 "{\"status\":400}"
+QAR C GET /v1/tasks/{task} 200 "{\"status\":\"waiting_input\"}"
+QAR B first {"status":"failed","fault":{"type":"about:blank","title":"The harness could not complete the bounded task","status":500,"detail":"The \"writer\" seat did not hand the work to one of: reviewer, escalate. What it wrote is kept in artifact 58456a02-6632-4922-8a78-f538bda392f0.","code":"FREEFORM_HANDOFF_INVALID","retryable":true}}
+QAR B second {"status":"failed","fault":{"type":"about:blank","title":"The harness could not complete the bounded task","status":500,"detail":"The \"writer\" seat did not hand the work to one of: reviewer, escalate. What it wrote is kept in artifact 550adbcf-39ea-4a73-83d3-8870f4443c09.","code":"FREEFORM_HANDOFF_INVALID","retryable":true}}
+QAR B after "none"
+QAR B rows [["team@1.writer","failed"]]
+QAR B run "failed"
+ok | 2 passed | 0 failed (26s)
