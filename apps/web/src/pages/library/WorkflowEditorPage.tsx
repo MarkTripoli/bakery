@@ -279,6 +279,26 @@ class ActivationFailed extends Error {
   }
 }
 
+type CheckFindings = Readonly<{
+  byStep: ReadonlyMap<string, string>;
+  skillOnly: ReadonlySet<string>;
+  refused: ReadonlySet<string>;
+  refusedElsewhere: boolean;
+  unmapped: readonly string[];
+  workflow: readonly string[];
+  unboundActions: ReadonlySet<string>;
+}>;
+
+const NO_FINDINGS: CheckFindings = {
+  byStep: new Map(),
+  skillOnly: new Set(),
+  refused: new Set(),
+  refusedElsewhere: false,
+  unmapped: [],
+  workflow: [],
+  unboundActions: new Set(),
+};
+
 export function WorkflowEditorPage(
   { workflowId }: { readonly workflowId: string },
 ) {
@@ -839,28 +859,7 @@ export function WorkflowEditorPage(
     ),
   );
 
-  // Checking is continuous: the draft is checked against the server as it
-  // changes, and each problem lands on the step its pointer names. A problem
-  // that points at no step is the workflow's own, and the chip still counts it.
-  const [checker, setChecker] = useState<{
-    readonly byStep: ReadonlyMap<string, string>;
-    /** Steps whose only problems are skills needing a choice: their Skills section says it. */
-    readonly skillOnly: ReadonlySet<string>;
-    readonly refused: ReadonlySet<string>;
-    readonly refusedElsewhere: boolean;
-    /** Problems that name a step the page does not draw, so no card can hold them. */
-    readonly unmapped: readonly string[];
-    readonly workflow: readonly string[];
-    readonly unboundActions: ReadonlySet<string>;
-  }>({
-    byStep: new Map(),
-    skillOnly: new Set(),
-    refused: new Set(),
-    refusedElsewhere: false,
-    unmapped: [],
-    workflow: [],
-    unboundActions: new Set(),
-  });
+  const [checker, setChecker] = useState<CheckFindings>(NO_FINDINGS);
   const [checkRecord, setCheckRecord] = useState<CheckRecord>(NO_CHECK);
   const checkOrder = useRef(answerOrder()).current;
   const checkNow = (
@@ -898,6 +897,7 @@ export function WorkflowEditorPage(
     onError: (_error, { held, loops, request }) => {
       if (!checkOrder.isLatest(request)) return;
       setCheckRecord((now) => checkFailed(now, { steps: held, loops }));
+      setChecker(NO_FINDINGS);
     },
     onSuccess: ({ report, definition }, { held, loops, request }) => {
       if (!checkOrder.isLatest(request)) return;
@@ -938,15 +938,7 @@ export function WorkflowEditorPage(
       setCheckRecord((now) =>
         checkAnswered(now, { steps, loops: editor.loops })
       );
-      setChecker({
-        byStep: new Map(),
-        skillOnly: new Set(),
-        refused: new Set(),
-        refusedElsewhere: false,
-        unmapped: [],
-        workflow: [],
-        unboundActions: new Set(),
-      });
+      setChecker(NO_FINDINGS);
       return;
     }
     const timer = setTimeout(

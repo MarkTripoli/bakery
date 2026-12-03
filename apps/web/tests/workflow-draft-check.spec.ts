@@ -146,4 +146,25 @@ test.describe("workflow editor: the draft check", () => {
     gate.open();
     await expect(dialog).toContainText("No problems found.");
   });
+  test("a recheck that fails after a problem drops the old problem and offers Check again", async ({ page }) => {
+    await editor(page, async (route, call) => {
+      await route.fulfill(call === 1 ? ONE_PROBLEM : TIMED_OUT);
+    });
+    await expect(badge(page)).toHaveText("1 problem");
+    await page.locator("[data-card='review']").getByRole("button").first()
+      .focus();
+    await page.keyboard.press("Delete");
+    await expect(badge(page)).toHaveText("Not checked");
+    await expect(
+      page.getByTestId("editor-unchecked").getByRole("button", {
+        name: "Check again",
+      }),
+    ).toBeVisible();
+    const dialog = await openPublish(page);
+    await expect(dialog).toContainText(
+      "Bakery couldn't check this draft. Publishing checks it again.",
+    );
+    await expect(dialog.getByRole("button", { name: "Publish and use" }))
+      .toBeEnabled();
+  });
 });
