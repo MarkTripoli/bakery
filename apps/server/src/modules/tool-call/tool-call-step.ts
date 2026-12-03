@@ -516,6 +516,23 @@ export function createToolCallStepRunner(
     }
   }
 
+  async function probeVerdictOf(
+    organizationId: string,
+    versionId: string,
+  ): Promise<{ status: string; reason: string | null }> {
+    return await withPgTransaction(deps.database, async (tx) => {
+      const found = await tx.query<
+        { status: string; reason: string | null }
+      >(
+        `select publication_status as status, refused_reason as reason
+           from bakery.artifact_versions
+          where organization_id = $1 and id = $2`,
+        [organizationId, versionId],
+      );
+      return found.rows[0] ?? { status: "refused", reason: null };
+    });
+  }
+
   async function keepReturnedFile(
     request: EngineStepRequest,
     result: EngineStepResult,
@@ -548,6 +565,17 @@ export function createToolCallStepRunner(
         declared,
         split.file,
       );
+      const verdict = await probeVerdictOf(
+        request.organizationId,
+        saved.ref.versionId,
+      );
+      if (verdict.status === "staged") return { kind: "pending" };
+      if (verdict.status === "refused") {
+        return failed(
+          "TOOL_CALL_FILE_PROBE_REFUSED",
+          verdict.reason ?? "The probe refused the file the tool returned.",
+        );
+      }
       return {
         kind: "completed",
         output: actionResultSchema().parse({

@@ -29,6 +29,15 @@ import {
   workerFixtureCapabilities,
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { readRuntimeConfig } from "@bakery/config";
+import { forgetSandboxPreflight } from "../../apps/server/src/modules/knowledge/probe.ts";
+import { runProbeTick } from "../../apps/server/src/modules/knowledge/probe-runner.ts";
+import { probeRunnerDeps } from "../../apps/server/src/platform/probe-runner-task.ts";
+import {
+  READ_ONLY,
+  SEALED,
+  writeStub,
+} from "../helpers/probe-stub-launcher.ts";
 
 const MEDIA_SERVER = new URL(
   "../fixtures/media-mcp/media-server.sh",
@@ -336,6 +345,7 @@ async function driveRun(
   taskId: string,
   runId: string,
   decisions: ("approve" | "request_changes")[],
+  onPending?: () => Promise<void>,
 ) {
   const mcpDb = openDatabase(readTestDatabaseConfig().databaseUrl);
   try {
@@ -372,7 +382,12 @@ async function driveRun(
         "update bakery.run_steps set dispatch = dispatch - 'stepRetryAt' where run_id = $1 and dispatch ? 'stepRetryAt'",
         [runId],
       );
-      const key = await engine.findNext(runId, owner);
+      const key = await engine.findNext(runId, owner).catch((error) => {
+        if (String(error).includes("WORKFLOW_ENGINE_OWNER_LOST")) {
+          return undefined;
+        }
+        throw error;
+      });
       if (key === undefined) break;
       visited.push(key.stepKey);
       if (/(^|[.:/])(re)?approve(@\d+)?$/.test(key.stepKey)) {
@@ -385,6 +400,8 @@ async function driveRun(
       const admitted = await engine.admit(key, owner);
       if (admitted.jobId !== undefined) {
         await completeNextJob(fixture, key.stepKey);
+      } else if (!admitted.terminal) {
+        await onPending?.();
       }
     }
     return visited;
@@ -510,5 +527,179 @@ Deno.test("a video run whose budget is below the media calls' worst case is refu
         [taskId],
       )).rows.length,
       0,
+    );
+  }, { env: presetBudgetEnv }));
+
+Deno.test("each re-cut renders anew under its own key, so two re-cuts make two new versions (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      await driveRun(fixture, media, taskId, run.id, [
+        "request_changes",
+        "request_changes",
+        "approve",
+      ]);
+      const renders = media.calls.filter((call) => call.name === "render");
+      assertEquals(renders.length, 3);
+      assertEquals(
+        new Set(renders.map((call) => call.arguments.requestKey)).size,
+        3,
+      );
+      assertEquals((await cutVersions(fixture, taskId)).length, 3);
+      assertEquals(
+        (await stepsOf(fixture, run.id)).find((step) =>
+          step.step_key === "publish"
+        )?.status,
+        "completed",
+      );
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+async function requireShortVideos(fixture: WorkerFixture) {
+  const kind = await fixture.pgDatabase.query<{ id: string }>(
+    "insert into bakery.artifact_kinds (organization_id, key) values ($1, 'video') returning id",
+    [fixture.organizationId],
+  );
+  await fixture.pgDatabase.query(
+    "insert into bakery.artifact_kind_versions (organization_id, kind_id, revision, definition, digest) values ($1, $2, 1, $3, 'test-digest')",
+    [fixture.organizationId, kind.rows[0]!.id, {
+      key: "video",
+      name: "Video",
+      description: "A rendered cut.",
+      text: false,
+      facts: [],
+      rules: [{
+        type: "maxDurationSeconds",
+        severity: "require",
+        options: { value: 1 },
+      }],
+    }],
+  );
+}
+
+async function probeTick(fixture: WorkerFixture, durationMs: number) {
+  const dir = await Deno.makeTempDir();
+  const spoolDir = await Deno.makeTempDir();
+  const frame = JSON.stringify({
+    result: {
+      status: "described",
+      kind: "video",
+      mediaType: "video/mp4",
+      byteLength: 144,
+      durationMs,
+    },
+  });
+  try {
+    const launcher = await writeStub(dir, "sealed", {
+      selfTest: SEALED,
+      filesystem: READ_ONLY,
+      probe: "printf '%s' '" + frame + "'",
+    });
+    const config = readRuntimeConfig(
+      {
+        BAKERY_ENV: "test",
+        BAKERY_PROBE_SPOOL_DIR: spoolDir,
+        BAKERY_PUBLIC_BASE_URL: fixture.config.publicBaseUrl,
+      },
+      "server",
+    );
+    const built = probeRunnerDeps(config, fixture.pgDatabase);
+    forgetSandboxPreflight();
+    await runProbeTick(
+      fixture.pgDatabase,
+      {
+        ...built,
+        probeOptions: { ...built.probeOptions, launcherPath: launcher },
+      },
+      { limit: 25 },
+    );
+  } finally {
+    forgetSandboxPreflight();
+    await Deno.remove(dir, { recursive: true });
+    await Deno.remove(spoolDir, { recursive: true });
+  }
+}
+
+Deno.test("a cut the probe refuses fails the render with the probe's reason and is never published (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      await registerMediaConnection(fixture);
+      await requireShortVideos(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      await driveRun(
+        fixture,
+        media,
+        taskId,
+        run.id,
+        ["approve"],
+        () => probeTick(fixture, SCENES * 1000),
+      );
+      const failedRender = (await fixture.pgDatabase.query<
+        { status: string; error: { code: string; message: string } }
+      >(
+        "select status, error from bakery.run_steps where run_id = $1 and step_key = 'render'",
+        [run.id],
+      )).rows[0];
+      assertEquals(failedRender?.status, "failed");
+      assertEquals(failedRender?.error.code, "TOOL_CALL_FILE_PROBE_REFUSED");
+      assert(
+        failedRender?.error.message.includes("at most 1 seconds"),
+        failedRender?.error.message,
+      );
+      const steps = await stepsOf(fixture, run.id);
+      assertEquals(
+        steps.some((step) => step.step_key === "publish"),
+        false,
+      );
+      const cuts = await fixture.pgDatabase.query<{ status: string }>(
+        "select v.publication_status as status from bakery.artifact_versions v join bakery.artifacts a on a.id = v.artifact_id where a.task_id = $1 and a.artifact_type = 'video'",
+        [taskId],
+      );
+      assertEquals(cuts.rows.map((row) => row.status), ["refused"]);
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a video preset stays pinned to its first media connection and a swap is refused by name (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const first = await registerMediaConnection(fixture);
+    const taskId = await videoWorld(fixture);
+    await expectJson(await startVideo(fixture, taskId, "20"), 201);
+    await fixture.pgDatabase.query(
+      "update bakery.mcp_connections set status = 'disabled' where id = $1",
+      [first],
+    );
+    await registerMediaConnection(fixture);
+    const next = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+        body: {
+          taskType: "content",
+          title: "Second video",
+          description: "Another launch video for operators.",
+        },
+      }),
+      201,
+    );
+    const refused = await expectJson<{ code: string; reason?: string }>(
+      await startVideo(fixture, next.id, "20"),
+      409,
+    );
+    assertEquals(
+      [refused.code, refused.reason],
+      ["STATE_CONFLICT", "media_connection_changed"],
     );
   }, { env: presetBudgetEnv }));
