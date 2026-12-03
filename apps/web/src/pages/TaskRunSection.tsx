@@ -47,6 +47,7 @@ import { focusAfterPaint } from "../app/focus.ts";
 import { GivenPanel } from "./task-given/GivenPanel.tsx";
 import { useStepGiven } from "./task-given/use-step-given.ts";
 import { TaskRunSectionView } from "./task-run-section-view.tsx";
+import { approvalCopy } from "./task-step-approval/approval-copy.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
@@ -189,7 +190,9 @@ export function TaskRunSection(
     artifacts,
     landingStepId,
     onReviewStep,
+    content = false,
   }: {
+    content?: boolean;
     onReviewStep?: () => void;
     taskId: string;
     runId: string;
@@ -267,6 +270,7 @@ export function TaskRunSection(
       repeated,
     )
     : stepName(null);
+  const copy = approvalCopy(t, content, approvalStepName);
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
   const outcomePerson = outcome === null
     ? null
@@ -430,10 +434,7 @@ export function TaskRunSection(
       return (
         <UI.Text data-placement="line">
           {outcome.decision === "reject"
-            ? t("tasks.stepApproval.outcome.rejected", {
-              name: outcomePerson,
-              step: approvalStepName,
-            })
+            ? copy.rejected(outcomePerson)
             : outcome.note === ""
             ? t("tasks.stepApproval.outcome.changes", { name: outcomePerson })
             : t("tasks.stepApproval.outcome.changesNote", {
@@ -447,10 +448,10 @@ export function TaskRunSection(
       return (
         <>
           <UI.Text data-placement="line">
-            {t("tasks.stepApproval.line", { step: approvalStepName })}
+            {copy.line}
           </UI.Text>
           <UI.Button onClick={onReviewStep}>
-            {t("tasks.stepApproval.review", { step: approvalStepName })}
+            {copy.review}
           </UI.Button>
         </>
       );

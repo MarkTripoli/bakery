@@ -21,6 +21,7 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import { useBuiltInNames } from "./library/built-in-names.ts";
 import {
   COMPARE_OPENER,
   EvaluationComparePicker,
@@ -293,6 +294,7 @@ export function EvaluationComparePage(
   const comparison = useQuery(
     evaluationComparisonQueryOptions(api, scope, batchId, other, live),
   );
+  const named = useBuiltInNames();
   const leftNames = useCaseNames(batchId);
   const rightNames = useCaseNames(other);
   const text = (words: Words) => translate(words.key, words.values);
@@ -402,8 +404,8 @@ export function EvaluationComparePage(
     );
   }
 
-  const first = left.data;
-  const second = right.data;
+  const first = left.data && named(left.data);
+  const second = right.data && named(right.data);
   const result = comparison.data;
   const refusal = compareRefusal(result);
   const names = scorerNames(first, second);

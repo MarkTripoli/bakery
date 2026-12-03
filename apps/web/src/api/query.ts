@@ -6,6 +6,8 @@ import {
 } from "@tanstack/react-query";
 import type { MembershipPage } from "./access-client.ts";
 import type {
+  AgentDefaultChoicePage,
+  AgentDefaults,
   AgentDefinitionResponse,
   AgentVersionResponse,
   AlertChannelList,
@@ -2393,6 +2395,44 @@ export function storageSettingsQueryOptions(
   });
 }
 
+export function agentDefaultsQueryOptions(
+  client: Pick<BakeryApiClient, "agentDefaults">,
+  scope: ApiScope,
+) {
+  return queryOptions<AgentDefaults, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "agentDefaults.get", {}),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.agentDefaults.get({
+          organizationId: requireOrganization(scope),
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function agentDefaultOptionsQueryOptions(
+  client: Pick<BakeryApiClient, "agentDefaults">,
+  scope: ApiScope,
+) {
+  return queryOptions<AgentDefaultChoicePage, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "agentDefaults.listOptions", {}),
+    queryFn: ({ signal }) =>
+      readAllPages((cursor) =>
+        client.agentDefaults.listOptions({
+          organizationId: requireOrganization(scope),
+          cursor,
+          limit: 100,
+          signal,
+        })
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
 export function organizationQueryOptions(
   client: Pick<BakeryApiClient, "organizations">,
   scope: ApiScope,
@@ -3377,15 +3417,6 @@ export function mySlackLinkQueryOptions(
   });
 }
 
-function withoutRepositoryFreePresets(
-  page: WorkflowPresetListResponse,
-): WorkflowPresetListResponse {
-  return {
-    ...page,
-    items: page.items.filter((preset) => preset.id !== "content-factory"),
-  };
-}
-
 export function workflowPresetsQueryOptions(
   client: Pick<BakeryApiClient, "listWorkflowPresets">,
   scope: ApiScope,
@@ -3395,7 +3426,6 @@ export function workflowPresetsQueryOptions(
     queryKey: protectedQueryKey(scope, "workflowPresets.list", {
       repositoryId,
     }),
-    select: withoutRepositoryFreePresets,
     queryFn: async ({ signal }) => {
       if (!scope.organizationId) {
         throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;

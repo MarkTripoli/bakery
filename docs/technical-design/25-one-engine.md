@@ -905,6 +905,7 @@ somewhere to attach.
 ### 17.2 The default layout (O35)
 
 ```text
+/projects/No project/artifacts/     work items that belong to no project
 /projects/<project>/
     artifacts/<work item>/          one folder per work item, made by Bakery
         plan.md, script.md, cut.mp4 the item's named documents

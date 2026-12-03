@@ -37,6 +37,7 @@ import {
   subjectValue,
   summaryFactors,
 } from "./evaluations-start.ts";
+import { workflowTitle } from "./built-in-names.ts";
 
 type Refusal = { readonly field: StartField; readonly problem: StartProblem };
 
@@ -187,7 +188,7 @@ export function EvaluationStartDialog(
     ...(workflows.data?.items ?? []).map((workflow) => ({
       value: subjectValue({ kind: "workflow", id: workflow.id }),
       label: translate("library.evaluations.start.what.workflow", {
-        name: workflow.name,
+        name: workflowTitle(translate, workflow),
       }),
     })),
     ...(agents.data?.items ?? []).map((agent) => ({
