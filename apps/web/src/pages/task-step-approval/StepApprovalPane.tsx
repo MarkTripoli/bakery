@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { stepPhrase } from "../task-timeline.ts";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
 import { approvalCopy } from "./approval-copy.ts";
 import { type Decision, decisionOf, refusalOf, stepName } from "./model.ts";
@@ -31,7 +32,11 @@ export function StepApprovalPane(
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
   const approval = read.approval ?? read.latest;
-  const copy = approvalCopy(t, content, stepName(read.step?.stepKey ?? null));
+  const copy = approvalCopy(
+    t,
+    content,
+    read.step ? stepPhrase(t, read.step) : stepName(null),
+  );
   const title = copy.title;
   const locked = phase === "deciding" || phase === "unknown";
   const open = read.approval !== null;

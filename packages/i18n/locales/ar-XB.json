@@ -9078,5 +9078,8 @@
   "library.editor.publish.teamExits": "⟪{name}: Ends when: {exits}. Before: {was}.⟫",
   "library.editor.publish.teamEntry": "⟪{name}: Starts with {seat}. Before: {was}.⟫",
   "library.editor.publish.teamEscalation": "⟪{name}: {seat} decides at the limit. Before: {was}.⟫",
-  "library.editor.team.notice": "⟪Runs can't start this team yet. Make every seat an agent.⟫"
+  "library.editor.team.notice": "⟪Runs can't start this team yet. Make every seat an agent.⟫",
+  "tasks.run.step.decides": "⟪{seat} · decides⟫",
+  "tasks.run.step.round": "⟪{step} · round {round, number}⟫",
+  "tasks.run.step.turn": "⟪{seat} · turn {turn, number}⟫"
 }

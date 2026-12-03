@@ -52,9 +52,70 @@ const KNOWN_STEPS = {
   implement: "tasks.timeline.step.implement",
 } as const;
 
-export function stepTitle(t: Translator, stepKey: string): string {
+const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
+
+export function loopedStep(
+  stepKey: string,
+): { leaf: string; pass: number } | null {
+  const match = LOOPED_STEP_KEY.exec(stepKey);
+  return match === null ? null : { pass: Number(match[1]), leaf: match[2]! };
+}
+
+function seatVisit(
+  input: unknown,
+): { seat: string; deciding: boolean } | null {
+  const route = (input as { route?: unknown } | null | undefined)?.route as
+    | { seat?: unknown; deciding?: unknown }
+    | undefined;
+  return typeof route?.seat === "string"
+    ? { seat: route.seat, deciding: route.deciding === true }
+    : null;
+}
+
+export function unplacedStepTitle(t: Translator, stepKey: string): string {
   const known = KNOWN_STEPS[stepKey as keyof typeof KNOWN_STEPS];
   return known ? t(known) : capitalized(stepName(stepKey));
+}
+
+export function stepTitle(
+  t: Translator,
+  stepKey: string,
+  input?: unknown,
+): string {
+  const looped = loopedStep(stepKey);
+  if (looped === null) return unplacedStepTitle(t, stepKey);
+  const visit = seatVisit(input);
+  if (visit !== null) {
+    const seat = capitalized(stepName(visit.seat));
+    return visit.deciding
+      ? t("tasks.run.step.decides", { seat })
+      : t("tasks.run.step.turn", { seat, turn: looped.pass });
+  }
+  const step = unplacedStepTitle(t, looped.leaf);
+  return looped.pass === 0
+    ? step
+    : t("tasks.run.step.round", { step, round: looped.pass });
+}
+
+export function stepTitleAmong(
+  t: Translator,
+  steps: readonly { stepKey: string; input?: unknown }[],
+  stepKey: string,
+): string {
+  return stepTitle(
+    t,
+    stepKey,
+    steps.find((step) => step.stepKey === stepKey)?.input,
+  );
+}
+
+export function stepPhrase(
+  t: Translator,
+  step: { stepKey: string; input?: unknown },
+): string {
+  return loopedStep(step.stepKey) === null
+    ? stepName(step.stepKey)
+    : stepTitle(t, step.stepKey, step.input);
 }
 
 export function repeatedStepKeys(
@@ -77,12 +138,15 @@ export function passName(
 
 export function stepLabels(
   t: Translator,
-  steps: readonly Pick<RunStep, "id" | "stepKey" | "iteration">[],
+  steps: readonly (
+    & Pick<RunStep, "id" | "stepKey" | "iteration">
+    & Partial<Pick<RunStep, "input">>
+  )[],
 ): ReadonlyMap<string, string> {
   const repeated = repeatedStepKeys(steps);
   return new Map(steps.map((step) => [
     step.id,
-    passName(t, stepTitle(t, step.stepKey), step, repeated),
+    passName(t, stepTitle(t, step.stepKey, step.input), step, repeated),
   ]));
 }
 

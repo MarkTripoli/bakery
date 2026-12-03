@@ -1,5 +1,6 @@
 import type { RunRequestResponse } from "../../api/client.ts";
 import { stepName } from "../task-step-approval/model.ts";
+import { loopedStep } from "../task-timeline.ts";
 
 export type RequestAction =
   | "approve"
@@ -51,5 +52,6 @@ export function visibleRequests(
 }
 
 export function stepWords(request: RunRequestResponse): string | null {
-  return request.stepKey === null ? null : stepName(request.stepKey);
+  if (request.stepKey === null) return null;
+  return stepName(loopedStep(request.stepKey)?.leaf ?? request.stepKey);
 }

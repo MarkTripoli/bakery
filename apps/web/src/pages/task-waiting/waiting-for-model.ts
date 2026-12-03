@@ -104,10 +104,12 @@ export function waitingLines(
   });
 }
 
-export type StepProgress = Pick<
-  RunStepListResponse["items"][number],
-  "stepKey" | "iteration" | "status"
->;
+export type StepProgress =
+  & Pick<
+    RunStepListResponse["items"][number],
+    "stepKey" | "iteration" | "status"
+  >
+  & Partial<Pick<RunStepListResponse["items"][number], "input">>;
 
 export function expiryOutcome(
   steps: readonly StepProgress[],

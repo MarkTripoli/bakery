@@ -1,4 +1,6 @@
 import { assertEquals } from "@std/assert";
+import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
+import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
   stepLabels,
   stepTimelineEvents,
@@ -78,4 +80,55 @@ Deno.test("each pass of a repeated step is named by its pass number", () => {
     stepTimelineEvents(steps, withPass).map((row) => row.title),
     ["Gate, pass 1", "Gate, pass 2", "Flow hold"],
   );
+});
+
+const named =
+  ((key: string, values?: Record<string, unknown>) =>
+    values === undefined
+      ? key
+      : `${key.split(".").at(-1)}:${
+        Object.values(values).join(":")
+      }`) as typeof t;
+
+Deno.test("a team visit reads as its seat and turn, and the last one as deciding", () => {
+  assertEquals(
+    stepTitle(named, "team@2.lead_reviewer", {
+      route: { seat: "lead_reviewer" },
+    }),
+    "turn:Lead reviewer:2",
+  );
+  assertEquals(
+    stepTitle(named, "team@3.writer", {
+      route: { seat: "writer", deciding: true },
+    }),
+    "decides:Writer",
+  );
+  assertEquals(
+    [
+      ...stepLabels(named, [
+        step("s1", {
+          stepKey: "team@1.writer",
+          input: { route: { seat: "writer" } },
+        }),
+      ]),
+    ],
+    [["s1", "turn:Writer:1"]],
+  );
+});
+
+Deno.test("a step in a loop reads as the step and its round, and the first attempt as the step", () => {
+  assertEquals(stepTitle(named, "fixes@1.repair", {}), "round:Repair:1");
+  assertEquals(
+    stepTitle(named, "outer@2.inner@3.repair"),
+    "round:Repair:3",
+  );
+  assertEquals(stepTitle(named, "fixes@0.repair"), "Repair");
+});
+
+Deno.test("a request names its step without the loop it sits in", () => {
+  assertEquals(
+    stepWords({ stepKey: "team@2.reviewer" } as RunRequestResponse),
+    "reviewer",
+  );
+  assertEquals(stepWords({ stepKey: null } as RunRequestResponse), null);
 });
