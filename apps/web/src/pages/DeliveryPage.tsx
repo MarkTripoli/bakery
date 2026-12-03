@@ -13,7 +13,8 @@ import {
   metricSourcesQueryOptions,
   repositoriesListQueryOptions,
 } from "../api/query.ts";
-import { failureStatus, isForbiddenFailure } from "../app/async-state.ts";
+import { failureStatus } from "../app/async-state.ts";
+import { useAccessRefusal } from "../app/no-access.tsx";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
   DeliveryScreen,
@@ -151,8 +152,8 @@ export function DeliveryPage() {
   useEffect(() => {
     if (refusedNow) setRefusedRepository(repositoryId);
   }, [refusedNow, repositoryId]);
-  const forbidden = failed !== undefined &&
-    isForbiddenFailure(failed.error as never);
+  const refuses = useAccessRefusal();
+  const forbidden = failed !== undefined && refuses(failed.error);
   const loading = queries.some((query) => query.isPending);
   const countsLoading = [merged, closed, open, tasks].some((query) =>
     query.isPending
@@ -167,7 +168,7 @@ export function DeliveryPage() {
       .every((figure) => figure.kind === "value" && figure.value === 0);
 
   const state: DeliveryScreenProps["state"] = forbidden
-    ? "notFound"
+    ? "noAccess"
     : periodProblem !== null
     ? "badPeriod"
     : failed !== undefined && !loading
@@ -342,7 +343,7 @@ function useSeries(
   return useQuery({
     ...options,
     queryKey: [...options.queryKey, purpose],
-    retry: purpose === "chart" ? false : undefined,
+    retry: purpose === "chart" ? false : options.retry,
     enabled: enabled && scope.organizationId !== null,
   });
 }

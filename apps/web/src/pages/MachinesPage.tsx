@@ -12,8 +12,8 @@ import {
 import {
   asyncKindForConnectivity,
   asyncKindForError,
-  isForbiddenFailure,
 } from "../app/async-state.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -124,7 +124,8 @@ export function MachinesPage() {
   const [retryingFirst, setRetryingFirst] = useState<
     "offline" | "error" | null
   >(null);
-  const forbidden = workers.isError && isForbiddenFailure(workers.error);
+  const refuses = useAccessRefusal();
+  const forbidden = workers.isError && refuses(workers.error);
   // The add action is for an administrator who can read the list at all.
   const canAdd = isAdmin && !forbidden;
   // The empty card carries its own Add machine; everywhere else the page's
@@ -211,13 +212,7 @@ export function MachinesPage() {
           )
           : null}
         {forbidden
-          ? (
-            <UI.EmptyState
-              title={translate("machines.forbidden.title")}
-              description={translate("machines.forbidden.description")}
-              variant="firstUse"
-            />
-          )
+          ? <NoAccess page={translate("machines.title")} />
           : workers.isError || retryingFirst !== null
           ? (
             <StateError

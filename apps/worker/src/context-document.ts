@@ -23,6 +23,8 @@ export type ContextFactEntry = {
   readonly recordedAt: string;
 };
 
+export const CONTEXT_INDEX_FILE = "CONTEXT.md";
+
 export type ContextDocument = {
   readonly runId: string;
   readonly stepKey: string;

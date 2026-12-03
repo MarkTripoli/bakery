@@ -22,11 +22,7 @@ import {
   workflowVersionSkillsQueryOptions,
   workflowVersionsQueryOptions,
 } from "../api/query.ts";
-import {
-  asyncKindForError,
-  failureStatus,
-  isForbiddenFailure,
-} from "../app/async-state.ts";
+import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
 import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
@@ -36,6 +32,7 @@ import { useShellViewport } from "../app/responsive.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { MakeCopyDialog } from "./library/MakeCopyDialog.tsx";
 import { versionSource } from "./library/copy-workflow.ts";
@@ -101,6 +98,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   const offline = useConnectivity() === "offline";
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
+  const refuses = useAccessRefusal();
   const workflow = useQuery(workflowQueryOptions(api, scope, workflowId));
   const versions = useQuery(
     workflowVersionsQueryOptions(api, scope, workflowId),
@@ -235,10 +233,9 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
     : versions.isError
     ? versions.error
     : undefined;
-  const notFound = loadFailure !== undefined &&
+  const forbidden = loadFailure !== undefined && refuses(loadFailure);
+  const notFound = !forbidden && loadFailure !== undefined &&
     failureStatus(loadFailure) === 404;
-  const forbidden = loadFailure !== undefined &&
-    isForbiddenFailure(loadFailure);
   const loading = loadFailure === undefined &&
     (workflow.isPending || versions.isPending);
   const current = workflow.data;
@@ -560,15 +557,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               />
             )
             : forbidden
-            ? (
-              <UI.EmptyState
-                title={translate("library.forbidden.title" as never)}
-                description={translate(
-                  "library.forbidden.description" as never,
-                )}
-                variant="firstUse"
-              />
-            )
+            ? <NoAccess page={translate("library.title" as never)} />
             : (
               <UI.ErrorState
                 title={translate(

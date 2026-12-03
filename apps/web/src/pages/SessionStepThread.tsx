@@ -49,14 +49,15 @@ export function SessionStepThread(
     if (failedOffline.current && source.phase === "error") source.retry();
     failedOffline.current = false;
   }, [offline, source.phase]);
-  const raw = (open: boolean) => (
-    <UI.Disclosure
-      summary={translate("session.thread.rawOutput")}
-      defaultOpen={open}
-    >
-      {rawOutput}
-    </UI.Disclosure>
-  );
+  const raw = (open: boolean) =>
+    rawOutput === null ? null : (
+      <UI.Disclosure
+        summary={translate("session.thread.rawOutput")}
+        defaultOpen={open}
+      >
+        {rawOutput}
+      </UI.Disclosure>
+    );
   if (source.phase === "idle" || source.phase === "loading") {
     return (
       <LoadingArea>
