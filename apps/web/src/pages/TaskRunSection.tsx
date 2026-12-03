@@ -50,7 +50,11 @@ import { focusAfterPaint } from "../app/focus.ts";
 import { GivenPanel } from "./task-given/GivenPanel.tsx";
 import { useStepGiven } from "./task-given/use-step-given.ts";
 import { TaskRunSectionView } from "./task-run-section-view.tsx";
-import { approvalCopy } from "./task-step-approval/approval-copy.ts";
+import {
+  approvalCopy,
+  approvalSubject,
+} from "./task-step-approval/approval-copy.ts";
+import { useVideoRun } from "./task-video/VideoRunPanel.tsx";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
@@ -277,7 +281,12 @@ export function TaskRunSection(
       repeated,
     )
     : stepName(null);
-  const copy = approvalCopy(t, content, approvalStepName);
+  const video = useVideoRun(content ? runId : null).data !== undefined;
+  const copy = approvalCopy(
+    t,
+    approvalSubject(content, video),
+    approvalStepName,
+  );
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
   const outcomePerson = outcome === null
     ? null

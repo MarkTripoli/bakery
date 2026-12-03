@@ -256,9 +256,8 @@ export const VIDEO_FACTORY_DEFINITION: WorkflowPresetDocument = Object.freeze({
     ),
     Object.freeze({
       id: "approve",
-      name: "Approve the cut",
-      description:
-        "The run waits until someone approves the cut or asks for changes.",
+      name: "Approve the video",
+      description: "The run waits until someone approves the video.",
       needs: Object.freeze(["render"]),
       uses: "human.approval",
       with: Object.freeze({
@@ -268,9 +267,8 @@ export const VIDEO_FACTORY_DEFINITION: WorkflowPresetDocument = Object.freeze({
     }),
     Object.freeze({
       id: "recut",
-      name: "Re-cut on request",
-      description:
-        "When changes are asked for, an editor re-cuts the video and it goes back for approval.",
+      name: "Re-cut the video",
+      description: "An editor agent makes a new cut from the note.",
       needs: Object.freeze(["approve"]),
       repeat: Object.freeze({
         max: VIDEO_FACTORY_MAX_RECUTS,

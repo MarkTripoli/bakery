@@ -4,10 +4,11 @@ import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { stepPhrase } from "../task-timeline.ts";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
-import { approvalCopy } from "./approval-copy.ts";
+import { approvalCopy, approvalSubject } from "./approval-copy.ts";
 import { type Decision, decisionOf, refusalOf, stepName } from "./model.ts";
 import { useStepApproval } from "./use-step-approval.ts";
 import { VideoCutPlayer } from "../task-video/VideoCutPlayer.tsx";
+import { useVideoRun } from "../task-video/VideoRunPanel.tsx";
 
 type Asking = "request_changes" | "reject" | null;
 
@@ -33,9 +34,10 @@ export function StepApprovalPane(
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
   const approval = read.approval ?? read.latest;
+  const video = useVideoRun(content ? runId : null).data !== undefined;
   const copy = approvalCopy(
     t,
-    content,
+    approvalSubject(content, video),
     read.step ? stepPhrase(t, read.step) : stepName(null),
   );
   const title = copy.title;
@@ -215,16 +217,14 @@ export function StepApprovalPane(
     >
       <UI.Stack gap="standard">
         <UI.Text>
-          {asksChanges ? t("tasks.stepApproval.changesBody") : copy.rejectBody}
+          {asksChanges ? copy.changesBody : copy.rejectBody}
         </UI.Text>
         <UI.Field
           htmlFor={`${id}-note`}
           label={asksChanges
-            ? t("tasks.stepApproval.changesField")
+            ? copy.changesField
             : t("tasks.stepApproval.rejectField")}
-          error={asksChanges && empty
-            ? t("tasks.stepApproval.changesRequired")
-            : undefined}
+          error={asksChanges && empty ? copy.changesRequired : undefined}
           variant="textarea"
         >
           <textarea

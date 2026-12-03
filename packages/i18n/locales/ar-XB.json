@@ -9147,5 +9147,14 @@
   "tasks.video.earlierCuts": "⟪Earlier cuts⟫",
   "tasks.video.earlierCut": "⟪Cut {number} · {facts}⟫",
   "files.table.duration": "⟪Duration⟫",
-  "files.table.madeBy": "⟪Made by⟫"
+  "files.table.madeBy": "⟪Made by⟫",
+  "tasks.stepApproval.video.title": "⟪Video⟫",
+  "tasks.stepApproval.video.line": "⟪The video needs your approval before Bakery publishes it.⟫",
+  "tasks.stepApproval.video.review": "⟪Review the video⟫",
+  "tasks.stepApproval.video.changesTitle": "⟪Ask for changes to the video?⟫",
+  "tasks.stepApproval.video.changesBody": "⟪An editor agent re-cuts the video from your note.⟫",
+  "tasks.stepApproval.video.changesField": "⟪What to change⟫",
+  "tasks.stepApproval.video.changesRequired": "⟪Say what to change.⟫",
+  "tasks.stepApproval.video.rejectTitle": "⟪Reject the video?⟫",
+  "tasks.stepApproval.video.rejected": "⟪{name} rejected the video.⟫"
 }

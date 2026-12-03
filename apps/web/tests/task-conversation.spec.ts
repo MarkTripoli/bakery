@@ -6587,9 +6587,15 @@ test.describe("a video task's approval", () => {
           body: DEMO_WEBM,
         }),
     );
-    await page.getByRole("button", { name: "Review the draft" }).click();
+    await expect(
+      page.getByText(
+        "The video needs your approval before Bakery publishes it.",
+      ),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Review the video" }).click();
     const pane = page.locator('[data-ui-region="step-approval"]');
     await expect(pane).toBeVisible();
+    await expect(pane).toHaveAttribute("aria-label", "Video");
     const player = pane.locator("[data-video-cut]");
     await expect(player).toContainText("Cut 2");
     await expect(pane.locator("video")).toBeVisible();
@@ -6605,5 +6611,17 @@ test.describe("a video task's approval", () => {
     expect(video.y).toBeLessThan(approve.y);
     await page.mouse.move(5, 5);
     await still(page, "task-video-cut");
+    await page.getByRole("button", { name: "Request changes" }).click();
+    const ask = page.getByRole("alertdialog", {
+      name: "Ask for changes to the video?",
+    });
+    await expect(
+      ask.getByText("An editor agent re-cuts the video from your note."),
+    ).toBeVisible();
+    await ask.getByRole("button", { name: "Ask for changes" }).click();
+    await expect(ask.getByText("Say what to change.")).toBeVisible();
+    await expect(ask.getByLabel("What to change")).toBeVisible();
+    await page.mouse.move(5, 5);
+    await still(page, "task-video-request-changes");
   });
 });
