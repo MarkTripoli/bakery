@@ -1445,7 +1445,10 @@ Deno.test({
         new AbortController().signal,
       );
       assert(outcome.status === "failed", JSON.stringify(outcome));
-      assertEquals(outcome.fault.code, "CLAUDE_HARNESS_CONTEXT_CHANGED");
+      assertEquals(
+        (outcomeResult(outcome).fault as Record<string, unknown>).code,
+        "CLAUDE_HARNESS_CONTEXT_CHANGED",
+      );
       assertEquals(publications.count, 0);
     }
   },

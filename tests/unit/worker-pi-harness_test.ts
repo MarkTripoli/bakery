@@ -1338,7 +1338,10 @@ Deno.test({
       brief,
     );
     assert(freeform.outcome.status === "failed");
-    assertEquals(freeform.outcome.fault.code, "PI_HARNESS_CONTEXT_CHANGED");
+    assertEquals(
+      (outcomeResult(freeform.outcome).fault as Record<string, unknown>).code,
+      "PI_HARNESS_CONTEXT_CHANGED",
+    );
     assertEquals(freeform.published.length, 0);
 
     const scratch = await prepareScratchRepository("bakery-pi-changed-");
@@ -1361,6 +1364,9 @@ Deno.test({
       new AbortController().signal,
     );
     assert(outcome.status === "failed", JSON.stringify(outcome));
-    assertEquals(outcome.fault.code, "PI_HARNESS_CONTEXT_CHANGED");
+    assertEquals(
+      (outcomeResult(outcome).fault as Record<string, unknown>).code,
+      "PI_HARNESS_CONTEXT_CHANGED",
+    );
   },
 });
