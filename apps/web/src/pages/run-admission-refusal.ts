@@ -10,13 +10,12 @@ export type RunAdmissionRefusal = Readonly<{
 }>;
 
 export function admissionRefusal(failure: ApiFailure): RunAdmissionRefusal {
-  return failure.kind === "problem"
-    ? {
-      code: failure.problem.code,
-      title: failure.problem.title,
-      ...(failure.problem.reason ? { reason: failure.problem.reason } : {}),
-    }
-    : { code: "", title: "" };
+  if (failure.kind !== "problem") return { code: "", title: "" };
+  const { code, title, issueCodes } = failure.problem;
+  const reason = issueCodes?.includes("brief_required")
+    ? "brief_required"
+    : failure.problem.reason;
+  return { code, title, ...(reason ? { reason } : {}) };
 }
 
 export function readAdmissionRefusal(

@@ -89,6 +89,7 @@ export function MonitoringDestinationScreen(
   if (state === "notFound") {
     return (
       <UI.EmptyState
+        headingLevel={1}
         align="start"
         description={translate(
           "installation.monitoring.destinationNotFound.body",

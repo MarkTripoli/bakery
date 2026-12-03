@@ -1,5 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
-import { definition, libraryFixture, uuid } from "./helpers/library-fixture.ts";
+import {
+  definition,
+  libraryFixture,
+  PERSON_ORIGIN,
+  uuid,
+} from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 
@@ -69,6 +74,7 @@ async function editor(page: Page, setup: Setup) {
     revision,
     sourceYaml: "",
     normalizedSpec: { steps },
+    ...PERSON_ORIGIN,
     digest: String(held).padStart(2, "0").repeat(32),
     status,
     createdBy: uuid(1),

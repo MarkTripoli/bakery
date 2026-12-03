@@ -1,4 +1,5 @@
 import type { ChangeEvent, ClipboardEvent } from "react";
+import { useDescribedBy } from "../atoms/field-error.ts";
 import "../controls.css";
 
 export type OneTimeCodeInputProps = {
@@ -26,6 +27,7 @@ export function OneTimeCodeInput(
   }: OneTimeCodeInputProps,
 ) {
   const complete = kind === "totp" ? value.length === 6 : value.length > 0;
+  const description = useDescribedBy(undefined);
   const state = disabled
     ? "disabled"
     : invalid
@@ -40,6 +42,7 @@ export function OneTimeCodeInput(
       data-variant={kind}
     >
       <input
+        aria-describedby={description}
         aria-invalid={invalid || undefined}
         autoComplete={kind === "totp" ? "one-time-code" : "off"}
         className="ui-one-time-code-input"

@@ -1,0 +1,46 @@
+import { assertEquals } from "@std/assert";
+import type {
+  AgentDefaultChoice,
+  AgentDefaults,
+} from "../../apps/web/src/api/client.ts";
+import {
+  agentsByName,
+  nothingToChoose,
+  sameDraft,
+  savedDraft,
+} from "../../apps/web/src/pages/default-agents/model.ts";
+
+const agent = (
+  agentId: string,
+  name: string,
+  state: AgentDefaultChoice["state"] = "ready",
+): AgentDefaultChoice => ({ agentId, name, state });
+
+const unset: AgentDefaults = { writer: null, reviewer: null, version: 0 };
+
+Deno.test("the picker lists agents by name", () => {
+  assertEquals(
+    agentsByName([agent("2", "writer"), agent("1", "Reviewer")], "en").map((
+      item,
+    ) => item.name),
+    ["Reviewer", "writer"],
+  );
+});
+
+Deno.test("the fields give way to a notice only when no agent is on and none is chosen", () => {
+  const off = [agent("1", "Old", "turned_off")];
+  assertEquals(nothingToChoose([], unset), true);
+  assertEquals(nothingToChoose(off, unset), true);
+  assertEquals(nothingToChoose(off, { ...unset, writer: off[0]! }), false);
+  assertEquals(
+    nothingToChoose([agent("2", "Unpaid", "cannot_run_model")], unset),
+    false,
+  );
+});
+
+Deno.test("an unset default reads as not chosen and compares with the draft", () => {
+  const saved = savedDraft({ ...unset, reviewer: agent("2", "Reviewer") });
+  assertEquals(saved, { writer: "", reviewer: "2" });
+  assertEquals(sameDraft(saved, { writer: "", reviewer: "2" }), true);
+  assertEquals(sameDraft(saved, { writer: "1", reviewer: "2" }), false);
+});

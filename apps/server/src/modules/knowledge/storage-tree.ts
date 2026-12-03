@@ -258,21 +258,37 @@ export async function ensureProjectTree(
   return { projectId, artifactsId };
 }
 
-/**
- * The work item's folder under its project's `artifacts`, with `attachments`
- * and `runs`. Made by Bakery, named once (title slug plus short id) and kept:
- * a later title edit does not rename it.
- */
+async function ensureNoProjectArtifacts(
+  db: StorageQuery,
+  organizationId: string,
+): Promise<string> {
+  const top = await ensureOrganizationTree(db, organizationId);
+  const folderId = await ensureFolder(db, {
+    organizationId,
+    parentId: top.get("projects")!,
+    name: "No project",
+    policy: "record",
+    systemKey: "no-project",
+  });
+  return await ensureFolder(db, {
+    organizationId,
+    parentId: folderId,
+    name: "artifacts",
+    policy: "record",
+    systemKey: "no-project:artifacts",
+  });
+}
+
 export async function ensureWorkItemFolder(
   db: StorageQuery,
   input: { organizationId: string; taskId: string },
 ): Promise<string> {
   const task = await db.query<
-    { title: string; application_id: string; slug: string }
+    { title: string; application_id: string | null; slug: string | null }
   >(
     `select task.title, task.application_id, application.slug
        from bakery.tasks task
-       join bakery.applications application
+       left join bakery.applications application
          on application.organization_id = task.organization_id
         and application.id = task.application_id
       where task.organization_id = $1 and task.id = $2`,
@@ -280,14 +296,16 @@ export async function ensureWorkItemFolder(
   );
   const row = task.rows[0];
   if (!row) throw new Error("STORAGE_WORK_ITEM_NOT_FOUND");
-  const project = await ensureProjectTree(db, {
-    organizationId: input.organizationId,
-    applicationId: row.application_id,
-    slug: row.slug,
-  });
+  const artifactsId = row.application_id === null || row.slug === null
+    ? await ensureNoProjectArtifacts(db, input.organizationId)
+    : (await ensureProjectTree(db, {
+      organizationId: input.organizationId,
+      applicationId: row.application_id,
+      slug: row.slug,
+    })).artifactsId;
   const folderId = await ensureFolder(db, {
     organizationId: input.organizationId,
-    parentId: project.artifactsId,
+    parentId: artifactsId,
     name: workItemFolderName(row.title, input.taskId),
     policy: "record",
     systemKey: `task:${input.taskId}`,

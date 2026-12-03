@@ -2515,6 +2515,27 @@
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/agent-defaults/options",
+      "action": "agentDefaults.listOptions",
+      "access": "Developer",
+      "permission": "agent:read",
+      "input": "CursorQuery",
+      "output": "Page<AgentDefaultChoice>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "PUT",
       "path": "/v1/agent-defaults",
       "action": "agentDefaults.put",
@@ -16343,6 +16364,7 @@
     "agentVersions.list",
     "agentDefaults.get",
     "agentDefaults.put",
+    "agentDefaults.listOptions",
     "providerRoutes.list",
     "providerRoutes.get",
     "providerRoutes.health",
@@ -24117,6 +24139,71 @@
                   "$ref": "#/components/schemas/AgentDefaultsPut"
                 }
               }
+            }
+          }
+        }
+      },
+      "/v1/agent-defaults/options": {
+        "get": {
+          "operationId": "agentDefaults.listOptions",
+          "parameters": [
+            {
+              "name": "cursor",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "description": "Opaque continuation token from a prior page of the same list operation; rejected if replayed against a different operation, principal, or scope. CursorQuery.cursor must contain at most 512 UTF-8 bytes.",
+                "type": "string",
+                "maxLength": 65536,
+                "x-utf8-max-bytes": 512
+              }
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "required": false,
+              "schema": {
+                "description": "Maximum rows returned per page for whichever list operation this shared query is used with; defaults to 25 and cannot exceed 100. CursorQuery.limit must be at least 1. CursorQuery.limit must be at most 100.",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Page<AgentDefaultChoice>"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
             }
           }
         }
@@ -69437,6 +69524,7 @@
                 "agents.create",
                 "agents.update",
                 "agentDefaults.get",
+                "agentDefaults.listOptions",
                 "agentDefaults.put",
                 "agentVersions.create",
                 "agents.activateVersion",
@@ -78789,7 +78877,7 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 65536,
-                          "description": "Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. ResearchOutput.repositoryRevision must contain at least 1 characters."
+                          "description": "Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. ResearchOutput.repositoryRevision must contain at least 1 characters."
                         }
                       },
                       "required": [
@@ -79153,7 +79241,7 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                             "description": "CheckOutput.checkRunIds emitted by the worker action. Each array item follows this format."
                           },
-                          "description": "Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. CheckOutput.checkRunIds must contain at least 1 items. CheckOutput.checkRunIds must contain at most 32 items."
+                          "description": "Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. CheckOutput.checkRunIds must contain at least 1 items. CheckOutput.checkRunIds must contain at most 32 items."
                         },
                         "failedCheckIds": {
                           "maxItems": 32,
@@ -79164,7 +79252,7 @@
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                             "description": "CheckOutput.failedCheckIds emitted by the worker action. Each array item follows this format."
                           },
-                          "description": "Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. CheckOutput.failedCheckIds must contain at most 32 items."
+                          "description": "Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. CheckOutput.failedCheckIds must contain at most 32 items."
                         },
                         "observations": {
                           "minItems": 1,
@@ -79340,25 +79428,25 @@
                             "additionalProperties": false,
                             "description": "CheckOutput.observations emitted by the worker action. Each array item follows this format."
                           },
-                          "description": "One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. CheckOutput.observations must contain at least 1 items. CheckOutput.observations must contain at most 32 items."
+                          "description": "One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. CheckOutput.observations must contain at least 1 items. CheckOutput.observations must contain at most 32 items."
                         },
                         "headSha": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 65536,
-                          "description": "Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. CheckOutput.headSha must contain at least 1 characters."
+                          "description": "Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. CheckOutput.headSha must contain at least 1 characters."
                         },
                         "baseSha": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 65536,
-                          "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. CheckOutput.baseSha must contain at least 1 characters."
+                          "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. CheckOutput.baseSha must contain at least 1 characters."
                         },
                         "policyDigest": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 65536,
-                          "description": "Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. CheckOutput.policyDigest must contain at least 1 characters."
+                          "description": "Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. CheckOutput.policyDigest must contain at least 1 characters."
                         }
                       },
                       "required": [
@@ -79392,19 +79480,19 @@
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 65536,
-                          "description": "Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. ReviewOutput.headSha must contain at least 1 characters."
+                          "description": "Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. ReviewOutput.headSha must contain at least 1 characters."
                         },
                         "baseSha": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 65536,
-                          "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. ReviewOutput.baseSha must contain at least 1 characters."
+                          "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. ReviewOutput.baseSha must contain at least 1 characters."
                         },
                         "policyDigest": {
                           "type": "string",
                           "minLength": 1,
                           "maxLength": 65536,
-                          "description": "Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. ReviewOutput.policyDigest must contain at least 1 characters."
+                          "description": "Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. ReviewOutput.policyDigest must contain at least 1 characters."
                         },
                         "findings": {
                           "maxItems": 25,
@@ -79470,13 +79558,13 @@
                             "additionalProperties": false,
                             "description": "ReviewOutput.findings emitted by the worker action. Each array item follows this format."
                           },
-                          "description": "Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. ReviewOutput.findings must contain at most 25 items."
+                          "description": "Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. ReviewOutput.findings must contain at most 25 items."
                         },
                         "blockingFindings": {
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 25,
-                          "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
+                          "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
                         }
                       },
                       "required": [
@@ -79542,6 +79630,100 @@
                             "timed_out"
                           ],
                           "description": "FreeformOutput.status output."
+                        },
+                        "claudeCodeVersion": {
+                          "description": "Version of Claude Code that ran the session, as the session reported it; sent by the Claude harness. FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "FreeformOutput.claudeCodeVersion emitted by the worker action."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ]
+                        },
+                        "codexVersion": {
+                          "description": "Version of Codex the worker found before the session; sent by the Codex harness. FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "FreeformOutput.codexVersion emitted by the worker action."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ]
+                        },
+                        "piVersion": {
+                          "description": "Version of Pi the worker found before the session; sent by the Pi harness. FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "FreeformOutput.piVersion emitted by the worker action."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ]
+                        },
+                        "model": {
+                          "description": "Model the session reported it ran on. FreeformOutput.model output may be omitted by adapters that do not expose it.",
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "FreeformOutput.model emitted by the worker action."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ]
+                        },
+                        "telemetry": {
+                          "description": "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle. FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+                          "type": "object",
+                          "properties": {
+                            "total_cost_usd": {
+                              "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+                              "anyOf": [
+                                {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Null indicates that the value is unavailable."
+                                }
+                              ]
+                            },
+                            "tokens": {
+                              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "cost_usd": {
+                              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            "unpriced_tokens": {
+                              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -87522,19 +87704,19 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 65536,
-                  "description": "Full commit SHA of the candidate the checks ran on and the review judged. Full commit SHA of the candidate the checks ran on and the review judged. CandidateEvidence.headSha must contain at least 1 characters."
+                  "description": "Full commit SHA of the candidate the checks ran on and the review judged. CandidateEvidence.headSha must contain at least 1 characters."
                 },
                 "baseSha": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 65536,
-                  "description": "Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. CandidateEvidence.baseSha must contain at least 1 characters."
+                  "description": "Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. CandidateEvidence.baseSha must contain at least 1 characters."
                 },
                 "policyDigest": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 65536,
-                  "description": "Digest of the effective policy the checks ran under, as the check step reported it. Digest of the effective policy the checks ran under, as the check step reported it. CandidateEvidence.policyDigest must contain at least 1 characters."
+                  "description": "Digest of the effective policy the checks ran under, as the check step reported it. CandidateEvidence.policyDigest must contain at least 1 characters."
                 },
                 "checksPassed": {
                   "type": "boolean",
@@ -87550,7 +87732,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "description": "CandidateEvidence.checkRunIds emitted by the worker action. Each array item follows this format."
                   },
-                  "description": "Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. CandidateEvidence.checkRunIds must contain at least 1 items. CandidateEvidence.checkRunIds must contain at most 32 items."
+                  "description": "Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. CandidateEvidence.checkRunIds must contain at least 1 items. CandidateEvidence.checkRunIds must contain at most 32 items."
                 },
                 "failedCheckIds": {
                   "maxItems": 32,
@@ -87561,13 +87743,13 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "description": "CandidateEvidence.failedCheckIds emitted by the worker action. Each array item follows this format."
                   },
-                  "description": "Identifiers of the required check runs that did not pass; empty when checksPassed is true. Identifiers of the required check runs that did not pass; empty when checksPassed is true. CandidateEvidence.failedCheckIds must contain at most 32 items."
+                  "description": "Identifiers of the required check runs that did not pass; empty when checksPassed is true. CandidateEvidence.failedCheckIds must contain at most 32 items."
                 },
                 "blockingFindings": {
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 25,
-                  "description": "Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. CandidateEvidence.blockingFindings must be at least 0. CandidateEvidence.blockingFindings must be at most 25."
+                  "description": "Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. CandidateEvidence.blockingFindings must be at least 0. CandidateEvidence.blockingFindings must be at most 25."
                 },
                 "reviewId": {
                   "type": "string",
@@ -87639,7 +87821,7 @@
                     "additionalProperties": false,
                     "description": "CandidateEvidence.findings emitted by the worker action. Each array item follows this format."
                   },
-                  "description": "Structured findings from that review in severity order; empty for a clean review. Structured findings from that review in severity order; empty for a clean review. CandidateEvidence.findings must contain at most 25 items."
+                  "description": "Structured findings from that review in severity order; empty for a clean review. CandidateEvidence.findings must contain at most 25 items."
                 }
               },
               "required": [
@@ -124137,6 +124319,7 @@
                 "agents.create",
                 "agents.update",
                 "agentDefaults.get",
+                "agentDefaults.listOptions",
                 "agentDefaults.put",
                 "agentVersions.create",
                 "agents.activateVersion",
@@ -124887,6 +125070,7 @@
                 "agents.create",
                 "agents.update",
                 "agentDefaults.get",
+                "agentDefaults.listOptions",
                 "agentDefaults.put",
                 "agentVersions.create",
                 "agents.activateVersion",
@@ -125637,6 +125821,7 @@
                 "agents.create",
                 "agents.update",
                 "agentDefaults.get",
+                "agentDefaults.listOptions",
                 "agentDefaults.put",
                 "agentVersions.create",
                 "agents.activateVersion",
@@ -167666,6 +167851,99 @@
           ],
           "description": "JSON value node."
         },
+        "Page<AgentDefaultChoice>": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "items": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "agentId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Chosen agent definition."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The agent's display name."
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "ready",
+                      "turned_off",
+                      "cannot_run_model"
+                    ],
+                    "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+                  }
+                },
+                "required": [
+                  "agentId",
+                  "name",
+                  "state"
+                ],
+                "additionalProperties": false,
+                "description": "One chosen default agent and whether it can run a model step now."
+              },
+              "description": "AgentDefaultChoice items in this cursor page. Page<AgentDefaultChoice>.items must contain at most 100 items."
+            },
+            "nextCursor": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512,
+                  "description": "Opaque continuation cursor value."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that no continuation page remains."
+                }
+              ],
+              "description": "Opaque continuation cursor, or null at the end."
+            },
+            "prevCursor": {
+              "description": "Page<AgentDefaultChoice>.prevCursor may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<AgentDefaultChoice>.prevCursor must contain at most 512 UTF-8 bytes.",
+                  "x-utf8-max-bytes": 512
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "highwater": {
+              "description": "Page<AgentDefaultChoice>.highwater may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]*)$",
+                  "description": "Page<AgentDefaultChoice>.highwater is a bounded decimal string.",
+                  "x-bigint-minimum": "0"
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            }
+          },
+          "required": [
+            "items",
+            "nextCursor"
+          ],
+          "additionalProperties": false,
+          "description": "Cursor page of AgentDefaultChoice."
+        },
         "Page<AgentDefinition>": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -173994,6 +174272,7 @@
                       "agents.create",
                       "agents.update",
                       "agentDefaults.get",
+                      "agentDefaults.listOptions",
                       "agentDefaults.put",
                       "agentVersions.create",
                       "agents.activateVersion",
@@ -302064,11 +302343,26 @@
                 }
               ],
               "description": "EvaluationPinDefinition.name may be null in this transport value."
+            },
+            "catalogKey": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
             }
           },
           "required": [
             "definitionId",
-            "name"
+            "name",
+            "catalogKey"
           ],
           "additionalProperties": false,
           "description": "The definition an evaluation pin names, for display: the pin stays the record of what was measured."
@@ -302168,11 +302462,26 @@
                         }
                       ],
                       "description": "EvaluationPinDefinition.name may be null in this transport value."
+                    },
+                    "catalogKey": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                     }
                   },
                   "required": [
                     "definitionId",
-                    "name"
+                    "name",
+                    "catalogKey"
                   ],
                   "additionalProperties": false,
                   "description": "The definition the candidate pin names and its current name, for display; null when the pin names no definition."
@@ -302256,11 +302565,26 @@
                         }
                       ],
                       "description": "EvaluationPinDefinition.name may be null in this transport value."
+                    },
+                    "catalogKey": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                     }
                   },
                   "required": [
                     "definitionId",
-                    "name"
+                    "name",
+                    "catalogKey"
                   ],
                   "additionalProperties": false,
                   "description": "The definition the baseline pin names and its current name, for display; null without a baseline or when the pin names no definition."
@@ -303232,11 +303556,26 @@
                               }
                             ],
                             "description": "EvaluationPinDefinition.name may be null in this transport value."
+                          },
+                          "catalogKey": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 65536,
+                                "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                              },
+                              {
+                                "type": "null",
+                                "description": "Null indicates that the value is unavailable."
+                              }
+                            ],
+                            "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                           }
                         },
                         "required": [
                           "definitionId",
-                          "name"
+                          "name",
+                          "catalogKey"
                         ],
                         "additionalProperties": false,
                         "description": "The definition the candidate pin names and its current name, for display; null when the pin names no definition."
@@ -303320,11 +303659,26 @@
                               }
                             ],
                             "description": "EvaluationPinDefinition.name may be null in this transport value."
+                          },
+                          "catalogKey": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 65536,
+                                "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                              },
+                              {
+                                "type": "null",
+                                "description": "Null indicates that the value is unavailable."
+                              }
+                            ],
+                            "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                           }
                         },
                         "required": [
                           "definitionId",
-                          "name"
+                          "name",
+                          "catalogKey"
                         ],
                         "additionalProperties": false,
                         "description": "The definition the baseline pin names and its current name, for display; null without a baseline or when the pin names no definition."
@@ -314533,7 +314887,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. ResearchOutput.repositoryRevision must contain at least 1 characters."
+              "description": "Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. ResearchOutput.repositoryRevision must contain at least 1 characters."
             }
           },
           "required": [
@@ -314551,19 +314905,19 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Full commit SHA of the candidate the checks ran on and the review judged. Full commit SHA of the candidate the checks ran on and the review judged. CandidateEvidence.headSha must contain at least 1 characters."
+              "description": "Full commit SHA of the candidate the checks ran on and the review judged. CandidateEvidence.headSha must contain at least 1 characters."
             },
             "baseSha": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. CandidateEvidence.baseSha must contain at least 1 characters."
+              "description": "Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. CandidateEvidence.baseSha must contain at least 1 characters."
             },
             "policyDigest": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Digest of the effective policy the checks ran under, as the check step reported it. Digest of the effective policy the checks ran under, as the check step reported it. CandidateEvidence.policyDigest must contain at least 1 characters."
+              "description": "Digest of the effective policy the checks ran under, as the check step reported it. CandidateEvidence.policyDigest must contain at least 1 characters."
             },
             "checksPassed": {
               "type": "boolean",
@@ -314579,7 +314933,7 @@
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "CandidateEvidence.checkRunIds emitted by the worker action. Each array item follows this format."
               },
-              "description": "Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. CandidateEvidence.checkRunIds must contain at least 1 items. CandidateEvidence.checkRunIds must contain at most 32 items."
+              "description": "Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. CandidateEvidence.checkRunIds must contain at least 1 items. CandidateEvidence.checkRunIds must contain at most 32 items."
             },
             "failedCheckIds": {
               "maxItems": 32,
@@ -314590,13 +314944,13 @@
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "CandidateEvidence.failedCheckIds emitted by the worker action. Each array item follows this format."
               },
-              "description": "Identifiers of the required check runs that did not pass; empty when checksPassed is true. Identifiers of the required check runs that did not pass; empty when checksPassed is true. CandidateEvidence.failedCheckIds must contain at most 32 items."
+              "description": "Identifiers of the required check runs that did not pass; empty when checksPassed is true. CandidateEvidence.failedCheckIds must contain at most 32 items."
             },
             "blockingFindings": {
               "type": "integer",
               "minimum": 0,
               "maximum": 25,
-              "description": "Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. CandidateEvidence.blockingFindings must be at least 0. CandidateEvidence.blockingFindings must be at most 25."
+              "description": "Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. CandidateEvidence.blockingFindings must be at least 0. CandidateEvidence.blockingFindings must be at most 25."
             },
             "reviewId": {
               "type": "string",
@@ -314668,7 +315022,7 @@
                 "additionalProperties": false,
                 "description": "CandidateEvidence.findings emitted by the worker action. Each array item follows this format."
               },
-              "description": "Structured findings from that review in severity order; empty for a clean review. Structured findings from that review in severity order; empty for a clean review. CandidateEvidence.findings must contain at most 25 items."
+              "description": "Structured findings from that review in severity order; empty for a clean review. CandidateEvidence.findings must contain at most 25 items."
             }
           },
           "required": [
@@ -314693,19 +315047,19 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Identifier of the prepared release; the deploy step takes it as its input. Identifier of the prepared release; the deploy step takes it as its input. PrepareOutput.releaseId must contain at least 1 characters."
+              "description": "Identifier of the prepared release; the deploy step takes it as its input. PrepareOutput.releaseId must contain at least 1 characters."
             },
             "artifactDigest": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Digest of the release artifact that was prepared, so a deploy can prove it rolls out the same bytes. Digest of the release artifact that was prepared, so a deploy can prove it rolls out the same bytes. PrepareOutput.artifactDigest must contain at least 1 characters."
+              "description": "Digest of the release artifact that was prepared, so a deploy can prove it rolls out the same bytes. PrepareOutput.artifactDigest must contain at least 1 characters."
             },
             "environment": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Environment the release was prepared for. Environment the release was prepared for. PrepareOutput.environment must contain at least 1 characters."
+              "description": "Environment the release was prepared for. PrepareOutput.environment must contain at least 1 characters."
             },
             "status": {
               "type": "string",
@@ -314730,13 +315084,13 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Full commit SHA of the merge commit the provider confirmed; the prepare step builds exactly this commit. Full commit SHA of the merge commit the provider confirmed; the prepare step builds exactly this commit. MergeOutput.commitSha must contain at least 1 characters."
+              "description": "Full commit SHA of the merge commit the provider confirmed; the prepare step builds exactly this commit. MergeOutput.commitSha must contain at least 1 characters."
             },
             "providerEffectId": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Identifier of the provider-side merge effect, kept so the merge can be reconciled later. Identifier of the provider-side merge effect, kept so the merge can be reconciled later. MergeOutput.providerEffectId must contain at least 1 characters."
+              "description": "Identifier of the provider-side merge effect, kept so the merge can be reconciled later. MergeOutput.providerEffectId must contain at least 1 characters."
             },
             "status": {
               "type": "string",
@@ -314766,7 +315120,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Full commit SHA the deployment rolls out. Full commit SHA the deployment rolls out. DeployOutput.commitSha must contain at least 1 characters."
+              "description": "Full commit SHA the deployment rolls out. DeployOutput.commitSha must contain at least 1 characters."
             },
             "status": {
               "type": "string",
@@ -314781,7 +315135,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Identifier of the provider-side deploy effect, kept so the deploy can be reconciled later. Identifier of the provider-side deploy effect, kept so the deploy can be reconciled later. DeployOutput.providerEffectId must contain at least 1 characters."
+              "description": "Identifier of the provider-side deploy effect, kept so the deploy can be reconciled later. DeployOutput.providerEffectId must contain at least 1 characters."
             }
           },
           "required": [
@@ -314871,19 +315225,19 @@
               "description": "How the one fixed identity read ended: completed, denied before the provider was asked, or uncertain."
             },
             "accountId": {
-              "description": "SecretIdentityOutput.accountId output may be omitted by adapters that do not expose it.",
+              "description": "Provider account number of the identity; present only when status is completed. SecretIdentityOutput.accountId must contain at least 1 characters. SecretIdentityOutput.accountId must contain at most 16 characters. SecretIdentityOutput.accountId output may be omitted by adapters that do not expose it.",
               "type": "string",
               "minLength": 1,
               "maxLength": 16
             },
             "login": {
-              "description": "SecretIdentityOutput.login output may be omitted by adapters that do not expose it.",
+              "description": "Provider login of the identity; present only when status is completed. SecretIdentityOutput.login must contain at least 1 characters. SecretIdentityOutput.login must contain at most 39 characters. SecretIdentityOutput.login output may be omitted by adapters that do not expose it.",
               "type": "string",
               "minLength": 1,
               "maxLength": 39
             },
             "code": {
-              "description": "SecretIdentityOutput.code output may be omitted by adapters that do not expose it.",
+              "description": "Safe reason code; present only when status is denied or uncertain. SecretIdentityOutput.code must contain at least 1 characters. SecretIdentityOutput.code must contain at most 64 characters. SecretIdentityOutput.code output may be omitted by adapters that do not expose it.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -315636,7 +315990,7 @@
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "CheckOutput.checkRunIds emitted by the worker action. Each array item follows this format."
               },
-              "description": "Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. CheckOutput.checkRunIds must contain at least 1 items. CheckOutput.checkRunIds must contain at most 32 items."
+              "description": "Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. CheckOutput.checkRunIds must contain at least 1 items. CheckOutput.checkRunIds must contain at most 32 items."
             },
             "failedCheckIds": {
               "maxItems": 32,
@@ -315647,7 +316001,7 @@
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "CheckOutput.failedCheckIds emitted by the worker action. Each array item follows this format."
               },
-              "description": "Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. CheckOutput.failedCheckIds must contain at most 32 items."
+              "description": "Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. CheckOutput.failedCheckIds must contain at most 32 items."
             },
             "observations": {
               "minItems": 1,
@@ -315823,25 +316177,25 @@
                 "additionalProperties": false,
                 "description": "CheckOutput.observations emitted by the worker action. Each array item follows this format."
               },
-              "description": "One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. CheckOutput.observations must contain at least 1 items. CheckOutput.observations must contain at most 32 items."
+              "description": "One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. CheckOutput.observations must contain at least 1 items. CheckOutput.observations must contain at most 32 items."
             },
             "headSha": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. CheckOutput.headSha must contain at least 1 characters."
+              "description": "Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. CheckOutput.headSha must contain at least 1 characters."
             },
             "baseSha": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. CheckOutput.baseSha must contain at least 1 characters."
+              "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. CheckOutput.baseSha must contain at least 1 characters."
             },
             "policyDigest": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. CheckOutput.policyDigest must contain at least 1 characters."
+              "description": "Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. CheckOutput.policyDigest must contain at least 1 characters."
             }
           },
           "required": [
@@ -315876,19 +316230,19 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. ReviewOutput.headSha must contain at least 1 characters."
+              "description": "Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. ReviewOutput.headSha must contain at least 1 characters."
             },
             "baseSha": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. ReviewOutput.baseSha must contain at least 1 characters."
+              "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. ReviewOutput.baseSha must contain at least 1 characters."
             },
             "policyDigest": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. ReviewOutput.policyDigest must contain at least 1 characters."
+              "description": "Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. ReviewOutput.policyDigest must contain at least 1 characters."
             },
             "findings": {
               "maxItems": 25,
@@ -315954,13 +316308,13 @@
                 "additionalProperties": false,
                 "description": "ReviewOutput.findings emitted by the worker action. Each array item follows this format."
               },
-              "description": "Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. ReviewOutput.findings must contain at most 25 items."
+              "description": "Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. ReviewOutput.findings must contain at most 25 items."
             },
             "blockingFindings": {
               "type": "integer",
               "minimum": 0,
               "maximum": 25,
-              "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
+              "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
             }
           },
           "required": [
@@ -315974,6 +316328,45 @@
           ],
           "additionalProperties": false,
           "description": "ReviewOutput is the pinned worker action output contract."
+        },
+        "FreeformTelemetry": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "total_cost_usd": {
+              "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "tokens": {
+              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cost_usd": {
+              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+              "type": "number",
+              "minimum": 0
+            },
+            "unpriced_tokens": {
+              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false,
+          "description": "FreeformTelemetry is the pinned worker action output contract."
         },
         "FreeformOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -316027,6 +316420,100 @@
                 "timed_out"
               ],
               "description": "FreeformOutput.status output."
+            },
+            "claudeCodeVersion": {
+              "description": "Version of Claude Code that ran the session, as the session reported it; sent by the Claude harness. FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "FreeformOutput.claudeCodeVersion emitted by the worker action."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "codexVersion": {
+              "description": "Version of Codex the worker found before the session; sent by the Codex harness. FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "FreeformOutput.codexVersion emitted by the worker action."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "piVersion": {
+              "description": "Version of Pi the worker found before the session; sent by the Pi harness. FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "FreeformOutput.piVersion emitted by the worker action."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "model": {
+              "description": "Model the session reported it ran on. FreeformOutput.model output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "FreeformOutput.model emitted by the worker action."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "telemetry": {
+              "description": "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle. FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+              "type": "object",
+              "properties": {
+                "total_cost_usd": {
+                  "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
+                },
+                "tokens": {
+                  "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "cost_usd": {
+                  "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "unpriced_tokens": {
+                  "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
             }
           },
           "required": [
@@ -316051,7 +316538,7 @@
               "description": "The decision the approver made. Only approve lets the step continue; the other two end the run with that named outcome."
             },
             "note": {
-              "description": "HumanApprovalOutput.note output may be omitted by adapters that do not expose it.",
+              "description": "Note the approver attached, recorded verbatim in the decisions ledger. HumanApprovalOutput.note must contain at most 4000 characters. HumanApprovalOutput.note output may be omitted by adapters that do not expose it.",
               "type": "string",
               "maxLength": 4000
             },
@@ -316096,19 +316583,19 @@
             "status": {
               "type": "string",
               "maxLength": 32,
-              "description": "The plan's terminal projection when the step completed: completed. A plan that ends any other way fails the step. The plan's terminal projection when the step completed: completed. A plan that ends any other way fails the step. SplitOutput.status must contain at most 32 characters."
+              "description": "The plan's terminal projection when the step completed: completed. A plan that ends any other way fails the step. SplitOutput.status must contain at most 32 characters."
             },
             "lanes": {
               "type": "integer",
               "minimum": 1,
               "maximum": 32,
-              "description": "How many lanes the plan has. How many lanes the plan has. SplitOutput.lanes must be at least 1. SplitOutput.lanes must be at most 32."
+              "description": "How many lanes the plan has. SplitOutput.lanes must be at least 1. SplitOutput.lanes must be at most 32."
             },
             "completedLanes": {
               "type": "integer",
               "minimum": 0,
               "maximum": 32,
-              "description": "How many of them completed. How many of them completed. SplitOutput.completedLanes must be at least 0. SplitOutput.completedLanes must be at most 32."
+              "description": "How many of them completed. SplitOutput.completedLanes must be at least 0. SplitOutput.completedLanes must be at most 32."
             }
           },
           "required": [
@@ -316137,10 +316624,10 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 50,
-              "description": "How many people the tag asked, one request each. How many people the tag asked, one request each. PeopleTagOutput.asked must be at least 1. PeopleTagOutput.asked must be at most 50."
+              "description": "How many people the tag asked, one request each. PeopleTagOutput.asked must be at least 1. PeopleTagOutput.asked must be at most 50."
             },
             "respondedBy": {
-              "description": "PeopleTagOutput.respondedBy output may be omitted by adapters that do not expose it.",
+              "description": "The person whose response completed a waiting step; absent unless the outcome is responded. PeopleTagOutput.respondedBy output may be omitted by adapters that do not expose it.",
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -316161,10 +316648,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 100,
-              "description": "The named outcome the run ended with, after defaulting an unnamed stop to stopped. The named outcome the run ended with, after defaulting an unnamed stop to stopped. WorkflowStopOutput.outcome must contain at least 1 characters. WorkflowStopOutput.outcome must contain at most 100 characters."
+              "description": "The named outcome the run ended with, after defaulting an unnamed stop to stopped. WorkflowStopOutput.outcome must contain at least 1 characters. WorkflowStopOutput.outcome must contain at most 100 characters."
             },
             "reason": {
-              "description": "WorkflowStopOutput.reason output may be omitted by adapters that do not expose it.",
+              "description": "The reason recorded with the stop, absent when the caller gave none. WorkflowStopOutput.reason must contain at most 2000 characters. WorkflowStopOutput.reason output may be omitted by adapters that do not expose it.",
               "type": "string",
               "maxLength": 2000
             }
@@ -323856,6 +324343,7 @@
             "agents.create",
             "agents.update",
             "agentDefaults.get",
+            "agentDefaults.listOptions",
             "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
@@ -333232,7 +333720,7 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 65536,
-                      "description": "Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. ResearchOutput.repositoryRevision must contain at least 1 characters."
+                      "description": "Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. ResearchOutput.repositoryRevision must contain at least 1 characters."
                     }
                   },
                   "required": [
@@ -333596,7 +334084,7 @@
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                         "description": "CheckOutput.checkRunIds emitted by the worker action. Each array item follows this format."
                       },
-                      "description": "Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. CheckOutput.checkRunIds must contain at least 1 items. CheckOutput.checkRunIds must contain at most 32 items."
+                      "description": "Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. CheckOutput.checkRunIds must contain at least 1 items. CheckOutput.checkRunIds must contain at most 32 items."
                     },
                     "failedCheckIds": {
                       "maxItems": 32,
@@ -333607,7 +334095,7 @@
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                         "description": "CheckOutput.failedCheckIds emitted by the worker action. Each array item follows this format."
                       },
-                      "description": "Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. CheckOutput.failedCheckIds must contain at most 32 items."
+                      "description": "Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. CheckOutput.failedCheckIds must contain at most 32 items."
                     },
                     "observations": {
                       "minItems": 1,
@@ -333783,25 +334271,25 @@
                         "additionalProperties": false,
                         "description": "CheckOutput.observations emitted by the worker action. Each array item follows this format."
                       },
-                      "description": "One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. CheckOutput.observations must contain at least 1 items. CheckOutput.observations must contain at most 32 items."
+                      "description": "One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. CheckOutput.observations must contain at least 1 items. CheckOutput.observations must contain at most 32 items."
                     },
                     "headSha": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 65536,
-                      "description": "Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. CheckOutput.headSha must contain at least 1 characters."
+                      "description": "Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. CheckOutput.headSha must contain at least 1 characters."
                     },
                     "baseSha": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 65536,
-                      "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. CheckOutput.baseSha must contain at least 1 characters."
+                      "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. CheckOutput.baseSha must contain at least 1 characters."
                     },
                     "policyDigest": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 65536,
-                      "description": "Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. CheckOutput.policyDigest must contain at least 1 characters."
+                      "description": "Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. CheckOutput.policyDigest must contain at least 1 characters."
                     }
                   },
                   "required": [
@@ -333835,19 +334323,19 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 65536,
-                      "description": "Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. ReviewOutput.headSha must contain at least 1 characters."
+                      "description": "Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. ReviewOutput.headSha must contain at least 1 characters."
                     },
                     "baseSha": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 65536,
-                      "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. ReviewOutput.baseSha must contain at least 1 characters."
+                      "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. ReviewOutput.baseSha must contain at least 1 characters."
                     },
                     "policyDigest": {
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 65536,
-                      "description": "Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. ReviewOutput.policyDigest must contain at least 1 characters."
+                      "description": "Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. ReviewOutput.policyDigest must contain at least 1 characters."
                     },
                     "findings": {
                       "maxItems": 25,
@@ -333913,13 +334401,13 @@
                         "additionalProperties": false,
                         "description": "ReviewOutput.findings emitted by the worker action. Each array item follows this format."
                       },
-                      "description": "Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. ReviewOutput.findings must contain at most 25 items."
+                      "description": "Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. ReviewOutput.findings must contain at most 25 items."
                     },
                     "blockingFindings": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 25,
-                      "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
+                      "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
                     }
                   },
                   "required": [
@@ -333985,6 +334473,100 @@
                         "timed_out"
                       ],
                       "description": "FreeformOutput.status output."
+                    },
+                    "claudeCodeVersion": {
+                      "description": "Version of Claude Code that ran the session, as the session reported it; sent by the Claude harness. FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "FreeformOutput.claudeCodeVersion emitted by the worker action."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
+                    "codexVersion": {
+                      "description": "Version of Codex the worker found before the session; sent by the Codex harness. FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "FreeformOutput.codexVersion emitted by the worker action."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
+                    "piVersion": {
+                      "description": "Version of Pi the worker found before the session; sent by the Pi harness. FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "FreeformOutput.piVersion emitted by the worker action."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
+                    "model": {
+                      "description": "Model the session reported it ran on. FreeformOutput.model output may be omitted by adapters that do not expose it.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "FreeformOutput.model emitted by the worker action."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
+                    "telemetry": {
+                      "description": "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle. FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+                      "type": "object",
+                      "properties": {
+                        "total_cost_usd": {
+                          "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0,
+                              "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ]
+                        },
+                        "tokens": {
+                          "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "cost_usd": {
+                          "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "unpriced_tokens": {
+                          "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -342003,19 +342585,19 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Full commit SHA of the candidate the checks ran on and the review judged. Full commit SHA of the candidate the checks ran on and the review judged. CandidateEvidence.headSha must contain at least 1 characters."
+              "description": "Full commit SHA of the candidate the checks ran on and the review judged. CandidateEvidence.headSha must contain at least 1 characters."
             },
             "baseSha": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. CandidateEvidence.baseSha must contain at least 1 characters."
+              "description": "Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. CandidateEvidence.baseSha must contain at least 1 characters."
             },
             "policyDigest": {
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Digest of the effective policy the checks ran under, as the check step reported it. Digest of the effective policy the checks ran under, as the check step reported it. CandidateEvidence.policyDigest must contain at least 1 characters."
+              "description": "Digest of the effective policy the checks ran under, as the check step reported it. CandidateEvidence.policyDigest must contain at least 1 characters."
             },
             "checksPassed": {
               "type": "boolean",
@@ -342031,7 +342613,7 @@
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "CandidateEvidence.checkRunIds emitted by the worker action. Each array item follows this format."
               },
-              "description": "Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. CandidateEvidence.checkRunIds must contain at least 1 items. CandidateEvidence.checkRunIds must contain at most 32 items."
+              "description": "Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. CandidateEvidence.checkRunIds must contain at least 1 items. CandidateEvidence.checkRunIds must contain at most 32 items."
             },
             "failedCheckIds": {
               "maxItems": 32,
@@ -342042,13 +342624,13 @@
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "CandidateEvidence.failedCheckIds emitted by the worker action. Each array item follows this format."
               },
-              "description": "Identifiers of the required check runs that did not pass; empty when checksPassed is true. Identifiers of the required check runs that did not pass; empty when checksPassed is true. CandidateEvidence.failedCheckIds must contain at most 32 items."
+              "description": "Identifiers of the required check runs that did not pass; empty when checksPassed is true. CandidateEvidence.failedCheckIds must contain at most 32 items."
             },
             "blockingFindings": {
               "type": "integer",
               "minimum": 0,
               "maximum": 25,
-              "description": "Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. CandidateEvidence.blockingFindings must be at least 0. CandidateEvidence.blockingFindings must be at most 25."
+              "description": "Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. CandidateEvidence.blockingFindings must be at least 0. CandidateEvidence.blockingFindings must be at most 25."
             },
             "reviewId": {
               "type": "string",
@@ -342120,7 +342702,7 @@
                 "additionalProperties": false,
                 "description": "CandidateEvidence.findings emitted by the worker action. Each array item follows this format."
               },
-              "description": "Structured findings from that review in severity order; empty for a clean review. Structured findings from that review in severity order; empty for a clean review. CandidateEvidence.findings must contain at most 25 items."
+              "description": "Structured findings from that review in severity order; empty for a clean review. CandidateEvidence.findings must contain at most 25 items."
             }
           },
           "required": [
@@ -378742,6 +379324,7 @@
             "agents.create",
             "agents.update",
             "agentDefaults.get",
+            "agentDefaults.listOptions",
             "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
@@ -379492,6 +380075,7 @@
             "agents.create",
             "agents.update",
             "agentDefaults.get",
+            "agentDefaults.listOptions",
             "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
@@ -380242,6 +380826,7 @@
             "agents.create",
             "agents.update",
             "agentDefaults.get",
+            "agentDefaults.listOptions",
             "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
@@ -422401,6 +422986,99 @@
         }
       }
     },
+    "Page<AgentDefaultChoice>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Chosen agent definition."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The agent's display name."
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "turned_off",
+                  "cannot_run_model"
+                ],
+                "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+              }
+            },
+            "required": [
+              "agentId",
+              "name",
+              "state"
+            ],
+            "additionalProperties": false,
+            "description": "One chosen default agent and whether it can run a model step now."
+          },
+          "description": "AgentDefaultChoice items in this cursor page. Page<AgentDefaultChoice>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<AgentDefaultChoice>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<AgentDefaultChoice>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<AgentDefaultChoice>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<AgentDefaultChoice>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of AgentDefaultChoice."
+    },
     "Page<AgentDefinition>": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -428749,6 +429427,7 @@
                   "agents.create",
                   "agents.update",
                   "agentDefaults.get",
+                  "agentDefaults.listOptions",
                   "agentDefaults.put",
                   "agentVersions.create",
                   "agents.activateVersion",
@@ -556977,11 +557656,26 @@
             }
           ],
           "description": "EvaluationPinDefinition.name may be null in this transport value."
+        },
+        "catalogKey": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
         }
       },
       "required": [
         "definitionId",
-        "name"
+        "name",
+        "catalogKey"
       ],
       "additionalProperties": false,
       "description": "The definition an evaluation pin names, for display: the pin stays the record of what was measured."
@@ -557081,11 +557775,26 @@
                     }
                   ],
                   "description": "EvaluationPinDefinition.name may be null in this transport value."
+                },
+                "catalogKey": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                 }
               },
               "required": [
                 "definitionId",
-                "name"
+                "name",
+                "catalogKey"
               ],
               "additionalProperties": false,
               "description": "The definition the candidate pin names and its current name, for display; null when the pin names no definition."
@@ -557169,11 +557878,26 @@
                     }
                   ],
                   "description": "EvaluationPinDefinition.name may be null in this transport value."
+                },
+                "catalogKey": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                 }
               },
               "required": [
                 "definitionId",
-                "name"
+                "name",
+                "catalogKey"
               ],
               "additionalProperties": false,
               "description": "The definition the baseline pin names and its current name, for display; null without a baseline or when the pin names no definition."
@@ -558147,11 +558871,26 @@
                           }
                         ],
                         "description": "EvaluationPinDefinition.name may be null in this transport value."
+                      },
+                      "catalogKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                       }
                     },
                     "required": [
                       "definitionId",
-                      "name"
+                      "name",
+                      "catalogKey"
                     ],
                     "additionalProperties": false,
                     "description": "The definition the candidate pin names and its current name, for display; null when the pin names no definition."
@@ -558235,11 +558974,26 @@
                           }
                         ],
                         "description": "EvaluationPinDefinition.name may be null in this transport value."
+                      },
+                      "catalogKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                       }
                     },
                     "required": [
                       "definitionId",
-                      "name"
+                      "name",
+                      "catalogKey"
                     ],
                     "additionalProperties": false,
                     "description": "The definition the baseline pin names and its current name, for display; null without a baseline or when the pin names no definition."
@@ -569480,7 +570234,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. ResearchOutput.repositoryRevision must contain at least 1 characters."
+          "description": "Full commit SHA of the repository revision the research read, so a later reader knows what the findings describe. ResearchOutput.repositoryRevision must contain at least 1 characters."
         }
       },
       "required": [
@@ -569498,19 +570252,19 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Full commit SHA of the candidate the checks ran on and the review judged. Full commit SHA of the candidate the checks ran on and the review judged. CandidateEvidence.headSha must contain at least 1 characters."
+          "description": "Full commit SHA of the candidate the checks ran on and the review judged. CandidateEvidence.headSha must contain at least 1 characters."
         },
         "baseSha": {
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. CandidateEvidence.baseSha must contain at least 1 characters."
+          "description": "Base commit SHA pinned by the inspected repository profile, as the checks and the review reported it. CandidateEvidence.baseSha must contain at least 1 characters."
         },
         "policyDigest": {
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Digest of the effective policy the checks ran under, as the check step reported it. Digest of the effective policy the checks ran under, as the check step reported it. CandidateEvidence.policyDigest must contain at least 1 characters."
+          "description": "Digest of the effective policy the checks ran under, as the check step reported it. CandidateEvidence.policyDigest must contain at least 1 characters."
         },
         "checksPassed": {
           "type": "boolean",
@@ -569526,7 +570280,7 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "description": "CandidateEvidence.checkRunIds emitted by the worker action. Each array item follows this format."
           },
-          "description": "Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. CandidateEvidence.checkRunIds must contain at least 1 items. CandidateEvidence.checkRunIds must contain at most 32 items."
+          "description": "Identifiers of the recorded check runs of this candidate, in input order, which the delivery gate can cite. CandidateEvidence.checkRunIds must contain at least 1 items. CandidateEvidence.checkRunIds must contain at most 32 items."
         },
         "failedCheckIds": {
           "maxItems": 32,
@@ -569537,13 +570291,13 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "description": "CandidateEvidence.failedCheckIds emitted by the worker action. Each array item follows this format."
           },
-          "description": "Identifiers of the required check runs that did not pass; empty when checksPassed is true. Identifiers of the required check runs that did not pass; empty when checksPassed is true. CandidateEvidence.failedCheckIds must contain at most 32 items."
+          "description": "Identifiers of the required check runs that did not pass; empty when checksPassed is true. CandidateEvidence.failedCheckIds must contain at most 32 items."
         },
         "blockingFindings": {
           "type": "integer",
           "minimum": 0,
           "maximum": 25,
-          "description": "Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. CandidateEvidence.blockingFindings must be at least 0. CandidateEvidence.blockingFindings must be at most 25."
+          "description": "Count of review findings with severity blocker or major, taken from the review step; a merge requires zero. CandidateEvidence.blockingFindings must be at least 0. CandidateEvidence.blockingFindings must be at most 25."
         },
         "reviewId": {
           "type": "string",
@@ -569615,7 +570369,7 @@
             "additionalProperties": false,
             "description": "CandidateEvidence.findings emitted by the worker action. Each array item follows this format."
           },
-          "description": "Structured findings from that review in severity order; empty for a clean review. Structured findings from that review in severity order; empty for a clean review. CandidateEvidence.findings must contain at most 25 items."
+          "description": "Structured findings from that review in severity order; empty for a clean review. CandidateEvidence.findings must contain at most 25 items."
         }
       },
       "required": [
@@ -569640,19 +570394,19 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Identifier of the prepared release; the deploy step takes it as its input. Identifier of the prepared release; the deploy step takes it as its input. PrepareOutput.releaseId must contain at least 1 characters."
+          "description": "Identifier of the prepared release; the deploy step takes it as its input. PrepareOutput.releaseId must contain at least 1 characters."
         },
         "artifactDigest": {
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Digest of the release artifact that was prepared, so a deploy can prove it rolls out the same bytes. Digest of the release artifact that was prepared, so a deploy can prove it rolls out the same bytes. PrepareOutput.artifactDigest must contain at least 1 characters."
+          "description": "Digest of the release artifact that was prepared, so a deploy can prove it rolls out the same bytes. PrepareOutput.artifactDigest must contain at least 1 characters."
         },
         "environment": {
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Environment the release was prepared for. Environment the release was prepared for. PrepareOutput.environment must contain at least 1 characters."
+          "description": "Environment the release was prepared for. PrepareOutput.environment must contain at least 1 characters."
         },
         "status": {
           "type": "string",
@@ -569677,13 +570431,13 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Full commit SHA of the merge commit the provider confirmed; the prepare step builds exactly this commit. Full commit SHA of the merge commit the provider confirmed; the prepare step builds exactly this commit. MergeOutput.commitSha must contain at least 1 characters."
+          "description": "Full commit SHA of the merge commit the provider confirmed; the prepare step builds exactly this commit. MergeOutput.commitSha must contain at least 1 characters."
         },
         "providerEffectId": {
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Identifier of the provider-side merge effect, kept so the merge can be reconciled later. Identifier of the provider-side merge effect, kept so the merge can be reconciled later. MergeOutput.providerEffectId must contain at least 1 characters."
+          "description": "Identifier of the provider-side merge effect, kept so the merge can be reconciled later. MergeOutput.providerEffectId must contain at least 1 characters."
         },
         "status": {
           "type": "string",
@@ -569713,7 +570467,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Full commit SHA the deployment rolls out. Full commit SHA the deployment rolls out. DeployOutput.commitSha must contain at least 1 characters."
+          "description": "Full commit SHA the deployment rolls out. DeployOutput.commitSha must contain at least 1 characters."
         },
         "status": {
           "type": "string",
@@ -569728,7 +570482,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Identifier of the provider-side deploy effect, kept so the deploy can be reconciled later. Identifier of the provider-side deploy effect, kept so the deploy can be reconciled later. DeployOutput.providerEffectId must contain at least 1 characters."
+          "description": "Identifier of the provider-side deploy effect, kept so the deploy can be reconciled later. DeployOutput.providerEffectId must contain at least 1 characters."
         }
       },
       "required": [
@@ -569818,19 +570572,19 @@
           "description": "How the one fixed identity read ended: completed, denied before the provider was asked, or uncertain."
         },
         "accountId": {
-          "description": "SecretIdentityOutput.accountId output may be omitted by adapters that do not expose it.",
+          "description": "Provider account number of the identity; present only when status is completed. SecretIdentityOutput.accountId must contain at least 1 characters. SecretIdentityOutput.accountId must contain at most 16 characters. SecretIdentityOutput.accountId output may be omitted by adapters that do not expose it.",
           "type": "string",
           "minLength": 1,
           "maxLength": 16
         },
         "login": {
-          "description": "SecretIdentityOutput.login output may be omitted by adapters that do not expose it.",
+          "description": "Provider login of the identity; present only when status is completed. SecretIdentityOutput.login must contain at least 1 characters. SecretIdentityOutput.login must contain at most 39 characters. SecretIdentityOutput.login output may be omitted by adapters that do not expose it.",
           "type": "string",
           "minLength": 1,
           "maxLength": 39
         },
         "code": {
-          "description": "SecretIdentityOutput.code output may be omitted by adapters that do not expose it.",
+          "description": "Safe reason code; present only when status is denied or uncertain. SecretIdentityOutput.code must contain at least 1 characters. SecretIdentityOutput.code must contain at most 64 characters. SecretIdentityOutput.code output may be omitted by adapters that do not expose it.",
           "type": "string",
           "minLength": 1,
           "maxLength": 64
@@ -570587,7 +571341,7 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "description": "CheckOutput.checkRunIds emitted by the worker action. Each array item follows this format."
           },
-          "description": "Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. CheckOutput.checkRunIds must contain at least 1 items. CheckOutput.checkRunIds must contain at most 32 items."
+          "description": "Identifiers of the reported observations in input order; each becomes the id of one recorded check run row and must be unique and never replayed. CheckOutput.checkRunIds must contain at least 1 items. CheckOutput.checkRunIds must contain at most 32 items."
         },
         "failedCheckIds": {
           "maxItems": 32,
@@ -570598,7 +571352,7 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "description": "CheckOutput.failedCheckIds emitted by the worker action. Each array item follows this format."
           },
-          "description": "Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. CheckOutput.failedCheckIds must contain at most 32 items."
+          "description": "Identifiers (checkRunId) of the required observations that did not pass, whether failed, unavailable or canceled, in input order; empty when every required command passed. CheckOutput.failedCheckIds must contain at most 32 items."
         },
         "observations": {
           "minItems": 1,
@@ -570774,25 +571528,25 @@
             "additionalProperties": false,
             "description": "CheckOutput.observations emitted by the worker action. Each array item follows this format."
           },
-          "description": "One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. CheckOutput.observations must contain at least 1 items. CheckOutput.observations must contain at most 32 items."
+          "description": "One observation per selected fixed command, in input order. The worker reports what each process did; the server verifies the set against its own admission pins before it writes any row. CheckOutput.observations must contain at least 1 items. CheckOutput.observations must contain at most 32 items."
         },
         "headSha": {
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. CheckOutput.headSha must contain at least 1 characters."
+          "description": "Full commit SHA the checks ran against; the server requires it to equal the revision admitted for the job. CheckOutput.headSha must contain at least 1 characters."
         },
         "baseSha": {
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. CheckOutput.baseSha must contain at least 1 characters."
+          "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. CheckOutput.baseSha must contain at least 1 characters."
         },
         "policyDigest": {
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. CheckOutput.policyDigest must contain at least 1 characters."
+          "description": "Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch. CheckOutput.policyDigest must contain at least 1 characters."
         }
       },
       "required": [
@@ -570827,19 +571581,19 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. ReviewOutput.headSha must contain at least 1 characters."
+          "description": "Full commit SHA the reviewer judged; the server requires it to equal the revision admitted for the job and the run's current candidate. ReviewOutput.headSha must contain at least 1 characters."
         },
         "baseSha": {
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. ReviewOutput.baseSha must contain at least 1 characters."
+          "description": "Base commit SHA pinned by the inspected repository profile; the server requires it to equal its own pin. ReviewOutput.baseSha must contain at least 1 characters."
         },
         "policyDigest": {
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. ReviewOutput.policyDigest must contain at least 1 characters."
+          "description": "Digest of the effective policy the review ran under; the server recomputes it from its pins and rejects a mismatch. ReviewOutput.policyDigest must contain at least 1 characters."
         },
         "findings": {
           "maxItems": 25,
@@ -570905,13 +571659,13 @@
             "additionalProperties": false,
             "description": "ReviewOutput.findings emitted by the worker action. Each array item follows this format."
           },
-          "description": "Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. ReviewOutput.findings must contain at most 25 items."
+          "description": "Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget. ReviewOutput.findings must contain at most 25 items."
         },
         "blockingFindings": {
           "type": "integer",
           "minimum": 0,
           "maximum": 25,
-          "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
+          "description": "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval. ReviewOutput.blockingFindings must be at least 0. ReviewOutput.blockingFindings must be at most 25."
         }
       },
       "required": [
@@ -570925,6 +571679,45 @@
       ],
       "additionalProperties": false,
       "description": "ReviewOutput is the pinned worker action output contract."
+    },
+    "FreeformTelemetry": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "total_cost_usd": {
+          "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "tokens": {
+          "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cost_usd": {
+          "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+          "type": "number",
+          "minimum": 0
+        },
+        "unpriced_tokens": {
+          "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false,
+      "description": "FreeformTelemetry is the pinned worker action output contract."
     },
     "FreeformOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -570978,6 +571771,100 @@
             "timed_out"
           ],
           "description": "FreeformOutput.status output."
+        },
+        "claudeCodeVersion": {
+          "description": "Version of Claude Code that ran the session, as the session reported it; sent by the Claude harness. FreeformOutput.claudeCodeVersion output may be omitted by adapters that do not expose it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "FreeformOutput.claudeCodeVersion emitted by the worker action."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "codexVersion": {
+          "description": "Version of Codex the worker found before the session; sent by the Codex harness. FreeformOutput.codexVersion output may be omitted by adapters that do not expose it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "FreeformOutput.codexVersion emitted by the worker action."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "piVersion": {
+          "description": "Version of Pi the worker found before the session; sent by the Pi harness. FreeformOutput.piVersion output may be omitted by adapters that do not expose it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "FreeformOutput.piVersion emitted by the worker action."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "model": {
+          "description": "Model the session reported it ran on. FreeformOutput.model output may be omitted by adapters that do not expose it.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "FreeformOutput.model emitted by the worker action."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "telemetry": {
+          "description": "Usage figures the harness read from the session, such as tokens or cost; evidence only, never what budgets settle. FreeformOutput.telemetry output may be omitted by adapters that do not expose it.",
+          "type": "object",
+          "properties": {
+            "total_cost_usd": {
+              "description": "Cost in US dollars Claude Code reported for the session, or null when it reported none. FreeformTelemetry.total_cost_usd output may be omitted by adapters that do not expose it.",
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "FreeformTelemetry.total_cost_usd emitted by the worker action. FreeformTelemetry.total_cost_usd must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "tokens": {
+              "description": "Tokens Codex reported across the session's turns. FreeformTelemetry.tokens must be at least 0. FreeformTelemetry.tokens output may be omitted by adapters that do not expose it.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cost_usd": {
+              "description": "Cost in US dollars Pi reported for the priced calls. FreeformTelemetry.cost_usd must be at least 0. FreeformTelemetry.cost_usd output may be omitted by adapters that do not expose it.",
+              "type": "number",
+              "minimum": 0
+            },
+            "unpriced_tokens": {
+              "description": "Tokens Pi reported for calls that carried no price. FreeformTelemetry.unpriced_tokens must be at least 0. FreeformTelemetry.unpriced_tokens output may be omitted by adapters that do not expose it.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [
@@ -571002,7 +571889,7 @@
           "description": "The decision the approver made. Only approve lets the step continue; the other two end the run with that named outcome."
         },
         "note": {
-          "description": "HumanApprovalOutput.note output may be omitted by adapters that do not expose it.",
+          "description": "Note the approver attached, recorded verbatim in the decisions ledger. HumanApprovalOutput.note must contain at most 4000 characters. HumanApprovalOutput.note output may be omitted by adapters that do not expose it.",
           "type": "string",
           "maxLength": 4000
         },
@@ -571047,19 +571934,19 @@
         "status": {
           "type": "string",
           "maxLength": 32,
-          "description": "The plan's terminal projection when the step completed: completed. A plan that ends any other way fails the step. The plan's terminal projection when the step completed: completed. A plan that ends any other way fails the step. SplitOutput.status must contain at most 32 characters."
+          "description": "The plan's terminal projection when the step completed: completed. A plan that ends any other way fails the step. SplitOutput.status must contain at most 32 characters."
         },
         "lanes": {
           "type": "integer",
           "minimum": 1,
           "maximum": 32,
-          "description": "How many lanes the plan has. How many lanes the plan has. SplitOutput.lanes must be at least 1. SplitOutput.lanes must be at most 32."
+          "description": "How many lanes the plan has. SplitOutput.lanes must be at least 1. SplitOutput.lanes must be at most 32."
         },
         "completedLanes": {
           "type": "integer",
           "minimum": 0,
           "maximum": 32,
-          "description": "How many of them completed. How many of them completed. SplitOutput.completedLanes must be at least 0. SplitOutput.completedLanes must be at most 32."
+          "description": "How many of them completed. SplitOutput.completedLanes must be at least 0. SplitOutput.completedLanes must be at most 32."
         }
       },
       "required": [
@@ -571088,10 +571975,10 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 50,
-          "description": "How many people the tag asked, one request each. How many people the tag asked, one request each. PeopleTagOutput.asked must be at least 1. PeopleTagOutput.asked must be at most 50."
+          "description": "How many people the tag asked, one request each. PeopleTagOutput.asked must be at least 1. PeopleTagOutput.asked must be at most 50."
         },
         "respondedBy": {
-          "description": "PeopleTagOutput.respondedBy output may be omitted by adapters that do not expose it.",
+          "description": "The person whose response completed a waiting step; absent unless the outcome is responded. PeopleTagOutput.respondedBy output may be omitted by adapters that do not expose it.",
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -571112,10 +571999,10 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 100,
-          "description": "The named outcome the run ended with, after defaulting an unnamed stop to stopped. The named outcome the run ended with, after defaulting an unnamed stop to stopped. WorkflowStopOutput.outcome must contain at least 1 characters. WorkflowStopOutput.outcome must contain at most 100 characters."
+          "description": "The named outcome the run ended with, after defaulting an unnamed stop to stopped. WorkflowStopOutput.outcome must contain at least 1 characters. WorkflowStopOutput.outcome must contain at most 100 characters."
         },
         "reason": {
-          "description": "WorkflowStopOutput.reason output may be omitted by adapters that do not expose it.",
+          "description": "The reason recorded with the stop, absent when the caller gave none. WorkflowStopOutput.reason must contain at most 2000 characters. WorkflowStopOutput.reason output may be omitted by adapters that do not expose it.",
           "type": "string",
           "maxLength": 2000
         }

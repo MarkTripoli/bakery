@@ -7,6 +7,7 @@ import { memoryRevisionsQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { ShellSlot } from "../../shell/shell-slots.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, waitsForConnection } from "../../shell/offline-read.tsx";
 import { MemoryFactActions } from "./MemoryFactActions.tsx";
 import {
   confidenceBand,
@@ -204,7 +205,9 @@ export function MemoryFactSheet(
       <UI.Heading level="section">
         {translate("library.memory.fact.history" as never)}
       </UI.Heading>
-      {revisions.isPending
+      {waitsForConnection(revisions)
+        ? <OfflineRead message={translate("shell.states.historyOffline")} />
+        : revisions.isPending
         ? (
           <UI.Text variant="muted" role="status">
             {translate("library.memory.fact.historyLoading" as never)}

@@ -1,10 +1,12 @@
 import {
   buildWorkflowPlan,
   parseStepKey,
+  type WorkflowPlan,
 } from "@bakery/contracts/workflow-compiler";
 import type { WorkspaceRequirement } from "@bakery/contracts/scope-profiles";
 import type { WorkspaceDeclaration } from "@bakery/contracts/workspace-contract";
 import { StandardError } from "@bakery/contracts/http";
+import { waitForFilesFolder } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
   accessAt,
@@ -22,7 +24,36 @@ import {
   workspaceHead,
 } from "./workspace-revisions.ts";
 
+type PlanStep = WorkflowPlan["steps"][number];
+
 export type FilesWorkspaces = Readonly<Record<string, string>>;
+
+export type MountedFolder = Readonly<
+  { folderId: string; access: WorkspaceDeclaration["access"] }
+>;
+
+export function mountedFolder(
+  folders: FilesWorkspaces | undefined,
+  step: PlanStep,
+): MountedFolder | undefined {
+  if (step.kind !== "action" || step.workspace === undefined) return undefined;
+  const folderId = folders?.[step.workspace.name];
+  return folderId === undefined
+    ? undefined
+    : { folderId, access: step.workspace.access };
+}
+
+export function filesWritersOf(
+  steps: readonly PlanStep[],
+  folders: FilesWorkspaces,
+): Readonly<Record<string, string>> {
+  return Object.fromEntries(steps.flatMap((step) => {
+    const mount = mountedFolder(folders, step);
+    return mount?.access === "write"
+      ? [[step.qualifiedId, mount.folderId]]
+      : [];
+  }));
+}
 
 export async function resolveProjectWorkspaces(
   tx: PgTransactionClient,
@@ -243,7 +274,6 @@ export async function captureStepWorkspace(
   const row = found.rows[0];
   if (!row?.snapshot.filesWorkspaces) return UNCHANGED;
   const runtime = await planRuntimeFromSnapshot(row.snapshot);
-  if (runtime === null) return UNCHANGED;
   const { qualifiedId } = parseStepKey(row.step_key);
   const declared = buildWorkflowPlan(runtime.document).steps.find((step) =>
     step.qualifiedId === qualifiedId
@@ -256,6 +286,13 @@ export async function captureStepWorkspace(
   if (!await folderIsLive(tx, input.organizationId, folderId)) {
     return { kind: "refused", code: "workspace_folder_trashed" };
   }
+  if (
+    !await waitForFilesFolder(tx, {
+      organizationId: input.organizationId,
+      folderId,
+      runStepId: input.runStepId,
+    })
+  ) return UNCHANGED;
   const chain = {
     organizationId: input.organizationId,
     runId: row.run_id,

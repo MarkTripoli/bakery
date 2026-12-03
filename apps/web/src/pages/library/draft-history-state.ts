@@ -1,10 +1,13 @@
+import type { MessageKey } from "@bakery/i18n";
 import type { WorkflowDraftRevisionResponse } from "../../api/client.ts";
+import { blockLabelOf } from "./publish-changes.ts";
 
 export type StepChange = {
   readonly kind: "added" | "changed" | "removed";
   readonly id: string;
   readonly uses: string;
   readonly name?: string;
+  readonly label?: MessageKey;
 };
 
 export type ChangeOrigin = {
@@ -38,6 +41,7 @@ function originOfContent(content: DraftContent): ChangeOrigin {
 type StepFacts = {
   readonly uses: string;
   readonly name?: string;
+  readonly label?: MessageKey;
   readonly signature: string;
 };
 
@@ -54,8 +58,12 @@ function collect(nodes: unknown, into: Map<string, StepFacts>): void {
     if (typeof node.id !== "string" || node.id === "") continue;
     const inner = Array.isArray(node.steps) ? node.steps : null;
     const { steps: _steps, ...own } = node;
+    const label = typeof node.uses === "string"
+      ? undefined
+      : blockLabelOf(node);
     into.set(node.id, {
       uses: typeof node.uses === "string" ? node.uses : "",
+      ...(label === undefined ? {} : { label }),
       ...(typeof node.name === "string" ? { name: node.name } : {}),
       signature: JSON.stringify(inner === null ? node : own),
     });
@@ -92,8 +100,13 @@ export function changesBetween(
   return changes;
 }
 
-function nameOf(facts: StepFacts): { readonly name?: string } {
-  return facts.name === undefined ? {} : { name: facts.name };
+function nameOf(
+  facts: StepFacts,
+): { readonly name?: string; readonly label?: MessageKey } {
+  return {
+    ...(facts.name === undefined ? {} : { name: facts.name }),
+    ...(facts.label === undefined ? {} : { label: facts.label }),
+  };
 }
 
 export function historyEntries(

@@ -3,6 +3,7 @@ import { libraryFixture, uuid } from "./helpers/library-fixture.ts";
 import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { goOffline } from "./helpers/go-offline.ts";
 
 registerPageHealth(test);
 
@@ -54,6 +55,10 @@ const revisionOf = (fact: Fact, revision: number) => {
     sourceName: named ? fact.artifact ?? "Runbook" : null,
     sourceRevision: named ? fact.artifactVersion ?? 3 : null,
     supersedesId: revision === 1 ? null : uuid(fact.n * 100 + revision - 1),
+    suggestedByRunStepId: null,
+    suggestedByStepKey: null,
+    suggestedByRunId: null,
+    suggestedByTaskId: null,
     confidence: fact.confidence ?? "0.900000",
     expiresAt: fact.expiresAt ?? null,
     createdBy: uuid(revision === 1 ? 1 : 2),
@@ -76,6 +81,9 @@ const entryOf = (fact: Fact, version = 1) => {
     currentRevision: current,
     sourceState: fact.source ?? "available",
     status: fact.status ?? "active",
+    approvedBy: null,
+    approvedByName: null,
+    approvedAt: null,
     createdAt: STAMP,
     updatedAt: STAMP,
     version: version,
@@ -542,6 +550,44 @@ for (
       await expect(sheet).toHaveCount(0);
       await expect(page).not.toHaveURL(/fact=/);
       await expect(row(page, 1)).toBeVisible();
+    });
+
+    test("a fact first opened offline with another read unanswered says its history waits", async ({ page, context }) => {
+      await memoryFixture(page);
+      await page.route("**/v1/plugin-pages**", () => {});
+      await page.goto("/library?tab=memory");
+      await expect(row(page, 1)).toBeVisible();
+      await goOffline(page);
+      await row(page, 1).getByRole("button", { name: /^Open fact:/ }).click();
+      const sheet = page.getByTestId("memory-fact");
+      await expect(
+        sheet.getByRole("status").filter({
+          hasText:
+            "You’re offline. The history loads when the connection is back.",
+        }),
+      ).toBeVisible();
+      await expect(page.getByTestId("status-offline")).toHaveCount(0);
+      await context.setOffline(false);
+      await expect(sheet.getByTestId("memory-history").getByRole("listitem"))
+        .toHaveCount(3);
+    });
+
+    test("a fact first opened offline says its history waits, and loads it when back", async ({ page, context }) => {
+      await memoryFixture(page);
+      await page.goto("/library?tab=memory");
+      await expect(row(page, 1)).toBeVisible();
+      await goOffline(page);
+      await row(page, 1).getByRole("button", { name: /^Open fact:/ }).click();
+      const sheet = page.getByTestId("memory-fact");
+      await expect(
+        sheet.getByRole("status").filter({
+          hasText:
+            "You’re offline. The history loads when the connection is back.",
+        }),
+      ).toBeVisible();
+      await context.setOffline(false);
+      await expect(sheet.getByTestId("memory-history").getByRole("listitem"))
+        .toHaveCount(3);
     });
 
     test("a fact with a deleted source says so and what to do; no access names nothing", async ({ page }) => {

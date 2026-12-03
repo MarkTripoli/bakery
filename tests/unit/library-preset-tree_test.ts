@@ -206,3 +206,11 @@ Deno.test("a document with no list of steps stays unreadable, and an unknown nod
   assertEquals(kept.stepCount, 1);
   assertEquals(stepsOfTree(kept)[0]!.id, "odd");
 });
+
+Deno.test("every step a built-in runs has a glyph, so no step shows an empty box (#442)", () => {
+  for (const builtIn of WORKFLOW_PRESETS) {
+    for (const step of stepsOfTree(treeOf(builtIn.spec as unknown))) {
+      assert(stepGlyph(step), `${builtIn.id} ${step.uses}`);
+    }
+  }
+});

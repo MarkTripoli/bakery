@@ -59,9 +59,10 @@ export async function planRuntimeFromSnapshot(
   snapshot: unknown,
   available: Readonly<Record<string, InterpreterRevision>> =
     INTERPRETER_REVISIONS,
-): Promise<PlanRuntime | null> {
-  if (!isRecord(snapshot)) throw new PlanStateError("plan_snapshot_invalid");
-  if (!Object.hasOwn(snapshot, "runtime")) return null;
+): Promise<PlanRuntime> {
+  if (!isRecord(snapshot) || !Object.hasOwn(snapshot, "runtime")) {
+    throw new PlanStateError("plan_snapshot_invalid");
+  }
   const section = snapshot["runtime"];
   if (
     !isRecord(section) || Object.keys(section).length !== 2 ||
@@ -168,6 +169,9 @@ export function documentSlotsOf(
           for (const lane of node.lanes) {
             visit(lane.steps, [...qualified, lane.id]);
           }
+          break;
+        case "route":
+          visit(node.seats.map((seat) => seat.step), qualified);
           break;
         default:
           break;

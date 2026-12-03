@@ -348,7 +348,7 @@ export function SuggestedEditPanel(
     }
     if (shown === null) {
       return (
-        <UI.Text role="status" variant="muted">
+        <UI.Text aria-busy="true" role="status" variant="muted">
           {translate("library.suggested.loading")}
         </UI.Text>
       );

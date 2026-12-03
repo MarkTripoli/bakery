@@ -13,13 +13,16 @@ import {
   type PiHarnessControl,
   selectPiResumeSessionFile,
 } from "../../apps/worker/src/pi-harness.ts";
-import { outcomeResult } from "../../apps/worker/src/supervisor-support.ts";
+import {
+  outcomeResult,
+  parseActionOutput,
+} from "../../apps/worker/src/supervisor-support.ts";
 import { validateWorkerReferences } from "../../packages/persistence/src/event-journal.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
 import type { AttemptRow } from "../../packages/persistence/src/types.ts";
 import { workerActionOutputSchema } from "../../packages/contracts/src/contracts.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
-import type { JobAssignment } from "../../apps/worker/src/types.ts";
+import type { JobAssignment, JsonValue } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { prepareScratchRepository } from "../helpers/harness.ts";
 
@@ -1029,6 +1032,10 @@ Deno.test({
     const result = freeformResult(run.outcome);
     assertEquals(result.status, "completed");
     assertEquals(result.sessionId, run.value.agentSessionId);
+    assertEquals<unknown>(
+      parseActionOutput(run.value, result as unknown as JsonValue),
+      result,
+    );
     assertEquals(run.published, ["the final answer"]);
     assertStringIncludes(run.prompt, FREEFORM_INPUT.prompt);
     assertStringIncludes(run.args, "--tools\nread\n");

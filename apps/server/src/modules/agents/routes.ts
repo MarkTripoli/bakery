@@ -15,6 +15,7 @@ export function createAgentsRoutes(options: {
   app.use("/v1/agents", options.browserSession);
   app.use("/v1/agents/*", options.browserSession);
   app.use("/v1/agent-defaults", options.browserSession);
+  app.use("/v1/agent-defaults/*", options.browserSession);
   app.route(
     "/",
     createApiRouter({

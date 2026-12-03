@@ -124,12 +124,12 @@
     "path": "/machines/$machineId"
   },
   {
-    "id": "machine-checks",
-    "path": "/machines/$machineId/checks"
-  },
-  {
     "id": "machine-accounts",
     "path": "/machines/$machineId/accounts"
+  },
+  {
+    "id": "machine-checks",
+    "path": "/machines/$machineId/checks"
   },
   {
     "id": "machine-work",
@@ -220,6 +220,22 @@
     "path": "/installation/settings"
   },
   {
+    "id": "installation-alerts",
+    "path": "/installation/monitoring/alerts"
+  },
+  {
+    "id": "installation-alert-rule",
+    "path": "/installation/monitoring/alerts/$rule"
+  },
+  {
+    "id": "installation-alert-channel-new",
+    "path": "/installation/monitoring/alerts/channels/new"
+  },
+  {
+    "id": "installation-alert-channel",
+    "path": "/installation/monitoring/alerts/channels/$channelId"
+  },
+  {
     "id": "installation-monitoring-new",
     "path": "/installation/monitoring/new"
   },
@@ -300,6 +316,10 @@
     "path": "/plugins/$installId/$pageId"
   },
   {
+    "id": "settings-organization-default-agents",
+    "path": "/settings/organization/default-agents"
+  },
+  {
     "id": "settings-organization-repository-rules",
     "path": "/settings/organization/repository-rules"
   },
@@ -338,6 +358,14 @@
   {
     "id": "artifact-retrieval",
     "path": "/tasks/$taskId/artifacts/$artifactId"
+  },
+  {
+    "id": "shared-document",
+    "path": "/shared/documents/$artifactId"
+  },
+  {
+    "id": "shared-conversation",
+    "path": "/shared/conversations/$conversationId"
   },
   {
     "id": "security",

@@ -184,6 +184,7 @@ async function mockComposer(
     messageReply?: (route: Route, attempt: number) => Promise<void> | void;
     taskAfterRun?: () => unknown;
     presets?: unknown[];
+    repositories?: unknown[];
   } = {},
 ): Promise<Seen> {
   const seen: Seen = { tasks: [], runs: [], messages: [] };
@@ -191,7 +192,12 @@ async function mockComposer(
   await page.route(
     "**/v1/repositories?*",
     (route) =>
-      route.fulfill({ json: { items: [repository], nextCursor: null } }),
+      route.fulfill({
+        json: {
+          items: options.repositories ?? [repository],
+          nextCursor: null,
+        },
+      }),
   );
   await page.route("**/v1/workflow-presets*", (route) =>
     route.fulfill({
@@ -783,6 +789,41 @@ test("a reload during an unknown outcome restores the frozen draft and its inten
   expect(seen.runs[1]).toEqual(seen.runs[0]);
 });
 
+test("what was typed stays when the window crosses the phone width and back", async ({ page }) => {
+  await mockComposer(page, { presets: [preset(), writtenContent()] });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("content-factory");
+  await field.title(page).fill("Release notes");
+  await brief(page).fill("Release notes for administrators, one page.");
+  await field.budget(page).fill("7.50");
+  for (
+    const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]
+  ) {
+    await page.setViewportSize(size);
+    await expect(field.preset(page)).toHaveValue("content-factory");
+    await expect(field.title(page)).toHaveValue("Release notes");
+    await expect(brief(page)).toHaveValue(
+      "Release notes for administrators, one page.",
+    );
+    await expect(field.budget(page)).toHaveValue("7.50");
+  }
+});
+
+test("a composer left for the task list opens empty again", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks");
+  await page.getByRole("link", { name: "New task", exact: true })
+    .or(page.getByRole("button", { name: "New task", exact: true }))
+    .first().click();
+  await fill(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await page.goForward();
+  await expect(field.title(page)).toHaveValue("");
+});
+
 test("Discard drops the draft and the stored intent", async ({ page }) => {
   await mockComposer(page, {
     runReply: (route) => route.abort("failed"),
@@ -1074,8 +1115,8 @@ for (const locale of ["en-XA", "ar-XB"]) {
       locale === "ar-XB" ? "rtl" : "ltr",
     );
     await expect(page.getByRole("form")).toBeVisible();
-    await page.getByRole("combobox").first().selectOption(repositoryId);
-    await page.getByRole("combobox").nth(1).selectOption("fixed-coding");
+    await page.getByRole("combobox").nth(1).selectOption(repositoryId);
+    await page.getByRole("combobox").first().selectOption("fixed-coding");
     await expect(page.getByRole("listitem")).toHaveCount(2);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(
@@ -1091,7 +1132,7 @@ test("keyboard order follows the form", async ({ page }) => {
   await mockComposer(page);
   await page.goto("/tasks/new");
   await fill(page);
-  await field.repository(page).focus();
+  await field.preset(page).focus();
   const order: string[] = [];
   const label = () =>
     page.evaluate(() => {
@@ -1445,4 +1486,215 @@ test("an unknown outcome locks the approval box showing what was sent; a reload 
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.runs[1]).toEqual(seen.runs[0]);
   expect(seen.runs[1].body).toMatchObject({ gates: "none" });
+});
+
+const writtenContent = (
+  availability: ComposerAvailability = { status: "ready", reasons: [] },
+) =>
+  presetRead({
+    id: "content-factory",
+    revision: 1,
+    digest: "c".repeat(64),
+    nameKey: "workflowPresets.contentFactory.name",
+    steps: [{ id: "brief", uses: "task.brief" }, {
+      id: "draft",
+      uses: "agent.freeform",
+    }],
+    defaultBudgetLimitUsd: "5.00",
+    availability: { minimumBudgetLimitUsd: null, ...availability },
+  });
+const brief = (page: Page) =>
+  page.getByRole("textbox", { name: /^What to write/ });
+const startWritten = (route: Route) =>
+  route.fulfill({
+    status: 201,
+    json: {
+      ...run,
+      repositoryProfileId: null,
+      repositoryProfileRevision: null,
+      repositoryProfileDigest: null,
+    },
+  });
+const WRITTEN_RUN = {
+  presetId: "content-factory",
+  executionMode: "cloud_only",
+  budgetLimitUsd: "5.00",
+};
+
+test("Written content asks only for the brief and starts a task with no repository (#442)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: [preset(), writtenContent()],
+    runReply: startWritten,
+  });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption({ label: "Written content" });
+  await expect(field.repository(page)).toHaveCount(0);
+  await expect(field.type(page)).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /^Plan first/ }))
+    .toHaveCount(0);
+  await expect(brief(page)).toHaveAccessibleDescription(
+    "Say who it's for, what it should cover and how long it should be.",
+  );
+  await expect(
+    form(page).getByText(
+      "You approve the final draft on the task page before it's done.",
+    ),
+  ).toBeVisible();
+  await field.title(page).fill("Release notes");
+  await field.start(page).click();
+  await expect(form(page).getByText("Describe what to write.")).toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
+  await brief(page).fill("Release notes for administrators, one page.");
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-written-content");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toEqual({
+    taskType: "content",
+    title: "Release notes",
+    description: "Release notes for administrators, one page.",
+  });
+  expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
+});
+
+test("going back to a coding workflow shows an empty Repository again (#442)", async ({ page }) => {
+  await mockComposer(page, { presets: [preset(), writtenContent()] });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("content-factory");
+  await field.preset(page).selectOption("fixed-coding");
+  await expect(field.repository(page)).toHaveValue("");
+  await expect(field.description(page)).toBeVisible();
+});
+
+test("with no repository the composer offers Written content and shows how to add one (#442)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: [preset(), writtenContent()],
+    repositories: [],
+    runReply: startWritten,
+  });
+  await page.goto("/tasks/new");
+  await expect(field.preset(page)).toHaveValue("content-factory");
+  await expect(
+    page.getByRole("option", { name: "Fixed coding (needs a repository)" }),
+  ).toBeDisabled();
+  await expect(page.getByRole("option", { name: "No workflow" }))
+    .toBeDisabled();
+  await expect(form(page).getByText("Coding workflows need a repository."))
+    .toBeVisible();
+  await expect(
+    form(page).getByRole("link", { name: "Add a repository" }),
+  ).toHaveAttribute("href", "/projects");
+  await field.title(page).fill("Release notes");
+  await brief(page).fill("Release notes for administrators, one page.");
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-no-repository");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
+});
+
+test("an unset default agent sends the person to Default agents (#442)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: [writtenContent({
+      status: "setup_required",
+      reasons: [
+        "default_writer_agent_unset",
+        "default_reviewer_agent_unusable",
+      ],
+    })],
+    repositories: [],
+  });
+  await page.goto("/tasks/new");
+  const links = form(page).getByRole("link", { name: "Default agents" });
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveAttribute(
+    "href",
+    "/settings/organization/default-agents",
+  );
+  await expect(form(page).getByText("this repository")).toHaveCount(0);
+  await field.title(page).fill("Release notes");
+  await brief(page).fill("Release notes for administrators, one page.");
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-default-agents-missing");
+  await field.start(page).click();
+  expect(seen.tasks).toHaveLength(0);
+});
+
+test("after the defaults are saved the composer never repeats the old reason (#442)", async ({ page }) => {
+  await mockComposer(page, { repositories: [] });
+  const reread = Promise.withResolvers<void>();
+  let saved = false;
+  await page.route("**/v1/workflow-presets*", async (route) => {
+    const unset = writtenContent({
+      status: "setup_required",
+      reasons: ["default_writer_agent_unset"],
+    });
+    if (saved) await reread.promise;
+    await route.fulfill({
+      json: { items: [saved ? writtenContent() : unset], nextCursor: null },
+    });
+  });
+  const agent = {
+    agentId: "00000000-0000-4000-8000-000000000401",
+    name: "Drafting agent",
+    state: "ready",
+  };
+  await page.route(
+    "**/v1/agent-defaults/options*",
+    (route) => route.fulfill({ json: { items: [agent], nextCursor: null } }),
+  );
+  await page.route("**/v1/agent-defaults", (route) => {
+    saved = route.request().method() === "PUT";
+    return route.fulfill({
+      json: {
+        writer: saved ? agent : null,
+        reviewer: null,
+        version: saved ? 1 : 0,
+      },
+    });
+  });
+  const refused = page.getByText("This workflow cannot start here yet");
+  await page.goto("/tasks/new");
+  await expect(refused).toBeVisible();
+  await form(page).getByRole("link", { name: "Default agents" }).click();
+  await page.getByRole("combobox", { name: "Writing agent" })
+    .selectOption(agent.agentId);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Default agents saved.")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText("Loading workflows…")).toBeVisible();
+  await expect(refused).toHaveCount(0);
+  reread.resolve();
+  await expect(field.preset(page)).toHaveValue("content-factory");
+  await expect(refused).toHaveCount(0);
+});
+
+test("a draft task with no repository starts Written content from its own page (#442)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: [preset(), writtenContent()],
+    runReply: startWritten,
+    taskAfterRun: () => ({
+      ...task,
+      applicationId: null,
+      repositoryId: null,
+      repositoryProfileId: null,
+      repositoryProfileRevision: null,
+      repositoryProfileDigest: null,
+      taskType: "content",
+    }),
+  });
+  await page.goto(`/tasks/${taskId}`);
+  const start = page.locator('[data-ui-region="start-run"]');
+  await expect(start.getByRole("option", { name: "Fixed coding" }))
+    .toHaveCount(0);
+  await start.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Written content",
+  });
+  await page.mouse.move(5, 5);
+  await still(page, "task-start-written-content");
+  await start.getByRole("button", { name: "Start run", exact: true }).click();
+  await expect.poll(() => seen.runs.length).toBe(1);
+  expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
 });

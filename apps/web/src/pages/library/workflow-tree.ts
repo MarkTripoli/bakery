@@ -52,6 +52,7 @@ export type TreeGroup = {
   /** The nodes inside it, drawn under the label. */
   readonly children: readonly TreeNode[];
   readonly lanes?: readonly (readonly TreeNode[])[];
+  readonly route?: TreeRoute;
   /** How the definition states it, so the page can say it is code-only. */
   readonly editedInCode: true;
 };
@@ -64,7 +65,24 @@ export type GroupLabel =
   | "fix"
   | "each"
   | "call"
-  | "wait";
+  | "wait"
+  | "team";
+
+export type TreeSeat = {
+  readonly id: string;
+  readonly step: TreeStep;
+  readonly handsTo: readonly string[];
+  readonly workflow?: string;
+};
+
+export type TreeRoute = {
+  readonly name: string | null;
+  readonly entry: string;
+  readonly escalation: string | null;
+  readonly maxHops: number | null;
+  readonly exits: readonly string[];
+  readonly seats: readonly TreeSeat[];
+};
 
 export type TreeNode = TreeStep | TreeGroup;
 
@@ -124,6 +142,18 @@ function withKind(node: Record<string, unknown>): Record<string, unknown> {
   if (node.forEach !== undefined) {
     const each = record(node.forEach);
     return { ...node, kind: "forEach", max: each.max, steps: each.steps };
+  }
+  if (node.route !== undefined) {
+    const route = record(node.route);
+    return {
+      ...node,
+      kind: "route",
+      entry: route.entry,
+      escalation: route.escalation,
+      maxHops: route.maxHops,
+      exits: route.exits,
+      seats: route.seats,
+    };
   }
   if (node.call !== undefined) return { ...node, kind: "call" };
   if (node.wait !== undefined) return { ...node, kind: "wait" };
@@ -212,6 +242,7 @@ export type BlockKind =
   | "each"
   | "call"
   | "wait"
+  | "team"
   | "sequence";
 
 export function planGateOf(
@@ -232,6 +263,7 @@ export function blockKindOf(raw: unknown): BlockKind | null {
   }
   if (kind === "parallel") return "together";
   if (kind === "forEach") return "each";
+  if (kind === "route") return "team";
   if (kind === "call" || kind === "wait" || kind === "sequence") return kind;
   return null;
 }
@@ -470,6 +502,17 @@ function drawNode(
       editedInCode: true,
     }];
   }
+  if (kind === "route") {
+    const route = routeOf(node);
+    return [{
+      kind: "group",
+      id: anonymousId(counter, "group"),
+      label: "team",
+      route,
+      children: route.seats.map((seat) => seat.step),
+      editedInCode: true,
+    }];
+  }
   if (kind === "call" || kind === "wait") {
     return [{
       kind: "group",
@@ -492,6 +535,55 @@ function drawNode(
     problem: "unknown",
     code: kind === "" ? JSON.stringify(raw).slice(0, 120) : kind,
   }];
+}
+
+function routeOf(node: Record<string, unknown>): TreeRoute {
+  const routeId = text(node.id);
+  const names = (value: unknown): readonly string[] =>
+    Array.isArray(value) ? value.filter((one) => typeof one === "string") : [];
+  const seats = (Array.isArray(node.seats) ? node.seats : []).flatMap(
+    (raw): TreeSeat[] => {
+      const seat = record(raw);
+      const body = seat.step === undefined ? seat : record(seat.step);
+      const seatId = text(body.id);
+      if (seatId === "") return [];
+      const agentVersionId = text(body.agentVersionId);
+      const call = record(body.call);
+      const workflow = text(call.workflow) || text(call.slug) ||
+        text(body.name);
+      return [{
+        id: seatId,
+        step: {
+          kind: "step",
+          id: routeId === "" ? seatId : `${routeId}.${seatId}`,
+          uses: text(body.uses),
+          agentVersionId: agentVersionId === "" ? null : agentVersionId,
+          codeOnly: true,
+          ...presentation(body),
+        },
+        handsTo: names(seat.handsTo),
+        ...(body.call === undefined ? {} : { workflow }),
+      }];
+    },
+  );
+  const entry = text(node.entry);
+  const escalation = text(node.escalation);
+  const name = text(node.name);
+  return {
+    name: name === "" ? null : name,
+    entry,
+    escalation: escalation !== ""
+      ? escalation
+      : seats.some((seat) => seat.id === entry)
+      ? entry
+      : null,
+    maxHops: wholeOrNull(node.maxHops),
+    exits: names(node.exits),
+    seats: [
+      ...seats.filter((seat) => seat.id === entry),
+      ...seats.filter((seat) => seat.id !== entry),
+    ],
+  };
 }
 
 /** How many steps a node holds, counting the ones inside a group. */

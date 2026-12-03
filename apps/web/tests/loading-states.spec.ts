@@ -207,10 +207,25 @@ test.describe("loading states", () => {
       "src",
       /loading-dark/,
     );
-    await expect(loadingScreen(page).locator("p")).toHaveCSS(
+    await expect(loadingScreen(page).locator("img")).toHaveCSS(
       "animation-name",
       "none",
     );
     await shot(page, "loading-screen-dark");
+  });
+
+  test("the loading screen pulses its picture and keeps the words still", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await mockAuthenticatedSession(page);
+    await slowInstallationStatus(page, 2500);
+    await page.goto("/machines");
+    await expect(loadingScreen(page).locator("img")).toHaveCSS(
+      "animation-name",
+      "ui-skeleton-pulse",
+    );
+    await expect(loadingScreen(page).locator("p")).toHaveCSS(
+      "animation-name",
+      "none",
+    );
   });
 });

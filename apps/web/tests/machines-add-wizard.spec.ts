@@ -384,7 +384,12 @@ test.describe("add a machine wizard", () => {
     await copies.first().click();
     await expect(page.getByRole("button", { name: "Copied", exact: true }))
       .toHaveCount(1);
-    await expect(page.locator(".ui-code-block__copied")).toHaveCount(0);
+    await expect(
+      page.locator('[data-ui-component="codeBlock"]').filter({
+        hasText: "Copied",
+      }),
+    ).toHaveCount(0);
+    await expect(copies).toHaveCount(4, { timeout: 4_000 });
     await shot(page, "machines-wizard-install");
     const axeInstall = await new AxeBuilder({ page }).analyze();
     expect(axeInstall.violations.map((v) => v.id)).toEqual([]);

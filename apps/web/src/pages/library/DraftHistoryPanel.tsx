@@ -13,6 +13,7 @@ import type { MessageKey } from "@bakery/i18n";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { OfflineRead, waitsForConnection } from "../../shell/offline-read.tsx";
 import {
   historyEntries,
   type HistoryEntry,
@@ -85,16 +86,18 @@ export function DraftHistoryPanel(
   });
 
   const nameOfStep = (change: StepChange) =>
-    stepName(
-      {
-        kind: "step",
-        id: change.id,
-        uses: change.uses,
-        agentVersionId: null,
-        ...(change.name === undefined ? {} : { name: change.name }),
-      },
-      translate,
-    );
+    change.name === undefined && change.label !== undefined
+      ? translate(change.label)
+      : stepName(
+        {
+          kind: "step",
+          id: change.id,
+          uses: change.uses,
+          agentVersionId: null,
+          ...(change.name === undefined ? {} : { name: change.name }),
+        },
+        translate,
+      );
   const summaryOf = (changes: readonly StepChange[]) => {
     const [only] = changes;
     if (changes.length === 0) return say("other");
@@ -218,6 +221,8 @@ export function DraftHistoryPanel(
             </UI.Stack>
           </UI.InlineNotice>
         )
+        : waitsForConnection(revisions)
+        ? <OfflineRead message={translate("shell.states.historyOffline")} />
         : state === "loading"
         ? (
           <UI.Stack gap="compact" role="status">
