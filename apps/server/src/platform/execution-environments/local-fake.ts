@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import {
+  access,
   cp,
   lstat,
   mkdir,
@@ -258,6 +259,7 @@ export function createLocalFakeExecutionEnvironmentPort(
       const part = pending.shift()!;
       if (part === "..") {
         current = dirname(current);
+        if (!within(workspace, current)) outsideThroughLink(path);
         continue;
       }
       const next = join(current, part);
@@ -287,8 +289,17 @@ export function createLocalFakeExecutionEnvironmentPort(
         fail("invalid_request", `path ${path} goes through a link that loops.`);
       }
       const linkTarget = await readlink(next);
-      if (isAbsolute(linkTarget)) current = sep;
-      pending.unshift(...partsOf(linkTarget));
+      const targetParts = partsOf(linkTarget);
+      if (isAbsolute(linkTarget)) {
+        const workspaceParts = partsOf(workspace);
+        const startsInWorkspace = workspaceParts.every((workspacePart, index) =>
+          targetParts[index] === workspacePart
+        );
+        if (!startsInWorkspace) outsideThroughLink(path);
+        current = workspace;
+        targetParts.splice(0, workspaceParts.length);
+      }
+      pending.unshift(...targetParts);
     }
     if (!within(workspace, current)) outsideThroughLink(path);
     return current;
@@ -392,6 +403,9 @@ export function createLocalFakeExecutionEnvironmentPort(
         `working directory ${workingDirectory} does not exist in the workspace.`,
       );
     }
+    await access(cwd, fsConstants.X_OK).catch((error) =>
+      fileFailure(error, workingDirectory)
+    );
     const [program, ...args] = parsed.data.argv;
     const queue = new EventQueue();
     let sequence = 0;
@@ -509,6 +523,15 @@ export function createLocalFakeExecutionEnvironmentPort(
     }
     if (code === "ENAMETOOLONG") {
       fail("invalid_request", `path ${path} has a name that is too long.`);
+    }
+    if (code === "EACCES" || code === "EPERM") {
+      fail("invalid_request", `${path} can't be opened: permission denied.`);
+    }
+    if (typeof code === "string" && /^E[A-Z]+$/.test(code)) {
+      fail(
+        "provider_unavailable",
+        `the sandbox couldn't use ${path} right now (${code}).`,
+      );
     }
     throw error;
   }

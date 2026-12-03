@@ -368,6 +368,71 @@ export function registerExecutionEnvironmentContract(
     assertEquals(stdoutOf(outside), "outer");
   });
 
+  test("no-permission files, folders and links into unopenable outside folders fail with a plain invalid_request", async ({ port }) => {
+    if (Deno.uid() === 0) return;
+    const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
+    const setup = await collectCommand(port, environmentId, {
+      argv: nodeScript(
+        "const fs = require('node:fs'); fs.writeFileSync('locked', 'x'); fs.chmodSync('locked', 0o000); fs.mkdirSync('shut'); fs.writeFileSync('shut/f', 'y'); fs.chmodSync('shut', 0o000); fs.mkdirSync('noenter'); fs.chmodSync('noenter', 0o600); fs.mkdirSync('../closed-outside'); fs.chmodSync('../closed-outside', 0o000); fs.symlinkSync(fs.realpathSync('..') + '/closed-outside/x', 'outward');",
+      ),
+    });
+    assertEquals(exitCodeOf(setup), 0);
+    try {
+      for (
+        const [call, path, words] of [
+          [
+            () => port.readFile(environmentId, "locked"),
+            "locked",
+            "permission denied",
+          ],
+          [
+            () => port.writeFile(environmentId, "locked", encode("z")),
+            "locked",
+            "permission denied",
+          ],
+          [
+            () => port.readFile(environmentId, "shut/f"),
+            "shut/f",
+            "permission denied",
+          ],
+          [
+            () =>
+              collectCommand(port, environmentId, {
+                argv: nodeScript(""),
+                cwd: "noenter",
+              }),
+            "noenter",
+            "permission denied",
+          ],
+          [
+            () => port.readFile(environmentId, "outward"),
+            "outward",
+            "outside the workspace",
+          ],
+          [
+            () => port.writeFile(environmentId, "outward", encode("z")),
+            "outward",
+            "outside the workspace",
+          ],
+        ] as const
+      ) {
+        const error = await assertFailsWith(
+          call,
+          "invalid_request",
+          port.provider.name,
+        );
+        assert(error.message.includes(path), error.message);
+        assert(error.message.includes(words), error.message);
+      }
+    } finally {
+      await collectCommand(port, environmentId, {
+        argv: nodeScript(
+          "const fs = require('node:fs'); fs.chmodSync('locked', 0o600); fs.chmodSync('shut', 0o700); fs.chmodSync('noenter', 0o700); fs.chmodSync('../closed-outside', 0o700);",
+        ),
+      });
+    }
+  });
+
   test("a looping link or an over-long name fails with a plain invalid_request naming the path", async ({ port }) => {
     const { environmentId } = await port.create(CONTRACT_CREATE_REQUEST);
     const setup = await collectCommand(port, environmentId, {
