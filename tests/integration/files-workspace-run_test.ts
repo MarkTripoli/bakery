@@ -664,8 +664,9 @@ Deno.test("a writing step the engine settles adds no revision while another run'
 
 Deno.test("no run can take the folder while an engine-settled capture is open (#450)", () =>
   withWorkerFixture(async (fixture) => {
-    const { folderId, applicationId, run, engine, owner, worker } =
+    const { folder, folderId, applicationId, run, engine, owner, worker } =
       await publishingRun(fixture);
+    await putFile(fixture, `${folder}/added-before-publish.txt`, "late");
     await queuedRun(fixture, applicationId, "claiming-mid-capture");
     const publish = await engine.findNext(run.id, owner);
     assert(publish);
