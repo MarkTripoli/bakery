@@ -61,7 +61,8 @@ import {
   SHELL_FIXTURE_IDENTITY,
 } from "../fixtures/shell-identity.ts";
 import { ShellSlotsProvider, useShellSlotTargets } from "./shell-slots.tsx";
-import { ErrorStatus, NotFoundStatus, OfflineGate } from "./status-pages.tsx";
+import { ErrorStatus, NotFoundStatus } from "./status-pages.tsx";
+import { preloadOfflineScenes } from "./status-scene-preload.ts";
 
 type ShellNavigate = (
   event: MouseEvent<HTMLAnchorElement>,
@@ -517,7 +518,7 @@ function ShellSidebar(
               ? fixtureProfile?.workspace ?? SHELL_FIXTURE_IDENTITY.workspace
               : organization.data?.name ??
                 (organizationResolving || organization.isPending &&
-                    scope.organizationId !== null
+                    !organization.isPaused && scope.organizationId !== null
                   ? <UI.Skeleton shape="text" />
                   : translate("shell.navigation.organization"))}
           />
@@ -583,7 +584,6 @@ function ShellFrame() {
   const viewport = useShellViewport();
   const navigate = useNavigate();
   const priorPath = useRef<string | null>(null);
-  const pageRef = useRef<HTMLDivElement>(null);
   // Match the presented Outlet, not the URL of a still-pending destination.
   // Switching shells early remounts the departing page and loses auth recovery.
   const pathname = useMatches({
@@ -638,6 +638,7 @@ function ShellFrame() {
 
   // A route change from outside the drawer (history, deep link) closes it.
   useEffect(() => setNavigationOpen(false), [pathname]);
+  useEffect(() => preloadOfflineScenes(), []);
 
   useEffect(() => {
     if (priorPath.current === null) {
@@ -944,22 +945,16 @@ function ShellFrame() {
       <UpdateNotices update={update} />
       <MarkAllReadToast surface="bell" />
       {update.updating ? <UpdatingPage update={update} /> : null}
-      <div
-        data-update-cover=""
-        hidden={update.updating}
-        ref={pageRef}
-      >
-        <OfflineGate page={pageRef}>
-          <StartupGate
-            enabled={needsOrganization}
-            failure={restore.failure}
-            onRetry={restore.retry}
-            onSignOut={() => void navigate({ to: SIGN_OUT_PATH })}
-            signOutHref={SIGN_OUT_PATH}
-          >
-            <Outlet />
-          </StartupGate>
-        </OfflineGate>
+      <div data-update-cover="" hidden={update.updating}>
+        <StartupGate
+          enabled={needsOrganization}
+          failure={restore.failure}
+          onRetry={restore.retry}
+          onSignOut={() => void navigate({ to: SIGN_OUT_PATH })}
+          signOutHref={SIGN_OUT_PATH}
+        >
+          <Outlet />
+        </StartupGate>
       </div>
       <OrganizationSwitchGuard onAsk={() => setNavigationOpen(false)} />
     </UI.AppShell>

@@ -4,6 +4,7 @@ import {
   InstallationSettingsUpdateSchema,
 } from "@bakery/contracts/installation-settings";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 export type InstallationSettingsScreenProps = {
   readonly draft: InstallationSettingsUpdate | null;
@@ -31,6 +32,7 @@ export function InstallationSettingsScreen(
   }: InstallationSettingsScreenProps,
 ) {
   const { translate } = useI18n();
+  const offline = useOffline();
   const update = (patch: Partial<InstallationSettingsUpdate>) => {
     if (!draft) return;
     const parsed = InstallationSettingsUpdateSchema.safeParse({
@@ -52,6 +54,21 @@ export function InstallationSettingsScreen(
     : saved
     ? translate("settings.installation.saved")
     : undefined;
+  if (offline && state === "loading") {
+    return (
+      <UI.SettingsContent data-testid="installation-settings">
+        <UI.Stack gap="standard">
+          <UI.Heading level="page">
+            {translate("settings.installation.title")}
+          </UI.Heading>
+          <UI.Text variant="muted">
+            {translate("settings.installation.description")}
+          </UI.Text>
+          <OfflineRead />
+        </UI.Stack>
+      </UI.SettingsContent>
+    );
+  }
   return (
     <UI.SettingsContent data-testid="installation-settings">
       <UI.InstallationSettingsForm

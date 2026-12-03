@@ -22,6 +22,7 @@ import {
   SecurityAsyncBoundary,
   type SecurityAsyncKind,
 } from "./security-async.tsx";
+import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 /** The id of a field's input, so the container can focus the first one in error. */
 export const storageFieldId = (field: StorageField): string =>
@@ -97,6 +98,8 @@ export function OrganizationStorageScreen(
 ) {
   const { translate } = useI18n();
   const { async, organizationName, settings } = props;
+  const offline = useOffline();
+  const lineSaysOffline = offline && settings === null && async === "offline";
   return (
     <UI.SettingsContent
       data-page="organization-storage"
@@ -118,19 +121,25 @@ export function OrganizationStorageScreen(
         }
         emptyDescription={translate("organizationStorage.empty.description")}
         emptyTitle={translate("organizationStorage.empty.title")}
-        kind={async}
+        kind={lineSaysOffline ? null : async}
         onRefresh={props.onRefresh}
         onReload={props.onReload}
         onRetry={props.onRetry}
       >
-        {settings === null ? <UI.Skeleton shape="row" /> : (
-          <>
-            <UsedNow settings={settings} />
-            {props.canEdit
-              ? <EditForm {...props} settings={settings} />
-              : <ReadOnly settings={settings} />}
-          </>
-        )}
+        {settings === null
+          ? (
+            <LoadingArea>
+              <UI.Skeleton shape="row" />
+            </LoadingArea>
+          )
+          : (
+            <>
+              <UsedNow settings={settings} />
+              {props.canEdit
+                ? <EditForm {...props} settings={settings} />
+                : <ReadOnly settings={settings} />}
+            </>
+          )}
       </SecurityAsyncBoundary>
     </UI.SettingsContent>
   );

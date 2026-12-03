@@ -1,5 +1,6 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { OfflineRead, useOffline } from "./offline-read.tsx";
 import {
   type PageSkeletonHead,
   pageSkeletonHeadFor,
@@ -36,10 +37,23 @@ function Heading({ head }: { readonly head: PageSkeletonHead }) {
   );
 }
 
+function OfflineRoute({ head }: { readonly head: PageSkeletonHead | null }) {
+  const { translate } = useI18n();
+  return (
+    <UI.Stack gap="standard">
+      {head === null
+        ? null
+        : <UI.Heading level="page">{translate(head.title)}</UI.Heading>}
+      <OfflineRead />
+    </UI.Stack>
+  );
+}
+
 export function RouteSkeleton({ pathname }: { readonly pathname: string }) {
   const { translate } = useI18n();
+  const offline = useOffline();
   const head = pageSkeletonHeadFor(pathname);
-  const skeleton = (
+  const skeleton = offline ? <OfflineRoute head={head} /> : (
     <UI.PageSkeleton
       heading={head === null ? undefined : <Heading head={head} />}
       label={translate("shell.states.loadingTitle")}

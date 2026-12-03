@@ -44,6 +44,7 @@ import {
 } from "./library/skill-update-state.ts";
 import { fileSize, usedByGroups } from "./library/skills-state.ts";
 import { useCanChangeSkill } from "./library/useCanChangeSkill.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const POLL_MS = 1500;
 
@@ -450,13 +451,13 @@ function UpdateBody({ skill }: { readonly skill: SkillResponse }) {
   }
   if (check.isPending || source.isPending) {
     return frame(
-      <>
+      <LoadingArea>
         <UI.Text role="status" variant="muted">
           {translate("library.skills.update.reading")}
         </UI.Text>
         <UI.Skeleton shape="row" />
         <UI.Skeleton shape="row" />
-      </>,
+      </LoadingArea>,
     );
   }
   if (check.isError) {
@@ -564,7 +565,11 @@ export function SkillUpdatePage({ skillId }: { readonly skillId: string }) {
       />
     )
     : skill === undefined || canChange === undefined
-    ? <UI.Skeleton shape="row" />
+    ? (
+      <LoadingArea>
+        <UI.Skeleton shape="row" />
+      </LoadingArea>
+    )
     : !canChange
     ? (
       <UI.EmptyState

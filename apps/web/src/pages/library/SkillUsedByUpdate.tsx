@@ -15,6 +15,7 @@ import {
 import { asyncKindForError, failureStatus } from "../../app/async-state.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import {
   bindingsOf,
   nextRevision,
@@ -226,7 +227,11 @@ export function UpdateAgentsDialog(
             </UI.InlineNotice>
           )
           : versions.isPending
-          ? <UI.Skeleton shape="row" />
+          ? (
+            <LoadingArea>
+              <UI.Skeleton shape="row" />
+            </LoadingArea>
+          )
           : (
             <>
               <UI.Text>

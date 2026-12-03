@@ -38,6 +38,7 @@ import {
   presetCopy,
 } from "./task-composer-labels.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
+import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/issues/batches";
 
@@ -312,16 +313,18 @@ export function BatchStartPage() {
     if (form.repositoryId === "") return null;
     if (startable.isPending) {
       return (
-        <UI.Stack
-          gap="tight"
-          aria-busy="true"
-          aria-label={translate("batches.start.startable.loading" as never)}
-          data-testid="batch-startable-loading"
-        >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea>
+          <UI.Stack
+            gap="tight"
+            aria-busy="true"
+            aria-label={translate("batches.start.startable.loading" as never)}
+            data-testid="batch-startable-loading"
+          >
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       );
     }
     if (startable.isError) {
@@ -497,6 +500,7 @@ export function BatchStartPage() {
           title={translate("batches.start.title" as never)}
           subtitle={translate("batches.start.description" as never)}
         />
+        {lookups.unread ? <OfflineRead /> : null}
         <UI.FormWithSummary
           aside={
             <>
