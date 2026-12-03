@@ -8,8 +8,11 @@ import {
 import type { AuthoritySnapshot } from "../catalog/integration-gate.ts";
 import {
   checkDestinationUrl,
+  checkLocalReceiverAddresses,
   checkResolvedAddresses,
   type DestinationRefusal,
+  isLocalReceiverOrigin,
+  type LocalReceiver,
 } from "./destination-safety.ts";
 
 /**
@@ -163,6 +166,7 @@ export async function dispatchEventExport(input: {
     deliveryIdentity: string,
   ) => Promise<Readonly<Record<string, string>>>;
   readonly resolve: (host: string) => Promise<readonly string[]>;
+  readonly localReceiver?: LocalReceiver;
   /**
    * Reloads the authority just before the send.
    *
@@ -192,7 +196,11 @@ export async function dispatchEventExport(input: {
     return { ok: false, reason: "sender_not_authorized" };
   }
 
-  const shape = checkDestinationUrl(
+  const local = isLocalReceiverOrigin(
+    input.destination.origin,
+    input.localReceiver,
+  );
+  const shape = local ? { ok: true as const } : checkDestinationUrl(
     input.destination.origin,
     input.destination.path,
   );
@@ -201,7 +209,9 @@ export async function dispatchEventExport(input: {
   const host = new URL(`${input.destination.origin}${input.destination.path}`)
     .hostname;
   const addresses = await input.resolve(host);
-  const reachable = checkResolvedAddresses(addresses);
+  const reachable = local
+    ? checkLocalReceiverAddresses(addresses)
+    : checkResolvedAddresses(addresses);
   if (!reachable.ok) return { ok: false, reason: reachable.reason };
 
   // One identity per subscription and event, computed before the row is written

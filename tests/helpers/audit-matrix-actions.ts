@@ -62,6 +62,7 @@ export const AUDIT_MATRIX_ACTIONS = [
   "toolGatewayCalls.settle",
   "integrationGrants.create",
   "integrationGrants.delete",
+  "integrationInstallations.update",
   "accessTokens.create",
   "accessTokens.revoke",
   "accessBindings.create",
