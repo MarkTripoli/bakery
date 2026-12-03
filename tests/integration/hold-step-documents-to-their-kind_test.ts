@@ -182,7 +182,10 @@ function answer(
     publish: step.publish,
     signal: new AbortController().signal,
     bytes: new TextEncoder().encode(text),
+    answer: text,
+    route: undefined,
     stop: undefined,
+    limits: { maxTurns: 3, maxCostUsd: 1, timeoutMs: 60_000 },
     source: "test",
   });
 }
