@@ -7997,6 +7997,23 @@ const transportSchemas = {
       ],
       "description": "Renames, enables/disables or archives an existing webhook destination; its URL and external identity cannot change here, since a new URL requires creating a new destination."
     },
+    "IntegrationInstallationUpdate": {
+      "fields": [
+        {
+          "name": "approvedScopes",
+          "type": "string[]",
+          "required": true,
+          "bounds": {
+            "maxItems": 20
+          },
+          "description": "The complete set of Bakery scopes approved for this installation, each one its provider declares; scopes left out are withdrawn, and an empty list approves none."
+        }
+      ],
+      "rules": [
+        "If-Match required. Every scope must be one the installation's provider declares; an unknown or undeclared scope is UNPROCESSABLE."
+      ],
+      "description": "Sets which Bakery scopes an installation administrator approves for one installation; approval is needed before any connection on it can use a scope such as events:subscribe."
+    },
     "IntegrationSubscriptionCreate": {
       "fields": [
         {
@@ -31130,6 +31147,7 @@ const transportSchemas = {
         "grantedPermissions",
         "authorizationRevision",
         "status",
+        "approvedScopes",
         "lastCheckedAt",
         "createdAt",
         "updatedAt",
@@ -31147,6 +31165,7 @@ const transportSchemas = {
         "grantedPermissions": "json",
         "authorizationRevision": "integer",
         "status": "enum(pending|enabled|suspended|revoked)",
+        "approvedScopes": "string[]",
         "lastCheckedAt": "timestamp|null",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
@@ -31173,6 +31192,7 @@ const transportSchemas = {
         "grantedPermissions": "Bounded JSON granted permission retained for this integration installation record.",
         "authorizationRevision": "Monotonic revision used to order or conditionally update this integration installation record.",
         "status": "Current lifecycle state of this integration installation record.",
+        "approvedScopes": "Bakery scopes an installation administrator has approved for this installation, sorted; connections on it can use only these.",
         "lastCheckedAt": "Timestamp recording when the last checked event occurred for this integration installation record. May be null when unavailable.",
         "createdAt": "Timestamp recording when the created event occurred for this integration installation record.",
         "updatedAt": "Timestamp recording the last update to this integration installation record.",

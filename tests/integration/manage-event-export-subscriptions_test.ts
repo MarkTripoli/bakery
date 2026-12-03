@@ -47,6 +47,10 @@ async function withFixture(run: (f: GitHubAppFixture) => Promise<void>) {
       [secrets],
     );
     await f.pgDatabase.query(
+      "update bakery.secrets set active_version_id = null where id = any($1::uuid[])",
+      [secrets],
+    );
+    await f.pgDatabase.query(
       "delete from bakery.secret_versions where secret_id = any($1::uuid[])",
       [secrets],
     );
@@ -63,6 +67,7 @@ async function storedSecret(
   organizationId: string,
 ): Promise<string> {
   const secretId = crypto.randomUUID();
+  const versionId = crypto.randomUUID();
   storedSecrets.push(secretId);
   await f.pgDatabase.query(
     "insert into bakery.secrets (id, organization_id, name) values ($1, $2, $3)",
@@ -73,7 +78,11 @@ async function storedSecret(
        id, organization_id, secret_id, revision, ciphertext, nonce, key_id,
        created_by
      ) values ($1, $2, $3, 1, '\\x00', '\\x00', 'test-key', $4)`,
-    [crypto.randomUUID(), organizationId, secretId, f.adminId],
+    [versionId, organizationId, secretId, f.adminId],
+  );
+  await f.pgDatabase.query(
+    "update bakery.secrets set active_version_id = $2 where id = $1",
+    [secretId, versionId],
   );
   return secretId;
 }

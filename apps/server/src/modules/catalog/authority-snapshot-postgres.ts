@@ -5,9 +5,14 @@ import type {
 import { withPgTransaction } from "../../platform/database.ts";
 import type { OrganizationId, PrincipalId } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
+import {
+  type IntegrationScope,
+  IntegrationScopeSchema,
+} from "@bakery/contracts/integrations";
 import { resolveOrganizationActor } from "../auth/adapters/authority-postgres.ts";
 import { organizationPermissions } from "../auth/application/authorize.ts";
 import type {
+  ActiveIntegration,
   ActiveIntegrationRegistry,
   AuthoritySnapshot,
   AuthoritySnapshotPort,
@@ -24,6 +29,16 @@ const PROVIDER_IDS: Readonly<Record<string, string>> = Object.freeze({
   github: "bakery.github",
 });
 
+export function installationIntegration(
+  registry: ActiveIntegrationRegistry,
+  provider: string,
+): ActiveIntegration | undefined {
+  const providerId = Object.hasOwn(PROVIDER_IDS, provider)
+    ? PROVIDER_IDS[provider]
+    : registry.getProvider(provider)?.integrationId;
+  return providerId ? registry.get(providerId) : undefined;
+}
+
 /** Stored resource kinds as the gate's provider resource kinds. */
 const RESOURCE_KINDS: Readonly<Record<string, string>> = Object.freeze({
   repository: "github.repository",
@@ -38,6 +53,7 @@ type Row = {
   installation_id: string;
   installation_provider: string;
   installation_status: string;
+  approved_scopes: string[];
   external_authorization_id: string;
   bot_user_id: string | null;
   resource_kind: string;
@@ -135,6 +151,10 @@ export async function loadSnapshot(
             installation.id as installation_id,
             installation.provider as installation_provider,
             installation.status as installation_status,
+            coalesce((select array_agg(approval.scope order by approval.scope)
+                from bakery.integration_installation_scope_approvals approval
+               where approval.installation_id = installation.id), '{}')
+              as approved_scopes,
             installation.external_authorization_id,
             registration.bot_user_id::text as bot_user_id,
             resource.kind as resource_kind,
@@ -160,11 +180,12 @@ export async function loadSnapshot(
   const row = result.rows[0];
   if (!row || row.resource_archived) return null;
 
-  const providerId = Object.hasOwn(PROVIDER_IDS, row.installation_provider)
-    ? PROVIDER_IDS[row.installation_provider]
-    : registry.getProvider(row.installation_provider)?.integrationId;
-  const integration = providerId ? registry.get(providerId) : undefined;
-  if (!providerId || !integration) return null;
+  const integration = installationIntegration(
+    registry,
+    row.installation_provider,
+  );
+  if (!integration) return null;
+  const providerId = integration.providerId;
   const kind = Object.hasOwn(RESOURCE_KINDS, row.resource_kind)
     ? RESOURCE_KINDS[row.resource_kind]
     : Object.hasOwn(integration.profile.resourceKinds, row.resource_kind)
@@ -240,8 +261,7 @@ export async function loadSnapshot(
       providerId,
       manifestDigest: integration.manifestDigest,
       enabled: row.installation_status === "enabled",
-      // No Bakery scopes are approved per installation yet.
-      approvedScopes: [],
+      approvedScopes: row.approved_scopes.filter(isIntegrationScope),
     },
     connection: {
       id: key.connectionId,
@@ -343,4 +363,8 @@ function storedResource(
   const account = binding.data[kind.externalIdentity.account];
   if (String(account) !== row.external_authorization_id) return null;
   return { binding: binding.data };
+}
+
+function isIntegrationScope(scope: string): scope is IntegrationScope {
+  return IntegrationScopeSchema.safeParse(scope).success;
 }

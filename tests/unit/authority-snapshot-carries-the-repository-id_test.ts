@@ -74,6 +74,7 @@ const row = {
   installation_id: INSTALL,
   installation_provider: "github",
   installation_status: "enabled",
+  approved_scopes: [],
   external_authorization_id: "1234",
   bot_user_id: "77",
   // The STORED kind; the gate kind is what the map produces from it.

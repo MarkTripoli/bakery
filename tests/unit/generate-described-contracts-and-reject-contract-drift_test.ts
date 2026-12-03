@@ -884,10 +884,13 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "c2ba1023e31fda5cb230297aec915b823bc2cd50",
+    "33bdddc5e6cf3d2ff92453e9954320abc9b1502d",
   ];
-  const pinCatalogBase = "52123eaec678e5bed4a665a192c3fc5be242713e";
-  const pinCatalogDigest =
+  const installationScopeBase = "c2ba1023e31fda5cb230297aec915b823bc2cd50";
+  const installationScopeDigest =
+    "sha256:de00cc6ed9ea27d6d0d4df0234e813aae68bef61317e2c8493f87c5b9c7941fb";
+  const contentPresetBase = "52123eaec678e5bed4a665a192c3fc5be242713e";
+  const contentPresetDigest =
     "sha256:f0621aca7c83114016cb0c573ffeced16c4e942d617636525679709e84111f5b";
   const repoFreeBase = "dacd3c4557692fbfbe00abc1d87d0eded9bbf1c6";
   const repoFreeDigest =
@@ -977,7 +980,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:be4e858046b3767022bbebaaa50896526b7faa84c8dbaad0a2ceb339a687f685";
+    "sha256:942bce752b54b19d17c76640cd9d65d789380439cc8580eefb304f2dce13422e";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1425,7 +1428,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
-    pinCatalog,
+    installationScope,
+    contentPreset,
     repoFree,
     effectRename,
     autoUpdateRebind,
@@ -1460,7 +1464,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
-      pinCatalog,
+      installationScope,
+      contentPreset,
       repoFree,
       effectRename,
       autoUpdateRebind,
@@ -1498,7 +1503,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
-      [[pinCatalogBase], pinCatalogDigest],
+      [[installationScopeBase], installationScopeDigest],
+      [[contentPresetBase], contentPresetDigest],
       [[repoFreeBase], repoFreeDigest],
       [[effectRenameBase], effectRenameDigest],
       [[autoUpdateRebindBase], autoUpdateRebindDigest],

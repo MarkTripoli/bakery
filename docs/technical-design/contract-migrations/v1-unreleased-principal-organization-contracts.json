@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "c2ba1023e31fda5cb230297aec915b823bc2cd50"
+    "33bdddc5e6cf3d2ff92453e9954320abc9b1502d"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:be4e858046b3767022bbebaaa50896526b7faa84c8dbaad0a2ceb339a687f685",
-  "reason": "Evaluation pin definitions say which built-in workflow they stand for (#442): EvaluationPinDefinition gains a required, nullable catalogKey, onto main c2ba1023. The earlier approval for 52123eae is displaced.",
+  "targetCompatibilityDigest": "sha256:942bce752b54b19d17c76640cd9d65d789380439cc8580eefb304f2dce13422e",
+  "reason": "Evaluation pin definitions say which built-in workflow they stand for (#442): EvaluationPinDefinition gains a required, nullable catalogKey, onto main 33bdddc5. The earlier approval for c2ba1023 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "c2ba1023e31fda5cb230297aec915b823bc2cd50"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:de00cc6ed9ea27d6d0d4df0234e813aae68bef61317e2c8493f87c5b9c7941fb",
+      "reason": "Installation administrators approve Bakery scopes per installation (#21): IntegrationInstallation gains approvedScopes and integrationInstallations.update is added, onto main c2ba1023. The earlier approval for 52123eae is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

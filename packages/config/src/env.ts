@@ -300,6 +300,41 @@ export function readProbeSpoolDirConfig(
   return parsed.data;
 }
 
+export const EventExportLocalReceiverConfigSchema = z.object({
+  origin: z.string().min(1).max(200).describe(
+    "Exact loopback origin, such as http://127.0.0.1:4555, that event export may deliver to on a local deployment.",
+  ),
+}).strict().describe(
+  "Server-only fixed local receiver for event export; never honored in production.",
+);
+export type EventExportLocalReceiverConfig = z.infer<
+  typeof EventExportLocalReceiverConfigSchema
+>;
+
+const LOOPBACK_HOST = /^(?:localhost|127(?:\.[0-9]{1,3}){3}|\[::1\])$/;
+
+export function readEventExportLocalReceiverConfig(
+  value: string | undefined,
+  environment: RuntimeEnvironment,
+): EventExportLocalReceiverConfig | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  if (environment === "production") {
+    throw new Error("EVENT_EXPORT_LOCAL_RECEIVER_FORBIDDEN_IN_PRODUCTION");
+  }
+  const raw = value.trim();
+  if (!hasValidUrl(raw, ["http:", "https:"])) {
+    throw new Error("EVENT_EXPORT_LOCAL_RECEIVER_INVALID");
+  }
+  const url = new URL(raw);
+  const bare = url.username === "" && url.password === "" &&
+    url.search === "" && url.hash === "" && url.pathname === "/" &&
+    !/[?#]/.test(raw);
+  if (!bare || !LOOPBACK_HOST.test(url.hostname)) {
+    throw new Error("EVENT_EXPORT_LOCAL_RECEIVER_INVALID");
+  }
+  return EventExportLocalReceiverConfigSchema.parse({ origin: url.origin });
+}
+
 export const StorageLocalRootConfigSchema = z.object({
   root: z.string().min(1).max(4096).regex(/^\//).refine(
     (value) =>
@@ -465,6 +500,7 @@ export type RuntimeConfig = {
    * reported `sandbox-unavailable` rather than described by other means.
    */
   probeSpoolDir?: ProbeSpoolDirConfig;
+  eventExportLocalReceiver?: EventExportLocalReceiverConfig;
   storageLocalRoot?: StorageLocalRootConfig;
   /** The local deployment target of the delivery steps (`BAKERY_DELIVERY_*`); server only. Absent means delivery steps fail with a stable code. */
   deliveryTarget?: DeliveryTargetConfig;
@@ -1099,6 +1135,17 @@ export function readRuntimeConfig(
       invalidConfig.push("BAKERY_PROBE_SPOOL_DIR");
     }
   }
+  let eventExportLocalReceiver: EventExportLocalReceiverConfig | undefined;
+  if (kind === "server") {
+    try {
+      eventExportLocalReceiver = readEventExportLocalReceiverConfig(
+        env.BAKERY_EVENT_EXPORT_LOCAL_RECEIVER,
+        environment,
+      );
+    } catch {
+      invalidConfig.push("BAKERY_EVENT_EXPORT_LOCAL_RECEIVER");
+    }
+  }
   let storageLocalRoot: StorageLocalRootConfig | undefined;
   if (kind === "server" && env.BAKERY_STORAGE_LOCAL_ROOT !== undefined) {
     try {
@@ -1143,6 +1190,7 @@ export function readRuntimeConfig(
       : {}),
     ...(skillFileRoot ? { skillFileRoot } : {}),
     ...(probeSpoolDir ? { probeSpoolDir } : {}),
+    ...(eventExportLocalReceiver ? { eventExportLocalReceiver } : {}),
     ...(storageLocalRoot ? { storageLocalRoot } : {}),
     ...(desktopUpdateFeed ? { desktopUpdateFeed } : {}),
     ...(deliveryTarget ? { deliveryTarget } : {}),

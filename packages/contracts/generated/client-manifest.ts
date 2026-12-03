@@ -9967,6 +9967,37 @@ export const clientManifest = {
     },
     {
       "group": "Installation administration",
+      "method": "PATCH",
+      "path": "/v1/integration-installations/{id}",
+      "action": "integrationInstallations.update",
+      "access": "Installation administrator",
+      "permission": "installationSetting:manage",
+      "input": "IntegrationInstallationUpdate",
+      "output": "IntegrationInstallation",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key and If-Match required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_INVALID",
+        "AUTH_EXPIRED",
+        "AUTH_FACTOR_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SESSION_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
+        "UNPROCESSABLE",
+        "PRECONDITION_REQUIRED",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INTERNAL"
+      ],
+      "organizationContext": "installation_administrator_scope",
+      "implemented": true
+    },
+    {
+      "group": "Installation administration",
       "method": "GET",
       "path": "/v1/integration-app-registrations/github",
       "action": "integrationAppRegistrations.get",
@@ -21965,6 +21996,7 @@ export const clientManifest = {
             "mySlackLink.delete",
             "integrationInstallations.list",
             "integrationInstallations.get",
+            "integrationInstallations.update",
             "integrationAppRegistrations.get",
             "integrationAppRegistrations.begin",
             "integrationAppRegistrations.put",
@@ -27989,6 +28021,27 @@ export const clientManifest = {
       },
       "additionalProperties": false,
       "description": "Renames, enables/disables or archives an existing webhook destination; its URL and external identity cannot change here, since a new URL requires creating a new destination."
+    },
+    "IntegrationInstallationUpdate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "approvedScopes": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "The complete set of Bakery scopes approved for this installation, each one its provider declares; scopes left out are withdrawn, and an empty list approves none. Each array item follows this format."
+          },
+          "description": "The complete set of Bakery scopes approved for this installation, each one its provider declares; scopes left out are withdrawn, and an empty list approves none. IntegrationInstallationUpdate.approvedScopes must contain at most 20 items."
+        }
+      },
+      "required": [
+        "approvedScopes"
+      ],
+      "additionalProperties": false,
+      "description": "Sets which Bakery scopes an installation administrator approves for one installation; approval is needed before any connection on it can use a scope such as events:subscribe."
     },
     "IntegrationSubscriptionCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -54186,6 +54239,7 @@ export const clientManifest = {
                   "mySlackLink.delete",
                   "integrationInstallations.list",
                   "integrationInstallations.get",
+                  "integrationInstallations.update",
                   "integrationAppRegistrations.get",
                   "integrationAppRegistrations.begin",
                   "integrationAppRegistrations.put",
@@ -81648,6 +81702,7 @@ export const clientManifest = {
             "mySlackLink.delete",
             "integrationInstallations.list",
             "integrationInstallations.get",
+            "integrationInstallations.update",
             "integrationAppRegistrations.get",
             "integrationAppRegistrations.begin",
             "integrationAppRegistrations.put",
@@ -93652,6 +93707,15 @@ export const clientManifest = {
           ],
           "description": "Current lifecycle state of this integration installation record."
         },
+        "approvedScopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Bakery scopes an installation administrator has approved for this installation, sorted; connections on it can use only these. Each array item follows this format."
+          },
+          "description": "Bakery scopes an installation administrator has approved for this installation, sorted; connections on it can use only these."
+        },
         "lastCheckedAt": {
           "anyOf": [
             {
@@ -93713,6 +93777,7 @@ export const clientManifest = {
         "grantedPermissions",
         "authorizationRevision",
         "status",
+        "approvedScopes",
         "lastCheckedAt",
         "createdAt",
         "updatedAt",
@@ -93926,6 +93991,15 @@ export const clientManifest = {
                 ],
                 "description": "Current lifecycle state of this integration installation record."
               },
+              "approvedScopes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Bakery scopes an installation administrator has approved for this installation, sorted; connections on it can use only these. Each array item follows this format."
+                },
+                "description": "Bakery scopes an installation administrator has approved for this installation, sorted; connections on it can use only these."
+              },
               "lastCheckedAt": {
                 "anyOf": [
                   {
@@ -93987,6 +94061,7 @@ export const clientManifest = {
               "grantedPermissions",
               "authorizationRevision",
               "status",
+              "approvedScopes",
               "lastCheckedAt",
               "createdAt",
               "updatedAt",

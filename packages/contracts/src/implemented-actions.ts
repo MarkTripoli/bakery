@@ -409,6 +409,7 @@ export const IntegrationsImplementedAction = Object.freeze(
     IntegrationDiscoveriesCreate: "integrationDiscoveries.create",
     IntegrationInstallationsList: "integrationInstallations.list",
     IntegrationInstallationsGet: "integrationInstallations.get",
+    IntegrationInstallationsUpdate: "integrationInstallations.update",
     IntakeWebhook: "intake.webhook",
     IntegrationSlackIdentityCallback: "integrationAuth.slackIdentityCallback",
     MySlackLinkGet: "mySlackLink.get",
