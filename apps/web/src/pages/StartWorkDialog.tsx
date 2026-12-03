@@ -144,13 +144,18 @@ export function StartWorkDialog(
       void queryClient.invalidateQueries({ queryKey: ["protected"] });
       onDone();
     },
-    onError: (error) => {
+    onError: async (error) => {
       void queryClient.invalidateQueries({ queryKey: ["protected"] });
       if (preset === "content-factory" && presetSetupRefusal(error)) {
-        void presets.refetch();
-        setAgentsTried(true);
-        setAttempts((count) => count + 1);
-        return;
+        const reread = await presets.refetch();
+        const missing = !reread.isError && agentsMissing(
+          reread.data?.items.find((item) => item.id === preset)?.availability,
+        );
+        if (missing) {
+          setAgentsTried(true);
+          setAttempts((count) => count + 1);
+          return;
+        }
       }
       onRefused(startRefusal(error));
     },

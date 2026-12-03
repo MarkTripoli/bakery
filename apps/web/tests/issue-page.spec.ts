@@ -564,6 +564,86 @@ for (
         expect(seen.starts).toHaveLength(1);
       });
 
+      for (
+        const [kind, reasons] of [
+          ["the writing agent is disabled", ["coding_agent_disabled"]],
+          ["the budget is below the reservation", ["budget_below_reservation"]],
+          ["the read is ready with no agent reason", []],
+          ["the read fails", null],
+        ] as const
+      ) {
+        test(`Start work with Written content refused for setup when ${kind} shows the refusal card (${role})`, async ({ page }) => {
+          const seen = await issuesFixture(page, {
+            open: SEEDS,
+            role,
+            start: "presetSetup",
+          });
+          await page.route("**/v1/workflow-presets*", (route) => {
+            if (seen.starts.length > 0 && reasons === null) {
+              return route.fulfill({
+                status: 500,
+                contentType: "application/problem+json",
+                body: JSON.stringify({
+                  type: "about:blank",
+                  title: "Internal",
+                  status: 500,
+                  code: "INTERNAL",
+                  requestId: "spec",
+                  traceId: "spec",
+                  retryable: false,
+                }),
+              });
+            }
+            const after = seen.starts.length > 0 && reasons !== null &&
+              reasons.length > 0;
+            return route.fulfill({
+              json: {
+                items: (["fixed-coding", "content-factory"] as const).map((
+                  id,
+                ) =>
+                  presetRead({
+                    id,
+                    revision: 1,
+                    digest: "a".repeat(64),
+                    nameKey: `workflowPresets.${id}.name`,
+                    steps: [{ id: "brief", uses: "task.brief" }],
+                    defaultBudgetLimitUsd: "5.00",
+                    availability: {
+                      minimumBudgetLimitUsd: null,
+                      ...(after && id === "content-factory"
+                        ? { status: "setup_required", reasons: [...reasons!] }
+                        : { status: "ready", reasons: [] }),
+                    },
+                  })
+                ),
+                nextCursor: null,
+              },
+            });
+          });
+          await page.goto(`/issues/${uuid(READY.number)}`);
+          await card(page).first().getByRole("button", { name: "Start work" })
+            .click();
+          const dialog = page.getByRole("alertdialog");
+          await dialog.getByLabel("Workflow").selectOption("content-factory");
+          await dialog.getByRole("button", { name: "Start work" }).click();
+          await expect(page.getByText("This issue cannot start yet."))
+            .toBeVisible();
+          await expect(
+            page.getByText(
+              "Written content needs default agents. Set them in Default agents.",
+            ),
+          ).toHaveCount(0);
+          await page.mouse.move(700, 700);
+          await still(
+            page,
+            `issue-start-refused-${
+              reasons === null ? "read-failed" : reasons[0] ?? "ready"
+            }`,
+          );
+          expect(seen.starts).toHaveLength(1);
+        });
+      }
+
       test(`Written content without default agents says so and ${role === "admin" ? "offers Set default agents" : "asks an administrator"}`, async ({ page }) => {
         await open(page, NO_DEFAULT_AGENTS, {
           open: [...SEEDS, NO_DEFAULT_AGENTS],
