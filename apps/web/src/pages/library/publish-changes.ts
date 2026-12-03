@@ -194,9 +194,10 @@ function withoutLimit(card: Card): string {
 
 export function blockLabelOf(node: unknown): MessageKey | undefined {
   const block = blockKindOf(node);
-  return block === null || block === "sequence" || block === "approval"
-    ? undefined
-    : BLOCK_WORDS[block];
+  if (block === null) return undefined;
+  if (block === "sequence") return "library.editor.group.steps";
+  if (block === "approval") return "library.workflow.action.humanApproval";
+  return BLOCK_WORDS[block];
 }
 
 type Route = {
@@ -252,15 +253,15 @@ export function publishChanges(
     if (typeof node.name === "string" && node.name !== "") return node.name;
     if (card.end) return translate("library.editor.pathEnd");
     if (typeof node.uses === "string") return actionName(node.uses);
-    const block = blockKindOf(card.node);
-    return block === null || block === "sequence" || block === "approval"
-      ? String(card.node.id)
-      : translate(BLOCK_WORDS[block]);
+    const label = blockLabelOf(card.node);
+    return label === undefined ? String(card.node.id) : translate(label);
   };
   const { matched, removed } = pair(held.cards, next.cards);
   const changed: string[] = [];
   const limits: LimitChange[] = [];
   const teams: string[] = [];
+  const anyOf = (exits: readonly string[]) =>
+    new Intl.ListFormat("en", { type: "disjunction" }).format(exits);
   for (const [card, earlier] of matched) {
     if (canonicalJson(card.own) === canonicalJson(earlier.own)) continue;
     if (card.node.route !== undefined && earlier.node.route !== undefined) {
@@ -277,8 +278,8 @@ export function publishChanges(
       if (now.exits.join() !== was.exits.join()) {
         teams.push(translate("library.editor.publish.teamExits", {
           name: team,
-          exits: now.exits.join(", "),
-          was: was.exits.join(", "),
+          exits: anyOf(now.exits),
+          was: anyOf(was.exits),
         }));
       }
       if (now.entry !== was.entry) {

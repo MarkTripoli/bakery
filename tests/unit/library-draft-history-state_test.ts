@@ -170,3 +170,33 @@ Deno.test("an unnamed team or repeat is labelled by its block word", () => {
     ["again", "library.editor.group.repeat"],
   ]);
 });
+
+Deno.test("an unnamed group, choice or plan approval is labelled by its block word", () => {
+  const changes = changesBetween({ steps: [] }, {
+    steps: [
+      { id: "group", steps: [research] },
+      {
+        id: "choice",
+        branch: { when: "$input.ready", then: [implement], else: [] },
+      },
+      {
+        id: "gate",
+        branch: {
+          when: '$input.gates == "plan"',
+          then: [{ id: "ask", uses: "human.approval" }],
+        },
+      },
+    ],
+  });
+  assertEquals(
+    changes.filter((change) => change.label !== undefined).map((change) => [
+      change.id,
+      change.label,
+    ]),
+    [
+      ["group", "library.editor.group.steps"],
+      ["choice", "library.editor.group.if"],
+      ["gate", "library.workflow.action.humanApproval"],
+    ],
+  );
+});

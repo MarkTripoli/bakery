@@ -235,7 +235,7 @@ Deno.test("a team's limit, exits, entry and escalation changes are said in words
   );
   assertEquals(changes.teams, [
     "Team: up to 9 handoffs, was 4",
-    "Team: ends when done, dropped, was done",
+    "Team: now ends when done or dropped (before: done)",
     "Team: starts with reviewer, was Writer",
   ]);
   assertEquals(changes.changed, []);
