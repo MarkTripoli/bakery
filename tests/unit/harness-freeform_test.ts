@@ -1,10 +1,15 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
+import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
 import {
   FREEFORM_MAX_ANSWER_BYTES,
+  freeformOutcome,
+  type FreeformRoute,
   parseFreeformTimeout,
+  readFreeformRequest,
   renderFreeformAnswer,
   statusOfStop,
 } from "../../apps/worker/src/harness-freeform.ts";
+import type { JobAssignment } from "../../apps/worker/src/types.ts";
 
 // #528: the pure parts of a freeform session. A bound that can be read as no
 // bound at all is refused, and a stop is always reported under a registered
@@ -105,4 +110,147 @@ Deno.test("a cut never splits a multi-byte character, wherever it falls", () => 
       assertEquals(text.endsWith(CUT_NOTE), true);
     }
   }
+});
+
+const route: FreeformRoute = {
+  seat: "reviewer",
+  handsTo: ["writer", "done", "escalate"],
+  fromSeat: "writer",
+  fromSummary: "Drafted the note.",
+};
+
+const sessionInput = {
+  prompt: "Check the note.",
+  maxTurns: 3,
+  timeout: "5m",
+  maxCostUsd: 1,
+  allowedTools: [],
+};
+
+const visit = (input: unknown): JobAssignment =>
+  ({
+    action: "agent.freeform",
+    input,
+    agentSessionId: "00000000-0000-4000-8000-000000000001",
+    jobId: "job-1",
+    fence: 1,
+  }) as unknown as JobAssignment;
+
+const requestOf = (input: unknown) => {
+  const request = readFreeformRequest(visit(input), {
+    prefix: "CLAUDE_HARNESS",
+    title: "Claude harness",
+  });
+  assert("prompt" in request, JSON.stringify(request));
+  return request;
+};
+
+Deno.test("a team visit's prompt carries the task, the last handoff, the seat, its paths and the step notes", () => {
+  const request = requestOf({
+    ...sessionInput,
+    route,
+    stepNotes: ["Mind the dates."],
+  });
+  assertEquals(request.route, route);
+  assertEquals(
+    request.prompt,
+    [
+      "Check the note.",
+      "",
+      '"writer" handed this work to you:',
+      "Drafted the note.",
+      "",
+      'You are the "reviewer" seat of a team. Hand the work on by ending your answer with this block, filled in, and write nothing after it:',
+      "```handoff",
+      '{"to": "<name>", "summary": "<what you did and what the next seat should know>"}',
+      "```",
+      "<name> is one of: writer, done, escalate. The summary is 1 to 1200 characters.",
+      "",
+      "Notes left for this step before it started:",
+      "- Mind the dates.",
+    ].join("\n"),
+  );
+});
+
+Deno.test("the first visit names no sender, and a session outside a team keeps its prompt as written", () => {
+  const first = requestOf({
+    ...sessionInput,
+    route: { seat: "writer", handsTo: ["reviewer", "escalate"] },
+  });
+  assertEquals(first.prompt.includes("handed this work to you"), false);
+  const plain = requestOf(sessionInput);
+  assertEquals(plain.prompt, "Check the note.");
+  assertEquals(plain.route, undefined);
+});
+
+const block = (value: string) => `\`\`\`handoff\n${value}\n\`\`\``;
+const named = (to: string, summary = "Checked.") =>
+  block(JSON.stringify({ to, summary }));
+
+const finish = (
+  answer: string,
+  options: { route?: FreeformRoute; stop?: "max_turns" } = { route },
+): Promise<ExecutionOutcome> =>
+  freeformOutcome({
+    assignment: visit(sessionInput),
+    publish: () =>
+      Promise.resolve({
+        artifactId: "22222222-2222-4222-8222-222222222222",
+        versionId: "33333333-3333-4333-8333-333333333333",
+        sha256: "c".repeat(64),
+      }),
+    signal: new AbortController().signal,
+    bytes: new TextEncoder().encode(answer),
+    answer,
+    route: options.route,
+    stop: options.stop,
+    source: "claude-harness",
+  });
+
+const handoffIn = (outcome: ExecutionOutcome) => {
+  assert(outcome.status === "completed", JSON.stringify(outcome));
+  return (outcome.result as { handoff?: unknown }).handoff;
+};
+
+Deno.test("a visit hands the work on with the last handoff block it wrote", async () => {
+  const answer = [
+    "The block looks like this:",
+    named("writer", "An example."),
+    "My answer:",
+    named("done", "The dates are right."),
+  ].join("\n\n");
+  assertEquals(handoffIn(await finish(answer)), {
+    to: "done",
+    summary: "The dates are right.",
+  });
+});
+
+Deno.test("a visit with no usable handoff is a retryable fault", async () => {
+  const unusable = [
+    "No block at all.",
+    block("{to: done}"),
+    named("publisher"),
+    named("done", ""),
+    `${named("done")}\n\n${named("publisher")}`,
+  ];
+  for (const answer of unusable) {
+    const outcome = await finish(answer);
+    assert(outcome.status === "failed", answer);
+    const { fault } = outcome as unknown as {
+      fault: { code: string; retryable: boolean };
+    };
+    assertEquals([fault.code, fault.retryable], [
+      "FREEFORM_HANDOFF_INVALID",
+      true,
+    ], answer);
+  }
+});
+
+Deno.test("a visit that stopped at a limit hands nothing on", async () => {
+  const outcome = await finish(named("done"), { route, stop: "max_turns" });
+  assertEquals(outcome.status, "failed");
+});
+
+Deno.test("a session outside a team reports no handoff, whatever it wrote", async () => {
+  assertEquals(handoffIn(await finish(named("done"), {})), undefined);
 });

@@ -27,6 +27,20 @@ import {
   workflow,
 } from "../helpers/workflow-interpreter.ts";
 
+const agentSeat = (id: string, handsTo: string[]) => ({
+  id,
+  uses: "agent.freeform",
+  agentVersionId: "00000000-0000-4000-8000-0000000000b1",
+  handsTo,
+  with: {
+    prompt: "Do your part.",
+    maxTurns: 3,
+    timeout: "5m",
+    maxCostUsd: 1,
+    allowedTools: [],
+  },
+});
+
 // #30 E3b-2c. Admission writes the sections a compiled plan runs on: its
 // frozen document and pin, the task and inputs `$task` and `$input` read, and
 // the agents its steps run as. Whatever it writes must be readable by the very
@@ -604,6 +618,18 @@ Deno.test("an event wait or a group with lanes of several repository aliases is 
   }
   const plain: [string, object[]][] = [
     ["actions", [noop("alpha"), noop("beta", { needs: ["alpha"] })]],
+    ["a route whose seats are all agent sessions", [{
+      id: "team",
+      route: {
+        entry: "writer",
+        maxHops: 3,
+        exits: ["done"],
+        seats: [
+          agentSeat("writer", ["reviewer"]),
+          agentSeat("reviewer", ["writer", "done"]),
+        ],
+      },
+    }]],
     ["a parallel group whose lanes share one repository alias", [sameAlias]],
     ["a group inside a sequence", [{ id: "outer", steps: [sameAlias] }]],
     ["a group whose other lane names no workspace", [{
