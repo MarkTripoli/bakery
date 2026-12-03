@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 
 // #240: a failed load, and a task that cannot be opened, say what happened and
@@ -60,6 +61,7 @@ test("a failed Work load is one error block with a content-width secondary butto
     .toHaveCount(0);
   // The tabs stay.
   await expect(page.getByRole("tab", { name: /^All/ }).first()).toBeVisible();
+  await expectScene(error, "server-error");
   await still(page, "work-error");
 });
 
@@ -232,6 +234,7 @@ test("a Work list the person cannot read says so, with no button and no filters"
   await expect(page.getByRole("tab")).toHaveCount(0);
   await expect(page.getByRole("searchbox", { name: "Search tasks" }))
     .toHaveCount(0);
+  await expect(empty.locator('[data-ui-component="scene"]')).toHaveCount(0);
   await still(page, "work-forbidden");
 });
 
@@ -243,6 +246,14 @@ test("no tasks at all offers one primary New task button", async ({ page }) => {
   await expect(empty).toContainText(
     "Describe what you want done and Bakery starts on it.",
   );
+  await expectScene(empty, "empty-tasks");
+  const art = (await empty.locator('[data-ui-component="scene"]')
+    .boundingBox())!;
+  const title = (await empty.getByRole("heading").boundingBox())!;
+  const phone = (page.viewportSize()?.width ?? 1280) <= 743;
+  expect(Math.round(art.width)).toBe(phone ? 128 : 160);
+  expect(Math.abs(art.x - title.x)).toBeLessThanOrEqual(1);
+  expect(art.y + art.height).toBeLessThanOrEqual(title.y);
   await still(page, "work-empty");
   await empty.getByRole("button", { name: "New task", exact: true }).click();
   await expect(page).toHaveURL(/\/tasks\/new$/);
@@ -269,6 +280,7 @@ test("no tasks match a search, and Clear filters brings the list back", async ({
     );
   }
   await expect(empty).toContainText("Change or clear the filters.");
+  await expectScene(empty, "empty-search");
   const sideways = await page.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
@@ -315,6 +327,7 @@ test("offline with nothing loaded says so, and the list is not blank", async ({ 
   const empty = page.locator('[data-ui-component="emptyState"]');
   await expect(empty).toContainText("You are offline");
   await expect(empty).toContainText("Work appears when you are back online.");
+  await expectScene(empty, "offline");
   await still(page, "work-offline");
   await context.setOffline(false);
 });

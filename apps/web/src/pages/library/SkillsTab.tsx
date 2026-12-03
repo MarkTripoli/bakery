@@ -178,6 +178,7 @@ export function SkillsTab(
       )
       : (
         <UI.ErrorState
+          scene={offline ? "offline" : "server-error"}
           title={translate(
             offline ? "library.offlineTitle" : "library.skills.error",
           )}
@@ -213,6 +214,7 @@ export function SkillsTab(
       access.data !== undefined && !mayStart;
     body = (
       <UI.EmptyState
+        scene={q === undefined ? undefined : "empty-search"}
         title={words(empty.title)}
         description={readOnly
           ? translate("library.skills.empty.organization.readOnly")

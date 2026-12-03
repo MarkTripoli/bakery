@@ -414,6 +414,7 @@ export function LibraryPage() {
     : failure !== undefined && !regionsLoadAlone
     ? (
       <UI.ErrorState
+        scene={offline ? "offline" : "server-error"}
         title={translate(
           (offline ? "library.offlineTitle" : "library.error.title") as never,
         )}

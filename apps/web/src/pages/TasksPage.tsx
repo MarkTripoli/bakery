@@ -350,6 +350,7 @@ function InboxResults(
   const stateBlock = failed
     ? (
       <UI.ErrorState
+        scene="server-error"
         title={t("tasks.error.title")}
         description={t("tasks.error.description")}
         action={
@@ -388,6 +389,7 @@ function InboxResults(
       : state === "offline"
       ? (
         <UI.EmptyState
+          scene="offline"
           title={t("tasks.offline.title")}
           description={t("tasks.offline.work")}
           variant="firstUse"
@@ -400,6 +402,7 @@ function InboxResults(
     ? noFilters
       ? (
         <UI.EmptyState
+          scene="empty-tasks"
           title={t("tasks.queue.empty.none.title")}
           description={t("tasks.queue.empty.none.body")}
           action={
@@ -415,6 +418,7 @@ function InboxResults(
       )
       : (
         <UI.EmptyState
+          scene="empty-search"
           title={t("tasks.queue.empty.match.title")}
           description={t("tasks.queue.empty.match.body")}
           action={clearFilters}

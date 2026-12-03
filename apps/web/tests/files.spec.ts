@@ -7,6 +7,7 @@ import {
 import { uuid } from "./helpers/issues-fixture.ts";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
@@ -520,6 +521,10 @@ for (
       // Only a filter is set, so the hint names filters, not letters.
       await expect(page.getByText("Try another filter, or All files."))
         .toBeVisible();
+      await expectScene(
+        page.locator('[data-ui-component="emptyState"]'),
+        "empty-search",
+      );
       await page.mouse.move(700, 700);
       await still(page, "files-empty-filters");
       await page.getByRole("button", { name: /^Clear (search|filters)/ })
