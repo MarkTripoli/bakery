@@ -22,6 +22,7 @@ import {
   type MonitoringTab,
   MonitoringTabs,
 } from "./monitoring/MonitoringTabs.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const A = "installation.monitoring.alerts." as const;
 
@@ -118,10 +119,12 @@ export function InstallationAlertsScreen(
         {header}
         {props.state === "loading"
           ? (
-            <UI.Stack aria-busy="true" gap="compact">
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea>
+              <UI.Stack aria-busy="true" gap="compact">
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )
           : (
             <UI.ErrorState
@@ -452,10 +455,12 @@ export function InstallationAlertsScreen(
             >
               {props.historyState === "loading"
                 ? (
-                  <UI.Stack aria-busy="true" gap="compact">
-                    <UI.Skeleton shape="row" />
-                    <UI.Skeleton shape="row" />
-                  </UI.Stack>
+                  <LoadingArea>
+                    <UI.Stack aria-busy="true" gap="compact">
+                      <UI.Skeleton shape="row" />
+                      <UI.Skeleton shape="row" />
+                    </UI.Stack>
+                  </LoadingArea>
                 )
                 : props.historyState === "error"
                 ? (

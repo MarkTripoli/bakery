@@ -68,6 +68,7 @@ import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
 import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
 import { stepRowCopy } from "./task-waiting/model.ts";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * Picks the step whose output the run view shows: the viewer's choice when it
@@ -980,13 +981,15 @@ export function TaskRunSection(
         : null}
       execution={run.isPending
         ? (
-          <UI.Stack
-            aria-busy="true"
-            aria-label={t("tasks.session.state.loading")}
-            gap="standard"
-          >
-            {[0, 1, 2].map((row) => <UI.Skeleton shape="row" key={row} />)}
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={t("tasks.session.state.loading")}
+              gap="standard"
+            >
+              {[0, 1, 2].map((row) => <UI.Skeleton shape="row" key={row} />)}
+            </UI.Stack>
+          </LoadingArea>
         )
         : run.isError || mismatch
         ? (
@@ -1005,7 +1008,11 @@ export function TaskRunSection(
         ? (
           <>
             {steps.isPending
-              ? <UI.Text>{t("tasks.inbox.loading")}</UI.Text>
+              ? (
+                <LoadingArea>
+                  <UI.Text>{t("tasks.inbox.loading")}</UI.Text>
+                </LoadingArea>
+              )
               : steps.isError || invalidSteps
               ? (
                 <UI.InlineNotice tone={forbidden ? "error" : "warning"}>

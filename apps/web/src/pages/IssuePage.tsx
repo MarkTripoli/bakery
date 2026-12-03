@@ -48,6 +48,7 @@ import {
   troubleOf,
   unreadableOf,
 } from "./issue-state.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 const BADGE_TONE = {
   canStart: "success",
@@ -287,16 +288,20 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   if (ticket.isPending && wellFormed) {
     return (
       <>
-        <UI.Stack gap="standard" aria-busy="true">
+        <UI.Stack gap="standard">
           <UI.Heading level="page">
             {translate("issues.title" as never)}
           </UI.Heading>
           {back}
-          <UI.Text variant="muted" role="status">
-            {translate("issues.loading" as never)}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="surface" />
+          <LoadingArea>
+            <UI.Stack gap="standard" aria-busy="true">
+              <UI.Text variant="muted" role="status">
+                {translate("issues.loading" as never)}
+              </UI.Text>
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="surface" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.Stack>
       </>
     );
@@ -622,19 +627,21 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
         : null}
     </UI.Stack>
   );
-  const cardLoading = sources.isLoading || access.isLoading;
+  const cardLoading = sources.isPending || access.isPending;
   const cardBody = cardLoading
     ? (
-      <UI.Stack
-        aria-busy="true"
-        aria-label={translate("issues.card.loading")}
-        data-testid="issue-card-loading"
-        gap="compact"
-        role="status"
-      >
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack
+          aria-busy="true"
+          aria-label={translate("issues.card.loading")}
+          data-testid="issue-card-loading"
+          gap="compact"
+          role="status"
+        >
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     )
     : cardContent;
   // On a phone the card is a plain section of the page at the page's own left

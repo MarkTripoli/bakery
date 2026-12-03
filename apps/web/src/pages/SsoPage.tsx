@@ -25,6 +25,7 @@ import {
   removalSituation,
   SsoRemoveDialog,
 } from "./SsoRemoveDialog.tsx";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 type View =
   | { readonly kind: "list" }
@@ -77,6 +78,7 @@ export function SsoPage() {
     enabled: organizationId !== null,
     retry: false,
   });
+  const offline = useOffline();
   const failureCode = (overview.error as { code?: string } | null)?.code ?? "";
   const forbidden = overview.isError && FORBIDDEN_CODES.has(failureCode);
   const sessionRequired = overview.isError &&
@@ -280,7 +282,9 @@ export function SsoPage() {
         </UI.AlertBanner>
       )
       : undefined;
-  const noticeNode = banner(pageNotice);
+  const noticeNode = offline && organizationId !== null && overview.isPending
+    ? <OfflineRead />
+    : banner(pageNotice);
 
   return (
     <>

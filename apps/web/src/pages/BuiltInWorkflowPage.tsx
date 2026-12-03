@@ -23,6 +23,7 @@ import { treeOf } from "./library/workflow-tree.ts";
 import { WorkflowDiagram } from "./library/WorkflowDiagram.tsx";
 import { DiagramViewSwitch, useDiagramView } from "./library/diagram-view.tsx";
 import { presetCopy } from "./task-composer-labels.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 // A read-only diagram reports nothing: the problems in it belong to a draft.
 const EMPTY_PROBLEMS: ReadonlyMap<string, string> = new Map();
@@ -80,13 +81,15 @@ export function BuiltInWorkflowPage(
         {breadcrumbs}
         <UI.SettingsContent data-testid="builtin-workflow-page" variant="wide">
           {heading}
-          <UI.Stack gap="standard" aria-busy="true">
-            <UI.Text variant="muted" role="status">
-              {translate("library.workflow.loading" as never)}
-            </UI.Text>
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack gap="standard" aria-busy="true">
+              <UI.Text variant="muted" role="status">
+                {translate("library.workflow.loading" as never)}
+              </UI.Text>
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.SettingsContent>
       </>
     );

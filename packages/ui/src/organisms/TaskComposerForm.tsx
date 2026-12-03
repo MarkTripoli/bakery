@@ -157,6 +157,7 @@ export type TaskComposerFormProps = {
   headingLevel?: 1 | 2 | 3;
   submitState?: TaskComposerSubmitState;
   view?: TaskComposerView;
+  waitingLine?: ReactNode;
 };
 
 const TASK_TYPES = TASK_COMPOSER_TASK_TYPES;
@@ -183,6 +184,7 @@ export function TaskComposerForm(
     descriptionRefusals = 0,
     values,
     view = "ready",
+    waitingLine,
   }: TaskComposerFormProps,
 ) {
   const id = useId();
@@ -246,8 +248,8 @@ export function TaskComposerForm(
     : null;
   return (
     <form
-      aria-busy={view === "loading" || submitState === "submitting" ||
-        undefined}
+      aria-busy={(view === "loading" && !waitingLine) ||
+        submitState === "submitting" || undefined}
       aria-labelledby={headingId}
       className="ui-task-composer"
       data-reasons={setup ? setupReasons.join(" ") : undefined}
@@ -265,7 +267,7 @@ export function TaskComposerForm(
         id={noticeId}
         role="status"
       >
-        {notice
+        {waitingLine ?? (notice
           ? (
             <InlineNotice
               role="none"
@@ -278,7 +280,7 @@ export function TaskComposerForm(
               {notice.text}
             </InlineNotice>
           )
-          : null}
+          : null)}
       </div>
       {planFirst && !repositoryFree && repositoryNeeded === undefined
         ? (

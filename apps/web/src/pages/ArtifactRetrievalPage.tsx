@@ -53,6 +53,8 @@ import { isExtractableMediaType } from "./artifact-media.ts";
 import { invalidateArtifactQueries } from "./artifact-live.ts";
 import { offersDownload } from "./preview-actions.ts";
 import { formatFileSize } from "./file-size.ts";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
+import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 
 const MAX_EXTRACTION_BYTES = 65_536;
 /** Session Problems meaning "authenticate again", not "this artifact failed". */
@@ -178,6 +180,7 @@ export function ArtifactRetrievalPage(
   const navigate = useNavigate();
   const location = useRouterState({ select: (state) => state.location });
   const { translate, locale } = useI18n();
+  const areaOffline = useOffline();
   // `formatFileSize` wants the translator's own shape; the Files panel casts the
   // same way, because the catalog keys are a closed union.
   const sizeText = (
@@ -1220,6 +1223,8 @@ export function ArtifactRetrievalPage(
                 onMismatch={setDigestMismatch}
               />
             )
+            : areaOffline && versionPending && !versionPages.moreError
+            ? <OfflineRead />
             : versionUnshown
             ? (
               <ArtifactPreviewView
@@ -1275,6 +1280,31 @@ export function ArtifactRetrievalPage(
             linkedCommentId,
           }}
         />
+      </>
+    );
+  }
+  if (view.kind === "loading" && areaOffline) {
+    return (
+      <>
+        <ShellActiveNavigation id="work" />
+        <UI.ArtifactLayout
+          title={translate("tasks.artifactPane.label")}
+          variant="unavailable"
+        >
+          <UI.Stack>
+            <OfflineRead />
+            <UI.Inline>
+              <UI.Button
+                variant="outline"
+                onClick={() => {
+                  void navigate({ to: "/tasks/$taskId", params: { taskId } });
+                }}
+              >
+                {translate("artifact.view.openTask")}
+              </UI.Button>
+            </UI.Inline>
+          </UI.Stack>
+        </UI.ArtifactLayout>
       </>
     );
   }

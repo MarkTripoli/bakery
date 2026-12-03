@@ -46,6 +46,7 @@ import {
   admissionRefusal,
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
+import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 type Values = UI.TaskComposerValues;
 
@@ -134,6 +135,7 @@ export function NewTaskComposer(
   const cache = useQueryClient();
   const navigate = useNavigate();
   const { translate: t, locale } = useI18n();
+  const areaOffline = useOffline();
   const organizationId = scope.organizationId;
   const principalId = session.identity?.principalId ?? null;
   const intentKey = organizationId !== null && principalId !== null
@@ -505,6 +507,9 @@ export function NewTaskComposer(
           : undefined}
         headingLevel={layout === "sheet" ? 1 : 2}
         labels={labels}
+        waitingLine={areaOffline && view === "loading"
+          ? <OfflineRead />
+          : undefined}
         onChange={change}
         onDiscard={discard}
         onRetry={retry}

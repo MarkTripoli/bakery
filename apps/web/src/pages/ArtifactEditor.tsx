@@ -35,6 +35,7 @@ import {
   type RefusedPiece,
   type SocketLike,
 } from "../collaboration/session.ts";
+import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 type Opened =
   | { readonly status: "loading" }
@@ -66,11 +67,14 @@ export function ArtifactEditor(
   const { translate: t } = useI18n();
   const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<Opened>({ status: "loading" });
+  const offline = useOffline();
+  const waiting = offline && opened.status === "loading";
   useEffect(() => {
     const organizationId = scope.organizationId;
     if (organizationId === null) return;
-    const abort = new AbortController();
     setOpened({ status: "loading" });
+    if (waiting) return;
+    const abort = new AbortController();
     void api.openArtifactDraft({
       organizationId,
       artifactId,
@@ -86,18 +90,20 @@ export function ArtifactEditor(
       else setOpened({ status: "error" });
     });
     return () => abort.abort();
-  }, [api, scope.organizationId, artifactId, attempt]);
+  }, [api, scope.organizationId, artifactId, attempt, waiting]);
 
   if (opened.status === "loading") {
     return (
-      <UI.Stack
-        aria-busy="true"
-        aria-label={t("artifact.edit.loading")}
-        gap="standard"
-      >
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="surface" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack
+          aria-busy="true"
+          aria-label={t("artifact.edit.loading")}
+          gap="standard"
+        >
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="surface" />
+        </UI.Stack>
+      </LoadingArea>
     );
   }
   if (opened.status === "forbidden") {

@@ -34,6 +34,7 @@ import {
   type ArtifactAnchor,
   ArtifactCommentAnchor,
 } from "./ArtifactCommentAnchor.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 export function ArtifactComments(
   {
@@ -335,7 +336,11 @@ export function ArtifactComments(
         )
         : null}
       {comments.isPending
-        ? <UI.Skeleton shape="text" />
+        ? (
+          <LoadingArea>
+            <UI.Skeleton shape="text" />
+          </LoadingArea>
+        )
         : roots.length === 0 && !comments.isError
         ? <UI.Text>{t("artifact.comments.empty")}</UI.Text>
         : null}
