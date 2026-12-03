@@ -13917,9 +13917,10 @@ const transportSchemas = {
           "required": true,
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ],
-          "description": "The built-in workflow every issue in this batch runs: fixed-coding or fixed-coding-reviewed. Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
+          "description": "The built-in workflow every issue in this batch runs: fixed-coding, fixed-coding-reviewed or content-factory (a document from each issue on the organization's default writer and reviewer agents, with no repository checkout). Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
         },
         {
           "name": "maxIssues",
@@ -32151,7 +32152,7 @@ const transportSchemas = {
         "workflowRunId": "uuid|null",
         "stoppedByPrincipalId": "uuid|null",
         "stoppedByName": "string|null",
-        "presetId": "enum(fixed-coding|fixed-coding-reviewed)",
+        "presetId": "enum(fixed-coding|fixed-coding-reviewed|content-factory)",
         "presetRevision": "integer",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
@@ -37617,7 +37618,7 @@ const transportSchemas = {
       "fieldTypes": {
         "id": "uuid",
         "repositoryId": "uuid",
-        "presetId": "enum(fixed-coding|fixed-coding-reviewed)",
+        "presetId": "enum(fixed-coding|fixed-coding-reviewed|content-factory)",
         "startedBy": "uuid",
         "maxIssues": "integer",
         "maxHours": "integer",

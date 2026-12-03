@@ -35,6 +35,7 @@ import { type StartRefusal, StartWorkDialog } from "./StartWorkDialog.tsx";
 import { StartWorkNotices } from "./StartWorkNotices.tsx";
 import {
   ageOf,
+  checkReason,
   issueBody,
   issueCheckedAt,
   issueChecks,
@@ -159,6 +160,22 @@ function ReasonNext(
       : (
         <UI.Text variant="muted">
           {translate("issues.next.askAdmin" as never)}
+        </UI.Text>
+      );
+  }
+  if (action.kind === "defaultAgents") {
+    return isAdmin
+      ? (
+        <ReasonButton
+          onClick={() =>
+            void navigate({ to: "/settings/organization/default-agents" })}
+        >
+          {translate("issues.next.setDefaultAgents" as never)}
+        </ReasonButton>
+      )
+      : (
+        <UI.Text variant="muted">
+          {translate("issues.next.askAdminDefaultAgents" as never)}
         </UI.Text>
       );
   }
@@ -378,7 +395,10 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   const checks = issueChecks(row);
   const failing = verdictHidden
     ? []
-    : checks.filter((entry) => entry.status !== "pass");
+    : checks.filter((entry) => entry.status !== "pass").map((entry) => ({
+      ...entry,
+      reason: checkReason(entry) ?? entry.reason,
+    }));
   const passing = verdictHidden ? 0 : checks.length - failing.length;
   // The reason line the card shows when no check names one itself.
   const cardReasonLine = failing.length === 0 && status !== "canStart" &&

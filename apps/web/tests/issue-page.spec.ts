@@ -96,6 +96,25 @@ const RUNNING: Seed = {
   links: { parent: null, subIssuesTotal: 0, blockedBy: [], blockingTotal: 0 },
 };
 const SEEDS = [READY, WAITING, REJECTED, RUNNING];
+const NO_DEFAULT_AGENTS: Seed = {
+  number: 207,
+  title: "Write the export guide",
+  verdict: "waiting",
+  checks: [
+    ...ready,
+    {
+      id: "preset_ready",
+      status: "wait",
+      reason: "preset_setup_required",
+      evidence: [
+        "preset:content-factory",
+        "availability:default_writer_agent_unset",
+      ],
+    },
+  ],
+  body: "Explain how to export invoices.",
+  links: { parent: null, subIssuesTotal: 0, blockedBy: [], blockingTotal: 0 },
+};
 const NO_PROFILE: Seed = {
   number: 206,
   title: "Move the export to a job",
@@ -386,6 +405,56 @@ for (
       );
     });
 
+    test("Start work offers Written content, says it changes no code, and starts the issue with it", async ({ page }) => {
+      const seen = await open(page, READY);
+      await card(page).first().getByRole("button", { name: "Start work" })
+        .click();
+      const dialog = page.getByRole("alertdialog");
+      const workflow = dialog.getByLabel("Workflow");
+      await expect(workflow.getByRole("option", { name: "Written content" }))
+        .toHaveCount(1);
+      await workflow.selectOption("content-factory");
+      await expect(dialog).toContainText(
+        "Bakery writes a document from #201. It doesn't change code in acme/web.",
+      );
+      await page.mouse.move(700, 700);
+      await still(page, "issue-start-dialog-written-content");
+      await dialog.getByRole("button", { name: "Start work" }).click();
+      await expect(page.getByText("Work on #201 is starting.")).toBeVisible();
+      expect(seen.starts[0]!.preset).toBe("content-factory");
+    });
+
+    for (const role of ["admin", "developer"] as const) {
+      test(`Written content without default agents says so and ${role === "admin" ? "offers Set default agents" : "asks an administrator"}`, async ({ page }) => {
+        await open(page, NO_DEFAULT_AGENTS, {
+          open: [...SEEDS, NO_DEFAULT_AGENTS],
+          role,
+        });
+        const side = card(page).first();
+        await expect(side).toContainText(
+          "Written content needs default agents before work can start.",
+        );
+        await expect(side.getByRole("button", { name: "Open Projects" }))
+          .toHaveCount(0);
+        if (role === "developer") {
+          await expect(side).toContainText(
+            "Ask an administrator to set default agents.",
+          );
+          await expect(
+            side.getByRole("button", { name: "Set default agents" }),
+          ).toHaveCount(0);
+          return;
+        }
+        const button = side.getByRole("button", { name: "Set default agents" });
+        await page.mouse.move(700, 700);
+        await still(page, "issue-waiting-default-agents");
+        await button.click();
+        await expect(page).toHaveURL(
+          /\/settings\/organization\/default-agents$/,
+        );
+      });
+    }
+
     test("when no source names the repository the link opens Projects", async ({ page }) => {
       await open(page, NO_PROFILE, {
         open: [...SEEDS, NO_PROFILE],
@@ -439,7 +508,7 @@ for (
       const dialog = page.getByRole("alertdialog");
       const workflow = dialog.getByLabel("Workflow");
       await expect(workflow).toBeFocused();
-      await expect(workflow.getByRole("option")).toHaveCount(2);
+      await expect(workflow.getByRole("option")).toHaveCount(3);
       await expect(workflow).toHaveValue("fixed-coding");
       await expect(dialog).toContainText(
         "acme/web is set to Fixed coding. Choosing another applies to this issue only.",

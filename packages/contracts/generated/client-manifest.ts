@@ -35092,9 +35092,10 @@ export const clientManifest = {
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ],
-          "description": "The built-in workflow every issue in this batch runs: fixed-coding or fixed-coding-reviewed. Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
+          "description": "The built-in workflow every issue in this batch runs: fixed-coding, fixed-coding-reviewed or content-factory (a document from each issue on the organization's default writer and reviewer agents, with no repository checkout). Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
         },
         "maxIssues": {
           "type": "integer",
@@ -99861,7 +99862,8 @@ export const clientManifest = {
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ]
         },
         "presetRevision": {
@@ -100226,7 +100228,8 @@ export const clientManifest = {
                 "type": "string",
                 "enum": [
                   "fixed-coding",
-                  "fixed-coding-reviewed"
+                  "fixed-coding-reviewed",
+                  "content-factory"
                 ]
               },
               "presetRevision": {
@@ -120928,7 +120931,8 @@ export const clientManifest = {
               "type": "string",
               "enum": [
                 "fixed-coding",
-                "fixed-coding-reviewed"
+                "fixed-coding-reviewed",
+                "content-factory"
               ],
               "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
             },
@@ -121404,7 +121408,8 @@ export const clientManifest = {
                     "type": "string",
                     "enum": [
                       "fixed-coding",
-                      "fixed-coding-reviewed"
+                      "fixed-coding-reviewed",
+                      "content-factory"
                     ],
                     "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
                   },

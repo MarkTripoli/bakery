@@ -107,7 +107,7 @@ type SettingsOptions = {
   /** The saved source, or null for a repository that never took issues. */
   saved?: Record<string, unknown> | null;
   /** What PATCH answers: ok (default), or a conflict. */
-  save?: "ok" | "conflict" | "agentsRequired";
+  save?: "ok" | "conflict" | "agentsRequired" | "failed";
   /** What the preview answers: ok (default), or unavailable. */
   preview?: "ok" | "unavailable";
   /** Issues the preview says only wait because their label was on before automatic starts; omitted by an older server. */
@@ -348,6 +348,9 @@ async function settingsFixture(page: Page, options: SettingsOptions = {}) {
         settings.patches.push(body);
         if (options.save === "conflict") {
           return route.fulfill(problem(412, "PRECONDITION_FAILED"));
+        }
+        if (options.save === "failed") {
+          return route.fulfill(problem(500, "INTERNAL"));
         }
         if (options.save === "agentsRequired") {
           return route.fulfill({
@@ -661,6 +664,42 @@ for (
       await expect(choice).toHaveAttribute("aria-invalid", "true");
       await choice.selectOption("fixed-coding");
       await expect(workflowBox(page).getByRole("alert")).toHaveCount(0);
+    });
+
+    test("Written content offers Start right away; coding workflows keep Start coding right away", async ({ page }) => {
+      await settingsFixture(page);
+      await openSettings(page);
+      await expect(page.getByRole("radio", { name: /Start coding right away/ }))
+        .toBeVisible();
+      await workflowBox(page).getByLabel("Workflow").selectOption(
+        "content-factory",
+      );
+      await expect(page.getByRole("radio", { name: /^Start right away/ }))
+        .toBeVisible();
+      await expect(page.getByRole("radio", { name: /Start coding right away/ }))
+        .toHaveCount(0);
+      await still(page, "issue-settings-start-right-away");
+    });
+
+    test("a save the server fails says Settings weren't saved, keeps the change and lets Save try again", async ({ page }) => {
+      const seen = await settingsFixture(page, { save: "failed" });
+      await openSettings(page);
+      await workflowBox(page).getByLabel("Workflow").selectOption(
+        "fixed-coding-reviewed",
+      );
+      const save = page.getByRole("button", { name: "Save" });
+      await save.click();
+      const notice = page.getByRole("alert").filter({
+        hasText: "Settings weren't saved. Try again.",
+      });
+      await expect(notice).toBeVisible();
+      await expect(workflowBox(page).getByLabel("Workflow")).toHaveValue(
+        "fixed-coding-reviewed",
+      );
+      await expect(save).toBeEnabled();
+      await still(page, "issue-settings-save-failed");
+      await save.click();
+      await expect.poll(() => seen.patches.length).toBe(2);
     });
 
     test("a repository set to the reviewed workflow shows it chosen", async ({ page }) => {

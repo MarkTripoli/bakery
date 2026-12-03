@@ -9096,5 +9096,12 @@
   "tasks.outputs.noAccess": "⟪You don't have access to this task's outputs. Ask an administrator.⟫",
   "issues.settings.workflow.contentFactoryHint": "⟪Bakery writes a document from each issue. It doesn't change code in {repository}.⟫",
   "issues.settings.workflow.needsDefaultAgents": "⟪Written content needs default agents. Set them in {defaultAgents}.⟫",
-  "issues.settings.workflow.defaultAgentsPage": "⟪Default agents⟫"
+  "issues.settings.workflow.defaultAgentsPage": "⟪Default agents⟫",
+  "issues.settings.before.automaticAny": "⟪Start right away⟫",
+  "issues.settings.saveFailed": "⟪Settings weren't saved. Try again.⟫",
+  "issues.reason.default_agents_required": "⟪Written content needs default agents before work can start.⟫",
+  "issues.next.askAdminDefaultAgents": "⟪Ask an administrator to set default agents.⟫",
+  "issues.next.setDefaultAgents": "⟪Set default agents⟫",
+  "batches.start.workflow.helpContentFactory": "⟪Bakery writes a document from each issue in this batch. It doesn't change code in {repository}.⟫",
+  "issues.start.workflowContentFactory": "⟪Bakery writes a document from #{number}. It doesn't change code in {repository}.⟫"
 }

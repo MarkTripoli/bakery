@@ -419,6 +419,27 @@ Deno.test("issue 61 contract: the policy and the preset pin accept exactly the b
   ]);
 });
 
+Deno.test("issue 442 contract: a batch can run every workflow a source can be set to", async () => {
+  const catalog = JSON.parse(
+    await Deno.readTextFile(
+      new URL(
+        "../../../docs/technical-design/transport-schemas.json",
+        import.meta.url,
+      ),
+    ),
+  ) as {
+    inputs: Record<string, { fields: { name: string; enum?: string[] }[] }>;
+  };
+  const presetField = catalog.inputs.BatchCreate.fields.find((field) =>
+    field.name === "presetId"
+  );
+  assertEquals(presetField?.enum, [
+    "fixed-coding",
+    "fixed-coding-reviewed",
+    "content-factory",
+  ]);
+});
+
 Deno.test("issue 82 contract: the migration's one-nonterminal predicate lists exactly the nonterminal dispositions", async () => {
   const sql = await Deno.readTextFile(
     new URL(

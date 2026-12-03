@@ -128,7 +128,7 @@ export function issueStatus(
   if (verdict === "waiting" || verdict === "rejected") {
     return {
       status: verdict === "waiting" ? "waiting" : "cannotStart",
-      reason: decidingCheck(row)?.reason ?? null,
+      reason: checkReason(decidingCheck(row)),
     };
   }
   return { status: "unknown", reason: "not_checked" };
@@ -164,6 +164,18 @@ export function issueMatchesFilter(
   }
   if (filter === "closed") return status === "closed";
   return status !== "closed";
+}
+
+export const DEFAULT_AGENT_EVIDENCE = "availability:default_";
+
+export function checkReason(check: IssueCheck | null): string | null {
+  if (
+    check?.reason === "preset_setup_required" &&
+    check.evidence.some((entry) => entry.startsWith(DEFAULT_AGENT_EVIDENCE))
+  ) {
+    return "default_agents_required";
+  }
+  return check?.reason ?? null;
 }
 
 /** The number or label a check read, from its evidence: `blocker:owner/repo#12`, `label:ready for agent`. */
@@ -212,6 +224,7 @@ export const KNOWN_REASONS = [
   "repository_archived",
   "no_active_profile",
   "preset_setup_required",
+  "default_agents_required",
   "provider_unavailable",
   "repository_mismatch",
   "not_checked",
@@ -269,6 +282,7 @@ export type ReasonAction =
   | { kind: "integrations" }
   | { kind: "issueSettings" }
   | { kind: "projects" }
+  | { kind: "defaultAgents" }
   | { kind: "askAdmin" }
   | { kind: "startAgain" };
 
@@ -310,6 +324,8 @@ export function reasonAction(code: string): ReasonAction {
     case "no_active_profile":
     case "preset_setup_required":
       return { kind: "projects" };
+    case "default_agents_required":
+      return { kind: "defaultAgents" };
     default:
       return { kind: "none" };
   }

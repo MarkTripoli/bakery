@@ -507,6 +507,30 @@ for (
       ]);
     });
 
+    test("a batch can run Written content, which says it changes no code and is sent as chosen", async ({ page }) => {
+      const { seen } = await batchesFixture(page, {
+        workflows: { [STOREFRONT.id]: "fixed-coding-reviewed" },
+      });
+      await page.goto(`/issues/batches/new?repository=${STOREFRONT.id}`);
+      const field = page.getByLabel("Workflow for every issue in this batch");
+      await expect(field.getByRole("option", { name: "Written content" }))
+        .toHaveCount(1);
+      await field.selectOption("content-factory");
+      const section = page.getByTestId("batch-workflow-choice");
+      await expect(section).toContainText(
+        "Bakery writes a document from each issue in this batch. It doesn't change code in acme/storefront.",
+      );
+      await expect(section).not.toContainText("set to this workflow");
+      await still(page, "batch-new-written-content");
+      await page.getByLabel("Spend").fill("40");
+      await page.getByRole("radio", { name: "Carry on by itself" }).check();
+      await page.getByRole("button", { name: "Start batch" }).click();
+      await expect(page).toHaveURL(/\/issues\/batches\/[0-9a-f-]{36}$/);
+      expect(seen.created.map((body) => body.presetId)).toEqual([
+        "content-factory",
+      ]);
+    });
+
     test("Start batch with nothing chosen asks for a workflow under its field, focuses it and sends nothing", async ({ page }) => {
       const { seen } = await batchesFixture(page);
       await page.goto(`/issues/batches/new?repository=${WEB.id}`);

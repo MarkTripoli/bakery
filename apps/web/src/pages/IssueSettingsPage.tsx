@@ -161,6 +161,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
   const [confirming, setConfirming] = useState(false);
   const [workflowError, setWorkflowError] = useState(false);
   const [needsDefaultAgents, setNeedsDefaultAgents] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const needsWorkflowId = useId();
   const [turnedOff, setTurnedOff] = useState(false);
   const [showingIssues, setShowingIssues] = useState(false);
@@ -228,6 +229,7 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
         setRulesDraft(null);
       }
       setPreviewCounts(null);
+      setSaveFailed(false);
       if (rulesError === null) {
         setSavedNotice(true);
         setConflict(false);
@@ -256,10 +258,12 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
       const problem = (error as {
         problem?: { status?: number; issueCodes?: readonly string[] };
       })?.problem;
-      setConflict(problem?.status === 409 || problem?.status === 412);
-      setNeedsDefaultAgents(
-        problem?.issueCodes?.includes(DEFAULT_AGENTS_REQUIRED) === true,
-      );
+      const stale = problem?.status === 409 || problem?.status === 412;
+      const needsAgents =
+        problem?.issueCodes?.includes(DEFAULT_AGENTS_REQUIRED) === true;
+      setConflict(stale);
+      setNeedsDefaultAgents(needsAgents);
+      setSaveFailed(!stale && !needsAgents);
     },
   });
 
@@ -601,7 +605,11 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                     disabled={labelsDisabled}
                     name={`${id}-approval`}
                     onChange={() => edit({ approval: "automatic" })}
-                    title={translate("issues.settings.before.automatic")}
+                    title={translate(
+                      shown.preset === "content-factory"
+                        ? "issues.settings.before.automaticAny"
+                        : "issues.settings.before.automatic",
+                    )}
                   />
                 </UI.Stack>
               </UI.Stack>
@@ -989,6 +997,13 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
                 )
                 : null}
 
+              {saveFailed && anyDirty
+                ? (
+                  <UI.InlineNotice tone="error">
+                    {translate("issues.settings.saveFailed")}
+                  </UI.InlineNotice>
+                )
+                : null}
               {anyDirty
                 ? (
                   <UI.DraftBar

@@ -229,7 +229,6 @@ Deno.test("the engine never names a preset slug or imports the presets module", 
 const TICKET_ALLOWED: readonly Allowed[] = Object.freeze([
   // #399 points ticket admission at the republished fixed-coding definition.
   ...[
-    'import { presetAvailability, repositoryFacts } from "./workflow-presets.ts";',
     "FIXED_CODING_PRESET,",
   ].map((line) => ({
     file: "apps/server/src/modules/work/ticket-admission.ts",
@@ -251,13 +250,32 @@ const TICKET_ALLOWED: readonly Allowed[] = Object.freeze([
   ...[
     'import { TICKET_PRESET_IDS } from "./workflow-presets.ts";',
     "const policyPresetSchema = z.enum(TICKET_PRESET_IDS).optional().describe(",
-    '"Built-in workflow every admission of this source runs unless a person\'s Start work names another for that one issue: fixed-coding (plan, write the code, run the checks, open a pull request) or fixed-coding-reviewed (the same with a review step). Absent means no workflow is set: people choose one each time they start work, and automatic admission cannot be on. A request keeps the workflow, revision and digest it was admitted with; changing this applies to work started afterwards.",',
+    "\"Built-in workflow every admission of this source runs unless a person's Start work names another for that one issue: fixed-coding (plan, write the code, run the checks, open a pull request), fixed-coding-reviewed (the same with a review step), or content-factory (write a document from the issue and review it, with no repository checkout: it runs on the organization's default writer and reviewer agents and waits with preset_setup_required until both are set and usable; saving it while either is missing or unusable is refused with UNPROCESSABLE default_agents_required at policy.preset). Absent means no workflow is set: people choose one each time they start work, and automatic admission cannot be on. A request keeps the workflow, revision and digest it was admitted with; changing this applies to work started afterwards.\",",
     "id: z.enum(TICKET_PRESET_IDS).describe(",
   ].map((line) => ({
     file: "packages/contracts/src/ticket-admission.ts",
     line,
     issue: "#61",
   })),
+  ...[
+    {
+      file: "apps/server/src/modules/work/ticket-admission.ts",
+      line: '} from "./workflow-presets.ts";',
+    },
+    {
+      file: "apps/server/src/modules/work/ticket-source-command.ts",
+      line:
+        'import { workflowPresetById } from "@bakery/contracts/workflow-presets";',
+    },
+    {
+      file: "apps/server/src/modules/work/ticket-source-command.ts",
+      line: 'import { presetNeedsRepository } from "./workflow-presets.ts";',
+    },
+    {
+      file: "apps/server/src/modules/work/ticket-source-command.ts",
+      line: ": workflowPresetById(policy.preset);",
+    },
+  ].map((entry) => ({ ...entry, issue: "#442" })),
 ]);
 
 Deno.test("ticket admission names no preset beyond the listed ones", async () => {

@@ -7,7 +7,7 @@ import { failureStatus } from "../app/async-state.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { issueNumber, type IssueRow, issueSnapshot } from "./issue-state.ts";
-import { TICKET_PRESETS } from "./issue-sources.ts";
+import { SOURCE_PRESETS } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
 
@@ -143,19 +143,24 @@ export function StartWorkDialog(
               ? translate("issues.start.workflowRequired" as never)
               : undefined}
             id={fieldId}
-            items={TICKET_PRESETS.map((id) => ({
+            items={SOURCE_PRESETS.map((id) => ({
               id,
               title: presetCopy(translate, id).title,
               description: presetCopy(translate, id).description,
             }))}
             label={translate("issues.start.workflow" as never)}
             onChange={(id) =>
-              setPreset(TICKET_PRESETS.find((one) => one === id) ?? null)}
+              setPreset(SOURCE_PRESETS.find((one) => one === id) ?? null)}
             placeholder={translate("issues.start.workflowPlaceholder" as never)}
             value={preset ?? ""}
           />
           <UI.Text variant="caption">
-            {sourcePreset === null
+            {preset === "content-factory"
+              ? translate("issues.start.workflowContentFactory" as never, {
+                number: number ?? "",
+                repository,
+              })
+              : sourcePreset === null
               ? translate("issues.start.workflowUnsetHelp" as never, {
                 repository,
               })

@@ -9096,5 +9096,12 @@
   "tasks.outputs.noAccess": "⟦Ÿôû ðôñ'ŧ ĥàṽë àççëšš ŧô ŧĥïš ŧàšķ'š ôûŧþûŧš. Àšķ àñ àðɱïñïšŧŕàŧôŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "issues.settings.workflow.contentFactoryHint": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ ëàçĥ ïššûë. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "issues.settings.workflow.needsDefaultAgents": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš. Šëŧ ŧĥëɱ ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧"
+  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧",
+  "issues.settings.before.automaticAny": "⟦Šŧàŕŧ ŕïĝĥŧ àŵàÿ ŧëš⟧",
+  "issues.settings.saveFailed": "⟦Šëŧŧïñĝš ŵëŕëñ'ŧ šàṽëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ⟧",
+  "issues.reason.default_agents_required": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš ƀëƒôŕë ŵôŕķ çàñ šŧàŕŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "issues.next.askAdminDefaultAgents": "⟦Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô šëŧ ðëƒàûļŧ àĝëñŧš. ŧëšŧ çôþÿ ŧëš⟧",
+  "issues.next.setDefaultAgents": "⟦Šëŧ ðëƒàûļŧ àĝëñŧš ŧëšŧ⟧",
+  "batches.start.workflow.helpContentFactory": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ ëàçĥ ïššûë ïñ ŧĥïš ƀàŧçĥ. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "issues.start.workflowContentFactory": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ #{number}. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

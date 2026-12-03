@@ -32,7 +32,7 @@ import {
 } from "./batches/batch-refusal.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
-import { TICKET_PRESETS } from "./issue-sources.ts";
+import { SOURCE_PRESETS } from "./issue-sources.ts";
 import {
   composerLabels,
   composerSetupReasons,
@@ -212,10 +212,14 @@ export function BatchStartPage() {
     start.mutate();
   };
 
-  const chosenPreset = TICKET_PRESETS.find((id) => id === form.presetId) ??
+  const chosenPreset = SOURCE_PRESETS.find((id) => id === form.presetId) ??
     null;
   const workflowHint = repositoryChosen === ""
     ? translate("batches.start.workflow.helpNone" as never)
+    : chosenPreset === "content-factory"
+    ? translate("batches.start.workflow.helpContentFactory" as never, {
+      repository: repositoryName ?? "",
+    })
     : presetDefault === ""
     ? translate("batches.start.workflow.helpUnset" as never, {
       repository: repositoryName ?? "",
@@ -694,7 +698,7 @@ export function BatchStartPage() {
               id="batch-workflow"
               label={translate("batches.start.workflow.label" as never)}
               labelHidden
-              items={TICKET_PRESETS.map((id) => ({
+              items={SOURCE_PRESETS.map((id) => ({
                 id,
                 title: presetCopy(translate, id).title,
                 description: presetCopy(translate, id).description,
