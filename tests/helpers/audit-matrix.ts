@@ -1692,6 +1692,49 @@ export async function runAuditMatrix(
       }),
     },
     {
+      operation: "integrationInstallations.update",
+      failure: async () => {
+        const row = await f.pgDatabase.query<
+          { installation_id: string; version: number }
+        >(
+          `select connection.installation_id, installation.version
+             from bakery.integration_connections connection
+             join bakery.integration_installations installation
+               on installation.id = connection.installation_id
+            where connection.id = $1`,
+          [state.grantConnection],
+        );
+        state.scopeInstallation = row.rows[0]!.installation_id;
+        state.scopeInstallationVersion = String(row.rows[0]!.version);
+        return await developerCall(
+          "PATCH",
+          `/v1/integration-installations/${state.scopeInstallation}`,
+          {
+            body: { approvedScopes: ["events:subscribe"] },
+            headers: {
+              "Idempotency-Key": crypto.randomUUID(),
+              "If-Match": `"${state.scopeInstallationVersion}"`,
+            },
+          },
+        );
+      },
+      success: async () => ({
+        response: await adminCall(
+          "PATCH",
+          `/v1/integration-installations/${state.scopeInstallation}`,
+          {
+            body: { approvedScopes: ["events:subscribe"] },
+            headers: {
+              "Idempotency-Key": crypto.randomUUID(),
+              "If-Match": `"${state.scopeInstallationVersion}"`,
+            },
+          },
+        ),
+        organizationId: null,
+        resourceId: state.scopeInstallation,
+      }),
+    },
+    {
       operation: "accessTokens.create",
       failure: () =>
         // A member may mint their own tokens (#534), never one for the

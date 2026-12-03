@@ -1,5 +1,6 @@
 import type { Inngest } from "inngest";
 import type { PgDatabase } from "../../platform/database.ts";
+import type { LocalReceiver } from "./destination-safety.ts";
 import { holdsExternalActionGrant } from "./invoke.ts";
 import type {
   ActiveIntegrationRegistry,
@@ -98,6 +99,7 @@ export async function exportSourceEvent(
     readonly registry: ActiveIntegrationRegistry;
     readonly transport: DeliveryTransport;
     readonly resolve: (host: string) => Promise<readonly string[]>;
+    readonly localReceiver?: LocalReceiver;
     readonly secretFor: (secretVersionId: string) => Promise<string>;
   },
   event: SourceEventRecorded,
@@ -193,6 +195,7 @@ export async function exportSourceEvent(
         };
       },
       resolve: dependencies.resolve,
+      localReceiver: dependencies.localReceiver,
       reloadAuthority: () => loadAuthority(dependencies, event, row),
       senderAuthorized: () =>
         senderAuthorized(dependencies.database, event.organizationId, row),
