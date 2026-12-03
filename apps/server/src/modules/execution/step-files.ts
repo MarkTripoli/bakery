@@ -14,6 +14,7 @@ import {
   resolveStepFiles,
   type WorkflowFileReadArea,
   type WorkflowFileWriteArea,
+  type WorkflowPlan,
   WorkflowSemanticDocumentSchema,
   WorkflowStepKeyError,
 } from "@bakery/contracts/workflow-compiler";
@@ -21,11 +22,19 @@ import {
   carriesPlanRuntime,
   type PgTransactionClient,
 } from "@bakery/persistence";
+import {
+  type FilesWorkspaces,
+  type MountedFolder,
+  mountedFolder,
+} from "../work/files-workspaces.ts";
+
+type PlanStep = WorkflowPlan["steps"][number];
 
 export type ResolvedStepFiles = Readonly<{
   read: readonly WorkflowFileReadArea[];
   write: readonly WorkflowFileWriteArea[];
   connections: readonly string[];
+  mount?: MountedFolder;
 }>;
 
 export const UNDECLARED_STEP_FILES: ResolvedStepFiles = Object.freeze({
@@ -73,6 +82,15 @@ export function stepFilesFromSnapshot(
     candidate.qualifiedId === qualifiedId
   );
   if (!step) return INPUTS_ONLY_STEP_FILES;
+  const mount = mountedFolder(
+    (snapshot as { filesWorkspaces?: FilesWorkspaces }).filesWorkspaces,
+    step,
+  );
+  const files = sectionOf(step);
+  return mount === undefined ? files : { ...files, mount };
+}
+
+function sectionOf(step: PlanStep): ResolvedStepFiles {
   if (step.files === undefined) return UNDECLARED_STEP_FILES;
   const resolved = resolveStepFiles(step.files);
   const connections = boundStepConnections(step.files);

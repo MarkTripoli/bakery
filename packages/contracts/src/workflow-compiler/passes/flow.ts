@@ -342,6 +342,9 @@ function visitNode(env: AnalysisEnv, flow: FlowNode): void {
     case "forEach":
       checkForEach(env, flow, node);
       return;
+    case "route":
+      visitScope(env, flow.bodyScope!);
+      return;
   }
 }
 
@@ -352,7 +355,8 @@ function visitNode(env: AnalysisEnv, flow: FlowNode): void {
  * the reference codes (`reference_future`, `reference_self`,
  * `reference_skipped_step`, `reference_unselected_branch`,
  * `reference_parallel_sibling`, `reference_parallel_scope`,
- * `reference_repeat_scope`, `reference_each_scope`, `reference_input_unknown`,
+ * `reference_repeat_scope`, `reference_each_scope`, `reference_route_scope`,
+ * `reference_input_unknown`,
  * `reference_step_unknown`, `reference_field_unknown`,
  * `reference_secret_forbidden`) and the type codes (`type_mismatch`,
  * `condition_not_boolean`, `expression_operand_invalid`,

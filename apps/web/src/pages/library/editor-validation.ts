@@ -181,3 +181,97 @@ export function stepProblemLine(
   const lines = stepProblemLines(problems);
   return lines.length === 0 ? null : lines[0];
 }
+
+export type CheckedInput = Readonly<{
+  steps: unknown;
+  loops: unknown;
+}>;
+
+export type CheckState = "idle" | "pending" | "answered" | "failed";
+
+export type CheckRecord = Readonly<{
+  sent: CheckedInput | null;
+  answered: CheckedInput | null;
+  failed: CheckedInput | null;
+}>;
+
+export const NO_CHECK: CheckRecord = {
+  sent: null,
+  answered: null,
+  failed: null,
+};
+
+export function sameInput(
+  held: CheckedInput | null,
+  input: CheckedInput,
+): boolean {
+  return held !== null && held.steps === input.steps &&
+    held.loops === input.loops;
+}
+
+export function checkStateOf(
+  record: CheckRecord,
+  input: CheckedInput,
+): CheckState {
+  if (sameInput(record.answered, input)) return "answered";
+  if (sameInput(record.failed, input)) return "failed";
+  return sameInput(record.sent, input) ? "pending" : "idle";
+}
+
+export function checkSent(
+  record: CheckRecord,
+  input: CheckedInput,
+): CheckRecord {
+  return { ...record, sent: input, failed: null };
+}
+
+export function checkAnswered(
+  record: CheckRecord,
+  input: CheckedInput,
+): CheckRecord {
+  return { ...record, answered: input, failed: null };
+}
+
+export function checkFailed(
+  record: CheckRecord,
+  input: CheckedInput,
+): CheckRecord {
+  return { ...record, failed: input };
+}
+
+export type ProblemChip = "hidden" | "clean" | "problems" | "unchecked";
+
+export function problemChipOf(
+  problemCount: number,
+  unsent: boolean,
+  check: CheckState,
+): ProblemChip {
+  if (problemCount > 0) return "problems";
+  if (check === "failed") return "unchecked";
+  return unsent || check !== "answered" ? "hidden" : "clean";
+}
+
+export type PublishCheckLine = "none" | "checking" | "clean" | "failed";
+
+export function publishCheckLineOf(
+  check: CheckState,
+  problemCount: number,
+  blocked: boolean,
+): PublishCheckLine {
+  if (blocked || problemCount > 0) return "none";
+  if (check === "answered") return "clean";
+  return check === "failed" ? "failed" : "checking";
+}
+
+export type AnswerOrder = Readonly<{
+  send: () => number;
+  isLatest: (request: number) => boolean;
+}>;
+
+export function answerOrder(): AnswerOrder {
+  let sent = 0;
+  return {
+    send: () => ++sent,
+    isLatest: (request) => request === sent,
+  };
+}

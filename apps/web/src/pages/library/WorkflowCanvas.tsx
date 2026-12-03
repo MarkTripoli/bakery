@@ -321,7 +321,11 @@ function Surface(props: WorkflowCanvasProps) {
   const sideways = mode === "page" && width > 0 && wider;
   const fitted = mode === "page"
     ? Math.min(1, (width - 2 * PAD) / bounds.w)
-    : 1;
+    : Math.min(
+      1,
+      (width - 2 * PAD) / bounds.w,
+      (height - 2 * PAD) / bounds.h,
+    );
   const frameHeight = laid === null
     ? estimatedHeight(graph)
     : Math.ceil(bounds.h * zoom + 2 * PAD);
@@ -352,7 +356,7 @@ function Surface(props: WorkflowCanvasProps) {
           edgesFocusable={false}
           elementsSelectable={false}
           maxZoom={1.5}
-          minZoom={sideways ? 0.2 : 0.5}
+          minZoom={sideways ? 0.2 : Math.min(0.5, fitted)}
           nodes={nodes}
           nodesConnectable={false}
           nodesDraggable={false}

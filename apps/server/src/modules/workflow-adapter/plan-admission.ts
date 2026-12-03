@@ -133,6 +133,8 @@ export function planHoldsUnsupportedNodes(
             (node.seed.form === "sequence" && unsupported(node.seed.steps));
         case "forEach":
           return unsupported(node.steps);
+        case "route":
+          return true;
         default:
           return false;
       }

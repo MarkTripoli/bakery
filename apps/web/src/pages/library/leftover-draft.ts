@@ -19,6 +19,7 @@ export function leftoverDraftOf(
       wasInUse.normalizedSpec,
       version.normalizedSpec,
       (key) => key,
+      "en",
     ).differs &&
     sameStarts(
       startsOfVersion(version.starts),

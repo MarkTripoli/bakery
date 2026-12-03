@@ -146,6 +146,18 @@ function flatten(
           depth + 1,
         );
         return;
+      case "route":
+        flatten(
+          out,
+          node.seats.map((seat) => seat.step),
+          child(`${node.id}${MARKER}`, [
+            ...frame.loops,
+            { kind: "route", repeat: joined, max: node.maxHops, seed: false },
+          ]),
+          0,
+          depth + 1,
+        );
+        return;
       case "parallel":
         for (const lane of node.lanes) {
           const laneId = `${joined}.${lane.id}`;
