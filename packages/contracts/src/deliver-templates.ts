@@ -16,10 +16,10 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   { construct: string; design: string; stand_in: string }
 >[] = Object.freeze([
   {
-    construct: "artifact kinds with validators and facts on a step's output",
-    design: "A1/A2",
+    construct: "typed facts read from a step's document",
+    design: "A2",
     stand_in:
-      "an output slot names a role (plan, review); no kind validator or typed fact is bound",
+      "the document is held to its kind; no fact is read from it, so nothing branches on its contents",
   },
   {
     construct: "forEach over the validated phase list of a plan",
@@ -71,12 +71,27 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
 
 const READ_ONLY_TOOLS = Object.freeze(["read", "grep", "glob"]);
 
+export const DELIVER_OUTPUT_KINDS = Object.freeze(
+  {
+    questions: "bakery-research-questions",
+    research: "bakery-research",
+    design: "bakery-design-discussion",
+    outline: "bakery-structure-outline",
+    plan: "bakery-plan",
+    prd: "bakery-prd",
+    tdd: "bakery-tdd",
+    review: "bakery-review-record",
+    verification: "bakery-verification",
+  } as const,
+);
+type DeliverOutput = keyof typeof DELIVER_OUTPUT_KINDS;
+
 function writer(
   id: string,
   needs: readonly string[],
   prompt: string,
   from: readonly (readonly [name: string, ref: string])[],
-  output: string,
+  output: DeliverOutput,
   budget: { maxTurns: number; timeout: string; maxCostUsd: number },
   role: "writer" | "reviewer" = "writer",
 ): Json {
@@ -88,7 +103,9 @@ function writer(
     inputs: Object.freeze(
       from.map(([name, ref]) => Object.freeze({ name, from: ref })),
     ),
-    outputs: Object.freeze([Object.freeze({ name: output, kind: output })]),
+    outputs: Object.freeze([
+      Object.freeze({ name: output, kind: DELIVER_OUTPUT_KINDS[output] }),
+    ]),
     with: Object.freeze({
       prompt,
       ...budget,
@@ -120,7 +137,7 @@ function signoff(id: string, needs: readonly string[], prompt: string): Json {
 
 const PLAN_BUDGET = { maxTurns: 40, timeout: "30m", maxCostUsd: 4 } as const;
 const RESEARCH_BUDGET = {
-  maxTurns: 60,
+  maxTurns: 50,
   timeout: "45m",
   maxCostUsd: 5,
 } as const;

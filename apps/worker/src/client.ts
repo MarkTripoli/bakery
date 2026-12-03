@@ -381,13 +381,14 @@ export class WorkerRequestError extends Error {
    * unreadable bodies are ambiguous and stay false.
    */
   readonly serverProblem: boolean;
+  readonly kindRefusal: string | undefined;
 
   constructor(
     code: string,
     status: number | null,
     retryable: boolean,
     diagnostic?: string,
-    options?: { serverProblem?: boolean },
+    options?: { serverProblem?: boolean; kindRefusal?: string },
   ) {
     super(code);
     this.name = "WorkerRequestError";
@@ -396,6 +397,7 @@ export class WorkerRequestError extends Error {
     this.retryable = retryable;
     this.diagnostic = diagnostic;
     this.serverProblem = options?.serverProblem ?? false;
+    this.kindRefusal = options?.kindRefusal;
   }
 }
 
@@ -652,6 +654,21 @@ function problemDiagnostic(
   });
 }
 
+function kindRefusalOf(
+  problem: Record<string, unknown>,
+  secrets: readonly string[],
+): string | undefined {
+  if (!Array.isArray(problem.issues)) return undefined;
+  const refusal = problem.issues.find((issue) =>
+    (issue as { code?: unknown } | null)?.code === "kind_rule_refused"
+  ) as { message?: unknown } | undefined;
+  return boundedProblemText(
+    refusal?.message,
+    PROBLEM_LOG_DETAIL_BYTES,
+    secrets,
+  ) ?? undefined;
+}
+
 async function throwWorkerHttpError(
   response: Response,
   route: string,
@@ -722,7 +739,10 @@ async function throwWorkerHttpError(
     response.status,
     retryable,
     diagnostic,
-    { serverProblem: code !== "WORKER_PROTOCOL_UNSUPPORTED" },
+    {
+      serverProblem: code !== "WORKER_PROTOCOL_UNSUPPORTED",
+      kindRefusal: kindRefusalOf(problem, secrets),
+    },
   );
 }
 async function readWorkerProblemError(

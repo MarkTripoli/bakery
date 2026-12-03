@@ -226,6 +226,94 @@ export const ArtifactKindDefinitionSchema = z.object({
 export type ArtifactKindDefinition = z.output<
   typeof ArtifactKindDefinitionSchema
 >;
+
+export const RESERVED_ARTIFACT_KIND_PREFIX = "bakery-";
+
+export function isReservedArtifactKindKey(key: string): boolean {
+  return key.startsWith(RESERVED_ARTIFACT_KIND_PREFIX);
+}
+
+const BUILT_IN_DOCUMENT_MAX_BYTES = 262_144;
+
+function markdownDocumentKind(
+  key: string,
+  name: string,
+  description: string,
+): ArtifactKindDefinition {
+  return ArtifactKindDefinitionSchema.parse({
+    key: `${RESERVED_ARTIFACT_KIND_PREFIX}${key}`,
+    name,
+    description,
+    text: true,
+    facts: [],
+    rules: [
+      { type: "nonEmpty", severity: "require", options: {} },
+      {
+        type: "mediaType",
+        severity: "require",
+        options: { mediaTypes: ["text/markdown"] },
+      },
+      {
+        type: "maxBytes",
+        severity: "require",
+        options: { value: BUILT_IN_DOCUMENT_MAX_BYTES },
+      },
+    ],
+  });
+}
+
+export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
+  string,
+  ArtifactKindDefinition
+> = new Map(
+  [
+    markdownDocumentKind(
+      "research-questions",
+      "Research questions",
+      "The questions the research must answer about the code, without suggesting a change.",
+    ),
+    markdownDocumentKind(
+      "research",
+      "Research",
+      "What the current code does, with file references.",
+    ),
+    markdownDocumentKind(
+      "design-discussion",
+      "Design discussion",
+      "The ways to make the change, a recommendation and the questions still open.",
+    ),
+    markdownDocumentKind(
+      "structure-outline",
+      "Structure outline",
+      "The files and parts the change touches, in the order to build them.",
+    ),
+    markdownDocumentKind(
+      "plan",
+      "Plan",
+      "The phases of a change, each with the checks that prove it is done.",
+    ),
+    markdownDocumentKind(
+      "prd",
+      "Requirements",
+      "The problem, how success is measured, what the change must do and what is out of scope.",
+    ),
+    markdownDocumentKind(
+      "tdd",
+      "Technical design",
+      "How the change will be built, from the approved requirements.",
+    ),
+    markdownDocumentKind(
+      "review-record",
+      "Review",
+      "What a reviewer found missing, wrong or risky in a document.",
+    ),
+    markdownDocumentKind(
+      "verification",
+      "Verification",
+      "The checks run against the built change and what each one showed.",
+    ),
+  ].map((definition) => [definition.key, definition]),
+);
 export type ArtifactKindRule = z.output<typeof ArtifactKindRuleSchema>;
 export type ArtifactKindFact = z.output<typeof ArtifactKindFactSchema>;
 
