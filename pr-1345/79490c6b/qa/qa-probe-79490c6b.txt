@@ -1,0 +1,29 @@
+QA probe and targeted runs, PR 1345, head 79490c6bf3b43972077c7d75e1f2268069267bfd
+Throwaway postgres:18-alpine on agx64 (aarch64), 2026-12-03 18:22-18:29Z. Command: pnpm test:integration <file>.
+
+host agx64 aarch64 head 79490c6bf3b43972077c7d75e1f2268069267bfd start 18:22:24
+probe at head exit 0 at 18:23:44
+probe wrong media error [422,"UNPROCESSABLE","{\"component\":\"worker-client\",\"event\":\"problem_response\",\"route\":\"/v1/worker/attempts/8b0ff0f0-e917-4cc8-8599-212db01b4acf/artifacts\",\"status\":422,\"code\":\"UNPROCESSABLE\",\"detail\":\"Bakery understood this request but cannot process it.\",\"params\":null,\"requestId\":\"aba35bd0-0c8b-4a03-8ba1-51c641240fb7\"}"]
+probe empty answer outcome {"status":"failed","fault":{"type":"about:blank","title":"The harness could not complete the bounded task","status":422,"detail":"The answer does not fit the document kind this step has to write, so it was not saved. The document kind \"bakery-research\" refused it under its nonEmpty rule.","code":"FREEFORM_DOCUMENT_REFUSED","requestId":"45158b5a-84c4-48ab-97d8-b8b699caccd9","retryable":false}}
+probe good answer "completed"
+probe export reserved only [422,"{\"type\":\"http://127.0.0.1:8788/problems/unprocessable\",\"title\":\"Request cannot be processed\",\"status\":422,\"detail\":\"Bakery understood this request but cannot process it.\",\"instance\":\"urn:bakery:request:7ad3a0b7-c2b3-4b6f-a9f8-d27211fe8094\",\"code\":\"UNPROCESSABLE\",\"requestId\":\"7ad3a0b7-c2b3-4b6f-a9f8-d27211fe8094\",\"traceId\":\"7052b6ebdbe243879d66371f20634fb7\",\"retryable\":false,\"issues\":[{\"path\":[\"artifactKindKeys\",0],\"message\":\"Bakery's own kinds exist in every organization and are never packaged. Remove this key.\",\"code\":
+probe export mixed [422,"{\"type\":\"http://127.0.0.1:8788/problems/unprocessable\",\"title\":\"Request cannot be processed\",\"status\":422,\"detail\":\"Bakery understood this request but cannot process it.\",\"instance\":\"urn:bakery:request:13b13455-6e41-4fc5-8376-d91c2ea060a8\",\"code\":\"UNPROCESSABLE\",\"requestId\":\"13b13455-6e41-4fc5-8376-d91c2ea060a8\",\"traceId\":\"30804830d2254077b09ca08a54a49f48\",\"retryable\":false,\"issues\":[{\"path\":[\"artifactKindKeys\",1],\"message\":\"Bakery's own kinds exist in every organization and are never packaged. Remove this key.\",\"code\":\"artifa
+probe export org kind 200
+ok | 1 passed | 0 failed (23s)
+hold-step file at head exit 0 at 18:24:49
+ok | 2 passed | 0 failed (11s)
+export file at head exit 0 at 18:27:02
+ok | 3 passed | 0 failed (1m15s)
+ apps/server/src/modules/workflows/packages.ts | 9 ---------
+ 1 file changed, 9 deletions(-)
+export file without reserved branch exit 1 at 18:28:33
+a real workflow that names a skill and an agent goes through export and import by id, and another organization cannot export it ... FAILED (28s)
+FAILED | 2 passed | 1 failed (1m11s)
+ apps/worker/src/client.ts           | 24 ++----------------------
+ apps/worker/src/harness-freeform.ts |  7 ++-----
+ 2 files changed, 4 insertions(+), 27 deletions(-)
+hold-step file, worker change reverted exit 1 at 18:29:19
+an organization's own kind holds a step whose output slot names it (#429) ... FAILED (4s)
+FAILED | 1 passed | 1 failed (27s)
+all done 18:29:19
+teardown done, tree 0
