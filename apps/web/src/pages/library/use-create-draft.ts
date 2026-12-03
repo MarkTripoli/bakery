@@ -81,6 +81,7 @@ export function useCreateDraft() {
         readonly description: string;
         readonly definition: WorkflowVersionCreate["definition"];
         readonly sourceYaml?: string;
+        readonly starts?: WorkflowVersionCreate["starts"];
       },
     ) => {
       let workflow = made;
@@ -116,7 +117,11 @@ export function useCreateDraft() {
         workflow = created.data;
         setMade(workflow);
       }
-      const signature = JSON.stringify([draft.definition, draft.sourceYaml]);
+      const signature = JSON.stringify([
+        draft.definition,
+        draft.sourceYaml,
+        draft.starts,
+      ]);
       if (versionIntent.current?.signature !== signature) {
         versionIntent.current = { signature, key: crypto.randomUUID() };
       }
@@ -128,6 +133,7 @@ export function useCreateDraft() {
           ...(draft.sourceYaml === undefined
             ? {}
             : { sourceYaml: draft.sourceYaml }),
+          ...(draft.starts === undefined ? {} : { starts: draft.starts }),
         },
         idempotencyKey: versionIntent.current.key,
       });
