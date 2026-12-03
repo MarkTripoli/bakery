@@ -37,10 +37,6 @@ export type PageHeaderProps = {
    * the p-18-0 head's 24px inset that lines up with a row's text.
    */
   flush?: boolean;
-  /**
-   * `list` only: `false` drops the rule a phone draws under the head, for a
-   * page whose rows or sections carry their own rules.
-   */
   ruled?: boolean;
 };
 
