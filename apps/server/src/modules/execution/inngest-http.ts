@@ -44,6 +44,7 @@ import { createIntegrationEventExport } from "../integrations/event-export-worke
 import { createPostgresAuthorityPort } from "../catalog/authority-snapshot-postgres.ts";
 import { createPinnedHttpsTransport } from "../integrations/event-export-transport.ts";
 import { resolveHostAddresses } from "../integrations/event-export-resolver.ts";
+import type { LocalReceiver } from "../integrations/destination-safety.ts";
 import { createDestinationSecretReader } from "../integrations/event-export-secret.ts";
 import type { ActiveIntegrationRegistry } from "../catalog/integration-gate.ts";
 import type { ReconcileDependencies } from "../integrations/reconcile.ts";
@@ -109,6 +110,7 @@ export type IntegrationsBackgroundDependencies =
   >
   & {
     readonly registry?: ActiveIntegrationRegistry;
+    readonly localReceiver?: LocalReceiver;
   };
 
 type SkillImportDependencies = Readonly<{
@@ -280,6 +282,9 @@ export function createDefaultInngestFunctions(options: {
               ),
               registry: options.integrations.registry,
               transport: createPinnedHttpsTransport(),
+              ...(options.integrations.localReceiver === undefined
+                ? {}
+                : { localReceiver: options.integrations.localReceiver }),
               resolve: resolveHostAddresses,
               secretFor: createDestinationSecretReader(
                 options.database,
