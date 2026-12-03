@@ -85,7 +85,7 @@ import {
 } from "@bakery/contracts/skill-md-rules";
 import { fileSize } from "./library/skills-state.ts";
 import { useSkillDraft } from "./library/useSkillDraft.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 type Removed = {
   readonly path: string;
@@ -1395,7 +1395,8 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
             />
           )
           : (
-            <UI.ErrorState
+            <LoadFailed
+              error={read.error}
               title={translate(
                 offline ? "library.offlineTitle" : "library.skill.error",
               )}
@@ -1498,7 +1499,8 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     return frame(
       <>
         {heading}
-        <UI.ErrorState
+        <LoadFailed
+          error={state.error}
           title={translate("library.skills.editor.error")}
           description={translate("library.error.description")}
           action={
@@ -1522,7 +1524,11 @@ type Gate =
     readonly opening: boolean;
     readonly open: () => Promise<void>;
   }
-  | { readonly kind: "error"; readonly retry: () => void };
+  | {
+    readonly kind: "error";
+    readonly error: unknown;
+    readonly retry: () => void;
+  };
 
 function useSkillDraftGate(skillId: string): Gate {
   const api = useBakeryApi();
@@ -1550,5 +1556,9 @@ function useSkillDraftGate(skillId: string): Gate {
       },
     };
   }
-  return { kind: "error", retry: () => void read.refetch() };
+  return {
+    kind: "error",
+    error: read.error,
+    retry: () => void read.refetch(),
+  };
 }

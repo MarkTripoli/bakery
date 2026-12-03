@@ -388,7 +388,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           )
           : fileFinding
           ? (
-            <LoadingArea page>
+            <LoadingArea>
               <UI.Text variant="muted" role="status">
                 {translate("files.file.finding")}
               </UI.Text>

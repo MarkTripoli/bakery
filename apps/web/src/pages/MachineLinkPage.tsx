@@ -28,6 +28,7 @@ import {
 } from "./machine-arrival.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
 import {
+  LoadFailed,
   LoadingArea,
   OfflineRead,
   useOffline,
@@ -230,7 +231,8 @@ export function MachineLinkPage() {
   if (access.isError) {
     return frame(
       null,
-      <UI.ErrorState
+      <LoadFailed
+        error={access.error}
         title={translate("machines.error.title" as never)}
         description={translate("machines.error.description" as never)}
         action={

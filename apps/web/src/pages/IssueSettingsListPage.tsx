@@ -20,7 +20,7 @@ import {
   readAgeOf,
   type SourceBadge,
 } from "./issues/settings-model.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const BADGE_TONE: Record<
   SourceBadge,
@@ -95,7 +95,8 @@ export function IssueSettingsListPage() {
         )
         : failed
         ? (
-          <UI.ErrorState
+          <LoadFailed
+            error={repositories.error ?? sources.error ?? connection.error}
             title={translate("issues.settings.error.title")}
             description={translate("issues.settings.error.description")}
             action={

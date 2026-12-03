@@ -26,6 +26,7 @@ import {
   isDeliveryPeriod,
 } from "./delivery/delivery-window.ts";
 import {
+  LoadFailed,
   LoadingArea,
   OfflineRead,
   useOffline,
@@ -232,7 +233,7 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         : null}
       {state === "badPeriod" ? null : state === "error"
         ? (
-          <UI.ErrorState
+          <LoadFailed
             action={
               <UI.Button onClick={props.onRetry}>
                 {translate("delivery.retry")}

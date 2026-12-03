@@ -27,7 +27,7 @@ import {
   stateWords,
   unavailableFor,
 } from "./monitoring/monitoring-display.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 export type MonitoringTest =
   | { readonly state: "sending" }
@@ -135,7 +135,7 @@ export function MonitoringDestinationScreen(
   if (state === "error" || kind === null || draft === null) {
     return (
       <UI.SettingsContent data-page="installation-monitoring-destination">
-        <UI.ErrorState
+        <LoadFailed
           headingLevel={1}
           action={
             <UI.Button

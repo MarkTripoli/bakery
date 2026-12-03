@@ -35,7 +35,7 @@ import {
   type RefusedPiece,
   type SocketLike,
 } from "../collaboration/session.ts";
-import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 type Opened =
   | { readonly status: "loading" }
@@ -115,7 +115,7 @@ export function ArtifactEditor(
   }
   if (opened.status === "error") {
     return (
-      <UI.ErrorState
+      <LoadFailed
         action={
           <UI.Button onClick={() => setAttempt((n) => n + 1)} variant="outline">
             {t("artifact.edit.retry")}

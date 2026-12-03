@@ -841,6 +841,7 @@ export function ArtifactRetrievalPage(
         : view.kind === "offline"
         ? (
           <UI.ErrorState
+            scene="offline"
             action={retryAction}
             data-testid="artifact-retrieval-offline"
             description={translate("shell.states.offlineDescription")}
@@ -852,6 +853,7 @@ export function ArtifactRetrievalPage(
         : view.kind === "error"
         ? (
           <UI.ErrorState
+            scene="server-error"
             action={retryAction}
             data-testid="artifact-retrieval-error"
             description={translate("artifact.retrieval.errorDescription")}

@@ -50,7 +50,7 @@ import {
   resultWords,
   type Words,
 } from "./library/evaluations-state.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const SHORT_ID_LENGTH = 8;
 
@@ -353,7 +353,8 @@ export function EvaluationComparePage(
               />
             )
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={failed.error}
                 title={translate(
                   offline
                     ? "library.offlineTitle"

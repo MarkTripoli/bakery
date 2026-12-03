@@ -6,7 +6,7 @@ import type {
 } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { CopyValueButton } from "../pages/CopyValueButton.tsx";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** The three steps of the ordered re-enable, in the order they are taken. */
 export const RESTORE_STEPS: readonly {
@@ -114,17 +114,14 @@ export function InstallationRestoreScreen(
           )
           : state === "error"
           ? (
-            <UI.InlineNotice
+            <LoadFailed
               action={
                 <UI.Button onClick={props.onRetry} variant="secondary">
                   {translate("core.actions.retry")}
                 </UI.Button>
               }
-              role="alert"
-              tone="error"
-            >
-              {translate("installation.restore.error")}
-            </UI.InlineNotice>
+              title={translate("installation.restore.error")}
+            />
           )
           : state === "forbidden"
           ? (

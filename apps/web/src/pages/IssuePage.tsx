@@ -49,7 +49,7 @@ import {
   troubleOf,
   unreadableOf,
 } from "./issue-state.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const BADGE_TONE = {
   canStart: "success",
@@ -339,7 +339,8 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
               </UI.AlertBanner>
             )
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={ticket.error}
                 title={translate("issues.error.title" as never)}
                 description={translate("issues.error.description" as never)}
                 action={

@@ -2014,6 +2014,7 @@ export function WorkflowEditorPage(
     : offline
     ? (
       <UI.ErrorState
+        scene="offline"
         title={translate("library.editor.offline.title" as never)}
         description={translate("library.editor.offline.description" as never)}
       />

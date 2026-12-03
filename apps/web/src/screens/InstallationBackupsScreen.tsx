@@ -41,7 +41,7 @@ import {
   startedByKey,
   takenAt,
 } from "./backups/backups-model.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const DETAIL_SEPARATOR = " \u00b7 ";
 
@@ -278,18 +278,15 @@ export function InstallationBackupsScreen(
           )
           : state === "error" || status === null
           ? (
-            <UI.InlineNotice
+            <LoadFailed
               action={
                 <UI.Button onClick={props.onRetry} variant="secondary">
                   {translate("core.actions.retry")}
                 </UI.Button>
               }
               data-result="load-failed"
-              role="alert"
-              tone="error"
-            >
-              {translate("installation.backups.error")}
-            </UI.InlineNotice>
+              title={translate("installation.backups.error")}
+            />
           )
           : noRunner
           ? <NoRunner {...props} />

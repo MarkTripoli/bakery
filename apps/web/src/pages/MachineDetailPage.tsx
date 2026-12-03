@@ -89,7 +89,7 @@ import {
 import { installState } from "./machine-wizard.ts";
 import { hasSetupSteps, processorLabel } from "./machine-systems.ts";
 import { isUuid } from "@bakery/contracts/contracts";
-import { useOffline } from "../shell/offline-read.tsx";
+import { LoadFailed, useOffline } from "../shell/offline-read.tsx";
 
 function message(
   translate: Translator,
@@ -646,7 +646,8 @@ export function MachineDetailPage(
           )
           : worker.isError
           ? (
-            <UI.ErrorState
+            <LoadFailed
+              error={worker.error}
               title={message(
                 translate,
                 workerErrorKind === "offline"

@@ -21,7 +21,7 @@ import {
   type StateFilter,
   stateWords,
 } from "./monitoring/monitoring-display.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** What a refused change says. */
 export type SaveNotice =
@@ -298,7 +298,7 @@ export function InstallationMonitoringScreen(
         : null}
       {state === "error"
         ? (
-          <UI.ErrorState
+          <LoadFailed
             action={
               <UI.Button onClick={props.onRetry} type="button">
                 {translate("installation.monitoring.retry")}

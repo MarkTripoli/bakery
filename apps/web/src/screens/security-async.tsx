@@ -4,7 +4,7 @@ import type { AsyncKind } from "../app/async-state.ts";
 import { PERSONAL_SETTINGS_PATH } from "../app/auth-paths.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * The shared async states every security screen renders (design R12).
@@ -81,7 +81,8 @@ export function SecurityAsyncBoundary(
       );
     case "error":
       return (
-        <UI.ErrorState
+        <LoadFailed
+          page={!card}
           action={
             <UI.Button onClick={onRetry}>
               {translate("core.actions.retry")}
@@ -96,6 +97,7 @@ export function SecurityAsyncBoundary(
     case "forbidden":
       return (
         <UI.ErrorState
+          scene={card ? undefined : "forbidden"}
           action={
             <RouterLink to={PERSONAL_SETTINGS_PATH}>
               {translate("settings.async.forbiddenAction")}

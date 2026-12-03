@@ -29,7 +29,7 @@ import {
 } from "./machine-arrival.tsx";
 import { MachineCommand } from "./MachineCommand.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 type EnrollmentRow = WorkerEnrollmentListResponse["items"][number];
 
@@ -254,7 +254,8 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
   }
   if (access.isError) {
     return frame(
-      <UI.ErrorState
+      <LoadFailed
+        error={access.error}
         title={translate("machines.error.title" as never)}
         description={translate("machines.error.description" as never)}
         action={

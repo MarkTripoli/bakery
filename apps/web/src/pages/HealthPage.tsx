@@ -4,7 +4,7 @@ import type { ApiFailure } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { readinessQueryOptions } from "../api/query.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 export function HealthPage() {
   const client = useBakeryApi();
@@ -38,7 +38,8 @@ export function HealthPage() {
       ? translate("shell.health.invalidResponse")
       : translate("problems.UNKNOWN.description");
     return (
-      <UI.ErrorState
+      <LoadFailed
+        error={readiness.error}
         action={
           <UI.Button
             busy={readiness.isFetching}

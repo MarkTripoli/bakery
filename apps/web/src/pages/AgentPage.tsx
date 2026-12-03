@@ -31,7 +31,7 @@ import {
 } from "./library/agent-state.ts";
 import { AgentSkills } from "./library/AgentSkills.tsx";
 import { definitionBadge } from "./library/library-state.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** How many versions the Versions card lists before "Show all". */
 const CARD_VERSIONS = 5;
@@ -419,7 +419,8 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
             : forbidden
             ? <NoAccess page={translate("library.title" as never)} />
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={loadFailure}
                 title={translate(
                   (asyncKindForError(loadFailure) === "offline"
                     ? "library.offlineTitle"

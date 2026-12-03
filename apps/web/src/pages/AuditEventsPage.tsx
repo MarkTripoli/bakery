@@ -5,7 +5,7 @@ import * as UI from "@bakery/ui";
 import type { AuditEventItem } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { isForbiddenFailure } from "../app/async-state.ts";
-import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
+import { LoadFailed, OfflineRead, useOffline } from "../shell/offline-read.tsx";
 import { focusAfterPaint, usePagedFocus } from "../app/focus.ts";
 import { organizationQueryOptions } from "../api/query.ts";
 import { protectedQueryKey } from "../app/query-scope.ts";
@@ -431,7 +431,8 @@ export function AuditEventsPage({ scope: audience }: {
               </form>
               {events.isError
                 ? (
-                  <UI.ErrorState
+                  <LoadFailed
+                    error={events.error}
                     action={
                       <UI.Button
                         loading={events.isRefetching}

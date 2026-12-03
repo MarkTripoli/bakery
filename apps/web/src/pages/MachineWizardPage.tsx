@@ -42,7 +42,7 @@ import {
   type WizardAnswers,
   type WizardStep,
 } from "./machine-wizard.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 type EnrollmentRow = WorkerEnrollmentListResponse["items"][number];
 
@@ -619,7 +619,8 @@ export function MachineWizardPage(
   }
   if (access.isError) {
     return frame(
-      <UI.ErrorState
+      <LoadFailed
+        error={access.error}
         title={translate("machines.error.title" as never)}
         description={translate("machines.error.description" as never)}
         action={

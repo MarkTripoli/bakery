@@ -76,7 +76,11 @@ import {
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
-import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
+import {
+  LoadFailed,
+  LoadingArea,
+  OfflineRead,
+} from "../shell/offline-read.tsx";
 
 /** Restore the same authenticated organization used by the existing composer. */
 export function TasksPage(
@@ -772,7 +776,8 @@ function Detail(
         ? <OfflineRead message={t("shell.states.areaOfflineTask")} page />
         : query.isError || scopeFailure !== null
         ? (
-          <UI.ErrorState
+          <LoadFailed
+            error={query.error}
             title={t("tasks.detail.failed.title")}
             description={t("tasks.error.description")}
             action={

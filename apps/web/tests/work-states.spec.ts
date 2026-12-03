@@ -275,6 +275,23 @@ test("no tasks at all offers one primary New task button", async ({ page }) => {
   await expect(page).toHaveURL(/\/tasks\/new$/);
 });
 
+test("an empty list keeps its picture when the theme changes while offline", async ({ page, context }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await prepare(page);
+  await page.goto("/tasks");
+  const empty = page.locator('[data-ui-component="emptyState"]');
+  const art = empty.locator('[data-ui-component="scene"]');
+  await expectScene(empty, "empty-tasks");
+  const light = await art.getAttribute("src");
+  await page.waitForLoadState("networkidle");
+  await context.setOffline(true);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(art).not.toHaveAttribute("src", light!);
+  await expectScene(empty, "empty-tasks");
+  await still(page, "work-empty-offline-dark");
+  await context.setOffline(false);
+});
+
 test("no tasks match a search, and Clear filters brings the list back", async ({ page }) => {
   await prepare(page);
   await page.route("**/v1/tasks?*", (route) => {
@@ -386,6 +403,7 @@ test("a task that fails to load says so, with Try again and Back to Work", async
   const error = page.locator('[data-ui-component="errorState"]');
   await expect(error).toContainText("This task could not be loaded");
   await expect(error).toContainText("Check your connection, then try again.");
+  await expectScene(error, "server-error");
   const retry = error.getByRole("button", { name: "Try again", exact: true });
   await expect(retry).toHaveClass(/secondary/);
   await expect(error.getByRole("button", { name: "Back to Work", exact: true }))

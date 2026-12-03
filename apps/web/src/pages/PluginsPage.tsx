@@ -47,7 +47,7 @@ import {
   changeFailureOf,
   usePluginChanges,
 } from "./plugins/use-plugin-changes.ts";
-import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 type Dialog =
   | { readonly kind: "install"; readonly plugin: AvailablePlugin }
@@ -302,7 +302,8 @@ export function PluginsPage() {
           : null}
         {refused ? null : loadFailure !== undefined
           ? (
-            <UI.ErrorState
+            <LoadFailed
+              error={loadFailure}
               title={translate("settings.plugins.loadFailed.title")}
               action={
                 <UI.Button

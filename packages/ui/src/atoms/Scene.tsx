@@ -2,6 +2,7 @@ import { type ImgHTMLAttributes, useState } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { scene, type SceneId } from "../brand/scene-assets.ts";
 import { useTheme } from "./ThemeProvider.tsx";
+import { useHeldArt } from "./use-held-art.ts";
 import "./scene.css";
 
 export type SceneProps =
@@ -24,10 +25,14 @@ export function Scene(
   }: SceneProps,
 ) {
   const { resolvedTheme } = useTheme();
-  const small = scene(sceneId, { theme: resolvedTheme, width: 600 });
-  const art = size === "page"
-    ? scene(sceneId, { theme: resolvedTheme })
-    : small;
+  const artFor = (theme: typeof resolvedTheme) => {
+    const small = scene(sceneId, { theme, width: 600 });
+    return { small, art: size === "page" ? scene(sceneId, { theme }) : small };
+  };
+  const { small, art } = artFor(resolvedTheme);
+  const other = artFor(resolvedTheme === "dark" ? "light" : "dark");
+  useHeldArt(other.small.src);
+  useHeldArt(other.art.src);
   const [failedSource, setFailedSource] = useState<string | null>(null);
   if (failedSource === art.src) return null;
   const image = (

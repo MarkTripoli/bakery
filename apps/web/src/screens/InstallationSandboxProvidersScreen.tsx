@@ -4,7 +4,7 @@ import type { SandboxProvider } from "../api/client.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 import { SANDBOX_STATUS_WORDS } from "./sandbox/sandbox-display.ts";
 
 const S = "installation.sandbox." as const;
@@ -65,7 +65,7 @@ export function InstallationSandboxProvidersScreen(
             </LoadingArea>
           )
           : (
-            <UI.ErrorState
+            <LoadFailed
               action={
                 <UI.Button onClick={props.onRetry} type="button">
                   {translate(`${S}retry`)}

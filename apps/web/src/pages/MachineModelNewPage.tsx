@@ -29,7 +29,7 @@ import {
   validateDraft,
 } from "./machine-models.ts";
 import { codingAgents, hasReportedInventory } from "./machine-state.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 type Say = (key: string, arguments_?: MessageArguments) => string;
 
@@ -168,7 +168,9 @@ export function MachineModelNewPage(
     (isAdmin && (bindings.isPending || components.isPending));
   const content = unreadable
     ? (
-      <UI.ErrorState
+      <LoadFailed
+        error={access.error ?? worker.error ?? bindings.error ??
+          components.error}
         title={say("machines.models.new.loadFailed")}
         description=""
         action={

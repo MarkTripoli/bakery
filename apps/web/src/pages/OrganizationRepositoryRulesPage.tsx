@@ -30,6 +30,7 @@ import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import { ReviewPublishDialog } from "./repository-rules/ReviewPublishDialog.tsx";
 import { useRulesScope } from "./repository-rules/use-rules-scope.ts";
 import {
+  LoadFailed,
   LoadingArea,
   OfflineRead,
   useOffline,
@@ -357,7 +358,8 @@ export function OrganizationRepositoryRulesPage() {
           : null}
         {waiting && rules.isError && !forbidden
           ? (
-            <UI.ErrorState
+            <LoadFailed
+              error={rules.error}
               action={
                 <UI.Button
                   loading={rules.isFetching}

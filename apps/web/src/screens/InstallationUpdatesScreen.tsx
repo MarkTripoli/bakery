@@ -16,7 +16,7 @@ import {
   splitSlots,
   type UpdateRow,
 } from "./updates/update-history.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 export type UpdatesScreenState = "loading" | "error" | "notFound" | "ready";
 export type UpdatePolicyValue = "go_back" | "ask";
@@ -182,17 +182,14 @@ export function InstallationUpdatesScreen(
           )
           : state === "error" || status === null
           ? (
-            <UI.InlineNotice
+            <LoadFailed
               action={
                 <UI.Button onClick={props.onRetry} variant="secondary">
                   {translate("core.actions.retry")}
                 </UI.Button>
               }
-              role="alert"
-              tone="error"
-            >
-              {translate("installation.updates.error")}
-            </UI.InlineNotice>
+              title={translate("installation.updates.error")}
+            />
           )
           : (
             <>

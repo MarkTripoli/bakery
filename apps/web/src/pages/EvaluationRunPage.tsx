@@ -55,7 +55,7 @@ import {
   nextBatchSize,
   pendingMeasurements,
 } from "./library/evaluations-start.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** Money in the page's words: an amount under a cent reads "Less than $0.01", never "$0.00". */
 function useMoney(): (amount: string) => string {
@@ -610,7 +610,8 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
               />
             )
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={run.error}
                 title={translate(
                   asyncKindForError(run.error) === "offline"
                     ? "library.offlineTitle"

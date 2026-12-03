@@ -4,7 +4,7 @@ import type { MessageKey } from "@bakery/i18n";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { NoAccess } from "../../app/no-access.tsx";
-import { LoadingArea } from "../../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { ShellSlot } from "../../shell/shell-slots.tsx";
 import {
   type ConnectionStatus,
@@ -229,7 +229,7 @@ export function ConnectionView(props: ConnectionViewProps) {
         )
         : state === "error"
         ? (
-          <UI.ErrorState
+          <LoadFailed
             action={
               <UI.Button
                 onClick={props.onReload}

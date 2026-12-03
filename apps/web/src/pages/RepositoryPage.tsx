@@ -39,6 +39,7 @@ import {
   setupBadge,
 } from "./projects/repository-state.ts";
 import {
+  LoadFailed,
   LoadingArea,
   OfflineRead,
   useOffline,
@@ -211,7 +212,8 @@ export function RepositoryPage(
               />
             )
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={loadFailure}
                 title={translate(
                   (asyncKindForError(loadFailure) === "offline"
                     ? "library.offlineTitle"

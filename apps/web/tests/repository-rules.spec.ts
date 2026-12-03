@@ -10,6 +10,7 @@ import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { RULE_ENTRIES } from "./helpers/repository-rules-fixtures.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 const REPOSITORY_ID = "00000000-0000-4000-8000-000000000302";
 const APPLICATION_ID = "00000000-0000-4000-8000-000000000301";
@@ -565,6 +566,10 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await expect(page.getByText("Rules could not be loaded.")).toBeVisible();
     await expect(page.getByText("Check your connection, then try again."))
       .toBeVisible();
+    await expectScene(
+      page.locator('[data-ui-component="errorState"]'),
+      "server-error",
+    );
     await shot(page, "repository-rules-error");
     // The page reads twice while it mounts (the dev root runs StrictMode), so
     // the count that matters is what Try again adds: exactly one read.
