@@ -5246,6 +5246,33 @@ async function openWaiting(page: Page, requests: unknown[], status = 200) {
 }
 
 test.describe("who a run is waiting for", () => {
+  test("a re-read that times out keeps who the run waits for and no error", async ({ page }) => {
+    await page.clock.install();
+    const waiting = await openWaiting(page, [waitingRequest()]);
+    await expect(waiting).toContainText("Waiting for Dana Teammate.");
+    let timeouts = 0;
+    await page.route(`**/v1/runs/${runId}/requests`, (route) => {
+      timeouts += 1;
+      return route.fulfill({
+        status: 504,
+        contentType: "application/problem+json",
+        json: problem(504, "DEPENDENCY_TIMEOUT", true),
+      });
+    });
+    await expect.poll(async () => {
+      await page.clock.runFor(16_000);
+      await page.evaluate(() => {
+        globalThis.dispatchEvent(new Event("offline"));
+        globalThis.dispatchEvent(new Event("online"));
+      });
+      return timeouts;
+    }).toBeGreaterThan(0);
+    await page.clock.runFor(1_000);
+    await expect(waiting).toContainText("Waiting for Dana Teammate.");
+    await expect(page.getByText("Who this run is waiting for did not load."))
+      .toHaveCount(0);
+  });
+
   test("the run says who is asked, who is next and when it expires", async ({ page }) => {
     const waiting = await openWaiting(page, [
       waitingRequest({
@@ -5973,6 +6000,33 @@ test.describe("workflow proposals", () => {
     state.proposals = [proposal()];
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(card(page)).toBeVisible();
+  });
+
+  test("a proposal poll that times out keeps the shown proposal and no error", async ({ page }) => {
+    await page.clock.install();
+    await openProposal(page);
+    let timeouts = 0;
+    await page.route(
+      `**/v1/conversations/${conversationId}/workflow-definition-proposals*`,
+      (route) => {
+        timeouts += 1;
+        return route.fulfill({
+          status: 504,
+          contentType: "application/problem+json",
+          json: problem(504, "DEPENDENCY_TIMEOUT", true),
+        });
+      },
+    );
+    await expect.poll(async () => {
+      await page.clock.runFor(2_000);
+      return timeouts;
+    }).toBeGreaterThan(0);
+    await page.clock.runFor(1_000);
+    await expect(card(page)).toBeVisible();
+    await expect(page.getByText("This proposal could not be loaded."))
+      .toHaveCount(0);
+    await expect(page.locator('[data-ui-region="proposals-error"]'))
+      .toHaveCount(0);
   });
 
   test("a conversation with no proposals shows no card", async ({ page }) => {
