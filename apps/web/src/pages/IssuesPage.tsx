@@ -614,6 +614,7 @@ export function IssuesPage() {
             intent="start"
             row={startFor}
             policyRevision={sourceFor(startFor)?.policyRevision ?? null}
+            repositoryId={sourceFor(startFor)?.repositoryId ?? null}
             sourcePreset={presetOfPolicy(sourceFor(startFor)?.policy)}
             onClose={() => {
               setStartFor(null);

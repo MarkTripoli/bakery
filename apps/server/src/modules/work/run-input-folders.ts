@@ -75,7 +75,7 @@ export async function snapshotInputFolder(
   };
 }
 
-export async function runExceedsFolderBounds(
+export async function runExceedsInputBounds(
   transaction: PgTransactionClient,
   options: Readonly<{
     organizationId: string;

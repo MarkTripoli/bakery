@@ -155,6 +155,18 @@ function put(
 
 const items = (page: Json) => page.items as Json[];
 
+Deno.test("an inline file of the largest declared size is saved (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const saved = await ok(
+      await put(
+        fixture,
+        `/users/${fixture.principalId}/one-megabyte.txt`,
+        "a".repeat(1_048_576),
+      ),
+    );
+    assertEquals(saved.name, "one-megabyte.txt");
+  }));
+
 Deno.test("the top of the tree lists my own folder, never /users, and /system only for Admins", () =>
   withWorkerFixture(async (fixture) => {
     const roots = items(

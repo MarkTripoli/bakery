@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { presetRead } from "./preset-read.ts";
 import {
   MOCK_ORGANIZATION_ID,
   MOCK_PRINCIPAL_ID,
@@ -55,7 +56,11 @@ export const ticket = (seed: Seed) => {
       state,
       stateReason: null,
       locked: false,
-      repositoryFullName: "acme/web",
+      container: {
+        kind: "repository",
+        externalId: "acme/web",
+        displayName: "acme/web",
+      },
       links: seed.links ?? null,
     },
     requirementsDigest: "0".repeat(64),
@@ -235,6 +240,7 @@ export type Options = {
   /** The person's role in the organization; an administrator by default. */
   role?: "admin" | "developer" | "viewer";
   sourcePreset?: "fixed-coding" | "fixed-coding-reviewed" | null;
+  contentFactoryReasons?: readonly string[];
   /** What starting work answers: ok (default), or a refusal. */
   start?:
     | "ok"
@@ -243,7 +249,8 @@ export type Options = {
     | "unavailable"
     | "notAllowed"
     | "gone"
-    | "alreadyRunning";
+    | "alreadyRunning"
+    | "presetSetup";
 };
 
 /**
@@ -292,6 +299,37 @@ export async function issuesFixture(page: Page, options: Options = {}) {
     sourcesOff: options.sourcesOff === true,
     firstSourceOff: options.firstSourceOff === true,
   };
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: {
+        items: ([
+          "fixed-coding",
+          "fixed-coding-reviewed",
+          "content-factory",
+        ] as const)
+          .map((id) =>
+            presetRead({
+              id,
+              revision: 1,
+              digest: "a".repeat(64),
+              nameKey: `workflowPresets.${id}.name`,
+              steps: [{ id: "brief", uses: "task.brief" }],
+              defaultBudgetLimitUsd: "5.00",
+              availability: {
+                minimumBudgetLimitUsd: null,
+                ...(id === "content-factory" &&
+                    (options.contentFactoryReasons ?? []).length > 0
+                  ? {
+                    status: "setup_required",
+                    reasons: [...options.contentFactoryReasons!],
+                  }
+                  : { status: "ready", reasons: [] }),
+              },
+            })
+          ),
+        nextCursor: null,
+      },
+    }));
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
     (route) =>
@@ -500,6 +538,21 @@ export async function issuesFixture(page: Page, options: Options = {}) {
       }
       if (answer === "notReady") {
         return route.fulfill(problem(409, "STATE_CONFLICT"));
+      }
+      if (answer === "presetSetup") {
+        return route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            ...JSON.parse(problem(409, "STATE_CONFLICT").body),
+            reason: "ticket_not_ready",
+            issues: [{
+              path: ["preset"],
+              message: "preset setup required",
+              code: "preset_setup_required",
+            }],
+          }),
+        });
       }
       if (answer === "notAllowed") {
         return route.fulfill(problem(403, "FORBIDDEN"));

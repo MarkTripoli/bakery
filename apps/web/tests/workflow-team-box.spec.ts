@@ -52,6 +52,66 @@ async function editor(page: Page, reviewerUses: string) {
   await expect(page.getByText("Team: Draft and review").first()).toBeVisible();
 }
 
+async function expectClearOfPanel(page: Page, holds: string) {
+  const canvas = page.locator("[data-ui-region='workflow-canvas']");
+  const box = canvas.locator(".react-flow__node").filter({ hasText: holds });
+  await expect(async () => {
+    const room = (await canvas.boundingBox())!;
+    const shown = (await box.boundingBox())!;
+    expect(shown.x - room.x).toBeGreaterThanOrEqual(23.5);
+    expect(room.x + room.width - shown.x - shown.width).toBeGreaterThanOrEqual(
+      23.5,
+    );
+  }).toPass();
+}
+
+test("a team's side panel says how many handoffs two seats get, and covers none of the team", async ({ page }) => {
+  await editor(page, "agent.freeform");
+  await page.getByText("Team: Draft and review").first().click();
+  await expect(
+    page.getByText(
+      "Up to 3 handoffs between the same two seats.",
+    ).locator("visible=true"),
+  ).toBeVisible();
+  if (page.viewportSize()!.width > 700) {
+    await expectClearOfPanel(page, "Up to 4 handoffs, then Writer decides.");
+  }
+  await still(page, "team-panel-limits");
+});
+
+async function zoomOf(page: Page) {
+  const transform = await page.locator(".react-flow__viewport").evaluate((
+    one,
+  ) => (one as HTMLElement).style.transform);
+  return Number(/scale\(([\d.]+)\)/.exec(transform)![1]);
+}
+
+for (const width of [820, 1024]) {
+  test(`at ${width} wide the team never shrinks under the floor and the zoom comes back`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width <= 700, "a phone shows the outline");
+    await page.setViewportSize({ width, height: 900 });
+    await editor(page, "agent.freeform");
+    await expect(page.locator(".react-flow__node").first()).toBeVisible();
+    await expect.poll(() => zoomOf(page)).toBe(1);
+    await page.getByText("Team: Draft and review").first().click();
+    await expect.poll(() => zoomOf(page)).toBeLessThan(1);
+    const box = page.locator(".react-flow__node").filter({
+      hasText: "Up to 4 handoffs, then Writer decides.",
+    });
+    const canvas = page.locator("[data-ui-region='workflow-canvas']");
+    await expect(async () => {
+      expect(await zoomOf(page)).toBeGreaterThanOrEqual(0.6);
+      const room = (await canvas.boundingBox())!;
+      const shown = (await box.boundingBox())!;
+      expect(shown.x - room.x).toBeGreaterThanOrEqual(23.5);
+    }).toPass();
+    await still(page, `team-selected-${width}`);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => zoomOf(page)).toBe(1);
+    await still(page, `team-panel-closed-${width}`);
+  });
+}
+
 test("a team of agent seats carries no notice", async ({ page }) => {
   await editor(page, "agent.freeform");
   await expect(page.getByText(NOTICE)).toHaveCount(0);

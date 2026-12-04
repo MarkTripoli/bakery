@@ -5,6 +5,8 @@ import { StandardError } from "@bakery/contracts/http";
 import { jsonResponse } from "./http.ts";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { readRunFolderFiles } from "../work/run-input-folders.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { readBlobBytes } from "../knowledge/reads.ts";
 import { claimAttempt, reassertAttempt } from "./attempt-claim.ts";
 import {
   type ExecutionRouteOptions,
@@ -68,10 +70,34 @@ type PinnedInputRow = {
   pinned_sha256: string;
   pinned_size_bytes: number;
   content: Uint8Array | null;
+  blob_id: string | null;
   sha256: string;
   size_bytes: number;
   media_type: string;
 };
+
+type InputReadOptions = ExecutionRouteOptions & {
+  storageBlobStore?: OrganizationBlobStore;
+};
+
+async function pinnedBytes(
+  row: PinnedInputRow,
+  organizationId: string,
+  store: OrganizationBlobStore | undefined,
+): Promise<Uint8Array> {
+  if (row.content !== null) {
+    return row.content instanceof Uint8Array
+      ? row.content
+      : new Uint8Array(row.content);
+  }
+  if (row.blob_id === null) {
+    throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
+  }
+  return await readBlobBytes(store, organizationId, {
+    sha256: row.sha256,
+    size_bytes: Number(row.size_bytes),
+  });
+}
 
 /**
  * Serves the exact bytes each declared input was pinned to at admission.
@@ -102,7 +128,7 @@ export function setInputReadAfterGatherForTest(
 
 export async function inputReadRoute(
   context: Context,
-  options: ExecutionRouteOptions,
+  options: InputReadOptions,
 ): Promise<Response> {
   const attemptId = readAttemptId(context);
   const proof = readProof(context.req.raw.headers);
@@ -138,7 +164,7 @@ export async function inputReadRoute(
       const rows = await transaction.query<PinnedInputRow>(
         `select p.artifact_version_id, p.artifact_id,
                 p.sha256 as pinned_sha256, p.size_bytes as pinned_size_bytes,
-                v.content, v.sha256, v.size_bytes, v.media_type
+                v.content, v.blob_id, v.sha256, v.size_bytes, v.media_type
            from bakery.run_input_pins p
            join bakery.artifact_versions v
              on v.organization_id = p.organization_id
@@ -150,12 +176,11 @@ export async function inputReadRoute(
 
       const items = [];
       for (const row of rows.rows) {
-        if (row.content === null) {
-          throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
-        }
-        const bytes = row.content instanceof Uint8Array
-          ? row.content
-          : new Uint8Array(row.content);
+        const bytes = await pinnedBytes(
+          row,
+          identity.host.organization_id,
+          options.storageBlobStore,
+        );
         const digest = await sha256Bytes(bytes);
         // Fail closed: the bytes must be the version that was pinned, at the
         // digest it had then. A mismatch is corruption, never a warning.

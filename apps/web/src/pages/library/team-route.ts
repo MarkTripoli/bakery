@@ -161,8 +161,15 @@ export function teamLimitLines(
   const then = person === null
     ? say(translate, "library.editor.team.panel.thenStop")
     : say(translate, "library.editor.team.panel.thenPerson", { person });
-  return route.maxHops === null ? [then] : [
-    say(translate, "library.editor.team.limitOnly", { max: route.maxHops }),
+  return [
+    ...(route.maxHops === null ? [] : [
+      say(translate, "library.editor.team.limitOnly", { max: route.maxHops }),
+    ]),
+    ...(route.maxPingPong === null ? [] : [
+      say(translate, "library.editor.team.panel.pingPong", {
+        max: route.maxPingPong,
+      }),
+    ]),
     then,
   ];
 }

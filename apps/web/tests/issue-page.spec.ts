@@ -11,6 +11,7 @@ import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
+import { presetRead } from "./helpers/preset-read.ts";
 import { pressEscapeRepeatedly } from "./helpers/press-escape.ts";
 
 registerPageHealth(test);
@@ -96,6 +97,25 @@ const RUNNING: Seed = {
   links: { parent: null, subIssuesTotal: 0, blockedBy: [], blockingTotal: 0 },
 };
 const SEEDS = [READY, WAITING, REJECTED, RUNNING];
+const NO_DEFAULT_AGENTS: Seed = {
+  number: 207,
+  title: "Write the export guide",
+  verdict: "waiting",
+  checks: [
+    ...ready,
+    {
+      id: "preset_ready",
+      status: "wait",
+      reason: "preset_setup_required",
+      evidence: [
+        "preset:content-factory",
+        "availability:default_writer_agent_unset",
+      ],
+    },
+  ],
+  body: "Explain how to export invoices.",
+  links: { parent: null, subIssuesTotal: 0, blockedBy: [], blockingTotal: 0 },
+};
 const NO_PROFILE: Seed = {
   number: 206,
   title: "Move the export to a job",
@@ -386,6 +406,274 @@ for (
       );
     });
 
+    test("Start work offers Written content, says it changes no code, and starts the issue with it", async ({ page }) => {
+      const seen = await open(page, READY);
+      await card(page).first().getByRole("button", { name: "Start work" })
+        .click();
+      const dialog = page.getByRole("alertdialog");
+      const workflow = dialog.getByLabel("Workflow");
+      await expect(workflow.getByRole("option", { name: "Written content" }))
+        .toHaveCount(1);
+      await workflow.selectOption("content-factory");
+      await expect(dialog).toContainText(
+        "Bakery writes a document from #201. It doesn't change code in acme/web.",
+      );
+      await page.mouse.move(700, 700);
+      await still(page, "issue-start-dialog-written-content");
+      await dialog.getByRole("button", { name: "Start work" }).click();
+      await expect(page.getByText("Work on #201 is starting.")).toBeVisible();
+      expect(seen.starts[0]!.preset).toBe("content-factory");
+    });
+
+    for (const role of ["admin", "developer"] as const) {
+      test(`Start work with Written content and no default agents keeps the dialog open with a field error ${role === "admin" ? "linking Default agents" : "asking an administrator"}`, async ({ page }) => {
+        const seen = await open(page, READY, {
+          role,
+          contentFactoryReasons: ["default_writer_agent_unset"],
+        });
+        await card(page).first().getByRole("button", { name: "Start work" })
+          .click();
+        const dialog = page.getByRole("alertdialog");
+        const workflow = dialog.getByLabel("Workflow");
+        await workflow.selectOption("content-factory");
+        await dialog.getByRole("button", { name: "Start work" }).click();
+        await expect(dialog).toBeVisible();
+        await expect(workflow).toHaveValue("content-factory");
+        if (role === "admin") {
+          await expect(dialog).toContainText(
+            "Written content needs default agents. Set them in Default agents.",
+          );
+          await expect(dialog.getByRole("link", { name: "Default agents" }))
+            .toHaveAttribute("href", "/settings/organization/default-agents");
+          await page.mouse.move(700, 700);
+          await still(page, "issue-start-dialog-needs-default-agents");
+        } else {
+          await expect(dialog).toContainText(
+            "Ask an administrator to set default agents.",
+          );
+          await expect(dialog.getByRole("link", { name: "Default agents" }))
+            .toHaveCount(0);
+        }
+        expect(seen.starts).toHaveLength(0);
+        await expect(card(page).first()).toContainText("Can start");
+      });
+
+      test(`Start work with Written content waits for a slow workflow read and sends nothing (${role})`, async ({ page }) => {
+        const seen = await issuesFixture(page, {
+          open: SEEDS,
+          role,
+          contentFactoryReasons: ["default_writer_agent_unset"],
+        });
+        await page.route(
+          "**/v1/workflow-presets*",
+          () => new Promise<void>(() => {}),
+        );
+        await page.goto(`/issues/${uuid(READY.number)}`);
+        await card(page).first().getByRole("button", { name: "Start work" })
+          .click();
+        const dialog = page.getByRole("alertdialog");
+        await dialog.getByLabel("Workflow").selectOption("content-factory");
+        await expect(dialog.getByRole("button", { name: "Start work" }))
+          .toBeDisabled();
+        expect(seen.starts).toHaveLength(0);
+      });
+
+      test(`Start work with Written content reads the workflows again after a failed read and shows the field error (${role})`, async ({ page }) => {
+        const seen = await issuesFixture(page, {
+          open: SEEDS,
+          role,
+          contentFactoryReasons: ["default_writer_agent_unset"],
+        });
+        let confirmed = false;
+        await page.route("**/v1/workflow-presets*", (route) => {
+          return !confirmed
+            ? route.fulfill({
+              status: 500,
+              contentType: "application/problem+json",
+              body: JSON.stringify({
+                type: "about:blank",
+                title: "Internal",
+                status: 500,
+                code: "INTERNAL",
+                requestId: "spec",
+                traceId: "spec",
+                retryable: false,
+              }),
+            })
+            : route.fallback();
+        });
+        await page.goto(`/issues/${uuid(READY.number)}`);
+        await card(page).first().getByRole("button", { name: "Start work" })
+          .click();
+        const dialog = page.getByRole("alertdialog");
+        await dialog.getByLabel("Workflow").selectOption("content-factory");
+        confirmed = true;
+        await dialog.getByRole("button", { name: "Start work" }).click();
+        await expect(dialog).toContainText(
+          role === "admin"
+            ? "Written content needs default agents. Set them in Default agents."
+            : "Ask an administrator to set default agents.",
+        );
+        expect(seen.starts).toHaveLength(0);
+      });
+
+      test(`Start work with Written content refused for setup after a stale read shows the field error, not the card (${role})`, async ({ page }) => {
+        const seen = await issuesFixture(page, {
+          open: SEEDS,
+          role,
+          start: "presetSetup",
+          contentFactoryReasons: ["default_writer_agent_unset"],
+        });
+        let reads = 0;
+        await page.route("**/v1/workflow-presets*", (route) => {
+          reads += 1;
+          if (seen.starts.length > 0) return route.fallback();
+          return route.fulfill({
+            json: {
+              items: (["fixed-coding", "content-factory"] as const).map((id) =>
+                presetRead({
+                  id,
+                  revision: 1,
+                  digest: "a".repeat(64),
+                  nameKey: `workflowPresets.${id}.name`,
+                  steps: [{ id: "brief", uses: "task.brief" }],
+                  defaultBudgetLimitUsd: "5.00",
+                  availability: {
+                    minimumBudgetLimitUsd: null,
+                    status: "ready",
+                    reasons: [],
+                  },
+                })
+              ),
+              nextCursor: null,
+            },
+          });
+        });
+        await page.goto(`/issues/${uuid(READY.number)}`);
+        await card(page).first().getByRole("button", { name: "Start work" })
+          .click();
+        const dialog = page.getByRole("alertdialog");
+        await dialog.getByLabel("Workflow").selectOption("content-factory");
+        await dialog.getByRole("button", { name: "Start work" }).click();
+        await expect(dialog).toContainText(
+          role === "admin"
+            ? "Written content needs default agents. Set them in Default agents."
+            : "Ask an administrator to set default agents.",
+        );
+        await expect(page.getByText("See why in the card")).toHaveCount(0);
+        expect(seen.starts).toHaveLength(1);
+      });
+
+      for (
+        const [kind, reasons] of [
+          ["the writing agent is disabled", ["coding_agent_disabled"]],
+          ["the budget is below the reservation", ["budget_below_reservation"]],
+          ["the read is ready with no agent reason", []],
+          ["the read fails", null],
+        ] as const
+      ) {
+        test(`Start work with Written content refused for setup when ${kind} shows the refusal card (${role})`, async ({ page }) => {
+          const seen = await issuesFixture(page, {
+            open: SEEDS,
+            role,
+            start: "presetSetup",
+          });
+          await page.route("**/v1/workflow-presets*", (route) => {
+            if (seen.starts.length > 0 && reasons === null) {
+              return route.fulfill({
+                status: 500,
+                contentType: "application/problem+json",
+                body: JSON.stringify({
+                  type: "about:blank",
+                  title: "Internal",
+                  status: 500,
+                  code: "INTERNAL",
+                  requestId: "spec",
+                  traceId: "spec",
+                  retryable: false,
+                }),
+              });
+            }
+            const after = seen.starts.length > 0 && reasons !== null &&
+              reasons.length > 0;
+            return route.fulfill({
+              json: {
+                items: (["fixed-coding", "content-factory"] as const).map((
+                  id,
+                ) =>
+                  presetRead({
+                    id,
+                    revision: 1,
+                    digest: "a".repeat(64),
+                    nameKey: `workflowPresets.${id}.name`,
+                    steps: [{ id: "brief", uses: "task.brief" }],
+                    defaultBudgetLimitUsd: "5.00",
+                    availability: {
+                      minimumBudgetLimitUsd: null,
+                      ...(after && id === "content-factory"
+                        ? { status: "setup_required", reasons: [...reasons!] }
+                        : { status: "ready", reasons: [] }),
+                    },
+                  })
+                ),
+                nextCursor: null,
+              },
+            });
+          });
+          await page.goto(`/issues/${uuid(READY.number)}`);
+          await card(page).first().getByRole("button", { name: "Start work" })
+            .click();
+          const dialog = page.getByRole("alertdialog");
+          await dialog.getByLabel("Workflow").selectOption("content-factory");
+          await dialog.getByRole("button", { name: "Start work" }).click();
+          await expect(page.getByText("This issue cannot start yet."))
+            .toBeVisible();
+          await expect(
+            page.getByText(
+              "Written content needs default agents. Set them in Default agents.",
+            ),
+          ).toHaveCount(0);
+          await page.mouse.move(700, 700);
+          await still(
+            page,
+            `issue-start-refused-${
+              reasons === null ? "read-failed" : reasons[0] ?? "ready"
+            }`,
+          );
+          expect(seen.starts).toHaveLength(1);
+        });
+      }
+
+      test(`Written content without default agents says so and ${role === "admin" ? "offers Set default agents" : "asks an administrator"}`, async ({ page }) => {
+        await open(page, NO_DEFAULT_AGENTS, {
+          open: [...SEEDS, NO_DEFAULT_AGENTS],
+          role,
+        });
+        const side = card(page).first();
+        await expect(side).toContainText(
+          "Written content needs default agents before work can start.",
+        );
+        await expect(side.getByRole("button", { name: "Open Projects" }))
+          .toHaveCount(0);
+        if (role === "developer") {
+          await expect(side).toContainText(
+            "Ask an administrator to set default agents.",
+          );
+          await expect(
+            side.getByRole("button", { name: "Set default agents" }),
+          ).toHaveCount(0);
+          return;
+        }
+        const button = side.getByRole("button", { name: "Set default agents" });
+        await page.mouse.move(700, 700);
+        await still(page, "issue-waiting-default-agents");
+        await button.click();
+        await expect(page).toHaveURL(
+          /\/settings\/organization\/default-agents$/,
+        );
+      });
+    }
+
     test("when no source names the repository the link opens Projects", async ({ page }) => {
       await open(page, NO_PROFILE, {
         open: [...SEEDS, NO_PROFILE],
@@ -439,7 +727,7 @@ for (
       const dialog = page.getByRole("alertdialog");
       const workflow = dialog.getByLabel("Workflow");
       await expect(workflow).toBeFocused();
-      await expect(workflow.getByRole("option")).toHaveCount(2);
+      await expect(workflow.getByRole("option")).toHaveCount(3);
       await expect(workflow).toHaveValue("fixed-coding");
       await expect(dialog).toContainText(
         "acme/web is set to Fixed coding. Choosing another applies to this issue only.",

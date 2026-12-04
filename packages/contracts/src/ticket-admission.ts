@@ -593,7 +593,7 @@ const policyReadinessSchema = z.object(policyReadinessShape).strict().describe(
 );
 
 const policyPresetSchema = z.enum(TICKET_PRESET_IDS).optional().describe(
-  "Built-in workflow every admission of this source runs unless a person's Start work names another for that one issue: fixed-coding (plan, write the code, run the checks, open a pull request) or fixed-coding-reviewed (the same with a review step). Absent means no workflow is set: people choose one each time they start work, and automatic admission cannot be on. A request keeps the workflow, revision and digest it was admitted with; changing this applies to work started afterwards.",
+  "Built-in workflow every admission of this source runs unless a person's Start work names another for that one issue: fixed-coding (plan, write the code, run the checks, open a pull request), fixed-coding-reviewed (the same with a review step), or content-factory (write a document from the issue and review it, with no repository checkout: it runs on the organization's default writer and reviewer agents and waits with preset_setup_required until both are set and usable; saving it while either is missing or unusable is refused with UNPROCESSABLE default_agents_required at policy.preset). Absent means no workflow is set: people choose one each time they start work, and automatic admission cannot be on. A request keeps the workflow, revision and digest it was admitted with; changing this applies to work started afterwards.",
 );
 
 const policyVersionSchema = z.literal(1).describe(
