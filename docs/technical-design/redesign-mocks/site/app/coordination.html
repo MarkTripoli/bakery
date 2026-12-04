@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Apple Pay in checkout — coordination</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb"><a href="tasks.html">Tasks</a> <span class="breadcrumb-sep">/</span> <a href="tasks.html?task=BK-482">BK-482</a> <span class="breadcrumb-sep">/</span> Coordination</div>
+      <div class="header-right desktop-only" data-state-hide><div class="seg" role="tablist" aria-label="View">
+        <button type="button" class="active" data-view="map" role="tab" aria-selected="true">Map</button><button type="button" data-view="list" role="tab" aria-selected="false">List</button>
+      </div></div>
+    </header>
+    <div class="page-scroll"><div class="page-inner wide" data-state-region>
+      <h1 class="page-title">Add Apple Pay to checkout</h1>
+      <p class="page-sub">6 pieces of work across 3 repositories. 2 done, 2 running, 1 blocked, 1 waiting for you at the end.</p>
+      <div class="notice" id="blockNote"><span class="ico-amber" data-icon="warn"></span><div>The end-to-end checkout check is blocked: it needs macOS and <a href="machines.html?machine=mac-mini-qa">mac-mini-qa</a> is offline. <button type="button" class="link-btn" data-open="n5">See details</button></div></div>
+
+      <div class="graph" id="graph" aria-label="Dependency map">
+        <svg class="edges" id="edges" aria-hidden="true"></svg>
+        <div class="stage"><div class="stage-title">First, in parallel</div></div>
+        <div class="stage"><div class="stage-title">Then, in parallel</div></div>
+        <div class="stage"><div class="stage-title">Then</div></div>
+        <div class="stage"><div class="stage-title">Last</div></div>
+      </div>
+
+      <div class="list" id="list" aria-label="Work in order"></div>
+    </div></div>
+  </main>
+</div>
+<aside class="sheet" id="nodeSheet" aria-label="Work details">
+  <div class="sheet-head"><span id="sheetTitle">Details</span><button type="button" class="tool-btn" data-sheet-close aria-label="Close details" data-icon="close"></button></div>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
+<style>
+.graph { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px; padding: 8px 0 24px; }
+.graph .stage { display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 1; justify-content: center; }
+.stage-title { font-size: 12px; color: var(--ink-muted); position: absolute; top: -4px; left: 2px; }
+.graph .stage:first-of-type, .graph .stage { padding-top: 26px; }
+.edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 0; }
+.edges path { fill: none; stroke: var(--border-strong); stroke-width: 1.25; }
+.edges path.done { stroke: var(--border-control); }
+.edges path.blocked { stroke: var(--status-amber); stroke-dasharray: 4 4; }
+.node { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--bg-card); box-shadow: var(--shadow-card); text-align: left; width: 100%; transition: background 120ms ease; }
+[data-theme="dark"] .node { border: 1px solid var(--border-hairline); }
+.node:hover { background: var(--bg-hover); }
+.node.selected { box-shadow: inset 2.5px 0 0 var(--accent); }
+.node-title { font-size: 13px; font-weight: 500; color: var(--ink-primary); line-height: 18px; }
+.node-repo { font-size: 11.5px; color: var(--ink-muted); }
+.node .status { margin-top: 4px; }
+.node.is-done .node-title { color: var(--ink-secondary); }
+.link-btn { color: var(--accent); font-weight: 500; }
+#list { display: none; }
+.graph-mode-list .graph { display: none; }
+.graph-mode-list #list { display: flex; }
+.row .row-step { width: 18px; flex-shrink: 0; color: var(--ink-muted); font-size: 12px; }
+.sheet-body .detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border-hairline); font-size: 12.5px; }
+.sheet-body .detail-row span:first-child { color: var(--ink-muted); }
+.sheet-body h3 { margin: 0 0 6px; font-size: 15px; font-weight: 500; }
+.sheet-body p { margin: 0 0 14px; color: var(--ink-secondary); font-size: 12.5px; }
+.sheet-body .card-actions { margin-top: 18px; }
+.sheet-body .dep { color: var(--ink-primary); }
+@media (max-width: 1100px) { .graph { gap: 24px; } }
+@media (max-width: 760px) {
+  .graph { display: none; }
+  #list { display: flex; }
+  .page-header .breadcrumb a:not(:last-of-type), .page-header .breadcrumb .breadcrumb-sep:first-of-type { display: none; }
+  .row { min-height: 44px; }
+  .tool-btn { width: 44px; height: 44px; }
+  .link-btn { min-height: 44px; }
+}
+</style>
+<script src="assets/shell.js"></script>
+<script>
+BK.mount({ active: 'tasks', commands: [{ label: 'Show as map', run: function () { setView('map'); } }, { label: 'Show as list', run: function () { setView('list'); } }], states: {
+  empty: { title: 'This task isn’t split across repositories', body: 'BK-482 runs as one piece of work, so there is no coordination to show.', action: 'Open task', href: 'tasks.html?task=BK-482' },
+  error: { title: 'The coordination plan didn’t load', body: 'The work itself keeps running. Nothing was changed.' },
+  denied: { title: 'You can’t see this coordination plan', body: 'It spans repositories you don’t have access to. Ask an organization owner to add you to northwind/payments-api and northwind/storefront.' }
+} });
+var setView = function () {};
+(function () {
+  var graph = document.getElementById('graph'); if (!graph) return;
+  var S = { done: ['check', 'ico-green', 'Done'], running: ['running', 'ico-blue', 'Running'], blocked: ['warn', 'ico-amber', 'Blocked'], waiting: ['clock', 'ico-muted', 'Waiting'] };
+  var nodes = [
+    { id: 'n1', col: 0, title: 'Add idempotency key on payment retry', repo: 'northwind/payments-api', state: 'done', after: [], who: 'Developer (Claude Opus 5.5)', detail: 'Merged into the task branch. Commit 9f3c1ab.', took: '11 min' },
+    { id: 'n2', col: 0, title: 'Apple Pay session endpoint', repo: 'northwind/api', state: 'done', after: [], who: 'Developer (Claude Opus 5.5)', detail: 'Endpoint and tests are on the task branch. Reviewer found nothing.', took: '9 min' },
+    { id: 'n3', col: 1, title: 'Capture Apple Pay payments', repo: 'northwind/payments-api', state: 'running', after: ['n1'], who: 'Reviewer (Claude Opus 5.5)', detail: 'Reviewer is reading the change. Pull request #218.', took: '14 min so far' },
+    { id: 'n4', col: 1, title: 'Apple Pay button in checkout', repo: 'northwind/storefront', state: 'running', after: ['n2'], who: 'Developer (Claude Opus 5.5)', detail: 'Developer is building the button. Pull request #94 is a draft.', took: '8 min so far' },
+    { id: 'n5', col: 2, title: 'End-to-end checkout check', repo: 'northwind/storefront', state: 'blocked', after: ['n3', 'n4'], who: 'QA (Claude Sonnet 5.5)', detail: 'Blocked: browser checks need macOS and mac-mini-qa is offline. It starts on its own when the machine reconnects, after both pieces before it finish.', took: 'Not started', why: true },
+    { id: 'n6', col: 3, title: 'Approve and merge', repo: 'payments-api #218, storefront #94', state: 'waiting', after: ['n5'], who: 'You', detail: 'You approve once every check passes. Approving merges both pull requests into main.', took: 'Not started' }
+  ];
+  var byId = {}; nodes.forEach(function (n) { byId[n.id] = n; });
+  var stages = graph.querySelectorAll('.stage');
+  function status(n) { var s = S[n.state]; return '<span class="status"><span class="' + s[1] + '">' + BK.icon(s[0]) + '</span>' + s[2] + '</span>'; }
+  nodes.forEach(function (n) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'node is-' + n.state; b.dataset.open = n.id; b.id = 'node-' + n.id;
+    b.innerHTML = '<span class="node-title">' + BK.esc(n.title) + '</span><span class="node-repo">' + BK.esc(n.repo) + '</span>' + status(n);
+    stages[n.col].appendChild(b);
+  });
+  var list = document.getElementById('list');
+  nodes.forEach(function (n, i) {
+    var r = document.createElement('button'); r.type = 'button'; r.className = 'row'; r.dataset.open = n.id;
+    var dep = n.after.length ? 'After ' + n.after.map(function (d) { return byId[d].title; }).join(' and ') : 'Starts first';
+    r.innerHTML = '<span class="' + S[n.state][1] + '">' + BK.icon(S[n.state][0]) + '</span><div class="row-main"><div class="row-title">' + BK.esc(n.title) + '</div><div class="row-sub">' + BK.esc(n.repo + ' · ' + dep) + '</div></div><span class="row-meta">' + S[n.state][2] + '</span>';
+    list.appendChild(r);
+  });
+  var svg = document.getElementById('edges');
+  function draw() {
+    if (!graph.offsetParent) return;
+    var g = graph.getBoundingClientRect(), out = '';
+    nodes.forEach(function (n) {
+      n.after.forEach(function (d) {
+        var a = document.getElementById('node-' + d).getBoundingClientRect(), b = document.getElementById('node-' + n.id).getBoundingClientRect();
+        var x1 = a.right - g.left, y1 = a.top + a.height / 2 - g.top, x2 = b.left - g.left, y2 = b.top + b.height / 2 - g.top, mx = (x1 + x2) / 2;
+        var cls = n.state === 'blocked' ? 'blocked' : byId[d].state === 'done' ? 'done' : '';
+        out += '<path class="' + cls + '" d="M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + x2 + ' ' + y2 + '"/>';
+      });
+    });
+    svg.innerHTML = out;
+  }
+  var sheetTitle = document.getElementById('sheetTitle'), sheetBody = document.getElementById('sheetBody');
+  function open(id) {
+    var n = byId[id];
+    document.querySelectorAll('.node').forEach(function (x) { x.classList.toggle('selected', x.dataset.open === id); });
+    sheetTitle.textContent = S[n.state][2];
+    var before = n.after.length ? n.after.map(function (d) { return '<span class="dep">' + BK.esc(byId[d].title) + '</span> (' + S[byId[d].state][2].toLowerCase() + ')'; }).join('<br>') : 'Nothing, starts first';
+    var next = nodes.filter(function (x) { return x.after.indexOf(id) > -1; }).map(function (x) { return BK.esc(x.title); }).join('<br>') || 'Nothing, this is the end';
+    var actions = n.why ? '<a class="btn btn-primary" href="machines.html?machine=mac-mini-qa">See mac-mini-qa</a><button type="button" class="btn btn-quiet" data-act="linux">Run on Linux instead</button>'
+      : n.state === 'waiting' ? '<a class="btn btn-secondary" href="inbox.html">Go to inbox</a>'
+      : '<a class="btn btn-secondary" href="tasks.html?task=BK-482">Open in task</a>';
+    sheetBody.innerHTML = '<h3>' + BK.esc(n.title) + '</h3><p>' + BK.esc(n.detail) + '</p>'
+      + '<div class="detail-row"><span>Repository</span><span>' + BK.esc(n.repo) + '</span></div>'
+      + '<div class="detail-row"><span>Who</span><span>' + BK.esc(n.who) + '</span></div>'
+      + '<div class="detail-row"><span>Time</span><span>' + BK.esc(n.took) + '</span></div>'
+      + '<div class="detail-row"><span>Waits for</span><span style="text-align:right">' + before + '</span></div>'
+      + '<div class="detail-row"><span>Then unblocks</span><span style="text-align:right">' + next + '</span></div>'
+      + '<div class="card-actions">' + actions + '</div>';
+    var l = sheetBody.querySelector('[data-act="linux"]');
+    if (l) l.addEventListener('click', function () { BK.confirm({ title: 'Run the checkout check on Linux?', body: 'QA runs it on atlas-01 in Chromium only. Safari is not checked, so Apple Pay in Safari stays untested.', ok: 'Run on Linux' }).then(function (yes) { if (!yes) return; n.state = 'waiting'; n.why = false; n.detail = 'Moved to atlas-01. Starts after both pieces before it finish.'; document.getElementById('blockNote').remove(); rerender(n); BK.closeSheet(); BK.toast('Checkout check moved to atlas-01'); }); });
+    BK.sheet('nodeSheet');
+  }
+  function rerender(n) {
+    var b = document.getElementById('node-' + n.id); b.className = 'node is-' + n.state; b.innerHTML = '<span class="node-title">' + BK.esc(n.title) + '</span><span class="node-repo">' + BK.esc(n.repo) + '</span>' + status(n);
+    var r = list.querySelector('[data-open="' + n.id + '"]'); r.querySelector('.row-meta').textContent = S[n.state][2]; r.firstElementChild.className = S[n.state][1]; r.firstElementChild.innerHTML = BK.icon(S[n.state][0]);
+    document.querySelector('.page-sub').textContent = '6 pieces of work across 3 repositories. 2 done, 2 running, 2 waiting.';
+    draw();
+  }
+  document.addEventListener('click', function (e) { var t = e.target.closest('[data-open]'); if (t) open(t.dataset.open); });
+  var region = document.querySelector('[data-state-region]');
+  setView = function (v) { region.classList.toggle('graph-mode-list', v === 'list'); document.querySelectorAll('[data-view]').forEach(function (x) { var on = x.dataset.view === v; x.classList.toggle('active', on); x.setAttribute('aria-selected', on); }); draw(); };
+  document.querySelectorAll('[data-view]').forEach(function (x) { x.addEventListener('click', function () { setView(x.dataset.view); }); });
+  window.addEventListener('resize', draw);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  requestAnimationFrame(draw);
+  BK.listKeys('#list .row', function (r) { open(r.dataset.open); });
+})();
+</script>
+</body>
+</html>

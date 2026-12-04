@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -56,6 +57,15 @@ import {
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
 import { LoadFailed, OfflineRead, useOffline } from "../shell/offline-read.tsx";
+import { DropArea } from "./files/DropArea.tsx";
+import type { Uploads } from "./files/uploads.ts";
+import { AttachmentField } from "./task-attachments/AttachmentField.tsx";
+import {
+  attachedFiles,
+  MAX_ATTACHMENTS,
+  publishAttachments,
+} from "./task-attachments/attachments.ts";
+import { attachmentUploads } from "./files/use-uploads.ts";
 
 type Values = UI.TaskComposerValues;
 
@@ -64,6 +74,7 @@ export type ComposerDraft = Readonly<{
   planFirst: boolean;
   approval: boolean;
   budgetTyped: boolean;
+  uploads: Uploads;
 }>;
 
 const TASK_TITLE_LIMIT = 500;
@@ -189,6 +200,17 @@ export function NewTaskComposer(
   const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
   const [descriptionRefusals, setDescriptionRefusals] = useState(0);
   const [briefMissing, setBriefMissing] = useState(false);
+  const [uploads] = useState(() =>
+    draft.current?.uploads ??
+      attachmentUploads(api.files, organizationId ?? "")
+  );
+  const attached = useSyncExternalStore(uploads.subscribe, uploads.snapshot);
+  const [overflowed, setOverflowed] = useState(false);
+  const [attachRefusals, setAttachRefusals] = useState(0);
+  const attachError = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (attachRefusals > 0) focusAfterPaint(() => attachError.current);
+  }, [attachRefusals]);
   const [approval, setApproval] = useState(
     () => kept?.approval ?? initial?.submission?.run?.gates !== "none",
   );
@@ -228,8 +250,8 @@ export function NewTaskComposer(
       true;
   const [budgetTyped, setBudgetTyped] = useState(kept?.budgetTyped ?? false);
   useEffect(() => {
-    draft.current = { values, planFirst, approval, budgetTyped };
-  }, [draft, values, planFirst, approval, budgetTyped]);
+    draft.current = { values, planFirst, approval, budgetTyped, uploads };
+  }, [draft, values, planFirst, approval, budgetTyped, uploads]);
   const change = (field: keyof Values, value: string) => {
     if (field === "budget") setBudgetTyped(true);
     if (field === "title") setTitleCount(null);
@@ -332,13 +354,25 @@ export function NewTaskComposer(
       );
     }
     const taskId = created.data.id;
-    const { brief } = current.submission;
-    const started = current.submission.run !== null
+    const { brief, run, attachments = [] } = current.submission;
+    const published = await publishAttachments(api.files, {
+      organizationId,
+      taskId,
+      intent: current.intent,
+      attached: attachments,
+    });
+    if (!alive.current) return;
+    if (!published.ok && classifyFailure(published.error) === "unknown") {
+      return setPhase("unknown");
+    }
+    const started = run !== null && published.ok
       ? await api.createRun({
         organizationId,
         taskId,
         idempotencyKey: runIdempotencyKey(current.intent),
-        input: current.submission.run,
+        input: published.data.length === 0
+          ? run
+          : { ...run, attachmentVersionIds: [...published.data] },
       })
       : brief === undefined
       ? null
@@ -358,12 +392,19 @@ export function NewTaskComposer(
     ) {
       return setPhase("unknown");
     }
-    // Keep the observed refusal on the draft detail, including after reload.
-    if (started && !started.ok && principalId !== null) {
+    const refusal = !published.ok
+      ? {
+        ...admissionRefusal(published.error),
+        reason: "attachments_failed",
+      }
+      : started && !started.ok
+      ? admissionRefusal(started.error)
+      : null;
+    if (refusal !== null && principalId !== null) {
       writeAdmissionRefusal(
         store,
         startRunIntentKey(organizationId, principalId, taskId),
-        admissionRefusal(started.error),
+        refusal,
       );
     }
     if (intentKey !== null) clearIntent(store, intentKey);
@@ -441,10 +482,15 @@ export function NewTaskComposer(
       setDescriptionRefusals((count) => count + 1);
       return setBriefMissing(true);
     }
-    const submission = repositoryFree
-      ? writingTask(preset.id)
-      : repositoryTask();
-    if (submission === null) return setPhase("error");
+    if (uploads.snapshot().some((item) => item.state.step !== "uploaded")) {
+      return setAttachRefusals((count) => count + 1);
+    }
+    const form = repositoryFree ? writingTask(preset.id) : repositoryTask();
+    if (form === null) return setPhase("error");
+    const files = attachedFiles(uploads);
+    const submission: ComposerSubmission = files.length === 0
+      ? form
+      : { ...form, attachments: files };
     const fresh = loadIntent<ComposerSubmission>(store, intentKey);
     const next = { intent: fresh.intent, submission };
     record.current = next;
@@ -462,7 +508,35 @@ export function NewTaskComposer(
     submit();
   };
 
+  const addFiles = (files: readonly File[]) => {
+    const room = MAX_ATTACHMENTS - uploads.snapshot().length;
+    setOverflowed(files.length > room);
+    uploads.add(files.slice(0, Math.max(room, 0)), { kind: "attachment" });
+  };
+  const sent = phase === "submitting" || phase === "unknown"
+    ? record.current?.submission?.attachments ?? []
+    : null;
+  const adding = view === "ready" && sent === null && phase !== "forbidden"
+    ? addFiles
+    : null;
+  const unfinished = attached.find((item) => item.state.step === "failed");
+  const attachmentError = attachRefusals === 0
+    ? undefined
+    : attached.some((item) =>
+        item.state.step === "sending" || item.state.step === "paused"
+      )
+    ? t("tasks.composer.attach.wait")
+    : unfinished?.state.step !== "failed"
+    ? undefined
+    : t(
+      unfinished.state.failure.reason === "tooLarge"
+        ? "tasks.composer.attach.remove"
+        : "tasks.composer.attach.unfinished",
+      { name: unfinished.name },
+    );
+
   const discard = () => {
+    uploads.close();
     if (intentKey !== null) clearIntent(store, intentKey);
     record.current = null;
     void navigate({ to: "/tasks" });
@@ -526,86 +600,99 @@ export function NewTaskComposer(
           </UI.InlineNotice>
         </div>
       )}
-      <UI.TaskComposerForm
-        approval={declaresGates
-          ? {
-            label: t("tasks.composer.approval"),
-            hint: t("tasks.composer.approvalHint"),
-            checked: approval,
-            onChange: setApproval,
+      <DropArea onFiles={adding}>
+        <UI.TaskComposerForm
+          attachments={
+            <AttachmentField
+              add={adding}
+              error={attachmentError}
+              errorRef={attachError}
+              frozen={sent}
+              items={attached}
+              overflowed={overflowed && attached.length >= MAX_ATTACHMENTS}
+              uploads={uploads}
+            />
           }
-          : undefined}
-        headingLevel={layout === "sheet" ? 1 : 2}
-        labels={labels}
-        waitingLine={areaOffline && view === "loading"
-          ? <OfflineRead />
-          : undefined}
-        onChange={change}
-        onDiscard={discard}
-        onRetry={retry}
-        onSubmit={submit}
-        planFirst={{
-          label: t("tasks.composer.planFirst"),
-          hint: t("tasks.composer.planFirstHint"),
-          submit: t("tasks.composer.submitPlan"),
-          checked: planFirst,
-          onChange: setPlanFirst,
-        }}
-        presets={(presets.data?.items ?? []).map((item) => {
-          const copy = presetCopy(t, item.id);
-          const free = isRepositoryFreePreset(item.id);
-          const unavailable = noRepository && !free;
-          return {
-            id: item.id,
-            title: unavailable
-              ? t("tasks.composer.preset.needsRepository", {
-                workflow: copy.title,
-              })
-              : copy.title,
-            description: copy.description,
-            disabled: unavailable,
-            repositoryFree: free,
-          };
-        })}
-        repositoryNeeded={noRepository && offersRepositoryFree
-          ? (
-            <>
-              {t("tasks.composer.codingNeedsRepository")}{" "}
-              <RouterLink to="/projects">
-                {t("tasks.composer.addRepository")}
-              </RouterLink>
-            </>
-          )
-          : undefined}
-        repositories={(repositories.data?.items ?? []).map((item) => ({
-          id: item.id,
-          label: `${item.owner}/${item.name}`,
-        }))}
-        setupReasons={setupReasons}
-        submitState={phase}
-        descriptionError={briefMissing
-          ? t("tasks.composer.briefMissing")
-          : descriptionCount === null
-          ? undefined
-          : t("tasks.composer.descriptionTooLong", {
-            count: formatTaskCount(locale, descriptionCount),
-            limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
+          approval={declaresGates
+            ? {
+              label: t("tasks.composer.approval"),
+              hint: t("tasks.composer.approvalHint"),
+              checked: approval,
+              onChange: setApproval,
+            }
+            : undefined}
+          headingLevel={layout === "sheet" ? 1 : 2}
+          labels={labels}
+          waitingLine={areaOffline && view === "loading"
+            ? <OfflineRead />
+            : undefined}
+          onChange={change}
+          onDiscard={discard}
+          onRetry={retry}
+          onSubmit={submit}
+          planFirst={{
+            label: t("tasks.composer.planFirst"),
+            hint: t("tasks.composer.planFirstHint"),
+            submit: t("tasks.composer.submitPlan"),
+            checked: planFirst,
+            onChange: setPlanFirst,
+          }}
+          presets={(presets.data?.items ?? []).map((item) => {
+            const copy = presetCopy(t, item.id);
+            const free = isRepositoryFreePreset(item.id);
+            const unavailable = noRepository && !free;
+            return {
+              id: item.id,
+              title: unavailable
+                ? t("tasks.composer.preset.needsRepository", {
+                  workflow: copy.title,
+                })
+                : copy.title,
+              description: copy.description,
+              disabled: unavailable,
+              repositoryFree: free,
+            };
           })}
-        descriptionHint={values.description.length >=
-            TASK_DESCRIPTION_COUNTER_FROM
-          ? t("tasks.composer.descriptionCount", {
-            count: formatTaskCount(locale, values.description.length),
-            limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
-          })
-          : undefined}
-        descriptionRefusals={descriptionRefusals}
-        titleError={titleCount === null
-          ? undefined
-          : t("tasks.composer.titleTooLong", { count: titleCount })}
-        titleRefusals={titleRefusals}
-        values={values}
-        view={view}
-      />
+          repositoryNeeded={noRepository && offersRepositoryFree
+            ? (
+              <>
+                {t("tasks.composer.codingNeedsRepository")}{" "}
+                <RouterLink to="/projects">
+                  {t("tasks.composer.addRepository")}
+                </RouterLink>
+              </>
+            )
+            : undefined}
+          repositories={(repositories.data?.items ?? []).map((item) => ({
+            id: item.id,
+            label: `${item.owner}/${item.name}`,
+          }))}
+          setupReasons={setupReasons}
+          submitState={phase}
+          descriptionError={briefMissing
+            ? t("tasks.composer.briefMissing")
+            : descriptionCount === null
+            ? undefined
+            : t("tasks.composer.descriptionTooLong", {
+              count: formatTaskCount(locale, descriptionCount),
+              limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
+            })}
+          descriptionHint={values.description.length >=
+              TASK_DESCRIPTION_COUNTER_FROM
+            ? t("tasks.composer.descriptionCount", {
+              count: formatTaskCount(locale, values.description.length),
+              limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
+            })
+            : undefined}
+          descriptionRefusals={descriptionRefusals}
+          titleError={titleCount === null
+            ? undefined
+            : t("tasks.composer.titleTooLong", { count: titleCount })}
+          titleRefusals={titleRefusals}
+          values={values}
+          view={view}
+        />
+      </DropArea>
     </UI.Stack>
   );
 }

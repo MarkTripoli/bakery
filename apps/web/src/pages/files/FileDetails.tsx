@@ -19,7 +19,7 @@ import {
   OfflineRead,
   useOffline,
 } from "../../shell/offline-read.tsx";
-import { sizeParts } from "./files-state.ts";
+import { kindText, sizeParts } from "./files-state.ts";
 import { FilePreview, previewKind } from "./FilePreview.tsx";
 import { mismatchSubject } from "./mismatch-selection.ts";
 import { refusedDownload } from "./media-failure.ts";
@@ -301,7 +301,7 @@ export function FileDetails(
         />
         <UI.DescriptionItem
           title={translate("files.detail.kind")}
-          description={file.kindName ?? "—"}
+          description={file.kindName ? kindText(file.kindName, translate) : "—"}
         />
         <UI.DescriptionItem
           title={translate("files.detail.type")}

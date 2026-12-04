@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Settings</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb"><a href="settings.html" id="crumbRoot">Settings</a><span id="crumbSection"></span></div>
+      <div class="header-right" data-state-hide><a class="btn btn-quiet" href="installation.html">Installation</a></div>
+    </header>
+    <div class="page-scroll"><div class="page-inner wide" data-state-region>
+      <div class="set-layout" id="setLayout">
+        <nav class="set-nav" aria-label="Settings sections">
+          <div class="set-group">You</div>
+          <button type="button" class="set-link" data-sec="profile">Profile<span data-icon="chevron"></span></button>
+          <button type="button" class="set-link" data-sec="notifications">Notifications<span data-icon="chevron"></span></button>
+          <button type="button" class="set-link" data-sec="appearance">Appearance<span data-icon="chevron"></span></button>
+          <button type="button" class="set-link" data-sec="security">Security<span data-icon="chevron"></span></button>
+          <div class="set-group">Northwind Labs</div>
+          <button type="button" class="set-link" data-sec="members">Members and roles<span data-icon="chevron"></span></button>
+          <button type="button" class="set-link" data-sec="integrations">Integrations<span data-icon="chevron"></span></button>
+          <button type="button" class="set-link" data-sec="agents">Default agents<span data-icon="chevron"></span></button>
+          <button type="button" class="set-link" data-sec="plugins">Plugins<span data-icon="chevron"></span></button>
+          <button type="button" class="set-link" data-sec="audit">Audit log<span data-icon="chevron"></span></button>
+          <div class="set-group">More</div>
+          <a class="set-link" href="projects.html">Projects<span data-icon="chevron"></span></a>
+          <a class="set-link" href="installation.html">Installation<span data-icon="chevron"></span></a>
+        </nav>
+        <div class="set-detail">
+          <button type="button" class="btn btn-quiet set-back" id="setBack"><span data-icon="back"></span> All settings</button>
+
+          <section class="set-sec" id="sec-profile">
+            <h1 class="page-title">Profile</h1>
+            <p class="page-sub">How teammates see you in tasks, reviews and the audit log.</p>
+            <form id="profileForm" novalidate>
+              <div class="field"><label class="label" for="pfName">Name</label><input class="input" id="pfName" value="Sam Rivera" autocomplete="name"><span class="error-text" hidden id="pfNameErr">Enter your name.</span></div>
+              <div class="field"><label class="label" for="pfEmail">Email</label><input class="input" id="pfEmail" value="sam@northwind.example" disabled><span class="help">Your sign-in email. An installation owner can change it.</span></div>
+              <div class="field"><span class="label">Role</span><span class="card-text">Owner of Northwind Labs</span></div>
+              <div class="card-actions"><button type="submit" class="btn btn-primary">Save profile</button></div>
+            </form>
+          </section>
+
+          <section class="set-sec" id="sec-notifications">
+            <h1 class="page-title">Notifications</h1>
+            <p class="page-sub">Your inbox always shows everything. Choose what also reaches you by email.</p>
+            <div class="list">
+              <div class="row"><div class="row-main"><div class="row-title">An approval is waiting for me</div><div class="row-sub">For example, merging BK-482 into main</div></div><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Email me about approvals"></button></div>
+              <div class="row"><div class="row-main"><div class="row-title">An agent asks me a question</div><div class="row-sub">The task waits until you answer</div></div><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Email me about questions"></button></div>
+              <div class="row"><div class="row-main"><div class="row-title">A machine goes offline</div><div class="row-sub">Work that needs it waits</div></div><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Email me about machines"></button></div>
+              <div class="row"><div class="row-main"><div class="row-title">A task I started is done</div><div class="row-sub">Once a day, as one summary</div></div><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Email me about finished tasks"></button></div>
+            </div>
+          </section>
+
+          <section class="set-sec" id="sec-appearance">
+            <h1 class="page-title">Appearance</h1>
+            <p class="page-sub">Saved on this device only.</p>
+            <div class="field"><span class="label">Theme</span>
+              <div class="seg" role="radiogroup" aria-label="Theme" id="themeSeg"><button type="button" data-theme-set="light" role="radio">Light</button><button type="button" data-theme-set="dark" role="radio">Dark</button><button type="button" data-theme-set="system" role="radio">Match my device</button></div>
+              <span class="help" id="themeHelp"></span>
+            </div>
+          </section>
+
+          <section class="set-sec" id="sec-security">
+            <h1 class="page-title">Security</h1>
+            <p class="page-sub">How you sign in, and where you are signed in now.</p>
+            <h2 class="section-title">Passkeys</h2>
+            <div class="list section" id="passkeys">
+              <div class="row"><span class="ico-muted" data-icon="lock"></span><div class="row-main"><div class="row-title">MacBook Touch ID</div><div class="row-sub">Added 12 Oct 2026</div></div><button type="button" class="btn btn-quiet" data-pk-remove>Remove</button></div>
+            </div>
+            <div class="card-actions section"><button type="button" class="btn btn-secondary" id="addPasskey">Add a passkey</button></div>
+            <h2 class="section-title">Two-factor authentication</h2>
+            <div class="list section"><div class="row"><span class="dot green"></span><div class="row-main"><div class="row-title">Authenticator app is on</div><div class="row-sub">8 of 10 backup codes left</div></div><button type="button" class="btn btn-quiet" id="newCodes">Generate new codes</button></div></div>
+            <h2 class="section-title">Where you're signed in</h2>
+            <div class="list" id="sessions">
+              <div class="row"><div class="row-main"><div class="row-title">Firefox on Linux · this device</div><div class="row-sub">Active now</div></div></div>
+              <div class="row"><div class="row-main"><div class="row-title">Safari on iPhone</div><div class="row-sub">Last active 2 hours ago</div></div><button type="button" class="btn btn-quiet" data-revoke>Sign out</button></div>
+              <div class="row"><div class="row-main"><div class="row-title">Chrome on macOS</div><div class="row-sub">Last active 6 days ago</div></div><button type="button" class="btn btn-quiet" data-revoke>Sign out</button></div>
+            </div>
+          </section>
+
+          <section class="set-sec" id="sec-members">
+            <div class="title-row"><div><h1 class="page-title">Members and roles</h1><p class="page-sub">4 members. Roles decide what each person can see and change.</p></div><button type="button" class="btn btn-primary" data-sheet="inviteSheet">Invite people</button></div>
+            <div class="table-wrap"><table class="table stack" id="members">
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+              <tbody>
+                <tr><td class="primary">Sam Rivera</td><td>sam@northwind.example</td><td>Owner</td><td class="muted">You</td></tr>
+                <tr><td class="primary">Priya Nair</td><td>priya@northwind.example</td><td><select class="select role-sel" aria-label="Role for Priya Nair"><option>Admin</option><option>Developer</option><option>Viewer</option><option>Guest</option></select></td><td><button type="button" class="btn btn-quiet" data-remove-member>Remove</button></td></tr>
+                <tr><td class="primary">Marcus Lee</td><td>marcus@northwind.example</td><td><select class="select role-sel" aria-label="Role for Marcus Lee"><option>Admin</option><option selected>Developer</option><option>Viewer</option><option>Guest</option></select></td><td><button type="button" class="btn btn-quiet" data-remove-member>Remove</button></td></tr>
+                <tr><td class="primary">Jordan Kim</td><td>jordan@northwind.example</td><td><select class="select role-sel" aria-label="Role for Jordan Kim"><option>Admin</option><option>Developer</option><option selected>Viewer</option><option>Guest</option></select></td><td><button type="button" class="btn btn-quiet" data-remove-member>Remove</button></td></tr>
+              </tbody>
+            </table></div>
+            <p class="help set-note">Admins manage members and settings. Developers start and run tasks. Viewers read. Guests see only what is shared with them.</p>
+          </section>
+
+          <section class="set-sec" id="sec-integrations">
+            <h1 class="page-title">Integrations</h1>
+            <p class="page-sub">Where Bakery reads issues and opens pull requests.</p>
+            <div class="list">
+              <div class="row"><span class="dot green"></span><div class="row-main"><div class="row-title">GitHub</div><div class="row-sub">Connected · 4 repositories: payments-api, storefront, api, render-farm</div></div><button type="button" class="btn btn-quiet" data-toast="Opens GitHub to choose which repositories Bakery can use">Manage</button></div>
+              <div class="row"><span class="dot"></span><div class="row-main"><div class="row-title">Linear</div><div class="row-sub">Not connected. Issues from Linear would appear in Issues.</div></div><button type="button" class="btn btn-secondary" data-toast="Opens Linear to approve the connection">Connect</button></div>
+              <div class="row"><span class="dot"></span><div class="row-main"><div class="row-title">Slack</div><div class="row-sub">Not connected. Approvals and questions could reach a channel.</div></div><button type="button" class="btn btn-secondary" data-toast="Opens Slack to pick a workspace">Connect</button></div>
+            </div>
+          </section>
+
+          <section class="set-sec" id="sec-agents">
+            <h1 class="page-title">Default agents</h1>
+            <p class="page-sub">New tasks use these unless the workflow says otherwise.</p>
+            <form id="agentsForm">
+              <div class="field"><label class="label" for="agPlanner">Planner</label><select class="select" id="agPlanner"><option>GPT-6.2 Sol</option><option>Claude Opus 5.5</option></select></div>
+              <div class="field"><label class="label" for="agDev">Developer</label><select class="select" id="agDev"><option>Claude Opus 5.5</option><option>Claude Sonnet 5.5</option><option>GPT-6.2 Sol</option></select></div>
+              <div class="field"><label class="label" for="agRev">Reviewer</label><select class="select" id="agRev"><option>Claude Opus 5.5</option><option>GPT-6.2 Sol</option></select><span class="help">With "Require independent review" on, the reviewer can't be the same agent that wrote the change.</span></div>
+              <div class="field"><label class="label" for="agQa">QA</label><select class="select" id="agQa"><option>Claude Sonnet 5.5</option><option>Claude Opus 5.5</option></select></div>
+              <div class="card-actions"><button type="submit" class="btn btn-primary">Save defaults</button></div>
+            </form>
+          </section>
+
+          <section class="set-sec" id="sec-plugins">
+            <h1 class="page-title">Plugins</h1>
+            <p class="page-sub">Private add-ons built for Northwind Labs. They add pages and actions.</p>
+            <h2 class="section-title">Installed</h2>
+            <div class="list section">
+              <div class="row"><div class="row-main"><div class="row-title">Release notes writer</div><div class="row-sub">Version 1.4.0 · Organization</div></div><span class="status"><span class="dot green"></span>On</span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Release notes writer on"></button></div>
+              <div class="row"><div class="row-main"><div class="row-title">Render queue view</div><div class="row-sub">Version 0.9.2 · It stopped working</div></div><span class="status"><span class="dot red"></span>Not working</span><button type="button" class="btn btn-quiet" data-toast="Shows the plugin's last error and lets you turn it off">Details</button></div>
+            </div>
+            <h2 class="section-title">Available to install</h2>
+            <div class="list"><div class="row"><div class="row-main"><div class="row-title">Invoice checker</div><div class="row-sub">Version 2.0.1 · Published by Priya Nair</div></div><button type="button" class="btn btn-secondary" data-install>Install</button></div></div>
+          </section>
+
+          <section class="set-sec" id="sec-audit">
+            <h1 class="page-title">Audit log</h1>
+            <p class="page-sub">Who changed what. Entries can't be edited or removed.</p>
+            <div class="toolbar"><input class="input search" type="search" id="auditQ" placeholder="Filter by person or action" aria-label="Filter audit log"></div>
+            <div class="list" id="audit">
+              <div class="row"><div class="row-main"><div class="row-title">Sam Rivera approved BK-475 Rotate webhook signing keys</div><div class="row-sub">Today 10:42</div></div></div>
+              <div class="row"><div class="row-main"><div class="row-title">Priya Nair changed Marcus Lee's role to Developer</div><div class="row-sub">Today 09:15</div></div></div>
+              <div class="row"><div class="row-main"><div class="row-title">Sam Rivera revoked machine old-builder</div><div class="row-sub">Yesterday 17:03</div></div></div>
+              <div class="row"><div class="row-main"><div class="row-title">Marcus Lee turned on rule "Require independent review"</div><div class="row-sub">Yesterday 11:20</div></div></div>
+              <div class="row"><div class="row-main"><div class="row-title">Jordan Kim signed in with a passkey</div><div class="row-sub">2 Dec 08:51</div></div></div>
+            </div>
+            <div class="empty-state" id="auditNone" hidden><h2>No entries match</h2><p>Try a name such as Priya, or an action such as approved.</p></div>
+          </section>
+        </div>
+      </div>
+    </div></div>
+  </main>
+</div>
+<aside class="sheet" id="inviteSheet" aria-label="Invite people">
+  <div class="sheet-head">Invite people<button type="button" class="btn btn-quiet" data-sheet-close aria-label="Close"><span data-icon="close"></span></button></div>
+  <form class="sheet-body" id="inviteForm" novalidate>
+    <div class="field"><label class="label" for="invEmail">Email addresses</label><textarea class="textarea" id="invEmail" placeholder="name@northwind.example, one per line"></textarea><span class="error-text" id="invErr" hidden></span></div>
+    <div class="field"><label class="label" for="invRole">Role</label><select class="select" id="invRole"><option>Developer</option><option>Admin</option><option>Viewer</option><option>Guest</option></select><span class="help">You can change it later.</span></div>
+    <div class="card-actions"><button type="submit" class="btn btn-primary">Send invitations</button></div>
+  </form>
+</aside>
+<style>
+.set-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 48px; }
+.set-nav { display: flex; flex-direction: column; gap: 1px; position: sticky; top: 0; align-self: start; }
+.set-group { font-size: 12px; color: var(--ink-muted); padding: 14px 10px 6px; }
+.set-group:first-child { padding-top: 0; }
+.set-link { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 10px; border-radius: var(--radius-sm); font-size: 13px; color: var(--ink-secondary); text-align: left; text-decoration: none; background: transparent; width: 100%; }
+.set-link:hover { background: var(--bg-hover); color: var(--ink-primary); }
+.set-link.active { background: var(--bg-selected); color: var(--ink-primary); box-shadow: inset 2.5px 0 0 var(--accent); }
+.set-link > span { display: none; color: var(--ink-ghost); }
+.set-sec { display: none; }
+.set-sec.on { display: block; }
+.set-back { display: none; margin-bottom: 12px; }
+.set-note { margin-top: 14px; }
+.set-detail .row .btn { flex-shrink: 0; }
+.role-sel { width: auto; height: 30px; }
+@media (max-width: 760px) {
+  .set-layout { display: block; }
+  .set-link { height: 48px; font-size: 14px; border-bottom: 1px solid var(--border-hairline); border-radius: 0; }
+  .set-link > span { display: flex; }
+  .set-link.active { background: transparent; box-shadow: none; }
+  .set-detail { display: none; }
+  .set-layout.detail .set-nav { display: none; }
+  .set-layout.detail .set-detail { display: block; }
+  .set-back { display: inline-flex; }
+  .role-sel { height: 44px; margin: 4px 0; }
+  .set-detail .row { flex-wrap: wrap; }
+}
+</style>
+<script src="assets/shell.js"></script>
+<script>
+BK.mount({ active: 'settings',
+  commands: [{ label: 'Invite people', run: function () { BK.sheet('inviteSheet'); } }, { label: 'Installation', href: 'installation.html' }, { label: 'Projects', href: 'projects.html' }],
+  states: { empty: { title: 'No settings to show', body: 'Your role in Northwind Labs has no settings to change. Profile and sign-in live with your account.', action: 'Back to inbox', href: 'inbox.html' }, error: { title: 'Settings didn’t load', body: 'The server did not answer. Your settings are unchanged.' }, denied: { title: 'Settings are for members', body: 'You are signed in, but not a member of Northwind Labs. Ask an owner for an invitation.' } } });
+(function () {
+  var layout = document.getElementById('setLayout'); if (!layout) return;
+  var titles = {}, crumb = document.getElementById('crumbSection');
+  document.querySelectorAll('[data-sec]').forEach(function (b) { titles[b.dataset.sec] = b.firstChild.textContent; });
+  function show(sec, push) {
+    if (!titles[sec]) sec = 'profile';
+    document.querySelectorAll('.set-sec').forEach(function (s) { s.classList.toggle('on', s.id === 'sec-' + sec); });
+    document.querySelectorAll('[data-sec]').forEach(function (b) { b.classList.toggle('active', b.dataset.sec === sec); });
+    crumb.textContent = ' / ' + titles[sec];
+    if (push) { var u = new URL(location.href); u.searchParams.set('section', sec); history.replaceState(null, '', u); }
+  }
+  var start = new URLSearchParams(location.search).get('section');
+  show(start || 'profile');
+  if (start) layout.classList.add('detail');
+  document.querySelectorAll('[data-sec]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.sec, true); layout.classList.add('detail'); document.querySelector('.page-scroll').scrollTop = 0; }); });
+  document.getElementById('setBack').addEventListener('click', function () { layout.classList.remove('detail'); });
+
+  document.getElementById('profileForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var n = document.getElementById('pfName'), err = document.getElementById('pfNameErr'), bad = !n.value.trim();
+    n.setAttribute('aria-invalid', bad); err.hidden = !bad;
+    if (bad) n.focus(); else { document.querySelector('.user-name') && (document.querySelector('.user-name').textContent = n.value.trim()); BK.toast('Profile saved'); }
+  });
+  document.querySelectorAll('.switch').forEach(function (s) { s.addEventListener('click', function () { var on = s.getAttribute('aria-checked') !== 'true'; s.setAttribute('aria-checked', on); BK.toast((on ? 'Turned on: ' : 'Turned off: ') + s.getAttribute('aria-label').replace(/ on$/, '')); }); });
+
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function pref() { try { return localStorage.getItem('bk-theme-pref') || localStorage.getItem('bk-theme') || 'light'; } catch (e) { return 'light'; } }
+  function applyTheme(p) {
+    var t = p === 'system' ? (mq.matches ? 'dark' : 'light') : p;
+    document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem('bk-theme', t); localStorage.setItem('bk-theme-pref', p); } catch (e) {}
+    document.querySelectorAll('[data-theme-set]').forEach(function (b) { var on = b.dataset.themeSet === p; b.classList.toggle('active', on); b.setAttribute('aria-checked', on); });
+    document.getElementById('themeHelp').textContent = p === 'system' ? 'Follows your device, now ' + t + '.' : 'Always ' + t + '.';
+  }
+  applyTheme(pref());
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.addEventListener('click', function () { applyTheme(b.dataset.themeSet); }); });
+  mq.addEventListener('change', function () { if (pref() === 'system') applyTheme('system'); });
+  new MutationObserver(function () { var t = document.documentElement.getAttribute('data-theme'); document.querySelectorAll('[data-theme-set]').forEach(function (b) { var on = b.dataset.themeSet === t && pref() !== 'system'; b.classList.toggle('active', on); }); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  var pk = document.getElementById('passkeys');
+  pk.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pk-remove]'); if (!b) return; var row = b.closest('.row'), name = row.querySelector('.row-title').textContent;
+    BK.confirm({ title: 'Remove this passkey?', body: name + ' will no longer sign in to Bakery. Your password and authenticator app still work.', ok: 'Remove passkey' }).then(function (y) { if (y) { row.remove(); BK.toast(name + ' was removed from your account.'); } });
+  });
+  document.getElementById('addPasskey').addEventListener('click', function () {
+    var n = pk.querySelectorAll('.row').length + 1;
+    pk.insertAdjacentHTML('beforeend', '<div class="row"><span class="ico-muted">' + BK.icon('lock') + '</span><div class="row-main"><div class="row-title">Passkey ' + n + '</div><div class="row-sub">Added today</div></div><button type="button" class="btn btn-quiet" data-pk-remove>Remove</button></div>');
+    BK.toast('Passkey added. Your browser asked you to confirm with your device lock.');
+  });
+  document.getElementById('newCodes').addEventListener('click', function () { BK.confirm({ title: 'Generate new backup codes?', body: 'Your 8 unused codes stop working. Save the 10 new ones somewhere safe.', ok: 'Generate new codes' }).then(function (y) { if (y) { document.querySelector('#newCodes').previousElementSibling.querySelector('.row-sub').textContent = '10 of 10 backup codes left'; BK.toast('New backup codes ready to copy'); } }); });
+  document.getElementById('sessions').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-revoke]'); if (!b) return; var row = b.closest('.row'), name = row.querySelector('.row-title').textContent;
+    BK.confirm({ title: 'Sign out ' + name + '?', body: 'That device must sign in again. You stay signed in here.', ok: 'Sign out device' }).then(function (y) { if (y) { row.remove(); BK.toast('Signed out ' + name); } });
+  });
+
+  document.getElementById('members').addEventListener('change', function (e) { if (e.target.classList.contains('role-sel')) BK.toast(e.target.getAttribute('aria-label').replace('Role for ', '') + ' is now ' + e.target.value); });
+  document.getElementById('members').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-remove-member]'); if (!b) return; var tr = b.closest('tr'), name = tr.querySelector('.primary').textContent;
+    BK.confirm({ title: 'Remove ' + name + '?', body: name + ' loses access to Northwind Labs at once. Tasks they started keep running and stay in the record.', ok: 'Remove member' }).then(function (y) { if (y) { var next = tr.nextElementSibling, p = tr.parentNode; tr.remove(); BK.toast(name + ' removed', 'Undo', function () { p.insertBefore(tr, next); }); } });
+  });
+  document.getElementById('inviteForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var t = document.getElementById('invEmail'), err = document.getElementById('invErr');
+    var list = t.value.split(/[\s,]+/).filter(Boolean), bad = list.filter(function (x) { return !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); });
+    var msg = !list.length ? 'Enter at least one email address.' : bad.length ? 'Check ' + bad.join(', ') + '. It is not an email address.' : '';
+    err.textContent = msg; err.hidden = !msg; t.setAttribute('aria-invalid', !!msg);
+    if (msg) return; BK.closeSheet(); t.value = ''; BK.toast(list.length === 1 ? 'Invitation sent to ' + list[0] : list.length + ' invitations sent as ' + document.getElementById('invRole').value);
+  });
+  document.querySelectorAll('[data-toast]').forEach(function (b) { b.addEventListener('click', function () { BK.toast(b.dataset.toast); }); });
+  document.querySelectorAll('[data-install]').forEach(function (b) { b.addEventListener('click', function () { var row = b.closest('.row'); b.outerHTML = '<span class="status"><span class="dot green"></span>On</span>'; BK.toast('Invoice checker installed for the organization'); }); });
+  document.getElementById('agentsForm').addEventListener('submit', function (e) { e.preventDefault(); BK.toast('Default agents saved. Running tasks keep their agents.'); });
+  var q = document.getElementById('auditQ');
+  q.addEventListener('input', function () { var v = q.value.trim().toLowerCase(), n = 0; document.querySelectorAll('#audit .row').forEach(function (r) { var on = r.textContent.toLowerCase().indexOf(v) > -1; r.style.display = on ? '' : 'none'; if (on) n++; }); document.getElementById('auditNone').hidden = !!n; });
+})();
+</script>
+</body>
+</html>

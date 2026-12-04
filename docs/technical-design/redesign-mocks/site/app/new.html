@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — New task</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb">New task</div>
+      <div class="header-right" data-state-hide><a class="btn btn-quiet" href="tasks.html">All tasks</a></div>
+    </header>
+    <div class="page-scroll"><div class="page-inner" data-state-region>
+      <div id="compose">
+        <h1 class="page-title">What should be done?</h1>
+        <p class="page-sub">Describe the outcome. Agents plan it, build it and ask you before anything merges.</p>
+        <form class="composer big" id="form" novalidate>
+          <label class="sr" for="goal">What should be done?</label>
+          <textarea class="composer-input" id="goal" rows="5" placeholder="For example: add Apple Pay to checkout, with a retry-safe payment capture"></textarea>
+          <ul class="attached" id="attached" aria-label="Attached files"></ul>
+          <div class="drop-hint" id="dropHint">Drop files to attach them</div>
+          <div class="composer-opts">
+            <label class="opt"><span class="opt-label">Workflow</span>
+              <select class="select" id="workflow"><option value="">Let Bakery choose</option><option>Plan, build, review, ship</option><option>Fix a bug</option><option>Research only</option></select></label>
+            <label class="opt"><span class="opt-label">Repository</span>
+              <select class="select" id="repo"><option value="">Choose a repository</option><option>northwind/payments-api</option><option>northwind/storefront</option><option>northwind/api</option><option>northwind/render-farm</option></select></label>
+          </div>
+          <div class="composer-bar">
+            <div class="composer-tools">
+              <button type="button" class="tool-btn" id="attachBtn" aria-label="Attach files" title="Attach files" data-icon="paperclip"></button>
+              <input type="file" id="fileInput" multiple hidden>
+              <span class="help" id="reason">Describe what should be done to start.</span>
+            </div>
+            <button type="submit" class="btn btn-primary" id="start" disabled aria-describedby="reason">Start task</button>
+          </div>
+        </form>
+
+        <section class="section lists">
+          <h2 class="section-title">Saved workflows</h2>
+          <div class="list" id="workflows">
+            <button type="button" class="row" data-wf="Plan, build, review, ship"><span class="ico-muted" data-icon="branch"></span><div class="row-main"><div class="row-title">Plan, build, review, ship</div><div class="row-sub">Planner, Developer, Reviewer, QA · requires approval before merge</div></div><span class="row-meta">Use</span></button>
+            <button type="button" class="row" data-wf="Fix a bug"><span class="ico-muted" data-icon="branch"></span><div class="row-main"><div class="row-title">Fix a bug</div><div class="row-sub">Reproduce, fix, independent review</div></div><span class="row-meta">Use</span></button>
+            <button type="button" class="row" data-wf="Research only"><span class="ico-muted" data-icon="branch"></span><div class="row-main"><div class="row-title">Research only</div><div class="row-sub">Planner writes a report, nothing changes in code</div></div><span class="row-meta">Use</span></button>
+          </div>
+        </section>
+
+        <section class="section">
+          <h2 class="section-title">Recent tasks</h2>
+          <div class="list" id="recent">
+            <a class="row" href="tasks.html?task=BK-482"><span class="ico-amber" data-icon="wait"></span><div class="row-main"><div class="row-title">Add Apple Pay to checkout</div><div class="row-sub">BK-482 · northwind/payments-api, northwind/storefront</div></div><span class="row-meta">Needs approval</span></a>
+            <a class="row" href="tasks.html?task=BK-481"><span class="ico-blue" data-icon="running"></span><div class="row-main"><div class="row-title">Fix duplicate order emails</div><div class="row-sub">BK-481 · northwind/api</div></div><span class="row-meta">Running</span></a>
+            <a class="row" href="tasks.html?task=BK-483"><span class="ico-muted" data-icon="clock"></span><div class="row-main"><div class="row-title">Dark mode for receipts</div><div class="row-sub">BK-483 · northwind/storefront</div></div><span class="row-meta">Queued</span></a>
+            <a class="row" href="tasks.html?task=BK-475"><span class="ico-green" data-icon="check"></span><div class="row-main"><div class="row-title">Rotate webhook signing keys</div><div class="row-sub">BK-475 · northwind/api</div></div><span class="row-meta">Done</span></a>
+          </div>
+        </section>
+      </div>
+
+      <div id="started" hidden>
+        <div class="empty-state">
+          <div class="empty-icon" data-icon="clock"></div>
+          <h2 id="startedTitle">BK-484 is queued</h2>
+          <p id="startedBody">It starts when a machine is free.</p>
+          <a class="btn btn-primary" href="tasks.html">Open task</a>
+          <button type="button" class="btn btn-quiet" id="another">Start another</button>
+        </div>
+      </div>
+    </div></div>
+  </main>
+</div>
+<style>
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.composer.big { position: relative; margin-bottom: 36px; }
+.composer.big .composer-input { min-height: 132px; font-size: 14px; line-height: 21px; padding: 16px 16px 8px; }
+.composer.big.dragging { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.drop-hint { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; background: var(--bg-card); color: var(--accent); font-weight: 500; pointer-events: none; }
+.composer.big.dragging .drop-hint { display: flex; }
+.composer-opts { display: flex; gap: 10px; padding: 4px 14px 6px; flex-wrap: wrap; }
+.opt { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px; }
+.opt-label { font-size: 11.5px; color: var(--ink-muted); }
+.opt .select { height: 32px; padding: 0 8px; }
+.composer-tools { gap: 8px; min-width: 0; }
+.composer-tools .help { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.attached { list-style: none; margin: 0; padding: 0 14px; display: flex; flex-direction: column; gap: 6px; }
+.attached:empty { display: none; }
+.attached li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--radius-md); background: var(--bg-workspace); font-size: 12.5px; }
+.attached .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-primary); }
+.attached .size { color: var(--ink-muted); font-size: 11.5px; flex-shrink: 0; }
+.attached .meter { width: 80px; flex-shrink: 0; }
+.attached .meter > span { background: var(--accent); transition: width 120ms linear; }
+.attached li.done .meter { display: none; }
+.row .row-meta { font-size: 12px; }
+#workflows .row-meta { color: var(--accent); }
+@media (max-width: 760px) {
+  .opt { min-width: 100%; }
+  .tool-btn { width: 44px; height: 44px; }
+  .composer-bar { flex-wrap: wrap; gap: 8px; }
+  .composer-bar .btn { width: 100%; }
+  .composer-tools { width: 100%; }
+  .composer-tools .help { white-space: normal; }
+  .attached .meter { width: 48px; }
+  .row { min-height: 44px; }
+}
+</style>
+<script src="assets/shell.js"></script>
+<script>
+BK.mount({ active: 'new', commands: [{ label: 'Attach files', run: function () { var f = document.getElementById('fileInput'); if (f) f.click(); } }], states: {
+  empty: { title: 'No workflows or recent tasks yet', body: 'Describe your first task. Bakery suggests a workflow once your organization has one.', action: 'Connect a repository', href: 'settings.html' },
+  error: { title: 'Repositories and workflows didn’t load', body: 'You can’t start a task until they load. Nothing was started.' },
+  denied: { title: 'You can’t start tasks here', body: 'Your role in Northwind Labs can read tasks but not start them. Ask an organization owner for the Member role.' }
+} });
+(function () {
+  var form = document.getElementById('form'); if (!form) return;
+  var goal = document.getElementById('goal'), repo = document.getElementById('repo'), wf = document.getElementById('workflow');
+  var start = document.getElementById('start'), reason = document.getElementById('reason'), list = document.getElementById('attached');
+  var input = document.getElementById('fileInput'), uploads = [], nextId = 484;
+  function size(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function check() {
+    var why = '';
+    if (!goal.value.trim()) why = 'Describe what should be done to start.';
+    else if (!repo.value) why = 'Choose a repository to start.';
+    else if (uploads.some(function (u) { return !u.done; })) why = 'Wait for files to finish uploading.';
+    start.disabled = !!why;
+    reason.textContent = why || (wf.value ? 'Runs “' + wf.value + '”.' : 'Bakery picks a workflow from your request.');
+  }
+  function add(files) {
+    Array.prototype.forEach.call(files, function (f) {
+      var u = { name: f.name, size: f.size, done: false, pct: 0 };
+      var li = document.createElement('li');
+      li.innerHTML = '<span class="ico-muted">' + BK.icon('file') + '</span><span class="name"></span><span class="size"></span><span class="meter"><span style="width:0%"></span></span><button type="button" class="tool-btn" aria-label="Remove file">' + BK.icon('close') + '</button>';
+      li.querySelector('.name').textContent = f.name;
+      li.querySelector('.size').textContent = size(f.size) + ' · uploading';
+      li.querySelector('button').addEventListener('click', function () { clearInterval(u.timer); uploads.splice(uploads.indexOf(u), 1); li.remove(); check(); BK.toast('Removed ' + f.name); });
+      list.appendChild(li); uploads.push(u);
+      u.timer = setInterval(function () {
+        u.pct = Math.min(100, u.pct + 12 + Math.random() * 18);
+        li.querySelector('.meter > span').style.width = u.pct + '%';
+        if (u.pct >= 100) { clearInterval(u.timer); u.done = true; li.classList.add('done'); li.querySelector('.size').textContent = size(f.size); check(); }
+      }, 180);
+    });
+    check();
+  }
+  document.getElementById('attachBtn').addEventListener('click', function () { input.click(); });
+  input.addEventListener('change', function () { add(input.files); input.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (t) { form.addEventListener(t, function (e) { e.preventDefault(); form.classList.add('dragging'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { form.addEventListener(t, function (e) { e.preventDefault(); if (t === 'dragleave' && form.contains(e.relatedTarget)) return; form.classList.remove('dragging'); if (t === 'drop' && e.dataTransfer) add(e.dataTransfer.files); }); });
+  [goal, repo, wf].forEach(function (el) { el.addEventListener('input', check); el.addEventListener('change', check); });
+  goal.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !start.disabled) form.requestSubmit(); });
+  document.querySelectorAll('[data-wf]').forEach(function (b) { b.addEventListener('click', function () { wf.value = b.dataset.wf; check(); goal.focus(); BK.toast('Workflow set to “' + b.dataset.wf + '”'); }); });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault(); if (start.disabled) return;
+    var id = 'BK-' + nextId++, text = goal.value.trim();
+    var t = document.getElementById('startedTitle'), b = document.getElementById('startedBody');
+    t.textContent = id + ' is queued';
+    b.textContent = '“' + (text.length > 70 ? text.slice(0, 70) + '…' : text) + '” in ' + repo.value + '. It starts when a machine is free.';
+    document.getElementById('compose').hidden = true; document.getElementById('started').hidden = false;
+    setTimeout(function () { if (document.getElementById('started').hidden) return; t.textContent = id + ' started'; b.textContent = 'Planner (GPT-6.2 Sol) is writing the plan on atlas-01. You’ll be asked before anything merges.'; document.querySelector('#started .empty-icon').innerHTML = BK.icon('running'); }, 2200);
+  });
+  document.getElementById('another').addEventListener('click', function () {
+    goal.value = ''; repo.value = ''; wf.value = ''; uploads.forEach(function (u) { clearInterval(u.timer); }); uploads = []; list.innerHTML = '';
+    document.querySelector('#started .empty-icon').innerHTML = BK.icon('clock');
+    document.getElementById('started').hidden = true; document.getElementById('compose').hidden = false; check(); goal.focus();
+  });
+  check();
+})();
+</script>
+</body>
+</html>
