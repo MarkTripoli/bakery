@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Issues</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb" id="crumb">Issues</div>
+      <div class="header-right" data-state-hide><div class="seg" role="tablist" aria-label="View">
+        <a href="issues.html" data-view-link="list">Issues</a><a href="issues.html?view=batches" data-view-link="batches">Batches</a>
+      </div></div>
+    </header>
+    <div class="page-scroll"><div class="page-inner" data-state-region>
+
+      <section data-view="list">
+        <div class="title-row"><div><h1 class="page-title">Issues from GitHub</h1><p class="page-sub">Issues labelled <span class="chip">bakery</span> in your connected repositories. Start one, or select several and start them as a batch.</p></div></div>
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <input class="input search" type="search" id="q" placeholder="Search issues" aria-label="Search issues">
+            <select class="select" id="repo" aria-label="Repository" style="width:auto">
+              <option value="all">All repositories</option><option>northwind/storefront</option><option>northwind/payments-api</option><option>northwind/api</option><option>northwind/render-farm</option>
+            </select>
+          </div>
+          <div class="seg" aria-label="Status"><button type="button" class="active" data-f="ready">Ready</button><button type="button" data-f="started">Started</button><button type="button" data-f="hold">On hold</button></div>
+        </div>
+        <div class="list" id="issueList"></div>
+        <div class="empty-state" id="noMatch" style="display:none"><div class="empty-icon" data-icon="search"></div><h2>No issues match</h2><p>Try another repository or clear the search.</p><button type="button" class="btn btn-secondary" id="clearFilters">Clear filters</button></div>
+        <p class="help" style="margin-top:14px">Missing an issue? Add the <span class="chip">bakery</span> label on GitHub. It shows here within a minute. <a href="issues.html?view=connect">Repository connection</a></p>
+      </section>
+
+      <section data-view="detail" hidden>
+        <a class="btn btn-quiet back-link" href="issues.html"><span data-icon="back"></span> All issues</a>
+        <div id="detail"></div>
+      </section>
+
+      <section data-view="batches" hidden>
+        <h1 class="page-title">Batches</h1>
+        <p class="page-sub">Issues started together. Each issue becomes its own task; the batch shows how far they all are.</p>
+        <div class="list" id="batchList"></div>
+      </section>
+
+      <section data-view="connect" hidden>
+        <div class="empty-state" style="max-width:440px">
+          <div class="empty-icon" data-icon="branch"></div>
+          <h2>Connect GitHub to see issues</h2>
+          <p>Bakery reads issues from the repositories you choose and never changes them unless a task you started opens a pull request.</p>
+          <button type="button" class="btn btn-primary" id="connectBtn">Connect GitHub</button>
+          <p class="help" style="margin-top:14px">Only organization owners can connect GitHub. You can pick repositories after connecting.</p>
+        </div>
+      </section>
+
+    </div></div>
+  </main>
+</div>
+<div class="select-bar" id="selectBar" data-state-hide hidden>
+  <span id="selCount">0 selected</span>
+  <button type="button" class="btn btn-quiet" id="selClear">Clear</button>
+  <button type="button" class="btn btn-primary" id="selStart">Start as a batch</button>
+</div>
+<style>
+.issue-row { align-items: flex-start; }
+.issue-row input[type="checkbox"] { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+.issue-row .row-main { cursor: pointer; }
+.issue-row .row-title { white-space: normal; }
+.issue-num { color: var(--ink-muted); font-weight: 400; }
+.back-link { margin: 0 0 14px -10px; display: inline-flex; gap: 6px; align-items: center; }
+.detail-body { font-size: 13.5px; line-height: 21px; color: var(--ink-secondary); }
+.detail-body h3 { font-size: 13px; font-weight: 600; color: var(--ink-strong); margin: 18px 0 6px; }
+.detail-body ul { margin: 0; padding-left: 20px; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; color: var(--ink-muted); margin: 0 0 18px; }
+.start-box { margin-top: 24px; }
+.select-bar { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: var(--radius-lg); background: var(--bg-elevated); border: 1px solid var(--border-hairline); box-shadow: var(--shadow-popover); font-size: 12.5px; color: var(--ink-strong); }
+.select-bar[hidden] { display: none; }
+.batch-detail { padding: 4px 8px 14px 32px; }
+.batch-detail .row { padding: 8px 0; }
+.mini-meter { width: 80px; }
+@media (max-width: 760px) {
+  .page-header { height: auto; min-height: 52px; flex-wrap: wrap; padding: 8px 14px; }
+  .input.search, .toolbar-group .select { width: 100% !important; }
+  .toolbar-group { width: 100%; }
+  .issue-row input[type="checkbox"] { width: 22px; height: 22px; }
+  .issue-row .row-meta { display: none; }
+  .select-bar { bottom: 70px; left: 12px; right: 12px; transform: none; }
+  .mini-meter { display: none; }
+}
+</style>
+<script src="assets/shell.js"></script>
+<script>
+BK.mount({ active: 'issues',
+  commands: [{ label: 'Show batches', href: 'issues.html?view=batches' }, { label: 'Open issue settings', href: 'settings.html?section=issues' }],
+  states: {
+    empty: { title: 'No issues are ready', body: 'Add the “bakery” label to an issue on GitHub and it appears here.', action: 'See batches', href: 'issues.html?view=batches' },
+    error: { title: 'Issues didn’t load', body: 'Bakery could not read GitHub just now. Your issues and tasks are unchanged.' },
+    denied: { title: 'You can’t see these issues', body: 'Your role cannot read issues from these repositories. Ask an organization owner for access.' }
+  } });
+(function () {
+  if (BK.state) return;
+  var P = new URLSearchParams(location.search);
+  var ISSUES = [
+    { n: 203, repo: 'northwind/storefront', title: 'Offer Apple Pay at checkout', by: 'Priya Nair', age: '2 days ago', status: 'started', task: 'BK-482', labels: ['bakery', 'payments'], criteria: ['Apple Pay shows on supported devices only', 'Payment retry never charges twice', 'Receipts name Apple Pay as the method'] },
+    { n: 211, repo: 'northwind/storefront', title: 'Gift cards cannot be combined with a discount code', by: 'Marcus Lee', age: '5 hours ago', status: 'ready', labels: ['bakery', 'bug'], criteria: ['A gift card and one discount code can be used together', 'The order total never goes below zero'] },
+    { n: 87, repo: 'northwind/payments-api', title: 'Refunds over 30 days old fail silently', by: 'Jordan Kim', age: 'yesterday', status: 'ready', labels: ['bakery', 'bug'], criteria: ['Old refunds return a clear error', 'Support can see why a refund failed'] },
+    { n: 92, repo: 'northwind/payments-api', title: 'Add a dry-run mode to payout reconciliation', by: 'Sam Rivera', age: '3 days ago', status: 'ready', labels: ['bakery'], criteria: [] },
+    { n: 340, repo: 'northwind/api', title: 'Rate-limit the public search endpoint', by: 'Priya Nair', age: '1 week ago', status: 'ready', labels: ['bakery'], criteria: ['More than 60 requests a minute from one key get a 429', 'The limit is documented in the API reference'] },
+    { n: 338, repo: 'northwind/api', title: 'Duplicate order confirmation emails', by: 'Marcus Lee', age: '1 week ago', status: 'started', task: 'BK-481', labels: ['bakery', 'bug'], criteria: ['Each order sends exactly one confirmation'] },
+    { n: 14, repo: 'northwind/render-farm', title: 'Spring launch product video', by: 'Jordan Kim', age: '2 weeks ago', status: 'started', task: 'BK-476', labels: ['bakery'], criteria: ['Five scenes, 1080p, under 90 seconds'] },
+    { n: 216, repo: 'northwind/storefront', title: 'Redesign the size guide drawer', by: 'Priya Nair', age: '4 days ago', status: 'hold', labels: ['bakery', 'bakery:hold'], criteria: ['Matches the new design'] }
+  ];
+  var BATCHES = [
+    { id: 'Batch of 3 · started today 09:12 by Sam Rivera', items: [['BK-475', 'Rotate webhook signing keys', 'Done', 'green'], ['BK-474', 'Add VAT number field to invoices', 'Done', 'green'], ['BK-470', 'Upgrade the payments SDK', 'Running', 'blue']], done: 2 },
+    { id: 'Batch of 2 · started yesterday by Priya Nair', items: [['BK-481', 'Fix duplicate order emails', 'Running', 'blue'], ['BK-483', 'Dark mode for receipts', 'Waiting for a free machine', 'amber']], done: 0 }
+  ];
+  var view = P.get('issue') ? 'detail' : (P.get('view') || 'list');
+  if (['list', 'detail', 'batches', 'connect'].indexOf(view) < 0) view = 'list';
+  document.querySelectorAll('[data-view]').forEach(function (s) { s.hidden = s.dataset.view !== view; });
+  document.querySelectorAll('[data-view-link]').forEach(function (a) { a.classList.toggle('active', a.dataset.viewLink === (view === 'detail' ? 'list' : view)); });
+  var crumb = document.getElementById('crumb');
+  var selected = {}, filter = 'ready';
+  var bar = document.getElementById('selectBar');
+
+  function statusOf(i) { return i.status === 'started' ? '<span class="status"><span class="dot blue"></span>Started as ' + i.task + '</span>' : i.status === 'hold' ? '<span class="status"><span class="dot amber"></span>On hold</span>' : '<span class="status"><span class="dot"></span>Ready</span>'; }
+  function renderList() {
+    var q = document.getElementById('q').value.toLowerCase(), repo = document.getElementById('repo').value, list = document.getElementById('issueList'), shown = 0;
+    list.innerHTML = ISSUES.filter(function (i) { return i.status === filter && (repo === 'all' || i.repo === repo) && (i.title + ' ' + i.n).toLowerCase().indexOf(q) > -1; }).map(function (i) {
+      shown++;
+      var box = i.status === 'ready' ? '<input type="checkbox" aria-label="Select #' + i.n + '" data-sel="' + i.n + '"' + (selected[i.n] ? ' checked' : '') + '>' : '<span style="width:16px;flex-shrink:0"></span>';
+      return '<div class="row issue-row" data-n="' + i.n + '">' + box + '<div class="row-main" data-open="' + i.n + '" tabindex="0"><div class="row-title">' + BK.esc(i.title) + ' <span class="issue-num">#' + i.n + '</span></div><div class="row-sub">' + i.repo + ' · opened ' + i.age + ' by ' + i.by + '</div></div><div class="row-meta">' + statusOf(i) + '</div></div>';
+    }).join('');
+    document.getElementById('noMatch').style.display = shown ? 'none' : '';
+    updateBar();
+  }
+  function updateBar() { var n = Object.keys(selected).length; bar.hidden = !n || view !== 'list'; document.getElementById('selCount').textContent = n + ' selected'; }
+  function find(n) { return ISSUES.filter(function (i) { return String(i.n) === String(n); })[0]; }
+
+  if (view === 'list') {
+    renderList();
+    document.getElementById('q').addEventListener('input', renderList);
+    document.getElementById('repo').addEventListener('change', renderList);
+    document.querySelectorAll('[data-f]').forEach(function (b) { b.addEventListener('click', function () { filter = b.dataset.f; document.querySelectorAll('[data-f]').forEach(function (x) { x.classList.toggle('active', x === b); }); renderList(); }); });
+    document.getElementById('clearFilters').addEventListener('click', function () { document.getElementById('q').value = ''; document.getElementById('repo').value = 'all'; renderList(); });
+    document.getElementById('issueList').addEventListener('change', function (e) { var c = e.target.closest('[data-sel]'); if (!c) return; if (c.checked) selected[c.dataset.sel] = 1; else delete selected[c.dataset.sel]; updateBar(); });
+    document.getElementById('issueList').addEventListener('click', function (e) { var o = e.target.closest('[data-open]'); if (o) location.href = 'issues.html?issue=' + o.dataset.open; });
+    document.getElementById('issueList').addEventListener('keydown', function (e) { var o = e.target.closest('[data-open]'); if (o && e.key === 'Enter') location.href = 'issues.html?issue=' + o.dataset.open; });
+    document.getElementById('selClear').addEventListener('click', function () { selected = {}; renderList(); });
+    document.getElementById('selStart').addEventListener('click', function () {
+      var ns = Object.keys(selected);
+      BK.confirm({ title: 'Start ' + ns.length + ' issues as a batch?', body: 'Each issue becomes its own task using “Plan, build, review, ship”. Nothing merges until someone approves it.', ok: 'Start ' + ns.length + ' tasks' }).then(function (yes) {
+        if (!yes) return;
+        ns.forEach(function (n, k) { var i = find(n); i.status = 'started'; i.task = 'BK-' + (484 + k); });
+        selected = {}; renderList();
+        BK.toast('Batch started: ' + ns.length + ' tasks', 'See batch', function () { location.href = 'issues.html?view=batches'; });
+      });
+    });
+    BK.listKeys('.issue-row', function (r) { location.href = 'issues.html?issue=' + r.dataset.n; });
+  }
+
+  if (view === 'detail') {
+    var i = find(P.get('issue')), d = document.getElementById('detail');
+    if (!i) { d.innerHTML = '<div class="empty-state"><div class="empty-icon" data-icon="info"></div><h2>Issue not found</h2><p>It may have been closed on GitHub or lost the bakery label.</p><a class="btn btn-secondary" href="issues.html">All issues</a></div>'; BK.hydrate(d); return; }
+    crumb.innerHTML = '<a href="issues.html">Issues</a> / #' + i.n;
+    var crit = i.criteria.length ? '<ul>' + i.criteria.map(function (c) { return '<li>' + BK.esc(c) + '</li>'; }).join('') + '</ul>' : '<p class="muted">None written yet.</p>';
+    var action;
+    if (i.status === 'started') action = '<a class="btn btn-primary" href="tasks.html?task=' + i.task + '">Open ' + i.task + '</a><p class="help" style="margin-top:8px">Work started. Progress and approval live on the task.</p>';
+    else if (i.status === 'hold') action = '<button type="button" class="btn btn-primary" disabled>Start work</button><p class="help" style="margin-top:8px">This issue has the “bakery:hold” label. Remove it on GitHub to start.</p>';
+    else if (!i.criteria.length) action = '<button type="button" class="btn btn-primary" disabled>Start work</button><p class="help" style="margin-top:8px">This repository requires acceptance criteria. Add a heading “Acceptance criteria” with at least one list item on GitHub.</p><button type="button" class="btn btn-quiet" id="planOnly" style="margin-top:6px">Write a plan only</button>';
+    else action = '<button type="button" class="btn btn-primary" id="startWork">Start work</button><p class="help" style="margin-top:8px">Bakery writes a plan, builds and reviews it, then waits for your approval before anything merges.</p>';
+    d.innerHTML = '<h1 class="page-title">' + BK.esc(i.title) + ' <span class="issue-num">#' + i.n + '</span></h1>'
+      + '<div class="facts"><span>' + i.repo + '</span><span>Opened ' + i.age + ' by ' + i.by + '</span>' + statusOf(i) + '</div>'
+      + '<div class="detail-body"><p style="margin:0">Reported from support tickets. Customers expect this to work the way it does on our mobile app.</p><h3>Acceptance criteria</h3>' + crit + '</div>'
+      + '<div class="start-box" id="startBox">' + action + '</div>'
+      + '<p class="help" style="margin-top:22px"><a href="#" id="ghLink">View on GitHub</a></p>';
+    var s = document.getElementById('startWork');
+    if (s) s.addEventListener('click', function () {
+      BK.confirm({ title: 'Start work on #' + i.n + '?', body: 'Bakery creates task BK-484 in ' + i.repo + ' with “Plan, build, review, ship”. It uses your budget and waits for approval before merging.', ok: 'Start work' }).then(function (yes) {
+        if (!yes) return; i.status = 'started'; i.task = 'BK-484';
+        document.getElementById('startBox').innerHTML = '<a class="btn btn-primary" href="tasks.html?task=BK-484">Open BK-484</a><p class="help" style="margin-top:8px">Planning now. You’ll find it in Tasks.</p>';
+        BK.toast('Started BK-484');
+      });
+    });
+    var po = document.getElementById('planOnly'); if (po) po.addEventListener('click', function () { BK.toast('A plan-only task would start; it stops after the plan is written'); });
+    document.getElementById('ghLink').addEventListener('click', function (e) { e.preventDefault(); BK.toast('Would open ' + i.repo + ' #' + i.n + ' on GitHub'); });
+  }
+
+  if (view === 'batches') {
+    crumb.innerHTML = '<a href="issues.html">Issues</a> / Batches';
+    var bl = document.getElementById('batchList');
+    bl.innerHTML = BATCHES.map(function (b, k) {
+      var pct = Math.round(b.done / b.items.length * 100);
+      return '<button type="button" class="row" data-b="' + k + '" aria-expanded="false"><span data-icon="chevron" class="ico-muted chev"></span><div class="row-main"><div class="row-title">' + b.done + ' of ' + b.items.length + ' done</div><div class="row-sub">' + b.id + '</div></div><div class="row-meta"><div class="meter mini-meter"><span style="width:' + pct + '%"></span></div></div></button>'
+        + '<div class="batch-detail" hidden id="bd' + k + '">' + b.items.map(function (t) { return '<a class="row" href="tasks.html?task=' + t[0] + '"><div class="row-main"><div class="row-title">' + t[1] + '</div><div class="row-sub">' + t[0] + '</div></div><span class="status"><span class="dot ' + t[3] + '"></span>' + t[2] + '</span></a>'; }).join('') + '</div>';
+    }).join('');
+    BK.hydrate(bl);
+    bl.addEventListener('click', function (e) { var r = e.target.closest('[data-b]'); if (!r) return; var p = document.getElementById('bd' + r.dataset.b); p.hidden = !p.hidden; r.setAttribute('aria-expanded', String(!p.hidden)); r.querySelector('.chev').style.transform = p.hidden ? '' : 'rotate(90deg)'; });
+  }
+
+  if (view === 'connect') {
+    crumb.textContent = 'Issues';
+    document.getElementById('connectBtn').addEventListener('click', function () { BK.toast('Would open GitHub to install the Bakery app, then come back here'); });
+  }
+})();
+</script>
+</body>
+</html>
