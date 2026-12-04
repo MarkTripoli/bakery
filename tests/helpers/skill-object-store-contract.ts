@@ -11,6 +11,7 @@ function dropFirstPutResponse(store: SkillObjectStore): SkillObjectStore {
   let drop = true;
   return {
     read: store.read.bind(store),
+    readRange: store.readRange.bind(store),
     stat: store.stat.bind(store),
     recover: store.recover.bind(store),
     list: store.list.bind(store),
@@ -45,6 +46,15 @@ export async function skillObjectStoreContract(
   );
   await store.recover(key, digest, bytes.length);
   assertEquals(await store.read(key, digest, bytes.length), bytes);
+  assertEquals(
+    await store.readRange(key, bytes.length, 2, 7),
+    bytes.slice(2, 9),
+  );
+  await assertRejects(
+    () => store.readRange(key, bytes.length, bytes.length - 1, 2),
+    SkillFileStoreError,
+    "SKILL_FILE_RANGE_INVALID",
+  );
   // `stat` reports the size `read` will verify against, and null for an
   // object that is not there rather than throwing.
   assertEquals(await store.stat(key), { sizeBytes: bytes.length });

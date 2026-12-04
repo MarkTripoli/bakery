@@ -317,3 +317,175 @@ Deno.test("a read whose lease runs out mid-flight answers with nothing", () =>
       setInputReadAfterGatherForTest(null);
     }
   }));
+
+async function seedLarge(
+  fixture: Fixture,
+  taskId: string,
+  size: number,
+): Promise<Seed> {
+  const artifactId = crypto.randomUUID();
+  const versionId = crypto.randomUUID();
+  const bytes = Uint8Array.from({ length: size }, (_, index) => index % 251);
+  await fixture.pgDatabase.query(
+    `insert into bakery.artifacts (id,organization_id,task_id,artifact_type,name)
+     values ($1,$2,$3,'document',$4)`,
+    [artifactId, fixture.organizationId, taskId, `Large input ${artifactId}`],
+  );
+  await fixture.pgDatabase.query(
+    `insert into bakery.artifact_versions
+       (id,organization_id,artifact_id,task_id,author_id,revision,content,
+        sha256,size_bytes,media_type,retention_class)
+     values ($1,$2,$3,$4,$5,1,$6,$7,$8,'application/octet-stream','evidence')`,
+    [
+      versionId,
+      fixture.organizationId,
+      artifactId,
+      taskId,
+      fixture.principalId,
+      bytes,
+      await sha256Bytes(bytes),
+      bytes.length,
+    ],
+  );
+  return { artifactId, versionId, bytes };
+}
+
+async function projectIntoTree(fixture: Fixture, seed: Seed): Promise<string> {
+  const name = `large-${seed.artifactId}`;
+  const entry = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.storage_entries
+       (organization_id, parent_id, name, name_key, kind, policy, artifact_id)
+     values ($1, null, $2, $2, 'file', 'record', $3) returning id`,
+    [fixture.organizationId, name, seed.artifactId],
+  );
+  return entry.rows[0].id;
+}
+
+function readRange(
+  fixture: Fixture,
+  attemptId: string,
+  headers: Record<string, string>,
+  query: Record<string, string>,
+): Promise<Response> {
+  return Promise.resolve(
+    fixture.app.fetch(
+      new Request(
+        `${authTestOrigin}/v1/worker/attempts/${attemptId}/context?${new URLSearchParams(
+          query,
+        )}`,
+        { method: "GET", headers },
+      ),
+    ),
+  );
+}
+
+const LARGE = 8 * 1024 * 1024 + 4096;
+
+Deno.test("a large pinned input is served lazily: no bytes, its digest and size", () =>
+  withWorkerFixture(async (fixture) => {
+    const own = await setup(fixture);
+    const small = await seedVersion(fixture, own.job.taskId, "small");
+    const large = await seedLarge(fixture, own.job.taskId, LARGE);
+    await pin(fixture, own.job.runId, small);
+    await pin(fixture, own.job.runId, large);
+    const response = await readContext(
+      fixture,
+      own.assignment.attemptId,
+      proof(own.worker.credential, own.assignment, own.worker.registration),
+    );
+    assertEquals(response.status, 200);
+    const body = await response.json();
+    const lazy = body.inputs.find((item: { artifactVersionId: string }) =>
+      item.artifactVersionId === large.versionId
+    );
+    assertEquals(lazy.lazy, true);
+    assertEquals(lazy.contentBase64, undefined);
+    assertEquals(lazy.digest, await sha256Bytes(large.bytes));
+    assertEquals(lazy.sizeBytes, LARGE);
+    const whole = body.inputs.find((item: { artifactVersionId: string }) =>
+      item.artifactVersionId === small.versionId
+    );
+    assertEquals(whole.lazy, undefined);
+    assertEquals(atob(whole.contentBase64), "small");
+  }));
+
+Deno.test("a ranged read of a pinned input returns its slice and is recorded on the step", () =>
+  withWorkerFixture(async (fixture) => {
+    const own = await setup(fixture);
+    const large = await seedLarge(fixture, own.job.taskId, LARGE);
+    await pin(fixture, own.job.runId, large);
+    const entryId = await projectIntoTree(fixture, large);
+    const offset = 8 * 1024 * 1024 + 10;
+    const response = await readRange(
+      fixture,
+      own.assignment.attemptId,
+      proof(own.worker.credential, own.assignment, own.worker.registration),
+      { versionId: large.versionId, offset: String(offset), length: "100" },
+    );
+    assertEquals(response.status, 200);
+    const body = await response.json();
+    assertEquals(body.offset, offset);
+    assertEquals(body.length, 100);
+    assertEquals(body.digest, await sha256Bytes(large.bytes));
+    assertEquals(
+      Uint8Array.from(atob(body.contentBase64), (c) => c.charCodeAt(0)),
+      large.bytes.slice(offset, offset + 100),
+    );
+    const recorded = await fixture.pgDatabase.query<{
+      entry_id: string;
+      artifact_version_id: string;
+      sha256: string;
+      pinned: boolean;
+    }>(
+      `select entry_id, artifact_version_id, sha256, pinned
+         from bakery.step_read_set
+        where organization_id = $1 and attempt_id = $2`,
+      [fixture.organizationId, own.assignment.attemptId],
+    );
+    assertEquals(recorded.rows, [{
+      entry_id: entryId,
+      artifact_version_id: large.versionId,
+      sha256: await sha256Bytes(large.bytes),
+      pinned: true,
+    }]);
+  }));
+
+Deno.test("a range past the pinned size is refused", () =>
+  withWorkerFixture(async (fixture) => {
+    const own = await setup(fixture);
+    const large = await seedLarge(fixture, own.job.taskId, LARGE);
+    await pin(fixture, own.job.runId, large);
+    for (const offset of [LARGE - 10, 3 * 1024 * 1024 * 1024]) {
+      const response = await readRange(
+        fixture,
+        own.assignment.attemptId,
+        proof(own.worker.credential, own.assignment, own.worker.registration),
+        { versionId: large.versionId, offset: String(offset), length: "11" },
+      );
+      const text = await response.text();
+      assertEquals(response.status, 416, text);
+      assertEquals(JSON.parse(text).code, "RANGE_NOT_SATISFIABLE");
+    }
+  }));
+
+Deno.test("a ranged read of a version not pinned to the attempt's run is refused", () =>
+  withWorkerFixture(async (fixture) => {
+    const own = await setup(fixture);
+    const pinned = await seedVersion(fixture, own.job.taskId, "pinned");
+    const stranger = await seedVersion(fixture, own.job.taskId, "stranger");
+    await pin(fixture, own.job.runId, pinned);
+    const response = await readRange(
+      fixture,
+      own.assignment.attemptId,
+      proof(own.worker.credential, own.assignment, own.worker.registration),
+      { versionId: stranger.versionId, offset: "0", length: "3" },
+    );
+    assertEquals(response.status, 404);
+    assertEquals((await response.json()).code, "RESOURCE_NOT_FOUND");
+    const recorded = await fixture.pgDatabase.query(
+      `select 1 from bakery.step_read_set
+        where organization_id = $1 and attempt_id = $2`,
+      [fixture.organizationId, own.assignment.attemptId],
+    );
+    assertEquals(recorded.rows.length, 0);
+  }));

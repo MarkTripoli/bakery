@@ -60942,6 +60942,7 @@ export const clientManifest = {
                   "stale_evidence",
                   "checks_unavailable",
                   "repeated_blocker",
+                  "dispute_upheld",
                   "repair_cycles_exhausted",
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
@@ -61102,6 +61103,53 @@ export const clientManifest = {
                 "additionalProperties": false,
                 "description": "Loop bounds the decision was taken under, frozen when the run was admitted."
               },
+              "dispute": {
+                "description": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
+                "type": "object",
+                "properties": {
+                  "findingBody": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "The reviewer's explanation of the disputed finding, as the latest review recorded it. DeliveryDispute.findingBody must contain at most 500 characters."
+                  },
+                  "reviewArtifactId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Artifact holding the latest review document, or null when the review step writes none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "DeliveryDispute.reviewArtifactId may be null in this transport value."
+                  },
+                  "fixReportArtifactId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "DeliveryDispute.fixReportArtifactId may be null in this transport value."
+                  }
+                },
+                "required": [
+                  "findingBody",
+                  "reviewArtifactId",
+                  "fixReportArtifactId"
+                ],
+                "additionalProperties": false
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -61241,6 +61289,7 @@ export const clientManifest = {
                   "stale_evidence",
                   "checks_unavailable",
                   "repeated_blocker",
+                  "dispute_upheld",
                   "repair_cycles_exhausted",
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
@@ -98032,6 +98081,7 @@ export const clientManifest = {
                         "stale_evidence",
                         "checks_unavailable",
                         "repeated_blocker",
+                        "dispute_upheld",
                         "repair_cycles_exhausted",
                         "repair_time_exhausted",
                         "repair_budget_exhausted",
@@ -98924,6 +98974,7 @@ export const clientManifest = {
                               "stale_evidence",
                               "checks_unavailable",
                               "repeated_blocker",
+                              "dispute_upheld",
                               "repair_cycles_exhausted",
                               "repair_time_exhausted",
                               "repair_budget_exhausted",
@@ -114974,7 +115025,7 @@ export const clientManifest = {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
+          "description": "Most the pinned inputs a run reads whole (8 MiB or less each, attached files and given folders together) may add up to; larger files are read by range and do not count. Past it a run start is refused with 422 attachments_too_large."
         }
       },
       "required": [
@@ -121102,6 +121153,15 @@ export const clientManifest = {
                 "maxLength": 65536,
                 "description": "Absolute path of the hit in the tree, for example /projects/<project>/artifacts/<work item>/plan.md or /library/skills/<slug>."
               },
+              "folderNames": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Names of the folders above a file hit, top first, as the folder listing shows them, so a work item folder reads as its title; empty for a library item. Each array item follows this format."
+                },
+                "description": "Names of the folders above a file hit, top first, as the folder listing shows them, so a work item folder reads as its title; empty for a library item."
+              },
               "name": {
                 "type": "string",
                 "maxLength": 65536,
@@ -121399,6 +121459,7 @@ export const clientManifest = {
               "entryId",
               "itemId",
               "path",
+              "folderNames",
               "name",
               "kind",
               "mediaType",

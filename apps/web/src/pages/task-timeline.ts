@@ -120,7 +120,7 @@ export function stepTitle(
     );
     return reviewRound === undefined || roundShownBeside
       ? name
-      : t("tasks.run.step.round", { step: name, round: reviewRound });
+      : t("tasks.run.step.review", { step: name, review: reviewRound });
   }
   return looped.pass === 0
     ? title

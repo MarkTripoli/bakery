@@ -130,6 +130,10 @@
   flex-direction: column;
   min-inline-size: 0;
 }
+.ui-stack[data-drop-active="true"] {
+  outline: var(--border-emphasis) dashed var(--color-fg);
+  outline-offset: var(--space-2);
+}
 .ui-stack[hidden] {
   display: none;
 }

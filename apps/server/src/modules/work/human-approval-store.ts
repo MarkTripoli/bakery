@@ -827,6 +827,7 @@ export async function readWorkflowStop(
        from bakery.decisions_ledger
       where organization_id = $1 and run_id = $2 and kind = 'stop'
         and subject_kind = 'run' and detail ? 'runStepId'
+      order by created_at desc, id desc
       limit 1`,
     [organizationId, runId],
   );

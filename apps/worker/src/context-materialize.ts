@@ -54,6 +54,11 @@ export type ContextMaterializeFault =
     readonly actual: string;
   }
   | {
+    readonly reason: "context_input_too_large";
+    readonly slot: string;
+    readonly path: string;
+  }
+  | {
     /** A path is already taken; two slots cannot share one file. */
     readonly reason: "context_input_path_repeated";
     readonly slot: string;

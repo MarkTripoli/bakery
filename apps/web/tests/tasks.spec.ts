@@ -2146,8 +2146,9 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   });
   await page.goto(`/tasks/${id}`);
   const notice = page.locator('[data-ui-region="run-stopped"]');
-  await expect(notice).toContainText("Run stopped");
-  await expect(notice).toContainText(reason);
+  await expect(notice).toHaveText(reason);
+  await expect(page.getByText("Run stopped", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Stopped", { exact: true })).toHaveCount(1);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Stopped",
   );
@@ -2221,6 +2222,7 @@ test("a phase review's row says its round and time, and every reviewer's row say
   await expect(reviewing).toContainText("Round 1 of 4");
   await expect(reviewing).toContainText("Repair review");
   await expect(reviewing).not.toContainText("· round");
+  await expect(reviewing).not.toContainText("· review");
   await expect(reviewing).not.toContainText("Running");
   await expect(reviewing).toContainText(/2 min \d+ s/);
   await expect(reviewing).toContainText(fresh);
@@ -2264,12 +2266,13 @@ test("two review rounds of one phase stay apart in the Step list while each row 
   await expect(
     page.getByRole("combobox", { name: "Step" }).locator("option"),
   ).toHaveText([
-    "Repair review · phase 2 of 2 · round 2",
-    "Repair review · phase 2 of 2 · round 3",
+    "Repair review · phase 2 of 2 · review 2",
+    "Repair review · phase 2 of 2 · review 3",
   ]);
   const rows = timeline(page).getByRole("listitem");
   await expect(rows).toHaveCount(2);
   await expect(timeline(page)).not.toContainText("· round");
+  await expect(timeline(page)).not.toContainText("· review");
   await expect(timeline(page)).toContainText("Round 2 of 4");
   await expect(timeline(page)).toContainText("Round 3 of 4");
 });
