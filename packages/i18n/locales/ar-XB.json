@@ -9176,6 +9176,10 @@
   "library.editor.start.scopeUnlisted": "⟪Takes effect after you save it to the Library and use it there.⟫",
   "library.editor.publishedUnlisted": "⟪Version {version} published⟫",
   "library.workflow.editor.unlisted.memberDraft": "⟪This workflow came from a conversation and is not in the Library yet. An administrator can publish it and save it to the Library.⟫",
-  "library.editor.team.panel.pingPong": "⟪The same two seats can pass work back and forth up to {max, plural, one {# time} other {# times}}.⟫",
-  "library.editor.publish.teamPingPong": "⟪{name}: the same two seats can pass work back and forth up to {max, plural, one {# time} other {# times}}. Before: {was}.⟫"
+  "tasks.run.phase": "⟪Phase {number, number} of {total, number}: {title}⟫",
+  "tasks.run.step.phase": "⟪{step} · phase {number, number} of {total, number}⟫",
+  "library.editor.group.eachPhase": "⟪For each phase of the plan⟫",
+  "library.editor.group.fixRounds": "⟪Up to {max, plural, one {# round} other {# rounds}}⟫",
+  "library.editor.team.panel.pingPong": "⟪Up to {max, plural, one {# handoff} other {# handoffs}} between the same two seats.⟫",
+  "library.editor.publish.teamPingPong": "⟪{name}: up to {max, plural, one {# handoff} other {# handoffs}} between the same two seats. Before: {was}.⟫"
 }

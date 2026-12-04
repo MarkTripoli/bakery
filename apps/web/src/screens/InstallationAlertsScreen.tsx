@@ -22,7 +22,7 @@ import {
   type MonitoringTab,
   MonitoringTabs,
 } from "./monitoring/MonitoringTabs.tsx";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const A = "installation.monitoring.alerts." as const;
 
@@ -119,7 +119,7 @@ export function InstallationAlertsScreen(
         {header}
         {props.state === "loading"
           ? (
-            <LoadingArea>
+            <LoadingArea page>
               <UI.Stack aria-busy="true" gap="compact">
                 <UI.Skeleton shape="row" />
                 <UI.Skeleton shape="row" />
@@ -127,7 +127,7 @@ export function InstallationAlertsScreen(
             </LoadingArea>
           )
           : (
-            <UI.ErrorState
+            <LoadFailed
               action={
                 <UI.Button onClick={props.onRetry} type="button">
                   {translate(`${A}retry`)}

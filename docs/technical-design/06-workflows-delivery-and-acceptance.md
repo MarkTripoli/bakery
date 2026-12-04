@@ -900,7 +900,7 @@ key in the effect ledger is not a compiler concern.
 | Nodes | depth 8; 200 authored; 1,000 expanded steps; 8 lanes |
 | `repeat.max` | 1..8, and at most `limits.maxRepairCycles` |
 | `repeat.min`, `repeat.allow` | optional; `1 <= min <= allow <= max` (`repeat_min_invalid`, `repeat_allow_invalid`); worst-case counting still uses `max` |
-| Durations | units `ms`, `s`, `m`, `h`, `d`; action `timeout`, `limits.maxDuration`, `wait.duration`, `wait.timeout`, `limits.wallClock` are 1s..24h (`duration_invalid` below, `timeout_exceeds_ceiling` above); `retry.backoff` 0s..1h |
+| Durations | units `ms`, `s`, `m`, `h`, `d`; action `timeout`, `limits.maxDuration`, `wait.duration`, `wait.timeout` are 1s..24h and `limits.wallClock` is 1s..7d (`duration_invalid` below, `timeout_exceeds_ceiling` above); `retry.backoff` 0s..1h |
 | Defaults | action `timeout` 30m capped by `limits.maxDuration`; `retry` `{maxAttempts: 1, backoff: 0, on: []}`; `limits.wallClock` 24h; `limits.maxAttempts` 1000 |
 | Retry | `maxAttempts` bounded by the registry entry; `on` is a subset of the registry faults |
 | Sets | `needs`, `requires`, `checks`, `retry.on` are sorted and reject duplicates; `requires` is the sorted union with registry capabilities. Step and lane lists keep authored order. |

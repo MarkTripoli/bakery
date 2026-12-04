@@ -5,6 +5,7 @@ import {
   rowActionGeometry,
 } from "./helpers/row-action-overlap.ts";
 import { shot } from "./helpers/real-api.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
@@ -325,6 +326,10 @@ test.describe("machines list states", () => {
         exact: true,
       }),
     ).toBeVisible();
+    await expectScene(
+      page.locator("[data-ui-component=emptyState]"),
+      "empty-workers",
+    );
     await shot(page, "machines-list-empty");
     // An administrator is invited to add one; no line says only administrators can.
     await still(page, "machines-admin-empty");
@@ -362,6 +367,10 @@ test.describe("machines list states", () => {
       .toHaveCount(1);
     await expect(page.getByRole("button", { name: "Add machine", exact: true }))
       .toBeVisible();
+    await expectScene(
+      page.locator("[data-ui-component=errorState]"),
+      "server-error",
+    );
     await shot(page, "machines-list-error");
     await still(page, "machines-error");
     await page.unrouteAll({ behavior: "ignoreErrors" });

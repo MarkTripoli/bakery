@@ -9176,6 +9176,10 @@
   "library.editor.start.scopeUnlisted": "⟦Ŧàķëš ëƒƒëçŧ àƒŧëŕ ÿôû šàṽë ïŧ ŧô ŧĥë Ļïƀŕàŕÿ àñð ûšë ïŧ ŧĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "library.editor.publishedUnlisted": "⟦Ṽëŕšïôñ {version} þûƀļïšĥëð ŧëšŧ çô⟧",
   "library.workflow.editor.unlisted.memberDraft": "⟦Ŧĥïš ŵôŕķƒļôŵ çàɱë ƒŕôɱ à çôñṽëŕšàŧïôñ àñð ïš ñôŧ ïñ ŧĥë Ļïƀŕàŕÿ ÿëŧ. Àñ àðɱïñïšŧŕàŧôŕ çàñ þûƀļïšĥ ïŧ àñð šàṽë ïŧ ŧô ŧĥë Ļïƀŕàŕÿ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
-  "library.editor.team.panel.pingPong": "⟦Ŧĥë šàɱë ŧŵô šëàŧš çàñ þàšš ŵôŕķ ƀàçķ àñð ƒôŕŧĥ ûþ ŧô {max, plural, one {# time} other {# times}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "library.editor.publish.teamPingPong": "⟦{name}: ŧĥë šàɱë ŧŵô šëàŧš çàñ þàšš ŵôŕķ ƀàçķ àñð ƒôŕŧĥ ûþ ŧô {max, plural, one {# time} other {# times}}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "tasks.run.phase": "⟦Þĥàšë {number, number} ôƒ {total, number}: {title} ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.run.step.phase": "⟦{step} · þĥàšë {number, number} ôƒ {total, number} ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "library.editor.group.eachPhase": "⟦Ƒôŕ ëàçĥ þĥàšë ôƒ ŧĥë þļàñ ŧëšŧ çô⟧",
+  "library.editor.group.fixRounds": "⟦Ûþ ŧô {max, plural, one {# round} other {# rounds}} ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "library.editor.team.panel.pingPong": "⟦Ûþ ŧô {max, plural, one {# handoff} other {# handoffs}} ƀëŧŵëëñ ŧĥë šàɱë ŧŵô šëàŧš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.editor.publish.teamPingPong": "⟦{name}: ûþ ŧô {max, plural, one {# handoff} other {# handoffs}} ƀëŧŵëëñ ŧĥë šàɱë ŧŵô šëàŧš. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

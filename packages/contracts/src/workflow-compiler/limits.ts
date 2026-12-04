@@ -45,8 +45,8 @@ export const WORKFLOW_COMPILER_LIMITS = Object.freeze({
   durationMinMs: 1_000,
   /** Timeout applied when an action declares none. */
   defaultActionTimeoutMs: 30 * 60 * 1_000,
-  /** Largest accepted action timeout, maxDuration, wait and wall-clock duration. */
   durationMaxMs: 24 * 60 * 60 * 1_000,
+  wallClockMaxMs: 7 * 24 * 60 * 60 * 1_000,
   /** Largest accepted retry backoff. */
   backoffMaxMs: 60 * 60 * 1_000,
   /** Largest accepted `maxFindings` limit. */

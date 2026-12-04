@@ -10,6 +10,7 @@ import {
 } from "./helpers/issues-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
@@ -450,6 +451,7 @@ for (
       await expect(
         row(page, 201).getByRole("button", { name: /^Start work/ }),
       ).toHaveCount(0);
+      await expect(page.locator('[data-ui-component="scene"]')).toHaveCount(0);
       failing = false;
       await page.getByRole("button", { name: "Try again" }).click();
       await expect(banner).toHaveCount(0);
@@ -458,6 +460,25 @@ for (
           name: "Start work on #201 Add invoice export",
         }),
       ).toBeVisible();
+    });
+
+    test("issues that cannot be read take the page with the server-error scene", async ({ page }) => {
+      await issuesFixture(page);
+      await page.route(
+        (url) => url.pathname === "/v1/external-tickets",
+        (route) =>
+          route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "INTERNAL" } }),
+          }),
+      );
+      await page.goto("/issues");
+      const error = page.locator('[data-ui-component="errorState"]');
+      await expect(error).toContainText("Issues could not be loaded.");
+      await expectScene(error, "server-error");
+      await page.mouse.move(700, 700);
+      await still(page, "issues-error");
     });
 
     test("a member is told who can read a repository never read", async ({ page }) => {

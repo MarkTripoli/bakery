@@ -27,7 +27,7 @@ export function SharedFrame(
 export function SharedLoading() {
   const { translate } = useI18n();
   return (
-    <LoadingArea>
+    <LoadingArea page>
       <UI.Stack
         aria-busy="true"
         aria-label={translate("notifications.loading")}

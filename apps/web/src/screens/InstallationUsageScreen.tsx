@@ -19,7 +19,7 @@ import {
   USAGE_PERIODS,
   type UsagePeriod,
 } from "./usage/usage-window.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * Installation-wide usage, for installation administrators.
@@ -405,7 +405,7 @@ export function InstallationUsageScreen(
           )
           : state === "loading"
           ? (
-            <LoadingArea>
+            <LoadingArea page>
               <UI.Stack
                 aria-label={translate("installation.usage.loading")}
                 role="status"
@@ -424,7 +424,7 @@ export function InstallationUsageScreen(
           )
           : state === "error"
           ? (
-            <UI.ErrorState
+            <LoadFailed
               action={
                 <UI.Button onClick={onRetry}>
                   {translate("installation.usage.retry")}

@@ -14,6 +14,7 @@ import type {
 } from "../execution/shared.ts";
 import { requestRunStageApproval } from "../conversation/approvals.ts";
 import { evaluateReviewedChecks } from "./candidate.ts";
+import { laterPhasesRemain } from "./plan-run-view.ts";
 import {
   assertIndependentReviewer,
   REVIEW_NOT_INDEPENDENT_REASON,
@@ -80,6 +81,7 @@ type ReviewJob = {
   readonly input: unknown;
   readonly runId: string;
   readonly runStepId: string;
+  readonly stepKey: string;
   readonly checkpoints: number;
 };
 
@@ -88,6 +90,7 @@ type JobRow = {
   input: unknown;
   run_id: string;
   run_step_id: string;
+  step_key: string;
   checkpoints: number;
 };
 
@@ -111,6 +114,7 @@ async function loadReviewJob(
 ): Promise<ReviewJob> {
   const result = await transaction.query<JobRow>(
     `select job.action, job.input, step.id as run_step_id, run.id as run_id,
+            step.step_key,
             case when jsonb_typeof(job.current_checkpoints) = 'array'
                  then jsonb_array_length(job.current_checkpoints)
                  else 1 end as checkpoints
@@ -133,6 +137,7 @@ async function loadReviewJob(
     input: row.input,
     runId: row.run_id,
     runStepId: row.run_step_id,
+    stepKey: row.step_key,
     checkpoints: Number(row.checkpoints),
   };
 }
@@ -194,6 +199,7 @@ export async function finalizeReview(
   const facts = await loadRunLoopFacts(transaction, {
     organizationId,
     runId: job.runId,
+    reviewStepKey: job.stepKey,
   });
   const limits = facts.reviewLoop;
   if (limits === null) return null;
@@ -394,7 +400,10 @@ async function applyDecision(
   },
 ): Promise<void> {
   const { outcome } = input;
-  if (outcome.decision === "proceed") {
+  if (
+    outcome.decision === "proceed" &&
+    !await laterPhasesRemain(transaction, input)
+  ) {
     await requestRunStageApproval(transaction, {
       organizationId: input.organizationId,
       runId: input.runId,

@@ -364,7 +364,7 @@ export function InstallationIntegrationsScreen(
           <>
             {view === "loading"
               ? (
-                <LoadingArea>
+                <LoadingArea page>
                   <UI.AlertBanner aria-busy="true" tone="information">
                     {translate("settings.integrations.loading")}
                   </UI.AlertBanner>

@@ -50,6 +50,8 @@ export type TreeGroup = {
   readonly label: GroupLabel;
   readonly max?: number;
   readonly loop?: TreeLoop;
+  readonly named?: string;
+  readonly perPhase?: true;
   /** The nodes inside it, drawn under the label. */
   readonly children: readonly TreeNode[];
   readonly lanes?: readonly (readonly TreeNode[])[];
@@ -143,7 +145,14 @@ function withKind(node: Record<string, unknown>): Record<string, unknown> {
   }
   if (node.forEach !== undefined) {
     const each = record(node.forEach);
-    return { ...node, kind: "forEach", max: each.max, steps: each.steps };
+    return {
+      ...node,
+      kind: "forEach",
+      max: each.max,
+      items: each.items,
+      as: each.as,
+      steps: each.steps,
+    };
   }
   if (node.route !== undefined) {
     const route = record(node.route);
@@ -492,16 +501,20 @@ function drawNode(
   }
   if (kind === "forEach") {
     const max = maxOf(node);
+    const perPhase = loopsOverPhases(node);
+    const id = anonymousId(counter, "group");
+    const children = drawNodes(
+      Array.isArray(node.steps) ? node.steps : [],
+      counter,
+      [...path, "steps"],
+    );
     return [{
       kind: "group",
-      id: anonymousId(counter, "group"),
+      id,
       label: "each",
       ...(max === undefined ? {} : { max }),
-      children: drawNodes(
-        Array.isArray(node.steps) ? node.steps : [],
-        counter,
-        [...path, "steps"],
-      ),
+      ...(perPhase ? { perPhase, ...nameOf(node) } : {}),
+      children: perPhase ? children.map(fixOfEachPhase) : children,
       editedInCode: true,
     }];
   }
@@ -538,6 +551,25 @@ function drawNode(
     problem: "unknown",
     code: kind === "" ? JSON.stringify(raw).slice(0, 120) : kind,
   }];
+}
+
+function nameOf(node: Record<string, unknown>): Pick<TreeGroup, "named"> {
+  const named = text(node.name);
+  return named === "" ? {} : { named };
+}
+
+function loopsOverPhases(node: Record<string, unknown>): boolean {
+  const path = typeof node.items === "string"
+    ? node.items.split(".")
+    : record(node.items).path;
+  return node.as === "phase" && Array.isArray(path) &&
+    path.slice(-2).join(".") === "facts.phases";
+}
+
+function fixOfEachPhase(node: TreeNode): TreeNode {
+  return node.kind === "group" && node.label === "fix"
+    ? { ...node, perPhase: true }
+    : node;
 }
 
 function routeOf(node: Record<string, unknown>): TreeRoute {

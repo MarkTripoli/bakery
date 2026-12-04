@@ -7,7 +7,7 @@ import {
 } from "@bakery/contracts/check-evidence";
 import { StandardError } from "@bakery/contracts/http";
 import { candidateHeadSha } from "@bakery/persistence/repository-admission";
-import { loopSnapshotOf } from "./plan-run-view.ts";
+import { laterPhasesRemain, loopSnapshotOf } from "./plan-run-view.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import type { DecisionCheckFact } from "../review-loop/decision.ts";
 import type { CandidateIdentity } from "./identity.ts";
@@ -46,6 +46,7 @@ export const DELIVERY_BLOCKED_REASONS = Object.freeze(
     "decision_stop",
     "decision_repair_pending",
     "candidate_moved",
+    "phases_remaining",
     "checks_blocked",
     "review_missing",
   ] as const,
@@ -295,6 +296,7 @@ async function stageApprovalReason(
  * - `decision_repair_pending`: the latest decision selected a repair that has
  *   not been reviewed yet;
  * - `candidate_moved`: the latest `proceed` judged a different head;
+ * - `phases_remaining`: the plan has phases that are not built yet;
  * - `checks_blocked`: a required check of the policy that decision was taken
  *   under is not a fresh pass for this head right now;
  * - `review_missing`: no approved review cycle exists for this head;
@@ -375,12 +377,16 @@ export async function evaluateDeliveryCandidate(
       if (review === null || review.status !== "approved") {
         reasons.push("review_missing");
       }
-      const approval = await stageApprovalReason(transaction, {
-        organizationId,
-        runId,
-        deliveryDecisionId: decision.id,
-      });
-      if (approval) reasons.push(approval);
+      if (await laterPhasesRemain(transaction, input)) {
+        reasons.push("phases_remaining");
+      } else {
+        const approval = await stageApprovalReason(transaction, {
+          organizationId,
+          runId,
+          deliveryDecisionId: decision.id,
+        });
+        if (approval) reasons.push(approval);
+      }
     }
   }
   return {

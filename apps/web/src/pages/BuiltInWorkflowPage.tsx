@@ -24,7 +24,7 @@ import { treeOf } from "./library/workflow-tree.ts";
 import { WorkflowDiagram } from "./library/WorkflowDiagram.tsx";
 import { DiagramViewSwitch, useDiagramView } from "./library/diagram-view.tsx";
 import { presetCopy } from "./task-composer-labels.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 // A read-only diagram reports nothing: the problems in it belong to a draft.
 const EMPTY_PROBLEMS: ReadonlyMap<string, string> = new Map();
@@ -83,7 +83,7 @@ export function BuiltInWorkflowPage(
         {breadcrumbs}
         <UI.SettingsContent data-testid="builtin-workflow-page" variant="wide">
           {heading}
-          <LoadingArea>
+          <LoadingArea page>
             <UI.Stack gap="standard" aria-busy="true">
               <UI.Text variant="muted" role="status">
                 {translate("library.workflow.loading" as never)}
@@ -125,7 +125,8 @@ export function BuiltInWorkflowPage(
             : refuses(presets.error)
             ? <NoAccess page={translate("library.title" as never)} />
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={presets.error}
                 title={translate(
                   (asyncKindForError(presets.error) === "offline"
                     ? "library.offlineTitle"

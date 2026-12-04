@@ -815,7 +815,11 @@ export const WorkflowSemanticDocumentSchema = z.object({
     "Declared workflow inputs by name.",
   ),
   limits: z.object({
-    wallClockMs: durationMsSchema.min(1000),
+    wallClockMs: z.number().int().min(1000).max(
+      WORKFLOW_COMPILER_LIMITS.wallClockMaxMs,
+    ).describe(
+      "Worst-case active time of the workflow in milliseconds, at most seven days.",
+    ),
     maxCostUsd: z.number().min(0).max(10_000).optional().describe(
       "Workflow spend ceiling in US dollars.",
     ),

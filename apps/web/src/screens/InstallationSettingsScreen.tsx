@@ -64,7 +64,7 @@ export function InstallationSettingsScreen(
           <UI.Text variant="muted">
             {translate("settings.installation.description")}
           </UI.Text>
-          <OfflineRead />
+          <OfflineRead page />
         </UI.Stack>
       </UI.SettingsContent>
     );

@@ -2382,7 +2382,7 @@ function shapeLimits(
       "wallClock",
       path,
       WORKFLOW_COMPILER_LIMITS.durationMinMs,
-      WORKFLOW_COMPILER_LIMITS.durationMaxMs,
+      WORKFLOW_COMPILER_LIMITS.wallClockMaxMs,
     );
     if (ms === undefined) failed = true;
     else limits.wallClockMs = ms;

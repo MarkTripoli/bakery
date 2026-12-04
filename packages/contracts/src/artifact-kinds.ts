@@ -24,6 +24,7 @@ export const PLATFORM_RULE_TYPES = Object.freeze(
     "mediaType",
     "maxBytes",
     "linesAtMost",
+    "numberedPhases",
     "probedMediaType",
     "maxPixels",
     "maxDurationSeconds",
@@ -88,6 +89,56 @@ export const FACT_TYPES = Object.freeze(
   ["string", "integer", "number", "boolean", "timestamp"] as const,
 );
 export type FactType = typeof FACT_TYPES[number];
+
+export const MAX_DOCUMENT_PHASES = 12;
+export const MAX_DOCUMENT_PHASE_TITLE = 200;
+
+export const DocumentPhaseSchema = z.object({
+  number: z.number().int().min(1).max(MAX_DOCUMENT_PHASES).describe(
+    "Position of the phase in the document, counted from 1.",
+  ),
+  total: z.number().int().min(1).max(MAX_DOCUMENT_PHASES).describe(
+    "How many phases the document has.",
+  ),
+  title: z.string().min(1).max(MAX_DOCUMENT_PHASE_TITLE).describe(
+    "Title written on the phase heading.",
+  ),
+}).strict().describe("One numbered phase of a plan or structure outline.");
+
+export type DocumentPhase = Readonly<z.infer<typeof DocumentPhaseSchema>>;
+
+const PHASE_HEADING =
+  /^##[ \t]+Phase[ \t]+(\d+)[ \t]*:[ \t]*(\S.*?)(?:[ \t]+#+)?[ \t]*$/;
+const CODE_FENCE = /^[ \t]{0,3}(`{3,}|~{3,})(.*)$/;
+
+export function documentPhases(text: string): readonly DocumentPhase[] | null {
+  const headings: { number: number; title: string }[] = [];
+  let fence: string | undefined;
+  for (const line of text.split(/\r?\n/)) {
+    const [, marker, info] = CODE_FENCE.exec(line) ?? [];
+    if (fence !== undefined) {
+      if (marker?.startsWith(fence) && info!.trim() === "") fence = undefined;
+      continue;
+    }
+    if (marker !== undefined) {
+      fence = marker;
+      continue;
+    }
+    const heading = PHASE_HEADING.exec(line);
+    if (heading) {
+      headings.push({ number: Number(heading[1]), title: heading[2]! });
+    }
+  }
+  const total = headings.length;
+  const wellFormed = total > 0 && total <= MAX_DOCUMENT_PHASES &&
+    headings.every((heading, index) =>
+      heading.number === index + 1 &&
+      [...heading.title].length <= MAX_DOCUMENT_PHASE_TITLE
+    );
+  return wellFormed
+    ? headings.map(({ number, title }) => ({ number, total, title }))
+    : null;
+}
 
 /** Upper bounds, so a kind cannot be used to make publication unbounded work. */
 export const MAX_KIND_RULES = 20;
@@ -239,6 +290,7 @@ function markdownDocumentKind(
   key: string,
   name: string,
   description: string,
+  content: readonly ArtifactKindRule["type"][] = [],
 ): ArtifactKindDefinition {
   return ArtifactKindDefinitionSchema.parse({
     key: `${RESERVED_ARTIFACT_KIND_PREFIX}${key}`,
@@ -258,6 +310,7 @@ function markdownDocumentKind(
         severity: "require",
         options: { value: BUILT_IN_DOCUMENT_MAX_BYTES },
       },
+      ...content.map((type) => ({ type, severity: "require", options: {} })),
     ],
   });
 }
@@ -286,11 +339,13 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
       "structure-outline",
       "Structure outline",
       "The files and parts the change touches, in the order to build them.",
+      ["numberedPhases"],
     ),
     markdownDocumentKind(
       "plan",
       "Plan",
       "The phases of a change, each with the checks that prove it is done.",
+      ["numberedPhases"],
     ),
     markdownDocumentKind(
       "prd",
@@ -315,6 +370,28 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
   ].map((definition) => [definition.key, definition]),
 );
 export type ArtifactKindRule = z.output<typeof ArtifactKindRuleSchema>;
+
+export function yieldsDocumentPhases(
+  definition: ArtifactKindDefinition,
+): boolean {
+  return definition.rules.some((rule) => rule.type === "numberedPhases");
+}
+
+export const DOCUMENT_PHASES_METADATA = "documentPhases";
+
+export function withDocumentPhases(
+  metadata: Readonly<Record<string, unknown>>,
+  definition: ArtifactKindDefinition | undefined,
+  content: Uint8Array,
+): Record<string, unknown> {
+  const { [DOCUMENT_PHASES_METADATA]: _claimed, ...rest } = metadata;
+  const phases = definition && yieldsDocumentPhases(definition)
+    ? documentPhases(new TextDecoder().decode(content))
+    : null;
+  return phases === null
+    ? rest
+    : { ...rest, [DOCUMENT_PHASES_METADATA]: phases };
+}
 export type ArtifactKindFact = z.output<typeof ArtifactKindFactSchema>;
 
 /**
@@ -677,6 +754,11 @@ function applyRule(
     const length = [...text].length;
     return length <= value ? null : defect(
       `Kind ${definition.key} allows at most ${value} characters, and the document has ${length}.`,
+    );
+  }
+  if (rule.type === "numberedPhases") {
+    return documentPhases(text) !== null ? null : defect(
+      `Kind ${definition.key} needs one to ${MAX_DOCUMENT_PHASES} phase headings written as "## Phase 1: Title", numbered from 1 with no gaps.`,
     );
   }
   // linesAtMost: a trailing newline ends the last line rather than starting an
