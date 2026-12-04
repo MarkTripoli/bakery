@@ -215,6 +215,7 @@ export class Uploads {
   readonly #listeners = new Set<() => void>();
   readonly #expiries = new Set<ReturnType<typeof setTimeout>>();
   #snapshot: readonly Upload[] = [];
+  #unwatch: (() => void) | null = null;
 
   constructor(options: UploadsOptions) {
     this.#options = options;
@@ -321,7 +322,24 @@ export class Uploads {
     this.#publish();
   }
 
+  #followConnection(): void {
+    if (this.#jobs.length === 0) {
+      this.#unwatch?.();
+      this.#unwatch = null;
+      return;
+    }
+    this.#unwatch ??= this.#options.connection.watch(() => this.#publish());
+  }
+
+  #shown(job: Job): UploadStep {
+    const waiting = !job.running && job.state.step === "sending";
+    return waiting && !this.#options.connection.online()
+      ? { step: "paused" }
+      : job.state;
+  }
+
   #publish(): void {
+    this.#followConnection();
     this.#snapshot = this.#jobs.map((job) => ({
       key: job.key,
       name: job.file.name,
@@ -329,7 +347,7 @@ export class Uploads {
       sent: job.sent,
       folderId: folderOf(job.target),
       replaces: job.target.kind === "nextVersion" ? job.target.path : null,
-      state: job.state,
+      state: this.#shown(job),
     }));
     for (const listener of this.#listeners) listener();
   }
