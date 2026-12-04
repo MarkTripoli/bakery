@@ -6762,10 +6762,18 @@ test.describe("a video task", () => {
           { key: "approve", state: "skipped" },
           { key: "publish", state: "skipped" },
         ],
+        scenes: videoRead().scenes.map((scene) =>
+          scene.number === 2
+            ? { ...scene, state: "ready", durationMs: 7000 }
+            : scene.number === 4
+            ? { ...scene, shows: "The team sees the finished upload" }
+            : scene
+        ),
       }),
     );
     const row = videoPanel(page).locator('[data-scene="4"]');
     await expect(row).toContainText("Not started");
+    await expect(row).toContainText("The team sees the finished upload");
     await expect(row).not.toContainText("Waiting");
     await page.mouse.move(5, 5);
     await still(page, "task-video-scenes-after-failure");
