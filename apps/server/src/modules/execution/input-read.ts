@@ -3,9 +3,15 @@ import type { Context } from "hono";
 import { z } from "zod";
 import { StandardError } from "@bakery/contracts/http";
 import { jsonResponse } from "./http.ts";
+import {
+  LAZY_CONTEXT_INPUT_BYTES,
+  parseWorkerInputRange,
+  type WorkerInputRange,
+} from "@bakery/contracts/worker-input-read";
 import type { PgTransactionClient } from "@bakery/persistence";
-import { readRunFolderFiles } from "../work/run-input-folders.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { recordStepRead } from "../knowledge/step-read-set.ts";
+import { readRunFolderFiles } from "../work/run-input-folders.ts";
 import { readBlobBytes } from "../knowledge/reads.ts";
 import { claimAttempt, reassertAttempt } from "./attempt-claim.ts";
 import {
@@ -70,6 +76,7 @@ type PinnedInputRow = {
   pinned_sha256: string;
   pinned_size_bytes: number;
   content: Uint8Array | null;
+  lazy: boolean;
   blob_id: string | null;
   sha256: string;
   size_bytes: number;
@@ -81,7 +88,7 @@ type InputReadOptions = ExecutionRouteOptions & {
 };
 
 async function pinnedBytes(
-  row: PinnedInputRow,
+  row: Pick<PinnedInputRow, "content" | "blob_id" | "sha256" | "size_bytes">,
   organizationId: string,
   store: OrganizationBlobStore | undefined,
 ): Promise<Uint8Array> {
@@ -97,6 +104,222 @@ async function pinnedBytes(
     sha256: row.sha256,
     size_bytes: Number(row.size_bytes),
   });
+}
+
+function rangeQuery(context: Context): WorkerInputRange | null | undefined {
+  const query = context.req.query();
+  const asked = ["versionId", "offset", "length"].some((key) =>
+    query[key] !== undefined
+  );
+  if (!asked) return undefined;
+  return parseWorkerInputRange(query);
+}
+
+type RangeScope = Readonly<
+  { organizationId: string; runId: string; attemptId: string }
+>;
+
+type RangeSlice = Readonly<{
+  digest: string;
+  sizeBytes: number;
+  bytes: Uint8Array;
+  read:
+    | Readonly<
+      {
+        entryId: string;
+        versionId: string | null;
+        artifactVersionId: string | null;
+      }
+    >
+    | null;
+}>;
+
+type PinnedRangeRow = {
+  entry_id: string | null;
+  pinned_sha256: string;
+  pinned_size_bytes: number | string;
+  sha256: string;
+  size_bytes: number | string;
+  blob_id: string | null;
+  slice: Uint8Array | null;
+};
+
+function assertWithin(range: WorkerInputRange, sizeBytes: number): void {
+  if (range.offset + range.length > sizeBytes) {
+    throw new StandardError({ code: "RANGE_NOT_SATISFIABLE" });
+  }
+}
+
+const LARGEST_INLINE_SLICE_OFFSET = 2 ** 31 - 2;
+
+function inlineSliceOffset(range: WorkerInputRange): number {
+  return Math.min(range.offset, LARGEST_INLINE_SLICE_OFFSET);
+}
+
+function heldSlice(slice: Uint8Array | null): Uint8Array {
+  if (slice === null) {
+    throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
+  }
+  return new Uint8Array(slice);
+}
+
+async function artifactRange(
+  transaction: PgTransactionClient,
+  options: InputReadOptions,
+  scope: RangeScope,
+  range: WorkerInputRange,
+): Promise<RangeSlice | undefined> {
+  const found = await transaction.query<PinnedRangeRow>(
+    `select e.id as entry_id, p.sha256 as pinned_sha256,
+            p.size_bytes as pinned_size_bytes, v.sha256, v.size_bytes,
+            v.blob_id,
+            case when v.blob_id is null
+              then substring(v.content from $4::int + 1 for $5::int)
+            end as slice
+       from bakery.run_input_pins p
+       join bakery.artifact_versions v
+         on v.organization_id = p.organization_id
+        and v.id = p.artifact_version_id
+       left join bakery.storage_entries e
+         on e.organization_id = p.organization_id
+        and e.artifact_id = p.artifact_id
+      where p.organization_id = $1 and p.run_id = $2
+        and p.artifact_version_id = $3
+      order by p.created_at asc, p.id asc
+      limit 1`,
+    [
+      scope.organizationId,
+      scope.runId,
+      range.versionId,
+      inlineSliceOffset(range),
+      range.length,
+    ],
+  );
+  const row = found.rows[0];
+  if (!row) return undefined;
+  const sizeBytes = Number(row.pinned_size_bytes);
+  assertWithin(range, sizeBytes);
+  if (
+    row.sha256 !== row.pinned_sha256 || Number(row.size_bytes) !== sizeBytes
+  ) {
+    throw new StandardError({ code: "PRECONDITION_FAILED" });
+  }
+  let bytes: Uint8Array;
+  if (row.blob_id === null) {
+    bytes = heldSlice(row.slice);
+  } else {
+    bytes = await blobRange(
+      options.storageBlobStore,
+      scope.organizationId,
+      { sha256: row.pinned_sha256, sizeBytes },
+      range,
+    );
+  }
+  return {
+    digest: row.pinned_sha256,
+    sizeBytes,
+    bytes,
+    read: row.entry_id === null ? null : {
+      entryId: row.entry_id,
+      versionId: null,
+      artifactVersionId: range.versionId,
+    },
+  };
+}
+
+function blobRange(
+  store: OrganizationBlobStore | undefined,
+  organizationId: string,
+  stored: Readonly<{ sha256: string; sizeBytes: number }>,
+  range: WorkerInputRange,
+): Promise<Uint8Array> {
+  if (!store) throw new StandardError({ code: "INTERNAL" });
+  return store.readRange(
+    organizationId,
+    stored.sha256,
+    stored.sizeBytes,
+    range.offset,
+    range.length,
+  );
+}
+
+async function workingFileRange(
+  transaction: PgTransactionClient,
+  options: InputReadOptions,
+  scope: RangeScope,
+  range: WorkerInputRange,
+): Promise<RangeSlice | undefined> {
+  const file = (await readRunFolderFiles(transaction, scope)).find((item) =>
+    item.artifactId === null && item.versionId === range.versionId
+  );
+  if (!file) return undefined;
+  assertWithin(range, file.sizeBytes);
+  const found = await transaction.query<
+    { blob_id: string | null; slice: Uint8Array | null }
+  >(
+    `select blob_id, substring(content from $3::int + 1 for $4::int) as slice
+       from bakery.storage_file_versions
+      where organization_id = $1 and id = $2`,
+    [
+      scope.organizationId,
+      file.versionId,
+      inlineSliceOffset(range),
+      range.length,
+    ],
+  );
+  const row = found.rows[0];
+  const bytes = row?.blob_id && row.slice === null
+    ? await blobRange(
+      options.storageBlobStore,
+      scope.organizationId,
+      file,
+      range,
+    )
+    : heldSlice(row?.slice ?? null);
+  return {
+    digest: file.sha256,
+    sizeBytes: file.sizeBytes,
+    bytes,
+    read: {
+      entryId: file.entryId,
+      versionId: file.versionId,
+      artifactVersionId: null,
+    },
+  };
+}
+
+async function readPinnedRange(
+  transaction: PgTransactionClient,
+  options: InputReadOptions,
+  scope: RangeScope,
+  range: WorkerInputRange,
+) {
+  const slice = await artifactRange(transaction, options, scope, range) ??
+    await workingFileRange(transaction, options, scope, range);
+  if (!slice) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  if (slice.bytes.byteLength !== range.length) {
+    throw new StandardError({ code: "PRECONDITION_FAILED" });
+  }
+  if (slice.read !== null) {
+    await recordStepRead(transaction, {
+      organizationId: scope.organizationId,
+      attemptId: scope.attemptId,
+      agentSessionId: null,
+      ...slice.read,
+      sha256: slice.digest,
+      pinned: true,
+    });
+  }
+  return {
+    attemptId: scope.attemptId,
+    runId: scope.runId,
+    versionId: range.versionId,
+    digest: slice.digest,
+    sizeBytes: slice.sizeBytes,
+    offset: range.offset,
+    length: range.length,
+    contentBase64: toBase64(slice.bytes),
+  };
 }
 
 /**
@@ -132,6 +355,8 @@ export async function inputReadRoute(
 ): Promise<Response> {
   const attemptId = readAttemptId(context);
   const proof = readProof(context.req.raw.headers);
+  const range = rangeQuery(context);
+  if (range === null) throw new StandardError({ code: "MALFORMED_REQUEST" });
   const result = await workerTransaction(
     options.database,
     context.req.raw.headers,
@@ -159,23 +384,58 @@ export async function inputReadRoute(
       const runId = run.rows[0]?.run_id;
       if (!runId) throw new StandardError({ code: "INTERNAL" });
 
+      if (range !== undefined) {
+        const ranged = await readPinnedRange(
+          transaction,
+          options,
+          {
+            organizationId: identity.host.organization_id,
+            runId,
+            attemptId,
+          },
+          range,
+        );
+        await reassertAttempt(claimed);
+        return ranged;
+      }
+
       // Scoped by this attempt's run, not by "the version exists": another
       // run's pins are not this run's context even in the same organization.
       const rows = await transaction.query<PinnedInputRow>(
         `select p.artifact_version_id, p.artifact_id,
                 p.sha256 as pinned_sha256, p.size_bytes as pinned_size_bytes,
-                v.content, v.blob_id, v.sha256, v.size_bytes, v.media_type
+                case when p.size_bytes > $3 then null else v.content end
+                  as content,
+                p.size_bytes > $3 as lazy,
+                v.blob_id, v.sha256, v.size_bytes, v.media_type
            from bakery.run_input_pins p
            join bakery.artifact_versions v
              on v.organization_id = p.organization_id
             and v.id = p.artifact_version_id
           where p.organization_id = $1 and p.run_id = $2
           order by p.created_at asc, p.id asc`,
-        [identity.host.organization_id, runId],
+        [identity.host.organization_id, runId, LAZY_CONTEXT_INPUT_BYTES],
       );
 
       const items = [];
       for (const row of rows.rows) {
+        if (row.lazy) {
+          if (
+            row.sha256 !== row.pinned_sha256 ||
+            digits(row.size_bytes) !== digits(row.pinned_size_bytes)
+          ) {
+            throw new StandardError({ code: "PRECONDITION_FAILED" });
+          }
+          items.push({
+            artifactVersionId: row.artifact_version_id,
+            artifactId: row.artifact_id,
+            digest: row.pinned_sha256,
+            sizeBytes: Number(row.pinned_size_bytes),
+            mediaType: row.media_type,
+            lazy: true,
+          });
+          continue;
+        }
         const bytes = await pinnedBytes(
           row,
           identity.host.organization_id,
@@ -200,10 +460,11 @@ export async function inputReadRoute(
         });
       }
 
-      const files = await readWorkingFolderFiles(transaction, {
-        organizationId: identity.host.organization_id,
-        runId,
-      });
+      const files = await readWorkingFolderFiles(
+        transaction,
+        options.storageBlobStore,
+        { organizationId: identity.host.organization_id, runId },
+      );
 
       const afterGather = afterGatherForTest;
       if (afterGather) {
@@ -224,6 +485,7 @@ export async function inputReadRoute(
 
 async function readWorkingFolderFiles(
   transaction: PgTransactionClient,
+  store: OrganizationBlobStore | undefined,
   scope: Readonly<{ organizationId: string; runId: string }>,
 ) {
   const pinned = new Map(
@@ -233,28 +495,46 @@ async function readWorkingFolderFiles(
   );
   if (pinned.size === 0) return [];
   const rows = await transaction.query<
-    { id: string; content: Uint8Array | null }
+    {
+      id: string;
+      content: Uint8Array | null;
+      blob_id: string | null;
+      lazy: boolean;
+    }
   >(
-    `select id, content from bakery.storage_file_versions
+    `select id, blob_id,
+            case when size_bytes > $3 then null else content end as content,
+            size_bytes > $3 and (content is not null or blob_id is not null)
+              as lazy
+       from bakery.storage_file_versions
       where organization_id = $1 and id = any($2::uuid[])`,
-    [scope.organizationId, [...pinned.keys()]],
+    [scope.organizationId, [...pinned.keys()], LAZY_CONTEXT_INPUT_BYTES],
   );
-  const held = new Map(rows.rows.map((row) => [row.id, row.content]));
+  const held = new Map(rows.rows.map((row) => [row.id, row]));
   const files = [];
   for (const [versionId, file] of pinned) {
-    const content = held.get(versionId);
-    if (!content) {
-      throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
+    const row = held.get(versionId);
+    const shared = {
+      fileVersionId: versionId,
+      digest: file.sha256,
+      mediaType: file.mediaType,
+    };
+    if (row?.lazy) {
+      files.push({ ...shared, sizeBytes: file.sizeBytes, lazy: true });
+      continue;
     }
-    const bytes = new Uint8Array(content);
+    if (!row) throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
+    const bytes = await pinnedBytes(
+      { ...row, sha256: file.sha256, size_bytes: file.sizeBytes },
+      scope.organizationId,
+      store,
+    );
     if (await sha256Bytes(bytes) !== file.sha256) {
       throw new StandardError({ code: "PRECONDITION_FAILED" });
     }
     files.push({
-      fileVersionId: versionId,
-      digest: file.sha256,
+      ...shared,
       sizeBytes: bytes.length,
-      mediaType: file.mediaType,
       contentBase64: toBase64(bytes),
     });
   }

@@ -114961,7 +114961,7 @@ export const clientManifest = {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
+          "description": "Most the pinned inputs a run reads whole (8 MiB or less each, attached files and given folders together) may add up to; larger files are read by range and do not count. Past it a run start is refused with 422 attachments_too_large."
         }
       },
       "required": [
@@ -121089,6 +121089,15 @@ export const clientManifest = {
                 "maxLength": 65536,
                 "description": "Absolute path of the hit in the tree, for example /projects/<project>/artifacts/<work item>/plan.md or /library/skills/<slug>."
               },
+              "folderNames": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Names of the folders above a file hit, top first, as the folder listing shows them, so a work item folder reads as its title; empty for a library item. Each array item follows this format."
+                },
+                "description": "Names of the folders above a file hit, top first, as the folder listing shows them, so a work item folder reads as its title; empty for a library item."
+              },
               "name": {
                 "type": "string",
                 "maxLength": 65536,
@@ -121386,6 +121395,7 @@ export const clientManifest = {
               "entryId",
               "itemId",
               "path",
+              "folderNames",
               "name",
               "kind",
               "mediaType",

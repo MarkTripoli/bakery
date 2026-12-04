@@ -11,7 +11,15 @@ export function createExecutionRoutes(
   options: ExecutionRoutesOptions,
 ): Hono<{ Variables: AuthVariables }> {
   const app = createBaseExecutionRoutes(options);
-  app.route("/", createArtifactResourceRoutes(options));
+  app.route(
+    "/",
+    createArtifactResourceRoutes({
+      ...options,
+      ...(options.storageBlobStore === undefined
+        ? {}
+        : { blobStore: options.storageBlobStore }),
+    }),
+  );
   app.post(
     "/v1/worker/attempts/:id/artifacts",
     (context) => artifact(context, options),

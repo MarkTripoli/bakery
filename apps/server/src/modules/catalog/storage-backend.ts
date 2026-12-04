@@ -204,6 +204,20 @@ export class DatabaseSkillObjectStore implements SkillObjectStore {
     );
   }
 
+  async readRange(
+    objectKey: string,
+    expectedSize: number,
+    offset: number,
+    length: number,
+  ): Promise<Uint8Array> {
+    return await (await this.#active()).store.readRange(
+      objectKey,
+      expectedSize,
+      offset,
+      length,
+    );
+  }
+
   async stat(objectKey: string): Promise<{ sizeBytes: number } | null> {
     return await (await this.#active()).store.stat(objectKey);
   }

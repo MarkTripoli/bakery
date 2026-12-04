@@ -14,6 +14,7 @@ import {
   presetBudgetPolicy,
   seedPresetRepository,
 } from "../helpers/fixed-coding-preset.ts";
+import { uploadBlob } from "../helpers/blob-upload.ts";
 import { publishWorkflow } from "../helpers/pinned-rules.ts";
 import {
   registeredWorker,
@@ -107,45 +108,6 @@ async function desk(fixture: WorkerFixture) {
   return { newTask, startRun };
 }
 
-async function upload(fixture: WorkerFixture, bytes: Uint8Array) {
-  const sha256 = await sha256Bytes(bytes);
-  const session = await expectJson<{ id: string }>(
-    await apiCall(fixture, fixture, "POST", "/v1/blobs/uploads", {
-      body: { sha256, sizeBytes: bytes.length, mediaType: "text/plain" },
-    }),
-    201,
-  );
-  const partBytes = 3 * 1_048_576;
-  for (let offset = 0; offset < bytes.length; offset += partBytes) {
-    const part = bytes.subarray(offset, offset + partBytes);
-    await expectJson(
-      await apiCall(
-        fixture,
-        fixture,
-        "PUT",
-        `/v1/blobs/uploads/${session.id}/parts/${offset / partBytes + 1}`,
-        {
-          body: {
-            sha256: await sha256Bytes(part),
-            content: Buffer.from(part).toString("base64"),
-          },
-        },
-      ),
-      200,
-    );
-  }
-  return (await expectJson<{ id: string }>(
-    await apiCall(
-      fixture,
-      fixture,
-      "POST",
-      `/v1/blobs/uploads/${session.id}/complete`,
-      { body: {} },
-    ),
-    201,
-  )).id;
-}
-
 async function createArtifact(
   fixture: WorkerFixture,
   taskId: string,
@@ -223,7 +185,7 @@ Deno.test("a run's first step is given the attached file versions it started wit
     const versionId = await publish(
       fixture,
       artifact.id,
-      await upload(fixture, notes),
+      await uploadBlob(fixture, notes),
     );
     const run = await expectJson<{ id: string }>(
       await startRun(taskId, [versionId]),
@@ -232,7 +194,7 @@ Deno.test("a run's first step is given the attached file versions it started wit
     await publish(
       fixture,
       artifact.id,
-      await upload(fixture, new TextEncoder().encode("Rewritten later.")),
+      await uploadBlob(fixture, new TextEncoder().encode("Rewritten later.")),
       2,
     );
 
@@ -298,7 +260,7 @@ Deno.test("a run start refuses attachments it cannot hand to a step and records 
       assertEquals(response.status, 422, text);
       assert(text.includes(reason), text);
     };
-    const small = await upload(fixture, new TextEncoder().encode("note"));
+    const small = await uploadBlob(fixture, new TextEncoder().encode("note"));
 
     const elsewhere = await createArtifact(fixture, await newTask(), "a.txt");
     await refusedAs(
@@ -317,16 +279,7 @@ Deno.test("a run start refuses attachments it cannot hand to a step and records 
     );
     assertEquals(eleven.status, 400, await eleven.text());
 
-    const over = await upload(
-      fixture,
-      new Uint8Array(8 * 1_048_576 + 1).fill(97),
-    );
-    const tooBig = await createArtifact(fixture, taskId, "big.txt");
-    await refusedAs(
-      [await publish(fixture, tooBig.id, over)],
-      "attachment_too_large",
-    );
-    const sevenMegabytes = await upload(
+    const sevenMegabytes = await uploadBlob(
       fixture,
       new Uint8Array(7 * 1_048_576).fill(98),
     );
@@ -346,6 +299,42 @@ Deno.test("a run start refuses attachments it cannot hand to a step and records 
     assertEquals((await startRun(taskId, heavy.slice(0, 4))).status, 201);
   }));
 
+Deno.test("an attached file larger than one context response is read by range into the step (#446)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const bytes = new Uint8Array(9 * 1_048_576 + 5).fill(97);
+    const artifact = await createArtifact(fixture, taskId, "big.txt");
+    const versionId = await publish(
+      fixture,
+      artifact.id,
+      await uploadBlob(fixture, bytes),
+    );
+    const run = await expectJson<{ id: string }>(
+      await startRun(taskId, [versionId]),
+      201,
+    );
+    const { assignment, client } = await admitAndClaim(fixture, run.id);
+    const root = await Deno.makeTempDir();
+    try {
+      const context = await prepareHarnessContext({
+        assignment,
+        attemptRoot: root,
+        goal: "Read what was attached.",
+        workDir: join(root, "work"),
+        readAttemptContext: async (attemptId, proof) =>
+          (await client.attemptContext(attemptId, proof)).value,
+      });
+      assert(context.ok, JSON.stringify(context));
+      const written = await Deno.readFile(
+        join(root, "context", assignment.contextInputs![0]!.path),
+      );
+      assertEquals(await sha256Bytes(written), await sha256Bytes(bytes));
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
+  }));
+
 Deno.test("an attached file whose name is longer than a host allows still reaches the step (#446)", () =>
   withBlobDesk(async (fixture) => {
     const { newTask, startRun } = await desk(fixture);
@@ -355,7 +344,7 @@ Deno.test("an attached file whose name is longer than a host allows still reache
     const versionId = await publish(
       fixture,
       artifact.id,
-      await upload(fixture, new TextEncoder().encode("note")),
+      await uploadBlob(fixture, new TextEncoder().encode("note")),
     );
     const run = await expectJson<{ id: string }>(
       await startRun(taskId, [versionId]),
@@ -390,7 +379,10 @@ Deno.test("attachments follow the organization's file size limit (#446)", () =>
   withBlobDesk(async (fixture) => {
     const { newTask, startRun } = await desk(fixture);
     const taskId = await newTask();
-    const large = await upload(fixture, new Uint8Array(2 * 1_048_576).fill(99));
+    const large = await uploadBlob(
+      fixture,
+      new Uint8Array(2 * 1_048_576).fill(99),
+    );
     const earlier = await createArtifact(fixture, taskId, "earlier.txt");
     const earlierVersion = await publish(fixture, earlier.id, large);
     await expectJson(

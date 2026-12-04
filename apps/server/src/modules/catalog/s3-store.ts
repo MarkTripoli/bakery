@@ -9,6 +9,7 @@ import {
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import {
+  assertObjectRange,
   parseStoredObjectKey,
   SkillFileStoreError,
   type SkillObject,
@@ -109,6 +110,39 @@ export class S3SkillObjectStore implements SkillObjectStore {
         bytes.length !== expectedSize || hash !== expectedSha256 ||
         (result.ChecksumSHA256 !== undefined &&
           result.ChecksumSHA256 !== checksum)
+      ) {
+        throw new SkillFileStoreError("SKILL_CONTENT_INTEGRITY_FAILED");
+      }
+      return bytes;
+    } catch (error) {
+      throw mapSkillS3Error(error);
+    }
+  }
+
+  async readRange(
+    key: string,
+    expectedSize: number,
+    offset: number,
+    length: number,
+  ): Promise<Uint8Array> {
+    parseStoredObjectKey(key);
+    assertObjectRange(expectedSize, offset, length);
+    const last = offset + length - 1;
+    try {
+      const result = await this.client.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+          Range: `bytes=${offset}-${last}`,
+        }),
+      );
+      if (!result.Body) {
+        throw new SkillFileStoreError("SKILL_CONTENT_INTEGRITY_FAILED");
+      }
+      const bytes = await result.Body.transformToByteArray();
+      if (
+        bytes.length !== length ||
+        result.ContentRange !== `bytes ${offset}-${last}/${expectedSize}`
       ) {
         throw new SkillFileStoreError("SKILL_CONTENT_INTEGRITY_FAILED");
       }

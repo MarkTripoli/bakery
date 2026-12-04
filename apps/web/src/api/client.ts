@@ -845,6 +845,11 @@ export type StorageFileUsePage = ClientOutputMap["Page<StorageFileUse>"];
 export type StorageFileUse = StorageFileUsePage["items"][number];
 
 export type StorageFileAtVersion = ClientOutputMap["StorageFileAtVersion"];
+export type BlobUploadLimits = ClientOutputMap["BlobUploadLimits"];
+export type BlobUploadSession = ClientOutputMap["BlobUploadSession"];
+export type UploadedBlob = ClientOutputMap["Blob"];
+export type SavedFile = ClientOutputMap["StorageEntry"];
+export type FileSave = ClientInputMap["StorageFilePut"];
 export type FileSearchPage = ClientOutputMap["Page<FileSearchHit>"];
 export type FileSearchHit = FileSearchPage["items"][number];
 export type FileSearchInput = Pick<
@@ -865,8 +870,38 @@ export type LibraryPage = ClientOutputMap["Page<LibraryEntry>"];
 export type LibraryEntry = LibraryPage["items"][number];
 
 export type BakeryApiClient = {
-  /** The stored files and their folders: the read-only files browser's reads. */
   readonly files: {
+    readonly uploadLimits: (
+      organizationId: string,
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<BlobUploadLimits>>;
+    readonly startUpload: (
+      organizationId: string,
+      input: ClientInputMap["BlobUploadStart"],
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<BlobUploadSession>>;
+    readonly uploadPart: (
+      organizationId: string,
+      input: ClientInputMap["BlobUploadPart"] & {
+        readonly id: string;
+        readonly partNumber: string;
+      },
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<BlobUploadSession>>;
+    readonly completeUpload: (
+      organizationId: string,
+      sessionId: string,
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<UploadedBlob>>;
+    readonly save: (
+      organizationId: string,
+      input: FileSave,
+      options: {
+        readonly idempotencyKey: string;
+        readonly replacing?: number;
+        readonly signal?: AbortSignal;
+      },
+    ) => Promise<ApiResult<SavedFile>>;
     /** The caller's top-level folders, in display order, on one page. */
     readonly roots: (
       organizationId: string,
@@ -3508,7 +3543,8 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
       }
       : {}),
     ...((problem.code === "STATE_CONFLICT" ||
-            problem.code === "PRECONDITION_FAILED") &&
+            problem.code === "PRECONDITION_FAILED" ||
+            problem.code === "STORAGE_QUOTA_EXCEEDED") &&
           typeof problem.reason === "string" &&
           /^[a-z][a-z0-9_]{0,63}$/.test(problem.reason) ||
         problem.code === "DEPENDENCY_UNAVAILABLE" &&
@@ -3907,6 +3943,22 @@ export function createBakeryApiClient({
     ok: false,
     error: toApiFailure(error),
   });
+
+  const filesCall = async <T>(
+    org: string,
+    request: (scoped: BakeryClient) => Promise<T>,
+  ): Promise<ApiResult<T>> => {
+    const scoped = createBakeryClient({
+      baseUrl,
+      fetch: fetchImpl,
+      getContext: () => ({ organizationId: org }),
+    });
+    try {
+      return { ok: true, data: await request(scoped) };
+    } catch (error) {
+      return failed(error);
+    }
+  };
 
   const workerResult = async <T>(
     org: string,
@@ -4965,6 +5017,46 @@ export function createBakeryApiClient({
       },
     },
     files: {
+      uploadLimits(org, signal) {
+        return filesCall(
+          org,
+          (scoped) => scoped.actions["blobUploads.limits"]({}, { signal }),
+        );
+      },
+      startUpload(org, input, signal) {
+        return filesCall(
+          org,
+          (scoped) => scoped.actions["blobUploads.start"](input, { signal }),
+        );
+      },
+      uploadPart(org, input, signal) {
+        return filesCall(
+          org,
+          (scoped) => scoped.actions["blobUploads.part"](input, { signal }),
+        );
+      },
+      completeUpload(org, sessionId, signal) {
+        return filesCall(
+          org,
+          (scoped) =>
+            scoped.actions["blobUploads.complete"]({ id: sessionId }, {
+              signal,
+            }),
+        );
+      },
+      save(org, input, options) {
+        return filesCall(
+          org,
+          (scoped) =>
+            scoped.actions["storageFiles.put"](input, {
+              idempotencyKey: options.idempotencyKey,
+              ...(options.replacing === undefined
+                ? {}
+                : { ifMatch: versionEtag(options.replacing) }),
+              signal: options.signal,
+            }),
+        );
+      },
       async roots(org, signal) {
         const scoped = createBakeryClient({
           baseUrl,

@@ -1,4 +1,5 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { Buffer } from "node:buffer";
+import { assert, assertEquals, assertRejects } from "@std/assert";
 import {
   type AttemptProof,
   WorkerApiClient,
@@ -98,4 +99,53 @@ Deno.test("a context read refuses a body that is not the declared read", async (
     WorkerRequestError,
   );
   assertEquals(error.code, "WORKER_RESPONSE_CONTEXT_INVALID");
+});
+
+Deno.test("a full-size range read fits the client's response bound", async () => {
+  const length = 8 * 1024 * 1024;
+  const seen: Array<Record<string, string>> = [];
+  const read = await client({
+    attemptId: ATTEMPT,
+    runId: served.runId,
+    versionId: served.inputs[0].artifactVersionId,
+    digest: "a".repeat(64),
+    sizeBytes: length,
+    offset: 0,
+    length,
+    contentBase64: Buffer.alloc(length, 7).toString("base64"),
+  }, seen).attemptContextRange(ATTEMPT, proof, {
+    versionId: served.inputs[0].artifactVersionId,
+    offset: 0,
+    length,
+  });
+  assertEquals(Buffer.from(read.value.contentBase64, "base64").length, length);
+  assertEquals(seen[0]["x-worker-lease-token"], proof.leaseToken);
+  assertEquals(
+    seen[1].url,
+    `http://worker.test/v1/worker/attempts/${ATTEMPT}/context?versionId=${
+      served.inputs[0].artifactVersionId
+    }&offset=0&length=${length}`,
+  );
+});
+
+Deno.test("a context read carries a reader for the ranges of its large inputs", async () => {
+  const seen: Array<Record<string, string>> = [];
+  const [large] = served.inputs;
+  const { contentBase64: _bytes, ...listed } = large;
+  const read = await client({
+    ...served,
+    inputs: [{ ...listed, lazy: true }],
+  }, seen).attemptContext(ATTEMPT, proof);
+  assert(read.value.readRange !== undefined);
+  await assertRejects(
+    () =>
+      read.value.readRange!({
+        versionId: large.artifactVersionId,
+        offset: 0,
+        length: 5,
+      }),
+    WorkerRequestError,
+  );
+  assert(seen[3].url.endsWith("&offset=0&length=5"));
+  assertEquals(seen[2]["x-worker-fence"], proof.fence);
 });
