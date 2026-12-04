@@ -6,6 +6,8 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 import { formatMicroUsd, parseMicroUsd } from "../work/budget.ts";
 import { isInLoopItem, loopItemOf } from "./plan-run-view.ts";
 
+export { loadRepairAllowances } from "./review-store.ts";
+
 /**
  * One repair try of a run's review and repair loop, derived from what the run
  * already recorded (issue #62): the review cycles and their findings, the

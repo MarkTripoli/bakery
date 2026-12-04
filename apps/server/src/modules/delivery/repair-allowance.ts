@@ -6,13 +6,13 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 import { planReviewRepeatKey } from "../review-loop/limits.ts";
 import { reopenFailedRun } from "../work/run-reopen.ts";
 import { planRuntimeFromSnapshot } from "../workflow-adapter/plan-state.ts";
+import { repeatKeyInLoopItem } from "../workflow-adapter/step-passes.ts";
 import { PLAN_DELIVERY_STOPPED_CODE } from "./plan-host.ts";
 import {
   isInLoopItem,
   isPlanRunSnapshot,
   loopItemOf,
   loopSnapshotOf,
-  repeatKeyInLoopItem,
 } from "./plan-run-view.ts";
 import {
   loadRepairAllowances,

@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
+import { apiCall, expectJson } from "../helpers/fixed-coding-preset.ts";
 import { rows, seedPlanRun, setRow } from "../helpers/plan-run.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
@@ -131,6 +132,60 @@ Deno.test("a workflow.stop step that names no outcome still ends the run", () =>
     const run = await runRow(fixture, seeded.job.runId);
     assertEquals(run.outcome, "stopped");
     assertEquals(run.status, "canceled");
+  }));
+
+const readRun = async (fixture: WorkerFixture, runId: string) =>
+  await expectJson<{ status: string; workflowStop?: unknown }>(
+    await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`),
+    200,
+  );
+
+const settle = async (
+  fixture: WorkerFixture,
+  outcome: string,
+  reason?: string,
+) => {
+  const seeded = await atTheStop(fixture, () => namedPlan(outcome, reason));
+  const key = await seeded.repository.findNext(seeded.job.runId, seeded.owner);
+  assert(key !== undefined);
+  await seeded.repository.admit(key, seeded.owner);
+  return seeded;
+};
+
+Deno.test("the run read names the step and reason of a workflow stop (#429)", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await settle(fixture, "needs_human", "Two phases.");
+    const step = (await fixture.pgDatabase.query<{ id: string }>(
+      "select id from bakery.run_steps where run_id = $1 and step_key = 'end'",
+      [seeded.job.runId],
+    )).rows[0];
+    const run = await readRun(fixture, seeded.job.runId);
+    assertEquals(run.status, "canceled");
+    assertEquals(run.workflowStop, { stepId: step.id, reason: "Two phases." });
+    await fixture.pgDatabase.query(
+      `insert into bakery.decisions_ledger
+         (organization_id, task_id, run_id, kind, subject_kind, subject_id,
+          decided_by, reason, detail, created_at)
+       select organization_id, task_id, run_id, kind, subject_kind, subject_id,
+              decided_by, 'Recorded later.', detail,
+              created_at + interval '1 second'
+         from bakery.decisions_ledger
+        where run_id = $1 and kind = 'stop'`,
+      [seeded.job.runId],
+    );
+    assertEquals((await readRun(fixture, seeded.job.runId)).workflowStop, {
+      stepId: step.id,
+      reason: "Recorded later.",
+    });
+  }));
+
+Deno.test("a stop whose outcome is done ends the run as completed, not stopped (#429)", () =>
+  withWorkerFixture(async (fixture) => {
+    const seeded = await settle(fixture, "done");
+    assertEquals((await runRow(fixture, seeded.job.runId)).outcome, "done");
+    const run = await readRun(fixture, seeded.job.runId);
+    assertEquals(run.status, "completed");
+    assertEquals(run.workflowStop, null);
   }));
 
 Deno.test("a stop and a rejection end a run with different names", () =>

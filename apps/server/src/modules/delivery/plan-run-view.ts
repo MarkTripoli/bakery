@@ -128,12 +128,6 @@ export function isInLoopItem(item: string, key: string): boolean {
   return item === "" || key.startsWith(`${item}.`);
 }
 
-export function repeatKeyInLoopItem(item: string, repeatKey: string): string {
-  if (item === "") return repeatKey;
-  const inside = repeatKey.split(".").slice(item.split(".").length);
-  return [item, ...inside].join(".");
-}
-
 export async function laterPhasesRemain(
   transaction: PgTransactionClient,
   input: { readonly organizationId: string; readonly runId: string },

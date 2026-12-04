@@ -79,7 +79,7 @@ const ALL_EFFECTS = [
   "review_evidence",
 ];
 /** Candidate heads of the successive iterations. */
-export const HEADS = ["1", "3", "4", "5"].map((digit) => digit.repeat(40));
+export const HEADS = ["1", "3", "4", "5", "6"].map((digit) => digit.repeat(40));
 
 /** What a command did in a seeded check step. */
 export type Outcome = "pass" | "fail" | "unavailable";
