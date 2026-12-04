@@ -134,12 +134,64 @@ function artifactReference(
  * serves an attempt's inputs checks the same digest, and the returned list is
  * what the job carries to the worker. A step with no slots pins nothing.
  */
+export type StepSlot = Readonly<
+  { slot: string; value: unknown; fileName?: string }
+>;
+
+export async function withRunAttachmentSlots(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    runId: string;
+    runStepId: string;
+    versionIds: unknown;
+    declared: readonly StepSlot[];
+  },
+): Promise<readonly StepSlot[]> {
+  if (!Array.isArray(options.versionIds) || options.versionIds.length === 0) {
+    return options.declared;
+  }
+  const earlierStepHadAJob = await transaction.query(
+    `select 1
+       from bakery.jobs job
+       join bakery.run_steps step
+         on step.organization_id = job.organization_id
+        and step.id = job.run_step_id
+      where step.organization_id = $1 and step.run_id = $2 and step.id <> $3
+      limit 1`,
+    [options.organizationId, options.runId, options.runStepId],
+  );
+  if (earlierStepHadAJob.rows.length > 0) return options.declared;
+  const names = await transaction.query<{ id: string; name: string }>(
+    `select version.id, entry.name
+       from bakery.artifact_versions version
+       join bakery.storage_entries entry
+         on entry.organization_id = version.organization_id
+        and entry.artifact_id = version.artifact_id
+      where version.organization_id = $1 and version.id = any($2::uuid[])`,
+    [options.organizationId, options.versionIds],
+  );
+  const nameOf = new Map(names.rows.map((row) => [row.id, row.name]));
+  const taken = new Set(options.declared.map((item) => item.slot));
+  const slots = [...options.declared];
+  let number = 0;
+  for (const versionId of options.versionIds) {
+    do number++; while (taken.has(`attachment-${number}`));
+    slots.push({
+      slot: `attachment-${number}`,
+      value: versionId,
+      fileName: nameOf.get(versionId),
+    });
+  }
+  return slots;
+}
+
 export async function pinStepContextInputs(
   transaction: PgTransactionClient,
   options: {
     organizationId: string;
     runId: string;
-    slots: readonly Readonly<{ slot: string; value: unknown }>[];
+    slots: readonly StepSlot[];
   },
 ): Promise<StepInputPinning> {
   if (options.slots.length > MAX_STEP_CONTEXT_INPUTS) {
@@ -147,7 +199,7 @@ export async function pinStepContextInputs(
   }
   const pinned: PinnedStepInput[] = [];
   const seen = new Set<string>();
-  for (const { slot, value } of options.slots) {
+  for (const { slot, value, fileName } of options.slots) {
     if (!SLOT_PATTERN.test(slot) || seen.has(slot)) {
       return refuse(slot, "the slot name is not a unique file stem");
     }
@@ -211,7 +263,9 @@ export async function pinStepContextInputs(
     pinned.push({
       entryKind: "file",
       slot,
-      path: stepInputPath(slot, version.media_type),
+      path: fileName === undefined
+        ? stepInputPath(slot, version.media_type)
+        : `${slot}/${fileName.replaceAll("\\", "-")}`,
       digest: version.sha256,
       sizeBytes,
       mediaType: version.media_type,

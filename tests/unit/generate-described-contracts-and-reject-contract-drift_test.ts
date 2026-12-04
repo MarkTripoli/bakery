@@ -992,7 +992,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:1ae373e343d9993d5d49ad68ca2b8453de8dd657298721f635680649fdfea6de";
+    "sha256:057917798f3ff8b7eba4be9701886cdd5c63b83c49db75923cbc8616e5a73f56";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",

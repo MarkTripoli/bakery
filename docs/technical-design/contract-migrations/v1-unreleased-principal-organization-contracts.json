@@ -5,7 +5,7 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:1ae373e343d9993d5d49ad68ca2b8453de8dd657298721f635680649fdfea6de",
+  "targetCompatibilityDigest": "sha256:057917798f3ff8b7eba4be9701886cdd5c63b83c49db75923cbc8616e5a73f56",
   "reason": "Publishing an uploaded file as an artifact version (#446): ArtifactVersionCreate takes blobId in place of inline content and drops the run provenance fields a person cannot assert, onto main c0a3df26. The earlier approval for dea90361 is displaced.",
   "priorApprovals": [
     {

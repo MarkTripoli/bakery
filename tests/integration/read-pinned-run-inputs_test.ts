@@ -4,6 +4,8 @@ import { authTestOrigin } from "../helpers/auth.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { setInputReadAfterGatherForTest } from "../../apps/server/src/modules/execution/input-read.ts";
 import { setup } from "../helpers/output-ingestion.ts";
+import { ScopedOrganizationBlobStore } from "../../apps/server/src/modules/catalog/blob-store.ts";
+import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 
 type Fixture = Parameters<typeof setup>[0];
 
@@ -163,6 +165,57 @@ Deno.test("a worker reads the bytes its run pinned, and only its own run's", () 
     // not in this run's context.
     assert(item.artifactVersionId !== stranger.versionId);
   }));
+
+Deno.test("a worker reads a pinned version whose bytes live in the blob store (#446)", async () => {
+  const root = await Deno.makeTempDir();
+  const store = new SkillFileStore(root);
+  await store.initialize();
+  try {
+    await withWorkerFixture(async (fixture) => {
+      await readsBlobBackedPin(fixture, new ScopedOrganizationBlobStore(store));
+    }, { skillFileStore: store });
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+async function readsBlobBackedPin(
+  fixture: Fixture,
+  blobs: ScopedOrganizationBlobStore,
+) {
+  const own = await setup(fixture);
+  const seed = await seedVersion(fixture, own.job.taskId, "uploaded");
+  const sha256 = await sha256Bytes(seed.bytes);
+  await blobs.putIfAbsent(fixture.organizationId, sha256, seed.bytes);
+  await fixture.pgDatabase.query(
+    `with blob as (
+         insert into bakery.blobs
+           (organization_id, sha256, size_bytes, media_type, created_by_id)
+         values ($1, $2, $3, 'text/plain', $4)
+         returning id
+       )
+       update bakery.artifact_versions
+          set content = null, blob_id = (select id from blob)
+        where organization_id = $1 and id = $5`,
+    [
+      fixture.organizationId,
+      sha256,
+      seed.bytes.length,
+      fixture.principalId,
+      seed.versionId,
+    ],
+  );
+  await pin(fixture, own.job.runId, seed);
+
+  const response = await readContext(
+    fixture,
+    own.assignment.attemptId,
+    proof(own.worker.credential, own.assignment, own.worker.registration),
+  );
+  assertEquals(response.status, 200, await response.clone().text());
+  const [item] = (await response.json()).inputs;
+  assertEquals(atob(item.contentBase64), "uploaded");
+}
 
 Deno.test("a read without the lease proof is refused", () =>
   withWorkerFixture(async (fixture) => {

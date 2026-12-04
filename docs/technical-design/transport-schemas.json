@@ -3965,6 +3965,15 @@
           "description": "Storage paths that fill declared run inputs, as an object from input name to absolute storage path. Admission resolves each path in the caller's organization to the file's current version, puts that version id in the named input (which the workflow must declare as a uuid and which `inputs` must not also supply), pins the version and its digest, and records the path only as a label: the run keeps the pin, so a later move or new version never changes it. A path that does not resolve to a file with a current version is refused with the same error whether it is missing or belongs to another organization. A preset run rejects inputPaths with 422."
         },
         {
+          "name": "attachmentVersionIds",
+          "type": "uuid[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 10
+          },
+          "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed."
+        },
+        {
           "name": "approvalId",
           "type": "uuid",
           "required": false,
