@@ -685,9 +685,9 @@ export function TaskConversation(
           ? t(`tasks.conversation.plan.status.${revision.status}`)
           : shownQuestions[0]
           ? t("tasks.conversation.question.status.open")
-          : task.currentRunId === null
-          ? t("tasks.conversation.plan.none")
-          : t("tasks.conversation.plan.noneToApprove")}
+          : runEnded
+          ? t("tasks.conversation.plan.noneToApprove")
+          : t("tasks.conversation.plan.none")}
         tone={revision || shownQuestions[0] ? "warning" : "neutral"}
         onClick={() => setPlanOpen(true)}
       />

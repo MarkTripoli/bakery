@@ -2163,7 +2163,7 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-test("a phase review's row says its round and time, and every reviewer's row says it was reviewed fresh (#429)", async ({ page }) => {
+test("a phase review's row says its round and time, and every reviewer's row says it was reviewed fresh (#429)", async ({ page, isMobile }) => {
   const ago = (seconds: number) =>
     new Date(Date.now() - seconds * 1000).toISOString();
   const phase = { number: 2, total: 2, title: "Show retries" };
@@ -2231,7 +2231,47 @@ test("a phase review's row says its round and time, and every reviewer's row say
   await expect(passed).not.toContainText("Round 2 of 4");
   await expect(rows.filter({ hasText: fresh })).toHaveCount(3);
   await expect(rows.filter({ hasText: /Round \d/ })).toHaveCount(1);
+  if (isMobile) await expect(page.getByText("No plan yet")).toBeVisible();
+  await expect(page.getByText("No plan to approve")).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("two review rounds of one phase stay apart in the Step list while each row counts its round once (#429)", async ({ page }) => {
+  const phase = { number: 2, total: 2, title: "Show retries" };
+  const round = (pass: number, status: string) =>
+    stepOf(`phases@2.repair@${pass}.repair_review`, status, {
+      id: `00000000-0000-4000-8000-00000000021${pass}`,
+      createdAt: `2026-01-01T00:00:0${pass}.000Z`,
+      passes: [
+        { loop: "forEach", pass: 2, max: 2, phase },
+        { loop: "repeat", pass, max: 3 },
+      ],
+      review: {
+        phaseRound: {
+          round: pass + 1,
+          maxRounds: 4,
+          startedAt: "2026-01-01T00:00:00.000Z",
+          passed: false,
+        },
+      },
+    });
+  await mockSession(page, {
+    runStatus: "running",
+    finishedAt: null,
+    steps: [round(1, "completed"), round(2, "completed")],
+  });
+  await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByRole("combobox", { name: "Step" }).locator("option"),
+  ).toHaveText([
+    "Repair review · phase 2 of 2 · round 2",
+    "Repair review · phase 2 of 2 · round 3",
+  ]);
+  const rows = timeline(page).getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(timeline(page)).not.toContainText("· round");
+  await expect(timeline(page)).toContainText("Round 2 of 4");
+  await expect(timeline(page)).toContainText("Round 3 of 4");
 });
 
 /**

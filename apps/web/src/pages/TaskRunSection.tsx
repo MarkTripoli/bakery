@@ -650,13 +650,6 @@ export function TaskRunSection(
       ),
     };
   };
-  const nameWithRound = (stepId: string, name: string) => {
-    const round = steps.data?.items.find((step) => step.id === stepId)?.review
-      ?.phaseRound?.round;
-    return round === undefined
-      ? name
-      : t("tasks.run.step.round", { step: name, round });
-  };
   const withGiven = (row: DescribedRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
@@ -671,12 +664,12 @@ export function TaskRunSection(
               aria-label={repeated.has(offer.step.stepKey)
                 ? t("tasks.run.given.forStepPass", {
                   label: t("tasks.run.given.open"),
-                  step: nameWithRound(row.id, String(row.title)),
+                  step: labels.get(row.id)!,
                   time: row.timeLabel ?? "",
                 })
                 : t("tasks.run.given.forStep", {
                   label: t("tasks.run.given.open"),
-                  step: nameWithRound(row.id, String(row.title)),
+                  step: labels.get(row.id)!,
                 })}
               data-given-step={row.id}
               onClick={() => {
@@ -1033,15 +1026,12 @@ export function TaskRunSection(
               key={givenOffer.step.id}
               offer={givenOffer}
               onClose={closeGiven}
-              stepName={nameWithRound(
-                givenOffer.step.id,
-                labels.get(givenOffer.step.id) ??
-                  stepTitleAmong(
-                    t,
-                    steps.data?.items ?? [],
-                    givenOffer.step.stepKey,
-                  ),
-              )}
+              stepName={labels.get(givenOffer.step.id) ??
+                stepTitleAmong(
+                  t,
+                  steps.data?.items ?? [],
+                  givenOffer.step.stepKey,
+                )}
             />
           )}
         </>
