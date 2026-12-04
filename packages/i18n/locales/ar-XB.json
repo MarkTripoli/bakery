@@ -9240,5 +9240,9 @@
   "tasks.delivery.now.stopped.dispute.bodyUnnamed": "⟪The fix disputed a blocking finding, and the next review still blocks on it.⟫",
   "tasks.delivery.now.stopped.dispute.next": "⟪Read both, then send a message with Ask agent to start a new run.⟫",
   "tasks.delivery.now.stopped.dispute.openReview": "⟪Open the review⟫",
-  "tasks.delivery.now.stopped.dispute.openFixReport": "⟪Open the fix report⟫"
+  "tasks.delivery.now.stopped.dispute.openFixReport": "⟪Open the fix report⟫",
+  "tasks.conversation.stage.titleEnded": "⟪{number} · {name} · {ending}⟫",
+  "tasks.conversation.stage.ending.stopped": "⟪Stopped here⟫",
+  "tasks.conversation.stage.ending.failed": "⟪Failed here⟫",
+  "tasks.conversation.stage.ending.canceled": "⟪Canceled here⟫"
 }

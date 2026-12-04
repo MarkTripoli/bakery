@@ -9240,5 +9240,9 @@
   "tasks.delivery.now.stopped.dispute.bodyUnnamed": "⟦Ŧĥë ƒïẋ ðïšþûŧëð à ƀļôçķïñĝ ƒïñðïñĝ, àñð ŧĥë ñëẋŧ ŕëṽïëŵ šŧïļļ ƀļôçķš ôñ ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "tasks.delivery.now.stopped.dispute.next": "⟦Ŕëàð ƀôŧĥ, ŧĥëñ šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "tasks.delivery.now.stopped.dispute.openReview": "⟦Ôþëñ ŧĥë ŕëṽïëŵ ŧëš⟧",
-  "tasks.delivery.now.stopped.dispute.openFixReport": "⟦Ôþëñ ŧĥë ƒïẋ ŕëþôŕŧ ŧëšŧ⟧"
+  "tasks.delivery.now.stopped.dispute.openFixReport": "⟦Ôþëñ ŧĥë ƒïẋ ŕëþôŕŧ ŧëšŧ⟧",
+  "tasks.conversation.stage.titleEnded": "⟦{number} · {name} · {ending} ŧëšŧ çô⟧",
+  "tasks.conversation.stage.ending.stopped": "⟦Šŧôþþëð ĥëŕë ŧë⟧",
+  "tasks.conversation.stage.ending.failed": "⟦Ƒàïļëð ĥëŕë ŧ⟧",
+  "tasks.conversation.stage.ending.canceled": "⟦Çàñçëļëð ĥëŕë ŧë⟧"
 }

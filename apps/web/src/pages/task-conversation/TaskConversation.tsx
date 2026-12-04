@@ -75,6 +75,7 @@ import {
   type PlanRefusal,
   planRefusal,
   questionOptions,
+  stageEnding,
   stagesOf,
   stageWait,
 } from "./model.ts";
@@ -491,6 +492,14 @@ export function TaskConversation(
   const sectionError = !sectionForbidden &&
     sectionReads.some((read) => read.isError);
   const content = isContentTask(task);
+  const run = useQuery({
+    ...runQueryOptions(api, scope, task.currentRunId ?? ""),
+    enabled: enabled && task.currentRunId !== null,
+    refetchInterval: poll,
+  });
+  const taskRun = run.data !== undefined && run.data.taskId === task.id
+    ? run.data
+    : undefined;
   const contentSteps = useQuery({
     ...runStepsListQueryOptions(api, scope, task.currentRunId ?? "", {
       cursor: undefined,
@@ -510,6 +519,7 @@ export function TaskConversation(
       (questions.data?.items ?? []).some((question) =>
         question.kind !== "approval" && question.status === "open"
       ),
+      taskRun,
     );
   const paneHeading = content
     ? t("tasks.conversation.details.heading")
@@ -521,16 +531,7 @@ export function TaskConversation(
     ...openQuestions.filter((question) => question.status === "open"),
     ...openQuestions.filter((question) => question.status !== "open").slice(-2),
   ];
-  // The notice and the status badge follow the RUN: a run that has ended
-  // (failed, finished, canceled) leaves no notice; a blocked run says so. While
-  // the run has not been read yet, the task's own status stands in.
-  const run = useQuery({
-    ...runQueryOptions(api, scope, task.currentRunId ?? ""),
-    enabled: enabled && task.currentRunId !== null,
-  });
-  const runStatus = run.data !== undefined && run.data.taskId === task.id
-    ? run.data.status
-    : undefined;
+  const runStatus = taskRun?.status;
   const runEnded = runStatus === "completed" || runStatus === "failed" ||
     runStatus === "canceled" || runStatus === "needs_human";
   const runBlocked = runStatus === "blocked";
@@ -950,6 +951,7 @@ export function TaskConversation(
                 people={people}
                 stages={stagesOf(task)}
                 current={stage}
+                ending={content ? undefined : stageEnding(taskRun)}
                 wait={(id) => stageWait(task, id)}
                 planning={content ? undefined : {
                   on: planningPending ?? task.planningOnly ?? false,

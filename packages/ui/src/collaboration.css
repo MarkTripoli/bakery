@@ -1196,6 +1196,12 @@
 .ui-stage-strip__stage[data-current="true"] .ui-stage-strip__detail {
   color: var(--color-fg);
 }
+.ui-stage-strip__stage[data-current="true"][data-tone="muted"] .ui-stage-strip__title {
+  color: var(--color-fg-muted);
+}
+.ui-stage-strip__stage[data-current="true"][data-tone="danger"] .ui-stage-strip__title {
+  color: var(--color-destructive);
+}
 .ui-stage-strip__trailing {
   margin-inline-start: auto;
 }

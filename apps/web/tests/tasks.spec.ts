@@ -1952,6 +1952,7 @@ async function mockSession(
     finishedAt?: string | null;
     capabilities?: unknown;
     workflowStop?: { stepId: string; reason: string };
+    stage?: "plan" | "implement" | "review";
   },
 ) {
   await mockControlReads(page, () => options.runStatus);
@@ -1964,6 +1965,7 @@ async function mockSession(
           status: options.runStatus,
           finishedAt: options.finishedAt ?? null,
           workflowStop: options.workflowStop ?? null,
+          ...(options.stage === undefined ? {} : { stage: options.stage }),
         },
       }),
   );
@@ -2143,8 +2145,16 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
     finishedAt: "2026-01-01T00:01:00.000Z",
     steps: [stepOf("brief", "completed"), stopping],
     workflowStop: { stepId: stopping.id, reason },
+    stage: "plan",
   });
   await page.goto(`/tasks/${id}`);
+  const strip = page.locator('[data-ui-region="stage-strip"]');
+  await expect(strip).toContainText("Plan · Stopped here");
+  await expect(strip).not.toContainText("Current stage");
+  await expect(strip.locator('[data-stage="plan"]')).toHaveAttribute(
+    "data-tone",
+    "muted",
+  );
   const notice = page.locator('[data-ui-region="run-stopped"]');
   await expect(notice).toHaveText(reason);
   await expect(page.getByText("Run stopped", { exact: true })).toHaveCount(0);
@@ -2163,6 +2173,31 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+for (
+  const [status, stage, words, tone] of [
+    ["failed", "implement", "Implement · Failed here", "danger"],
+    ["canceled", "implement", "Implement · Canceled here", "muted"],
+    ["needs_human", "review", "Review · Stopped here", "muted"],
+  ] as const
+) {
+  test(`a ${status} run's stage strip says how it ended where it ended (#429)`, async ({ page }) => {
+    await mockSession(page, {
+      runStatus: status,
+      finishedAt: "2026-01-01T00:01:00.000Z",
+      steps: [stepOf("brief", "completed")],
+      stage,
+    });
+    await page.goto(`/tasks/${id}`);
+    const strip = page.locator('[data-ui-region="stage-strip"]');
+    await expect(strip).toContainText(words);
+    await expect(strip).not.toContainText("Current stage");
+    await expect(strip.locator(`[data-stage="${stage}"]`)).toHaveAttribute(
+      "data-tone",
+      tone,
+    );
+  });
+}
 
 test("a phase review's row says its round and time, and every reviewer's row says it was reviewed fresh (#429)", async ({ page, isMobile }) => {
   const ago = (seconds: number) =>

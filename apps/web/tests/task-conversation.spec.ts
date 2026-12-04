@@ -3232,6 +3232,21 @@ test("a blocked run has one status, the reason, and no 'no steps' text", async (
   }
 });
 
+test("the stage strip stays on Plan while a run has not started building (#429)", async ({ page }) => {
+  await openRun(page, "running", {}, [stepFixture], { stage: "plan" });
+  const strip = page.locator('[data-ui-region="stage-strip"]');
+  if ((page.viewportSize()?.width ?? 1280) >= 744) {
+    await expect(strip).toContainText("2 · Plan · Current stage");
+    await expect(strip).not.toContainText("Implement · Current stage");
+  } else {
+    await expect(strip).toContainText("Plan · Automatic");
+  }
+  await expect(strip.locator('[data-stage="plan"]')).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
+});
+
 test("Current run has one status badge, and the run id sits under Details", async ({ page }) => {
   await openRun(page, "running");
   const heading = page.getByRole("heading", { name: "Current run" });
