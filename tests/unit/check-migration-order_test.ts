@@ -1,8 +1,10 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertThrows } from "@std/assert";
 import {
   bakeryMigrationVersions,
+  declaredDataVersion,
   findLateMigrations,
   findMigrationsAtOrBelowBase,
+  type ReadSource,
 } from "../../scripts/ci/check-migration-order.ts";
 
 const base = bakeryMigrationVersions([
@@ -46,12 +48,30 @@ const ledgerBase = [
   "apps/server/src/modules/auth/migrations/provider/0013_latest_provider.sql",
 ];
 
-Deno.test("a lower new data migration is refused", () => {
+function tree(
+  paths: readonly string[],
+  declared: Record<string, string> = {},
+): { paths: readonly string[]; readSource: ReadSource } {
+  return {
+    paths,
+    readSource: (path) => {
+      const stem = path.split("/").at(-1)?.replace(/\.ts$/, "") ?? "";
+      return Promise.resolve(
+        `export default { version: "${declared[path] ?? stem}" };`,
+      );
+    },
+  };
+}
+
+Deno.test("a lower new data migration is refused", async () => {
   assertEquals(
-    findLateMigrations(ledgerBase, [
-      ...ledgerBase,
-      "apps/server/src/modules/knowledge/migrations/data/0170_backfill.ts",
-    ]),
+    await findLateMigrations(
+      tree(ledgerBase),
+      tree([
+        ...ledgerBase,
+        "apps/server/src/modules/knowledge/migrations/data/0170_backfill.ts",
+      ]),
+    ),
     [{
       ledger: "data",
       late: ["0170_backfill"],
@@ -60,12 +80,15 @@ Deno.test("a lower new data migration is refused", () => {
   );
 });
 
-Deno.test("a lower new provider migration is refused", () => {
+Deno.test("a lower new provider migration is refused", async () => {
   assertEquals(
-    findLateMigrations(ledgerBase, [
-      ...ledgerBase,
-      "apps/server/src/modules/auth/migrations/provider/0012_late_column.sql",
-    ]),
+    await findLateMigrations(
+      tree(ledgerBase),
+      tree([
+        ...ledgerBase,
+        "apps/server/src/modules/auth/migrations/provider/0012_late_column.sql",
+      ]),
+    ),
     [{
       ledger: "provider",
       late: ["0012_late_column"],
@@ -74,25 +97,86 @@ Deno.test("a lower new provider migration is refused", () => {
   );
 });
 
-Deno.test("higher new data and provider migrations pass", () => {
+Deno.test("higher new data and provider migrations pass", async () => {
   assertEquals(
-    findLateMigrations(ledgerBase, [
-      ...ledgerBase,
-      "apps/server/src/modules/work/migrations/data/0176_next_backfill.ts",
-      "apps/server/src/modules/auth/migrations/provider/0014_next_column.sql",
-    ]),
+    await findLateMigrations(
+      tree(ledgerBase),
+      tree([
+        ...ledgerBase,
+        "apps/server/src/modules/work/migrations/data/0176_next_backfill.ts",
+        "apps/server/src/modules/auth/migrations/provider/0014_next_column.sql",
+      ]),
+    ),
     [],
   );
 });
 
-Deno.test("a new file is compared only against its own ledger's highest", () => {
+Deno.test("a new file is compared only against its own ledger's highest", async () => {
   assertEquals(
-    findLateMigrations(ledgerBase, [
-      ...ledgerBase,
-      "apps/server/src/modules/work/migrations/data/0200_backfill.ts",
-      "apps/server/src/modules/auth/migrations/provider/0100_column.sql",
-      "apps/server/src/modules/work/migrations/bakery/0421_next_table.sql",
-    ]),
+    await findLateMigrations(
+      tree(ledgerBase),
+      tree([
+        ...ledgerBase,
+        "apps/server/src/modules/work/migrations/data/0200_backfill.ts",
+        "apps/server/src/modules/auth/migrations/provider/0100_column.sql",
+        "apps/server/src/modules/work/migrations/bakery/0421_next_table.sql",
+      ]),
+    ),
     [],
+  );
+});
+
+const renamed =
+  "apps/server/src/modules/work/migrations/data/0414_renamed_file.ts";
+
+Deno.test("a data migration whose declared version is lower than its file name is refused", async () => {
+  assertEquals(
+    await findLateMigrations(
+      tree(ledgerBase),
+      tree([...ledgerBase, renamed], { [renamed]: "0100_old_number" }),
+    ),
+    [{
+      ledger: "data",
+      late: ["0100_old_number"],
+      highest: "0175_workflow_origin_provenance",
+    }],
+  );
+});
+
+Deno.test("a data migration whose declared version is higher than the base passes whatever its file name", async () => {
+  const lowName =
+    "apps/server/src/modules/work/migrations/data/0100_low_file_name.ts";
+  assertEquals(
+    await findLateMigrations(
+      tree(ledgerBase),
+      tree([...ledgerBase, lowName], { [lowName]: "0180_declared_higher" }),
+    ),
+    [],
+  );
+});
+
+Deno.test("the base's highest data version is its declared version", async () => {
+  const base = "apps/server/src/modules/work/migrations/data/0374_file_name.ts";
+  assertEquals(
+    await findLateMigrations(
+      tree([base], { [base]: "0374_workflow_start_tick_dedupe" }),
+      tree([
+        base,
+        "apps/server/src/modules/work/migrations/data/0374_workflow_aaa.ts",
+      ], { [base]: "0374_workflow_start_tick_dedupe" }),
+    ),
+    [{
+      ledger: "data",
+      late: ["0374_workflow_aaa"],
+      highest: "0374_workflow_start_tick_dedupe",
+    }],
+  );
+});
+
+Deno.test("a data migration without a declared version is an error", () => {
+  assertThrows(
+    () => declaredDataVersion("x.ts", "export default {};"),
+    Error,
+    "DATA_MIGRATION_VERSION_NOT_DECLARED:x.ts",
   );
 });
