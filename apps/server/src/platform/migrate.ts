@@ -48,11 +48,26 @@ async function withReservedTransaction<T>(
   }
 }
 
+export const LATE_LANDED_MIGRATIONS = Object.freeze(
+  [
+    "0395_slack_outbound_messages",
+    "0404_worker_maintenance_trigger",
+    "0419_run_input_folders",
+  ] as const,
+);
+export type LateLandedMigration = (typeof LATE_LANDED_MIGRATIONS)[number];
+
+function isLateLandedMigration(
+  version: string,
+): version is LateLandedMigration {
+  return (LATE_LANDED_MIGRATIONS as readonly string[]).includes(version);
+}
+
 export function assertMigrationAppendOrder(
   version: string,
   latest: string | undefined,
 ): void {
-  if (latest && version <= latest) {
+  if (latest && version <= latest && !isLateLandedMigration(version)) {
     throw new Error(`MIGRATION_ORDER_VIOLATION:${version}`);
   }
 }
