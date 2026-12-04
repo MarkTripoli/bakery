@@ -99,22 +99,28 @@ function passTitle(
     : t("tasks.run.step.turn", { seat: title, turn: pass });
 }
 
-export function stepTitle(t: Translator, step: PlacedStep): string {
+export function stepTitle(
+  t: Translator,
+  step: PlacedStep,
+  roundShownBeside = false,
+): string {
   const looped = loopedStep(step.stepKey);
   if (looped === null) return unplacedStepTitle(t, step.stepKey);
   const title = unplacedStepTitle(t, looped.leaf);
   if (step.passes !== undefined && step.passes.length > 0) {
     const phases = step.passes.filter((pass) => pass.phase !== undefined);
-    const countedBelow = step.review?.phaseRound === undefined
-      ? undefined
-      : "repeat";
+    const reviewRound = step.review?.phaseRound?.round;
     const others = step.passes.filter((pass) =>
-      pass.phase === undefined && pass.loop !== countedBelow
+      pass.phase === undefined &&
+      (reviewRound === undefined || pass.loop !== "repeat")
     );
-    return [...phases, ...[...others].reverse()].reduce(
+    const name = [...phases, ...[...others].reverse()].reduce(
       (inner, pass) => passTitle(t, inner, pass),
       title,
     );
+    return reviewRound === undefined || roundShownBeside
+      ? name
+      : t("tasks.run.step.round", { step: name, round: reviewRound });
   }
   return looped.pass === 0
     ? title
@@ -164,13 +170,14 @@ export function stepLabels(
   t: Translator,
   steps: readonly (
     & Pick<RunStep, "id" | "stepKey" | "iteration">
-    & Partial<Pick<RunStep, "passes">>
+    & Partial<Pick<RunStep, "passes" | "review">>
   )[],
+  roundShownBeside = false,
 ): ReadonlyMap<string, string> {
   const repeated = repeatedStepKeys(steps);
   return new Map(steps.map((step) => [
     step.id,
-    passName(t, stepTitle(t, step), step, repeated),
+    passName(t, stepTitle(t, step, roundShownBeside), step, repeated),
   ]));
 }
 
@@ -253,7 +260,7 @@ export function stepTimelineEvents(
   formatTime: (iso: string) => string = (iso) => iso,
   stoppedStepId?: string,
 ): TimelineRow[] {
-  const labels = stepLabels(t, steps);
+  const labels = stepLabels(t, steps, true);
   return steps.map((step) => {
     const budgetKey = budgetFaultReason(step);
     const waitingText = waiting.get(step.id);
