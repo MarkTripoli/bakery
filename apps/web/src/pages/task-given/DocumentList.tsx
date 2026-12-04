@@ -40,15 +40,13 @@ export function DocumentList(
             ? null
             : <UI.Text variant="caption">{document.detail}</UI.Text>}
           {document.facts === undefined ? null : (
-            <UI.DescriptionList>
+            <UI.Stack gap="tight">
               {document.facts.map((fact) => (
-                <UI.DescriptionItem
-                  key={fact.key}
-                  title={fact.label}
-                  description={fact.value}
-                />
+                <UI.DetailRow key={fact.key} label={fact.label}>
+                  {fact.value}
+                </UI.DetailRow>
               ))}
-            </UI.DescriptionList>
+            </UI.Stack>
           )}
         </UI.Stack>
       ))}
