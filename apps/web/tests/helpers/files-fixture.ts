@@ -720,7 +720,7 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
               )?.displayName ?? segment,
           ),
           name: entry.name,
-          kind: entry.kindName ?? "File",
+          kind: entry.kindName ?? "file",
           mediaType: entry.mediaType ?? null,
           mediaGroup: groupOf(entry.mediaType),
           sizeBytes: entry.sizeBytes ?? null,
