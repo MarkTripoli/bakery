@@ -9237,5 +9237,15 @@
   "files.action.copyPathHelp": "⟦Çôþïëš ŧĥë þàŧĥ àĝëñŧš àñð ŧĥë ÀÞÏ ûšë. ŧëšŧ çôþÿ ŧ⟧",
   "tasks.composer.attach.help": "⟦Ûþ ŧô {count, number} ƒïļëš, {limit} ëàçĥ. Ƒïļëš ôƒ {small} ôŕ ļëšš çàñ àðð ûþ ŧô {total}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.startRun.refused.attachmentsTooLarge": "⟦Ŧĥë àŧŧàçĥëð ƒïļëš àñð ƒôļðëŕš àŕë ɱôŕë ŧĥàñ ôñë ŕûñ ŧàķëš, šô ŧĥë ŕûñ ðïðñ'ŧ šŧàŕŧ. Çŕëàŧë à ñëŵ ŧàšķ ŵïŧĥ ƒëŵëŕ ƒïļëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "files.upload.overTotal": "⟦Ƒïļëš ôƒ {small} ôŕ ļëšš çàñ àðð ûþ ŧô {limit}, àñð ŧĥïš ôñë ŵôûļð ĝô þàšŧ ŧĥàŧ. Ŕëɱôṽë ôñë ôƒ ŧĥëɱ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "files.upload.overTotal": "⟦Ƒïļëš ôƒ {small} ôŕ ļëšš çàñ àðð ûþ ŧô {limit}, àñð ŧĥïš ôñë ŵôûļð ĝô þàšŧ ŧĥàŧ. Ŕëɱôṽë ôñë ôƒ ŧĥëɱ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "files.kind.artifact.attachment": "⟦Àŧŧàçĥɱëñŧ ŧ⟧",
+  "files.kind.artifact.check": "⟦Çĥëçķ⟧",
+  "files.kind.artifact.design": "⟦Ðëšïĝñ…⟧",
+  "files.kind.artifact.image": "⟦Ïɱàĝë⟧",
+  "files.kind.artifact.log": "⟦Ļôĝ⟧",
+  "files.kind.artifact.other": "⟦Ôŧĥëŕ⟧",
+  "files.kind.artifact.patch": "⟦Þàŧçĥ⟧",
+  "files.kind.artifact.plan": "⟦Þļàñ⟧",
+  "files.kind.artifact.research": "⟦Ŕëšëàŕçĥ…⟧",
+  "files.kind.artifact.review": "⟦Ŕëṽïëŵ…⟧"
 }

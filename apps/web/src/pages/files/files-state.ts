@@ -98,3 +98,45 @@ export function searchPlace(
   const key = topNameKey(top);
   return [key === null ? top : say(key), ...below].join(" / ");
 }
+
+const ARTIFACT_KINDS = [
+  "attachment",
+  "check",
+  "design",
+  "image",
+  "log",
+  "other",
+  "patch",
+  "plan",
+  "research",
+  "review",
+] as const;
+
+const LIBRARY_KINDS = [
+  "agent",
+  "kind",
+  "package",
+  "skill",
+  "workflow",
+] as const;
+
+export type KindNameKey =
+  | `files.kind.artifact.${(typeof ARTIFACT_KINDS)[number]}`
+  | `files.library.kind.${(typeof LIBRARY_KINDS)[number]}`;
+
+export function sentenceCased(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function kindText(
+  kind: string,
+  translate: (key: KindNameKey) => string,
+): string {
+  const artifact = ARTIFACT_KINDS.find((known) => known === kind);
+  if (artifact !== undefined) {
+    return translate(`files.kind.artifact.${artifact}`);
+  }
+  const library = LIBRARY_KINDS.find((known) => known === kind);
+  if (library !== undefined) return translate(`files.library.kind.${library}`);
+  return sentenceCased(kind);
+}

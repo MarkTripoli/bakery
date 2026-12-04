@@ -9237,5 +9237,15 @@
   "files.action.copyPathHelp": "⟪Copies the path agents and the API use.⟫",
   "tasks.composer.attach.help": "⟪Up to {count, number} files, {limit} each. Files of {small} or less can add up to {total}.⟫",
   "tasks.startRun.refused.attachmentsTooLarge": "⟪The attached files and folders are more than one run takes, so the run didn't start. Create a new task with fewer files.⟫",
-  "files.upload.overTotal": "⟪Files of {small} or less can add up to {limit}, and this one would go past that. Remove one of them, then try again.⟫"
+  "files.upload.overTotal": "⟪Files of {small} or less can add up to {limit}, and this one would go past that. Remove one of them, then try again.⟫",
+  "files.kind.artifact.attachment": "⟪Attachment⟫",
+  "files.kind.artifact.check": "⟪Check⟫",
+  "files.kind.artifact.design": "⟪Design⟫",
+  "files.kind.artifact.image": "⟪Image⟫",
+  "files.kind.artifact.log": "⟪Log⟫",
+  "files.kind.artifact.other": "⟪Other⟫",
+  "files.kind.artifact.patch": "⟪Patch⟫",
+  "files.kind.artifact.plan": "⟪Plan⟫",
+  "files.kind.artifact.research": "⟪Research⟫",
+  "files.kind.artifact.review": "⟪Review⟫"
 }

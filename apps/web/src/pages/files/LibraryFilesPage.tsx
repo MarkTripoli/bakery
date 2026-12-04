@@ -21,7 +21,7 @@ import {
   type MediaGroup,
   type SearchState,
 } from "./FileSearch.tsx";
-import { filesHref } from "./files-state.ts";
+import { filesHref, kindText } from "./files-state.ts";
 
 /** Whether a folder path is the read-only mirror of the Library, or inside it. */
 export function isLibraryPath(path: string): boolean {
@@ -130,9 +130,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
       ? translate("files.kind.folder")
       : entry.kind === null
       ? translate("files.kind.none")
-      : isSection(`${entry.kind}s`)
-      ? translate(`files.library.kind.${entry.kind}` as never)
-      : entry.kind;
+      : kindText(entry.kind, translate);
   const added = (entry: LibraryEntry) =>
     entry.createdAt === null
       ? translate("files.size.none")
