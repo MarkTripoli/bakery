@@ -10,8 +10,9 @@ import { formatFileSize } from "../file-size.ts";
 import { durationText, useRunMedia } from "./RunMediaPanel.tsx";
 
 export function MediaCutPlayer(
-  { runId, nameOf = () => null }: {
+  { runId, nameOf = () => null, onPlayFailed }: {
     readonly runId: string;
+    readonly onPlayFailed?: (artifactVersionId: string) => void;
     readonly nameOf?: (principalId: string | null) => string | null;
   },
 ) {
@@ -79,6 +80,7 @@ export function MediaCutPlayer(
             version={version.data}
             label={t("tasks.video.cut", { number: latest.number })}
             factsLine={facts(latest)}
+            onPlayFailed={() => onPlayFailed?.(latest.artifactVersionId)}
           />
         )
         : (

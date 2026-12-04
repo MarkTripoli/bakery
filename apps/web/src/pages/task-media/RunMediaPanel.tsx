@@ -60,9 +60,14 @@ export function RunMediaPanel(
     new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone }).format(
       new Date(iso),
     );
+  const stopped = !video.stages.some((stage) =>
+    stage.state === "running" || stage.state === "waiting"
+  );
   const badge = (scene: Scene) => (
     <UI.Badge tone={SCENE_TONE[scene.state]}>
-      {t(`tasks.video.scene.${scene.state}`)}
+      {scene.state === "waiting" && stopped
+        ? t("tasks.video.scene.notStarted")
+        : t(`tasks.video.scene.${scene.state}`)}
     </UI.Badge>
   );
   const stateLine = (scene: Scene) =>

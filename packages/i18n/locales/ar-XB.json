@@ -9294,5 +9294,7 @@
   "files.preview.unplayableVideo": "⟪This video can't be played here.⟫",
   "tasks.conversation.stage.titleDone": "⟪{number} · {name} · Done⟫",
   "tasks.conversation.stage.allDone": "⟪Every stage is done⟫",
-  "tasks.conversation.stage.stopped": "⟪Stopped without publishing⟫"
+  "tasks.conversation.stage.stopped": "⟪Stopped without publishing⟫",
+  "tasks.video.scene.notStarted": "⟪Not started⟫",
+  "tasks.video.approveNeedsPlayableCut": "⟪Approve needs a cut that plays. Ask for changes to get a new cut.⟫"
 }

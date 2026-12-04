@@ -79,16 +79,25 @@ export function ArtifactContentPreview(
  * check would be the one path that showed it anyway.
  */
 export function ArtifactPreviewBody(
-  { version, label, onDownload, onViewDetails, cutText, onMismatch, factsLine }:
-    {
-      readonly version: PreviewVersion | null;
-      readonly label: string;
-      readonly factsLine?: string;
-      readonly onDownload?: (() => void) | undefined;
-      readonly onViewDetails?: (() => void) | undefined;
-      readonly cutText?: boolean;
-      readonly onMismatch?: ((mismatch: boolean) => void) | undefined;
-    },
+  {
+    version,
+    label,
+    onDownload,
+    onViewDetails,
+    cutText,
+    onMismatch,
+    factsLine,
+    onPlayFailed,
+  }: {
+    readonly version: PreviewVersion | null;
+    readonly label: string;
+    readonly factsLine?: string;
+    readonly onPlayFailed?: (() => void) | undefined;
+    readonly onDownload?: (() => void) | undefined;
+    readonly onViewDetails?: (() => void) | undefined;
+    readonly cutText?: boolean;
+    readonly onMismatch?: ((mismatch: boolean) => void) | undefined;
+  },
 ): ReactNode {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -192,6 +201,8 @@ export function ArtifactPreviewBody(
       setMediaUrl(null);
     };
   }, [content.data, content.isError, mediaType, urlKind]);
+  const [failedVersionId, setFailedVersionId] = useState<string | null>(null);
+  const playFailed = failedVersionId !== null && failedVersionId === versionId;
   const mismatched = contentMismatch(content.error);
   useEffect(() => {
     onMismatch?.(mismatched);
@@ -307,6 +318,32 @@ export function ArtifactPreviewBody(
   }
   if (!content.data) return <LoadingArea>{pendingPreview}</LoadingArea>;
   if (urlKind !== null && mediaUrl === null) return pendingPreview;
+  if ((state.kind === "video" || state.kind === "audio") && playFailed) {
+    const save = () => {
+      if (mediaUrl === null) return;
+      const link = document.createElement("a");
+      link.href = mediaUrl;
+      link.download = label;
+      link.click();
+    };
+    return (
+      <UI.Stack gap="compact" data-media-unplayable="true">
+        <UI.Text variant="muted">
+          {t(
+            state.kind === "video"
+              ? "files.preview.unplayableVideo"
+              : "files.preview.unplayable",
+          )}
+        </UI.Text>
+        <UI.Inline>
+          <UI.Button variant="secondary" onClick={onDownload ?? save}>
+            {t("artifact.retrieval.download")}
+          </UI.Button>
+        </UI.Inline>
+        {footer}
+      </UI.Stack>
+    );
+  }
   if (state.kind === "video" || state.kind === "audio") {
     return (
       <ArtifactPreviewView
@@ -318,6 +355,10 @@ export function ArtifactPreviewBody(
           src: mediaUrl ?? "",
           label,
           unavailableLabel: t("artifact.preview.error"),
+          onError: () => {
+            setFailedVersionId(versionId);
+            onPlayFailed?.();
+          },
         }}
       />
     );

@@ -3960,6 +3960,8 @@
   "tasks.video.col.cost": "Cost",
   "tasks.video.showsUnknown": "Not named yet",
   "tasks.video.scene.waiting": "Waiting",
+  "tasks.video.scene.notStarted": "Not started",
+  "tasks.video.approveNeedsPlayableCut": "Approve needs a cut that plays. Ask for changes to get a new cut.",
   "tasks.video.scene.rendering": "Rendering",
   "tasks.video.scene.ready": "Ready",
   "tasks.video.scene.failed": "Failed",

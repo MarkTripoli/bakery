@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -36,10 +36,25 @@ export function StepApprovalPane(
   const [empty, setEmpty] = useState(false);
   const approval = read.approval ?? read.latest;
   const open = read.approval !== null;
-  const videoRead = useRunMedia(content ? runId : null).data;
+  const media = useRunMedia(content ? runId : null);
+  const videoRead = media.data;
   const video = videoRead !== undefined;
+  const [unplayable, setUnplayable] = useState<string | null>(null);
+  const [approveBlocked, setApproveBlocked] = useState(false);
   const shownCut = videoRead?.cuts[0];
-  const recutting = open ? null : recuttingCut(videoRead);
+  const staleCut = open && shownCut !== undefined && shownCut.decision !== null;
+  const recutting = open
+    ? staleCut ? shownCut.number + 1 : null
+    : recuttingCut(videoRead);
+  const cutUnplayable = shownCut !== undefined &&
+    unplayable === shownCut.artifactVersionId;
+  const refetchMedia = media.refetch;
+  useEffect(() => {
+    if (!staleCut) return;
+    void refetchMedia();
+    const timer = setInterval(() => void refetchMedia(), 1000);
+    return () => clearInterval(timer);
+  }, [staleCut, refetchMedia]);
   const lastRound = videoRead !== undefined && lastRecutRound(videoRead);
   const copy = approvalCopy(
     t,
@@ -123,10 +138,7 @@ export function StepApprovalPane(
     : phase === "conflict" || phase === "error"
     ? { tone: "error" as const, text: refusalText() }
     : recutting !== null
-    ? {
-      tone: "information" as const,
-      text: t("tasks.video.recutting", { next: recutting }),
-    }
+    ? null
     : earlier !== null
     ? { tone: "information" as const, text: refusalText() }
     : !mine && open
@@ -153,8 +165,23 @@ export function StepApprovalPane(
             })}
           </UI.Text>
         )}
-        {approval && <UI.Text>{approval.prompt}</UI.Text>}
-        {content ? <MediaCutPlayer runId={runId} nameOf={read.nameOf} /> : null}
+        {approval && recutting === null && <UI.Text>{approval.prompt}</UI.Text>}
+        {recutting === null
+          ? null
+          : (
+            <UI.InlineNotice tone="information" data-recutting={recutting}>
+              {t("tasks.video.recutting", { next: recutting })}
+            </UI.InlineNotice>
+          )}
+        {content
+          ? (
+            <MediaCutPlayer
+              runId={runId}
+              nameOf={read.nameOf}
+              onPlayFailed={setUnplayable}
+            />
+          )
+          : null}
         <UI.Link
           href="#task-run-artifacts"
           variant="sentence"
@@ -177,7 +204,16 @@ export function StepApprovalPane(
       </UI.Stack>
     </UI.PaneSection>
   );
-  const footer = !open || !mine ? null : phase === "unknown"
+  const approve = () => {
+    if (cutUnplayable) {
+      setApproveBlocked(true);
+      return;
+    }
+    void send("approve", "");
+  };
+  const footerButtons = !open || !mine || recutting !== null
+    ? null
+    : phase === "unknown"
     ? (
       <UI.Button
         disabled={!online}
@@ -192,7 +228,7 @@ export function StepApprovalPane(
           variant="primary"
           disabled={locked || !online}
           loading={phase === "deciding"}
-          onClick={() => void send("approve", "")}
+          onClick={approve}
         >
           {t("tasks.stepApproval.approve")}
         </UI.Button>
@@ -212,6 +248,18 @@ export function StepApprovalPane(
         </UI.Button>
       </>
     );
+  const footer = footerButtons === null ? null : (
+    <UI.Stack gap="compact">
+      <UI.Inline variant="actions">{footerButtons}</UI.Inline>
+      {approveBlocked && cutUnplayable
+        ? (
+          <UI.Text variant="error" role="alert">
+            {t("tasks.video.approveNeedsPlayableCut")}
+          </UI.Text>
+        )
+        : null}
+    </UI.Stack>
+  );
   const asksChanges = asking === "request_changes";
   const dialog = (
     <UI.AlertDialog
@@ -280,7 +328,7 @@ export function StepApprovalPane(
           data-ui-region="step-approval-sheet"
         >
           {body}
-          {footer && <UI.Inline variant="actions">{footer}</UI.Inline>}
+          {footer}
         </UI.Sheet>
         {dialog}
       </>

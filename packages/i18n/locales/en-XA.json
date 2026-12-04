@@ -9294,5 +9294,7 @@
   "files.preview.unplayableVideo": "⟦Ŧĥïš ṽïðëô çàñ'ŧ ƀë þļàÿëð ĥëŕë. ŧëšŧ çôþÿ⟧",
   "tasks.conversation.stage.titleDone": "⟦{number} · {name} · Ðôñë ŧëšŧ ç⟧",
   "tasks.conversation.stage.allDone": "⟦Ëṽëŕÿ šŧàĝë ïš ðôñë ŧëšŧ⟧",
-  "tasks.conversation.stage.stopped": "⟦Šŧôþþëð ŵïŧĥôûŧ þûƀļïšĥïñĝ ŧëšŧ çô⟧"
+  "tasks.conversation.stage.stopped": "⟦Šŧôþþëð ŵïŧĥôûŧ þûƀļïšĥïñĝ ŧëšŧ çô⟧",
+  "tasks.video.scene.notStarted": "⟦Ñôŧ šŧàŕŧëð ŧ⟧",
+  "tasks.video.approveNeedsPlayableCut": "⟦Àþþŕôṽë ñëëðš à çûŧ ŧĥàŧ þļàÿš. Àšķ ƒôŕ çĥàñĝëš ŧô ĝëŧ à ñëŵ çûŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
 }
