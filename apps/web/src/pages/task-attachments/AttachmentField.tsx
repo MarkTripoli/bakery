@@ -127,15 +127,20 @@ function AttachmentRow(
     locale,
     { style: "percent" },
   );
-  const failureText = (failure: UploadFailure) =>
-    failure.reason === "tooLarge" || failure.reason === "overTotal"
-      ? t(
+  const failureText = (failure: UploadFailure) => {
+    if (failure.reason === "tooLarge" || failure.reason === "overTotal") {
+      return t(
         failure.reason === "tooLarge"
           ? "tasks.composer.attach.tooLarge"
           : "files.upload.overTotal",
-        { name: item.name, limit: size(failure.limitBytes) },
-      )
-      : t(`files.upload.${failure.reason}`);
+        { limit: size(failure.limitBytes) },
+      );
+    }
+    if (failure.reason === "quota") {
+      return t(`files.upload.quota.${failure.full}`);
+    }
+    return t(`files.upload.${failure.reason}`);
+  };
   const sending = state.step === "sending" || state.step === "paused";
   return (
     <UI.StackedRow

@@ -636,7 +636,7 @@ export async function assembleVerifiedBytes(
     offset += part.content.byteLength;
     hash.update(part.content);
   }
-  if (count === 0) {
+  if (count === 0 && declared.sizeBytes !== 0) {
     throw new StandardError({
       code: "UNPROCESSABLE",
       params: { reason: "upload_parts_incomplete" },

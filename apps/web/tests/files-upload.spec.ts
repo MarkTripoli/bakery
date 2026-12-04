@@ -25,8 +25,14 @@ const answer = (route: Route, status: number, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-const refusal = (route: Route, status: number, code: string) =>
+const refusal = (
+  route: Route,
+  status: number,
+  code: string,
+  reason?: string,
+) =>
   answer(route, status, {
+    ...(reason === undefined ? {} : { reason }),
     type: "about:blank",
     title: code,
     status,
@@ -42,7 +48,7 @@ type Save = { path: string; ifMatch: string | undefined };
 async function uploadServer(
   page: Page,
   tree: Entry[],
-  options: { maxFileBytes?: number; holdPart?: number } = {},
+  options: { maxFileBytes?: number; holdPart?: number; full?: string } = {},
 ) {
   await filesFixture(page, { tree });
   const seen = { parts: [] as number[], saves: [] as Save[] };
@@ -111,6 +117,9 @@ async function uploadServer(
       const { path } = route.request().postDataJSON() as { path: string };
       const ifMatch = route.request().headers()["if-match"];
       seen.saves.push({ path, ifMatch });
+      if (options.full !== undefined) {
+        return refusal(route, 409, "STORAGE_QUOTA_EXCEEDED", options.full);
+      }
       const existing = tree.find((entry) => entry.path === path);
       if (existing !== undefined && ifMatch === undefined) {
         return refusal(route, 428, "PRECONDITION_REQUIRED");
@@ -216,7 +225,8 @@ test("a name already in the folder asks before it becomes the next version (#446
   const server = await uploadServer(page, writable());
   await page.goto(FOLDER);
   await upload(page, text("demo.webm"));
-  await expect(page.getByText("demo.webm is already here.")).toBeVisible();
+  await expect(page.getByText("A file with this name is already here."))
+    .toBeVisible();
   await expect(page.getByRole("button", { name: "Keep both" })).toBeVisible();
   await still(page, "files-upload-name-taken");
   await page.getByRole("button", { name: "Save as version 3" }).click();
@@ -244,7 +254,7 @@ test("a file over the limit is refused on its row before anything is sent (#446)
   const server = await uploadServer(page, writable(), { maxFileBytes: 10 });
   await page.goto(FOLDER);
   await upload(page, text("notes.txt"));
-  await expect(page.getByText(/notes\.txt is larger than 10/)).toBeVisible();
+  await expect(page.getByText(/This file is larger than 10/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again with notes.txt" }))
     .toHaveCount(0);
   await still(page, "files-upload-too-large");
@@ -307,6 +317,45 @@ test("a file's More menu uploads its next version without asking (#446)", async 
   ]);
 });
 
+for (
+  const [full, line] of [
+    [
+      "organization",
+      "your organization's storage is full. Ask an administrator for more space.",
+    ],
+    [
+      "project",
+      "this project's storage is full. Ask an administrator for more space.",
+    ],
+    [
+      "personal",
+      "your personal storage is full. Delete files you no longer need to make room.",
+    ],
+  ] as const
+) {
+  test(`a refused save says that ${full} storage is full and what to do (#446)`, async ({ page }) => {
+    await uploadServer(page, writable(), { full });
+    await page.goto(FOLDER);
+    await upload(page, text("notes.txt"));
+    await expect(page.getByText(`Saving new files is paused: ${line}`))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again with notes.txt" }))
+      .toBeVisible();
+    if (full === "personal") await still(page, "files-upload-personal-full");
+  });
+}
+
+test("an empty file sends no parts and saves (#446)", async ({ page }) => {
+  const server = await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await upload(page, text("empty.txt", ""));
+  await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
+  expect(server.seen.parts).toEqual([]);
+  expect(server.seen.saves).toEqual([
+    { path: "/projects/web-app/empty.txt", ifMatch: undefined },
+  ]);
+});
+
 test("an empty folder says how to add files (#446)", async ({ page }) => {
   await uploadServer(page, writable().filter((entry) => entry.parent !== 20));
   await page.goto(FOLDER);
@@ -320,4 +369,19 @@ test("a folder the person cannot add to offers no Upload (#446)", async ({ page 
   await expect(page.getByRole("link", { name: "demo.webm" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Upload", exact: true }))
     .toHaveCount(0);
+});
+
+test("on a phone a folder page names the folder Upload saves into (#446)", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 600);
+  await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  const back = page.getByRole("link", { name: "Back to Projects" });
+  const title = page.getByRole("heading", { name: "web-app", level: 1 });
+  const button = page.getByRole("button", { name: "Upload", exact: true });
+  await expect(button).toBeVisible();
+  const top = async (target: typeof title) => (await target.boundingBox())!.y;
+  expect(await top(back)).toBeLessThan(await top(title));
+  expect(await top(title)).toBeLessThan(await top(button));
+  await expect(page.getByText("Walk to any stored file")).toHaveCount(0);
+  await still(page, "files-upload-folder-title");
 });

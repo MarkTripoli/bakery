@@ -1904,7 +1904,7 @@ test("a file over the limit is refused before upload and blocks Start until remo
   await attach(page, textFile("big.txt", "x".repeat(2000)));
   await expect(
     attachedList(page).getByText(
-      "big.txt is larger than 1 KB, the most one attached file can be. It wasn't uploaded.",
+      "This file is larger than 1 KB, the most one attached file can be. It wasn't uploaded.",
     ),
   ).toBeVisible();
   await field.start(page).click();
@@ -1939,7 +1939,7 @@ test("files past the total for one run are refused until room is made (#446)", a
   await attach(page, textFile("third.txt", "c".repeat(400)));
   await expect(
     list.getByText(
-      "third.txt would take the attached files past 2 KB together. Remove a file, then try again.",
+      "This file would take the attached files past 2 KB together. Remove a file, then try again.",
     ),
   ).toBeVisible();
   await field.start(page).click();

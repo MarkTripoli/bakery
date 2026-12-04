@@ -49,9 +49,11 @@ function UploadRow(
   const failureText = (failure: UploadFailure) => {
     if (failure.reason === "tooLarge" || failure.reason === "overTotal") {
       return translate(`files.upload.${failure.reason}`, {
-        name: item.name,
         limit: size(failure.limitBytes),
       });
+    }
+    if (failure.reason === "quota") {
+      return translate(`files.upload.quota.${failure.full}`);
     }
     return translate(`files.upload.${failure.reason}`);
   };
@@ -105,7 +107,7 @@ function UploadRow(
         ? (
           <>
             <UI.Text role="status">
-              {translate("files.upload.taken", { name: item.name })}
+              {translate("files.upload.taken")}
             </UI.Text>
             <UI.Inline gap="compact">
               {state.taken.kind === "file"

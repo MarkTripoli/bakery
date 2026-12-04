@@ -3547,7 +3547,8 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
       }
       : {}),
     ...((problem.code === "STATE_CONFLICT" ||
-            problem.code === "PRECONDITION_FAILED") &&
+            problem.code === "PRECONDITION_FAILED" ||
+            problem.code === "STORAGE_QUOTA_EXCEEDED") &&
           typeof problem.reason === "string" &&
           /^[a-z][a-z0-9_]{0,63}$/.test(problem.reason) ||
         problem.code === "DEPENDENCY_UNAVAILABLE" &&

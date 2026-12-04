@@ -45,7 +45,10 @@ function folderOf(target: UploadTarget): string {
 export type UploadFailure =
   | { readonly reason: "tooLarge"; readonly limitBytes: number }
   | { readonly reason: "overTotal"; readonly limitBytes: number }
-  | { readonly reason: "quota" }
+  | {
+    readonly reason: "quota";
+    readonly full: "organization" | "project" | "personal";
+  }
   | { readonly reason: "unreadable" }
   | { readonly reason: "stopped" };
 
@@ -170,13 +173,22 @@ function mediaTypeOf(file: File): string {
   return file.type || "application/octet-stream";
 }
 
+function fullStorage(
+  error: ApiFailure,
+): "organization" | "project" | "personal" {
+  const reason = error.kind === "problem" ? error.problem.reason : undefined;
+  return reason === "project" || reason === "personal"
+    ? reason
+    : "organization";
+}
+
 function failureFor(error: ApiFailure, limitBytes: number): UploadFailure {
   switch (problemCode(error)) {
     case "STORAGE_FILE_TOO_LARGE":
     case "BODY_TOO_LARGE":
       return { reason: "tooLarge", limitBytes };
     case "STORAGE_QUOTA_EXCEEDED":
-      return { reason: "quota" };
+      return { reason: "quota", full: fullStorage(error) };
     default:
       return { reason: "stopped" };
   }

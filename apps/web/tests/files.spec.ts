@@ -307,7 +307,7 @@ for (
       // plan.md is the fourth entry, so it is on the second page of two.
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
       await expect(page.getByTestId("file-details")).toContainText(
-        "/projects/web-app/plan.md",
+        "Projects / web-app / plan.md",
       );
     });
 
@@ -380,7 +380,8 @@ for (
       await page.getByRole("link", { name: "plan.md" }).click();
       await expect(page).toHaveURL(new RegExp(`file=${uuid(40)}`));
       const panel = page.getByTestId("file-details");
-      await expect(panel).toContainText("/projects/web-app/plan.md");
+      await expect(panel).toContainText("Projects / web-app / plan.md");
+      await expect(panel).not.toContainText("/projects/web-app/plan.md");
       await expect(panel).toContainText("text/markdown");
       await expect(panel).toContainText(
         "plan, a step of Fix the login redirect",
@@ -1317,6 +1318,51 @@ for (
         .toBeVisible();
     });
 
+    test("a personal file says where it is in words and Copy path keeps the stored path (#446)", async ({ page }) => {
+      await page.addInitScript(() => {
+        navigator.clipboard.writeText = (text) => {
+          document.documentElement.dataset.copied = text;
+          return Promise.resolve();
+        };
+      });
+      await filesFixture(page, {
+        tree: [...TREE, {
+          id: 95,
+          parent: 12,
+          path: "/users/me/notes.txt",
+          name: "notes.txt",
+          kind: "file",
+          policy: "personal",
+          mediaType: "text/plain",
+          sizeBytes: 12,
+        }],
+      });
+      await page.goto(`/files/users/me?file=${uuid(95)}`);
+      const panel = page.getByTestId("file-details");
+      await expect(panel).toContainText("Your files / notes.txt");
+      await expect(panel).not.toContainText("/users/me");
+      if (viewport.name === "phone") {
+        await panel.getByRole("button", { name: "More" }).click();
+      } else {
+        await panel.getByRole("button", { name: /Copy the path of/ }).hover();
+      }
+      const help = panel.getByText("Copies the path agents and the API use.");
+      await expect(help).toBeVisible();
+      const bounds = (await help.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(
+        page.viewportSize()!.width,
+      );
+      await still(page, "files-location");
+      await panel.getByRole("button", {
+        name: viewport.name === "phone" ? "Copy path" : /Copy the path of/,
+      }).click();
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-copied",
+        "/users/me/notes.txt",
+      );
+    });
+
     test("on a phone a file is a page of its own, with Copy path under More", async ({ page }) => {
       test.skip(viewport.name !== "phone");
       await filesFixture(page);
@@ -1341,7 +1387,7 @@ for (
       await filesFixture(page);
       await page.goto("/files/projects/web-app?q=plan");
       const hit = page.locator(`[data-hit-path="/projects/web-app/plan.md"]`);
-      await expect(hit).toContainText("Where: /projects/web-app");
+      await expect(hit).toContainText("Where: Projects / web-app");
       await expect(hit).toContainText("Kind: Plan");
       await expect(hit).toContainText("Made by: Ana Reyes");
       await expect(hit).toContainText("Size: 4.1 KB");

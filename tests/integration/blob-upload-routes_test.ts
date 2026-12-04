@@ -786,6 +786,58 @@ async function upload(
   return await completed.json();
 }
 
+Deno.test("a saved upload reads back through the composed app, an empty file included (#446)", () =>
+  withBlobFixture(async (fixture) => {
+    const files = [
+      ["notes.txt", new TextEncoder().encode("twenty bytes of text")],
+      ["empty.txt", new Uint8Array()],
+    ] as const;
+    for (const [name, bytes] of files) {
+      const opened = await call(fixture, "/v1/blobs/uploads", {
+        method: "POST",
+        body: {
+          sha256: await sha256Bytes(bytes),
+          sizeBytes: bytes.length,
+          mediaType: "text/plain",
+        },
+      });
+      assertEquals(opened.status, 201, await opened.clone().text());
+      const { id } = await opened.json();
+      if (bytes.length > 0) {
+        const part = await call(fixture, `/v1/blobs/uploads/${id}/parts/1`, {
+          method: "PUT",
+          body: { sha256: await sha256Bytes(bytes), content: base64(bytes) },
+        });
+        assertEquals(part.status, 200, await part.text());
+      }
+      const completed = await call(
+        fixture,
+        `/v1/blobs/uploads/${id}/complete`,
+        {
+          method: "POST",
+          body: {},
+        },
+      );
+      assertEquals(completed.status, 201, await completed.clone().text());
+      const saved = await call(fixture, "/v1/storage/files", {
+        method: "PUT",
+        body: {
+          path: `/shared/${name}`,
+          blobId: (await completed.json()).id,
+          mediaType: "text/plain",
+        },
+      });
+      assertEquals(saved.status, 200, await saved.clone().text());
+      const served = await call(
+        fixture,
+        `/v1/storage/files/${(await saved.json()).id}/content`,
+        { method: "GET" },
+      );
+      assertEquals(served.status, 200, await served.clone().text());
+      assertEquals(new Uint8Array(await served.arrayBuffer()), bytes);
+    }
+  }));
+
 Deno.test("an uploaded file becomes a pinned version of a task attachment (#446)", () =>
   withBlobFixture(async (fixture) => {
     const taskId = await seedTask(fixture);
