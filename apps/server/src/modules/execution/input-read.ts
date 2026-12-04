@@ -150,6 +150,12 @@ function assertWithin(range: WorkerInputRange, sizeBytes: number): void {
   }
 }
 
+const LARGEST_INLINE_SLICE_OFFSET = 2 ** 31 - 2;
+
+function inlineSliceOffset(range: WorkerInputRange): number {
+  return Math.min(range.offset, LARGEST_INLINE_SLICE_OFFSET);
+}
+
 function heldSlice(slice: Uint8Array | null): Uint8Array {
   if (slice === null) {
     throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
@@ -185,7 +191,7 @@ async function artifactRange(
       scope.organizationId,
       scope.runId,
       range.versionId,
-      range.offset,
+      inlineSliceOffset(range),
       range.length,
     ],
   );
@@ -254,7 +260,12 @@ async function workingFileRange(
     `select blob_id, substring(content from $3::int + 1 for $4::int) as slice
        from bakery.storage_file_versions
       where organization_id = $1 and id = $2`,
-    [scope.organizationId, file.versionId, range.offset, range.length],
+    [
+      scope.organizationId,
+      file.versionId,
+      inlineSliceOffset(range),
+      range.length,
+    ],
   );
   const row = found.rows[0];
   const bytes = row?.blob_id && row.slice === null

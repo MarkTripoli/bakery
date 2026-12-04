@@ -455,18 +455,17 @@ Deno.test("a range past the pinned size is refused", () =>
     const own = await setup(fixture);
     const large = await seedLarge(fixture, own.job.taskId, LARGE);
     await pin(fixture, own.job.runId, large);
-    const response = await readRange(
-      fixture,
-      own.assignment.attemptId,
-      proof(own.worker.credential, own.assignment, own.worker.registration),
-      {
-        versionId: large.versionId,
-        offset: String(LARGE - 10),
-        length: "11",
-      },
-    );
-    assertEquals(response.status, 416);
-    assertEquals((await response.json()).code, "RANGE_NOT_SATISFIABLE");
+    for (const offset of [LARGE - 10, 3 * 1024 * 1024 * 1024]) {
+      const response = await readRange(
+        fixture,
+        own.assignment.attemptId,
+        proof(own.worker.credential, own.assignment, own.worker.registration),
+        { versionId: large.versionId, offset: String(offset), length: "11" },
+      );
+      const text = await response.text();
+      assertEquals(response.status, 416, text);
+      assertEquals(JSON.parse(text).code, "RANGE_NOT_SATISFIABLE");
+    }
   }));
 
 Deno.test("a ranged read of a version not pinned to the attempt's run is refused", () =>

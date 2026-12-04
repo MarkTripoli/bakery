@@ -1,5 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
+import { open } from "node:fs/promises";
 import { join } from "node:path";
+import { blobObjectKey } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
@@ -102,13 +104,13 @@ async function uploadFile(
 }
 
 async function withUploads(
-  work: (fixture: WorkerFixture) => Promise<void>,
+  work: (fixture: WorkerFixture, storeRoot: string) => Promise<void>,
 ) {
   const root = await Deno.makeTempDir();
   const store = new SkillFileStore(root);
   await store.initialize();
   try {
-    await withWorkerFixture(work, {
+    await withWorkerFixture((fixture) => work(fixture, root), {
       env: presetBudgetEnv,
       skillFileStore: store,
     });
@@ -519,6 +521,78 @@ Deno.test("uploaded files in a folder start a run, and a large one is read by ra
     assertEquals(whole.document.lazyInputs, undefined);
     assertEquals(await sha256Bytes(whole.written!), sha256);
     assertEquals((await recorded()).length, 3);
+  }));
+
+async function growPinnedUploadSparsely(
+  fixture: WorkerFixture,
+  storeRoot: string,
+  uploaded: Readonly<{ entryId: string; runId: string; sha256: string }>,
+  tail: Readonly<{ offset: number; text: string }>,
+) {
+  const bytes = new TextEncoder().encode(tail.text);
+  const sizeBytes = tail.offset + bytes.length;
+  const object = await open(
+    join(storeRoot, blobObjectKey(fixture.organizationId, uploaded.sha256)),
+    "r+",
+  );
+  try {
+    await object.write(bytes, 0, bytes.length, tail.offset);
+  } finally {
+    await object.close();
+  }
+  for (
+    const statement of [
+      "update bakery.blobs set size_bytes = $2 where organization_id = $1 and sha256 = $3",
+      "update bakery.storage_file_versions set size_bytes = $2 where organization_id = $1 and sha256 = $3",
+    ]
+  ) {
+    await fixture.pgDatabase.query(statement, [
+      fixture.organizationId,
+      sizeBytes,
+      uploaded.sha256,
+    ]);
+  }
+  await fixture.pgDatabase.query(
+    `update bakery.run_input_folders
+        set files = (
+          select jsonb_agg(
+            case when file->>'entryId' = $3
+              then jsonb_set(file, '{sizeBytes}', to_jsonb($4::bigint))
+              else file end)
+            from jsonb_array_elements(files) file)
+      where organization_id = $1 and run_id = $2`,
+    [fixture.organizationId, uploaded.runId, uploaded.entryId, sizeBytes],
+  );
+  return sizeBytes;
+}
+
+Deno.test("a read past the first 2 GiB of a large uploaded file returns its bytes (#446)", () =>
+  withUploads(async (fixture, storeRoot) => {
+    const { startRun } = await desk(fixture);
+    const bytes = new Uint8Array(9 * 1024 * 1024).fill(97);
+    const big = await uploadFile(fixture, `${folder}/big.txt`, bytes);
+    const sha256 = await sha256Bytes(bytes);
+    const run = await expectJson<{ id: string }>(await startRun(folder), 201);
+    await admitFirstStep(fixture, run.id);
+    const { assignment, client } = await claimStep(fixture);
+    const tail = { offset: 2 ** 31 + 26, text: "tail!" };
+    const sizeBytes = await growPinnedUploadSparsely(fixture, storeRoot, {
+      entryId: big.id,
+      runId: run.id,
+      sha256,
+    }, tail);
+    const proof = attemptProofOf(assignment)!;
+    const context = (await client.attemptContext(assignment.attemptId, proof))
+      .value;
+    const listed = context.files!.find((file) => file.lazy)!;
+    assertEquals(listed.sizeBytes, sizeBytes);
+    const slice = (await client.attemptContextRange(
+      assignment.attemptId,
+      proof,
+      { versionId: listed.fileVersionId, offset: tail.offset, length: 5 },
+    )).value;
+    assertEquals(atob(slice.contentBase64), tail.text);
+    assertEquals(slice.sizeBytes, sizeBytes);
   }));
 
 Deno.test("a folder past the file, size, depth or readiness bounds is refused with its reason and records nothing (#446)", () =>
