@@ -362,6 +362,8 @@ Deno.test(
           organizationId: fixture.organizationId,
           runId: seeded.runId,
           stepKey: seeded.stepKey,
+          context: { sessionScopes: [] },
+          principalId: fixture.principalId,
           readerMayRead,
         });
 
