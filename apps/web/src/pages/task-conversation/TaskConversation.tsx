@@ -98,6 +98,7 @@ import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
 import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
 import { useRunMedia } from "../task-media/RunMediaPanel.tsx";
 import { VideoSpend } from "../task-media/VideoSpend.tsx";
+import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
 
 const POLL_MS = 3_000;
@@ -505,11 +506,19 @@ export function TaskConversation(
   const videoRead = useRunMedia(
     content && enabled ? task.currentRunId : null,
   );
+  const run = useQuery({
+    ...runQueryOptions(api, scope, task.currentRunId ?? ""),
+    enabled: enabled && task.currentRunId !== null,
+  });
+  const runStatus = run.data !== undefined && run.data.taskId === task.id
+    ? run.data.status
+    : undefined;
+  const recutStopped = stoppedAtRecutLimit(videoRead.data, runStatus);
   const video = videoRead.data !== undefined;
   const stagesUnknown = content && enabled && task.currentRunId !== null &&
     videoRead.isPending;
   const stage = videoRead.data !== undefined
-    ? videoStage(videoRead.data.stages)
+    ? videoStage(videoRead.data.stages, recutStopped)
     : content
     ? contentStage(
       task,
@@ -535,13 +544,6 @@ export function TaskConversation(
   // The notice and the status badge follow the RUN: a run that has ended
   // (failed, finished, canceled) leaves no notice; a blocked run says so. While
   // the run has not been read yet, the task's own status stands in.
-  const run = useQuery({
-    ...runQueryOptions(api, scope, task.currentRunId ?? ""),
-    enabled: enabled && task.currentRunId !== null,
-  });
-  const runStatus = run.data !== undefined && run.data.taskId === task.id
-    ? run.data.status
-    : undefined;
   const runEnded = runStatus === "completed" || runStatus === "failed" ||
     runStatus === "canceled" || runStatus === "needs_human";
   const runBlocked = runStatus === "blocked";
@@ -963,6 +965,7 @@ export function TaskConversation(
                   people={people}
                   stages={stagesOf(task, video)}
                   current={stage}
+                  stopped={recutStopped}
                   wait={(id) => stageWait(task, id)}
                   planning={content ? undefined : {
                     on: planningPending ?? task.planningOnly ?? false,

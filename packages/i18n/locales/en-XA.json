@@ -9293,5 +9293,6 @@
   "files.detail.duration": "⟦Ðûŕàŧïôñ…⟧",
   "files.preview.unplayableVideo": "⟦Ŧĥïš ṽïðëô çàñ'ŧ ƀë þļàÿëð ĥëŕë. ŧëšŧ çôþÿ⟧",
   "tasks.conversation.stage.titleDone": "⟦{number} · {name} · Ðôñë ŧëšŧ ç⟧",
-  "tasks.conversation.stage.allDone": "⟦Ëṽëŕÿ šŧàĝë ïš ðôñë ŧëšŧ⟧"
+  "tasks.conversation.stage.allDone": "⟦Ëṽëŕÿ šŧàĝë ïš ðôñë ŧëšŧ⟧",
+  "tasks.conversation.stage.stopped": "⟦Šŧôþþëð ŵïŧĥôûŧ þûƀļïšĥïñĝ ŧëšŧ çô⟧"
 }

@@ -5,6 +5,7 @@ import { type Person, type StageId, type StageWait } from "./model.ts";
 export type StageStripProps = Readonly<{
   stages: readonly StageId[];
   current: StageId | null;
+  stopped?: boolean;
   wait: (stage: StageId) => StageWait;
   compact?: boolean;
   people?: readonly Person[];
@@ -36,6 +37,7 @@ export function StageStrip(
     people = [],
     stages,
     current,
+    stopped = false,
     wait,
     planning,
   }: StageStripProps,
@@ -49,7 +51,9 @@ export function StageStrip(
           ? (
             <>
               <UI.Text variant="captionInk">
-                {current === null
+                {stopped
+                  ? t("tasks.conversation.stage.stopped")
+                  : current === null
                   ? t("tasks.conversation.stage.allDone")
                   : `${t(`tasks.conversation.stage.${current}`)} · ${
                     wait(current) === "human_approval"
@@ -85,7 +89,7 @@ export function StageStrip(
               ? name
               : stage === current
               ? t("tasks.conversation.stage.titleCurrent", { number, name })
-              : current === null
+              : current === null && !stopped
               ? t("tasks.conversation.stage.titleDone", { number, name })
               : t("tasks.conversation.stage.title", { number, name }),
             detail: wait(stage) === "human_approval"

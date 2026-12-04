@@ -9293,5 +9293,6 @@
   "files.detail.duration": "⟪Duration⟫",
   "files.preview.unplayableVideo": "⟪This video can't be played here.⟫",
   "tasks.conversation.stage.titleDone": "⟪{number} · {name} · Done⟫",
-  "tasks.conversation.stage.allDone": "⟪Every stage is done⟫"
+  "tasks.conversation.stage.allDone": "⟪Every stage is done⟫",
+  "tasks.conversation.stage.stopped": "⟪Stopped without publishing⟫"
 }

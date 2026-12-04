@@ -6,6 +6,14 @@ export function lastRecutRound(
   return read.recutLimit !== null && read.cuts.length - 1 >= read.recutLimit;
 }
 
+export function stoppedAtRecutLimit(
+  read: Pick<RunMediaResponse, "recutLimit" | "cuts"> | undefined,
+  runStatus: string | undefined,
+): boolean {
+  return read !== undefined && runStatus === "canceled" &&
+    read.cuts[0]?.decision === "request_changes" && lastRecutRound(read);
+}
+
 export function recuttingCut(
   read: Pick<RunMediaResponse, "recutLimit" | "cuts"> | undefined,
 ): number | null {

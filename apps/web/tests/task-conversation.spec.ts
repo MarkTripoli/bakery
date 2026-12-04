@@ -6686,6 +6686,67 @@ test.describe("a video task", () => {
     }
   });
 
+  test("a run stopped at the last re-cut says so after a reload and marks no stage current (#442)", async ({ page }) => {
+    const done = (key: string) => ({ key, state: "done" });
+    const cut = (number: number, digit: number) => ({
+      number,
+      artifactId: "00000000-0000-4000-8000-000000000791",
+      artifactVersionId: `00000000-0000-4000-8000-00000000079${digit}`,
+      publicationStatus: "refused",
+      durationMs: 28_000,
+      sizeBytes: 3_900_000,
+      mediaType: "video/webm",
+      createdAt: stamp(20 + number),
+      decision: "request_changes",
+      decidedBy: principalId,
+      decidedAt: stamp(22 + number),
+      decisionNote: "Still too long.",
+    });
+    await openContentRun(
+      page,
+      [["brief", "completed"], ["approve", "completed"]],
+      { task: { ...videoTask, status: "active", currentRunId: runId } },
+      videoRead({
+        scenes: [],
+        recutLimit: 1,
+        cuts: [cut(2, 4), cut(1, 3)],
+        stages: [
+          done("script"),
+          done("storyboard"),
+          done("scenes"),
+          done("cut"),
+          done("approve"),
+          { key: "publish", state: "skipped" },
+        ],
+      }),
+    );
+    await page.route(
+      `**/v1/runs/${runId}`,
+      (route) => route.fulfill({ json: runFixture("canceled") }),
+    );
+    await page.reload();
+    await expect(
+      page.getByText(
+        "Changes asked for. That was the last re-cut, so the run stopped without publishing.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/Send a message to say what to do next/))
+      .toHaveCount(0);
+    await expect(page.getByText("Changes requested", { exact: true }))
+      .toHaveCount(0);
+    await expect(stageStrip(page).locator('[aria-current="step"]'))
+      .toHaveCount(0);
+    await expect(stageStrip(page)).not.toContainText("Current stage");
+    if (isPhone(page)) {
+      await expect(stageStrip(page)).toContainText(
+        "Stopped without publishing",
+      );
+    } else {
+      await expect(stageStrip(page)).toContainText("5 · Approve");
+      await expect(stageStrip(page)).not.toContainText("Done");
+    }
+  });
+
   test("a re-cut shows the Cut stage while the approval is done (#442)", async ({ page }) => {
     const done = (key: string) => ({ key, state: "done" });
     await openContentRun(

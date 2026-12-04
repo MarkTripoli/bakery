@@ -57,7 +57,7 @@ import {
   approvalSubject,
 } from "./task-step-approval/approval-copy.ts";
 import { useRunMedia } from "./task-media/RunMediaPanel.tsx";
-import { recuttingCut } from "./task-media/recut-limit.ts";
+import { recuttingCut, stoppedAtRecutLimit } from "./task-media/recut-limit.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
@@ -309,6 +309,7 @@ export function TaskRunSection(
     approvalStepName,
   );
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
+  const recutStopped = stoppedAtRecutLimit(videoRead, run.data?.status);
   const outcomePerson = outcome === null
     ? null
     : stepApproval.nameOf(outcome.decidedBy) ??
@@ -467,6 +468,11 @@ export function TaskRunSection(
   const runLine = (() => {
     if (!validRun || !run.data) return null;
     const current = run.data;
+    if (recutStopped) {
+      return (
+        <UI.Text data-placement="line">{t("tasks.video.recutStopped")}</UI.Text>
+      );
+    }
     if (outcome !== null && outcomePerson !== null) {
       return (
         <UI.Text data-placement="line">
@@ -758,13 +764,17 @@ export function TaskRunSection(
             {validRun && run.data
               ? (
                 <UI.Badge
-                  tone={outcome !== null
+                  tone={recutStopped
+                    ? RUN_TONES.canceled
+                    : outcome !== null
                     ? outcome.decision === "reject" ? "danger" : "warning"
                     : agentWait !== null || waitingOnModel || waitingOnYou
                     ? "warning"
                     : RUN_TONES[run.data.status]}
                 >
-                  {outcome !== null
+                  {recutStopped
+                    ? t("tasks.run.status.canceled")
+                    : outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
                     : waitingOnYou
                     ? t("tasks.stepApproval.badge")
@@ -879,7 +889,9 @@ export function TaskRunSection(
             {validRun && run.data
               ? (
                 <>
-                  {t("tasks.run.heading")}: {outcome !== null
+                  {t("tasks.run.heading")}: {recutStopped
+                    ? t("tasks.run.status.canceled")
+                    : outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
                     : agentWait !== null
                     ? t("tasks.agentWait.badge")

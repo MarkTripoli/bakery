@@ -62,7 +62,9 @@ function isVideoStage(key: string): key is StageId {
 
 export function videoStage(
   stages: readonly Readonly<{ key: string; state: string }>[],
+  stopped = false,
 ): StageId | null {
+  if (stopped) return null;
   const known = stages.flatMap((stage) =>
     isVideoStage(stage.key) ? [{ key: stage.key, state: stage.state }] : []
   );
