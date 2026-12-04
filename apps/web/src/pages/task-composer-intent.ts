@@ -1,4 +1,5 @@
 import type { RunCreate, TaskCreate } from "../api/client.ts";
+import type { AttachedFile } from "./task-attachments/attachments.ts";
 
 /**
  * One submission intent per composer draft. The id is minted once, kept in
@@ -16,6 +17,7 @@ export type ComposerSubmission = Readonly<{
   task: TaskCreate;
   run: RunCreate | null;
   brief?: string;
+  attachments?: readonly AttachedFile[];
 }>;
 
 export type IntentRecord<Submission> = Readonly<{

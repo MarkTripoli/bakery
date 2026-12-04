@@ -146,6 +146,7 @@ export type TaskComposerFormProps = {
   descriptionError?: ReactNode;
   descriptionHint?: ReactNode;
   descriptionRefusals?: number;
+  attachments?: ReactNode;
   onChange: <Name extends TaskComposerField>(
     field: Name,
     value: TaskComposerValues[Name],
@@ -182,6 +183,7 @@ export function TaskComposerForm(
     descriptionError,
     descriptionHint,
     descriptionRefusals = 0,
+    attachments,
     values,
     view = "ready",
     waitingLine,
@@ -480,6 +482,7 @@ export function TaskComposerForm(
           value={values.description}
         />
       </Field>
+      {attachments}
       <div className="ui-task-composer__actions">
         {submitState === "unknown" || submitState === "conflict" ||
             submitState === "error" || submitState === "forbidden"

@@ -3,11 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type { ArtifactResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
-import { artifactVersionsQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
-import { protectedQueryKey } from "../app/query-scope.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../shell/offline-read.tsx";
+import {
+  currentVersionOf,
+  currentVersionQueryOptions,
+} from "./task-attachments/current-version.ts";
 import { FingerprintRow } from "./FingerprintRow.tsx";
+import { formatFileSize } from "./file-size.ts";
 
 const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
 
@@ -21,21 +25,11 @@ export function TaskRunArtifactCard(
     "idle" | "loading" | "error"
   >("idle");
   const pending = useRef<AbortController | null>(null);
-  const versions = useQuery({
-    ...artifactVersionsQueryOptions(api, scope, artifact.id, { limit: 100 }),
-    queryKey: protectedQueryKey(scope, "runArtifactCurrentVersion.list", {
-      artifactId: artifact.id,
-      taskId,
-      currentVersionId: artifact.currentVersionId,
-      limit: 100,
-    }),
-    enabled: scope.organizationId !== null && artifact.taskId === taskId,
-  });
-  const version = versions.isError
-    ? undefined
-    : versions.data?.items.find((item) =>
-      item.id === artifact.currentVersionId && item.artifactId === artifact.id
-    );
+  const versions = useQuery(
+    currentVersionQueryOptions(api, scope, taskId, artifact),
+  );
+  const current = currentVersionOf(artifact, versions);
+  const version = current.state === "ready" ? current.version : undefined;
   useEffect(() => {
     setDownloadState("idle");
     return () => {
@@ -85,6 +79,44 @@ export function TaskRunArtifactCard(
       if (pending.current === controller) pending.current = null;
     }
   };
+  const open = (
+    <UI.Link
+      variant="button"
+      href={`/tasks/${taskId}/artifacts/${artifact.id}`}
+    >
+      {t("tasks.run.artifact.open")}
+    </UI.Link>
+  );
+  if (current.state === "loading") {
+    return (
+      <LoadingArea>
+        <UI.Stack aria-busy="true" aria-label={t("tasks.fileDetails.loading")}>
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
+    );
+  }
+  if (current.state === "failed") {
+    return (
+      <UI.RunArtifactSummary
+        title={t("tasks.run.artifact.title")}
+        name={artifact.name}
+        state="unknown"
+        detail={t("tasks.fileDetails.failed")}
+        actions={
+          <>
+            {open}
+            <UI.Button
+              variant="outline"
+              onClick={() => void versions.refetch()}
+            >
+              {t("tasks.live.retry")}
+            </UI.Button>
+          </>
+        }
+      />
+    );
+  }
   return (
     <UI.Stack>
       <UI.RunArtifactSummary
@@ -95,10 +127,14 @@ export function TaskRunArtifactCard(
           ? t("tasks.run.artifact.revision", { revision: version.revision })
           : t("tasks.run.unknown")}
         size={version
-          ? t("tasks.run.artifact.size", {
-            size: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
-              .format(version.sizeBytes / 1024),
-          })
+          ? formatFileSize(
+            version.sizeBytes,
+            locale,
+            t as (
+              key: string,
+              values?: Readonly<Record<string, string | number>>,
+            ) => string,
+          )
           : t("tasks.run.unknown")}
         detail={version
           ? t("tasks.run.artifact.detail")
@@ -108,12 +144,7 @@ export function TaskRunArtifactCard(
           : undefined}
         actions={
           <>
-            <UI.Link
-              variant="button"
-              href={`/tasks/${taskId}/artifacts/${artifact.id}`}
-            >
-              {t("tasks.run.artifact.open")}
-            </UI.Link>
+            {open}
             <UI.Button
               variant="outline"
               disabled={!version || downloadState === "loading" ||

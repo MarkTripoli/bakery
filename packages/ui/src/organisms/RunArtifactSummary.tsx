@@ -4,8 +4,8 @@ import "../run.css";
 export type RunArtifactSummaryProps = {
   title: string;
   name: string;
-  revision: string;
-  size: string;
+  revision?: string;
+  size?: string;
   detail: string;
   /** The fingerprint row of the version, when it is known; it sits above the actions. */
   fingerprint?: ReactNode;
@@ -38,8 +38,10 @@ export function RunArtifactSummary(
       <h2 id={titleId}>{title}</h2>
       <div className="ui-run-card__row ui-run-artifact__summary">
         <h2 id={nameId}>{name}</h2>
-        <span className="ui-run-card__badge">{revision}</span>
-        <span className="ui-run-card__meta">{size}</span>
+        {revision
+          ? <span className="ui-run-card__badge">{revision}</span>
+          : null}
+        {size ? <span className="ui-run-card__meta">{size}</span> : null}
       </div>
       <span className="ui-run-card__meta">{detail}</span>
       {fingerprint

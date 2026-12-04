@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import {
   isOwnFolder,
+  kindText,
   searchPlace,
 } from "../../apps/web/src/pages/files/files-state.ts";
 
@@ -39,4 +40,11 @@ Deno.test("a search hit's folder reads as the breadcrumb does, never as a person
     "files.root.name.projects / web / artifacts / Fix the login redirect",
   );
   assertEquals(place("/notes.txt", []), "files.breadcrumb.root");
+});
+
+Deno.test("a stored kind reads as a label, never as its stored id (#446)", () => {
+  const read = (kind: string) => kindText(kind, (key) => key);
+  assertEquals(read("attachment"), "files.kind.artifact.attachment");
+  assertEquals(read("workflow"), "files.library.kind.workflow");
+  assertEquals(read("research-questions"), "Research-questions");
 });
