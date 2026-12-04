@@ -867,6 +867,16 @@ export type LibraryEntry = LibraryPage["items"][number];
 
 export type BakeryApiClient = {
   readonly files: {
+    readonly createArtifact: (
+      organizationId: string,
+      input: ClientInputMap["ArtifactCreate"],
+      options: { readonly idempotencyKey: string },
+    ) => Promise<ApiResult<ArtifactResponse>>;
+    readonly publishUpload: (
+      organizationId: string,
+      input: ClientInputMap["ArtifactVersionCreate"] & { readonly id: string },
+      options: { readonly idempotencyKey: string; readonly version: number },
+    ) => Promise<ApiResult<ArtifactVersionResponse>>;
     readonly uploadLimits: (
       organizationId: string,
       signal?: AbortSignal,
@@ -5007,6 +5017,22 @@ export function createBakeryApiClient({
       },
     },
     files: {
+      createArtifact(org, input, options) {
+        return filesCall(
+          org,
+          (scoped) => scoped.actions["artifacts.create"](input, options),
+        );
+      },
+      publishUpload(org, input, options) {
+        return filesCall(
+          org,
+          (scoped) =>
+            scoped.actions["artifactVersions.create"](input, {
+              idempotencyKey: options.idempotencyKey,
+              ifMatch: versionEtag(options.version),
+            }),
+        );
+      },
       uploadLimits(org, signal) {
         return filesCall(
           org,

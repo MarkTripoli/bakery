@@ -9199,5 +9199,16 @@
   "files.upload.tooLarge": "⟪{name} is larger than {limit}, the most Bakery takes. It wasn't uploaded.⟫",
   "files.upload.quota": "⟪Saving new files is paused: your organization's storage is full.⟫",
   "files.upload.unreadable": "⟪Bakery can't read this kind of file.⟫",
-  "files.upload.stopped": "⟪The upload stopped. Try again.⟫"
+  "files.upload.stopped": "⟪The upload stopped. Try again.⟫",
+  "tasks.composer.attach.action": "⟪Attach files⟫",
+  "tasks.composer.attach.count": "⟪Up to {count, number} files.⟫",
+  "tasks.composer.attach.help": "⟪Up to {count, number} files, {limit} each.⟫",
+  "tasks.composer.attach.list": "⟪Attached files⟫",
+  "tasks.composer.attach.attached": "⟪Attached⟫",
+  "tasks.composer.attach.full": "⟪A task takes up to {count, number} files. The others weren't added.⟫",
+  "tasks.composer.attach.wait": "⟪Wait until every file is attached.⟫",
+  "tasks.composer.attach.unfinished": "⟪Remove or retry {name}.⟫",
+  "tasks.composer.attach.saved": "⟪Saved in Files > Attachments. The first step gets these versions, even if the files change later.⟫",
+  "tasks.startRun.attachmentsUnread": "⟪Bakery couldn't read this task's attached files, so the run didn't start. Try again.⟫",
+  "tasks.startRun.refused.attachmentsFailed": "⟪Bakery couldn't attach every file, so the task wasn't started. Start run gives the first step the files that were attached.⟫"
 }

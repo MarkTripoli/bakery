@@ -113,6 +113,7 @@ export function TasksPage(
     (): { current: ComposerDraft | null } => ({ current: null }),
     [scopeKey, composing],
   );
+  useEffect(() => () => draft.current?.uploads.close(), [draft]);
   if (composing && phone) {
     // Phones get the composer as a full page, not a panel beside the queue.
     return (
