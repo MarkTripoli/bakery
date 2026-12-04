@@ -12,6 +12,7 @@ import type { PgTransactionClient } from "@bakery/persistence";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { recordStepRead } from "../knowledge/step-read-set.ts";
 import { readRunFolderFiles } from "../work/run-input-folders.ts";
+import { readBlobBytes } from "../knowledge/reads.ts";
 import { claimAttempt, reassertAttempt } from "./attempt-claim.ts";
 import {
   type ExecutionRouteOptions,
@@ -76,14 +77,34 @@ type PinnedInputRow = {
   pinned_size_bytes: number;
   content: Uint8Array | null;
   lazy: boolean;
+  blob_id: string | null;
   sha256: string;
   size_bytes: number;
   media_type: string;
 };
 
 type InputReadOptions = ExecutionRouteOptions & {
-  storageBlobStore?: Pick<OrganizationBlobStore, "readRange">;
+  storageBlobStore?: OrganizationBlobStore;
 };
+
+async function pinnedBytes(
+  row: Pick<PinnedInputRow, "content" | "blob_id" | "sha256" | "size_bytes">,
+  organizationId: string,
+  store: OrganizationBlobStore | undefined,
+): Promise<Uint8Array> {
+  if (row.content !== null) {
+    return row.content instanceof Uint8Array
+      ? row.content
+      : new Uint8Array(row.content);
+  }
+  if (row.blob_id === null) {
+    throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
+  }
+  return await readBlobBytes(store, organizationId, {
+    sha256: row.sha256,
+    size_bytes: Number(row.size_bytes),
+  });
+}
 
 function rangeQuery(context: Context): WorkerInputRange | null | undefined {
   const query = context.req.query();
@@ -181,15 +202,11 @@ async function artifactRange(
   if (row.blob_id === null) {
     bytes = heldSlice(row.slice);
   } else {
-    if (!options.storageBlobStore) {
-      throw new StandardError({ code: "INTERNAL" });
-    }
-    bytes = await options.storageBlobStore.readRange(
+    bytes = await blobRange(
+      options.storageBlobStore,
       scope.organizationId,
-      row.pinned_sha256,
-      sizeBytes,
-      range.offset,
-      range.length,
+      { sha256: row.pinned_sha256, sizeBytes },
+      range,
     );
   }
   return {
@@ -204,8 +221,25 @@ async function artifactRange(
   };
 }
 
+function blobRange(
+  store: OrganizationBlobStore | undefined,
+  organizationId: string,
+  stored: Readonly<{ sha256: string; sizeBytes: number }>,
+  range: WorkerInputRange,
+): Promise<Uint8Array> {
+  if (!store) throw new StandardError({ code: "INTERNAL" });
+  return store.readRange(
+    organizationId,
+    stored.sha256,
+    stored.sizeBytes,
+    range.offset,
+    range.length,
+  );
+}
+
 async function workingFileRange(
   transaction: PgTransactionClient,
+  options: InputReadOptions,
   scope: RangeScope,
   range: WorkerInputRange,
 ): Promise<RangeSlice | undefined> {
@@ -214,16 +248,27 @@ async function workingFileRange(
   );
   if (!file) return undefined;
   assertWithin(range, file.sizeBytes);
-  const found = await transaction.query<{ slice: Uint8Array | null }>(
-    `select substring(content from $3::int + 1 for $4::int) as slice
+  const found = await transaction.query<
+    { blob_id: string | null; slice: Uint8Array | null }
+  >(
+    `select blob_id, substring(content from $3::int + 1 for $4::int) as slice
        from bakery.storage_file_versions
       where organization_id = $1 and id = $2`,
     [scope.organizationId, file.versionId, range.offset, range.length],
   );
+  const row = found.rows[0];
+  const bytes = row?.blob_id && row.slice === null
+    ? await blobRange(
+      options.storageBlobStore,
+      scope.organizationId,
+      file,
+      range,
+    )
+    : heldSlice(row?.slice ?? null);
   return {
     digest: file.sha256,
     sizeBytes: file.sizeBytes,
-    bytes: heldSlice(found.rows[0]?.slice ?? null),
+    bytes,
     read: {
       entryId: file.entryId,
       versionId: file.versionId,
@@ -239,7 +284,7 @@ async function readPinnedRange(
   range: WorkerInputRange,
 ) {
   const slice = await artifactRange(transaction, options, scope, range) ??
-    await workingFileRange(transaction, scope, range);
+    await workingFileRange(transaction, options, scope, range);
   if (!slice) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   if (slice.bytes.byteLength !== range.length) {
     throw new StandardError({ code: "PRECONDITION_FAILED" });
@@ -351,7 +396,7 @@ export async function inputReadRoute(
                 case when p.size_bytes > $3 then null else v.content end
                   as content,
                 p.size_bytes > $3 as lazy,
-                v.sha256, v.size_bytes, v.media_type
+                v.blob_id, v.sha256, v.size_bytes, v.media_type
            from bakery.run_input_pins p
            join bakery.artifact_versions v
              on v.organization_id = p.organization_id
@@ -380,12 +425,11 @@ export async function inputReadRoute(
           });
           continue;
         }
-        if (row.content === null) {
-          throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
-        }
-        const bytes = row.content instanceof Uint8Array
-          ? row.content
-          : new Uint8Array(row.content);
+        const bytes = await pinnedBytes(
+          row,
+          identity.host.organization_id,
+          options.storageBlobStore,
+        );
         const digest = await sha256Bytes(bytes);
         // Fail closed: the bytes must be the version that was pinned, at the
         // digest it had then. A mismatch is corruption, never a warning.
@@ -405,10 +449,11 @@ export async function inputReadRoute(
         });
       }
 
-      const files = await readWorkingFolderFiles(transaction, {
-        organizationId: identity.host.organization_id,
-        runId,
-      });
+      const files = await readWorkingFolderFiles(
+        transaction,
+        options.storageBlobStore,
+        { organizationId: identity.host.organization_id, runId },
+      );
 
       const afterGather = afterGatherForTest;
       if (afterGather) {
@@ -429,6 +474,7 @@ export async function inputReadRoute(
 
 async function readWorkingFolderFiles(
   transaction: PgTransactionClient,
+  store: OrganizationBlobStore | undefined,
   scope: Readonly<{ organizationId: string; runId: string }>,
 ) {
   const pinned = new Map(
@@ -438,11 +484,17 @@ async function readWorkingFolderFiles(
   );
   if (pinned.size === 0) return [];
   const rows = await transaction.query<
-    { id: string; content: Uint8Array | null; lazy: boolean }
+    {
+      id: string;
+      content: Uint8Array | null;
+      blob_id: string | null;
+      lazy: boolean;
+    }
   >(
-    `select id,
+    `select id, blob_id,
             case when size_bytes > $3 then null else content end as content,
-            size_bytes > $3 and content is not null as lazy
+            size_bytes > $3 and (content is not null or blob_id is not null)
+              as lazy
        from bakery.storage_file_versions
       where organization_id = $1 and id = any($2::uuid[])`,
     [scope.organizationId, [...pinned.keys()], LAZY_CONTEXT_INPUT_BYTES],
@@ -460,10 +512,12 @@ async function readWorkingFolderFiles(
       files.push({ ...shared, sizeBytes: file.sizeBytes, lazy: true });
       continue;
     }
-    if (!row?.content) {
-      throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
-    }
-    const bytes = new Uint8Array(row.content);
+    if (!row) throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
+    const bytes = await pinnedBytes(
+      { ...row, sha256: file.sha256, size_bytes: file.sizeBytes },
+      scope.organizationId,
+      store,
+    );
     if (await sha256Bytes(bytes) !== file.sha256) {
       throw new StandardError({ code: "PRECONDITION_FAILED" });
     }

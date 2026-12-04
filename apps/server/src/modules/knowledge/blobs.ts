@@ -674,3 +674,25 @@ export async function deleteUploadParts(
     [input.organizationId, input.sessionId],
   );
 }
+
+export async function findOwnCompletedBlob(
+  transaction: PgTransactionClient,
+  input: { organizationId: string; principalId: string; blobId: string },
+): Promise<{ id: string; sha256: string; size_bytes: string } | undefined> {
+  const found = await transaction.query<
+    { id: string; sha256: string; size_bytes: string }
+  >(
+    `select blob.id, blob.sha256, blob.size_bytes::text
+       from bakery.blobs blob
+      where blob.organization_id = $1 and blob.id = $2
+        and exists (
+          select 1 from bakery.blob_upload_sessions upload
+           where upload.organization_id = $1
+             and upload.completed_blob_id = blob.id
+             and upload.state = 'completed'
+             and upload.created_by_id = $3
+        )`,
+    [input.organizationId, input.blobId, input.principalId],
+  );
+  return found.rows[0];
+}

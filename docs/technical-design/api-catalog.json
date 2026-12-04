@@ -7854,6 +7854,7 @@
       "action": "artifacts.create",
       "access": "Developer",
       "permission": "artifact:write",
+      "organizationContext": "required_authenticated_context",
       "input": "ArtifactCreate",
       "output": "Artifact",
       "event": "artifact.created",
@@ -7866,7 +7867,12 @@
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
-        "IDEMPOTENCY_PAYLOAD_MISMATCH"
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING"
       ]
     },
     {
@@ -7898,6 +7904,7 @@
       "action": "artifactVersions.create",
       "access": "Developer",
       "permission": "artifactVersion:write",
+      "organizationContext": "required_authenticated_context",
       "input": "ArtifactVersionCreate",
       "output": "ArtifactVersionMetadata",
       "event": "artifact.version_created",
@@ -7910,7 +7917,16 @@
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
-        "IDEMPOTENCY_PAYLOAD_MISMATCH"
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH",
+        "DEPENDENCY_UNAVAILABLE",
+        "STORAGE_FILE_TOO_LARGE"
       ]
     },
     {
@@ -11805,6 +11821,26 @@
     },
     {
       "group": "Blobs",
+      "method": "GET",
+      "path": "/v1/blobs/upload-limits",
+      "action": "blobUploads.limits",
+      "access": "Developer",
+      "permission": "artifact:create",
+      "organizationContext": "required_authenticated_context",
+      "input": "Empty",
+      "output": "BlobUploadLimits",
+      "event": "",
+      "mcp": "bakery_blobUploads_limits",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Blobs",
       "method": "POST",
       "path": "/v1/blobs/uploads",
       "action": "blobUploads.start",
@@ -11822,6 +11858,7 @@
         "SCOPE_REQUIRED",
         "MALFORMED_REQUEST",
         "UNPROCESSABLE",
+        "STORAGE_FILE_TOO_LARGE",
         "BODY_TOO_LARGE"
       ]
     },

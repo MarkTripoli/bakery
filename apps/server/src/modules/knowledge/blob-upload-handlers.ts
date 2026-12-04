@@ -34,6 +34,9 @@ import {
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { sha256Bytes } from "./bytes.ts";
 import { enqueueProbeSubject } from "./probe-runner.ts";
+import { readStorageLimits } from "./storage-working-areas.ts";
+import { withWholeFileSlot } from "./whole-file-slot.ts";
+import { MAX_RUN_INPUT_WHOLE_BYTES } from "../work/run-input-folders.ts";
 
 export type StartInput = Readonly<{
   sha256: string;
@@ -52,35 +55,28 @@ type CompleteInput = Readonly<{
   id: string;
 }>;
 
-/**
- * How many completions may hold a whole file in memory at once.
- *
- * Completion materialises the file to hand it to the object store, so the peak
- * is the declared size times this number, and the declared size may be 5 GiB.
- * One is the only bound that keeps a single large upload from taking the host
- * with it; the streaming port that removes the materialisation is its own
- * change.
- */
-const MAX_CONCURRENT_COMPLETIONS = 1;
+const DEFAULT_UPLOAD_MAX_BYTES = 512 * 1_048_576;
+const UPLOAD_PART_BYTES = 3 * 1_048_576;
+export const BLOB_PART_REQUEST_BYTES = 5 * 1_048_576 + 4_096;
+export const LARGE_FILE_DEADLINE_MS = 120_000;
 
-let completionsInFlight = 0;
-const completionWaiters: Array<() => void> = [];
-
-async function withCompletionSlot<T>(work: () => Promise<T>): Promise<T> {
-  while (completionsInFlight >= MAX_CONCURRENT_COMPLETIONS) {
-    await new Promise<void>((resolve) => completionWaiters.push(resolve));
-  }
-  completionsInFlight += 1;
-  try {
-    return await work();
-  } finally {
-    completionsInFlight -= 1;
-    completionWaiters.shift()?.();
-  }
-}
-
-export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
+export function createBlobUploadHandlers(
+  blobStore?: OrganizationBlobStore,
+  uploadMaxBytes = DEFAULT_UPLOAD_MAX_BYTES,
+) {
   return {
+    async readLimits(context: ActionContext) {
+      const { transaction, organizationId } = requireWorkTransaction(context);
+      const storage = await readStorageLimits(transaction, organizationId);
+      const maxFileBytes = Math.min(uploadMaxBytes, storage.maxFileBytes);
+      return {
+        maxFileBytes,
+        partBytes: UPLOAD_PART_BYTES,
+        maxAttachmentBytes: maxFileBytes,
+        maxAttachmentsTotalBytes: MAX_RUN_INPUT_WHOLE_BYTES,
+      };
+    },
+
     /**
      * Opens an upload session that names the digest and size it promises.
      *
@@ -91,6 +87,9 @@ export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
       const { transaction, organizationId, principalId } =
         requireWorkTransaction(context);
       await assertNotQuiesced(transaction, "intake");
+      if (input.sizeBytes > uploadMaxBytes) {
+        throw new StandardError({ code: "STORAGE_FILE_TOO_LARGE" });
+      }
       const session = await startUploadSession(transaction, {
         organizationId,
         principalId,
@@ -195,7 +194,7 @@ export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
       // happened before verification would put unverified bytes at the address
       // every later honest upload of that digest resolves to. Verify, then
       // write, then record.
-      const blob = await withCompletionSlot(async () => {
+      const blob = await withWholeFileSlot(async () => {
         const bytes = await assembleVerifiedBytes(
           streamUploadParts(transaction, {
             organizationId,

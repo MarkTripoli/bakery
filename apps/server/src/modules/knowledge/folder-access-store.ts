@@ -4,9 +4,11 @@ import {
   type FolderGrant,
   type FolderGrantLevel,
   type FolderNode,
+  inReadOnlyTree,
   mayEdit,
   mayView,
 } from "./folder-access.ts";
+import { writeRefusal } from "./storage-areas.ts";
 
 export type EntryAccess = ReturnType<typeof folderAccess>;
 
@@ -126,6 +128,37 @@ export async function mayEditAt(
 ): Promise<boolean> {
   return mayEdit(
     await accessAt(tx, organizationId, principalId, entryId, isAdmin),
+  );
+}
+
+export async function foldersTakingFiles(
+  tx: PgTransactionClient,
+  input: Readonly<{
+    organizationId: string;
+    principalId: string;
+    isAdmin: boolean;
+    above: readonly FolderNode[];
+    folders: readonly (FolderNode & Readonly<{ ownerId: string | null }>)[];
+  }>,
+): Promise<ReadonlySet<string>> {
+  const { organizationId, principalId, isAdmin, above } = input;
+  if (inReadOnlyTree(above)) return new Set();
+  const writable = input.folders.filter((folder) =>
+    !inReadOnlyTree([folder]) &&
+    writeRefusal(folder, principalId) === undefined
+  );
+  const grants = await liveGrants(
+    tx,
+    organizationId,
+    principalId,
+    [...above, ...writable].map((node) => node.id),
+  );
+  return new Set(
+    writable
+      .filter((folder) =>
+        mayEdit(folderAccess([...above, folder], grants, principalId, isAdmin))
+      )
+      .map((folder) => folder.id),
   );
 }
 

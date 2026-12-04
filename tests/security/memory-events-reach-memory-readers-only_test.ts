@@ -15,8 +15,10 @@ import type { WsClient } from "../helpers/ws-client.ts";
 
 type Frame = Record<string, unknown> & { type: string };
 
-async function next(client: WsClient, timeoutMs = 2_500): Promise<Frame> {
-  const value = await client.next(timeoutMs);
+const DELIVERY_DEADLINE_MS = 30_000;
+
+async function next(client: WsClient): Promise<Frame> {
+  const value = await client.next(DELIVERY_DEADLINE_MS);
   assert(typeof value === "string", `expected text, got ${String(value)}`);
   return JSON.parse(value) as Frame;
 }
@@ -43,17 +45,10 @@ async function subscribe(client: WsClient, scopes: unknown[]): Promise<Frame> {
   return await next(client);
 }
 
-/** The event types that arrive within the window, in order. */
-async function typesWithin(client: WsClient, ms: number): Promise<string[]> {
+async function nextTypes(client: WsClient, count: number): Promise<string[]> {
   const seen: string[] = [];
-  const until = Date.now() + ms;
-  while (Date.now() < until) {
-    let frame: Frame;
-    try {
-      frame = await next(client, Math.max(50, until - Date.now()));
-    } catch {
-      break;
-    }
+  while (seen.length < count) {
+    const frame = await next(client);
     if (frame.type === "events") {
       for (const event of frame.events as { type: string }[]) {
         seen.push(event.type);
@@ -67,7 +62,7 @@ async function typesWithin(client: WsClient, ms: number): Promise<string[]> {
 function memoryEvent(
   fixture: SocketFixture,
   eventType: string,
-  over: { taskId?: null; applicationId?: null; conversationId?: null } = {},
+  over: { aggregateVersion?: number } = {},
 ) {
   return fixture.insertDomainEvent({
     eventType,
@@ -101,11 +96,12 @@ Deno.test("the memory scope is the organization's and delivers only memory signa
     ]);
     assertEquals(reply.type, "cursor", JSON.stringify(reply));
     for (const eventType of MEMORY_TYPES) await memoryEvent(fixture, eventType);
-    // Not a memory signal: the memory scope never carries it.
     await fixture.insertDomainEvent({
       eventType: "conversation.message_created",
     });
-    assertEquals(await typesWithin(client, 2_000), MEMORY_TYPES);
+    await memoryEvent(fixture, "memory.revised", { aggregateVersion: 2 });
+    const expected = [...MEMORY_TYPES, "memory.revised"];
+    assertEquals(await nextTypes(client, expected.length), expected);
   } finally {
     await fixture.close();
   }
@@ -127,7 +123,7 @@ Deno.test("a cursor taken from the memory scope resumes it", async () => {
       requestId: crypto.randomUUID(),
       cursor: reply.cursor,
     }));
-    assertEquals(await typesWithin(second, 2_000), [
+    assertEquals(await nextTypes(second, 2), [
       "memory.revised",
       "memories.updated",
     ]);
@@ -153,7 +149,7 @@ Deno.test("memory signals never ride another scope, whatever columns they carry"
     await fixture.insertDomainEvent({
       eventType: "conversation.message_created",
     });
-    assertEquals(await typesWithin(client, 2_000), [
+    assertEquals(await nextTypes(client, 1), [
       "conversation.message_created",
     ]);
   } finally {
@@ -192,7 +188,7 @@ Deno.test("a viewer, who may read memory but not the events stream, gets the mem
     ]);
     assertEquals(reply.type, "cursor", JSON.stringify(reply));
     await memoryEvent(fixture, "memories.created");
-    assertEquals(await typesWithin(client, 2_000), ["memories.created"]);
+    assertEquals(await nextTypes(client, 1), ["memories.created"]);
   } finally {
     await fixture.close();
   }
@@ -236,7 +232,7 @@ Deno.test("a member who may read the events stream but not memory cannot subscri
     await fixture.insertDomainEvent({
       eventType: "conversation.message_created",
     });
-    assertEquals(await typesWithin(client, 2_000), [
+    assertEquals(await nextTypes(client, 1), [
       "conversation.message_created",
     ]);
   } finally {

@@ -2,6 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
 import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
+import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
   attemptProofOf,
@@ -14,6 +15,7 @@ import {
   presetBudgetPolicy,
   seedPresetRepository,
 } from "../helpers/fixed-coding-preset.ts";
+import { uploadBlob } from "../helpers/blob-upload.ts";
 import { publishWorkflow } from "../helpers/pinned-rules.ts";
 import { addMember } from "../helpers/run-requests.ts";
 import {
@@ -80,6 +82,39 @@ async function putFile(
     }),
     200,
   );
+}
+
+async function uploadFile(
+  fixture: WorkerFixture,
+  path: string,
+  bytes: Uint8Array,
+) {
+  return await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "PUT", "/v1/storage/files", {
+      body: {
+        path,
+        mediaType: "text/plain",
+        blobId: await uploadBlob(fixture, bytes),
+      },
+    }),
+    200,
+  );
+}
+
+async function withUploads(
+  work: (fixture: WorkerFixture) => Promise<void>,
+) {
+  const root = await Deno.makeTempDir();
+  const store = new SkillFileStore(root);
+  await store.initialize();
+  try {
+    await withWorkerFixture(work, {
+      env: presetBudgetEnv,
+      skillFileStore: store,
+    });
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
 }
 
 async function desk(fixture: WorkerFixture) {
@@ -348,6 +383,38 @@ Deno.test("a folder input is refused when it is empty or holds a file the starte
     await expectJson(await startRun(folder), 201);
   }, { env: presetBudgetEnv }));
 
+Deno.test("folder names longer than a host allows still reach the step, each as its own file (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { startRun } = await desk(fixture);
+    const deep = `${folder}/${"é".repeat(150)}`;
+    await makeFolder(fixture, deep);
+    const stem = "漢".repeat(100);
+    await putFile(fixture, `${deep}/${stem}a.txt`, "first");
+    await putFile(fixture, `${deep}/${stem}b.txt`, "second");
+    const run = await expectJson<{ id: string }>(await startRun(folder), 201);
+    await admitFirstStep(fixture, run.id);
+    const { assignment, client } = await claimStep(fixture);
+    const root = await Deno.makeTempDir();
+    try {
+      const context = await prepareHarnessContext({
+        assignment,
+        attemptRoot: root,
+        goal: "Read the reference files.",
+        workDir: join(root, "work"),
+        readAttemptContext: async (attemptId, proof) =>
+          (await client.attemptContext(attemptId, proof)).value,
+      });
+      assert(context.ok, JSON.stringify(context));
+      const read: string[] = [];
+      for (const file of assignment.contextInputs![0]!.files!) {
+        read.push(await Deno.readTextFile(join(root, "context", file.path)));
+      }
+      assertEquals(read.sort(), ["first", "second"]);
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
+  }, { env: presetBudgetEnv }));
+
 Deno.test("a folder larger than one response is delivered to the step through the worker client (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun } = await desk(fixture);
@@ -378,21 +445,17 @@ Deno.test("a folder larger than one response is delivered to the step through th
     }
   }, { env: presetBudgetEnv }));
 
-Deno.test("a large file in a folder is listed without bytes and read by range, on demand or whole (#446)", () =>
-  withWorkerFixture(async (fixture) => {
+Deno.test("uploaded files in a folder start a run, and a large one is read by range, on demand or whole (#446)", () =>
+  withUploads(async (fixture) => {
     const { startRun } = await desk(fixture);
     await putFile(fixture, `${folder}/notes.txt`, "notes");
-    const big = await putFile(fixture, `${folder}/big.txt`, "x");
-    const bytes = new Uint8Array(9 * 1024 * 1024 + 11).map((_, i) =>
-      97 + i % 26
-    );
+    const letters = (length: number) =>
+      new Uint8Array(length).map((_, i) => 97 + i % 26);
+    const middle = letters(2 * 1024 * 1024 + 7);
+    await uploadFile(fixture, `${folder}/middle.txt`, middle);
+    const bytes = letters(9 * 1024 * 1024 + 11);
+    const big = await uploadFile(fixture, `${folder}/big.txt`, bytes);
     const sha256 = await sha256Bytes(bytes);
-    await fixture.pgDatabase.query(
-      `update bakery.storage_file_versions
-          set content = $1, size_bytes = $2, sha256 = $3
-        where entry_id = $4`,
-      [bytes, bytes.length, sha256, big.id],
-    );
     const run = await expectJson<{ id: string }>(await startRun(folder), 201);
     await admitFirstStep(fixture, run.id);
     const { assignment, client } = await claimStep(fixture);
@@ -412,6 +475,12 @@ Deno.test("a large file in a folder is listed without bytes and read by range, o
         const written = await Deno.readFile(
           join(root, "context", "docs", "big.txt"),
         ).catch(() => null);
+        assertEquals(
+          await sha256Bytes(
+            await Deno.readFile(join(root, "context", "docs", "middle.txt")),
+          ),
+          await sha256Bytes(middle),
+        );
         return { document: context.document!, written };
       } finally {
         await Deno.remove(root, { recursive: true });
@@ -450,7 +519,7 @@ Deno.test("a large file in a folder is listed without bytes and read by range, o
     assertEquals(whole.document.lazyInputs, undefined);
     assertEquals(await sha256Bytes(whole.written!), sha256);
     assertEquals((await recorded()).length, 3);
-  }, { env: presetBudgetEnv }));
+  }));
 
 Deno.test("a folder past the file, size, depth or readiness bounds is refused with its reason and records nothing (#446)", () =>
   withWorkerFixture(async (fixture) => {

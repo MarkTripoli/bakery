@@ -88,7 +88,7 @@ export function offersLargeInputRead(
   ) ?? false;
 }
 
-function decoded(bytes: Uint8Array) {
+function asText(bytes: Uint8Array) {
   for (let cut = 0; cut < Math.min(4, bytes.byteLength); cut++) {
     const kept = bytes.subarray(0, bytes.byteLength - cut);
     try {
@@ -98,10 +98,16 @@ function decoded(bytes: Uint8Array) {
       continue;
     }
   }
-  return {
-    readBytes: bytes.byteLength,
-    base64: Buffer.from(bytes).toString("base64"),
-  };
+  return undefined;
+}
+
+function decoded(bytes: Uint8Array) {
+  const base64 = Buffer.from(bytes).toString("base64");
+  const read = asText(bytes);
+  if (read && JSON.stringify(read.text).length <= base64.length + 2) {
+    return read;
+  }
+  return { readBytes: bytes.byteLength, base64 };
 }
 
 function answer(text: string, isError = false): GatewayCallResult {

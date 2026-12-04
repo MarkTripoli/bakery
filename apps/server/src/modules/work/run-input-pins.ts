@@ -3,6 +3,7 @@ import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
 import { isOrganizationAdmin } from "../knowledge/folder-access-store.ts";
 import { readableEntry } from "../knowledge/storage-reads.ts";
+import { readStorageLimits } from "../knowledge/storage-working-areas.ts";
 import {
   pinStoragePath,
   resolveStoragePath,
@@ -14,7 +15,7 @@ import {
   type FolderRefusal,
   type FolderSnapshot,
   recordInputFolder,
-  runExceedsFolderBounds,
+  runExceedsInputBounds,
   snapshotInputFolder,
 } from "./run-input-folders.ts";
 
@@ -438,7 +439,7 @@ async function refuseOversizedFolders(
   const folders = options.resolved.filter((item) => "folder" in item);
   const [first] = folders;
   if (first === undefined) return;
-  const exceeds = await runExceedsFolderBounds(transaction, {
+  const exceeds = await runExceedsInputBounds(transaction, {
     organizationId: options.organizationId,
     runId: options.runId,
     folders: folders.map((item) => item.folder),
@@ -448,6 +449,97 @@ async function refuseOversizedFolders(
       ["inputPaths", first.inputName],
       "input_storage_folder_too_large",
     );
+  }
+}
+
+export type RunAttachment = Readonly<{
+  versionId: string;
+  artifactId: string;
+  sha256: string;
+  sizeBytes: number;
+}>;
+
+export async function resolveRunAttachments(
+  transaction: PgTransactionClient,
+  options: Parameters<typeof readableByCaller>[1] & {
+    taskId: string;
+    versionIds: readonly string[];
+  },
+): Promise<readonly RunAttachment[]> {
+  const attachments: RunAttachment[] = [];
+  const limits = await readStorageLimits(transaction, options.organizationId);
+  for (const [index, versionId] of new Set(options.versionIds).entries()) {
+    const path = ["attachmentVersionIds", Number(index)];
+    const found = await transaction.query<{
+      artifact_id: string;
+      entry_id: string;
+      sha256: string;
+      size_bytes: number | string;
+      publication_status: string;
+      id: string;
+    }>(
+      `select version.id, version.artifact_id, version.sha256,
+              version.size_bytes, version.publication_status,
+              entry.id as entry_id
+         from bakery.artifact_versions version
+         join bakery.artifacts artifact
+           on artifact.organization_id = version.organization_id
+          and artifact.id = version.artifact_id
+         join bakery.storage_entries entry
+           on entry.organization_id = artifact.organization_id
+          and entry.artifact_id = artifact.id
+        where version.organization_id = $1 and version.id = $2
+          and artifact.task_id = $3 and artifact.artifact_type = 'attachment'`,
+      [options.organizationId, versionId, options.taskId],
+    );
+    const version = found.rows[0];
+    if (
+      !version ||
+      !await readableByCaller(transaction, options, version.entry_id)
+    ) {
+      throw unprocessable(path, "attachment_unavailable");
+    }
+    assertPinnableVersion(path, version);
+    const sizeBytes = Number(version.size_bytes);
+    if (sizeBytes > limits.maxFileBytes) {
+      throw unprocessable(path, "attachment_too_large");
+    }
+    attachments.push({
+      versionId: version.id,
+      artifactId: version.artifact_id,
+      sha256: version.sha256,
+      sizeBytes,
+    });
+  }
+  return attachments;
+}
+
+export async function recordRunAttachments(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    runId: string;
+    attachments: readonly RunAttachment[];
+    resolved: readonly ResolvedInputPath[];
+  },
+): Promise<void> {
+  if (options.attachments.length === 0) return;
+  for (const attachment of options.attachments) {
+    await insertRunInputPin(transaction, {
+      organizationId: options.organizationId,
+      runId: options.runId,
+      ...attachment,
+    });
+  }
+  const exceeds = await runExceedsInputBounds(transaction, {
+    organizationId: options.organizationId,
+    runId: options.runId,
+    folders: options.resolved.flatMap((item) =>
+      "folder" in item ? [item.folder] : []
+    ),
+  });
+  if (exceeds) {
+    throw unprocessable(["attachmentVersionIds"], "attachments_too_large");
   }
 }
 

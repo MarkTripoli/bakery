@@ -112,3 +112,12 @@ Deno.test("the tool refuses what the step was not given", async () => {
     assertEquals((await read(whole, args)).isError, true, JSON.stringify(args));
   }
 });
+
+Deno.test("a slice that would swell as escaped text is answered as base64", async () => {
+  const zeros = new Uint8Array(24 * 1024);
+  const answered = await read(zeros, { versionId: VERSION, offset: 0 });
+  const parsed = JSON.parse(answered.text);
+  assertEquals(parsed.text, undefined);
+  assertEquals(parsed.base64, Buffer.from(zeros).toString("base64"));
+  assertEquals(parsed.readBytes, zeros.length);
+});

@@ -518,6 +518,7 @@ export type RuntimeConfig = {
    * only. Absent means the built-in default pool.
    */
   draftWorkerPoolSize?: number;
+  uploadMaxBytes?: number;
   /**
    * How draft isolation workers start (`BAKERY_DRAFT_ISOLATION`); server
    * only. Read here with the rest of the configuration, so the app never
@@ -1146,6 +1147,13 @@ export function readRuntimeConfig(
       invalidConfig.push("BAKERY_EVENT_EXPORT_LOCAL_RECEIVER");
     }
   }
+  let uploadMaxBytes: number | undefined;
+  if (kind === "server" && env.BAKERY_UPLOAD_MAX_BYTES?.trim()) {
+    uploadMaxBytes = readUploadMaxBytes(env.BAKERY_UPLOAD_MAX_BYTES);
+    if (uploadMaxBytes === undefined) {
+      invalidConfig.push("BAKERY_UPLOAD_MAX_BYTES");
+    }
+  }
   let storageLocalRoot: StorageLocalRootConfig | undefined;
   if (kind === "server" && env.BAKERY_STORAGE_LOCAL_ROOT !== undefined) {
     try {
@@ -1192,6 +1200,7 @@ export function readRuntimeConfig(
     ...(probeSpoolDir ? { probeSpoolDir } : {}),
     ...(eventExportLocalReceiver ? { eventExportLocalReceiver } : {}),
     ...(storageLocalRoot ? { storageLocalRoot } : {}),
+    ...(uploadMaxBytes === undefined ? {} : { uploadMaxBytes }),
     ...(desktopUpdateFeed ? { desktopUpdateFeed } : {}),
     ...(deliveryTarget ? { deliveryTarget } : {}),
     ...(artifactPreviewOrigin ? { artifactPreviewOrigin } : {}),
@@ -1302,6 +1311,13 @@ export function readDraftIsolationLauncher(
     throw new Error("DRAFT_ISOLATION_CONFIG_INVALID");
   }
   return value;
+}
+
+function readUploadMaxBytes(raw: string): number | undefined {
+  const bytes = /^[1-9][0-9]{0,9}$/.test(raw.trim()) ? Number(raw) : undefined;
+  return bytes !== undefined && bytes <= 5 * 1024 * 1024 * 1024
+    ? bytes
+    : undefined;
 }
 
 /**
