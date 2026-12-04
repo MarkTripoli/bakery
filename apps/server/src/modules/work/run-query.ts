@@ -34,6 +34,7 @@ import {
   readCurrentPhase,
   withStepPasses,
 } from "../workflow-adapter/step-passes.ts";
+import { withStepReviews } from "../workflow-adapter/step-reviews.ts";
 import {
   readLimitStop,
   readSeatLimitStop,
@@ -523,10 +524,14 @@ export function createRunQueryHandlers(secret: string) {
       );
       const visible = result.rows.slice(0, limit);
       const last = visible.at(-1);
-      const items = await withStepPasses(
+      const items = await withStepReviews(
         transaction,
         { organizationId, runId },
-        visible.map(toRunStep),
+        await withStepPasses(
+          transaction,
+          { organizationId, runId },
+          visible.map(toRunStep),
+        ),
       );
       const terminalStep = items.find((step) =>
         terminalRunStepStatuses[step.status] === true

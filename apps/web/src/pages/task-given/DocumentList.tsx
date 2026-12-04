@@ -9,6 +9,7 @@ export type ListedDocument = Readonly<{
   name: string;
   revision: number;
   detail?: string;
+  facts?: readonly Readonly<{ key: string; label: string; value: string }>[];
 }>;
 
 export function DocumentList(
@@ -38,6 +39,17 @@ export function DocumentList(
           {document.detail === undefined
             ? null
             : <UI.Text variant="caption">{document.detail}</UI.Text>}
+          {document.facts === undefined ? null : (
+            <UI.DescriptionList>
+              {document.facts.map((fact) => (
+                <UI.DescriptionItem
+                  key={fact.key}
+                  title={fact.label}
+                  description={fact.value}
+                />
+              ))}
+            </UI.DescriptionList>
+          )}
         </UI.Stack>
       ))}
       {documents.length > DOCUMENTS_SHOWN && !all

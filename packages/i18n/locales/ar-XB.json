@@ -9182,5 +9182,14 @@
   "library.editor.group.fixRounds": "⟪Up to {max, plural, one {# round} other {# rounds}}⟫",
   "tasks.run.stopped.badge": "⟪Stopped⟫",
   "tasks.run.stopped.title": "⟪Run stopped⟫",
-  "tasks.run.stopped.step": "⟪Stopped the run⟫"
+  "tasks.run.stopped.step": "⟪Stopped the run⟫",
+  "tasks.run.review.isolated": "⟪Reviewed in a fresh session that didn't see how it was built.⟫",
+  "tasks.run.review.passed": "⟪Passed⟫",
+  "tasks.run.review.passedAfter": "⟪Passed after {rounds, plural, one {# round} other {# rounds}}, {duration}.⟫",
+  "tasks.run.review.reviewing": "⟪Reviewing⟫",
+  "tasks.run.review.round": "⟪Round {round, number} of {max, number}⟫",
+  "tasks.delivery.now.stopped.limitPhaseTitle": "⟪Bakery stopped to ask you about phase {number, number}: {title}⟫",
+  "tasks.delivery.now.stopped.cycles.phaseTitle": "⟪Bakery could not fix phase {number, number}: {title}⟫",
+  "tasks.run.given.fact.no": "⟪No⟫",
+  "tasks.run.given.fact.yes": "⟪Yes⟫"
 }

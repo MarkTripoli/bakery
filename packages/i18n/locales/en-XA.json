@@ -9182,5 +9182,14 @@
   "library.editor.group.fixRounds": "⟦Ûþ ŧô {max, plural, one {# round} other {# rounds}} ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.run.stopped.badge": "⟦Šŧôþþëð…⟧",
   "tasks.run.stopped.title": "⟦Ŕûñ šŧôþþëð ŧ⟧",
-  "tasks.run.stopped.step": "⟦Šŧôþþëð ŧĥë ŕûñ ŧëš⟧"
+  "tasks.run.stopped.step": "⟦Šŧôþþëð ŧĥë ŕûñ ŧëš⟧",
+  "tasks.run.review.isolated": "⟦Ŕëṽïëŵëð ïñ à ƒŕëšĥ šëššïôñ ŧĥàŧ ðïðñ'ŧ šëë ĥôŵ ïŧ ŵàš ƀûïļŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.run.review.passed": "⟦Þàššëð…⟧",
+  "tasks.run.review.passedAfter": "⟦Þàššëð àƒŧëŕ {rounds, plural, one {# round} other {# rounds}}, {duration}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "tasks.run.review.reviewing": "⟦Ŕëṽïëŵïñĝ ŧ⟧",
+  "tasks.run.review.round": "⟦Ŕôûñð {round, number} ôƒ {max, number} ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.delivery.now.stopped.limitPhaseTitle": "⟦Ɓàķëŕÿ šŧôþþëð ŧô àšķ ÿôû àƀôûŧ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.delivery.now.stopped.cycles.phaseTitle": "⟦Ɓàķëŕÿ çôûļð ñôŧ ƒïẋ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.run.given.fact.no": "⟦Ñô⟧",
+  "tasks.run.given.fact.yes": "⟦Ÿëš⟧"
 }

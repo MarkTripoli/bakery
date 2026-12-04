@@ -1,7 +1,7 @@
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "@bakery/persistence";
-import { stepRoleOf } from "../mcp/tool-gateway.ts";
+import { stepRolesOf } from "../mcp/tool-gateway.ts";
 
 export const REVIEW_ACTION = "review.independent";
 
@@ -45,13 +45,18 @@ type AttemptStep = Readonly<{
   definition: unknown;
 }>;
 
-async function isReviewerStep(step: AttemptStep): Promise<boolean> {
-  if (step.action === REVIEW_ACTION) return true;
-  if (step.action !== "agent.freeform" || step.definition === null) {
-    return false;
-  }
-  const rootKey = step.step_key.replace(/@\d+/g, "");
-  return (await stepRoleOf(step.definition, rootKey)).role === "reviewer";
+export async function reviewerStepsAmong<
+  Step extends Readonly<{ action: string | null; step_key: string }>,
+>(steps: readonly Step[], definition: unknown): Promise<Step[]> {
+  const roleOf = definition !== null &&
+      steps.some((step) => step.action === "agent.freeform")
+    ? await stepRolesOf(definition)
+    : undefined;
+  return steps.filter((step) =>
+    step.action === REVIEW_ACTION ||
+    (step.action === "agent.freeform" &&
+      roleOf?.(step.step_key.replace(/@\d+/g, "")).role === "reviewer")
+  );
 }
 
 async function lookUp(
@@ -79,7 +84,10 @@ async function lookUp(
     [organizationId, attemptId],
   );
   const own = step.rows[0];
-  if (own === undefined || !await isReviewerStep(own)) return null;
+  if (
+    own === undefined ||
+    (await reviewerStepsAmong([own], own.definition)).length === 0
+  ) return null;
   // Up the spawn chain to the root, then every run below it. Both walks are
   // bounded and read with the organization predicate on every row.
   const tree = await tx.query<{ id: string }>(

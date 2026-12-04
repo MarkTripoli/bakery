@@ -1242,6 +1242,12 @@ const givenAll = {
     kind: "plan",
     version: 3,
     sizeBytes: 2048,
+    facts: [
+      { name: "wordCount", type: "integer", value: "12480" },
+      { name: "customerFacing", type: "boolean", value: "false" },
+      { name: "reviewedAt", type: "timestamp", value: "2026-11-20T09:00:00Z" },
+      { name: "audience", type: "string", value: "Finance team" },
+    ],
   }],
   documentsHidden: 1,
   facts: [
@@ -1271,6 +1277,14 @@ test.describe("what a step was given", () => {
       panel.getByRole("link", { name: "refund-rules.md, version 3" }),
     ).toHaveAttribute("href", `/files/versions/${DOC_OPEN}`);
     await expect(panel).toContainText("Plan · 2 kB");
+    for (
+      const row of [
+        /Word count\s*12,480/,
+        /Customer facing\s*No/,
+        /Reviewed at\s*Nov 20, 2026/,
+        /Audience\s*Finance team/,
+      ]
+    ) await expect(panel).toContainText(row);
     await expect(panel.getByTestId("documents-hidden")).toHaveText(
       "1 more that you do not have access to.",
     );

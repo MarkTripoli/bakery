@@ -464,20 +464,10 @@ async function recordOutcome(
     runId: string;
     outcome: string | null;
     reason?: string;
-    /**
-     * The run status this ending implies. Callers that know why the run ended
-     * say so rather than leaving it to be inferred from the outcome's spelling:
-     * a `workflow.stop` step carries an author-chosen name, so no list of
-     * known-good strings can decide whether the run succeeded.
-     */
     status?: "completed" | "canceled";
   },
 ): Promise<void> {
   if (input.outcome === null) return;
-  // The run's status says how it stopped running; the outcome says what it
-  // ended as. A rejection or an expiry finished the run, but neither succeeded,
-  // and recording them as `succeeded` would make a failed approval look like a
-  // completed one to every reader that filters on status.
   const status = input.status ?? (
     input.outcome === REJECTED_OUTCOME ||
       input.outcome === APPROVAL_EXPIRED_OUTCOME ||

@@ -167,6 +167,17 @@ export function stepLabels(
   ]));
 }
 
+export function durationText(t: Translator, milliseconds: number): string {
+  if (milliseconds < 1000) return t("tasks.run.duration.instant");
+  const seconds = Math.round(milliseconds / 1000);
+  return seconds < 60
+    ? t("tasks.run.duration.seconds", { seconds })
+    : t("tasks.run.duration.minutes", {
+      minutes: Math.floor(seconds / 60),
+      seconds: seconds % 60,
+    });
+}
+
 /** True when the server recorded the missing-harness fault on this step. */
 export function hasHarnessFault(step: Pick<RunStep, "error">): boolean {
   return step.error !== null && step.error !== undefined &&

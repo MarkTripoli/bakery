@@ -18,7 +18,7 @@ export type StepPass = {
 
 type PhasesByStep = ReadonlyMap<string, DocumentPhase>;
 
-const itemOf = (stepKey: string, loop: string) =>
+export const itemOf = (stepKey: string, loop: string) =>
   stepKey.split(".").slice(0, loop.split(".").length).join(".");
 
 type Keyed = Readonly<{ stepKey: string | null }>;

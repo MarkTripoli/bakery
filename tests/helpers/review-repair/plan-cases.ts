@@ -20,6 +20,7 @@ import {
   type LoopWorld,
   withReviewedRun,
 } from "./loop-world.ts";
+import { apiCall, expectJson } from "../fixed-coding-preset.ts";
 
 // #397. The review and repair loop on a compiled plan: the same verification,
 // the same evidence rows and the same decisions as a flat run, with the plan's
@@ -85,6 +86,33 @@ async function projectionAudits(world: LoopWorld) {
   return rows.rows.map(({ details }) => details);
 }
 
+async function reviewSteps(world: LoopWorld) {
+  const listed = await expectJson<{
+    items: Array<{
+      stepKey: string;
+      review?: {
+        phaseRound?: {
+          round: number;
+          maxRounds: number;
+          startedAt: string | null;
+          passed: boolean;
+        };
+      };
+    }>;
+  }>(
+    await apiCall(
+      world.fixture,
+      world.fixture,
+      "GET",
+      `/v1/runs/${world.runId}/steps?limit=100`,
+    ),
+    200,
+  );
+  return listed.items.flatMap(({ stepKey, review }) =>
+    review === undefined ? [] : [{ stepKey, ...review }]
+  );
+}
+
 const PROJECTED = "repair@1.candidate_evidence";
 
 /** Drives a plan run through a blocking review, a repair and a clean second review. */
@@ -123,6 +151,24 @@ function registerPhaseCases(): void {
         await repairInto(1, HEADS[1]);
         assertEquals(await reasonsAfter(1, []), "clean");
         assertEquals((await gate(world)).reasons, ["phases_remaining"]);
+        const rounds = await reviewSteps(world);
+        assertEquals(
+          rounds.map(({ stepKey, phaseRound }) => [
+            stepKey,
+            phaseRound?.round,
+            phaseRound?.maxRounds,
+            phaseRound?.passed,
+          ]),
+          [
+            ["each@1.review", 1, 2, false],
+            ["each@1.repair@1.repair_review", 2, 2, true],
+          ],
+        );
+        const [began, again] = rounds.map(({ phaseRound }) =>
+          phaseRound?.startedAt
+        );
+        assert(typeof began === "string", JSON.stringify(rounds));
+        assertEquals(again, began);
 
         await world.buildNextPhase(HEADS[2]);
         await world.check(0, HEADS[2]);
@@ -430,6 +476,10 @@ function registerReviewCases(): void {
           "repair@1.repair_check@0",
           "repair@1.repair_review@0",
           "repair@1.candidate_evidence@0",
+        ]);
+        assertEquals(await reviewSteps(world), [
+          { stepKey: "review" },
+          { stepKey: "repair@1.repair_review" },
         ]);
       }, { plan: PLAN }),
   );
