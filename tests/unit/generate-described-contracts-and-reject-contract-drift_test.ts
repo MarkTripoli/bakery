@@ -886,8 +886,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const approvedBases = [
     "775421a64e228a200054e8bdd045b72f63bb6602",
   ];
-  const presetTargetBase = "46dcc4928dcad3592a9c44de22a0ed5dc6cdd18b";
-  const presetTargetDigest =
+  const givenFoldersOntoTargetBase = "46dcc4928dcad3592a9c44de22a0ed5dc6cdd18b";
+  const givenFoldersOntoTargetDigest =
     "sha256:579555fbbb3bc87a5114b9080d6cf0def94acd394ff61168c213e7d8f7a93fd3";
   const targetOntoUploadBase = "0ea5d5318c91e64cd1f6534dbc3716f3e4d3d19a";
   const targetOntoUploadDigest =
@@ -1010,7 +1010,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:2123ab97691b9d18d0cf0e86d11c72c866ef7a769a91d2b8b0243017081a6099";
+    "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1458,7 +1458,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
-    presetTarget,
+    givenFoldersOntoTarget,
     targetOntoUpload,
     uploadOntoDeliver,
     requestLimit,
@@ -1504,7 +1504,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
-      presetTarget,
+      givenFoldersOntoTarget,
       targetOntoUpload,
       uploadOntoDeliver,
       requestLimit,
@@ -1553,7 +1553,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
-      [[presetTargetBase], presetTargetDigest],
+      [[givenFoldersOntoTargetBase], givenFoldersOntoTargetDigest],
       [[targetOntoUploadBase], targetOntoUploadDigest],
       [[uploadOntoDeliverBase], uploadOntoDeliverDigest],
       [[requestLimitBase], requestLimitDigest],

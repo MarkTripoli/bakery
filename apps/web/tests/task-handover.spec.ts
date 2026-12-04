@@ -309,6 +309,7 @@ async function open(page: Page, w: World) {
           facts: [fact(9)],
           factsOmitted: 0,
           documents: [],
+          folders: [],
           documentsHidden: 0,
           documentsGone: 0,
           documentsUnchecked: 0,
@@ -323,6 +324,7 @@ async function open(page: Page, w: World) {
         facts: [],
         factsOmitted: 0,
         documents: [],
+        folders: [],
         documentsHidden: 0,
         documentsGone: 0,
         documentsUnchecked: 0,
@@ -1266,6 +1268,26 @@ const givenAll = {
   factsOmitted: 2,
 };
 
+const folderFile = (n: number, state = "as_given") => ({
+  entryId: uuid(400 + n),
+  versionId: uuid(500 + n),
+  path: n === 1 ? "deep/limits.md" : `notes-${String(n).padStart(2, "0")}.md`,
+  version: 2,
+  sizeBytes: 2048,
+  state,
+});
+
+const givenFolder = {
+  id: uuid(390),
+  path: "/projects/web-app/workspaces/reference",
+  pinnedAt: "2026-01-01T12:00:02.000Z",
+  files: [
+    folderFile(1, "changed_since"),
+    folderFile(2, "deleted_since"),
+    ...Array.from({ length: 23 }, (_, index) => folderFile(index + 3)),
+  ],
+};
+
 const givenButton = (page: Page) =>
   page.getByRole("button", { name: "What it was given: Implement" });
 const givenPanel = (page: Page) =>
@@ -1279,7 +1301,7 @@ test.describe("what a step was given", () => {
     await expect(page.getByText("What you were asked did not load."))
       .toHaveCount(0);
     await expect(panel).toContainText("As given when this step started,");
-    await expect(panel).toContainText("Documents · 2");
+    await expect(panel).toContainText("Files · 2");
     await expect(
       panel.getByRole("link", { name: "refund-rules.md, version 3" }),
     ).toHaveAttribute("href", `/files/versions/${DOC_OPEN}`);
@@ -1316,6 +1338,47 @@ test.describe("what a step was given", () => {
     await expect(givenButton(page)).toBeFocused();
   });
 
+  test("a pinned folder is one closed group whose files open at the given versions (#446)", async ({ page }) => {
+    await open(
+      page,
+      world({
+        stepHasManifest: false,
+        given: { ...givenAll, folders: [givenFolder] },
+      }),
+    );
+    await givenButton(page).click();
+    const panel = givenPanel(page);
+    await expect(panel).toContainText("Files · 27");
+    const text = await panel.innerText();
+    expect(text.indexOf("Remembered facts")).toBeLessThan(
+      text.indexOf("Files · 27"),
+    );
+    expect(text.indexOf("refund-rules.md")).toBeLessThan(
+      text.indexOf(givenFolder.path),
+    );
+    const folder = panel.getByTestId("given-folder");
+    await expect(folder).toContainText(givenFolder.path);
+    await expect(folder).toContainText("25 files, as of Jan 1, 2026");
+    const limits = folder.getByRole("link", { name: "deep/limits.md" });
+    await expect(limits).toBeHidden();
+    await still(page, "step-given-folder-closed", false);
+    await folder.getByText(givenFolder.path).click();
+    await expect(limits).toHaveAttribute(
+      "href",
+      `/files/versions/${uuid(501)}`,
+    );
+    await expect(folder).toContainText("version 2 · 2 kB · changed since");
+    await expect(folder).toContainText("version 2 · 2 kB · deleted since");
+    await expect(folder.getByRole("link")).toHaveCount(20);
+    await still(page, "step-given-folder-open", false);
+    expect(
+      (await new AxeBuilder({ page }).include('[data-testid="step-given"]')
+        .analyze()).violations,
+    ).toEqual([]);
+    await folder.getByRole("button", { name: "Show all 25" }).click();
+    await expect(folder.getByRole("link")).toHaveCount(25);
+  });
+
   test("each pass of a repeated step opens what that pass was given", async ({ page }) => {
     const w = world({
       stepHasManifest: false,
@@ -1345,12 +1408,12 @@ test.describe("what a step was given", () => {
       "Given to the agent · Implement, pass 1",
     );
     await expect(panel).toContainText("Refunds over 900 euros");
-    await expect(panel).not.toContainText("Documents ·");
+    await expect(panel).not.toContainText("Files ·");
     await still(page, "step-given-earlier-pass", false);
     await page.keyboard.press("Escape");
     await expect(passes.last()).toBeFocused();
     await passes.first().click();
-    await expect(panel).toContainText("Documents · 2");
+    await expect(panel).toContainText("Files · 2");
     await expect(panel).not.toContainText("Refunds over 900 euros");
   });
 
@@ -1384,6 +1447,6 @@ test.describe("what a step was given", () => {
     );
     await still(page, "step-given-failed", false);
     await panel.getByRole("button", { name: "Try again" }).click();
-    await expect(panel).toContainText("Documents · 2");
+    await expect(panel).toContainText("Files · 2");
   });
 });

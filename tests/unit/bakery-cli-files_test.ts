@@ -192,6 +192,7 @@ function fakeServer(options: { digest?: string; problem?: number } = {}) {
             workItemTitle: "Ship the web page",
             runId: id(52),
             inputName: "plan",
+            folderPath: null,
             versionId: PLAN_V1,
             revision: 1,
             usedAt: "2026-11-03T12:00:00.000Z",

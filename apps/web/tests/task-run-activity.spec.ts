@@ -208,6 +208,7 @@ async function open(
         facts: [],
         factsOmitted: 0,
         documents: [],
+        folders: [],
         documentsHidden: 0,
         documentsGone: 0,
         documentsUnchecked: 0,

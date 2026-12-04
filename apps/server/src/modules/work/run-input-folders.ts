@@ -223,19 +223,35 @@ export async function readRunInputFolder(
   return found.rows[0];
 }
 
-export async function readRunFolderFiles(
+export type PinnedRunFolder = Readonly<{
+  id: string;
+  entryId: string;
+  storagePath: string;
+  createdAt: Date | string;
+  files: readonly FolderInputFile[];
+}>;
+
+export async function listRunInputFolders(
   transaction: PgTransactionClient,
   options: Readonly<{ organizationId: string; runId: string }>,
-): Promise<readonly FolderInputFile[]> {
-  const found = await transaction.query<
-    { files: readonly FolderInputFile[] }
-  >(
-    `select files from bakery.run_input_folders
+): Promise<readonly PinnedRunFolder[]> {
+  const found = await transaction.query<PinnedRunFolder>(
+    `select id, entry_id as "entryId", storage_path as "storagePath",
+            created_at as "createdAt", files
+       from bakery.run_input_folders
       where organization_id = $1 and run_id = $2
       order by input_name`,
     [options.organizationId, options.runId],
   );
-  return found.rows.flatMap((row) => row.files);
+  return found.rows;
+}
+
+export async function readRunFolderFiles(
+  transaction: PgTransactionClient,
+  options: Readonly<{ organizationId: string; runId: string }>,
+): Promise<readonly FolderInputFile[]> {
+  const folders = await listRunInputFolders(transaction, options);
+  return folders.flatMap((folder) => folder.files);
 }
 export async function workingFolderPinFor(
   transaction: PgTransactionClient,

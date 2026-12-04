@@ -60,6 +60,8 @@ import {
   hiddenVersionIds,
   reviewerIsolationOf,
 } from "./reviewer-isolation.ts";
+import { readEntryStandings } from "./entry-standing.ts";
+import { declaredArtifactVersionIds } from "../work/declared-input-versions.ts";
 import { type StoragePolicy, storageQueryOf } from "./storage-tree.ts";
 import { ensureOrganizationTree } from "./storage-tree.ts";
 import { ensurePersonalFolder } from "./storage-working-areas.ts";
@@ -908,7 +910,6 @@ export function createFileUseLister(secret: string) {
       schemaVersion: 1,
     };
     const position = await decodeCursor(secret, input.cursor, binding);
-    if (file.artifact_id === null) return { items: [], nextCursor: null };
     const found = await tx.query<{
       id: string;
       used_at: Date;
@@ -918,30 +919,73 @@ export function createFileUseLister(secret: string) {
       task_title: string;
       version_id: string;
       revision: number;
-      input_name: string | null;
+      direct_input: string | null;
+      folder_input: string | null;
+      folder_id: string | null;
+      folder_path: string | null;
+      run_inputs: unknown;
     }>(
-      "select p.id, p.created_at as used_at," +
-        " to_char(p.created_at at time zone 'UTC', " + TIMESTAMP_SQL + ")" +
-        " as cursor_used_at, p.run_id, wr.task_id, task.title as task_title," +
-        " p.artifact_version_id as version_id, v.revision," +
-        " (select ip.input_name from bakery.run_input_paths ip" +
-        " where ip.organization_id = p.organization_id and ip.run_id = p.run_id" +
-        " and ip.artifact_version_id = p.artifact_version_id" +
-        " order by ip.input_name limit 1) as input_name" +
-        " from bakery.run_input_pins p" +
-        " join bakery.artifact_versions v" +
-        " on v.organization_id = p.organization_id" +
-        " and v.id = p.artifact_version_id" +
-        " join bakery.workflow_runs wr" +
-        " on wr.organization_id = p.organization_id and wr.id = p.run_id" +
-        " join bakery.tasks task" +
-        " on task.organization_id = wr.organization_id and task.id = wr.task_id" +
-        " where p.organization_id = $1 and p.artifact_id = $2" +
-        " and ($3::timestamptz is null or (p.created_at, p.id) < ($3, $4::uuid))" +
-        " order by p.created_at desc, p.id desc limit $5",
+      `with uses as (
+         select pin.id, pin.created_at, pin.run_id,
+                version.id as version_id, version.revision,
+                (select named.input_name from bakery.run_input_paths named
+                  where named.organization_id = pin.organization_id
+                    and named.run_id = pin.run_id
+                    and named.artifact_version_id = pin.artifact_version_id
+                  order by named.input_name limit 1) as direct_input,
+                through.input_name as folder_input,
+                through.entry_id as folder_id,
+                through.storage_path as folder_path
+           from bakery.run_input_pins pin
+           join bakery.artifact_versions version
+             on version.organization_id = pin.organization_id
+            and version.id = pin.artifact_version_id
+           left join lateral (
+             select folder.input_name, folder.entry_id, folder.storage_path
+               from bakery.run_input_folders folder
+              where folder.organization_id = pin.organization_id
+                and folder.run_id = pin.run_id
+                and folder.files @> jsonb_build_array(jsonb_build_object(
+                      'entryId', $3::text,
+                      'versionId', pin.artifact_version_id::text))
+              order by folder.input_name limit 1
+           ) through on true
+          where pin.organization_id = $1 and pin.artifact_id = $2::uuid
+         union all
+         select folder.id, folder.created_at, folder.run_id,
+                version.id, version.revision, null,
+                folder.input_name, folder.entry_id, folder.storage_path
+           from bakery.run_input_folders folder
+          cross join lateral jsonb_to_recordset(folder.files)
+                as held("entryId" uuid, "versionId" uuid)
+           join bakery.storage_file_versions version
+             on version.organization_id = folder.organization_id
+            and version.id = held."versionId"
+          where $2::uuid is null and folder.organization_id = $1
+            and folder.files @> jsonb_build_array(
+                  jsonb_build_object('entryId', $3::text))
+            and held."entryId" = $3::uuid
+       )
+       select uses.id, uses.created_at as used_at,
+              to_char(uses.created_at at time zone 'UTC', ${TIMESTAMP_SQL})
+                as cursor_used_at,
+              uses.run_id, run.task_id, task.title as task_title,
+              uses.version_id, uses.revision, uses.direct_input,
+              uses.folder_input, uses.folder_id, uses.folder_path,
+              run.snapshot -> 'inputs' as run_inputs
+         from uses
+         join bakery.workflow_runs run
+           on run.organization_id = $1 and run.id = uses.run_id
+         join bakery.tasks task
+           on task.organization_id = run.organization_id and task.id = run.task_id
+        where $4::timestamptz is null
+           or (uses.created_at, uses.id) < ($4, $5::uuid)
+        order by uses.created_at desc, uses.id desc
+        limit $6`,
       [
         organizationId,
         file.artifact_id,
+        file.id,
         position?.createdAt ?? null,
         position?.id ?? null,
         limit + 1,
@@ -949,13 +993,28 @@ export function createFileUseLister(secret: string) {
     );
     const rows = found.rows.slice(0, limit);
     const last = rows.at(-1);
+    const uses = rows.map((row) => {
+      const direct = row.direct_input !== null ||
+        (file.artifact_id !== null &&
+          declaredArtifactVersionIds(row.run_inputs).includes(row.version_id));
+      return { row, folderId: direct ? null : row.folder_id };
+    });
+    const folders = await readEntryStandings(
+      tx,
+      { context, organizationId, principalId, isAdmin: reader.isAdmin },
+      [...new Set(uses.flatMap((use) => use.folderId ?? []))],
+    );
     return {
-      items: rows.map((row) => ({
+      items: uses.map(({ row, folderId }) => ({
         id: row.id,
         workItemId: row.task_id,
         workItemTitle: row.task_title,
         runId: row.run_id,
-        inputName: row.input_name,
+        inputName: row.direct_input ??
+          (folderId === null ? null : row.folder_input),
+        folderPath: folderId !== null && folders.get(folderId)?.visible
+          ? row.folder_path
+          : null,
         versionId: row.version_id,
         revision: Number(row.revision),
         usedAt: iso(row.used_at),

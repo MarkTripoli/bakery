@@ -5,8 +5,8 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:2123ab97691b9d18d0cf0e86d11c72c866ef7a769a91d2b8b0243017081a6099",
-  "reason": "Preset target flag (#446): WorkflowPreset gains acceptsTarget, true when the preset publishes once, after an approval, onto main 775421a6. The earlier approval for 46dcc492 is displaced.",
+  "targetCompatibilityDigest": "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9",
+  "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 775421a6. The earlier approval for 46dcc492 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
