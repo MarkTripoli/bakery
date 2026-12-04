@@ -1,0 +1,89 @@
+- main:
+  - status
+  - region "Conversation":
+    - link "Back to Work":
+      - /url: /tasks
+    - heading "Add upload retry" [level=1]
+    - paragraph: inspection-18baf331-3f51-453d-a9d4-86b37bc953cb · inspection-18baf331-3f51-453d-a9d4-86b37bc953cb
+    - button "Notifications, none unread"
+    - status
+    - list "Workflow stages":
+      - listitem: Discuss
+      - listitem: Plan
+      - listitem: Implement
+      - listitem: Review
+    - paragraph: Implement · Automatic
+    - paragraph: Participants (1)
+    - img "Issue 39 Admin": I3
+    - paragraph: Task brief
+    - paragraph: Retry failed uploads twice.
+    - heading "No messages yet. Say what you want done, or ask the agent to plan it." [level=2]
+    - button "Plan No plan to approve"
+    - status
+    - status
+    - heading "Current run" [level=2]
+    - text: Running
+    - paragraph: Started 12:45 AM
+    - button "Run actions"
+    - status "Request sent"
+    - paragraph: "Phase 1 of 2: Retry uploads"
+    - status: You cannot redirect this run while it works. Your message is saved and the agent reads it at its next step.
+    - text: "Current run: Running"
+    - status
+    - list "Run steps":
+      - listitem:
+        - strong: Review · phase 1 of 2
+        - paragraph: Retry uploads
+        - text: Reviewing
+        - paragraph: Round 1 of 2
+        - paragraph: 15 s
+        - paragraph: Reviewed in a fresh session that didn't see how it was built.
+        - 'button "What it was given: Review · phase 1 of 2 · round 1"': What it was given
+        - time: Dec 4, 2026, 12:45 AM
+      - listitem:
+        - strong: Check · phase 1 of 2
+        - paragraph: Retry uploads
+        - text: Completed
+        - time: Dec 4, 2026, 12:45 AM
+      - listitem:
+        - strong: Implement · phase 1 of 2
+        - paragraph: Retry uploads
+        - text: Completed
+        - 'button "What it was given: Implement · phase 1 of 2"': What it was given
+        - time: Dec 4, 2026, 12:45 AM
+      - listitem:
+        - strong: Write task brief
+        - text: Completed
+        - time: Dec 4, 2026, 12:45 AM
+    - region "Current run":
+      - text: Step
+      - combobox "Step":
+        - option "Write task brief"
+        - option "Implement · phase 1 of 2"
+        - option "Check · phase 1 of 2"
+        - option "Review · phase 1 of 2" [selected]
+      - heading "Nothing here yet" [level=2]
+      - text: Messages and the agent's work appear here as the session runs.
+      - group: Raw output
+    - region "Delivery":
+      - heading "Delivery" [level=2]
+      - status:
+        - heading "Checking the changes" [level=3]
+        - paragraph: Nothing for you to do yet.
+      - paragraph: 2 checks passed
+      - paragraph: Review not started
+      - group: Details
+    - group: Run details
+    - status: Waiting to start…
+    - form "Message this task":
+      - status: A run is in progress. Your message is saved and the agent reads it at its next step.
+      - status
+      - textbox "Message this task":
+        - /placeholder: Message this task…
+      - group "Message intent":
+        - radio "Discuss" [checked]
+        - text: Discuss
+        - radio "Ask agent"
+        - text: Ask agent
+      - button "Send" [disabled]
+      - paragraph: Shared conversation. Messages are visible to this task's participants.
