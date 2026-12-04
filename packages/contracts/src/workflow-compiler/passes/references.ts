@@ -114,7 +114,13 @@ function documentReference(kind: string | undefined): ValueType {
       ...(ARTIFACT_REFERENCE as ObjectValueType).fields,
       [
         "facts",
-        field({ kind: "object", fields: new Map([["phases", phases]]) }),
+        field({
+          kind: "object",
+          fields: new Map([
+            ["phaseCount", field({ kind: "number", integer: true })],
+            ["phases", phases],
+          ]),
+        }),
       ],
     ]),
   };

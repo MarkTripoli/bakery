@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "effe788bf245f6c7c500784823849cf362813ca4"
+    "0ea5d5318c91e64cd1f6534dbc3716f3e4d3d19a"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:56e5e5c7f04f1944d5a6431d92bfa79e26d25cbe39157f8eb561e0fb22260bc3",
-  "reason": "Task attachment upload (#446): taskAttachments.upload is added as an MCP tool with its input and output, onto main effe788b. The earlier approval for 8afce573 is displaced.",
+  "targetCompatibilityDigest": "sha256:ba844ec2d3d3761bff383829b5aa8090d81109e09340dd288b8f8a5198e084e4",
+  "reason": "Task attachment upload (#446): taskAttachments.upload is added as an MCP tool with its input and output, onto main 0ea5d531. The earlier approval for 8afce573 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",

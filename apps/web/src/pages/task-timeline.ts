@@ -51,6 +51,7 @@ const STEP_STATUS: Record<
 const KNOWN_STEPS = {
   brief: "tasks.timeline.step.brief",
   implement: "tasks.timeline.step.implement",
+  "plan_size.stop_before_building": "tasks.timeline.step.onePhaseCheck",
 } as const;
 
 const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
@@ -67,6 +68,7 @@ type StepPass = NonNullable<RunStep["passes"]>[number];
 export type PlacedStep = {
   stepKey: string;
   passes?: readonly StepPass[];
+  review?: RunStep["review"];
 };
 
 export function unplacedStepTitle(t: Translator, stepKey: string): string {
@@ -97,17 +99,28 @@ function passTitle(
     : t("tasks.run.step.turn", { seat: title, turn: pass });
 }
 
-export function stepTitle(t: Translator, step: PlacedStep): string {
+export function stepTitle(
+  t: Translator,
+  step: PlacedStep,
+  roundShownBeside = false,
+): string {
   const looped = loopedStep(step.stepKey);
   if (looped === null) return unplacedStepTitle(t, step.stepKey);
   const title = unplacedStepTitle(t, looped.leaf);
   if (step.passes !== undefined && step.passes.length > 0) {
     const phases = step.passes.filter((pass) => pass.phase !== undefined);
-    const others = step.passes.filter((pass) => pass.phase === undefined);
-    return [...phases, ...[...others].reverse()].reduce(
+    const reviewRound = step.review?.phaseRound?.round;
+    const others = step.passes.filter((pass) =>
+      pass.phase === undefined &&
+      (reviewRound === undefined || pass.loop !== "repeat")
+    );
+    const name = [...phases, ...[...others].reverse()].reduce(
       (inner, pass) => passTitle(t, inner, pass),
       title,
     );
+    return reviewRound === undefined || roundShownBeside
+      ? name
+      : t("tasks.run.step.review", { step: name, review: reviewRound });
   }
   return looped.pass === 0
     ? title
@@ -157,14 +170,26 @@ export function stepLabels(
   t: Translator,
   steps: readonly (
     & Pick<RunStep, "id" | "stepKey" | "iteration">
-    & Partial<Pick<RunStep, "passes">>
+    & Partial<Pick<RunStep, "passes" | "review">>
   )[],
+  roundShownBeside = false,
 ): ReadonlyMap<string, string> {
   const repeated = repeatedStepKeys(steps);
   return new Map(steps.map((step) => [
     step.id,
-    passName(t, stepTitle(t, step), step, repeated),
+    passName(t, stepTitle(t, step, roundShownBeside), step, repeated),
   ]));
+}
+
+export function durationText(t: Translator, milliseconds: number): string {
+  if (milliseconds < 1000) return t("tasks.run.duration.instant");
+  const seconds = Math.round(milliseconds / 1000);
+  return seconds < 60
+    ? t("tasks.run.duration.seconds", { seconds })
+    : t("tasks.run.duration.minutes", {
+      minutes: Math.floor(seconds / 60),
+      seconds: seconds % 60,
+    });
 }
 
 /** True when the server recorded the missing-harness fault on this step. */
@@ -233,15 +258,24 @@ export function stepTimelineEvents(
   waiting: ReadonlyMap<string, string> = new Map(),
   /** How a time reads for the person; without it the record's own text shows. */
   formatTime: (iso: string) => string = (iso) => iso,
+  stoppedStepId?: string,
 ): TimelineRow[] {
-  const labels = stepLabels(t, steps);
+  const labels = stepLabels(t, steps, true);
   return steps.map((step) => {
     const budgetKey = budgetFaultReason(step);
     const waitingText = waiting.get(step.id);
+    const stoppedTheRun = step.id === stoppedStepId;
+    const badgeSaysRunning = step.status === "running" &&
+      step.review?.phaseRound !== undefined;
     return {
       id: step.id,
       title: labels.get(step.id)!,
-      description: waitingText ?? t(`tasks.run.step.${step.status}`),
+      description: waitingText ??
+        (stoppedTheRun
+          ? t("tasks.run.stopped.step")
+          : badgeSaysRunning
+          ? ""
+          : t(`tasks.run.step.${step.status}`)),
       ...(phaseOf(step) === undefined
         ? {}
         : { phaseTitle: phaseOf(step)!.title }),
@@ -258,7 +292,11 @@ export function stepTimelineEvents(
       timeLabel: formatTime(
         step.finishedAt ?? step.startedAt ?? step.createdAt,
       ),
-      status: waitingText === undefined ? STEP_STATUS[step.status] : "waiting",
+      status: waitingText !== undefined
+        ? "waiting"
+        : stoppedTheRun
+        ? "blocked"
+        : STEP_STATUS[step.status],
     };
   });
 }

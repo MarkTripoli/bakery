@@ -97,12 +97,26 @@ Deno.test("every built-in draws every step it runs: none dropped, none unreadabl
   }
 });
 
-Deno.test("the row counts the cards the diagram draws: the Deliver templates are 10, 13, 16 and 16 (#429)", () => {
+Deno.test("the row counts the cards the diagram draws: the Deliver templates are 11, 13, 16 and 16 (#429)", () => {
   assertEquals(
     ["deliver-oneshot", "deliver-lean", "deliver-full", "deliver-prd"].map(
       (id) => treeOf(preset(id)).stepCount,
     ),
-    [10, 13, 16, 16],
+    [11, 13, 16, 16],
+  );
+});
+
+Deno.test("the small change's phase check is one card with its own name, not a Yes and an Otherwise arm (#429)", () => {
+  const tree = treeOf(preset("deliver-oneshot"));
+  const check = stepsOfTree(tree).find((step) => step.id === "plan_size");
+  assertEquals([check?.uses, check?.name, check?.end], [
+    "workflow.stop",
+    "Check the plan has one phase",
+    undefined,
+  ]);
+  assertEquals(
+    groupsOfTree(tree).map((group) => group.label),
+    ["each", "fix"],
   );
 });
 

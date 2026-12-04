@@ -187,6 +187,26 @@ function presentation(
 }
 
 const PLAN_GATE = '$input.gates == "plan"';
+const PHASE_COUNT_CHECK =
+  /^\$step\.[a-z_]+\.outputs\.[a-z_]+\.facts\.phaseCount > 1$/;
+
+function phaseCountStop(
+  node: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (
+    typeof node.when !== "string" || !PHASE_COUNT_CHECK.test(node.when.trim())
+  ) return undefined;
+  const only = onlyThenStep(node);
+  return only?.uses === "workflow.stop" ? only : undefined;
+}
+
+function onlyThenStep(
+  node: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const then = Array.isArray(node.then) ? node.then : [];
+  const other = Array.isArray(node.else) ? node.else : [];
+  return then.length === 1 && other.length === 0 ? record(then[0]) : undefined;
+}
 
 function planGateApproval(
   node: Record<string, unknown>,
@@ -194,11 +214,8 @@ function planGateApproval(
   if (typeof node.when !== "string" || node.when.trim() !== PLAN_GATE) {
     return undefined;
   }
-  const then = Array.isArray(node.then) ? node.then : [];
-  const other = Array.isArray(node.else) ? node.else : [];
-  if (then.length !== 1 || other.length !== 0) return undefined;
-  const only = record(then[0]);
-  return only.uses === "human.approval" ? only : undefined;
+  const only = onlyThenStep(node);
+  return only?.uses === "human.approval" ? only : undefined;
 }
 
 /** Every action the shared registry knows, by the name a step runs it under. */
@@ -421,15 +438,15 @@ function drawNode(
     );
   }
   if (kind === "branch") {
-    const approval = planGateApproval(node);
-    if (approval !== undefined) {
+    const only = planGateApproval(node) ?? phaseCountStop(node);
+    if (only !== undefined) {
       const id = text(node.id);
       return [{
         kind: "step",
-        id: id === "" ? anonymousId(counter, "approval") : id,
-        uses: "human.approval",
+        id: id === "" ? anonymousId(counter, "card") : id,
+        uses: text(only.uses),
         agentVersionId: null,
-        ...presentation(approval),
+        ...presentation(only),
       }];
     }
     // Both arms are always drawn, even the one with no steps in it: a person

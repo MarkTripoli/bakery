@@ -10025,6 +10025,27 @@
         }
       ]
     },
+    "RunWorkflowStop": {
+      "description": "A run a workflow.stop step ended on purpose without completing it: which step, and the reason it gave.",
+      "fields": [
+        {
+          "name": "stepId",
+          "type": "uuid",
+          "required": true,
+          "description": "Run step that stopped the run."
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "description": "Why the run was stopped, as the stop step stated it."
+        }
+      ]
+    },
     "RunLimitStop": {
       "description": "Where a failed run stopped at a repeat's ask-a-person limit: the repeat, the rounds it ran, the rounds it may run without a decision, and its most. Read live from the run's last plan failure.",
       "fields": [
@@ -23672,7 +23693,8 @@
         "updatedAt",
         "version",
         "handoffManifest",
-        "passes"
+        "passes",
+        "review"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -23689,7 +23711,8 @@
         "updatedAt": "timestamp",
         "version": "integer",
         "handoffManifest": "RunStepHandoffManifest|null",
-        "passes": "StepPass[]"
+        "passes": "StepPass[]",
+        "review": "StepReview"
       },
       "nullableFields": [
         "output",
@@ -23714,15 +23737,57 @@
         "updatedAt": "UTC timestamp when the record was last updated.",
         "version": "Optimistic-concurrency version used when updating the record.",
         "handoffManifest": "The newest handoff manifest an attempt of this step saved, so a reader can tell the step has somewhere to continue from; null until one is saved. Read the whole manifest with GET /v1/handoff-manifests/{id}.",
-        "passes": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say."
+        "passes": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say.",
+        "review": "Present when the step ran in a reviewer's session; absent for any other step."
       },
       "optionalFields": [
-        "passes"
+        "passes",
+        "review"
       ],
       "fieldBounds": {
         "passes": {
           "maxItems": 8
         }
+      }
+    },
+    "StepReview": {
+      "fields": [
+        "phaseRound"
+      ],
+      "fieldTypes": {
+        "phaseRound": "StepPhaseRound"
+      },
+      "optionalFields": [
+        "phaseRound"
+      ],
+      "nullableFields": [],
+      "description": "What a reviewer's step ran as: a session kept apart from the work it judged, and, for the review of a plan phase, which round it is.",
+      "fieldDescriptions": {
+        "phaseRound": "For the code review of one plan phase, its round and how it ended; absent for any other reviewer step."
+      }
+    },
+    "StepPhaseRound": {
+      "fields": [
+        "round",
+        "maxRounds",
+        "startedAt",
+        "passed"
+      ],
+      "fieldTypes": {
+        "round": "integer",
+        "maxRounds": "integer",
+        "startedAt": "timestamp|null",
+        "passed": "boolean"
+      },
+      "nullableFields": [
+        "startedAt"
+      ],
+      "description": "Where one review of a plan phase stands among that phase's rounds.",
+      "fieldDescriptions": {
+        "round": "Which review of the phase this is, counted from 1; each repair adds one.",
+        "maxRounds": "The most reviews the phase may have: the first and one after each allowed repair.",
+        "startedAt": "UTC timestamp when the first step of the phase started, or null before any started.",
+        "passed": "Whether the delivery decision on this review let the phase proceed."
       }
     },
     "StepPass": {
@@ -25275,10 +25340,12 @@
         "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
-        "currentPhase"
+        "currentPhase",
+        "workflowStop"
       ],
       "fieldTypes": {
         "currentPhase": "DocumentPhase",
+        "workflowStop": "RunWorkflowStop|null",
         "id": "uuid",
         "kind": "enum(workflow|skill_import)",
         "taskId": "uuid|null",
@@ -25330,7 +25397,8 @@
         "blockedReason",
         "limitStop",
         "agentWaitReason",
-        "agentWaitAgentKey"
+        "agentWaitAgentKey",
+        "workflowStop"
       ],
       "optionalFields": [
         "kind",
@@ -25345,9 +25413,11 @@
         "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
-        "currentPhase"
+        "currentPhase",
+        "workflowStop"
       ],
       "computedFields": {
+        "workflowStop": "The stop ledger entry of a canceled run that a workflow.stop step ended: that step's id and the stop's reason; null otherwise. Served on the run read.",
         "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
         "budgetSummary": "Join budget_accounts + outstanding reservations for this run and the applicable installation period under one consistent read snapshot.",
@@ -25359,6 +25429,7 @@
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read."
       },
       "fieldDescriptions": {
+        "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
         "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",
@@ -41913,6 +41984,29 @@
       },
       "description": "One fact the step was given, with whether it still reads the same now."
     },
+    "GivenDocumentFact": {
+      "fields": [
+        "name",
+        "type",
+        "value"
+      ],
+      "fieldTypes": {
+        "name": "string",
+        "type": "enum(string|integer|number|boolean|timestamp)",
+        "value": "string"
+      },
+      "fieldBounds": {
+        "name": {
+          "maxLength": 64
+        }
+      },
+      "fieldDescriptions": {
+        "name": "The fact name the document's kind declares.",
+        "type": "The value shape the kind declares, which says how to show the value.",
+        "value": "The published value written as text: digits for a number, true or false for a yes or no, a UTC instant for a timestamp."
+      },
+      "description": "One typed fact published with a document version and declared by its kind."
+    },
     "GivenDocument": {
       "fields": [
         "artifactVersionId",
@@ -41920,7 +42014,8 @@
         "name",
         "kind",
         "version",
-        "sizeBytes"
+        "sizeBytes",
+        "facts"
       ],
       "fieldTypes": {
         "artifactVersionId": "uuid",
@@ -41928,8 +42023,12 @@
         "name": "string|null",
         "kind": "string|null",
         "version": "integer|null",
-        "sizeBytes": "integer"
+        "sizeBytes": "integer",
+        "facts": "GivenDocumentFact[]"
       },
+      "optionalFields": [
+        "facts"
+      ],
       "nullableFields": [
         "name",
         "kind",
@@ -41944,6 +42043,9 @@
         },
         "sizeBytes": {
           "min": 0
+        },
+        "facts": {
+          "maxItems": 50
         }
       },
       "fieldDescriptions": {
@@ -41952,7 +42054,8 @@
         "name": "The document name when the reader may see it, else null.",
         "kind": "The artifact type when the reader may see it, else null.",
         "version": "The revision number when the reader may see it, else null.",
-        "sizeBytes": "The pinned byte size, always shown so a count stays truthful."
+        "sizeBytes": "The pinned byte size, always shown so a count stays truthful.",
+        "facts": "The typed facts the version published that its kind declares; absent when there are none or the reader may not see the document."
       },
       "description": "One document the step was given, redacted to the reader."
     },

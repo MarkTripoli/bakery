@@ -1023,6 +1023,38 @@ test("a run stopped at its repeat limit says how many more it can try and gives 
   await expect(page.getByText("Bakery stopped to ask you")).toHaveCount(0);
 });
 
+test("a phase that ran out of tries is named on the line that says so (#429)", async ({ page }) => {
+  const currentPhase = { number: 2, total: 3, title: "Show retries" };
+  await mockRun(page);
+  await mockDelivery(page, STOPPED);
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) =>
+      route.fulfill({ json: { ...run, status: "failed", currentPhase } }),
+  );
+  await page.goto(`/tasks/${id}`);
+  await expect(nowCard(page)).toContainText(
+    "Bakery could not fix phase 2: Show retries",
+  );
+  await expect(nowCard(page)).toContainText("It stopped after 2 tries.");
+});
+
+test("a phase stopped at its repeat limit is named where more tries are offered (#429)", async ({ page }) => {
+  const currentPhase = { number: 1, total: 2, title: "Retry uploads" };
+  await mockLimitStop(page, "admin");
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) =>
+      route.fulfill({
+        json: { ...run, status: "failed", limitStop: atLimit, currentPhase },
+      }),
+  );
+  await page.goto(`/tasks/${id}`);
+  await expect(nowCard(page)).toContainText(
+    "Bakery stopped to ask you about phase 1: Retry uploads",
+  );
+});
+
 test("a repeat limit with nothing delivered shows only the banner and one next step", async ({ page }) => {
   await mockLimitStop(page, "admin", { checks: [] });
   await page.goto(`/tasks/${id}`);

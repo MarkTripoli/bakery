@@ -122,6 +122,7 @@ export function DeliverySection(
     onOpenRules,
     onTellBakery,
     paused,
+    phase,
     runId,
     taskId,
   }: Readonly<{
@@ -130,6 +131,7 @@ export function DeliverySection(
     enabled: boolean;
     baseSha: string | null;
     limitStop?: RunResponse["limitStop"];
+    phase?: RunResponse["currentPhase"];
     paused: boolean;
     offline: boolean;
     onTellBakery: () => void;
@@ -277,6 +279,7 @@ export function DeliverySection(
       revisionHeadSha,
       baseSha,
       limitStop,
+      phase,
       paused,
     })
     : null;

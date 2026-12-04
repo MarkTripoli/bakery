@@ -15,6 +15,8 @@ import {
   workerFixtureCapabilities,
 } from "./worker-execution.ts";
 
+export const ONE_PHASE_PLAN = "# Plan\n\n## Phase 1: Retry uploads\n\nOne.\n";
+
 export const TWO_PHASE_PLAN =
   "# Plan\n\n## Phase 1: Retry uploads\n\nOne.\n\n## Phase 2: Show retries\n\nTwo.\n";
 
@@ -94,11 +96,14 @@ export async function claimAt(
       brief.publish,
     ),
   );
-  const documentKey = await engine.findNext(runId, owner);
-  assertEquals(documentKey?.stepKey, stepKey);
-  const admitted = await engine.admit(documentKey!, owner);
-  assert(admitted.jobId !== undefined, JSON.stringify(admitted));
-  return { ...await claim("agent.freeform"), runId, engine, owner };
+  const claimNext = async (next: string) => {
+    const key = await engine.findNext(runId, owner);
+    assertEquals(key?.stepKey, next);
+    const admitted = await engine.admit(key!, owner);
+    assert(admitted.jobId !== undefined, JSON.stringify(admitted));
+    return await claim("agent.freeform");
+  };
+  return { ...await claimNext(stepKey), claimNext, runId, engine, owner };
 }
 
 export function answer(

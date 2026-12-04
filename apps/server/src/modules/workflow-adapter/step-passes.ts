@@ -19,8 +19,14 @@ export type StepPass = {
 
 type PhasesByStep = ReadonlyMap<string, DocumentPhase>;
 
-const itemOf = (stepKey: string, loop: string) =>
+export const itemOf = (stepKey: string, loop: string) =>
   stepKey.split(".").slice(0, loop.split(".").length).join(".");
+
+export function repeatKeyInLoopItem(item: string, repeatKey: string): string {
+  if (item === "") return repeatKey;
+  const inside = repeatKey.split(".").slice(item.split(".").length);
+  return [item, ...inside].join(".");
+}
 
 type Keyed = Readonly<{ stepKey: string | null }>;
 

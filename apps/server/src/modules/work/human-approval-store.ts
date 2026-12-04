@@ -1,5 +1,6 @@
 import {
   type DecisionLedgerKind,
+  DONE_STOP_OUTCOME,
   HUMAN_APPROVAL_EVENT,
   HUMAN_APPROVAL_WAIT_LIMIT_MS,
   validateDecisionLedgerEntry,
@@ -463,26 +464,16 @@ async function recordOutcome(
     runId: string;
     outcome: string | null;
     reason?: string;
-    /**
-     * The run status this ending implies. Callers that know why the run ended
-     * say so rather than leaving it to be inferred from the outcome's spelling:
-     * a `workflow.stop` step carries an author-chosen name, so no list of
-     * known-good strings can decide whether the run succeeded.
-     */
-    status?: "succeeded" | "canceled";
+    status?: "completed" | "canceled";
   },
 ): Promise<void> {
   if (input.outcome === null) return;
-  // The run's status says how it stopped running; the outcome says what it
-  // ended as. A rejection or an expiry finished the run, but neither succeeded,
-  // and recording them as `succeeded` would make a failed approval look like a
-  // completed one to every reader that filters on status.
   const status = input.status ?? (
     input.outcome === REJECTED_OUTCOME ||
       input.outcome === APPROVAL_EXPIRED_OUTCOME ||
       input.outcome === CHANGES_REQUESTED_OUTCOME
       ? "canceled"
-      : "succeeded"
+      : "completed"
   );
   await transaction.query(
     `update bakery.workflow_runs
@@ -778,13 +769,6 @@ export async function expireHumanApprovals(
   return expired;
 }
 
-/**
- * End a run on purpose with a named outcome (`workflow.stop`).
- *
- * A stop and a rejection are different events with different outcomes, so they
- * never share a name: the name is what a person reading the run branches on, and
- * a single "stopped" for both would throw that away.
- */
 export async function stopRun(
   transaction: PgTransactionClient,
   input: {
@@ -793,6 +777,7 @@ export async function stopRun(
     taskId: string;
     outcome: string;
     reason: string;
+    runStepId: string;
     decidedBy: string;
     traceId: string;
     applicationId: string;
@@ -800,8 +785,6 @@ export async function stopRun(
     conversationId: string;
   },
 ): Promise<void> {
-  // A stop requires a reason, enforced by the ledger validator, because a run
-  // that ends on purpose has to say why.
   await appendDecision(transaction, {
     organizationId: input.organizationId,
     taskId: input.taskId,
@@ -811,17 +794,14 @@ export async function stopRun(
     subjectId: input.runId,
     decidedBy: input.decidedBy,
     reason: input.reason,
-    detail: { outcome: input.outcome },
+    detail: { outcome: input.outcome, runStepId: input.runStepId },
   });
   await recordOutcome(transaction, {
     organizationId: input.organizationId,
     runId: input.runId,
     outcome: input.outcome,
     reason: input.reason,
-    // A run stopped on purpose did not succeed, whichever name the workflow
-    // author gave the ending. Inferring this from the name would mark a stop
-    // named `nothing_to_do` as a success.
-    status: "canceled",
+    status: input.outcome === DONE_STOP_OUTCOME ? "completed" : "canceled",
   });
   await appendDomainEvent(transaction, {
     organizationId: input.organizationId,
@@ -837,24 +817,37 @@ export async function stopRun(
   });
 }
 
-/**
- * The run's active elapsed time: wall time since its first review cycle minus
- * every wait it spent on a person.
- *
- * This is the replacement for the raw wall-clock difference that would charge a
- * run for the seven days a human took to answer, and then stop the loop as
- * though it had spent that time working.
- */
+export async function readWorkflowStop(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<{ stepId: string; reason: string } | null> {
+  const found = await transaction.query<{ stepId: string; reason: string }>(
+    `select detail ->> 'runStepId' as "stepId", reason
+       from bakery.decisions_ledger
+      where organization_id = $1 and run_id = $2 and kind = 'stop'
+        and subject_kind = 'run' and detail ? 'runStepId'
+      order by created_at desc, id desc
+      limit 1`,
+    [organizationId, runId],
+  );
+  return found.rows[0] ?? null;
+}
+
 export async function activeLoopElapsedMs(
   transaction: PgTransactionClient,
-  input: { organizationId: string; runId: string },
+  input: {
+    organizationId: string;
+    runId: string;
+    cycleIds: readonly string[];
+  },
 ): Promise<number | null> {
   const wall = await transaction.query<{ elapsed_ms: string | null }>(
     `select ceil(extract(epoch from (clock_timestamp() - min(created_at))) *
                  1000)::bigint::text as elapsed_ms
        from bakery.review_cycles
-      where organization_id = $1 and run_id = $2`,
-    [input.organizationId, input.runId],
+      where organization_id = $1 and run_id = $2 and id = any($3::uuid[])`,
+    [input.organizationId, input.runId, input.cycleIds],
   );
   const wallValue = wall.rows[0]?.elapsed_ms;
   if (wallValue === null || wallValue === undefined) return null;
