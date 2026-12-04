@@ -44,6 +44,7 @@ function folderOf(target: UploadTarget): string {
 
 export type UploadFailure =
   | { readonly reason: "tooLarge"; readonly limitBytes: number }
+  | { readonly reason: "overTotal"; readonly limitBytes: number }
   | { readonly reason: "quota" }
   | { readonly reason: "unreadable" }
   | { readonly reason: "stopped" };
@@ -401,13 +402,22 @@ export class Uploads {
         (attempt) => files.uploadLimits(organizationId, attempt),
       ),
     );
-    if (job.file.size > limits.maxFileBytes) {
+    const attaching = job.target.kind === "attachment";
+    const most = attaching ? limits.maxAttachmentBytes : limits.maxFileBytes;
+    if (job.file.size > most) {
+      throw new Failed({ reason: "tooLarge", limitBytes: most });
+    }
+    if (
+      attaching &&
+      this.#attachedBesides(job) + job.file.size >
+        limits.maxAttachmentsTotalBytes
+    ) {
       throw new Failed({
-        reason: "tooLarge",
-        limitBytes: limits.maxFileBytes,
+        reason: "overTotal",
+        limitBytes: limits.maxAttachmentsTotalBytes,
       });
     }
-    job.limitBytes = limits.maxFileBytes;
+    job.limitBytes = most;
     if (job.session === null) {
       const sha256 = await digest(await read(job.file));
       const opened = this.#need(
@@ -457,6 +467,17 @@ export class Uploads {
         (attempt) => files.completeUpload(organizationId, session.id, attempt),
       ),
     ).id;
+  }
+
+  #attachedBesides(job: Job): number {
+    return this.#jobs.reduce(
+      (total, other) =>
+        other !== job && other.target.kind === "attachment" &&
+          other.state.step !== "failed" && other.limitBytes > 0
+          ? total + other.file.size
+          : total,
+      0,
+    );
   }
 
   #need<T>(job: Job, result: ApiResult<T>): T {

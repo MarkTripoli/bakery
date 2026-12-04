@@ -56,6 +56,9 @@ const EXPLAINED_REFUSALS = {
   requirements_changed: "tasks.startRun.refused.requirementsChanged",
   brief_required: "tasks.startRun.refused.briefRequired",
   attachments_failed: "tasks.startRun.refused.attachmentsFailed",
+  attachment_unavailable: "tasks.startRun.refused.attachmentUnavailable",
+  attachment_too_large: "tasks.startRun.refused.attachmentTooLarge",
+  attachments_too_large: "tasks.startRun.refused.attachmentsTooLarge",
 } as const;
 
 function isExplained(

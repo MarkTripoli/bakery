@@ -9,12 +9,18 @@ export type RunAdmissionRefusal = Readonly<{
   reason?: string;
 }>;
 
+const EXPLAINED_ISSUES = new Set([
+  "brief_required",
+  "attachment_unavailable",
+  "attachment_too_large",
+  "attachments_too_large",
+]);
+
 export function admissionRefusal(failure: ApiFailure): RunAdmissionRefusal {
   if (failure.kind !== "problem") return { code: "", title: "" };
   const { code, title, issueCodes } = failure.problem;
-  const reason = issueCodes?.includes("brief_required")
-    ? "brief_required"
-    : failure.problem.reason;
+  const reason = issueCodes?.find((issue) => EXPLAINED_ISSUES.has(issue)) ??
+    failure.problem.reason;
   return { code, title, ...(reason ? { reason } : {}) };
 }
 

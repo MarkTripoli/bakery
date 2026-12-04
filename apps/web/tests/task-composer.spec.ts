@@ -1155,7 +1155,7 @@ test("keyboard order follows the form", async ({ page }) => {
       }`;
     });
   order.push(await label());
-  for (let step = 0; step < 6; step++) {
+  for (let step = 0; step < 7; step++) {
     await page.keyboard.press("Tab");
     order.push(await label());
   }
@@ -1167,8 +1167,10 @@ test("keyboard order follows the form", async ({ page }) => {
     "select",
     "textarea",
     "button",
+    "button",
   ]);
-  expect(order[6]).toContain("Create task and start run");
+  expect(order[6]).toContain("Attach files");
+  expect(order[7]).toContain("Create task and start run");
 });
 
 // Coarse-pointer floor: 44px. The iPhone project is the coarse pointer.
@@ -1751,7 +1753,15 @@ async function mockAttaching(
   });
   await page.route(
     (url) => url.pathname === "/v1/blobs/upload-limits",
-    (route) => route.fulfill({ json: { maxFileBytes: 1024, partBytes: 1024 } }),
+    (route) =>
+      route.fulfill({
+        json: {
+          maxFileBytes: 4096,
+          maxAttachmentBytes: 1024,
+          maxAttachmentsTotalBytes: 2048,
+          partBytes: 1024,
+        },
+      }),
   );
   await page.route(
     (url) => url.pathname === "/v1/blobs/uploads",
@@ -1851,7 +1861,8 @@ test("an attached file is uploaded, saved on the task and given to the run (#446
   const server = await mockAttaching(page, { holdParts: true });
   await page.goto("/tasks/new");
   await fill(page);
-  await expect(page.getByText("Up to 10 files, 1 KB each.")).toBeVisible();
+  await expect(page.getByText("Up to 10 files, 1 KB each and 2 KB together."))
+    .toBeVisible();
   await attach(page, textFile("notes.txt"));
   const list = attachedList(page);
   await expect(list.getByRole("progressbar", { name: "Uploading notes.txt" }))
@@ -1893,7 +1904,7 @@ test("a file over the limit is refused before upload and blocks Start until remo
   await attach(page, textFile("big.txt", "x".repeat(2000)));
   await expect(
     attachedList(page).getByText(
-      "big.txt is larger than 1 KB, the most Bakery takes. It wasn't uploaded.",
+      "big.txt is larger than 1 KB, the most one attached file can be. It wasn't uploaded.",
     ),
   ).toBeVisible();
   await field.start(page).click();
@@ -1909,6 +1920,73 @@ test("a file over the limit is refused before upload and blocks Start until remo
   await field.start(page).click();
   await expect.poll(() => seen.runs.length).toBe(1);
   expect(seen.runs[0].body).not.toHaveProperty("attachmentVersionIds");
+});
+
+test("files past the total for one run are refused until room is made (#446)", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await mockAttaching(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  const list = attachedList(page);
+  await attach(
+    page,
+    textFile("first.txt", "a".repeat(900)),
+    textFile("second.txt", "b".repeat(900)),
+  );
+  await expect(list.getByText("Attached", { exact: true })).toHaveCount(2);
+  await attach(page, textFile("third.txt", "c".repeat(400)));
+  await expect(
+    list.getByText(
+      "third.txt would take the attached files past 2 KB together. Remove a file, then try again.",
+    ),
+  ).toBeVisible();
+  await field.start(page).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Remove or retry third.txt." }),
+  ).toBeVisible();
+  await still(page, "new-task-attach-over-total");
+  expect(seen.tasks).toHaveLength(0);
+  await page.getByRole("button", { name: "Remove first.txt", exact: true })
+    .click();
+  await page.getByRole("button", {
+    name: "Try again with third.txt",
+    exact: true,
+  }).click();
+  await expect(list.getByText("Attached", { exact: true })).toHaveCount(2);
+});
+
+test("a run refused for its attached files says why on the task page (#446)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    taskAfterRun: () => task,
+    runReply: (route) =>
+      route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        json: {
+          ...problem(422, "UNPROCESSABLE"),
+          issues: [{
+            path: ["attachmentVersionIds"],
+            code: "attachments_too_large",
+            message: "attachments too large",
+          }],
+        },
+      }),
+  });
+  await mockAttaching(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await attach(page, textFile("notes.txt"));
+  await expect(attachedList(page).getByText("Attached", { exact: true }))
+    .toBeVisible();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await expect(
+    page.locator('[data-ui-region="start-run"]').getByText(
+      "The attached files and folders are more than one run takes, so the run didn't start. Create a new task with fewer or smaller files.",
+    ),
+  ).toBeVisible();
+  await still(page, "task-attach-run-refused");
+  expect(seen.runs).toHaveLength(1);
 });
 
 test("files dropped on the form attach, up to ten, and an offline upload waits (#446)", async ({ page }) => {

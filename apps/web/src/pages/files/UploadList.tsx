@@ -47,8 +47,8 @@ function UploadRow(
     });
   };
   const failureText = (failure: UploadFailure) => {
-    if (failure.reason === "tooLarge") {
-      return translate("files.upload.tooLarge", {
+    if (failure.reason === "tooLarge" || failure.reason === "overTotal") {
+      return translate(`files.upload.${failure.reason}`, {
         name: item.name,
         limit: size(failure.limitBytes),
       });

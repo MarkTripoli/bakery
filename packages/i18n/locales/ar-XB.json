@@ -9204,7 +9204,6 @@
   "issues.settings.saveFailed": "⟪Settings weren't saved. Try again.⟫",
   "tasks.composer.attach.action": "⟪Attach files⟫",
   "tasks.composer.attach.count": "⟪Up to {count, number} files.⟫",
-  "tasks.composer.attach.help": "⟪Up to {count, number} files, {limit} each.⟫",
   "tasks.composer.attach.list": "⟪Attached files⟫",
   "tasks.composer.attach.attached": "⟪Attached⟫",
   "tasks.composer.attach.full": "⟪A task takes up to {count, number} files. The others weren't added.⟫",
@@ -9227,5 +9226,11 @@
   "issues.start.workflowContentFactory": "⟪Bakery writes a document from #{number}. It doesn't change code in {repository}.⟫",
   "issues.settings.workflow.contentFactoryHint": "⟪Bakery writes a document from each issue. It doesn't change code in {repository}.⟫",
   "issues.settings.workflow.needsDefaultAgents": "⟪Written content needs default agents. Set them in {defaultAgents}.⟫",
-  "issues.settings.workflow.defaultAgentsPage": "⟪Default agents⟫"
+  "issues.settings.workflow.defaultAgentsPage": "⟪Default agents⟫",
+  "tasks.startRun.refused.attachmentUnavailable": "⟪An attached file can't be read, so the run didn't start. Check your access to it in Files, then try again.⟫",
+  "tasks.startRun.refused.attachmentTooLarge": "⟪An attached file is too large for a run, so the run didn't start. Create a new task with a smaller file.⟫",
+  "tasks.startRun.refused.attachmentsTooLarge": "⟪The attached files and folders are more than one run takes, so the run didn't start. Create a new task with fewer or smaller files.⟫",
+  "files.upload.overTotal": "⟪{name} would take the attached files past {limit} together. Remove a file, then try again.⟫",
+  "tasks.composer.attach.help": "⟪Up to {count, number} files, {limit} each and {total} together.⟫",
+  "tasks.composer.attach.tooLarge": "⟪{name} is larger than {limit}, the most one attached file can be. It wasn't uploaded.⟫"
 }

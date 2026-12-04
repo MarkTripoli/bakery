@@ -61,7 +61,8 @@ export function AttachmentField(
           ? t("tasks.composer.attach.count", { count: MAX_ATTACHMENTS })
           : t("tasks.composer.attach.help", {
             count: MAX_ATTACHMENTS,
-            limit: size(limits.data.maxFileBytes),
+            limit: size(limits.data.maxAttachmentBytes),
+            total: size(limits.data.maxAttachmentsTotalBytes),
           })}
       </UI.Text>
       {overflowed
@@ -127,11 +128,13 @@ function AttachmentRow(
     { style: "percent" },
   );
   const failureText = (failure: UploadFailure) =>
-    failure.reason === "tooLarge"
-      ? t("files.upload.tooLarge", {
-        name: item.name,
-        limit: size(failure.limitBytes),
-      })
+    failure.reason === "tooLarge" || failure.reason === "overTotal"
+      ? t(
+        failure.reason === "tooLarge"
+          ? "tasks.composer.attach.tooLarge"
+          : "files.upload.overTotal",
+        { name: item.name, limit: size(failure.limitBytes) },
+      )
       : t(`files.upload.${failure.reason}`);
   const sending = state.step === "sending" || state.step === "paused";
   return (

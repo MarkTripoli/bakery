@@ -135,7 +135,12 @@ Deno.test("a file attached to a new task is uploaded and not saved into a folder
   };
   const uploads = new Uploads({
     files: {
-      uploadLimits: answer("uploadLimits", { maxFileBytes: 10, partBytes: 4 }),
+      uploadLimits: answer("uploadLimits", {
+        maxFileBytes: 40,
+        maxAttachmentBytes: 10,
+        maxAttachmentsTotalBytes: 15,
+        partBytes: 4,
+      }),
       startUpload: answer("startUpload", { id: "session-1" }),
       uploadPart: answer("uploadPart", {}),
       completeUpload: answer("completeUpload", { id: "blob-1" }),
@@ -165,4 +170,67 @@ Deno.test("a file attached to a new task is uploaded and not saved into a folder
     "completeUpload",
   ]);
   assertEquals(uploads.unsaved(), false);
+});
+
+function attaching() {
+  const answer = (data: unknown) => () => Promise.resolve({ ok: true, data });
+  const uploads = new Uploads({
+    files: {
+      uploadLimits: answer({
+        maxFileBytes: 40,
+        maxAttachmentBytes: 10,
+        maxAttachmentsTotalBytes: 15,
+        partBytes: 40,
+      }),
+      startUpload: answer({ id: "session-1" }),
+      uploadPart: answer({}),
+      completeUpload: answer({ id: "blob-1" }),
+    } as unknown as UploadFiles,
+    organizationId: "organization",
+    connection: { online: () => true, watch: () => () => {} },
+    saved: () => {},
+  });
+  const settled = () =>
+    new Promise<void>((resolve) => {
+      let stop = () => {};
+      const check = () => {
+        if (
+          uploads.snapshot().every((item) => item.state.step !== "sending")
+        ) {
+          stop();
+          resolve();
+        }
+      };
+      stop = uploads.subscribe(check);
+      check();
+    });
+  const add = (name: string, size: number) =>
+    uploads.add([new File(["x".repeat(size)], name)], { kind: "attachment" });
+  const states = () =>
+    uploads.snapshot().map((item) =>
+      item.state.step === "failed" ? item.state.failure : item.state.step
+    );
+  return { uploads, settled, add, states };
+}
+
+Deno.test("an attachment is held to the cap for one file and for the run (#446)", async () => {
+  const run = attaching();
+  run.add("big.txt", 11);
+  run.add("first.txt", 9);
+  run.add("second.txt", 7);
+  await run.settled();
+  assertEquals(run.states(), [
+    { reason: "tooLarge", limitBytes: 10 },
+    "uploaded",
+    { reason: "overTotal", limitBytes: 15 },
+  ]);
+  const [, first, second] = run.uploads.snapshot();
+  run.uploads.cancel(first.key);
+  run.uploads.retry(second.key);
+  await run.settled();
+  assertEquals(run.states(), [
+    { reason: "tooLarge", limitBytes: 10 },
+    "uploaded",
+  ]);
+  run.uploads.close();
 });

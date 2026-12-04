@@ -9204,7 +9204,6 @@
   "issues.settings.saveFailed": "⟦Šëŧŧïñĝš ŵëŕëñ'ŧ šàṽëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ⟧",
   "tasks.composer.attach.action": "⟦Àŧŧàçĥ ƒïļëš ŧë⟧",
   "tasks.composer.attach.count": "⟦Ûþ ŧô {count, number} ƒïļëš. ŧëšŧ çô⟧",
-  "tasks.composer.attach.help": "⟦Ûþ ŧô {count, number} ƒïļëš, {limit} ëàçĥ. ŧëšŧ çôþÿ ŧë⟧",
   "tasks.composer.attach.list": "⟦Àŧŧàçĥëð ƒïļëš ŧë⟧",
   "tasks.composer.attach.attached": "⟦Àŧŧàçĥëð…⟧",
   "tasks.composer.attach.full": "⟦À ŧàšķ ŧàķëš ûþ ŧô {count, number} ƒïļëš. Ŧĥë ôŧĥëŕš ŵëŕëñ'ŧ àððëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
@@ -9227,5 +9226,11 @@
   "issues.start.workflowContentFactory": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ #{number}. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "issues.settings.workflow.contentFactoryHint": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ ëàçĥ ïššûë. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "issues.settings.workflow.needsDefaultAgents": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš. Šëŧ ŧĥëɱ ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧"
+  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧",
+  "tasks.startRun.refused.attachmentUnavailable": "⟦Àñ àŧŧàçĥëð ƒïļë çàñ'ŧ ƀë ŕëàð, šô ŧĥë ŕûñ ðïðñ'ŧ šŧàŕŧ. Çĥëçķ ÿôûŕ àççëšš ŧô ïŧ ïñ Ƒïļëš, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.startRun.refused.attachmentTooLarge": "⟦Àñ àŧŧàçĥëð ƒïļë ïš ŧôô ļàŕĝë ƒôŕ à ŕûñ, šô ŧĥë ŕûñ ðïðñ'ŧ šŧàŕŧ. Çŕëàŧë à ñëŵ ŧàšķ ŵïŧĥ à šɱàļļëŕ ƒïļë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "tasks.startRun.refused.attachmentsTooLarge": "⟦Ŧĥë àŧŧàçĥëð ƒïļëš àñð ƒôļðëŕš àŕë ɱôŕë ŧĥàñ ôñë ŕûñ ŧàķëš, šô ŧĥë ŕûñ ðïðñ'ŧ šŧàŕŧ. Çŕëàŧë à ñëŵ ŧàšķ ŵïŧĥ ƒëŵëŕ ôŕ šɱàļļëŕ ƒïļëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "files.upload.overTotal": "⟦{name} ŵôûļð ŧàķë ŧĥë àŧŧàçĥëð ƒïļëš þàšŧ {limit} ŧôĝëŧĥëŕ. Ŕëɱôṽë à ƒïļë, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.composer.attach.help": "⟦Ûþ ŧô {count, number} ƒïļëš, {limit} ëàçĥ àñð {total} ŧôĝëŧĥëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.composer.attach.tooLarge": "⟦{name} ïš ļàŕĝëŕ ŧĥàñ {limit}, ŧĥë ɱôšŧ ôñë àŧŧàçĥëð ƒïļë çàñ ƀë. Ïŧ ŵàšñ'ŧ ûþļôàðëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }
