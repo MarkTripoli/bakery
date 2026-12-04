@@ -245,6 +245,27 @@ Deno.test("an upload waits while offline and goes on from the part it had reache
   run.uploads.close();
 });
 
+Deno.test("files still queued when the connection drops show as paused until it returns (#446)", async () => {
+  const run = rig();
+  run.connect(false);
+  run.uploads.add([report(), report(), report()], folder);
+  assertEquals(run.uploads.snapshot().map((one) => one.state.step), [
+    "paused",
+    "paused",
+    "paused",
+  ]);
+  run.connect(true);
+  assertEquals(run.uploads.snapshot()[2].state.step, "sending");
+  await new Promise<void>((resolve) => {
+    run.uploads.subscribe(() => {
+      if (
+        run.uploads.snapshot().every((one) => one.state.step === "saved")
+      ) resolve();
+    });
+  });
+  run.uploads.close();
+});
+
 Deno.test("a part that keeps failing stops after three retries and Try again resumes it (#446)", async () => {
   const run = rig({
     uploadPart: (_, nth) => nth >= 2 && nth <= 5 ? network : ok({}),
