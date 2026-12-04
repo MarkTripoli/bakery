@@ -5,6 +5,7 @@ import {
   startGitProcess,
   stopChild,
 } from "./git-process.ts";
+import type { DocumentPhase } from "../../../packages/contracts/src/artifact-kinds.ts";
 import { CHECK_REVISION_PATTERN } from "../../../packages/contracts/src/check-evidence.ts";
 import { registeredWorkerActionInputSchema } from "../../../packages/contracts/src/contracts.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
@@ -478,11 +479,13 @@ export function reviewPrompt(input: {
   readonly removedSymlinks: number;
   readonly boundary: string;
   readonly contextSection?: string;
+  readonly phase?: DocumentPhase;
 }): string {
   const context = JSON.stringify(
     {
       baseCommit: input.baseSha,
       candidateRevision: input.revision,
+      ...(input.phase === undefined ? {} : { planPhaseBuilt: input.phase }),
       recordedCheckRunIds: input.evidence,
       repositoryRules: input.rules,
       diffTruncated: input.diffTruncated,
@@ -499,6 +502,9 @@ export function reviewPrompt(input: {
         `${input.removedSymlinks} symlinks pointing outside the repository were removed from this checkout; what they pointed at is outside this review.`,
       ]
       : []),
+    ...(input.phase === undefined ? [] : [
+      "The candidate builds one phase of a plan, named as planPhaseBuilt in the review context. Do not report work that belongs to a later phase as missing.",
+    ]),
     "Judge only the change between the base commit and the candidate revision, using the surrounding code for context. Report real defects the author must fix: wrong behavior, security problems, missing error handling at boundaries, broken or missing tests, violated repository rules. Do not report style preferences or hypothetical improvements.",
     "Severity: blocker means the change is wrong or unsafe and must not ship; major means a significant defect that must be fixed before delivery; minor means a small defect worth fixing; note means an observation that needs no action. Only blocker and major findings block delivery.",
     "Each finding needs a severity, a short stable category, a short stable title without line numbers, a repository-relative path, a line number or null, and a detail of at most 500 characters saying what is wrong and how to fix it. An issue that is still present in a later review must keep the same category and title.",
@@ -590,9 +596,10 @@ async function executeReview(
       false,
     );
   }
-  const { revision, evidence } = input.data as {
+  const { revision, evidence, phase } = input.data as {
     revision: string;
     evidence: string[];
+    phase?: DocumentPhase;
   };
   // The contract bounds the revision's length only; git must never read a
   // branch name, a range or an option out of it.
@@ -765,6 +772,7 @@ async function executeReview(
     }
     const prompt = reviewPrompt({
       contextSection: context.promptSection,
+      phase,
       revision,
       baseSha: pins.baseSha,
       evidence,

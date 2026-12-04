@@ -10082,6 +10082,12 @@ const transportSchemas = {
             "maxItems": 32
           },
           "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified."
+        },
+        {
+          "name": "phase",
+          "type": "DocumentPhase",
+          "required": false,
+          "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan."
         }
       ]
     },

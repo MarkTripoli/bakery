@@ -198,6 +198,8 @@ Deno.test("a template hands a step only the brief or a document an earlier write
     for (const from of slotSources(deliverTemplateDefinition(id))) {
       assert(
         from === "$step.brief.artifact.versionId" ||
+          from ===
+            "$step.phases.fix.fix_the_review_findings.outputs.fix_report" ||
           /^\$step\.([a-z_]+)\.outputs\.\1$/.test(from),
         `${id}: ${from}`,
       );
@@ -237,6 +239,30 @@ Deno.test("the build step reads the approved plan's document, not only the brief
     assertEquals(
       [build.with.planArtifact, build.with.phase],
       [`$step.${planStep}.outputs.${planStep}.versionId`, "$each.phase"],
+      id,
+    );
+  }
+});
+
+Deno.test("each phase review reads the brief and plan, and a rereview also reads the fix report (#429)", async () => {
+  type Node = { id?: string; uses?: string; inputs?: { name: string }[] };
+  const reviewsOf = (value: unknown, found: Node[] = []): Node[] => {
+    if (value === null || typeof value !== "object") return found;
+    if ((value as Node).uses === "review.independent") {
+      found.push(value as Node);
+    }
+    for (const child of Object.values(value)) reviewsOf(child, found);
+    return found;
+  };
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    await compile(deliverTemplateDefinition(id));
+    const reviews = reviewsOf(deliverTemplateDefinition(id));
+    assertEquals(
+      reviews.map((step) => [step.id, step.inputs?.map((slot) => slot.name)]),
+      [
+        ["review_the_phase", ["brief", "plan"]],
+        ["review_the_fix", ["brief", "plan", "dispositions"]],
+      ],
       id,
     );
   }
