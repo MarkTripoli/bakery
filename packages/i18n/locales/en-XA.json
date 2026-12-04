@@ -9297,5 +9297,6 @@
   "tasks.composer.target.noWorkflow": "⟦Ñô ŵôŕķƒļôŵ ĥëŕë çàñ çĥàñĝë à ƒïļë ÿëŧ. Ŕëɱôṽë ŧĥë ƒïļë ŧô šŧàŕŧ àñ ôŕðïñàŕÿ ŧàšķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "files.version.lineFromTask": "⟦{when} · {who} · {size} · ƒŕôɱ ŧàšķ {task} ŧëšŧ çôþÿ ŧë⟧",
   "files.madeBy.fromTask": "⟦Ƒŕôɱ ŧàšķ {task} ŧëš⟧",
-  "files.action.changeThis": "⟦Çĥàñĝë ŧĥïš ŧ⟧"
+  "files.action.changeThis": "⟦Çĥàñĝë ŧĥïš ŧ⟧",
+  "tasks.startRun.refused.targetUnavailable": "⟦Ÿôû çàñ'ŧ çĥàñĝë ŧĥïš ŧàšķ'š ƒïļë ƒŕôɱ ĥëŕë, šô ŧĥë ŕûñ ðïðñ'ŧ šŧàŕŧ. Çĥëçķ ÿôûŕ àççëšš ŧô ïŧ ïñ Ƒïļëš, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
 }

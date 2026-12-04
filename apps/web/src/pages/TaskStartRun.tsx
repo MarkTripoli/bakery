@@ -60,6 +60,8 @@ const EXPLAINED_REFUSALS = {
   attachment_unavailable: "tasks.startRun.refused.attachmentUnavailable",
   attachment_too_large: "tasks.startRun.refused.attachmentTooLarge",
   attachments_too_large: "tasks.startRun.refused.attachmentsTooLarge",
+  target_unavailable: "tasks.startRun.refused.targetUnavailable",
+  target_needs_approved_publish: "tasks.composer.target.needsApproval",
 } as const;
 
 function isExplained(

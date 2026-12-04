@@ -9297,5 +9297,6 @@
   "tasks.composer.target.noWorkflow": "⟪No workflow here can change a file yet. Remove the file to start an ordinary task.⟫",
   "files.version.lineFromTask": "⟪{when} · {who} · {size} · from task {task}⟫",
   "files.madeBy.fromTask": "⟪From task {task}⟫",
-  "files.action.changeThis": "⟪Change this⟫"
+  "files.action.changeThis": "⟪Change this⟫",
+  "tasks.startRun.refused.targetUnavailable": "⟪You can't change this task's file from here, so the run didn't start. Check your access to it in Files, then try again.⟫"
 }

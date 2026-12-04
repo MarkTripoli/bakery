@@ -3,8 +3,9 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { TargetFileState } from "./use-task-target.ts";
 
 export function TargetFile(
-  { target, onRemove }: {
+  { target, reasonId, onRemove }: {
     readonly target: TargetFileState;
+    readonly reasonId: string;
     readonly onRemove: (() => void) | null;
   },
 ) {
@@ -12,18 +13,37 @@ export function TargetFile(
   if (target.state === "none") return null;
   if (target.state === "loading") {
     return (
-      <UI.Text variant="muted" role="status">
+      <UI.Text id={reasonId} variant="muted" role="status">
         {t("tasks.composer.target.loading")}
       </UI.Text>
     );
   }
-  if (target.state === "missing") {
+  if (target.state === "missing" || target.state === "failed") {
     return (
       <UI.Stack gap="compact" data-testid="task-target">
-        <UI.InlineNotice tone="error">
-          {t("files.version.notFound.title")}.{" "}
-          {t("files.version.notFound.description")}
-        </UI.InlineNotice>
+        <div id={reasonId}>
+          <UI.InlineNotice
+            tone="error"
+            action={target.state === "failed"
+              ? (
+                <UI.Button
+                  variant="secondary"
+                  type="button"
+                  onClick={target.retry}
+                >
+                  {t("core.actions.retry")}
+                </UI.Button>
+              )
+              : undefined}
+          >
+            {target.state === "failed" ? t("tasks.fileDetails.failed") : (
+              <>
+                {t("files.version.notFound.title")}.{" "}
+                {t("files.version.notFound.description")}
+              </>
+            )}
+          </UI.InlineNotice>
+        </div>
         {onRemove === null ? null : (
           <UI.Inline gap="compact">
             <UI.Button variant="quiet" type="button" onClick={onRemove}>

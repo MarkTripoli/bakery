@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { failureStatus, isForbiddenFailure } from "../../app/async-state.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   storageFileAtVersionQueryOptions,
@@ -11,12 +12,21 @@ export type TargetFileState =
   | Readonly<{ state: "none" }>
   | Readonly<{ state: "loading" }>
   | Readonly<{ state: "missing" }>
+  | Readonly<{ state: "failed"; retry: () => void }>
   | Readonly<{
     state: "ready";
     name: string;
     revision: number;
     currentRevision: number;
   }>;
+
+const NOT_FOUND = 404;
+
+function unread(error: unknown, retry: () => void): TargetFileState {
+  return isForbiddenFailure(error) || failureStatus(error) === NOT_FOUND
+    ? { state: "missing" }
+    : { state: "failed", retry };
+}
 
 export function useTargetFile(
   target: TaskTargetFile | undefined,
@@ -35,10 +45,10 @@ export function useTargetFile(
     enabled: ready && olderVersion,
   });
   if (target === undefined) return { state: "none" };
-  if (
-    atVersion.isError ||
-    (found !== undefined && found.file.id !== target.fileId)
-  ) {
+  if (atVersion.isError) {
+    return unread(atVersion.error, () => void atVersion.refetch());
+  }
+  if (found !== undefined && found.file.id !== target.fileId) {
     return { state: "missing" };
   }
   if (found === undefined) return { state: "loading" };
@@ -50,7 +60,9 @@ export function useTargetFile(
       currentRevision: found.revision,
     };
   }
-  if (versions.isError) return { state: "missing" };
+  if (versions.isError) {
+    return unread(versions.error, () => void versions.refetch());
+  }
   const current = versions.data?.pages.flatMap((page) => page.items).find((
     version,
   ) => version.isCurrent);

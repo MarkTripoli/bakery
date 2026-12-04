@@ -14,6 +14,8 @@ const EXPLAINED_ISSUES = new Set([
   "attachment_unavailable",
   "attachment_too_large",
   "attachments_too_large",
+  "target_unavailable",
+  "target_needs_approved_publish",
 ]);
 
 export function admissionRefusal(failure: ApiFailure): RunAdmissionRefusal {

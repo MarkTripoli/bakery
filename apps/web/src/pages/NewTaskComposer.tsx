@@ -2,6 +2,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -252,6 +253,19 @@ export function NewTaskComposer(
     item.id === values.repositoryId
   );
   const preset = offered.find((item) => item.id === values.presetId);
+  const targetReasonId = useId();
+  const noWorkflowReasonId = useId();
+  const noWorkflow = targeting && presets.data !== undefined &&
+    offered.length === 0;
+  const targetUnread = targeting && targetFile.state !== "ready";
+  const submitBlock = targetUnread || (targeting && preset === undefined)
+    ? {
+      describedBy: [
+        targetUnread ? targetReasonId : null,
+        noWorkflow ? noWorkflowReasonId : null,
+      ].filter(Boolean).join(" ") || undefined,
+    }
+    : undefined;
   const declaresGates = preset !== undefined &&
     presetDeclaresGates(preset.definition);
   const repositoryFree = preset !== undefined &&
@@ -330,7 +344,7 @@ export function NewTaskComposer(
       ? { name: targetFile.name, next: targetFile.currentRevision + 1 }
       : null,
   );
-  const planning = planFirst && !repositoryFree;
+  const planning = planFirst && !repositoryFree && !targeting;
   const setupReasons = !planning && (repository || repositoryFree) &&
       preset?.availability
     ? composerSetupReasons(
@@ -468,7 +482,7 @@ export function NewTaskComposer(
     if (repository === undefined) return null;
     const profileId = repository.activeProfileId;
     if (
-      !planFirst && preset !== undefined &&
+      !planning && preset !== undefined &&
       (profileId === null || !validBudget(values.budget))
     ) {
       return null;
@@ -481,9 +495,9 @@ export function NewTaskComposer(
       title: values.title.trim(),
       description: values.description,
       ...targetInput,
-      ...(planFirst ? { approvalPolicy: { plan: "human_approval" } } : {}),
+      ...(planning ? { approvalPolicy: { plan: "human_approval" } } : {}),
     };
-    const run: RunCreate | null = planFirst || preset === undefined ||
+    const run: RunCreate | null = planning || preset === undefined ||
         profileId === null
       ? null
       : {
@@ -493,7 +507,7 @@ export function NewTaskComposer(
         budgetLimitUsd: values.budget.trim(),
         ...(declaresGates ? { gates: approval ? "plan" : "none" } : {}),
       };
-    return { task, run, ...(planFirst ? { brief: briefOf(task) } : {}) };
+    return { task, run, ...(planning ? { brief: briefOf(task) } : {}) };
   };
 
   const writingTask = (presetId: RunCreate["presetId"]) =>
@@ -530,7 +544,7 @@ export function NewTaskComposer(
       setDescriptionRefusals((count) => count + 1);
       return setBriefMissing(true);
     }
-    if (targeting && targetFile.state !== "ready") return;
+    if (submitBlock !== undefined) return;
     setTargetProblem(null);
     if (uploads.snapshot().some((item) => item.state.step !== "uploaded")) {
       return setAttachRefusals((count) => count + 1);
@@ -661,10 +675,12 @@ export function NewTaskComposer(
           </UI.InlineNotice>
         </div>
       )}
-      {targeting && presets.data !== undefined && offered.length === 0 && (
-        <UI.InlineNotice tone="error">
-          {t("tasks.composer.target.noWorkflow")}
-        </UI.InlineNotice>
+      {noWorkflow && (
+        <div id={noWorkflowReasonId}>
+          <UI.InlineNotice tone="error">
+            {t("tasks.composer.target.noWorkflow")}
+          </UI.InlineNotice>
+        </div>
       )}
       <DropArea onFiles={adding}>
         <UI.TaskComposerForm
@@ -672,6 +688,7 @@ export function NewTaskComposer(
             <>
               <TargetFile
                 target={targetFile}
+                reasonId={targetReasonId}
                 onRemove={sent === null ? removeTarget : null}
               />
               <AttachmentField
@@ -702,7 +719,7 @@ export function NewTaskComposer(
           onDiscard={discard}
           onRetry={retry}
           onSubmit={submit}
-          planFirst={{
+          planFirst={targeting ? undefined : {
             label: t("tasks.composer.planFirst"),
             hint: t("tasks.composer.planFirstHint"),
             submit: t("tasks.composer.submitPlan"),
@@ -740,6 +757,7 @@ export function NewTaskComposer(
             label: `${item.owner}/${item.name}`,
           }))}
           setupReasons={setupReasons}
+          submitBlock={submitBlock}
           submitState={phase}
           descriptionError={briefMissing
             ? t(

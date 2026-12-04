@@ -156,6 +156,7 @@ export type TaskComposerFormProps = {
   onDiscard: () => void;
   /** Heading level, so a full-page phone composer can own the h1. */
   headingLevel?: 1 | 2 | 3;
+  submitBlock?: Readonly<{ describedBy?: string }>;
   submitState?: TaskComposerSubmitState;
   view?: TaskComposerView;
   waitingLine?: ReactNode;
@@ -177,6 +178,7 @@ export function TaskComposerForm(
     repositories,
     repositoryNeeded,
     setupReasons = [],
+    submitBlock,
     submitState = "idle",
     titleError,
     titleRefusals = 0,
@@ -220,6 +222,7 @@ export function TaskComposerForm(
     }`
     : "idle";
   const canSubmit = view === "ready" && submitState === "idle" &&
+    submitBlock === undefined &&
     (repositoryFree || values.repositoryId !== "") &&
     values.title.trim() !== "";
   const submit = (event: FormEvent) => {
@@ -512,7 +515,8 @@ export function TaskComposerForm(
           )
           : (
             <Button
-              aria-describedby={setup ? setupId : undefined}
+              aria-describedby={submitBlock?.describedBy ??
+                (setup ? setupId : undefined)}
               disabled={!canSubmit}
               loading={submitState === "submitting"}
               type="submit"

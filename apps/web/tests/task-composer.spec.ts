@@ -2109,7 +2109,11 @@ const TARGET_PRESETS = [preset(), acceptingPreset];
 
 async function mockTargetFile(
   page: Page,
-  options: { found?: boolean; currentRevision?: number } = {},
+  options: {
+    found?: boolean;
+    currentRevision?: number;
+    outage?: { on: boolean };
+  } = {},
 ) {
   const currentRevision = options.currentRevision ?? 3;
   const file = {
@@ -2134,6 +2138,13 @@ async function mockTargetFile(
     (url) => /^\/v1\/storage\/file-versions\/[^/]+$/.test(url.pathname),
     (route) => {
       const id = new URL(route.request().url()).pathname.split("/")[4]!;
+      if (options.outage?.on) {
+        return route.fulfill({
+          status: 503,
+          contentType: "application/problem+json",
+          json: problem(503, "DEPENDENCY_UNAVAILABLE"),
+        });
+      }
       if (options.found === false) {
         return route.fulfill({
           status: 404,
@@ -2282,9 +2293,36 @@ test("a file that can't be found says so and can be removed; nothing is sent wit
   await expect(page.getByText(
     "It may have been removed, or you may not have access to it.",
   )).toBeVisible();
+  await field.title(page).fill("Tighten the summary");
+  await expect(field.start(page)).toBeDisabled();
+  await expect(field.start(page)).toHaveAccessibleDescription(
+    /This version was not found\./,
+  );
   await still(page, "task-composer-target-gone");
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByText("This version was not found.")).toHaveCount(0);
+  await expect(field.create(page).or(field.start(page))).toBeEnabled();
+  expect(seen.tasks).toHaveLength(0);
+});
+
+test("a file read that fails says so, offers Try again and holds Create until the file is read", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: TARGET_PRESETS });
+  const outage = { on: true };
+  await mockTargetFile(page, { outage });
+  await page.goto(targetUrl(targetCurrentId));
+  await expect(page.getByText("Couldn't load this file's details."))
+    .toBeVisible();
+  await expect(page.getByText("This version was not found.")).toHaveCount(0);
+  await field.title(page).fill("Tighten the summary");
+  await expect(field.start(page)).toBeDisabled();
+  await expect(field.start(page)).toHaveAccessibleDescription(
+    /Couldn't load this file's details\./,
+  );
+  await still(page, "task-composer-target-failed");
+  outage.on = false;
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(targetRow(page)).toContainText("report.md, version 3");
+  await expect(field.title(page)).toHaveValue("Tighten the summary");
   expect(seen.tasks).toHaveLength(0);
 });
 
@@ -2292,13 +2330,63 @@ test("when no workflow can change a file, the page says so instead of offering o
   await mockComposer(page, { presets: [preset()] });
   await mockTargetFile(page);
   await page.goto(targetUrl(targetCurrentId));
+  await expect(page.getByRole("checkbox", { name: "Plan first" }))
+    .toHaveCount(0);
   await expect(
     page.getByText(
       "No workflow here can change a file yet. Remove the file to start an ordinary task.",
     ),
   ).toBeVisible();
+  await field.title(page).fill("Tighten the summary");
+  await field.repository(page).selectOption(repositoryId);
+  await expect(field.create(page).or(field.start(page))).toBeDisabled();
+  await expect(field.create(page).or(field.start(page)))
+    .toHaveAccessibleDescription(/No workflow here can change a file yet\./);
   await still(page, "task-composer-target-no-workflow");
 });
+
+for (
+  const [code, said] of [
+    [
+      "target_unavailable",
+      "You can't change this task's file from here, so the run didn't start. Check your access to it in Files, then try again.",
+    ],
+    [
+      "target_needs_approved_publish",
+      "This workflow can't save a result to a file. Pick one that asks for your approval first.",
+    ],
+  ] as const
+) {
+  test(`a run refused with ${code} says why on the task page (#446)`, async ({ page }) => {
+    const seen = await mockComposer(page, {
+      presets: TARGET_PRESETS,
+      taskAfterRun: () => task,
+      runReply: (route) =>
+        route.fulfill({
+          status: 422,
+          contentType: "application/problem+json",
+          json: {
+            ...problem(422, "UNPROCESSABLE"),
+            issues: [{ path: ["target"], code, message: "target refused" }],
+          },
+        }),
+    });
+    await mockTargetFile(page);
+    await page.goto(targetUrl(targetCurrentId));
+    await expect(targetRow(page)).toContainText("report.md");
+    await expect(page.getByRole("checkbox", { name: "Plan first" }))
+      .toHaveCount(0);
+    await field.title(page).fill("Tighten the summary");
+    await whatToChange(page).fill("Shorten the summary to three lines.");
+    await field.start(page).click();
+    await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+    await expect(
+      page.locator('[data-ui-region="start-run"]').getByText(said),
+    ).toBeVisible();
+    await still(page, `task-target-run-refused-${code.replaceAll("_", "-")}`);
+    expect(seen.runs).toHaveLength(1);
+  });
+}
 
 test("a server refusal because the person can't change the file keeps the draft and names the file", async ({ page }) => {
   const seen = await mockComposer(page, {
