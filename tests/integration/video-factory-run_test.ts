@@ -532,7 +532,9 @@ Deno.test("a storyboard with no numbered scene headings fails its step with the 
       assertEquals(storyboard?.status, "failed", JSON.stringify(storyboard));
       assertEquals(storyboard?.error.code, "FREEFORM_DOCUMENT_REFUSED");
       assert(
-        storyboard?.error.detail.includes("## Scene 1: What it shows"),
+        storyboard?.error.detail.includes(
+          "refused it under its numberedScenes rule",
+        ),
         JSON.stringify(storyboard?.error),
       );
       assertEquals(
