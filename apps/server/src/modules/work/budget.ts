@@ -1090,6 +1090,19 @@ export async function reserveToolCallCost(
   };
 }
 
+const MICRO_USD_PER_USD = 1_000_000;
+
+const CHARGED_EFFECT_FAILURES: readonly string[] = [
+  "retry_exhausted",
+  "async_poll_failed",
+  "async_poll_canceled",
+  "async_poll_invalid",
+];
+
+export function effectFailureFreesHold(code: string | null): boolean {
+  return code !== null && !CHARGED_EFFECT_FAILURES.includes(code);
+}
+
 export function reportedToolCostMicroUsd(
   output: unknown,
   depth = 0,
@@ -1097,7 +1110,10 @@ export function reportedToolCostMicroUsd(
   if (typeof output !== "object" || output === null || depth > 5) return null;
   const own = (output as Record<string, unknown>).costUsd;
   if (typeof own === "number" && Number.isFinite(own) && own >= 0) {
-    return parseMicroUsd(own.toFixed(6), "reported_tool_cost");
+    const micros = Math.round(own * MICRO_USD_PER_USD);
+    return Number.isSafeInteger(micros)
+      ? BigInt(micros)
+      : BigInt(Number.MAX_SAFE_INTEGER);
   }
   for (const child of Object.values(output)) {
     const found = reportedToolCostMicroUsd(child, depth + 1);
@@ -1106,14 +1122,10 @@ export function reportedToolCostMicroUsd(
   return null;
 }
 
-export const PROVIDER_REFUSED_CODE = "TOOL_CALL_EFFECT_FAILED";
-
 export function toolCallReportedMicroUsd(
-  result: Readonly<{ kind: string; output?: unknown; code?: string }>,
+  result: Readonly<{ kind: string; output?: unknown; freesHold?: boolean }>,
 ): bigint | null {
-  if (result.kind === "failed") {
-    return result.code === PROVIDER_REFUSED_CODE ? 0n : null;
-  }
+  if (result.kind === "failed") return result.freesHold === true ? 0n : null;
   if (result.kind === "completed") {
     return reportedToolCostMicroUsd(result.output);
   }

@@ -4,8 +4,10 @@ import {
   workflowPresetById,
   type WorkflowPresetDefinition,
 } from "../../packages/contracts/src/workflow-presets.ts";
+import { EFFECT_FAILURE_CODES } from "../../apps/server/src/modules/effects/schema.ts";
 import {
   chargedToolCostMicroUsd,
+  effectFailureFreesHold,
   reportedToolCostMicroUsd,
   toolCallReportedMicroUsd,
 } from "../../apps/server/src/modules/work/budget.ts";
@@ -235,19 +237,43 @@ Deno.test("a reported cost under the hold is charged and the rest released", () 
   assertEquals(hold - charged, 600_000n);
 });
 
-Deno.test("a provider refusal is charged nothing", () => {
-  const reported = toolCallReportedMicroUsd({
-    kind: "failed",
-    code: "TOOL_CALL_EFFECT_FAILED",
-  });
-  assertEquals(reported, 0n);
-  assertEquals(chargedToolCostMicroUsd(hold, reported), 0n);
+Deno.test("only a refusal or a call that never reached the provider frees the hold", () => {
+  const charged: Record<string, bigint> = {};
+  for (const code of EFFECT_FAILURE_CODES) {
+    charged[code] = chargedToolCostMicroUsd(
+      hold,
+      toolCallReportedMicroUsd({
+        kind: "failed",
+        freesHold: effectFailureFreesHold(code),
+      }),
+    );
+  }
+  for (
+    const code of [
+      "retry_exhausted",
+      "async_poll_failed",
+      "async_poll_canceled",
+      "async_poll_invalid",
+    ]
+  ) assertEquals(charged[code], hold, code);
+  for (const code of EFFECT_FAILURE_CODES) {
+    if (!code.startsWith("async_poll") && code !== "retry_exhausted") {
+      assertEquals(charged[code], 0n, code);
+    }
+  }
+  assertEquals(effectFailureFreesHold(null), false);
+  assertEquals(
+    chargedToolCostMicroUsd(hold, toolCallReportedMicroUsd({ kind: "failed" })),
+    hold,
+  );
 });
 
-Deno.test("a failure after the provider answered keeps the full hold", () => {
-  const reported = toolCallReportedMicroUsd({
-    kind: "failed",
-    code: "TOOL_CALL_FILE_PROBE_REFUSED",
-  });
-  assertEquals(chargedToolCostMicroUsd(hold, reported), hold);
+Deno.test("an absurd reported cost is clamped to the hold and never throws", () => {
+  for (const costUsd of [250_000_000, 1e300, Number.MAX_VALUE]) {
+    const reported = toolCallReportedMicroUsd({
+      kind: "completed",
+      output: { costUsd },
+    });
+    assertEquals(chargedToolCostMicroUsd(hold, reported), hold);
+  }
 });

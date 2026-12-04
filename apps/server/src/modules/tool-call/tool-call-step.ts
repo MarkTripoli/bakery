@@ -16,6 +16,7 @@ import { type McpAsyncForm, parseMcpAsyncForm } from "../mcp/async-form.ts";
 import { createMcpEffectPort } from "../mcp/effect-port.ts";
 import { invokeMcpTool, type McpInvokeDeps } from "../mcp/invoke.ts";
 import { McpToolCallError } from "../mcp/tool-transport.ts";
+import { effectFailureFreesHold } from "../work/budget.ts";
 import { toRunEnvironment } from "../work/run-environment.ts";
 import {
   connectionInvokeDeps,
@@ -97,8 +98,14 @@ export function toolCallEffectKey(
   return `${request.runId}:${request.stepKey}:${request.iteration}`;
 }
 
-function failed(code: string, message: string): EngineStepResult {
-  return { kind: "failed", code, message };
+function failed(
+  code: string,
+  message: string,
+  freesHold = false,
+): EngineStepResult {
+  return freesHold
+    ? { kind: "failed", code, message, freesHold }
+    : { kind: "failed", code, message };
 }
 
 /** The reason a refusal carries, when it is a fixed lower-case token; otherwise the error code. */
@@ -424,9 +431,8 @@ export function createToolCallStepRunner(
           return failed(
             "TOOL_CALL_EFFECT_FAILED",
             providerMessageOf(ran.effect.safeResult) ??
-              `The MCP server did not take the write (${
-                ran.effect.failureCode ?? "refused"
-              }).`,
+              "The service did not finish the request.",
+            effectFailureFreesHold(ran.effect.failureCode),
           );
         default:
           // In flight, uncertain or scheduled for another try: the engine looks
@@ -439,6 +445,7 @@ export function createToolCallStepRunner(
       return failed(
         `TOOL_CALL_MCP_REFUSED_${refusalCode(error).toUpperCase()}`,
         "The write was refused before anything was sent.",
+        true,
       );
     }
   }
@@ -506,6 +513,7 @@ export function createToolCallStepRunner(
             return failed(
               "TOOL_CALL_EFFECT_FAILED",
               "The provider did not accept the write.",
+              effectFailureFreesHold(result.run.effect.failureCode),
             );
           default:
             // In flight, uncertain or scheduled for another try: the engine
@@ -523,11 +531,13 @@ export function createToolCallStepRunner(
         return failed(
           "TOOL_CALL_ARGUMENTS_REFUSED",
           "The call was refused before anything was sent: the tool or its arguments are not valid.",
+          true,
         );
       }
       return failed(
         `TOOL_CALL_REFUSED_${refusalCode(error).toUpperCase()}`,
         "The connection refused the call.",
+        true,
       );
     }
   }

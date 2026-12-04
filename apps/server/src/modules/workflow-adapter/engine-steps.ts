@@ -23,7 +23,9 @@ export type EngineStepRequest = Readonly<{
 /** Done, refused with a stable code, or not yet (the engine looks again later). */
 export type EngineStepResult =
   | Readonly<{ kind: "completed"; output: unknown }>
-  | Readonly<{ kind: "failed"; code: string; message: string }>
+  | Readonly<
+    { kind: "failed"; code: string; message: string; freesHold?: boolean }
+  >
   | Readonly<{ kind: "needs_human"; output: unknown }>
   | Readonly<{ kind: "pending" }>;
 
