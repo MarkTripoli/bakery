@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "775421a64e228a200054e8bdd045b72f63bb6602"
+    "43fc001c5d8cf897e24599bf9c9baa491d9509ab"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9",
-  "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 775421a6. The earlier approval for 46dcc492 is displaced.",
+  "targetCompatibilityDigest": "sha256:b6859c65e44f63c725df4a861ecf2d751a254dc0fac1c4c38d0bb14937eda319",
+  "reason": "Preset target flag (#446): WorkflowPreset gains acceptsTarget, true when the preset publishes once, after an approval, onto main 43fc001c. The earlier approval for 775421a6 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "775421a64e228a200054e8bdd045b72f63bb6602"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9",
+      "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 775421a6. The earlier approval for 46dcc492 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
