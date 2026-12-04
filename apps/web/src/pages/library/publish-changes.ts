@@ -3,6 +3,7 @@ import {
   type MessageKey,
   type SupportedLocale,
 } from "@bakery/i18n";
+import { WORKFLOW_COMPILER_LIMITS } from "@bakery/contracts/workflow-compiler/limits";
 import { canonicalJson } from "../projects/repository-state.ts";
 import { ACTION_TITLES } from "./workflow-state.ts";
 import { type BlockKind, blockKindOf, planGateOf } from "./workflow-tree.ts";
@@ -206,6 +207,7 @@ export function blockLabelOf(node: unknown): MessageKey | undefined {
 
 type Route = {
   readonly maxHops: unknown;
+  readonly maxPingPong: unknown;
   readonly exits: readonly string[];
   readonly entry: string;
   readonly escalation: string;
@@ -216,10 +218,18 @@ type Route = {
 function routeOf(node: Held): Route {
   const route = isObject(node.route) ? node.route : {};
   const entry = typeof route.entry === "string" ? route.entry : "";
-  const { maxHops, exits, entry: _entry, escalation, ...rest } = route;
+  const {
+    maxHops,
+    maxPingPong = WORKFLOW_COMPILER_LIMITS.routePingPong,
+    exits,
+    entry: _entry,
+    escalation,
+    ...rest
+  } = route;
   const { route: _route, ...outside } = node;
   return {
     maxHops,
+    maxPingPong,
     exits: Array.isArray(exits)
       ? exits.filter((one) => typeof one === "string")
       : [],
@@ -278,6 +288,16 @@ export function publishChanges(
           name: team,
           max: now.maxHops,
           was: String(was.maxHops ?? ""),
+        }));
+      }
+      if (
+        typeof now.maxPingPong === "number" &&
+        now.maxPingPong !== was.maxPingPong
+      ) {
+        teams.push(translate("library.editor.publish.teamPingPong", {
+          name: team,
+          max: now.maxPingPong,
+          was: String(was.maxPingPong),
         }));
       }
       if (now.exits.join() !== was.exits.join()) {

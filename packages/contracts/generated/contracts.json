@@ -89482,8 +89482,14 @@
                   "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
                 },
                 "deciding": {
-                  "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                  "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
                   "type": "boolean"
+                },
+                "pingPongWith": {
+                  "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 64
                 },
                 "fromSeat": {
                   "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -89535,8 +89541,14 @@
               "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
             },
             "deciding": {
-              "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+              "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
               "type": "boolean"
+            },
+            "pingPongWith": {
+              "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 64
             },
             "fromSeat": {
               "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -105401,7 +105413,11 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    "description": "The most turns, rounds or items this loop can run."
+                  },
+                  "deciding": {
+                    "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                    "type": "boolean"
                   },
                   "phase": {
                     "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -166442,7 +166458,11 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                          "description": "The most turns, rounds or items this loop can run."
+                        },
+                        "deciding": {
+                          "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                          "type": "boolean"
                         },
                         "phase": {
                           "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -185945,7 +185965,11 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991,
-              "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              "description": "The most turns, rounds or items this loop can run."
+            },
+            "deciding": {
+              "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+              "type": "boolean"
             },
             "phase": {
               "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -229147,8 +229171,14 @@
                           "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
                         },
                         "deciding": {
-                          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                          "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
                           "type": "boolean"
+                        },
+                        "pingPongWith": {
+                          "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 64
                         },
                         "fromSeat": {
                           "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -297862,7 +297892,11 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    "description": "The most turns, rounds or items this loop can run."
+                  },
+                  "deciding": {
+                    "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                    "type": "boolean"
                   },
                   "phase": {
                     "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -298289,7 +298323,11 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                          "description": "The most turns, rounds or items this loop can run."
+                        },
+                        "deciding": {
+                          "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                          "type": "boolean"
                         },
                         "phase": {
                           "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -346448,8 +346486,14 @@
               "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
             },
             "deciding": {
-              "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+              "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
               "type": "boolean"
+            },
+            "pingPongWith": {
+              "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 64
             },
             "fromSeat": {
               "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -346501,8 +346545,14 @@
           "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
         },
         "deciding": {
-          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+          "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
           "type": "boolean"
+        },
+        "pingPongWith": {
+          "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
         },
         "fromSeat": {
           "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -362411,7 +362461,11 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                "description": "The most turns, rounds or items this loop can run."
+              },
+              "deciding": {
+                "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
               },
               "phase": {
                 "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -423654,7 +423708,11 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
                     },
                     "phase": {
                       "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -443209,7 +443267,11 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+          "description": "The most turns, rounds or items this loop can run."
+        },
+        "deciding": {
+          "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+          "type": "boolean"
         },
         "phase": {
           "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -486457,8 +486519,14 @@
                       "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
                     },
                     "deciding": {
-                      "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                      "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
                       "type": "boolean"
+                    },
+                    "pingPongWith": {
+                      "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 64
                     },
                     "fromSeat": {
                       "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -555258,7 +555326,11 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                "description": "The most turns, rounds or items this loop can run."
+              },
+              "deciding": {
+                "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
               },
               "phase": {
                 "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -555685,7 +555757,11 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
                     },
                     "phase": {
                       "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",

@@ -13,6 +13,7 @@ export type StepPass = {
   loop: "repeat" | "forEach" | "route";
   pass: number;
   max: number;
+  deciding?: true;
   phase?: DocumentPhase;
 };
 
@@ -26,9 +27,20 @@ type Keyed = Readonly<{ stepKey: string | null }>;
 const inLoop = (stepKey: string | null): stepKey is string =>
   stepKey?.includes("@") ?? false;
 
+function asDeciding(passes: StepPass[]): StepPass[] {
+  return passes.map((pass, index) =>
+    pass.loop === "route" && index === passes.length - 1
+      ? { ...pass, deciding: true }
+      : pass
+  );
+}
+
 export function stepPassesOf(
   snapshot: unknown,
-  builtPhases: PhasesByStep = new Map(),
+  marks: Readonly<{
+    deciding?: ReadonlySet<string>;
+    builtPhases?: PhasesByStep;
+  }> = {},
 ): (stepKey: string | null) => StepPass[] {
   const document = (snapshot as { runtime?: { document?: unknown } } | null)
     ?.runtime?.document;
@@ -45,7 +57,7 @@ export function stepPassesOf(
       : { enclosing: [], iterationPath };
   };
   const phases = new Map(
-    [...builtPhases].flatMap(([stepKey, phase]) => {
+    [...marks.builtPhases ?? []].flatMap(([stepKey, phase]) => {
       const each = placed(stepKey).enclosing.findLast((loop) =>
         loop.kind === "forEach"
       );
@@ -57,7 +69,7 @@ export function stepPassesOf(
   return (stepKey) => {
     if (!inLoop(stepKey)) return [];
     const { enclosing, iterationPath } = placed(stepKey);
-    return enclosing.map((loop, index): StepPass => {
+    const passes = enclosing.map((loop, index): StepPass => {
       const phase = loop.kind === "forEach"
         ? phases.get(itemOf(stepKey, loop.repeat))
         : undefined;
@@ -68,6 +80,7 @@ export function stepPassesOf(
         ...(phase === undefined ? {} : { phase }),
       };
     }).filter((pass) => pass.pass > 0);
+    return marks.deciding?.has(stepKey) ? asDeciding(passes) : passes;
   };
 }
 
@@ -118,10 +131,16 @@ export async function withStepPasses<Item extends Keyed>(
       where organization_id = $1 and id = $2`,
     [input.organizationId, input.runId],
   )).rows[0];
-  const passesOf = stepPassesOf(
-    row?.snapshot,
-    await readBuiltPhases(transaction, input),
+  const decided = await transaction.query<{ stepKey: string }>(
+    `select distinct step_key as "stepKey" from bakery.run_steps
+      where organization_id = $1 and run_id = $2
+        and input->'route'->'deciding' = 'true'::jsonb`,
+    [input.organizationId, input.runId],
   );
+  const passesOf = stepPassesOf(row?.snapshot, {
+    deciding: new Set(decided.rows.map((step) => step.stepKey)),
+    builtPhases: await readBuiltPhases(transaction, input),
+  });
   return items.map((item) => {
     const passes = passesOf(item.stepKey);
     return passes.length === 0 ? item : { ...item, passes };
