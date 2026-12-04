@@ -1280,7 +1280,7 @@ const folderFile = (n: number, state = "as_given") => ({
 const givenFolder = {
   id: uuid(390),
   path: "/projects/web-app/workspaces/reference",
-  pinnedAt: "2026-01-01T00:00:02.000Z",
+  pinnedAt: "2026-01-01T12:00:02.000Z",
   files: [
     folderFile(1, "changed_since"),
     folderFile(2, "deleted_since"),
