@@ -964,7 +964,7 @@ export function createFileUseLister(secret: string) {
               uses.run_id, run.task_id, task.title as task_title,
               uses.version_id, uses.revision, uses.direct_input,
               uses.folder_input, uses.folder_id, uses.folder_path,
-              run.inputs as run_inputs
+              run.snapshot -> 'inputs' as run_inputs
          from uses
          join bakery.workflow_runs run
            on run.organization_id = $1 and run.id = uses.run_id

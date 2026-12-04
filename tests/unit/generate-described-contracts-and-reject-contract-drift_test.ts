@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "e50e229b1b2bdd64d55b0e4d89a07629f5d78243",
+    "8afce57340be5283683a7c4ebe717dfe644ca918",
   ];
+  const givenFolderInputBase = "e50e229b1b2bdd64d55b0e4d89a07629f5d78243";
+  const givenFolderInputDigest =
+    "sha256:cd46b6c91ad588e07942ed6f5e6dd338ede57fde542d2fa5b2aa1b9dbe2655e1";
   const folderInputBase = "dea90361efabf5e38e9e71a16710a31a104ceca9";
   const folderInputDigest =
     "sha256:4556b061642ae8e8304e35aa7cf193c9627e1ddb4de0f25bff531683ffa989cc";
@@ -992,7 +995,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:cd46b6c91ad588e07942ed6f5e6dd338ede57fde542d2fa5b2aa1b9dbe2655e1";
+    "sha256:a7af3005e82ed4625d16cac3d13ef9bcaf394e086abbcd40c5f56107c454c453";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1440,6 +1443,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    givenFolderInput,
     folderInput,
     catalogKeyRebind,
     catalogKey,
@@ -1480,6 +1484,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      givenFolderInput,
       folderInput,
       catalogKeyRebind,
       catalogKey,
@@ -1523,6 +1528,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[givenFolderInputBase], givenFolderInputDigest],
       [[folderInputBase], folderInputDigest],
       [[catalogKeyRebindBase], catalogKeyRebindDigest],
       [[catalogKeyBase], catalogKeyDigest],

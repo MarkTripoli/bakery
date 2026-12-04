@@ -57,7 +57,7 @@ export async function readDirectInputVersionIds(
 ): Promise<ReadonlySet<string>> {
   const key = [options.organizationId, options.runId];
   const run = await transaction.query<{ inputs: unknown }>(
-    `select inputs from bakery.workflow_runs
+    `select snapshot -> 'inputs' as inputs from bakery.workflow_runs
       where organization_id = $1 and id = $2`,
     key,
   );

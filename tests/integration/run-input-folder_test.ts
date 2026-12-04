@@ -985,7 +985,7 @@ Deno.test("what a step was given and a file's uses show a pinned folder's workin
         `/v1/storage/folders/${deep}/grants`,
         { body: { principalId: member.principalId, level: "view" } },
       ),
-      200,
+      201,
     );
     const closed = await givenTo(fixture, run.id, member.cookie);
     assertEquals([closed.folders, closed.hidden + closed.gone], [[], 4]);
@@ -1061,9 +1061,7 @@ Deno.test("a record file that came through a folder is listed in the folder, and
            from bakery.storage_entries above
            join up on above.id = up.parent_id
        )
-       select '/' || string_agg(name, '/' order by depth desc)
-                filter (where parent_id is not null) as path
-         from up`,
+       select '/' || string_agg(name, '/' order by depth desc) as path from up`,
       [entryId],
     );
     const path = holder.rows[0]!.path;
