@@ -1382,6 +1382,25 @@ for (
       await expect(page.getByRole("searchbox")).toBeVisible();
     });
 
+    test("a plain file's search hit shows a dash for Kind, as the folder list does (#446)", async ({ page }) => {
+      await filesFixture(page);
+      await page.goto("/files/projects/web-app?q=demo");
+      const results = page.getByTestId("files-results");
+      await expect(results.getByRole("link", { name: "demo.webm" }))
+        .toBeVisible();
+      if (viewport.name === "phone") {
+        await expect(
+          page.locator(`[data-hit-path="/projects/web-app/demo.webm"]`),
+        ).toContainText("Kind: \u2014");
+      } else {
+        await expect(results.getByRole("cell", { name: "\u2014", exact: true }))
+          .toHaveCount(1);
+      }
+      await expect(results.getByText("file", { exact: true })).toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "files-search-plain-file");
+    });
+
     test("on a phone a search hit labels its values", async ({ page }) => {
       test.skip(viewport.name !== "phone");
       await filesFixture(page);

@@ -47,6 +47,12 @@ function memoryStore() {
       assertEquals(found.byteLength, expectedSize);
       return Promise.resolve(found);
     },
+    readRange(organizationId, sha256, _expectedSize, offset, length) {
+      const found = objects.get(key(organizationId, sha256));
+      return found === undefined
+        ? Promise.reject(new Error("missing object"))
+        : Promise.resolve(found.slice(offset, offset + length));
+    },
     stat(organizationId, sha256) {
       const found = objects.get(key(organizationId, sha256));
       return Promise.resolve(
@@ -362,6 +368,11 @@ function objectStore(): SkillObjectStore & {
         throw new Error("SKILL_FILE_DIGEST_MISMATCH");
       }
     },
+    readRange(objectKey, _expectedSize, offset, length) {
+      const found = objects.get(objectKey);
+      if (!found) return Promise.reject(new Error("SKILL_FILE_NOT_FOUND"));
+      return Promise.resolve(found.slice(offset, offset + length));
+    },
     stat(objectKey: string) {
       const found = objects.get(objectKey);
       return Promise.resolve(
@@ -446,37 +457,38 @@ Deno.test("a range over a blob-backed version is served under the ceiling", asyn
   }, { skillFileStore: store });
 });
 
-Deno.test("a range over a blob-backed version above the ceiling is refused, not attempted", async () => {
+Deno.test("a short range of a blob above the ceiling is served without reading it whole", async () => {
   const store = objectStore();
   await withWorkerFixture(async (fixture) => {
     const seeded = await seedArtifact(fixture);
-    // One byte over the 8 MiB ceiling the read path states.
     const content = new Uint8Array(8 * 1024 * 1024 + 1);
     content[0] = 7;
+    content[content.length - 1] = 9;
     const published = await publish(
       fixture,
       seeded,
       content,
       { blobStore: new ScopedOrganizationBlobStore(store) },
     ) as { id: string };
-
-    const response = await fixture.app.fetch(
-      new Request(
-        `${fixture.config.publicBaseUrl}/v1/artifact-versions/${published.id}/content`,
-        {
-          headers: {
-            cookie: fixture.adminCookie,
-            "bakery-organization-id": fixture.organizationId,
-            range: "bytes=0-0",
+    const ranged = (range: string) =>
+      fixture.app.fetch(
+        new Request(
+          `${fixture.config.publicBaseUrl}/v1/artifact-versions/${published.id}/content`,
+          {
+            headers: {
+              cookie: fixture.adminCookie,
+              "bakery-organization-id": fixture.organizationId,
+              range,
+            },
           },
-        },
-      ),
-    );
-    // Refused with a typed code rather than read whole: the point of the
-    // ceiling is that the server does not discover the size by running out of
-    // memory.
-    assertEquals(response.status, 416);
-    assertEquals((await response.json()).code, "RANGE_NOT_SATISFIABLE");
+        ),
+      );
+    const tail = await ranged(`bytes=${content.length - 1}-`);
+    assertEquals(tail.status, 206);
+    assertEquals([...new Uint8Array(await tail.arrayBuffer())], [9]);
+    const whole = await ranged("bytes=0-");
+    assertEquals(whole.status, 416);
+    assertEquals((await whole.json()).code, "RANGE_NOT_SATISFIABLE");
   }, { skillFileStore: store });
 });
 

@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import type { PgTransactionClient } from "@bakery/persistence";
+import { readsByRange } from "@bakery/contracts/worker-input-read";
 import {
   folderInputDigest,
   folderInputRevision,
@@ -17,6 +18,7 @@ export type StepContextFile = Readonly<{
   sizeBytes: number;
   mediaType: string;
   versionId: string;
+  lazy?: true;
 }>;
 
 export type PinnedStepInput = Readonly<
@@ -29,7 +31,7 @@ export type PinnedStepInput = Readonly<
     kind: string | null;
   }
   & (
-    | { entryKind: "file" }
+    | { entryKind: "file"; versionId?: string; lazy?: true }
     | { entryKind: "folder"; files: readonly StepContextFile[] }
   )
 >;
@@ -87,6 +89,7 @@ async function folderStepInput(
       sizeBytes: file.sizeBytes,
       mediaType: file.mediaType,
       versionId: file.versionId,
+      ...(readsByRange(file.sizeBytes) ? { lazy: true as const } : {}),
     })),
   };
 }
@@ -309,6 +312,9 @@ export async function pinStepContextInputs(
       sizeBytes,
       mediaType: version.media_type,
       kind: null,
+      ...(readsByRange(sizeBytes)
+        ? { lazy: true as const, versionId: version.id }
+        : {}),
     });
   }
   return { ok: true, inputs: Object.freeze(pinned) };

@@ -486,12 +486,14 @@ export function FileSearchResults(
       }),
     });
   };
-  // A Library hit's kind is the catalog's word for it ("workflow"), which the
-  // folder table one click away writes as "Workflow"; the two must agree.
-  const kindName = (hit: FileSearchHit) =>
-    hit.source === "library" && LIBRARY_KINDS.includes(hit.kind)
+  const kindName = (hit: FileSearchHit) => {
+    if (hit.source === "files") {
+      return hit.kind === "file" ? translate("files.kind.none") : hit.kind;
+    }
+    return LIBRARY_KINDS.includes(hit.kind)
       ? translate(`files.library.kind.${hit.kind}` as never)
       : hit.kind;
+  };
   const where = (hit: FileSearchHit) =>
     hit.source === "library"
       ? translate("files.search.library")

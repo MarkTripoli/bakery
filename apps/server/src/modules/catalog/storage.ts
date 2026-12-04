@@ -1,4 +1,5 @@
 import {
+  assertObjectRange,
   parseStoredObjectKey,
   SkillFileStoreError,
   type SkillObject,
@@ -40,7 +41,7 @@ type StoreStat = Identity & {
 
 export type SkillFileStoreOperations = Pick<
   SkillObjectStore,
-  "recover" | "putIfAbsent" | "read" | "stat"
+  "recover" | "putIfAbsent" | "read" | "readRange" | "stat"
 >;
 
 type SkillFileStorePaths = Readonly<{
@@ -468,6 +469,51 @@ export class SkillFileStore implements SkillObjectStore {
       }
     } catch (error) {
       if (error instanceof SkillFileStoreError) throw error;
+      if (error instanceof Error && "code" in error && error.code === "ELOOP") {
+        fail("SKILL_FILE_SYMLINK");
+      }
+      throw error;
+    }
+  }
+
+  async readRange(
+    objectKey: string,
+    expectedSize: number,
+    offset: number,
+    length: number,
+  ): Promise<Uint8Array> {
+    assertObjectRange(expectedSize, offset, length);
+    await this.initialize();
+    const path = fileNameFromKey(this.#root, objectKey);
+    try {
+      const pathStat = await nodeLstat(path);
+      if (pathStat.isSymbolicLink()) fail("SKILL_FILE_SYMLINK");
+      const handle = await open(path, O_RDONLY | O_NOFOLLOW);
+      try {
+        const stat = await handle.stat();
+        if (
+          !stat.isFile() || stat.uid !== this.#uid ||
+          (mode(stat) & 0o077) !== 0 || stat.size !== expectedSize
+        ) fail("SKILL_FILE_OBJECT_UNSAFE");
+        const bytes = new Uint8Array(length);
+        let filled = 0;
+        while (filled < length) {
+          const { bytesRead } = await handle.read(
+            bytes,
+            filled,
+            length - filled,
+            offset + filled,
+          );
+          if (bytesRead === 0) fail("SKILL_CONTENT_INTEGRITY_FAILED");
+          filled += bytesRead;
+        }
+        return bytes;
+      } finally {
+        await handle.close();
+      }
+    } catch (error) {
+      if (error instanceof SkillFileStoreError) throw error;
+      if (isNotFound(error)) fail("SKILL_FILE_NOT_FOUND");
       if (error instanceof Error && "code" in error && error.code === "ELOOP") {
         fail("SKILL_FILE_SYMLINK");
       }

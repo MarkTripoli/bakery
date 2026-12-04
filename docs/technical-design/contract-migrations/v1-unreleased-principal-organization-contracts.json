@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "7b8d59fcc5cb50cf8d12f4f8c5a4eea7dc7a93ee"
+    "1d2b8ae5229d253f7a424b9b8fd8903c39fb3d8b"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:6282901cc07276cea3e338ff21ee93cab6234e0651537414e2836e5fec04430f",
-  "reason": "A file search hit says where it is in words (#446): FileSearchHit gains required folderNames, onto main 7b8d59fc. The earlier approval for e50e229b is displaced.",
+  "targetCompatibilityDigest": "sha256:25becf40397c44c4ff591313892afff85623328648c627f89396c1a349d80aa8",
+  "reason": "A file search hit says where it is in words (#446): FileSearchHit gains required folderNames, onto main 1d2b8ae5. The earlier approval for 7b8d59fc is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7b8d59fcc5cb50cf8d12f4f8c5a4eea7dc7a93ee"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:6282901cc07276cea3e338ff21ee93cab6234e0651537414e2836e5fec04430f",
+      "reason": "A file search hit says where it is in words (#446): FileSearchHit gains required folderNames, onto main 7b8d59fc. The earlier approval for e50e229b is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

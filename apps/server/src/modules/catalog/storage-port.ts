@@ -4,6 +4,20 @@ export type SkillObject = Readonly<{
   sizeBytes: number;
 }>;
 
+export function assertObjectRange(
+  expectedSize: number,
+  offset: number,
+  length: number,
+): void {
+  if (
+    !Number.isSafeInteger(expectedSize) || !Number.isSafeInteger(offset) ||
+    !Number.isSafeInteger(length) || offset < 0 || length < 1 ||
+    offset + length > expectedSize
+  ) {
+    throw new SkillFileStoreError("SKILL_FILE_RANGE_INVALID");
+  }
+}
+
 export interface SkillObjectStore {
   putIfAbsent(
     objectKey: string,
@@ -14,6 +28,12 @@ export interface SkillObjectStore {
     objectKey: string,
     expectedSha256: string,
     expectedSize: number,
+  ): Promise<Uint8Array>;
+  readRange(
+    objectKey: string,
+    expectedSize: number,
+    offset: number,
+    length: number,
   ): Promise<Uint8Array>;
   recover(
     objectKey: string,
@@ -161,6 +181,13 @@ export interface OrganizationBlobStore {
     organizationId: string,
     sha256: string,
     expectedSize: number,
+  ): Promise<Uint8Array>;
+  readRange(
+    organizationId: string,
+    sha256: string,
+    expectedSize: number,
+    offset: number,
+    length: number,
   ): Promise<Uint8Array>;
   /**
    * Size of this organization's blob under `sha256`, or null when absent.

@@ -14,7 +14,6 @@ import {
 import {
   type FolderRefusal,
   type FolderSnapshot,
-  MAX_FOLDER_INPUT_FILE_BYTES,
   recordInputFolder,
   runExceedsInputBounds,
   snapshotInputFolder,
@@ -469,10 +468,6 @@ export async function resolveRunAttachments(
 ): Promise<readonly RunAttachment[]> {
   const attachments: RunAttachment[] = [];
   const limits = await readStorageLimits(transaction, options.organizationId);
-  const maxFileBytes = Math.min(
-    MAX_FOLDER_INPUT_FILE_BYTES,
-    limits.maxFileBytes,
-  );
   for (const [index, versionId] of new Set(options.versionIds).entries()) {
     const path = ["attachmentVersionIds", Number(index)];
     const found = await transaction.query<{
@@ -506,7 +501,7 @@ export async function resolveRunAttachments(
     }
     assertPinnableVersion(path, version);
     const sizeBytes = Number(version.size_bytes);
-    if (sizeBytes > maxFileBytes) {
+    if (sizeBytes > limits.maxFileBytes) {
       throw unprocessable(path, "attachment_too_large");
     }
     attachments.push({

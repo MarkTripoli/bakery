@@ -64,6 +64,11 @@ function memoryStore(): SkillObjectStore & {
         throw new Error("SKILL_FILE_DIGEST_MISMATCH");
       }
     },
+    readRange(objectKey, _expectedSize, offset, length) {
+      const found = objects.get(objectKey);
+      if (!found) return Promise.reject(new Error("SKILL_FILE_NOT_FOUND"));
+      return Promise.resolve(found.slice(offset, offset + length));
+    },
     stat(objectKey: string) {
       const found = objects.get(objectKey);
       return Promise.resolve(
