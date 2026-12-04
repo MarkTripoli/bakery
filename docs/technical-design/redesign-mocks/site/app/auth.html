@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Sign in</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page auth-page">
+    <header class="page-header">
+      <div class="breadcrumb auth-brand">Bakery</div>
+      <div class="header-right"><button type="button" class="btn btn-quiet" data-theme-toggle aria-label="Switch light or dark">Switch theme</button></div>
+    </header>
+    <div class="page-scroll"><div class="auth-inner" data-state-region>
+
+      <section class="view" data-view="signin">
+        <h1 class="page-title">Sign in to Bakery</h1>
+        <p class="page-sub">Use the email your organization invited.</p>
+        <button type="button" class="btn btn-secondary auth-wide" id="passkeyBtn"><span data-icon="lock"></span> Sign in with a passkey</button>
+        <div class="or"><span>or with your password</span></div>
+        <form novalidate data-form="signin">
+          <div class="notice danger" role="alert" hidden data-form-error></div>
+          <div class="field"><label class="label" for="siEmail">Email</label><input class="input" id="siEmail" type="email" autocomplete="username" placeholder="you@northwind.example" data-rule="email"><span class="error-text" hidden></span></div>
+          <div class="field"><div class="label-row"><label class="label" for="siPass">Password</label><a href="?view=reset">Forgot password?</a></div><div class="pw"><input class="input" id="siPass" type="password" autocomplete="current-password" data-rule="required" data-name="your password"><button type="button" class="btn btn-quiet pw-toggle" aria-label="Show password">Show</button></div><span class="error-text" hidden></span></div>
+          <button type="submit" class="btn btn-primary auth-wide">Sign in</button>
+          <p class="help auth-foot">No account? <a href="?view=register">Create one</a></p>
+        </form>
+      </section>
+
+      <section class="view" data-view="register">
+        <h1 class="page-title">Create your account</h1>
+        <p class="page-sub">Registration is open for northwind.example addresses.</p>
+        <form novalidate data-form="register">
+          <div class="field"><label class="label" for="rgName">Name</label><input class="input" id="rgName" autocomplete="name" placeholder="Your full name" data-rule="required" data-name="your name"><span class="error-text" hidden></span></div>
+          <div class="field"><label class="label" for="rgEmail">Work email</label><input class="input" id="rgEmail" type="email" autocomplete="email" placeholder="you@northwind.example" data-rule="email org"><span class="error-text" hidden></span></div>
+          <div class="field"><label class="label" for="rgPass">Password</label><div class="pw"><input class="input" id="rgPass" type="password" autocomplete="new-password" data-rule="password"><button type="button" class="btn btn-quiet pw-toggle" aria-label="Show password">Show</button></div><span class="help" data-pw-meter>At least 12 characters. A passphrase works well.</span><span class="error-text" hidden></span></div>
+          <button type="submit" class="btn btn-primary auth-wide">Create account</button>
+          <p class="help auth-foot">Already have an account? <a href="?view=signin">Sign in</a></p>
+        </form>
+      </section>
+
+      <section class="view" data-view="invite">
+        <h1 class="page-title">Join Northwind Labs</h1>
+        <p class="page-sub">Priya Nair invited <strong>jordan@northwind.example</strong> as a Developer. Developers start and run tasks.</p>
+        <form novalidate data-form="invite">
+          <div class="field"><label class="label" for="ivName">Name</label><input class="input" id="ivName" autocomplete="name" value="Jordan Kim" data-rule="required" data-name="your name"><span class="error-text" hidden></span></div>
+          <div class="field"><label class="label" for="ivPass">Choose a password</label><div class="pw"><input class="input" id="ivPass" type="password" autocomplete="new-password" data-rule="password"><button type="button" class="btn btn-quiet pw-toggle" aria-label="Show password">Show</button></div><span class="help" data-pw-meter>At least 12 characters.</span><span class="error-text" hidden></span></div>
+          <button type="submit" class="btn btn-primary auth-wide">Accept and join</button>
+          <div class="auth-row"><a href="?view=signin">I already have an account</a><button type="button" class="btn btn-quiet" id="decline">Decline invitation</button></div>
+        </form>
+      </section>
+
+      <section class="view" data-view="twofactor">
+        <h1 class="page-title">Enter your code</h1>
+        <p class="page-sub">Open your authenticator app and enter the 6-digit code for Bakery.</p>
+        <form novalidate data-form="twofactor">
+          <div class="notice danger" role="alert" hidden data-form-error></div>
+          <div class="field" id="otpField"><label class="label" for="otp">Code</label><input class="input otp" id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" data-rule="otp"><span class="help">Codes change every 30 seconds. 000000 shows a wrong code.</span><span class="error-text" hidden></span></div>
+          <div class="field" id="backupField" hidden><label class="label" for="bcode">Backup code</label><input class="input mono" id="bcode" placeholder="xxxxx-xxxxx" data-rule="backup"><span class="help">Each code works once.</span><span class="error-text" hidden></span></div>
+          <button type="submit" class="btn btn-primary auth-wide">Verify</button>
+          <div class="auth-row"><button type="button" class="btn btn-quiet" id="useBackup">Use a backup code</button><a href="?view=signin">Back to sign in</a></div>
+        </form>
+      </section>
+
+      <section class="view" data-view="reset">
+        <div data-reset-step="1">
+          <h1 class="page-title">Reset your password</h1>
+          <p class="page-sub">We'll email a link that works for 30 minutes.</p>
+          <form novalidate data-form="reset">
+            <div class="field"><label class="label" for="rsEmail">Email</label><input class="input" id="rsEmail" type="email" autocomplete="email" placeholder="you@northwind.example" data-rule="email"><span class="error-text" hidden></span></div>
+            <button type="submit" class="btn btn-primary auth-wide">Send reset link</button>
+            <p class="help auth-foot"><a href="?view=signin">Back to sign in</a></p>
+          </form>
+        </div>
+        <div data-reset-step="2" hidden>
+          <h1 class="page-title">Choose a new password</h1>
+          <p class="page-sub">Opened from the link sent to <strong id="rsTo"></strong>. Other devices are signed out when you save.</p>
+          <form novalidate data-form="newpass">
+            <div class="field"><label class="label" for="npPass">New password</label><div class="pw"><input class="input" id="npPass" type="password" autocomplete="new-password" data-rule="password"><button type="button" class="btn btn-quiet pw-toggle" aria-label="Show password">Show</button></div><span class="help" data-pw-meter>At least 12 characters.</span><span class="error-text" hidden></span></div>
+            <div class="field"><label class="label" for="npPass2">Type it again</label><input class="input" id="npPass2" type="password" autocomplete="new-password" data-rule="match:npPass"><span class="error-text" hidden></span></div>
+            <button type="submit" class="btn btn-primary auth-wide">Save password and sign in</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="view" data-view="setup">
+        <ol class="steps" aria-label="Setup steps"><li data-step-dot="1">Organization</li><li data-step-dot="2">Your account</li><li data-step-dot="3">First machine</li></ol>
+        <form novalidate data-form="setup" data-setup="1">
+          <h1 class="page-title">Set up Bakery</h1>
+          <p class="page-sub">This server has no organization yet. You become its first Owner.</p>
+          <div class="field"><label class="label" for="suOrg">Organization name</label><input class="input" id="suOrg" placeholder="Northwind Labs" data-rule="required" data-name="an organization name"><span class="error-text" hidden></span></div>
+          <div class="field"><label class="label" for="suUrl">Address people use to open Bakery</label><input class="input" id="suUrl" placeholder="https://bakery.northwind.example" data-rule="url"><span class="help">Invitations and sign-in links point here.</span><span class="error-text" hidden></span></div>
+          <button type="submit" class="btn btn-primary auth-wide">Continue</button>
+        </form>
+        <form novalidate data-form="setup" data-setup="2" hidden>
+          <h1 class="page-title">Create the Owner account</h1>
+          <p class="page-sub">The Owner manages members, backups and updates.</p>
+          <div class="field"><label class="label" for="suName">Name</label><input class="input" id="suName" placeholder="Sam Rivera" data-rule="required" data-name="your name"><span class="error-text" hidden></span></div>
+          <div class="field"><label class="label" for="suEmail">Email</label><input class="input" id="suEmail" type="email" placeholder="sam@northwind.example" data-rule="email"><span class="error-text" hidden></span></div>
+          <div class="field"><label class="label" for="suPass">Password</label><div class="pw"><input class="input" id="suPass" type="password" autocomplete="new-password" data-rule="password"><button type="button" class="btn btn-quiet pw-toggle" aria-label="Show password">Show</button></div><span class="help" data-pw-meter>At least 12 characters.</span><span class="error-text" hidden></span></div>
+          <div class="auth-row"><button type="button" class="btn btn-quiet" data-setup-back>Back</button><button type="submit" class="btn btn-primary">Create account</button></div>
+        </form>
+        <form novalidate data-form="setup" data-setup="3" hidden>
+          <h1 class="page-title">Connect your first machine</h1>
+          <p class="page-sub">Agents run on your machines. Run this on a Linux or macOS machine you trust.</p>
+          <div class="code"><code>bakery machine link --code NWL-7Q4K</code><button type="button" class="btn btn-quiet" id="copyLink"><span data-icon="copy"></span> Copy</button></div>
+          <p class="status listen" id="listen"><span class="dot amber"></span>Listening for the machine…</p>
+          <div class="auth-row"><button type="button" class="btn btn-quiet" data-setup-back>Back</button><a class="btn btn-quiet" href="inbox.html">Skip for now</a><button type="submit" class="btn btn-primary" id="finish" disabled title="Waiting for a machine to connect">Open Bakery</button></div>
+        </form>
+      </section>
+
+    </div></div>
+  </main>
+</div>
+<style>
+.auth-page .page-header { border-bottom: none; }
+.auth-brand { font-weight: 600; color: var(--ink-primary); }
+.auth-inner { max-width: 380px; margin: 6vh auto 0; animation: fadeUp 220ms ease-out; }
+.view { display: none; }
+.view.on { display: block; }
+.auth-wide { width: 100%; justify-content: center; }
+.auth-foot { margin-top: 16px; text-align: center; }
+.auth-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.label-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; }
+.or { display: flex; align-items: center; gap: 10px; margin: 18px 0; font-size: 12px; color: var(--ink-muted); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border-hairline); }
+.pw { position: relative; }
+.pw .input { padding-right: 64px; }
+.pw-toggle { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); height: 30px; }
+.otp { font-family: var(--font-mono); letter-spacing: .3em; font-size: 16px; }
+.mono { font-family: var(--font-mono); font-size: .92em; }
+.steps { display: flex; gap: 14px; padding: 0; margin: 0 0 22px; list-style: none; font-size: 12px; color: var(--ink-muted); flex-wrap: wrap; }
+.steps li { display: flex; align-items: center; gap: 6px; }
+.steps li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-ghost); }
+.steps li.on { color: var(--ink-primary); }
+.steps li.on::before { background: var(--accent); }
+.steps li.done::before { background: var(--status-green); }
+.listen { margin: 14px 0 0; }
+.done-box { text-align: center; padding-top: 24px; }
+@media (max-width: 760px) { .auth-inner { margin-top: 2vh; } .pw-toggle { height: 40px; } }
+</style>
+<script src="assets/shell.js"></script>
+<script>
+BK.mount({ bare: true, states: { error: { title: 'Bakery could not be reached', body: 'Check your connection and try again. Nothing was sent.' }, denied: { title: 'Registration is paused', body: 'This server only accepts people with an invitation. Ask your organization owner for one.', action: 'Back to sign in', href: 'auth.html' }, empty: { title: 'No invitation found', body: 'The link may have been revoked or already used. Ask the person who invited you for a new one.', action: 'Back to sign in', href: 'auth.html' } } });
+(function () {
+  if (!document.querySelector('.view')) return;
+  var titles = { signin: 'Sign in', register: 'Create account', invite: 'Accept invitation', twofactor: 'Two-factor code', reset: 'Reset password', setup: 'Set up Bakery' };
+  var view = new URLSearchParams(location.search).get('view'); if (!titles[view]) view = 'signin';
+  document.querySelector('[data-view="' + view + '"]').classList.add('on');
+  document.title = 'Bakery — ' + titles[view];
+  var EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  function check(inp) {
+    var v = inp.value.trim(), rules = (inp.dataset.rule || '').split(' '), msg = '';
+    rules.forEach(function (r) {
+      if (msg) return;
+      if (r === 'required' && !v) msg = 'Enter ' + (inp.dataset.name || 'a value') + '.';
+      if (r === 'email') msg = !v ? 'Enter your email address.' : !EMAIL.test(v) ? 'Enter an email address like name@example.com.' : '';
+      if (r === 'org' && !/@northwind\.example$/i.test(v)) msg = 'Use your northwind.example address. Other domains need an invitation.';
+      if (r === 'password') msg = !inp.value ? 'Choose a password.' : inp.value.length < 12 ? 'Use at least 12 characters. This one has ' + inp.value.length + '.' : '';
+      if (r === 'otp') { var d = v.replace(/\s/g, ''); msg = !d ? 'Enter the 6-digit code.' : !/^\d{6}$/.test(d) ? 'The code is 6 digits, numbers only.' : ''; }
+      if (r === 'backup') msg = !/^[a-z0-9]{5}-[a-z0-9]{5}$/i.test(v) ? 'Backup codes look like ab12c-de34f.' : '';
+      if (r === 'url') msg = !/^https?:\/\/[^\s.]+\.[^\s]+$/.test(v) ? 'Enter a full address that starts with https://' : '';
+      if (r.indexOf('match:') === 0 && inp.value !== document.getElementById(r.slice(6)).value) msg = 'The two passwords don’t match.';
+    });
+    var err = inp.closest('.field').querySelector('.error-text');
+    err.textContent = msg; err.hidden = !msg; inp.setAttribute('aria-invalid', !!msg);
+    return !msg;
+  }
+  function validate(form) {
+    var first = null;
+    form.querySelectorAll('[data-rule]').forEach(function (i) { if (i.closest('[hidden]')) return; if (!check(i) && !first) first = i; });
+    if (first) first.focus(); return !first;
+  }
+  document.querySelectorAll('[data-rule]').forEach(function (i) { i.addEventListener('blur', function () { if (i.value) check(i); }); i.addEventListener('input', function () { if (i.getAttribute('aria-invalid') === 'true') check(i); }); });
+  document.querySelectorAll('[data-pw-meter]').forEach(function (m) {
+    var inp = m.closest('.field').querySelector('input'), base = m.textContent;
+    inp.addEventListener('input', function () { var n = inp.value.length; m.textContent = !n ? base : n < 12 ? (12 - n) + ' more characters needed.' : 'Long enough.'; });
+  });
+  document.querySelectorAll('.pw-toggle').forEach(function (b) { b.addEventListener('click', function () { var i = b.previousElementSibling, show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); }); });
+  function busy(btn, text, ms, then) { var old = btn.textContent; btn.disabled = true; btn.textContent = text; setTimeout(function () { btn.disabled = false; btn.textContent = old; then(); }, ms); }
+  function formError(form, text) { var e = form.querySelector('[data-form-error]'); e.textContent = text; e.hidden = !text; }
+  function done(section, title, body, href, label) { section.innerHTML = '<div class="done-box"><div class="empty-icon">' + BK.icon('check') + '</div><h1 class="page-title">' + title + '</h1><p class="page-sub">' + body + '</p><a class="btn btn-primary" href="' + href + '">' + label + '</a></div>'; }
+
+  var fails = 0;
+  var handlers = {
+    signin: function (f, btn) {
+      formError(f, ''); if (!validate(f)) return;
+      busy(btn, 'Signing in…', 600, function () {
+        if (document.getElementById('siEmail').value.trim().toLowerCase().indexOf('wrong@') === 0) { fails++; formError(f, fails >= 3 ? 'Too many tries. Wait 5 minutes, or reset your password.' : 'That email and password don’t match. Check both and try again.'); btn.disabled = fails >= 3; return; }
+        location.href = '?view=twofactor';
+      });
+    },
+    register: function (f, btn) { if (!validate(f)) return; busy(btn, 'Creating…', 600, function () { done(f.closest('.view'), 'Check your email', 'We sent a confirmation link to ' + BK.esc(document.getElementById('rgEmail').value.trim()) + '. It works for 24 hours.', '?view=signin', 'Back to sign in'); }); },
+    invite: function (f, btn) { if (!validate(f)) return; busy(btn, 'Joining…', 600, function () { done(f.closest('.view'), 'You joined Northwind Labs', 'You are a Developer. Your inbox shows what needs you.', 'inbox.html', 'Open your inbox'); }); },
+    twofactor: function (f, btn) {
+      formError(f, ''); if (!validate(f)) return;
+      busy(btn, 'Verifying…', 500, function () {
+        if (document.getElementById('otp').value.replace(/\s/g, '') === '000000' && document.getElementById('backupField').hidden) { formError(f, 'That code is incorrect or expired. Wait for a new one and try again.'); document.getElementById('otp').value = ''; document.getElementById('otp').focus(); return; }
+        location.href = 'inbox.html';
+      });
+    },
+    reset: function (f, btn) { if (!validate(f)) return; busy(btn, 'Sending…', 500, function () { document.getElementById('rsTo').textContent = document.getElementById('rsEmail').value.trim(); document.querySelector('[data-reset-step="1"]').hidden = true; document.querySelector('[data-reset-step="2"]').hidden = false; BK.toast('Reset link sent. In this prototype, the link opens here.'); document.getElementById('npPass').focus(); }); },
+    newpass: function (f, btn) { if (!validate(f)) return; busy(btn, 'Saving…', 500, function () { done(f.closest('.view'), 'Password saved', 'Other devices were signed out. You are signed in here.', 'inbox.html', 'Open Bakery'); }); },
+    setup: function (f, btn) {
+      var n = Number(f.dataset.setup);
+      if (n === 3) { location.href = 'inbox.html'; return; }
+      if (!validate(f)) return; setupStep(n + 1);
+    }
+  };
+  document.querySelectorAll('form[data-form]').forEach(function (f) { f.addEventListener('submit', function (e) { e.preventDefault(); handlers[f.dataset.form](f, f.querySelector('[type=submit]')); }); });
+
+  document.getElementById('passkeyBtn').addEventListener('click', function () { var b = this; busy(b, 'Follow your device’s prompt…', 900, function () { location.href = 'inbox.html'; }); });
+  document.getElementById('decline').addEventListener('click', function () { var v = this.closest('.view'); BK.confirm({ title: 'Decline this invitation?', body: 'You won’t join Northwind Labs. Priya Nair can send a new invitation later.', ok: 'Decline' }).then(function (y) { if (y) done(v, 'Invitation declined', 'Nothing was created. You can close this page.', '?view=signin', 'Back to sign in'); }); });
+  document.getElementById('useBackup').addEventListener('click', function () {
+    var bf = document.getElementById('backupField'), of = document.getElementById('otpField'), useBackup = bf.hidden;
+    bf.hidden = !useBackup; of.hidden = useBackup; this.textContent = useBackup ? 'Use authenticator app' : 'Use a backup code';
+    document.querySelector('[data-view="twofactor"] .page-sub').textContent = useBackup ? 'Enter one of the codes you saved when you set up two-factor authentication.' : 'Open your authenticator app and enter the 6-digit code for Bakery.';
+    (useBackup ? document.getElementById('bcode') : document.getElementById('otp')).focus();
+  });
+  var listenTimer;
+  function setupStep(n) {
+    document.querySelectorAll('[data-setup]').forEach(function (f) { f.hidden = Number(f.dataset.setup) !== n; });
+    document.querySelectorAll('[data-step-dot]').forEach(function (d) { var k = Number(d.dataset.stepDot); d.classList.toggle('on', k === n); d.classList.toggle('done', k < n); });
+    clearTimeout(listenTimer);
+    if (n === 3) listenTimer = setTimeout(function () { document.getElementById('listen').innerHTML = '<span class="dot green"></span>atlas-01 is connected and Ready'; var fin = document.getElementById('finish'); fin.disabled = false; fin.title = ''; }, 3000);
+  }
+  setupStep(1);
+  document.querySelectorAll('[data-setup-back]').forEach(function (b) { b.addEventListener('click', function () { setupStep(Number(b.closest('form').dataset.setup) - 1); }); });
+  document.getElementById('copyLink').addEventListener('click', function () { try { navigator.clipboard.writeText('bakery machine link --code NWL-7Q4K'); } catch (e) {} BK.toast('Command copied'); });
+})();
+</script>
+</body>
+</html>
