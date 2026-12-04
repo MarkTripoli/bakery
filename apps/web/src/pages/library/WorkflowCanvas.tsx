@@ -37,7 +37,11 @@ import {
   STEP_SIZE,
   WIRE_LENGTH,
 } from "./canvas-graph.ts";
-import { revealing } from "./canvas-reveal.ts";
+import {
+  type CanvasRest,
+  revealSelected,
+  viewBefore,
+} from "./canvas-reveal.ts";
 
 export type WorkflowCanvasProps = Readonly<{
   graph: CanvasGraph;
@@ -295,25 +299,45 @@ function Surface(props: WorkflowCanvasProps) {
     });
   }, [width]);
 
+  const rest = useRef<CanvasRest | null>(null);
+  const keepZoom = () => {
+    rest.current = null;
+  };
   useEffect(() => {
-    if (mode !== "editor" || selectedId === null || laid === null) return;
+    if (mode !== "editor" || laid === null) return;
+    if (selectedId === null) {
+      const back = rest.current === null
+        ? null
+        : viewBefore(rest.current, width);
+      rest.current = null;
+      if (back !== null) flow.setViewport(back);
+      return;
+    }
     const node = stores.nodesStore.getState().nodeLookup.get(selectedId);
     if (node === undefined) return;
     const [x, y, zoom] = stores.viewportStore.getState().transform;
     const view = { x, y, zoom };
-    const next = revealing(
+    const shown = revealSelected(
       {
         ...node.internals.positionAbsolute,
         width: node.measured.width ?? 0,
         height: node.measured.height ?? 0,
       },
       view,
-      { width, height, side: PANEL_CLEARANCE, end: PAD },
+      {
+        width,
+        height,
+        side: PANEL_CLEARANCE,
+        end: PAD,
+        floor: PAGE_MIN_ZOOM,
+      },
+      rest.current,
     );
-    if (next === view) return;
+    rest.current = shown.rest;
+    if (shown.view === view) return;
     const calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")
       .matches ?? false;
-    flow.setViewport(next, { duration: calm ? 0 : 200 });
+    flow.setViewport(shown.view, { duration: calm ? 0 : 200 });
   }, [selectedId, laid, width, height]);
 
   const wider = (bounds.w + 2 * PAD) * zoom > width;
@@ -362,6 +386,11 @@ function Surface(props: WorkflowCanvasProps) {
           nodesDraggable={false}
           nodesFocusable={false}
           onNodeClick={ignoreNodeClick}
+          onMove={(event, moved) => {
+            if (event !== null && moved.zoom !== rest.current?.applied) {
+              keepZoom();
+            }
+          }}
           nodeTypes={NODE_TYPES}
           panOnDrag={mode === "editor" || sideways}
           panOnScroll={mode === "editor"}
@@ -381,26 +410,34 @@ function Surface(props: WorkflowCanvasProps) {
               >
                 <ControlButton
                   aria-label={labels.zoomOut}
-                  onClick={() => void flow.zoomOut()}
+                  onClick={() => {
+                    keepZoom();
+                    void flow.zoomOut();
+                  }}
                   title={labels.zoomOut}
                 >
                   {"\u2212"}
                 </ControlButton>
                 <ControlButton
                   aria-label={labels.zoomIn}
-                  onClick={() => void flow.zoomIn()}
+                  onClick={() => {
+                    keepZoom();
+                    void flow.zoomIn();
+                  }}
                   title={labels.zoomIn}
                 >
                   +
                 </ControlButton>
                 <ControlButton
                   data-fit="true"
-                  onClick={() =>
+                  onClick={() => {
+                    keepZoom();
                     void flow.setViewport({
                       x: Math.max(PAD, (width - bounds.w * fitted) / 2),
                       y: PAD,
                       zoom: fitted,
-                    })}
+                    });
+                  }}
                 >
                   {labels.fit}
                 </ControlButton>
