@@ -18,10 +18,16 @@
 
 import { join } from "node:path";
 import { type AttemptProof, attemptProofOf } from "./client.ts";
+import type { ContextDocument } from "./context-document.ts";
+import { verifyContextTree } from "./context-digest.ts";
+import type { ExecutionOutcome } from "./executor.ts";
+import { harnessFault } from "./harness-common.ts";
+import type { FreeformFaultNaming } from "./harness-freeform.ts";
 import {
   describeSeedingFault,
   fetcherForAttempt,
   seedContext,
+  servedBytes,
 } from "./context-seed.ts";
 import type { AttemptContextSlice } from "./client.ts";
 import { renderContextDocument } from "./context-document.ts";
@@ -41,6 +47,7 @@ export type HarnessContext =
     ok: true;
     /** The directory the inputs were written to; absent when there are none. */
     contextDir?: string;
+    document?: ContextDocument;
     /** Text to append to the prompt; empty when there are no inputs. */
     promptSection: string;
   }>
@@ -69,6 +76,7 @@ export async function prepareHarnessContext(options: {
   /** Where the harness edits files, shown as the index's output directory. */
   workDir: string;
   readAttemptContext?: ReadAttemptContext;
+  readsLargeInputsOnDemand?: boolean;
 }): Promise<HarnessContext> {
   const pins = options.assignment.contextInputs ?? [];
   if (pins.length === 0) return { ok: true, promptSection: "" };
@@ -97,7 +105,9 @@ export async function prepareHarnessContext(options: {
   const contextDir = join(options.attemptRoot, "context");
   try {
     const slice = await read(options.assignment.attemptId, proof);
-    const fetch = await fetcherForAttempt(() => Promise.resolve(slice.inputs));
+    const fetch = await fetcherForAttempt(() =>
+      Promise.resolve(servedBytes(slice))
+    );
     const seeding = await seedContext(
       {
         // The assignment names a job and an attempt, never a run, so the job id
@@ -113,6 +123,7 @@ export async function prepareHarnessContext(options: {
       },
       pins,
       fetch,
+      { readsLargeInputsOnDemand: options.readsLargeInputsOnDemand },
     );
     if (!seeding.ok) {
       return {
@@ -126,6 +137,7 @@ export async function prepareHarnessContext(options: {
     return {
       ok: true,
       contextDir,
+      document: seeding.document,
       promptSection:
         `\n\nContext for this step (CONTEXT.md in ${contextDir}):\n\n${
           renderContextDocument(seeding.document)
@@ -144,4 +156,61 @@ export async function prepareHarnessContext(options: {
       retryable: true,
     };
   }
+}
+
+const OUTPUT_REFUSED = "Its output was not accepted.";
+const STEP_CAUSED_READ_ERRORS = new Set([
+  "EACCES",
+  "EPERM",
+  "ENOENT",
+  "ENOTDIR",
+  "ELOOP",
+  "ENAMETOOLONG",
+]);
+
+export async function contextChangeDetail(
+  contextDir: string,
+  document: ContextDocument,
+): Promise<string | null> {
+  try {
+    const faults = await verifyContextTree(contextDir, document);
+    if (faults.length === 0) return null;
+    const changes = new Set(
+      faults.map((fault) => {
+        if (fault.reason === "added") return "a file was added beside them";
+        if (fault.reason === "replaced") {
+          return "the folder holding them was replaced";
+        }
+        return `${fault.path} is ${fault.reason}`;
+      }),
+    );
+    return `The step changed its own pinned inputs: ${
+      [...changes].join("; ")
+    }. ${OUTPUT_REFUSED}`;
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code !== "string" || !STEP_CAUSED_READ_ERRORS.has(code)) {
+      throw error;
+    }
+    return `The step left its pinned inputs unreadable. ${OUTPUT_REFUSED}`;
+  }
+}
+
+export async function changedContextFault(
+  context: HarnessContext,
+  naming: FreeformFaultNaming,
+): Promise<ExecutionOutcome | null> {
+  if (!context.ok || context.contextDir === undefined) return null;
+  if (context.document === undefined) return null;
+  const detail = await contextChangeDetail(
+    context.contextDir,
+    context.document,
+  );
+  return detail === null ? null : harnessFault(
+    `${naming.prefix}_CONTEXT_CHANGED`,
+    detail,
+    409,
+    false,
+    naming.title,
+  );
 }

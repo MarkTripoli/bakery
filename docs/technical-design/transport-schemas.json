@@ -831,7 +831,7 @@
           "description": "Complete definition of the new kind version: its key, name, description, whether it is text, the facts the engine may read and the platform rule types it composes. It contains declarations only; there is no field that accepts code, a script or a URL, which is what keeps customer logic out of the publication path."
         }
       ],
-      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
+      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
       "rules": [
         "Idempotency-Key required. Admin only. The server assigns revision = expectedRevision + 1 and never accepts a client revision. The path organization and kind key must be the caller's own, otherwise the answer is RESOURCE_NOT_FOUND; a key that does not exist yet is created by the first publication at revision 1. A stale expectedRevision is PRECONDITION_FAILED and writes nothing. Publication is audited as artifactKindVersions.create and announced as artifactKinds.published. A definition must stay within 65,536 canonical bytes so every publisher reports the same digest for the same definition."
       ],
@@ -6497,6 +6497,15 @@
             "maxItems": 32
           },
           "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation."
+        },
+        {
+          "name": "starts",
+          "type": "json",
+          "required": false,
+          "bounds": {
+            "maxBytes": 32000
+          },
+          "description": "The new draft's whole list of starts, in the shape WorkflowDraftUpdate takes, as when a copy keeps what its source starts on. Omit it for a draft that starts nothing. A list the contract refuses fails with UNPROCESSABLE start_invalid, and a schedule that cannot be read fails with VALIDATION_FAILED naming the start. A start is switched on only when a person uses the published version."
         }
       ],
       "description": "Creates the definition's single shared mutable draft; publication is the separate publish action."
@@ -8632,9 +8641,10 @@
           "required": false,
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ],
-          "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding or fixed-coding-reviewed. Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own."
+          "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding, fixed-coding-reviewed or content-factory (a document from the issue, run on the organization's default writer and reviewer agents with no repository checkout). Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own."
         },
         {
           "name": "requirePlanApproval",
@@ -9839,6 +9849,47 @@
             "maxLength": 4000
           },
           "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present."
+        },
+        {
+          "name": "phase",
+          "type": "DocumentPhase",
+          "required": false,
+          "description": "The one phase of the plan this step builds; absent when the step builds the whole plan."
+        }
+      ]
+    },
+    "DocumentPhase": {
+      "description": "One numbered phase of a plan or structure outline, read from its headings when the document was published.",
+      "fields": [
+        {
+          "name": "number",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "minimum": 1,
+            "maximum": 12
+          },
+          "description": "Position of the phase in the document, counted from 1."
+        },
+        {
+          "name": "total",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "minimum": 1,
+            "maximum": 12
+          },
+          "description": "How many phases the document has."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "Title written on the phase heading."
         }
       ]
     },
@@ -10134,7 +10185,17 @@
           "name": "deciding",
           "type": "boolean",
           "required": false,
-          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit."
+          "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit."
+        },
+        {
+          "name": "pingPongWith",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 0,
+            "maxLength": 64
+          },
+          "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to."
         },
         {
           "name": "fromSeat",
@@ -13905,9 +13966,10 @@
           "required": true,
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ],
-          "description": "The built-in workflow every issue in this batch runs: fixed-coding or fixed-coding-reviewed. Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
+          "description": "The built-in workflow every issue in this batch runs: fixed-coding, fixed-coding-reviewed or content-factory (a document from each issue on the organization's default writer and reviewer agents, with no repository checkout). Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
         },
         {
           "name": "maxIssues",
@@ -23616,19 +23678,29 @@
       "fields": [
         "loop",
         "pass",
-        "max"
+        "max",
+        "deciding",
+        "phase"
       ],
       "fieldTypes": {
         "loop": "enum(repeat|forEach|route)",
         "pass": "integer",
-        "max": "integer"
+        "max": "integer",
+        "deciding": "boolean",
+        "phase": "DocumentPhase"
       },
+      "optionalFields": [
+        "deciding",
+        "phase"
+      ],
       "nullableFields": [],
       "description": "One loop a run step sits in and which time round it this is.",
       "fieldDescriptions": {
         "loop": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats.",
         "pass": "Which round, item or turn this is, counted from 1.",
-        "max": "The most this loop can run; in a team the turn equal to it is the deciding one."
+        "max": "The most turns, rounds or items this loop can run.",
+        "deciding": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+        "phase": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop."
       }
     },
     "RunStepHandoffManifest": {
@@ -25151,9 +25223,11 @@
         "limitStop",
         "seatLimitStop",
         "agentWaitAgentKey",
-        "agentWaitMachines"
+        "agentWaitMachines",
+        "currentPhase"
       ],
       "fieldTypes": {
+        "currentPhase": "DocumentPhase",
         "id": "uuid",
         "kind": "enum(workflow|skill_import)",
         "taskId": "uuid|null",
@@ -25219,9 +25293,11 @@
         "limitStop",
         "seatLimitStop",
         "agentWaitAgentKey",
-        "agentWaitMachines"
+        "agentWaitMachines",
+        "currentPhase"
       ],
       "computedFields": {
+        "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
         "budgetSummary": "Join budget_accounts + outstanding reservations for this run and the applicable installation period under one consistent read snapshot.",
         "workspaceBaseSha": "Base commit reported by the first completed harness step of this run: the step's output baseSha when it is a git SHA, else null. Read from run_steps joined to jobs by harness action; never written to workflow_runs.",
@@ -25232,6 +25308,7 @@
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read."
       },
       "fieldDescriptions": {
+        "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
         "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",
         "taskId": "Task UUID for workflow runs; null for skill import runs.",
@@ -30672,45 +30749,86 @@
         "digest": "Content digest used to verify the record."
       }
     },
+    "StepContextFile": {
+      "fields": [
+        "path",
+        "digest",
+        "sizeBytes",
+        "mediaType",
+        "versionId",
+        "lazy"
+      ],
+      "optionalFields": [
+        "lazy"
+      ],
+      "fieldTypes": {
+        "path": "safeRelativePath",
+        "digest": "sha256",
+        "sizeBytes": "nonnegativeInteger",
+        "mediaType": "string",
+        "versionId": "uuid",
+        "lazy": "boolean"
+      },
+      "bounds": {
+        "sizeBytesMax": 1073741824
+      },
+      "description": "One file of a folder slot's snapshot, as admission pinned it: where the worker writes it, the digest, size and media type of its bytes, and the immutable version they came from.",
+      "fieldDescriptions": {
+        "path": "Path of the file relative to the attempt context directory, beneath the slot's own path.",
+        "digest": "Digest of the pinned bytes of this file.",
+        "sizeBytes": "Size of the pinned bytes in bytes.",
+        "mediaType": "Media type recorded for this version.",
+        "versionId": "The immutable artifact version or working file version the bytes came from.",
+        "lazy": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise."
+      }
+    },
     "StepContextInput": {
       "fields": [
+        "entryKind",
         "slot",
         "path",
         "digest",
         "sizeBytes",
         "mediaType",
         "kind",
+        "files",
         "lazy",
         "versionId"
       ],
       "optionalFields": [
         "kind",
+        "files",
         "lazy",
         "versionId"
       ],
       "fieldTypes": {
+        "entryKind": "enum(file|folder)",
         "slot": "slug",
         "path": "safeRelativePath",
         "digest": "sha256",
         "sizeBytes": "nonnegativeInteger",
         "mediaType": "string",
         "kind": "string|null",
+        "files": "StepContextFile[]",
         "lazy": "boolean",
         "versionId": "uuid"
       },
       "bounds": {
-        "sizeBytesMax": 1073741824
+        "sizeBytesMax": 1073741824,
+        "filesMaxItems": 200
       },
-      "description": "One input slot a step declared, as admission pinned it: the declared slot name, the relative path inside the attempt context directory where the worker writes the bytes, the digest of exactly those bytes, their size and media type, and the artifact kind when the workflow declared one. The worker materializes from these bytes and must not re-fetch the artifact, so the digest it sees is the one admission pinned.",
+      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned.",
       "fieldDescriptions": {
+        "entryKind": "file when the slot pins one file's bytes; folder when it pins a snapshot of a folder, listed in files.",
         "slot": "The name the workflow declared for this input, such as `brief`. It is also the file stem the worker writes under the context directory.",
-        "path": "Path of the input's bytes relative to the attempt context directory. It never starts with `/` and never climbs, so it cannot leave the directory.",
-        "digest": "Digest of the pinned bytes. The worker verifies the materialized file against it and refuses the attempt on a mismatch.",
-        "sizeBytes": "Size of the pinned bytes in bytes, so the worker can bound the read and report a truncated or replaced file.",
+        "path": "Path of the slot relative to the attempt context directory: the file itself, or the directory a folder's files are written under. It never starts with `/` and never climbs.",
+        "digest": "For a file, the digest of the pinned bytes. For a folder, the digest of the canonical manifest of its files. The worker verifies it and refuses the attempt on a mismatch.",
+        "sizeBytes": "Size of the pinned bytes in bytes; for a folder, the sum over its files.",
         "mediaType": "Media type of the pinned bytes, shown to the step so it knows how to read the file without guessing.",
         "kind": "Artifact kind the workflow declared for this slot, or null when it declared none.",
-        "lazy": "True when the input is larger than the lazy threshold: the worker writes no bytes for it, lists it in the context as lazy with its digest and size, and the step reads it by range from the attempt context route. Absent for an input the worker writes in full.",
-        "versionId": "The pinned artifact version a lazy input is read by range from; present only when lazy is true."
+        "files": "Every file of a folder slot's snapshot. Absent for a file slot.",
+        "lazy": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
+        "versionId": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true."
       }
     },
     "McpToolFailure": {
@@ -32147,7 +32265,7 @@
         "workflowRunId": "uuid|null",
         "stoppedByPrincipalId": "uuid|null",
         "stoppedByName": "string|null",
-        "presetId": "enum(fixed-coding|fixed-coding-reviewed)",
+        "presetId": "enum(fixed-coding|fixed-coding-reviewed|content-factory)",
         "presetRevision": "integer",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
@@ -37613,7 +37731,7 @@
       "fieldTypes": {
         "id": "uuid",
         "repositoryId": "uuid",
-        "presetId": "enum(fixed-coding|fixed-coding-reviewed)",
+        "presetId": "enum(fixed-coding|fixed-coding-reviewed|content-factory)",
         "startedBy": "uuid",
         "maxIssues": "integer",
         "maxHours": "integer",

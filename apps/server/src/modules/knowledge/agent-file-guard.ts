@@ -15,6 +15,7 @@ import {
   shareFilesFoldersForAttempt,
 } from "@bakery/persistence";
 import { attemptOrigin } from "../auth/application/agent-power-grants.ts";
+import { filesAddedSinceFolderPin } from "../work/run-input-folders.ts";
 import {
   agentAreaRefusal,
   AgentFileAccess,
@@ -503,7 +504,12 @@ export async function agentReadableFileIds(
     }
     if (refusal === undefined) readable.add(target.id);
   }
-  return readable;
+  const later = await filesAddedSinceFolderPin(tx, {
+    organizationId: scope.organizationId,
+    runId: origin.runId,
+    entryIds: [...readable],
+  });
+  return new Set([...readable].filter((id) => !later.has(id)));
 }
 
 /**
@@ -543,6 +549,31 @@ export async function agentFileReadFor(
       scope.organizationId,
       scope.target.id,
     ),
+  });
+  const later = await filesAddedSinceFolderPin(tx, {
+    organizationId: scope.organizationId,
+    runId: origin.runId,
+    entryIds: [scope.target.id],
+  });
+  if (later.size > 0) notFound();
+}
+
+export async function agentEntriesAddedSincePin(
+  tx: PgTransactionClient,
+  context: Pick<ActionContext, "agentSession">,
+  scope: Readonly<{ organizationId: string; entryIds: readonly string[] }>,
+): Promise<ReadonlySet<string>> {
+  if (context.agentSession === undefined) return new Set();
+  const origin = await attemptOrigin(
+    tx,
+    scope.organizationId,
+    context.agentSession.attemptId,
+  );
+  if (origin === null) return new Set(scope.entryIds);
+  return await filesAddedSinceFolderPin(tx, {
+    organizationId: scope.organizationId,
+    runId: origin.runId,
+    entryIds: scope.entryIds,
   });
 }
 

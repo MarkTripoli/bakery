@@ -4,6 +4,8 @@ import {
   type EvaluationCheckSpec,
 } from "../../../packages/contracts/src/evaluation-scoring.ts";
 import { attemptProofOf } from "./client.ts";
+import { inputBytes, servedItem } from "./context-seed.ts";
+import { MAX_FETCHED_LARGE_INPUT_BYTES } from "./large-inputs.ts";
 import type { ReadAttemptContext } from "./harness-context.ts";
 import type { ExecutionOutcome, WorkerExecutor } from "./executor.ts";
 import { NativeExecutorError } from "./executor.ts";
@@ -68,15 +70,6 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function decodeBase64(value: string): Uint8Array {
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index++) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return bytes;
-}
-
 /**
  * Reads the bytes of one pinned output version through the attempt-context
  * route and checks the server's digest against a local hash of them.
@@ -91,7 +84,7 @@ async function readOutputBytes(
   }
   const proof = attemptProofOf(assignment);
   if (proof === null) return "this assignment carries no lease proof";
-  const { inputs } = await options.readAttemptContext(
+  const { inputs, readRange } = await options.readAttemptContext(
     assignment.attemptId,
     proof,
   );
@@ -99,10 +92,13 @@ async function readOutputBytes(
   if (!pinned) {
     return "the output artifact version is not pinned to the attempt";
   }
-  if (pinned.contentBase64 === undefined) {
+  if (
+    pinned.contentBase64 === undefined &&
+    pinned.sizeBytes > MAX_FETCHED_LARGE_INPUT_BYTES
+  ) {
     return "the output artifact version is too large to read whole";
   }
-  const bytes = decodeBase64(pinned.contentBase64);
+  const bytes = await inputBytes(servedItem(versionId, pinned, readRange));
   if (await sha256Hex(bytes) !== pinned.digest.toLowerCase()) {
     return "the output bytes do not match the digest the server sent";
   }

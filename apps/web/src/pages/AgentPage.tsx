@@ -12,11 +12,7 @@ import {
   agentVersionsQueryOptions,
   effectiveAccessQueryOptions,
 } from "../api/query.ts";
-import {
-  asyncKindForError,
-  failureStatus,
-  isForbiddenFailure,
-} from "../app/async-state.ts";
+import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
 import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
@@ -25,6 +21,7 @@ import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import {
   defaultVersion,
@@ -34,6 +31,7 @@ import {
 } from "./library/agent-state.ts";
 import { AgentSkills } from "./library/AgentSkills.tsx";
 import { definitionBadge } from "./library/library-state.ts";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** How many versions the Versions card lists before "Show all". */
 const CARD_VERSIONS = 5;
@@ -163,25 +161,27 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
   };
 
   const loadFailure = agent.isError ? agent.error : undefined;
-  const notFound = loadFailure !== undefined &&
+  const refuses = useAccessRefusal();
+  const forbidden = loadFailure !== undefined && refuses(loadFailure);
+  const notFound = !forbidden && loadFailure !== undefined &&
     failureStatus(loadFailure) === 404;
-  const forbidden = loadFailure !== undefined &&
-    isForbiddenFailure(loadFailure);
   const loading = loadFailure === undefined && agent.isPending;
   const versionsRegion = (id: string, title: string) =>
     versions.isPending
       ? (
         <UI.ListSection flush data-testid={id} title={title} variant="list">
-          <UI.Stack
-            aria-busy="true"
-            aria-label={translate("library.agent.loading" as never)}
-            data-testid={`${id}-loading`}
-            gap="compact"
-            role="status"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("library.agent.loading" as never)}
+              data-testid={`${id}-loading`}
+              gap="compact"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.ListSection>
       )
       : versions.isError
@@ -375,13 +375,15 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
         {breadcrumbs}
         <UI.SettingsContent data-testid="agent-page" variant="wide">
           {heading}
-          <UI.Stack gap="standard" aria-busy="true">
-            <UI.Text variant="muted" role="status">
-              {translate("library.agent.loading" as never)}
-            </UI.Text>
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea page>
+            <UI.Stack gap="standard" aria-busy="true">
+              <UI.Text variant="muted" role="status">
+                {translate("library.agent.loading" as never)}
+              </UI.Text>
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.SettingsContent>
       </>
     );
@@ -415,17 +417,10 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               />
             )
             : forbidden
-            ? (
-              <UI.EmptyState
-                title={translate("library.forbidden.title" as never)}
-                description={translate(
-                  "library.forbidden.description" as never,
-                )}
-                variant="firstUse"
-              />
-            )
+            ? <NoAccess page={translate("library.title" as never)} />
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={loadFailure}
                 title={translate(
                   (asyncKindForError(loadFailure) === "offline"
                     ? "library.offlineTitle"

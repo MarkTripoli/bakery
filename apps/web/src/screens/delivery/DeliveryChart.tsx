@@ -9,6 +9,7 @@ import {
   chartSegments,
   durationWords,
 } from "./delivery-display.ts";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 
 export function DeliveryChart(
   {
@@ -92,7 +93,11 @@ export function DeliveryChart(
         </UI.Button>
       </UI.Inline>
       {status === "loading"
-        ? <UI.Skeleton aria-label={translate("delivery.loading")} />
+        ? (
+          <LoadingArea>
+            <UI.Skeleton aria-label={translate("delivery.loading")} />
+          </LoadingArea>
+        )
         : status === "error"
         ? (
           <UI.ErrorState

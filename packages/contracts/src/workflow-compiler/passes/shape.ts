@@ -20,6 +20,7 @@ import {
 } from "../registry.ts";
 import { WORKFLOW_ACTION_REGISTRY_VERSION } from "../../workflow-action-registry.ts";
 import {
+  OUTPUT_SLOT_KIND,
   WORKFLOW_MCP_TOOL_NAME,
   WORKFLOW_STEP_TOOL_REFERENCE,
   WORKFLOW_STRUCTURED_INPUT_TYPES,
@@ -205,6 +206,7 @@ const ROUTE_BODY_KEYS: ReadonlySet<string> = new Set([
   "entry",
   "escalation",
   "maxHops",
+  "maxPingPong",
   "exits",
   "seats",
 ]);
@@ -613,7 +615,7 @@ function readOutputSlots(
         return { name: entry["name"] as string };
       }
       const kind = entry["kind"];
-      if (typeof kind !== "string" || !STEP_ROLE.test(kind)) {
+      if (typeof kind !== "string" || !OUTPUT_SLOT_KIND.test(kind)) {
         report(context, [...entryPath, "kind"], "action_slots_invalid");
         return null;
       }
@@ -1724,6 +1726,15 @@ function shapeRoute(
   } else {
     maxHops = body["maxHops"];
   }
+  let maxPingPong: number | undefined;
+  if (Object.hasOwn(body, "maxPingPong")) {
+    if (
+      !isInteger(body["maxPingPong"], 1, WORKFLOW_COMPILER_LIMITS.routeMaxHops)
+    ) {
+      report(context, [...bodyPath, "maxPingPong"], "route_ping_pong_invalid");
+      failed = true;
+    } else maxPingPong = body["maxPingPong"];
+  }
   let exits: string[] | undefined;
   if (!Object.hasOwn(body, "exits")) {
     report(context, [...bodyPath, "exits"], "field_missing");
@@ -1794,6 +1805,7 @@ function shapeRoute(
     exits,
     seats,
   };
+  if (maxPingPong !== undefined) node.maxPingPong = maxPingPong;
   if (
     !checkRouteGraph(
       context,
@@ -2370,7 +2382,7 @@ function shapeLimits(
       "wallClock",
       path,
       WORKFLOW_COMPILER_LIMITS.durationMinMs,
-      WORKFLOW_COMPILER_LIMITS.durationMaxMs,
+      WORKFLOW_COMPILER_LIMITS.wallClockMaxMs,
     );
     if (ms === undefined) failed = true;
     else limits.wallClockMs = ms;

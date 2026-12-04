@@ -7,7 +7,10 @@
  * so a step never has to guess whether it is reading current or pinned bytes.
  */
 
-import { MAX_CONTEXT_INPUT_RANGE_BYTES } from "@bakery/contracts/worker-input-read";
+import {
+  LARGE_INPUT_TOOL_NAME,
+  MAX_LARGE_INPUT_TOOL_BYTES,
+} from "./large-inputs.ts";
 
 export type ContextInputEntry = {
   /** The slot the workflow declared, such as `brief`. */
@@ -18,6 +21,7 @@ export type ContextInputEntry = {
   readonly digest: string;
   readonly sizeBytes: number;
   readonly mediaType: string;
+  readonly inFolder?: boolean;
 };
 
 export type LazyContextInputEntry = ContextInputEntry & {
@@ -28,6 +32,8 @@ export type ContextFactEntry = {
   readonly wording: string;
   readonly recordedAt: string;
 };
+
+export const CONTEXT_INDEX_FILE = "CONTEXT.md";
 
 export type ContextDocument = {
   readonly runId: string;
@@ -122,10 +128,9 @@ export function renderContextDocument(document: ContextDocument): string {
     lines.push("", "## Large inputs, read by range", "");
     lines.push(
       "These inputs are too large to write into this directory, so no file",
-      "exists for them. Read a slice of the pinned bytes with",
-      "`GET /v1/worker/attempts/{attemptId}/context?versionId={version}&offset={byte}&length={bytes}`,",
-      `at most ${MAX_CONTEXT_INPUT_RANGE_BYTES} bytes per read. Every read is recorded`,
-      "on this step with its version and digest.",
+      `exists for them. Read a slice of the pinned bytes with the \`${LARGE_INPUT_TOOL_NAME}\``,
+      `tool: give the version, a byte offset and at most ${MAX_LARGE_INPUT_TOOL_BYTES} bytes.`,
+      "Every read is recorded on this step with its version and digest.",
       "",
       "| Slot | Version | Digest | Size | Type |",
       "| --- | --- | --- | --- | --- |",
@@ -175,7 +180,7 @@ export function validateContextDocument(
   document: ContextDocument,
 ): ContextFault | null {
   if (document.goal.trim() === "") return { reason: "context_goal_missing" };
-  const slots = new Set<string>();
+  const slots = new Map<string, boolean>();
   const paths = new Set<string>();
   for (const input of document.inputs) {
     // A slot is how the reader knows WHAT it is reading, so an empty one is as
@@ -188,9 +193,12 @@ export function validateContextDocument(
     if (!isSafeRelativePath(input.path)) {
       return { reason: "context_input_path_unsafe" };
     }
-    if (slots.has(input.slot)) return { reason: "context_input_slot_repeated" };
+    const inFolder = input.inFolder === true;
+    if (slots.has(input.slot) && !(inFolder && slots.get(input.slot))) {
+      return { reason: "context_input_slot_repeated" };
+    }
     if (paths.has(input.path)) return { reason: "context_input_path_repeated" };
-    slots.add(input.slot);
+    slots.set(input.slot, inFolder);
     paths.add(input.path);
   }
   return null;

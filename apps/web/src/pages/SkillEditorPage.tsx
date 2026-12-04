@@ -85,6 +85,7 @@ import {
 } from "@bakery/contracts/skill-md-rules";
 import { fileSize } from "./library/skills-state.ts";
 import { useSkillDraft } from "./library/useSkillDraft.ts";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 type Removed = {
   readonly path: string;
@@ -966,7 +967,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
             </UI.InlineNotice>
           )
           : state.body === null
-          ? <UI.Skeleton shape="row" />
+          ? (
+            <LoadingArea>
+              <UI.Skeleton shape="row" />
+            </LoadingArea>
+          )
           : language === "markdown"
           ? (
             <SkillWritePreview
@@ -1357,13 +1362,15 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     return frame(
       <>
         {heading}
-        <UI.Stack gap="standard" aria-busy="true">
-          <UI.Text variant="muted" role="status">
-            {translate("library.skills.editor.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea page>
+          <UI.Stack gap="standard" aria-busy="true">
+            <UI.Text variant="muted" role="status">
+              {translate("library.skills.editor.loading")}
+            </UI.Text>
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       </>,
     );
   }
@@ -1388,7 +1395,8 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
             />
           )
           : (
-            <UI.ErrorState
+            <LoadFailed
+              error={read.error}
               title={translate(
                 offline ? "library.offlineTitle" : "library.skill.error",
               )}
@@ -1431,13 +1439,15 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     return frame(
       <>
         {heading}
-        <UI.Stack gap="standard" aria-busy="true">
-          <UI.Text variant="muted" role="status">
-            {translate("library.skills.editor.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea page>
+          <UI.Stack gap="standard" aria-busy="true">
+            <UI.Text variant="muted" role="status">
+              {translate("library.skills.editor.loading")}
+            </UI.Text>
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       </>,
     );
   }
@@ -1489,7 +1499,8 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     return frame(
       <>
         {heading}
-        <UI.ErrorState
+        <LoadFailed
+          error={state.error}
           title={translate("library.skills.editor.error")}
           description={translate("library.error.description")}
           action={
@@ -1513,7 +1524,11 @@ type Gate =
     readonly opening: boolean;
     readonly open: () => Promise<void>;
   }
-  | { readonly kind: "error"; readonly retry: () => void };
+  | {
+    readonly kind: "error";
+    readonly error: unknown;
+    readonly retry: () => void;
+  };
 
 function useSkillDraftGate(skillId: string): Gate {
   const api = useBakeryApi();
@@ -1541,5 +1556,9 @@ function useSkillDraftGate(skillId: string): Gate {
       },
     };
   }
-  return { kind: "error", retry: () => void read.refetch() };
+  return {
+    kind: "error",
+    error: read.error,
+    retry: () => void read.refetch(),
+  };
 }

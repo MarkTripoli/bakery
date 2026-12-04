@@ -12,6 +12,7 @@ import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
+  artifactsListQueryOptions,
   runControlCapabilitiesQueryOptions,
   runQueryOptions,
   runStepsListQueryOptions,
@@ -23,6 +24,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
+import { useAccessRefusal, useGuestRole } from "../app/no-access.tsx";
 import { formatDate } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
@@ -68,12 +70,17 @@ import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
 import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
 import { stepRowCopy } from "./task-waiting/model.ts";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * Picks the step whose output the run view shows: the viewer's choice when it
  * is still on this page, else the running step, else the latest step that has
  * started, else the first. Never an unstarted step that cannot have output.
  */
+type DescribedRow = Omit<TimelineRow, "description" | "phaseTitle"> & {
+  description?: UI.RunTimelineEvent["description"];
+};
+
 function resolveOutputStepId(
   items:
     | readonly { readonly id: string; readonly status: string }[]
@@ -213,6 +220,18 @@ export function TaskRunSection(
   const navigate = useNavigate();
   const { translate: t, locale, timeZone } = useI18n();
   const online = useConnectivity() === "online";
+  const guest = useGuestRole();
+  const refuses = useAccessRefusal();
+  const outputsRead = useQuery({
+    ...artifactsListQueryOptions(api, scope, {
+      taskId,
+      cursor: undefined,
+      limit: 25,
+    }),
+    enabled: guest,
+  });
+  const outputsRefused = guest && outputsRead.isError &&
+    refuses(outputsRead.error);
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
   const [changed, setChanged] = useState<
     { readonly runId: string; readonly files: number } | null
@@ -610,7 +629,17 @@ export function TaskRunSection(
       document.querySelector<HTMLElement>(`[data-given-step="${id}"]`)
     );
   };
-  const withGiven = (row: TimelineRow): UI.RunTimelineEvent => {
+  const withPhaseTitle = ({ phaseTitle, ...row }: TimelineRow): DescribedRow =>
+    phaseTitle === undefined ? row : {
+      ...row,
+      description: (
+        <UI.Stack gap="none">
+          <UI.Text variant="muted">{phaseTitle}</UI.Text>
+          <span>{row.description}</span>
+        </UI.Stack>
+      ),
+    };
+  const withGiven = (row: DescribedRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
     return {
@@ -662,7 +691,7 @@ export function TaskRunSection(
               ],
             ),
             formatRowTime,
-          ).map(withGiven).map(withSteered),
+          ).map(withPhaseTitle).map(withGiven).map(withSteered),
           [...handoverEvents, ...activityEvents],
         ),
         ...(receipts.authority === authority ? receipts.events : []),
@@ -673,9 +702,16 @@ export function TaskRunSection(
       run.data.status,
     ) &&
     stepEvents.length > 3;
+  const liveRefused = guest && connectivity === "unknown";
+  const phase = activeRun && run.data !== undefined &&
+      !["completed", "canceled"].includes(run.data.status)
+    ? run.data.currentPhase
+    : undefined;
   const timelineProps = {
     label: t("tasks.run.timeline"),
-    connectivity: connectivity === "online" ? undefined : connectivity,
+    connectivity: connectivity === "online" || liveRefused
+      ? undefined
+      : connectivity,
     connectivityLabel: t(
       `tasks.timeline.connectivity.${
         connectivity === "online" ? "unknown" : connectivity
@@ -740,6 +776,15 @@ export function TaskRunSection(
               )
               : null}
           </UI.Inline>
+          {phase === undefined ? null : (
+            <UI.Text variant="muted">
+              {t("tasks.run.phase", {
+                number: phase.number,
+                total: phase.total,
+                title: phase.title,
+              })}
+            </UI.Text>
+          )}
           {activeRun && run.data !== undefined &&
               !["completed", "canceled"].includes(run.data.status)
             ? (
@@ -935,6 +980,7 @@ export function TaskRunSection(
           !steps.isPending && !steps.isError && !invalidSteps
         ? (
           <TaskRunRevision
+            refusalShownBeside={artifacts !== undefined}
             onFiles={reportFiles}
             taskId={taskId}
             runId={runId}
@@ -960,7 +1006,7 @@ export function TaskRunSection(
           )}
         </>
       }
-      delivery={activeRun && run.data
+      delivery={activeRun && run.data && !outputsRefused
         ? (
           <DeliverySection
             key={runId}
@@ -980,13 +1026,15 @@ export function TaskRunSection(
         : null}
       execution={run.isPending
         ? (
-          <UI.Stack
-            aria-busy="true"
-            aria-label={t("tasks.session.state.loading")}
-            gap="standard"
-          >
-            {[0, 1, 2].map((row) => <UI.Skeleton shape="row" key={row} />)}
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={t("tasks.session.state.loading")}
+              gap="standard"
+            >
+              {[0, 1, 2].map((row) => <UI.Skeleton shape="row" key={row} />)}
+            </UI.Stack>
+          </LoadingArea>
         )
         : run.isError || mismatch
         ? (
@@ -1005,7 +1053,11 @@ export function TaskRunSection(
         ? (
           <>
             {steps.isPending
-              ? <UI.Text>{t("tasks.inbox.loading")}</UI.Text>
+              ? (
+                <LoadingArea>
+                  <UI.Text>{t("tasks.inbox.loading")}</UI.Text>
+                </LoadingArea>
+              )
               : steps.isError || invalidSteps
               ? (
                 <UI.InlineNotice tone={forbidden ? "error" : "warning"}>
@@ -1058,7 +1110,7 @@ export function TaskRunSection(
                             )
                             : undefined}
                           highlightedItemId={itemParam ?? undefined}
-                          rawOutput={
+                          rawOutput={outputsRefused ? null : (
                             <TaskRunOutput
                               taskId={taskId}
                               onUsageChange={onUsageChange}
@@ -1073,7 +1125,7 @@ export function TaskRunSection(
                                 )?.error,
                               )}
                             />
-                          }
+                          )}
                         />
                       </UI.Stack>
                       {nowLinePublished ? null : nowLine}

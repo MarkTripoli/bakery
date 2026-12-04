@@ -40,6 +40,7 @@ import {
   type RunnerKeyView,
 } from "./backups/RunnerKeyDialog.tsx";
 import { useFormatters } from "./InstallationBackupsScreen.tsx";
+import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 export const BACKUPS_PATH = "/installation/backups";
 
@@ -118,6 +119,13 @@ export type InstallationBackupsSettingsScreenProps = {
   readonly onNavigate: (path: string) => void;
 };
 
+const SECTIONS: readonly SectionName[] = [
+  "schedule",
+  "offsite",
+  "pointInTime",
+  "service",
+];
+
 const SECTION_NAME: Readonly<
   Record<"schedule" | "offsite" | "pitr", MessageKey>
 > = {
@@ -175,6 +183,13 @@ export function InstallationBackupsSettingsScreen(
 ) {
   const { translate } = useI18n();
   const { state } = props;
+  const disconnected = useOffline();
+  const nothingYet = Object.values(props.load).every((load) =>
+    load === "loading"
+  );
+  const everyReadFailed = Object.values(props.load).every((load) =>
+    load === "error"
+  );
   if (state === "notFound") {
     return (
       <UI.SettingsContent
@@ -221,77 +236,102 @@ export function InstallationBackupsSettingsScreen(
           title={translate("installation.backups.settings.page.title")}
           variant="list"
         />
-        {props.offline
+        {props.offline && !(disconnected && nothingYet)
           ? (
             <UI.InlineNotice data-result="offline" role="status" tone="warning">
               {translate("installation.backups.settings.offline")}
             </UI.InlineNotice>
           )
           : null}
-        {props.load.schedule !== "ready" || props.schedule === null
+        {everyReadFailed
           ? (
-            <SectionPlaceholder
-              load={props.load.schedule}
-              offline={props.offline}
-              onRetry={() => props.onRetry("schedule")}
-              section="schedule"
-              title={translate(SECTION_NAME.schedule)}
+            <LoadFailed
+              action={
+                <UI.Button
+                  disabled={props.offline}
+                  onClick={() => SECTIONS.forEach(props.onRetry)}
+                  variant="secondary"
+                >
+                  {translate("core.actions.retry")}
+                </UI.Button>
+              }
+              data-result="load-failed"
+              title={translate("installation.backups.settings.error")}
             />
           )
-          : (
-            <ScheduleSection
-              {...props.schedule}
-              nowMs={props.nowMs}
-              offline={props.offline}
-            />
-          )}
-        {props.load.offsite !== "ready" || props.offsite === null
-          ? (
-            <SectionPlaceholder
-              load={props.load.offsite}
-              offline={props.offline}
-              onRetry={() => props.onRetry("offsite")}
-              section="offsite"
-              title={translate(SECTION_NAME.offsite)}
-            />
-          )
-          : <OffsiteSection {...props.offsite} offline={props.offline} />}
-        {props.load.pointInTime !== "ready" || props.pointInTime === null
-          ? (
-            <SectionPlaceholder
-              load={props.load.pointInTime}
-              offline={props.offline}
-              onRetry={() => props.onRetry("pointInTime")}
-              section="pitr"
-              title={translate(SECTION_NAME.pitr)}
-            />
-          )
-          : (
-            <PointInTimeSection
-              {...props.pointInTime}
-              nowMs={props.nowMs}
-              offline={props.offline}
-            />
-          )}
-        {props.load.service !== "ready" || props.service === null
-          ? (
-            <SectionPlaceholder
-              load={props.load.service}
-              offline={props.offline}
-              onRetry={() => props.onRetry("service")}
-              section="service"
-              title={translate("installation.backups.service.title")}
-            />
-          )
-          : (
-            <ServiceSection
-              {...props.service}
-              nowMs={props.nowMs}
-              offline={props.offline}
-            />
-          )}
+          : <BackupSettingsSections {...props} />}
       </UI.Stack>
     </UI.SettingsContent>
+  );
+}
+
+function BackupSettingsSections(props: InstallationBackupsSettingsScreenProps) {
+  const { translate } = useI18n();
+  return (
+    <>
+      {props.load.schedule !== "ready" || props.schedule === null
+        ? (
+          <SectionPlaceholder
+            load={props.load.schedule}
+            offline={props.offline}
+            onRetry={() => props.onRetry("schedule")}
+            section="schedule"
+            title={translate(SECTION_NAME.schedule)}
+          />
+        )
+        : (
+          <ScheduleSection
+            {...props.schedule}
+            nowMs={props.nowMs}
+            offline={props.offline}
+          />
+        )}
+      {props.load.offsite !== "ready" || props.offsite === null
+        ? (
+          <SectionPlaceholder
+            load={props.load.offsite}
+            offline={props.offline}
+            onRetry={() => props.onRetry("offsite")}
+            section="offsite"
+            title={translate(SECTION_NAME.offsite)}
+          />
+        )
+        : <OffsiteSection {...props.offsite} offline={props.offline} />}
+      {props.load.pointInTime !== "ready" || props.pointInTime === null
+        ? (
+          <SectionPlaceholder
+            load={props.load.pointInTime}
+            offline={props.offline}
+            onRetry={() => props.onRetry("pointInTime")}
+            section="pitr"
+            title={translate(SECTION_NAME.pitr)}
+          />
+        )
+        : (
+          <PointInTimeSection
+            {...props.pointInTime}
+            nowMs={props.nowMs}
+            offline={props.offline}
+          />
+        )}
+      {props.load.service !== "ready" || props.service === null
+        ? (
+          <SectionPlaceholder
+            load={props.load.service}
+            offline={props.offline}
+            onRetry={() => props.onRetry("service")}
+            section="service"
+            title={translate("installation.backups.service.title")}
+          />
+        )
+        : (
+          <ServiceSection
+            {...props.service}
+            nowMs={props.nowMs}
+            offline={props.offline}
+          />
+        )}
+    </>
   );
 }
 
@@ -332,15 +372,17 @@ function SectionPlaceholder(
           </UI.InlineNotice>
         )
         : (
-          <UI.Stack
-            aria-busy="true"
-            aria-label={translate("installation.backups.settings.loading")}
-            gap="standard"
-            role="status"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("installation.backups.settings.loading")}
+              gap="standard"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )}
     </UI.SettingsSection>
   );

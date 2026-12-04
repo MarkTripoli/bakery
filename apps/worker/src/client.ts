@@ -242,6 +242,7 @@ type RequestOptions = {
   successStatuses?: readonly number[];
   headers?: Record<string, string>;
   requireNoStore?: boolean;
+  maxResponseBytes?: number;
 };
 /**
  * One pinned input as the attempt-context route serves it.
@@ -292,6 +293,35 @@ const WorkerContextInputList = z.array(
   "Every pinned input of one attempt, each carrying its own bytes and the server's digest of them.",
 );
 
+const WorkerContextFileList = z.array(
+  z.object({
+    fileVersionId: z.string().uuid().describe(
+      "The immutable working file version the bytes came from.",
+    ),
+    digest: z.string().describe(
+      "SHA-256 the server computed from the bytes in this same response.",
+    ),
+    sizeBytes: z.number().int().nonnegative().describe(
+      "Size of the bytes in the response.",
+    ),
+    mediaType: z.string().describe(
+      "Media type recorded for this file version.",
+    ),
+    contentBase64: z.string().optional().describe(
+      "The pinned bytes, base64-encoded; absent for a lazy file, which is read by range.",
+    ),
+    lazy: z.literal(true).optional().describe(
+      "True when the file is too large to serve whole: no bytes ride along and it is read by range.",
+    ),
+  }).describe(
+    "One working file of a folder snapshot as the attempt-context route serves it.",
+  ),
+).describe(
+  "Every working file the attempt's folder snapshots pinned.",
+);
+
+export type WorkerContextFile = z.infer<typeof WorkerContextFileList>[number];
+
 const PinnedContextFact = z.object({
   wording: z.string().describe(
     "The fact's wording, exactly as it was recorded when this step started.",
@@ -320,6 +350,9 @@ const PinnedContextRead = z.object({
   inputs: WorkerContextInputList.describe(
     "Every pinned input, with its bytes.",
   ),
+  files: WorkerContextFileList.default([]).describe(
+    "Working files pinned by folder snapshots; empty when the run named no folder holding any.",
+  ),
   facts: PinnedContextFacts.nullable().describe(
     "The remembered facts recorded for this step, or null when none were.",
   ),
@@ -329,7 +362,9 @@ export type PinnedContextFacts = z.infer<typeof PinnedContextFacts>;
 
 export type AttemptContextSlice = Readonly<{
   inputs: readonly WorkerContextInput[];
+  files?: readonly WorkerContextFile[];
   facts: PinnedContextFacts | null;
+  readRange?: (range: WorkerInputRange) => Promise<WorkerInputRangeResponse>;
 }>;
 
 export type WorkerResponse<T> = {
@@ -359,13 +394,14 @@ export class WorkerRequestError extends Error {
    * unreadable bodies are ambiguous and stay false.
    */
   readonly serverProblem: boolean;
+  readonly kindRefusal: string | undefined;
 
   constructor(
     code: string,
     status: number | null,
     retryable: boolean,
     diagnostic?: string,
-    options?: { serverProblem?: boolean },
+    options?: { serverProblem?: boolean; kindRefusal?: string },
   ) {
     super(code);
     this.name = "WorkerRequestError";
@@ -374,6 +410,7 @@ export class WorkerRequestError extends Error {
     this.retryable = retryable;
     this.diagnostic = diagnostic;
     this.serverProblem = options?.serverProblem ?? false;
+    this.kindRefusal = options?.kindRefusal;
   }
 }
 
@@ -401,6 +438,7 @@ function requireOutputBinding(
 }
 
 const MAX_RESPONSE_BYTES = 1_048_576;
+const MAX_CONTEXT_RESPONSE_BYTES = 48 * 1_048_576;
 const MAX_SKILL_FILE_BYTES = 10 * 1024 * 1024;
 const WORKER_PROTOCOL_VERSION = 2;
 const TERMINAL_EVENT_TYPES: Record<string, true> = {
@@ -629,6 +667,21 @@ function problemDiagnostic(
   });
 }
 
+function kindRefusalOf(
+  problem: Record<string, unknown>,
+  secrets: readonly string[],
+): string | undefined {
+  if (!Array.isArray(problem.issues)) return undefined;
+  const refusal = problem.issues.find((issue) =>
+    (issue as { code?: unknown } | null)?.code === "kind_rule_refused"
+  ) as { message?: unknown } | undefined;
+  return boundedProblemText(
+    refusal?.message,
+    PROBLEM_LOG_DETAIL_BYTES,
+    secrets,
+  ) ?? undefined;
+}
+
 async function throwWorkerHttpError(
   response: Response,
   route: string,
@@ -699,7 +752,10 @@ async function throwWorkerHttpError(
     response.status,
     retryable,
     diagnostic,
-    { serverProblem: code !== "WORKER_PROTOCOL_UNSUPPORTED" },
+    {
+      serverProblem: code !== "WORKER_PROTOCOL_UNSUPPORTED",
+      kindRefusal: kindRefusalOf(problem, secrets),
+    },
   );
 }
 async function readWorkerProblemError(
@@ -753,7 +809,10 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(canonical(value));
 }
 
-async function readResponseBody(response: Response): Promise<string> {
+async function readResponseBody(
+  response: Response,
+  maxBytes = MAX_RESPONSE_BYTES,
+): Promise<string> {
   const contentLength = response.headers.get("content-length");
   if (contentLength !== null) {
     if (!/^\d+$/.test(contentLength)) {
@@ -764,7 +823,7 @@ async function readResponseBody(response: Response): Promise<string> {
       );
     }
     const declared = Number(contentLength);
-    if (!Number.isSafeInteger(declared) || declared > MAX_RESPONSE_BYTES) {
+    if (!Number.isSafeInteger(declared) || declared > maxBytes) {
       throw new WorkerRequestError(
         "WORKER_RESPONSE_TOO_LARGE",
         response.status,
@@ -774,27 +833,27 @@ async function readResponseBody(response: Response): Promise<string> {
   }
   if (!response.body) return "";
   const reader = response.body.getReader();
-  const bytes = new Uint8Array(MAX_RESPONSE_BYTES);
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
   let offset = 0;
   try {
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
       const value = chunk.value;
-      if (offset + value.byteLength > MAX_RESPONSE_BYTES) {
+      if (offset + value.byteLength > maxBytes) {
         throw new WorkerRequestError(
           "WORKER_RESPONSE_TOO_LARGE",
           response.status,
           false,
         );
       }
-      bytes.set(value, offset);
+      chunks.push(new Uint8Array(value));
       offset += value.byteLength;
     }
   } finally {
     reader.releaseLock();
   }
-  return new TextDecoder().decode(bytes.subarray(0, offset));
+  return new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
 }
 
 function validateEventBatch(body: WorkerEventBatchRequest): void {
@@ -1060,7 +1119,7 @@ export class WorkerApiClient {
       let body: unknown = null;
       let rawBody: string;
       try {
-        rawBody = await readResponseBody(response);
+        rawBody = await readResponseBody(response, options.maxResponseBytes);
       } catch (error) {
         if (controller.signal.aborted) throw abortError();
         if (error instanceof WorkerRequestError) throw error;
@@ -1838,6 +1897,7 @@ export class WorkerApiClient {
         headers: attemptProofHeaders(proof),
         signal,
         successStatuses: [200],
+        maxResponseBytes: MAX_CONTEXT_RESPONSE_BYTES,
       },
     );
     const read = parseResponse(
@@ -1845,7 +1905,17 @@ export class WorkerApiClient {
       response.value,
       "WORKER_RESPONSE_CONTEXT_INVALID",
     );
-    return { ...response, value: { inputs: read.inputs, facts: read.facts } };
+    return {
+      ...response,
+      value: {
+        inputs: read.inputs,
+        files: read.files,
+        facts: read.facts,
+        readRange: async (range) =>
+          (await this.attemptContextRange(attemptId, proof, range, signal))
+            .value,
+      },
+    };
   }
 
   async attemptContextRange(
@@ -1867,6 +1937,7 @@ export class WorkerApiClient {
         headers: attemptProofHeaders(proof),
         signal,
         successStatuses: [200],
+        maxResponseBytes: Math.ceil(range.length / 3) * 4 + 4_096,
       },
     );
     return {

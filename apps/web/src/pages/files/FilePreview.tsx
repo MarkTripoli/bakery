@@ -10,6 +10,7 @@ import { protectedQueryKey } from "../../app/query-scope.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import {
   MAX_IMAGE_PREVIEW_BYTES,
   MAX_TEXT_PREVIEW_BYTES,
@@ -384,9 +385,14 @@ export function FilePreview(
       </UI.Stack>
     );
   }
-  if (content.data === undefined || (image && imageUrl === null)) {
-    return <UI.Skeleton shape="surface" />;
+  if (content.data === undefined) {
+    return (
+      <LoadingArea>
+        <UI.Skeleton shape="surface" />
+      </LoadingArea>
+    );
   }
+  if (image && imageUrl === null) return <UI.Skeleton shape="surface" />;
   return (
     <ArtifactPreviewView
       size={full ? "full" : "panel"}

@@ -40,6 +40,29 @@ Deno.test("other rows sit among the steps by time and the steps keep their order
   ]);
 });
 
+const spoken =
+  ((key: string, values: Record<string, unknown> = {}) =>
+    `${key}(${Object.values(values).join(",")})`) as typeof t;
+
+Deno.test("a step of a plan phase says its phase before its round, and the row carries the phase title (#429)", () => {
+  const phase = { number: 2, total: 4, title: "Show retries" };
+  const repair = step("s1", {
+    stepKey: "phases@2.fix@2.fix_the_review_findings",
+    passes: [
+      { loop: "forEach", pass: 2, max: 12, phase },
+      { loop: "repeat", pass: 2, max: 2 },
+    ],
+  });
+  assertEquals(
+    stepTitle(spoken, repair),
+    "tasks.run.step.round(tasks.run.step.phase(Fix the review findings,2,4),2)",
+  );
+  const [row] = stepTimelineEvents([repair], spoken, new Map());
+  assertEquals(row.phaseTitle, "Show retries");
+  const [plain] = stepTimelineEvents([step("s2")], spoken, new Map());
+  assertEquals("phaseTitle" in plain, false);
+});
+
 Deno.test("a step row keeps the record's time and shows a person's reading of it", () => {
   const [row] = stepTimelineEvents(
     [step("s1")],
@@ -110,16 +133,26 @@ const named =
         Object.values(values).join(":")
       }`) as typeof t;
 
-const team = (pass: number) => [{ loop: "route" as const, pass, max: 3 }];
+const team = (pass: number, deciding?: true) => [
+  { loop: "route" as const, pass, max: 3, ...(deciding && { deciding }) },
+];
 
-Deno.test("a team visit reads as its seat and turn, and the last one as deciding", () => {
+Deno.test("a team visit reads as its seat and turn, and one sent to decide as deciding, whichever turn it is", () => {
   assertEquals(
     stepTitle(named, { stepKey: "team@2.lead_reviewer", passes: team(2) }),
     "turn:Lead reviewer:2",
   );
   assertEquals(
-    stepTitle(named, { stepKey: "team@3.writer", passes: team(3) }),
+    stepTitle(named, { stepKey: "team@3.writer", passes: team(3, true) }),
     "decides:Writer",
+  );
+  assertEquals(
+    stepTitle(named, { stepKey: "team@2.writer", passes: team(2, true) }),
+    "decides:Writer",
+  );
+  assertEquals(
+    stepTitle(named, { stepKey: "team@3.writer", passes: team(3) }),
+    "turn:Writer:3",
   );
   assertEquals(
     [

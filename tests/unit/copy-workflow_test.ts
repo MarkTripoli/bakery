@@ -72,11 +72,17 @@ Deno.test("a built-in workflow becomes a copy that keeps its whole document: sig
 
 Deno.test("a copy of a version carries its definition and its file when it has one", () => {
   const spec = { steps: [{ id: "a", uses: "task.brief" }] };
+  const starts = [{
+    id: "issue-opened",
+    on: { kind: "event", eventKind: "work_item.opened", filter: {} },
+  }];
   const withFile = versionSource({ name: "Mine", description: "Does it" }, {
     revision: 2,
     normalizedSpec: spec,
     sourceYaml: "steps: []\n",
+    starts,
   });
+  assertEquals(withFile.starts, starts);
   assertEquals(withFile.definition, spec);
   assertEquals(withFile.sourceYaml, "steps: []\n");
   assertEquals(withFile.description, "Does it");
@@ -84,8 +90,10 @@ Deno.test("a copy of a version carries its definition and its file when it has o
     revision: 1,
     normalizedSpec: spec,
     sourceYaml: "",
+    starts: [],
   });
   assertEquals("sourceYaml" in without, false);
+  assertEquals("starts" in without, false);
   assertEquals(without.description, "");
 });
 

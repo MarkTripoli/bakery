@@ -8,6 +8,7 @@ import {
   ExistingGitHubAppForm,
   type StoredSecretRevisions,
 } from "./ExistingGitHubAppForm.tsx";
+import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 /** Coarse callback outcome the server carries in `?githubAppRegistration=`. */
 export type RegistrationOutcome =
@@ -181,6 +182,7 @@ export function InstallationIntegrationsScreen(
   }: InstallationIntegrationsScreenProps,
 ) {
   const { translate, locale, timeZone } = useI18n();
+  const offline = useOffline();
   const appNameId = useId();
   const organizationId = useId();
   const [organizationTouched, setOrganizationTouched] = useState(false);
@@ -362,9 +364,11 @@ export function InstallationIntegrationsScreen(
           <>
             {view === "loading"
               ? (
-                <UI.AlertBanner aria-busy="true" tone="information">
-                  {translate("settings.integrations.loading")}
-                </UI.AlertBanner>
+                <LoadingArea page>
+                  <UI.AlertBanner aria-busy="true" tone="information">
+                    {translate("settings.integrations.loading")}
+                  </UI.AlertBanner>
+                </LoadingArea>
               )
               : null}
             {view === "forbidden"
@@ -465,7 +469,7 @@ export function InstallationIntegrationsScreen(
               : null}
           </>
         }
-        state={view}
+        state={view === "loading" && offline ? "offline" : view}
         title={translate("settings.integrations.title")}
       >
         {tabbed

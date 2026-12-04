@@ -4,13 +4,17 @@ export const LAZY_CONTEXT_INPUT_BYTES = 8 * 1024 * 1024;
 
 export const MAX_CONTEXT_INPUT_RANGE_BYTES = 8 * 1024 * 1024;
 
+export function readsByRange(sizeBytes: number): boolean {
+  return sizeBytes > LAZY_CONTEXT_INPUT_BYTES;
+}
+
 const decimal = z.string().regex(/^(0|[1-9][0-9]{0,15})$/).describe(
   "Non-negative decimal integer as it appears in a query string.",
 );
 
 export const WorkerInputRangeQuerySchema = z.object({
   versionId: z.string().uuid().describe(
-    "Artifact version the attempt's run pinned at admission; any other version is refused as not found.",
+    "Artifact version or working file version the attempt's run pinned at admission; any other version is refused as not found.",
   ),
   offset: decimal.describe(
     "Zero-based byte offset of the first byte to read from the pinned input.",
@@ -24,7 +28,7 @@ export const WorkerInputRangeQuerySchema = z.object({
 
 export const WorkerInputRangeSchema = z.object({
   versionId: z.string().uuid().describe(
-    "Artifact version the attempt's run pinned at admission.",
+    "Artifact version or working file version the attempt's run pinned at admission.",
   ),
   offset: z.number().int().nonnegative().describe(
     "Zero-based byte offset of the first byte read.",
@@ -40,8 +44,8 @@ export type WorkerInputRange = z.infer<typeof WorkerInputRangeSchema>;
 export const WorkerInputRangeResponseSchema = z.object({
   attemptId: z.string().uuid().describe("Attempt the read was served to."),
   runId: z.string().uuid().describe("Run whose admission pin was read."),
-  artifactVersionId: z.string().uuid().describe(
-    "Pinned artifact version the bytes came from.",
+  versionId: z.string().uuid().describe(
+    "Pinned artifact version or working file version the bytes came from.",
   ),
   digest: z.string().regex(/^[0-9a-f]{64}$/).describe(
     "SHA-256 of the whole pinned input, as admission pinned it; a range is a slice of exactly these bytes.",

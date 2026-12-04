@@ -8,6 +8,7 @@ import {
   type RuleRow,
 } from "./monitoring/alerts-display.ts";
 import { ruleName, ruleSentence } from "./monitoring/alerts-words.ts";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const A = "installation.monitoring.alerts." as const;
 
@@ -62,7 +63,7 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
       <UI.SettingsContent data-page="installation-alert-rule">
         {state === "error"
           ? (
-            <UI.ErrorState
+            <LoadFailed
               action={
                 <UI.Button
                   onClick={props.onRetry}
@@ -77,10 +78,12 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
             />
           )
           : (
-            <UI.Stack aria-busy="true" gap="compact">
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea page>
+              <UI.Stack aria-busy="true" gap="compact">
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )}
       </UI.SettingsContent>
     );

@@ -1,3 +1,4 @@
+import { largeInputTools } from "../../apps/worker/src/large-inputs.ts";
 import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
 import {
   FAKE_CLAUDE_VERSION_PRELUDE,
@@ -19,6 +20,10 @@ import {
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import type { JobAssignment, JsonValue } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
+import {
+  ADD_FILE_BESIDE_INPUTS,
+  pinnedBrief,
+} from "../helpers/harness-context-fixture.ts";
 import { gitText, prepareScratchRepository } from "../helpers/harness.ts";
 
 const RUN_PERMISSIONS = {
@@ -856,6 +861,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     const value = {
       ...await assignment(scratch.dir),
       contextInputs: [{
+        entryKind: "file" as const,
         slot: "brief",
         path: "brief.md",
         digest,
@@ -1216,6 +1222,7 @@ ${[INIT, assistant("done"), resultLine()].join("\n")}`,
     const value = {
       ...freeformAssignment(),
       contextInputs: [{
+        entryKind: "file" as const,
         slot: "brief",
         path: "brief.md",
         digest,
@@ -1294,6 +1301,110 @@ ${[INIT, assistant("done"), resultLine()].join("\n")}`,
       1,
       "nothing published for the refused attempt",
     );
+  },
+});
+
+Deno.test({
+  name:
+    "Claude freeform leaves a large input unwritten when the session can read it, and writes it whole when it cannot",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const scratch = await prepareScratchRepository("bakery-claude-large-");
+    const argsPath = `${scratch.dir}/args.txt`;
+    const promptPath = `${scratch.dir}/prompt.txt`;
+    const fake = await fakeClaude(
+      scratch.dir,
+      `cat > '${promptPath}'
+printf '%s\\n' "$@" > '${argsPath}'
+${[INIT, assistant("done"), resultLine()].join("\n")}`,
+    );
+    const bytes = new TextEncoder().encode("a large dataset");
+    const digest = await sha256Hex(bytes);
+    const versionId = crypto.randomUUID();
+    const ranges: number[] = [];
+    const readRange = (range: { offset: number; length: number }) => {
+      ranges.push(range.offset);
+      return Promise.resolve({
+        attemptId: versionId,
+        runId: versionId,
+        versionId,
+        digest,
+        sizeBytes: bytes.length,
+        ...range,
+        contentBase64: btoa("a large dataset"),
+      });
+    };
+    const value = () =>
+      ({
+        ...freeformAssignment(),
+        contextInputs: [{
+          entryKind: "file" as const,
+          slot: "dataset",
+          path: "dataset.txt",
+          digest,
+          sizeBytes: bytes.length,
+          mediaType: "text/plain",
+          lazy: true,
+          versionId,
+        }],
+      }) as JobAssignment;
+    const run = async (toolGateway?: ToolGatewayFactory) => {
+      const outcome = await createClaudeHarnessExecutor({
+        ...(toolGateway === undefined ? {} : { toolGateway }),
+        publishFor: () => async (request) => ({
+          artifactId: crypto.randomUUID(),
+          versionId: crypto.randomUUID(),
+          sha256: await sha256Hex(request.bytes),
+        }),
+        repositoryFor: () => scratch.dir,
+        claudeExecutable: fake,
+        stateDir: `${scratch.dir}/worker-state`,
+        authSourceDir: `${scratch.dir}/auth-source`,
+        timeLimitMs: 5_000,
+        readAttemptContext: () =>
+          Promise.resolve({
+            inputs: [{
+              artifactVersionId: versionId,
+              artifactId: crypto.randomUUID(),
+              digest,
+              sizeBytes: bytes.length,
+              mediaType: "text/plain",
+              lazy: true as const,
+            }],
+            facts: null,
+            readRange,
+          }),
+      }).execute(value(), new AbortController().signal);
+      assertEquals(freeformResult(outcome).status, "completed");
+      return {
+        prompt: await Deno.readTextFile(promptPath),
+        args: await Deno.readTextFile(argsPath),
+      };
+    };
+
+    const onDemand = await run((assignment) =>
+      Promise.resolve({
+        url: "http://127.0.0.1:1/mcp",
+        token: "t",
+        tools: [],
+        builtinTools: largeInputTools(
+          assignment.contextInputs ?? [],
+          readRange,
+        ),
+        mcpConfig: () => ({}),
+        close: () => Promise.resolve(),
+      })
+    );
+    assert(onDemand.prompt.includes("## Large inputs, read by range"));
+    assert(onDemand.prompt.includes("bakery_input_read"));
+    assert(onDemand.prompt.includes(versionId));
+    assert(onDemand.args.includes("mcp__bakery"), "the tool is allowed");
+    assertEquals(ranges, []);
+
+    const whole = await run();
+    assert(!whole.prompt.includes("## Large inputs, read by range"));
+    assert(whole.prompt.includes("dataset.txt"));
+    assertEquals(ranges, [0]);
   },
 });
 
@@ -1406,5 +1517,46 @@ Deno.test({
       "RPI_CAPABILITY_UNAVAILABLE",
     );
     assertEquals(published, []);
+  },
+});
+
+Deno.test({
+  name: "Claude accepts no output from a step that changed its pinned inputs",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const brief = await pinnedBrief();
+    for (const freeform of [false, true]) {
+      const scratch = await prepareScratchRepository("bakery-claude-changed-");
+      const fake = await fakeClaude(
+        scratch.dir,
+        ["cat > /dev/null", ADD_FILE_BESIDE_INPUTS, INIT, resultLine()].join(
+          "\n",
+        ),
+      );
+      const publications = { count: 0 };
+      const outcome = await createClaudeHarnessExecutor({
+        publishFor: () => () => {
+          publications.count++;
+          return Promise.reject(new Error("nothing may be published"));
+        },
+        repositoryFor: () => scratch.dir,
+        claudeExecutable: fake,
+        stateDir: `${scratch.dir}/worker-state`,
+        authSourceDir: `${scratch.dir}/auth-source`,
+        timeLimitMs: 5_000,
+        readAttemptContext: brief.readAttemptContext,
+      }).execute(
+        brief.withContext(
+          freeform ? freeformAssignment() : await assignment(scratch.dir),
+        ),
+        new AbortController().signal,
+      );
+      assert(outcome.status === "failed", JSON.stringify(outcome));
+      assertEquals(
+        (outcomeResult(outcome).fault as Record<string, unknown>).code,
+        "CLAUDE_HARNESS_CONTEXT_CHANGED",
+      );
+      assertEquals(publications.count, 0);
+    }
   },
 });

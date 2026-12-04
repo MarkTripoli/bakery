@@ -36,7 +36,10 @@ import {
   describeSeedingFault,
   fetcherForAttempt,
   seedContext,
+  servedBytes,
 } from "./context-seed.ts";
+import type { ContextDocument } from "./context-document.ts";
+import { contextChangeDetail } from "./harness-context.ts";
 import {
   enforceWorkerFixedPolicy,
   type ExecutionOutcome,
@@ -734,6 +737,7 @@ async function executeCheck(
   // its inputs cannot tell which ones are missing, so seeding either completes
   // or the attempt is refused. This runs on the assignment's pins, not on a
   // re-read of the repository.
+  let pinned: ContextDocument | undefined;
   if ((assignment.contextInputs ?? []).length > 0) {
     if (options.readAttemptContext === undefined) {
       return checkFault(
@@ -755,7 +759,7 @@ async function executeCheck(
       const read = options.readAttemptContext;
       const slice = await read(assignment.attemptId, proof);
       const fetch = await fetcherForAttempt(() =>
-        Promise.resolve(slice.inputs)
+        Promise.resolve(servedBytes(slice))
       );
       seeding = await seedContext(
         {
@@ -793,6 +797,7 @@ async function executeCheck(
         seeding.faults.map(describeSeedingFault).join("; "),
       );
     }
+    pinned = seeding.document;
   }
   let worktreeAdded = false;
   try {
@@ -888,6 +893,12 @@ async function executeCheck(
         }
       }
       if (signal.aborted) return provenCanceledOutcome();
+      const changed = pinned === undefined
+        ? null
+        : await contextChangeDetail(layout.context, pinned);
+      if (changed !== null) {
+        return checkFault("CHECK_CONTEXT_CHANGED", changed, 409);
+      }
 
       const decode = (tail: TailBuffer | null) =>
         tail === null

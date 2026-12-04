@@ -138,10 +138,6 @@ async function openSessionCall(input: SessionGatewayInput): Promise<{
     throw new SessionOperationError("SESSION_CREDENTIAL_INVALID");
   }
 
-  // The operation runs on its own connection while this transaction holds the
-  // attempt, and its writes reference the attempt (the step write set's
-  // foreign key). `no key update` still stops the fence moving but lets that
-  // key-share check through; `update` would leave each waiting on the other.
   const claimed = await claimAttempt({
     transaction: input.transaction,
     identity: input.identity,
@@ -314,10 +310,14 @@ export async function callSessionTool(
   }
 
   try {
-    const result = await input.execute(tool, open.claim);
-    // After the work, before the answer: a lease that lapsed while the
-    // operation ran must leave the caller with nothing.
-    await reassertAttempt(open.claimed);
+    const result = await runOperationInCall(
+      input.transaction,
+      async () => {
+        const result = await input.execute(tool, open.claim);
+        await reassertAttempt(open.claimed);
+        return result;
+      },
+    );
     await recordSessionOperationAudit(input.transaction, {
       organizationId: open.claim.organizationId,
       credentialId: open.credentialId,
@@ -344,6 +344,22 @@ export async function callSessionTool(
       scope,
       outcome,
     });
+    throw error;
+  }
+}
+
+async function runOperationInCall<T>(
+  transaction: PgTransactionClient,
+  operation: () => Promise<T>,
+): Promise<T> {
+  await transaction.query("savepoint session_operation");
+  try {
+    const result = await operation();
+    await transaction.query("release savepoint session_operation");
+    return result;
+  } catch (error) {
+    await transaction.query("rollback to savepoint session_operation");
+    await transaction.query("release savepoint session_operation");
     throw error;
   }
 }

@@ -2,6 +2,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useBakeryApi } from "../api/context.tsx";
 import type { TicketRequestIntent } from "../api/client.ts";
 import {
@@ -11,7 +12,7 @@ import {
   ticketSourcesListQueryOptions,
 } from "../api/query.ts";
 import { isUuid } from "@bakery/contracts/contracts";
-import { failureStatus, isForbiddenFailure } from "../app/async-state.ts";
+import { failureStatus } from "../app/async-state.ts";
 import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useConnectivity } from "../app/connectivity.ts";
@@ -34,6 +35,7 @@ import { type StartRefusal, StartWorkDialog } from "./StartWorkDialog.tsx";
 import { StartWorkNotices } from "./StartWorkNotices.tsx";
 import {
   ageOf,
+  checkReason,
   issueBody,
   issueCheckedAt,
   issueChecks,
@@ -48,6 +50,7 @@ import {
   troubleOf,
   unreadableOf,
 } from "./issue-state.ts";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const BADGE_TONE = {
   canStart: "success",
@@ -160,6 +163,22 @@ function ReasonNext(
         </UI.Text>
       );
   }
+  if (action.kind === "defaultAgents") {
+    return isAdmin
+      ? (
+        <ReasonButton
+          onClick={() =>
+            void navigate({ to: "/settings/organization/default-agents" })}
+        >
+          {translate("issues.next.setDefaultAgents" as never)}
+        </ReasonButton>
+      )
+      : (
+        <UI.Text variant="muted">
+          {translate("issues.next.askAdminDefaultAgents" as never)}
+        </UI.Text>
+      );
+  }
   if (action.kind === "askAdmin") {
     return (
       <UI.Text variant="muted">
@@ -216,6 +235,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
     // An address that is not an issue id is not asked about: it is "not found".
     enabled: wellFormed && Boolean(scope.organizationId),
   });
+  const refuses = useAccessRefusal();
   const sources = useQuery(ticketSourcesListQueryOptions(api, scope));
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
@@ -268,9 +288,9 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
   });
 
+  const refused = ticket.isError && refuses(ticket.error);
   const notFound = !wellFormed ||
-    (ticket.isError && (isForbiddenFailure(ticket.error) ||
-      failureStatus(ticket.error) === 404));
+    (!refused && ticket.isError && failureStatus(ticket.error) === 404);
   const back = (
     <UI.Link
       href="/issues"
@@ -287,16 +307,20 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   if (ticket.isPending && wellFormed) {
     return (
       <>
-        <UI.Stack gap="standard" aria-busy="true">
+        <UI.Stack gap="standard">
           <UI.Heading level="page">
             {translate("issues.title" as never)}
           </UI.Heading>
           {back}
-          <UI.Text variant="muted" role="status">
-            {translate("issues.loading" as never)}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="surface" />
+          <LoadingArea page>
+            <UI.Stack gap="standard" aria-busy="true">
+              <UI.Text variant="muted" role="status">
+                {translate("issues.loading" as never)}
+              </UI.Text>
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="surface" />
+            </UI.Stack>
+          </LoadingArea>
         </UI.Stack>
       </>
     );
@@ -308,8 +332,10 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
           <UI.Heading level="page">
             {translate("issues.title" as never)}
           </UI.Heading>
-          {notFound ? null : back}
-          {notFound
+          {notFound || refused ? null : back}
+          {refused
+            ? <NoAccess page={translate("issues.title" as never)} />
+            : notFound
             ? (
               <UI.AlertBanner
                 tone="information"
@@ -330,7 +356,8 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
               </UI.AlertBanner>
             )
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={ticket.error}
                 title={translate("issues.error.title" as never)}
                 description={translate("issues.error.description" as never)}
                 action={
@@ -369,7 +396,10 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   const checks = issueChecks(row);
   const failing = verdictHidden
     ? []
-    : checks.filter((entry) => entry.status !== "pass");
+    : checks.filter((entry) => entry.status !== "pass").map((entry) => ({
+      ...entry,
+      reason: checkReason(entry) ?? entry.reason,
+    }));
   const passing = verdictHidden ? 0 : checks.length - failing.length;
   // The reason line the card shows when no check names one itself.
   const cardReasonLine = failing.length === 0 && status !== "canStart" &&
@@ -622,19 +652,21 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
         : null}
     </UI.Stack>
   );
-  const cardLoading = sources.isLoading || access.isLoading;
+  const cardLoading = sources.isPending || access.isPending;
   const cardBody = cardLoading
     ? (
-      <UI.Stack
-        aria-busy="true"
-        aria-label={translate("issues.card.loading")}
-        data-testid="issue-card-loading"
-        gap="compact"
-        role="status"
-      >
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea>
+        <UI.Stack
+          aria-busy="true"
+          aria-label={translate("issues.card.loading")}
+          data-testid="issue-card-loading"
+          gap="compact"
+          role="status"
+        >
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     )
     : cardContent;
   // On a phone the card is a plain section of the page at the page's own left
@@ -872,6 +904,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
             intent={dialog}
             row={row}
             policyRevision={policyRevision}
+            repositoryId={source?.repositoryId ?? null}
             sourcePreset={sourcePreset}
             onClose={() => {
               setDialog(null);

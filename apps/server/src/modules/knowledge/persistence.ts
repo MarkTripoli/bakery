@@ -26,7 +26,11 @@ import {
   gateArtifactPublication,
   resolveArtifactKindBinding,
 } from "../artifact-kinds/publication-gate.ts";
-import { hasProbeBackedRules } from "@bakery/contracts/artifact-kinds";
+import { declaredDocumentKind } from "../artifact-kinds/step-document-kind.ts";
+import {
+  hasProbeBackedRules,
+  withDocumentPhases,
+} from "@bakery/contracts/artifact-kinds";
 import { assertActiveLease, lockAttempt } from "../execution/events.ts";
 import {
   assertAttemptMutationSession,
@@ -110,6 +114,7 @@ export async function commitArtifactVersion(
       | { kind: "human" };
     publicationSource?: PublicationSource;
     traceId?: string;
+    documentKind?: string;
     /**
      * The agent step that produced the version (#448 S8a), read from the
      * attempt that is publishing it; absent or null for a person's version.
@@ -161,7 +166,7 @@ export async function commitArtifactVersion(
   // standard to hold it to; a bound one keeps the revision it was bound to.
   const binding = await resolveArtifactKindBinding(transaction, {
     organizationId: scope.organizationId,
-    artifactType: typeRow.rows[0]?.artifact_type ?? "",
+    artifactType: args.documentKind ?? typeRow.rows[0]?.artifact_type ?? "",
     boundKindVersionId: typeRow.rows[0]?.kind_version_id ?? null,
   });
   // A kind with a rule only the probe can answer (O29) cannot judge the version
@@ -184,6 +189,11 @@ export async function commitArtifactVersion(
       );
     }
   }
+  const metadata = withDocumentPhases(
+    version.metadata,
+    binding?.definition,
+    version.content,
+  );
   let blobId: string | null = null;
   if (args.blobStore) {
     await args.blobStore.putIfAbsent(
@@ -236,7 +246,7 @@ export async function commitArtifactVersion(
       version.subjectHeadSha,
       version.subjectBaseSha,
       version.stepKey,
-      version.metadata,
+      metadata,
       blobId === null ? version.content : null,
       blobId,
       version.sha256,
@@ -285,7 +295,7 @@ export async function commitArtifactVersion(
     sha256: version.sha256,
     subjectHeadSha: version.subjectHeadSha ?? null,
     subjectBaseSha: version.subjectBaseSha ?? null,
-    metadata: version.metadata,
+    metadata,
     createdAt,
     updatedAt: createdAt,
     version: 1,
@@ -518,6 +528,13 @@ export async function publishArtifact(
       },
     },
     traceId,
+    documentKind: input.artifactType === "other"
+      ? await declaredDocumentKind(
+        transaction,
+        scope.organization_id,
+        scope.run_step_id,
+      )
+      : undefined,
     provenance: await attemptVersionProvenance(
       transaction,
       scope.organization_id,

@@ -10,10 +10,12 @@ import {
   AFTER_SINCE,
   automaticPolicy,
   BEFORE_SINCE,
+  bindRepositoryWriter,
   EXECUTE_LABEL,
   HOLD_LABEL,
   insertBareTask,
   recordOpenIssues,
+  seedDefaultAgents,
   seedLabeler,
   type TicketFixture,
   withTicketFixture,
@@ -300,6 +302,105 @@ const NOTHING_STORED = {
   conversations: 0,
   runs: 0,
 };
+
+Deno.test("issue 442: a repository that binds its own writing agent saves content-factory and starts on that agent with no organization defaults", async () => {
+  await withTicketFixture(async (fx) => {
+    seedLabeler(fx);
+    const versionId = await bindRepositoryWriter(fx);
+    const policy = { ...automaticPolicy(fx), preset: "content-factory" };
+    const saved = await read<SourceView>(
+      await post(fx, SOURCES, sourceBody(fx, { policy })),
+      201,
+    );
+    fx.reader.setIssue({ number: 44, labels: [EXECUTE_LABEL] });
+    const started = await fx.admit(saved.id, { number: 44, intent: "start" });
+    assertEquals(started.kind, "admitted", JSON.stringify(started.report));
+    const run = (await fx.owner.query<{
+      snapshot: { executionMode: string };
+    }>(
+      `select run.snapshot from bakery.workflow_runs run
+         join bakery.ticket_requests request on request.workflow_run_id = run.id
+        where request.id = $1`,
+      [started.request!.id],
+    )).rows[0]!;
+    assertEquals(run.snapshot.executionMode, "cloud_only");
+    assert(JSON.stringify(run.snapshot).includes(versionId));
+    assertEquals(
+      (await fx.owner.query<{ count: number }>(
+        "select count(*)::int as count from bakery.organization_agent_defaults where organization_id = $1",
+        [fx.organizationId],
+      )).rows[0]!.count,
+      0,
+    );
+  });
+});
+
+Deno.test("issue 442: saving content-factory on a repository source needs default agents, and admission waits once they are gone", async () => {
+  await withTicketFixture(async (fx) => {
+    seedLabeler(fx);
+    const policy = { ...automaticPolicy(fx), preset: "content-factory" };
+    const issuesOf = async (response: Response) =>
+      (await read<Problem>(response, 422)).issues?.map((issue) => ({
+        path: issue.path,
+        code: issue.code,
+      }));
+    const refusal = [{
+      path: ["policy", "preset"],
+      code: "default_agents_required",
+    }];
+    assertEquals(
+      await issuesOf(await post(fx, SOURCES, sourceBody(fx, { policy }))),
+      refusal,
+    );
+    const coding = await read<SourceView>(
+      await post(fx, SOURCES, sourceBody(fx)),
+      201,
+    );
+    assertEquals(
+      await issuesOf(
+        await ticketCall(fx, "PATCH", `${SOURCES}/${coding.id}`, {
+          body: { policy },
+          ifMatch: 1,
+        }),
+      ),
+      refusal,
+    );
+
+    await seedDefaultAgents(fx);
+    const saved = await read<SourceView>(
+      await ticketCall(fx, "PATCH", `${SOURCES}/${coding.id}`, {
+        body: { policy },
+        ifMatch: 1,
+      }),
+      200,
+    );
+    assertEquals(saved.policy.preset, "content-factory");
+
+    await fx.owner.query(
+      "delete from bakery.organization_agent_defaults where organization_id = $1",
+      [fx.organizationId],
+    );
+    fx.reader.setIssue({ number: 21, labels: [EXECUTE_LABEL] });
+    fx.reader.setLabelApplied(21, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    const result = await fx.admit(coding.id, {
+      number: 21,
+      origin: "webhook",
+      deps: fx.automationDeps(),
+    });
+    assertEquals(result.kind, "unadmitted");
+    const check = result.report!.checks.find((item) =>
+      item.id === "preset_ready"
+    )!;
+    assertEquals(
+      [check.reason, check.evidence.map((item) => item.ref)],
+      ["preset_setup_required", [
+        "preset:content-factory",
+        "availability:default_writer_agent_unset",
+        "availability:default_reviewer_agent_unset",
+      ]],
+    );
+  });
+});
 
 Deno.test("issue 69 preview: the saved policy and a draft are judged with counts, and nothing is stored", async () => {
   await withTicketFixture(async (fx) => {

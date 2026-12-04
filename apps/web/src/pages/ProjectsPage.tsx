@@ -10,7 +10,8 @@ import {
   projectApplicationsPagesQueryOptions,
   projectRepositoriesQueryOptions,
 } from "../api/query.ts";
-import { asyncKindForError, isForbiddenFailure } from "../app/async-state.ts";
+import { asyncKindForError } from "../app/async-state.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { focusAfterPaint, usePagedFocus } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -38,6 +39,7 @@ import {
   projectFailure,
   useProjectMutations,
 } from "./projects/useProjectMutations.ts";
+import { LoadingArea } from "../shell/offline-read.tsx";
 
 type Dialog =
   | { readonly kind: "add" }
@@ -189,9 +191,9 @@ export function ProjectsPage() {
     }
   };
 
-  const forbidden = (applications.isError &&
-    isForbiddenFailure(applications.error)) ||
-    (repositories.isError && isForbiddenFailure(repositories.error));
+  const refuses = useAccessRefusal();
+  const forbidden = (applications.isError && refuses(applications.error)) ||
+    (repositories.isError && refuses(repositories.error));
   // A failed "Load more" keeps the applications already shown; a failed read
   // of the repositories is never shown as "no repositories".
   const applicationsFailed = applications.isError &&
@@ -267,7 +269,7 @@ export function ProjectsPage() {
             )
             : null}
         />
-        {offline
+        {offline && !loading
           ? (
             <UI.InlineNotice tone="information">
               {translate("projects.list.offline" as never)}
@@ -275,29 +277,29 @@ export function ProjectsPage() {
           )
           : null}
         {forbidden
-          ? (
-            <UI.EmptyState
-              title={translate("projects.list.forbidden.title" as never)}
-              description={translate(
-                "projects.list.forbidden.description" as never,
-              )}
-              variant="firstUse"
-            />
-          )
+          ? <NoAccess page={translate("projects.list.title" as never)} />
           : loading
           ? (
-            <UI.Stack gap="standard" aria-busy="true">
-              <UI.Text variant="muted" role="status">
-                {translate("projects.list.loading" as never)}
-              </UI.Text>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea
+              page
+              offlineMessage={translate(
+                "shell.states.areaOfflineProjects" as never,
+              )}
+            >
+              <UI.Stack gap="standard" aria-busy="true">
+                <UI.Text variant="muted" role="status">
+                  {translate("projects.list.loading" as never)}
+                </UI.Text>
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )
           : loadFailed
           ? (
             <UI.ErrorState
+              scene={loadOffline ? "offline" : "server-error"}
               title={translate(
                 (loadOffline
                   ? "projects.list.offlineTitle"

@@ -82223,6 +82223,46 @@
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. Each array item follows this format."
               }
+            },
+            "starts": {
+              "description": "The new draft's whole list of starts, in the shape WorkflowDraftUpdate takes, as when a copy keeps what its source starts on. Omit it for a draft that starts nothing. A list the contract refuses fails with UNPROCESSABLE start_invalid, and a schedule that cannot be read fails with VALIDATION_FAILED naming the start. A start is switched on only when a person uses the published version. WorkflowVersionCreate.starts must contain at most 32000 UTF-8 bytes.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowVersionCreate____schema1"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/WorkflowVersionCreate____schema1"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "x-utf8-max-bytes": 32000
             }
           },
           "required": [
@@ -82333,6 +82373,117 @@
                     },
                     "additionalProperties": {
                       "$ref": "#/components/schemas/WorkflowVersionCreate____schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "WorkflowVersionCreate____schema1": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkflowVersionCreate____schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkflowVersionCreate____schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkflowVersionCreate____schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/WorkflowVersionCreate____schema1"
                     },
                     "description": "JSON object value."
                   }
@@ -86315,11 +86466,12 @@
               "description": "Digest of the ticket's requirements (title, body, acceptance criteria) as observed by the caller; admission is rejected if it no longer matches the ticket's current requirements, so a stale request can't admit work against since-changed criteria. TicketRequestCreate.requirementsDigest must contain at most 200 characters."
             },
             "preset": {
-              "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding or fixed-coding-reviewed. Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own.",
+              "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding, fixed-coding-reviewed or content-factory (a document from the issue, run on the organization's default writer and reviewer agents with no repository checkout). Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own.",
               "type": "string",
               "enum": [
                 "fixed-coding",
-                "fixed-coding-reviewed"
+                "fixed-coding-reviewed",
+                "content-factory"
               ]
             },
             "requirePlanApproval": {
@@ -88806,6 +88958,36 @@
               "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 4000 characters.",
               "type": "string",
               "maxLength": 4000
+            },
+            "phase": {
+              "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                }
+              },
+              "required": [
+                "number",
+                "total",
+                "title"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -88814,6 +88996,37 @@
           ],
           "additionalProperties": false,
           "description": "Input to the harness.implement workflow action: the repository to write changes into and the plan artifact version produced by the preceding step that the implementation step follows."
+        },
+        "DocumentPhase": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false,
+          "description": "One numbered phase of a plan or structure outline, read from its headings when the document was published."
         },
         "RepairInput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -89269,8 +89482,14 @@
                   "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
                 },
                 "deciding": {
-                  "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                  "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
                   "type": "boolean"
+                },
+                "pingPongWith": {
+                  "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 64
                 },
                 "fromSeat": {
                   "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -89322,8 +89541,14 @@
               "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
             },
             "deciding": {
-              "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+              "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
               "type": "boolean"
+            },
+            "pingPongWith": {
+              "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 64
             },
             "fromSeat": {
               "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -94213,9 +94438,10 @@
               "type": "string",
               "enum": [
                 "fixed-coding",
-                "fixed-coding-reviewed"
+                "fixed-coding-reviewed",
+                "content-factory"
               ],
-              "description": "The built-in workflow every issue in this batch runs: fixed-coding or fixed-coding-reviewed. Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
+              "description": "The built-in workflow every issue in this batch runs: fixed-coding, fixed-coding-reviewed or content-factory (a document from each issue on the organization's default writer and reviewer agents, with no repository checkout). Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
             },
             "maxIssues": {
               "type": "integer",
@@ -105187,7 +105413,41 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    "description": "The most turns, rounds or items this loop can run."
+                  },
+                  "deciding": {
+                    "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                    "type": "boolean"
+                  },
+                  "phase": {
+                    "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                      }
+                    },
+                    "required": [
+                      "number",
+                      "total",
+                      "title"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -165562,6 +165822,36 @@
                       "additionalProperties": false,
                       "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
                     }
+                  },
+                  "currentPhase": {
+                    "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                      }
+                    },
+                    "required": [
+                      "number",
+                      "total",
+                      "title"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -166168,7 +166458,41 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                          "description": "The most turns, rounds or items this loop can run."
+                        },
+                        "deciding": {
+                          "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                          "type": "boolean"
+                        },
+                        "phase": {
+                          "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 12,
+                              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                            },
+                            "total": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 12,
+                              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200,
+                              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                            }
+                          },
+                          "required": [
+                            "number",
+                            "total",
+                            "title"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -185641,7 +185965,41 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991,
-              "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              "description": "The most turns, rounds or items this loop can run."
+            },
+            "deciding": {
+              "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+              "type": "boolean"
+            },
+            "phase": {
+              "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                }
+              },
+              "required": [
+                "number",
+                "total",
+                "title"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -191655,6 +192013,36 @@
                 "additionalProperties": false,
                 "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
               }
+            },
+            "currentPhase": {
+              "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                }
+              },
+              "required": [
+                "number",
+                "total",
+                "title"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -219743,6 +220131,36 @@
                       "type": "string",
                       "maxLength": 4000
                     },
+                    "phase": {
+                      "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    },
                     "repositoryProfile": {
                       "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
                       "type": "object",
@@ -228753,8 +229171,14 @@
                           "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
                         },
                         "deciding": {
-                          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                          "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
                           "type": "boolean"
+                        },
+                        "pingPongWith": {
+                          "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 64
                         },
                         "fromSeat": {
                           "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -249071,6 +249495,14 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "entryKind": {
+                    "type": "string",
+                    "enum": [
+                      "file",
+                      "folder"
+                    ],
+                    "description": "file when the slot pins one file's bytes; folder when it pins a snapshot of a folder, listed in files."
+                  },
                   "slot": {
                     "type": "string",
                     "maxLength": 100,
@@ -249081,18 +249513,18 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 65536,
-                    "description": "Path of the input's bytes relative to the attempt context directory. It never starts with `/` and never climbs, so it cannot leave the directory."
+                    "description": "Path of the slot relative to the attempt context directory: the file itself, or the directory a folder's files are written under. It never starts with `/` and never climbs."
                   },
                   "digest": {
                     "type": "string",
                     "pattern": "^[a-f0-9]{64}$",
-                    "description": "Digest of the pinned bytes. The worker verifies the materialized file against it and refuses the attempt on a mismatch."
+                    "description": "For a file, the digest of the pinned bytes. For a folder, the digest of the canonical manifest of its files. The worker verifies it and refuses the attempt on a mismatch."
                   },
                   "sizeBytes": {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 1073741824,
-                    "description": "Size of the pinned bytes in bytes, so the worker can bound the read and report a truncated or replaced file. StepContextInput.sizeBytes must be at most 1073741824."
+                    "description": "Size of the pinned bytes in bytes; for a folder, the sum over its files. StepContextInput.sizeBytes must be at most 1073741824."
                   },
                   "mediaType": {
                     "type": "string",
@@ -249113,18 +249545,70 @@
                       }
                     ]
                   },
+                  "files": {
+                    "description": "Every file of a folder slot's snapshot. Absent for a file slot. StepContextInput.files must contain at most 200 items.",
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 65536,
+                          "description": "Path of the file relative to the attempt context directory, beneath the slot's own path."
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{64}$",
+                          "description": "Digest of the pinned bytes of this file."
+                        },
+                        "sizeBytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1073741824,
+                          "description": "Size of the pinned bytes in bytes. StepContextFile.sizeBytes must be at most 1073741824."
+                        },
+                        "mediaType": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Media type recorded for this version."
+                        },
+                        "versionId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "The immutable artifact version or working file version the bytes came from."
+                        },
+                        "lazy": {
+                          "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "digest",
+                        "sizeBytes",
+                        "mediaType",
+                        "versionId"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Every file of a folder slot's snapshot. Absent for a file slot. Each array item follows this format."
+                    }
+                  },
                   "lazy": {
-                    "description": "True when the input is larger than the lazy threshold: the worker writes no bytes for it, lists it in the context as lazy with its digest and size, and the step reads it by range from the attempt context route. Absent for an input the worker writes in full.",
+                    "description": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
                     "type": "boolean"
                   },
                   "versionId": {
-                    "description": "The pinned artifact version a lazy input is read by range from; present only when lazy is true.",
+                    "description": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true.",
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
+                  "entryKind",
                   "slot",
                   "path",
                   "digest",
@@ -258484,10 +258968,65 @@
           "additionalProperties": false,
           "description": "One entry in a job assignment's skillRefs list, naming the exact skill version (versionId) a worker must materialize and the manifest digest (digest) it must hash to; the worker fetches the version by versionId and rejects it if the recomputed digest does not match."
         },
+        "StepContextFile": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 65536,
+              "description": "Path of the file relative to the attempt context directory, beneath the slot's own path."
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Digest of the pinned bytes of this file."
+            },
+            "sizeBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1073741824,
+              "description": "Size of the pinned bytes in bytes. StepContextFile.sizeBytes must be at most 1073741824."
+            },
+            "mediaType": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Media type recorded for this version."
+            },
+            "versionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The immutable artifact version or working file version the bytes came from."
+            },
+            "lazy": {
+              "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "path",
+            "digest",
+            "sizeBytes",
+            "mediaType",
+            "versionId"
+          ],
+          "additionalProperties": false,
+          "description": "One file of a folder slot's snapshot, as admission pinned it: where the worker writes it, the digest, size and media type of its bytes, and the immutable version they came from."
+        },
         "StepContextInput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
           "properties": {
+            "entryKind": {
+              "type": "string",
+              "enum": [
+                "file",
+                "folder"
+              ],
+              "description": "file when the slot pins one file's bytes; folder when it pins a snapshot of a folder, listed in files."
+            },
             "slot": {
               "type": "string",
               "maxLength": 100,
@@ -258498,18 +259037,18 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 65536,
-              "description": "Path of the input's bytes relative to the attempt context directory. It never starts with `/` and never climbs, so it cannot leave the directory."
+              "description": "Path of the slot relative to the attempt context directory: the file itself, or the directory a folder's files are written under. It never starts with `/` and never climbs."
             },
             "digest": {
               "type": "string",
               "pattern": "^[a-f0-9]{64}$",
-              "description": "Digest of the pinned bytes. The worker verifies the materialized file against it and refuses the attempt on a mismatch."
+              "description": "For a file, the digest of the pinned bytes. For a folder, the digest of the canonical manifest of its files. The worker verifies it and refuses the attempt on a mismatch."
             },
             "sizeBytes": {
               "type": "integer",
               "minimum": 0,
               "maximum": 1073741824,
-              "description": "Size of the pinned bytes in bytes, so the worker can bound the read and report a truncated or replaced file. StepContextInput.sizeBytes must be at most 1073741824."
+              "description": "Size of the pinned bytes in bytes; for a folder, the sum over its files. StepContextInput.sizeBytes must be at most 1073741824."
             },
             "mediaType": {
               "type": "string",
@@ -258530,18 +259069,70 @@
                 }
               ]
             },
+            "files": {
+              "description": "Every file of a folder slot's snapshot. Absent for a file slot. StepContextInput.files must contain at most 200 items.",
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 65536,
+                    "description": "Path of the file relative to the attempt context directory, beneath the slot's own path."
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "description": "Digest of the pinned bytes of this file."
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1073741824,
+                    "description": "Size of the pinned bytes in bytes. StepContextFile.sizeBytes must be at most 1073741824."
+                  },
+                  "mediaType": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Media type recorded for this version."
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The immutable artifact version or working file version the bytes came from."
+                  },
+                  "lazy": {
+                    "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "path",
+                  "digest",
+                  "sizeBytes",
+                  "mediaType",
+                  "versionId"
+                ],
+                "additionalProperties": false,
+                "description": "Every file of a folder slot's snapshot. Absent for a file slot. Each array item follows this format."
+              }
+            },
             "lazy": {
-              "description": "True when the input is larger than the lazy threshold: the worker writes no bytes for it, lists it in the context as lazy with its digest and size, and the step reads it by range from the attempt context route. Absent for an input the worker writes in full.",
+              "description": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
               "type": "boolean"
             },
             "versionId": {
-              "description": "The pinned artifact version a lazy input is read by range from; present only when lazy is true.",
+              "description": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true.",
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           "required": [
+            "entryKind",
             "slot",
             "path",
             "digest",
@@ -258549,7 +259140,7 @@
             "mediaType"
           ],
           "additionalProperties": false,
-          "description": "One input slot a step declared, as admission pinned it: the declared slot name, the relative path inside the attempt context directory where the worker writes the bytes, the digest of exactly those bytes, their size and media type, and the artifact kind when the workflow declared one. The worker materializes from these bytes and must not re-fetch the artifact, so the digest it sees is the one admission pinned."
+          "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned."
         },
         "McpToolFailure": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -266087,7 +266678,8 @@
               "type": "string",
               "enum": [
                 "fixed-coding",
-                "fixed-coding-reviewed"
+                "fixed-coding-reviewed",
+                "content-factory"
               ]
             },
             "presetRevision": {
@@ -266452,7 +267044,8 @@
                     "type": "string",
                     "enum": [
                       "fixed-coding",
-                      "fixed-coding-reviewed"
+                      "fixed-coding-reviewed",
+                      "content-factory"
                     ]
                   },
                   "presetRevision": {
@@ -293055,7 +293648,8 @@
                   "type": "string",
                   "enum": [
                     "fixed-coding",
-                    "fixed-coding-reviewed"
+                    "fixed-coding-reviewed",
+                    "content-factory"
                   ],
                   "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
                 },
@@ -293621,7 +294215,8 @@
                         "type": "string",
                         "enum": [
                           "fixed-coding",
-                          "fixed-coding-reviewed"
+                          "fixed-coding-reviewed",
+                          "content-factory"
                         ],
                         "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
                       },
@@ -297329,7 +297924,41 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    "description": "The most turns, rounds or items this loop can run."
+                  },
+                  "deciding": {
+                    "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                    "type": "boolean"
+                  },
+                  "phase": {
+                    "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                      }
+                    },
+                    "required": [
+                      "number",
+                      "total",
+                      "title"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -297726,7 +298355,41 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                          "description": "The most turns, rounds or items this loop can run."
+                        },
+                        "deciding": {
+                          "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                          "type": "boolean"
+                        },
+                        "phase": {
+                          "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 12,
+                              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                            },
+                            "total": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 12,
+                              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200,
+                              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                            }
+                          },
+                          "required": [
+                            "number",
+                            "total",
+                            "title"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -338562,6 +339225,46 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. Each array item follows this format."
           }
+        },
+        "starts": {
+          "description": "The new draft's whole list of starts, in the shape WorkflowDraftUpdate takes, as when a copy keeps what its source starts on. Omit it for a draft that starts nothing. A list the contract refuses fails with UNPROCESSABLE start_invalid, and a schedule that cannot be read fails with VALIDATION_FAILED naming the start. A start is switched on only when a person uses the published version. WorkflowVersionCreate.starts must contain at most 32000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 32000
         }
       },
       "required": [
@@ -338672,6 +339375,117 @@
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "__schema1": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
                     },
                     "description": "JSON object value."
                   }
@@ -342676,11 +343490,12 @@
           "description": "Digest of the ticket's requirements (title, body, acceptance criteria) as observed by the caller; admission is rejected if it no longer matches the ticket's current requirements, so a stale request can't admit work against since-changed criteria. TicketRequestCreate.requirementsDigest must contain at most 200 characters."
         },
         "preset": {
-          "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding or fixed-coding-reviewed. Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own.",
+          "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding, fixed-coding-reviewed or content-factory (a document from the issue, run on the organization's default writer and reviewer agents with no repository checkout). Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own.",
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ]
         },
         "requirePlanApproval": {
@@ -345179,6 +345994,36 @@
           "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 4000 characters.",
           "type": "string",
           "maxLength": 4000
+        },
+        "phase": {
+          "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -345187,6 +346032,37 @@
       ],
       "additionalProperties": false,
       "description": "Input to the harness.implement workflow action: the repository to write changes into and the plan artifact version produced by the preceding step that the implementation step follows."
+    },
+    "DocumentPhase": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+        }
+      },
+      "required": [
+        "number",
+        "total",
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "One numbered phase of a plan or structure outline, read from its headings when the document was published."
     },
     "RepairInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -345642,8 +346518,14 @@
               "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
             },
             "deciding": {
-              "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+              "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
               "type": "boolean"
+            },
+            "pingPongWith": {
+              "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 64
             },
             "fromSeat": {
               "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -345695,8 +346577,14 @@
           "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
         },
         "deciding": {
-          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+          "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
           "type": "boolean"
+        },
+        "pingPongWith": {
+          "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
         },
         "fromSeat": {
           "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -350596,9 +351484,10 @@
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ],
-          "description": "The built-in workflow every issue in this batch runs: fixed-coding or fixed-coding-reviewed. Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
+          "description": "The built-in workflow every issue in this batch runs: fixed-coding, fixed-coding-reviewed or content-factory (a document from each issue on the organization's default writer and reviewer agents, with no repository checkout). Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
         },
         "maxIssues": {
           "type": "integer",
@@ -361604,7 +362493,41 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                "description": "The most turns, rounds or items this loop can run."
+              },
+              "deciding": {
+                "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
+              },
+              "phase": {
+                "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -422181,6 +423104,36 @@
                   "additionalProperties": false,
                   "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
                 }
+              },
+              "currentPhase": {
+                "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -422787,7 +423740,41 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "phase": {
+                      "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -442312,7 +443299,41 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+          "description": "The most turns, rounds or items this loop can run."
+        },
+        "deciding": {
+          "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+          "type": "boolean"
+        },
+        "phase": {
+          "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -448326,6 +449347,36 @@
             "additionalProperties": false,
             "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
           }
+        },
+        "currentPhase": {
+          "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -476460,6 +477511,36 @@
                   "type": "string",
                   "maxLength": 4000
                 },
+                "phase": {
+                  "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12,
+                      "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12,
+                      "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "total",
+                    "title"
+                  ],
+                  "additionalProperties": false
+                },
                 "repositoryProfile": {
                   "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
                   "type": "object",
@@ -485470,8 +486551,14 @@
                       "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
                     },
                     "deciding": {
-                      "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                      "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
                       "type": "boolean"
+                    },
+                    "pingPongWith": {
+                      "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 64
                     },
                     "fromSeat": {
                       "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -505788,6 +506875,14 @@
           "items": {
             "type": "object",
             "properties": {
+              "entryKind": {
+                "type": "string",
+                "enum": [
+                  "file",
+                  "folder"
+                ],
+                "description": "file when the slot pins one file's bytes; folder when it pins a snapshot of a folder, listed in files."
+              },
               "slot": {
                 "type": "string",
                 "maxLength": 100,
@@ -505798,18 +506893,18 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 65536,
-                "description": "Path of the input's bytes relative to the attempt context directory. It never starts with `/` and never climbs, so it cannot leave the directory."
+                "description": "Path of the slot relative to the attempt context directory: the file itself, or the directory a folder's files are written under. It never starts with `/` and never climbs."
               },
               "digest": {
                 "type": "string",
                 "pattern": "^[a-f0-9]{64}$",
-                "description": "Digest of the pinned bytes. The worker verifies the materialized file against it and refuses the attempt on a mismatch."
+                "description": "For a file, the digest of the pinned bytes. For a folder, the digest of the canonical manifest of its files. The worker verifies it and refuses the attempt on a mismatch."
               },
               "sizeBytes": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1073741824,
-                "description": "Size of the pinned bytes in bytes, so the worker can bound the read and report a truncated or replaced file. StepContextInput.sizeBytes must be at most 1073741824."
+                "description": "Size of the pinned bytes in bytes; for a folder, the sum over its files. StepContextInput.sizeBytes must be at most 1073741824."
               },
               "mediaType": {
                 "type": "string",
@@ -505830,18 +506925,70 @@
                   }
                 ]
               },
+              "files": {
+                "description": "Every file of a folder slot's snapshot. Absent for a file slot. StepContextInput.files must contain at most 200 items.",
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 65536,
+                      "description": "Path of the file relative to the attempt context directory, beneath the slot's own path."
+                    },
+                    "digest": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$",
+                      "description": "Digest of the pinned bytes of this file."
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1073741824,
+                      "description": "Size of the pinned bytes in bytes. StepContextFile.sizeBytes must be at most 1073741824."
+                    },
+                    "mediaType": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Media type recorded for this version."
+                    },
+                    "versionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The immutable artifact version or working file version the bytes came from."
+                    },
+                    "lazy": {
+                      "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "digest",
+                    "sizeBytes",
+                    "mediaType",
+                    "versionId"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Every file of a folder slot's snapshot. Absent for a file slot. Each array item follows this format."
+                }
+              },
               "lazy": {
-                "description": "True when the input is larger than the lazy threshold: the worker writes no bytes for it, lists it in the context as lazy with its digest and size, and the step reads it by range from the attempt context route. Absent for an input the worker writes in full.",
+                "description": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
                 "type": "boolean"
               },
               "versionId": {
-                "description": "The pinned artifact version a lazy input is read by range from; present only when lazy is true.",
+                "description": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true.",
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               }
             },
             "required": [
+              "entryKind",
               "slot",
               "path",
               "digest",
@@ -515215,10 +516362,65 @@
       "additionalProperties": false,
       "description": "One entry in a job assignment's skillRefs list, naming the exact skill version (versionId) a worker must materialize and the manifest digest (digest) it must hash to; the worker fetches the version by versionId and rejects it if the recomputed digest does not match."
     },
+    "StepContextFile": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "description": "Path of the file relative to the attempt context directory, beneath the slot's own path."
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Digest of the pinned bytes of this file."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1073741824,
+          "description": "Size of the pinned bytes in bytes. StepContextFile.sizeBytes must be at most 1073741824."
+        },
+        "mediaType": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Media type recorded for this version."
+        },
+        "versionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The immutable artifact version or working file version the bytes came from."
+        },
+        "lazy": {
+          "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "digest",
+        "sizeBytes",
+        "mediaType",
+        "versionId"
+      ],
+      "additionalProperties": false,
+      "description": "One file of a folder slot's snapshot, as admission pinned it: where the worker writes it, the digest, size and media type of its bytes, and the immutable version they came from."
+    },
     "StepContextInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
+        "entryKind": {
+          "type": "string",
+          "enum": [
+            "file",
+            "folder"
+          ],
+          "description": "file when the slot pins one file's bytes; folder when it pins a snapshot of a folder, listed in files."
+        },
         "slot": {
           "type": "string",
           "maxLength": 100,
@@ -515229,18 +516431,18 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 65536,
-          "description": "Path of the input's bytes relative to the attempt context directory. It never starts with `/` and never climbs, so it cannot leave the directory."
+          "description": "Path of the slot relative to the attempt context directory: the file itself, or the directory a folder's files are written under. It never starts with `/` and never climbs."
         },
         "digest": {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$",
-          "description": "Digest of the pinned bytes. The worker verifies the materialized file against it and refuses the attempt on a mismatch."
+          "description": "For a file, the digest of the pinned bytes. For a folder, the digest of the canonical manifest of its files. The worker verifies it and refuses the attempt on a mismatch."
         },
         "sizeBytes": {
           "type": "integer",
           "minimum": 0,
           "maximum": 1073741824,
-          "description": "Size of the pinned bytes in bytes, so the worker can bound the read and report a truncated or replaced file. StepContextInput.sizeBytes must be at most 1073741824."
+          "description": "Size of the pinned bytes in bytes; for a folder, the sum over its files. StepContextInput.sizeBytes must be at most 1073741824."
         },
         "mediaType": {
           "type": "string",
@@ -515261,18 +516463,70 @@
             }
           ]
         },
+        "files": {
+          "description": "Every file of a folder slot's snapshot. Absent for a file slot. StepContextInput.files must contain at most 200 items.",
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65536,
+                "description": "Path of the file relative to the attempt context directory, beneath the slot's own path."
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "Digest of the pinned bytes of this file."
+              },
+              "sizeBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1073741824,
+                "description": "Size of the pinned bytes in bytes. StepContextFile.sizeBytes must be at most 1073741824."
+              },
+              "mediaType": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Media type recorded for this version."
+              },
+              "versionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The immutable artifact version or working file version the bytes came from."
+              },
+              "lazy": {
+                "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "path",
+              "digest",
+              "sizeBytes",
+              "mediaType",
+              "versionId"
+            ],
+            "additionalProperties": false,
+            "description": "Every file of a folder slot's snapshot. Absent for a file slot. Each array item follows this format."
+          }
+        },
         "lazy": {
-          "description": "True when the input is larger than the lazy threshold: the worker writes no bytes for it, lists it in the context as lazy with its digest and size, and the step reads it by range from the attempt context route. Absent for an input the worker writes in full.",
+          "description": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
           "type": "boolean"
         },
         "versionId": {
-          "description": "The pinned artifact version a lazy input is read by range from; present only when lazy is true.",
+          "description": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true.",
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [
+        "entryKind",
         "slot",
         "path",
         "digest",
@@ -515280,7 +516534,7 @@
         "mediaType"
       ],
       "additionalProperties": false,
-      "description": "One input slot a step declared, as admission pinned it: the declared slot name, the relative path inside the attempt context directory where the worker writes the bytes, the digest of exactly those bytes, their size and media type, and the artifact kind when the workflow declared one. The worker materializes from these bytes and must not re-fetch the artifact, so the digest it sees is the one admission pinned."
+      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned."
     },
     "McpToolFailure": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -522838,7 +524092,8 @@
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ]
         },
         "presetRevision": {
@@ -523203,7 +524458,8 @@
                 "type": "string",
                 "enum": [
                   "fixed-coding",
-                  "fixed-coding-reviewed"
+                  "fixed-coding-reviewed",
+                  "content-factory"
                 ]
               },
               "presetRevision": {
@@ -549852,7 +551108,8 @@
               "type": "string",
               "enum": [
                 "fixed-coding",
-                "fixed-coding-reviewed"
+                "fixed-coding-reviewed",
+                "content-factory"
               ],
               "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
             },
@@ -550418,7 +551675,8 @@
                     "type": "string",
                     "enum": [
                       "fixed-coding",
-                      "fixed-coding-reviewed"
+                      "fixed-coding-reviewed",
+                      "content-factory"
                     ],
                     "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
                   },
@@ -554132,7 +555390,41 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                "description": "The most turns, rounds or items this loop can run."
+              },
+              "deciding": {
+                "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
+              },
+              "phase": {
+                "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -554529,7 +555821,41 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "phase": {
+                      "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [

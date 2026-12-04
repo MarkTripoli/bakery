@@ -8,7 +8,8 @@
  * tested is about a real directory.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
+import { readdir, rm } from "node:fs/promises";
 import {
   type ContextDocument,
   type ContextInputEntry,
@@ -91,41 +92,20 @@ Deno.test("a clean materialisation writes every byte and the index last", async 
 });
 
 Deno.test("the index is written after the bytes it names", async () => {
-  // The ordering is the module's whole reason to exist, and asserting the
-  // finished directory cannot show it: both orders end with every file present.
-  // So this watches the writes instead. If CONTEXT.md is ever written before the
-  // last input, a step that finds an index is holding a promise about bytes that
-  // are not there yet - and "it appeared a moment later" is not something a step
-  // can wait for.
   const dir = await scratchDir();
   try {
-    const seen: string[] = [];
-    const write = Deno.writeFile;
-    const writeText = Deno.writeTextFile;
-    Deno.writeFile = (async (path: string | URL, data: Uint8Array) => {
-      seen.push(String(path).split("/").pop() ?? "");
-      return await write(path, data);
-    }) as typeof Deno.writeFile;
-    Deno.writeTextFile = (async (path: string | URL, data: string) => {
-      seen.push(String(path).split("/").pop() ?? "");
-      return await writeText(path, data);
-    }) as typeof Deno.writeTextFile;
-    try {
-      const brief = await pinned("brief", "brief", "the brief");
-      const notes = await pinned("notes", "docs/notes.md", "some notes");
-      const result = await materializeContext(
+    const brief = await pinned("brief", "brief", "the brief");
+    const blocked = await pinned("notes", "brief/notes.md", "some notes");
+    await assertRejects(() =>
+      materializeContext(
         dir,
-        documentWith(dir, [brief.entry, notes.entry]),
-        [brief, notes],
-      );
-      assertEquals(result.faults, []);
-    } finally {
-      Deno.writeFile = write;
-      Deno.writeTextFile = writeText;
-    }
-    assertEquals(seen, ["brief", "notes.md", "CONTEXT.md"]);
+        documentWith(dir, [brief.entry, blocked.entry]),
+        [brief, blocked],
+      )
+    );
+    assertEquals(await readdir(dir), ["brief"]);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true, force: true });
   }
 });
 

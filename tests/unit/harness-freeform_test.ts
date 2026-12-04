@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import { WorkerRequestError } from "../../apps/worker/src/client.ts";
 import type { ExecutionOutcome } from "../../apps/worker/src/executor.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
 import {
@@ -193,15 +194,19 @@ const finish = (
   options: {
     route?: FreeformRoute;
     stop?: "max_turns" | "max_cost" | "timeout" | "canceled";
+    refusal?: WorkerRequestError;
   } = { route },
 ): Promise<ExecutionOutcome> =>
   freeformOutcome({
     assignment: visit(sessionInput),
-    publish: async (request) => ({
-      artifactId: "22222222-2222-4222-8222-222222222222",
-      versionId: "33333333-3333-4333-8333-333333333333",
-      sha256: await sha256Hex(request.bytes),
-    }),
+    publish: async (request) => {
+      if (options.refusal !== undefined) throw options.refusal;
+      return {
+        artifactId: "22222222-2222-4222-8222-222222222222",
+        versionId: "33333333-3333-4333-8333-333333333333",
+        sha256: await sha256Hex(request.bytes),
+      };
+    },
     signal: new AbortController().signal,
     bytes: new TextEncoder().encode(answer),
     answer,
@@ -217,6 +222,26 @@ const faultOf = (outcome: ExecutionOutcome) => {
     fault: { code: string; retryable: boolean; detail: string };
   }).fault;
 };
+
+const unprocessable = (kindRefusal?: string) =>
+  new WorkerRequestError("UNPROCESSABLE", 422, false, undefined, {
+    serverProblem: true,
+    kindRefusal,
+  });
+
+Deno.test("only a document kind's refusal reads as a refused document", async () => {
+  const other = faultOf(await finish("Answer", { refusal: unprocessable() }));
+  assertEquals(other.code, "FREEFORM_PUBLISH_FAILED");
+  assertEquals(other.retryable, true);
+  const reason =
+    'The document kind "draft" refused it under its maxLength rule.';
+  const refused = faultOf(
+    await finish("Answer", { refusal: unprocessable(reason) }),
+  );
+  assertEquals(refused.code, "FREEFORM_DOCUMENT_REFUSED");
+  assertEquals(refused.retryable, false);
+  assertStringIncludes(refused.detail, reason);
+});
 
 const handoffIn = (outcome: ExecutionOutcome) => {
   assert(outcome.status === "completed", JSON.stringify(outcome));
@@ -325,6 +350,33 @@ Deno.test("a deciding visit is told that it has to pick how the team ends", () =
   });
   assert(request.prompt.includes("you decide how this ends"), request.prompt);
   assert(request.prompt.includes("one of: done, dropped."), request.prompt);
+});
+
+Deno.test("a deciding visit reached by two seats passing back and forth is told which handoff was refused", () => {
+  const request = requestOf({
+    ...sessionInput,
+    route: {
+      seat: "lead",
+      handsTo: ["done"],
+      deciding: true,
+      pingPongWith: "writer",
+      fromSeat: "reviewer",
+      fromSummary: "Still not agreed.",
+    },
+  });
+  assert(
+    request.prompt.includes(
+      '"reviewer" tried to hand this work to "writer":\nStill not agreed.',
+    ),
+    request.prompt,
+  );
+  assert(
+    request.prompt.includes(
+      "Those two seats have passed the work between them as often as the team allows, so you decide how this ends.",
+    ),
+    request.prompt,
+  );
+  assert(!request.prompt.includes("used all its handoffs"), request.prompt);
 });
 
 Deno.test("a session outside a team reports no handoff, whatever it wrote", async () => {

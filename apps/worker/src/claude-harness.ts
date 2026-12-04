@@ -2,6 +2,7 @@ import { basename, join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
+  changedContextFault,
   prepareHarnessContext,
   type ReadAttemptContext,
 } from "./harness-context.ts";
@@ -53,6 +54,7 @@ import {
   withHarnessRestore,
 } from "./harness-common.ts";
 import { executeClaudeCoordinatorTurn } from "./claude-coordinator.ts";
+import { offersLargeInputRead } from "./large-inputs.ts";
 import {
   gatewayOffersTools,
   TOOL_GATEWAY_SERVER_NAME,
@@ -86,6 +88,7 @@ import type {
   WorkerInventoryCheck,
 } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
+import { implementGoal, implementPrompt } from "./implement-prompt.ts";
 import { COORDINATOR_TURN_ACTION } from "../../../packages/contracts/src/coordinator-turn.ts";
 import {
   type AccountHomeFor,
@@ -1446,25 +1449,9 @@ async function executeClaudeHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
-  const basePrompt = [
-    "Implement the task pinned by plan artifact",
-    planArtifact,
-    "inside the current repository working tree.",
-    "Edit files in place. Do not push, publish, or contact external services",
-    "other than the model provider itself.",
-  ].join(" ");
-  const instructions = typeof input.instructions === "string" &&
-      input.instructions.length > 0 && input.instructions.length <= 4_000
-    ? input.instructions
-    : undefined;
   const prompt = repair !== undefined
     ? buildRepairPrompt(repair)
-    : withStepNotes(
-      instructions === undefined
-        ? basePrompt
-        : `${basePrompt}\n\nTask instructions:\n${instructions}`,
-      input,
-    );
+    : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `bakery: plan artifact ${planArtifact}`;
@@ -1481,7 +1468,7 @@ async function executeClaudeHarness(
       attemptRoot: config.root,
       goal: repair !== undefined
         ? "Repair the blocking findings named in the prompt."
-        : basePrompt,
+        : implementGoal(planArtifact, input),
       workDir: worktree,
       readAttemptContext: options.readAttemptContext,
     });
@@ -1662,6 +1649,8 @@ async function executeClaudeHarness(
         parser.state.apiRetryEvents,
       );
     }
+    const changed = await changedContextFault(context, CLAUDE_FAULT_NAMING);
+    if (changed) return changed;
     // The child may have refreshed its token mid-run: scan for that too.
     let refreshedSecrets: readonly string[];
     try {
@@ -1834,6 +1823,7 @@ async function runClaudeFreeform(
         "Answer the prompt below; the step's inputs are the files listed here.",
       workDir,
       readAttemptContext: options.readAttemptContext,
+      readsLargeInputsOnDemand: offersLargeInputRead(gateway),
     });
     if (!context.ok) {
       return claudeHarnessFault(
@@ -2018,6 +2008,8 @@ async function runClaudeFreeform(
     ) {
       if (secret.length >= 8) answer = answer.replaceAll(secret, "[redacted]");
     }
+    const changed = await changedContextFault(context, CLAUDE_FREEFORM_NAMING);
+    if (changed) return changed;
     return await freeformOutcome({
       assignment,
       publish: options.publishFor(assignment),

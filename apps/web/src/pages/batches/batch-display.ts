@@ -358,7 +358,8 @@ export type BannerAction =
   | "finishHere"
   | "startNext"
   | "resume"
-  | "startAnother";
+  | "startAnother"
+  | "setDefaultAgents";
 
 export type Banner = Readonly<{
   tone: "information" | "warning" | "success" | "neutral";
@@ -386,6 +387,8 @@ export type BannerFacts = Readonly<{
   limit: string;
   /** What the current issue waits for a person to do, ready to say; null when nothing does. */
   waiting: WaitingFacts | null;
+  isAdmin?: boolean;
+  resumedWithoutAgents?: boolean;
 }>;
 
 /** The waiting banner's values that the page words: how long ago, and who was asked. */
@@ -491,6 +494,22 @@ function stateBanner(batch: BatchResponse, facts: BannerFacts): Banner {
         actions: ["finishHere", "startNext"],
       };
     case "paused":
+      if (batch.pauseReason === "default_agents_required") {
+        return {
+          tone: "warning",
+          title: { key: "batches.banner.pausedAgents.title" },
+          body: {
+            key: facts.resumedWithoutAgents === true
+              ? "batches.banner.pausedAgents.still"
+              : facts.isAdmin === true
+              ? "batches.banner.pausedAgents.admin"
+              : "batches.banner.pausedAgents.member",
+          },
+          actions: facts.isAdmin === true
+            ? ["setDefaultAgents", "resume"]
+            : ["resume"],
+        };
+      }
       if (batch.pauseReason === "workflow_cannot_start") {
         return {
           tone: "warning",

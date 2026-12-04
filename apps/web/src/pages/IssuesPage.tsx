@@ -14,7 +14,8 @@ import {
   repositoriesAllQueryOptions,
   ticketSourcesListQueryOptions,
 } from "../api/query.ts";
-import { asyncKindForError, isForbiddenFailure } from "../app/async-state.ts";
+import { asyncKindForError } from "../app/async-state.ts";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { usePagedFocus } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -305,7 +306,8 @@ export function IssuesPage() {
       startOffer(row) === "start" && !offline &&
       unreadableOf(trouble) === null;
   };
-  const forbidden = issues.isError && isForbiddenFailure(issues.error);
+  const refuses = useAccessRefusal();
+  const refused = issues.isError && refuses(issues.error);
   const loadOffline = issues.isError &&
     asyncKindForError(issues.error) === "offline";
   const noSources = sources.isSuccess && sources.data.items.length === 0;
@@ -315,6 +317,22 @@ export function IssuesPage() {
   // Until it is read, an administrator is shown the choice, not a wrong dead end.
   const connected = !connection.isSuccess ||
     connection.data.connections.length > 0;
+  if (refused) {
+    return (
+      <>
+        <ShellActiveNavigation id="issues" />
+        <UI.Stack gap="spacious" data-testid="issues-page">
+          <UI.PageHeader
+            variant="list"
+            flush
+            title={translate("issues.title" as never)}
+            subtitle={translate("issues.description" as never)}
+          />
+          <NoAccess page={translate("issues.title" as never)} />
+        </UI.Stack>
+      </>
+    );
+  }
 
   return (
     <>
@@ -373,15 +391,7 @@ export function IssuesPage() {
             </UI.InlineNotice>
           )
           : null}
-        {forbidden
-          ? (
-            <UI.EmptyState
-              title={translate("issues.forbidden.title" as never)}
-              description={translate("issues.forbidden.description" as never)}
-              variant="firstUse"
-            />
-          )
-          : noSources && !connected
+        {noSources && !connected
           ? (
             <UI.EmptyState
               title={translate("issues.noGithub.title" as never)}
@@ -426,6 +436,7 @@ export function IssuesPage() {
           : issues.isError && rows.length === 0
           ? (
             <UI.ErrorState
+              scene={loadOffline ? "offline" : "server-error"}
               title={translate(
                 (loadOffline
                   ? "issues.offline.title"
@@ -525,6 +536,9 @@ export function IssuesPage() {
                 : visible.length === 0 && !loading
                 ? (
                   <UI.EmptyState
+                    scene={filter !== "canStart" || sourceId !== ""
+                      ? "empty-search"
+                      : undefined}
                     title={translate(`issues.empty.${filter}.title` as never)}
                     description={emptyDescription}
                     action={filter === "canStart"
@@ -600,6 +614,7 @@ export function IssuesPage() {
             intent="start"
             row={startFor}
             policyRevision={sourceFor(startFor)?.policyRevision ?? null}
+            repositoryId={sourceFor(startFor)?.repositoryId ?? null}
             sourcePreset={presetOfPolicy(sourceFor(startFor)?.policy)}
             onClose={() => {
               setStartFor(null);

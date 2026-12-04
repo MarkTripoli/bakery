@@ -13,6 +13,12 @@ import {
   type BuiltinGatewayTool,
 } from "./files-gateway-tools.ts";
 import { createSessionApi } from "../../../packages/cli/src/session-call.ts";
+import type {
+  WorkerInputRange,
+  WorkerInputRangeResponse,
+} from "@bakery/contracts/worker-input-read";
+import { largeInputTools } from "./large-inputs.ts";
+import type { JobAssignment } from "./types.ts";
 
 /**
  * The worker-local tool gateway (#436, docs/technical-design/25-one-engine.md
@@ -313,17 +319,29 @@ export type ToolGatewayAuthority = () => Promise<
 /** Opens the gateway of one assignment's agent session. */
 export type ToolGatewayFactory = (
   assignment: Readonly<
-    {
+    & {
       attemptId: string;
       leaseToken: string;
       fence: string;
       sessionCredential?: string;
     }
+    & Pick<JobAssignment, "contextInputs">
   >,
   signal?: AbortSignal,
 ) => Promise<ToolGatewaySession>;
 
 type GatewayClient = Readonly<{
+  attemptContextRange(
+    attemptId: string,
+    proof: {
+      leaseToken: string;
+      fence: string;
+      workerSessionId: string;
+      workerSessionGeneration: string;
+    },
+    range: WorkerInputRange,
+    signal?: AbortSignal,
+  ): Promise<{ value: WorkerInputRangeResponse }>;
   effectiveTools(
     attemptId: string,
     proof: {
@@ -524,8 +542,18 @@ export function createToolGatewayFactory(
           local.sessionFetcher,
         );
     const gateway = await startToolGateway({
-      listBuiltinTools: async () =>
-        sessionCaller === null
+      listBuiltinTools: async () => [
+        ...largeInputTools(
+          assignment.contextInputs ?? [],
+          async (range) =>
+            (await client.attemptContextRange(
+              assignment.attemptId,
+              proof,
+              range,
+              signal,
+            )).value,
+        ),
+        ...(sessionCaller === null
           ? []
           : await bakeryFilesTools(sessionCaller).catch((error) => {
             console.warn(JSON.stringify({
@@ -534,7 +562,8 @@ export function createToolGatewayFactory(
               reason: error instanceof Error ? error.message : "unknown",
             }));
             return [];
-          }),
+          })),
+      ],
       listTools: async (listSignal) =>
         (await client.effectiveTools(assignment.attemptId, proof, listSignal))
           .value.tools,

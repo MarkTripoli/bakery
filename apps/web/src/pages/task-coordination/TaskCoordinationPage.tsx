@@ -19,6 +19,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { NotificationBellControl } from "../../notifications/NotificationBellControl.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { commandFailure } from "../task-conversation/model.ts";
 import { LaneCards, useLaneColumns } from "./LaneRow.tsx";
 import { PlanProvenance, PlanTicketClaim } from "./PlanProvenance.tsx";
@@ -275,21 +276,25 @@ export function TaskCoordinationPage(
     : forbidden
     ? (
       <UI.ErrorState
+        scene="forbidden"
         title={t("shell.states.forbiddenTitle")}
         description={t("tasks.coordination.forbidden")}
       />
     )
     : loading
     ? (
-      <UI.Stack gap="standard" role="status" aria-busy="true">
-        <UI.Text>{t("tasks.coordination.loading")}</UI.Text>
-        <UI.Skeleton shape="row" />
-        <UI.Skeleton shape="row" />
-      </UI.Stack>
+      <LoadingArea page>
+        <UI.Stack gap="standard" role="status" aria-busy="true">
+          <UI.Text>{t("tasks.coordination.loading")}</UI.Text>
+          <UI.Skeleton shape="row" />
+          <UI.Skeleton shape="row" />
+        </UI.Stack>
+      </LoadingArea>
     )
     : failure !== null && plans.data === undefined
     ? (
-      <UI.ErrorState
+      <LoadFailed
+        error={failure}
         title={t("tasks.coordination.error")}
         action={
           <UI.Button

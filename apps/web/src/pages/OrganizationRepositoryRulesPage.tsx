@@ -29,6 +29,12 @@ import {
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import { ReviewPublishDialog } from "./repository-rules/ReviewPublishDialog.tsx";
 import { useRulesScope } from "./repository-rules/use-rules-scope.ts";
+import {
+  LoadFailed,
+  LoadingArea,
+  OfflineRead,
+  useOffline,
+} from "../shell/offline-read.tsx";
 
 /**
  * An organization read the server refuses. Besides 403, the server answers a
@@ -50,6 +56,7 @@ export function OrganizationRepositoryRulesPage() {
   const { translate, locale, timeZone } = useI18n();
   const phone = useShellViewport() === "phone";
   const { organizationId, scope: rulesScope, waiting } = useRulesScope();
+  const offline = useOffline();
 
   const rules = useQuery(
     organizationRepositoryRulesQueryOptions(api, rulesScope),
@@ -333,23 +340,26 @@ export function OrganizationRepositoryRulesPage() {
           : null}
         {waiting && rules.isPending
           ? (
-            <div
-              aria-busy="true"
-              aria-label={translate("settings.repositoryRules.loading")}
-              data-testid="org-rules-loading"
-              role="status"
-            >
-              <UI.Stack gap="compact">
-                {[0, 1, 2, 3, 4].map((row) => (
-                  <UI.Skeleton key={row} shape="row" />
-                ))}
-              </UI.Stack>
-            </div>
+            <LoadingArea page>
+              <div
+                aria-busy="true"
+                aria-label={translate("settings.repositoryRules.loading")}
+                data-testid="org-rules-loading"
+                role="status"
+              >
+                <UI.Stack gap="compact">
+                  {[0, 1, 2, 3, 4].map((row) => (
+                    <UI.Skeleton key={row} shape="row" />
+                  ))}
+                </UI.Stack>
+              </div>
+            </LoadingArea>
           )
           : null}
         {waiting && rules.isError && !forbidden
           ? (
-            <UI.ErrorState
+            <LoadFailed
+              error={rules.error}
               action={
                 <UI.Button
                   loading={rules.isFetching}
@@ -613,7 +623,9 @@ export function OrganizationRepositoryRulesPage() {
                               "settings.repositoryRules.history.title",
                             )}
                           </UI.Heading>
-                          {phone && versions.isPending
+                          {offline && versions.isPending
+                            ? <OfflineRead />
+                            : phone && versions.isPending
                             ? (
                               <div
                                 aria-busy="true"

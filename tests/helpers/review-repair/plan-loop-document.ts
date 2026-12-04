@@ -16,7 +16,11 @@
 export function planStepKey(
   logical: "brief" | "implement" | "repair" | "check" | "review",
   iteration: number,
+  phase = 0,
 ): string {
+  if (phase > 0 && logical !== "brief") {
+    return `each@${phase}.${planStepKey(logical, iteration)}`;
+  }
   if (iteration === 0 && logical !== "repair") return logical;
   const inner = {
     brief: "brief",
@@ -29,7 +33,52 @@ export function planStepKey(
 }
 
 /** The document, bound to one agent per model action, repairing at most `repairs` times. */
-export function reviewedPlanDocument(options: {
+const PHASES = [
+  { number: 1, total: 2, title: "Retry uploads" },
+  { number: 2, total: 2, title: "Show retries" },
+];
+
+function inPhases(document: ReturnType<typeof flatPlanDocument>) {
+  const [brief, ...built] = document.steps;
+  const scoped = JSON.parse(
+    JSON.stringify(built).replaceAll(
+      /\$step\.(implement|check|review|repair)\b/g,
+      "$$step.each.$1",
+    ),
+  ) as Array<{ id: string; needs?: string[]; with?: object }>;
+  const [implement, ...rest] = scoped;
+  return {
+    ...document,
+    steps: [brief, {
+      id: "each",
+      needs: ["brief"],
+      forEach: {
+        items: PHASES,
+        max: PHASES.length,
+        as: "phase",
+        steps: [
+          {
+            ...implement,
+            needs: undefined,
+            with: { ...implement.with, phase: "$each.phase" },
+          },
+          ...rest,
+        ],
+      },
+    }],
+  };
+}
+
+export function reviewedPlanDocument(
+  options: Parameters<typeof flatPlanDocument>[0] & {
+    readonly phases?: boolean;
+  },
+) {
+  const document = flatPlanDocument(options);
+  return options.phases === true ? inPhases(document) : document;
+}
+
+function flatPlanDocument(options: {
   readonly name: string;
   readonly agents: Readonly<Record<string, string>>;
   readonly repairs: number;

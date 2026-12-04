@@ -28,6 +28,7 @@ import {
   summarize,
 } from "./repository-rules/presentation.ts";
 import { useRulesScope } from "./repository-rules/use-rules-scope.ts";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const LIST_PAGE = "/settings/organization/repository-rules";
 const MODES = ["guide", "warn", "require"] as const;
@@ -329,20 +330,28 @@ export function OrganizationRepositoryRuleEditorPage() {
           : null}
         {waiting && rules.isPending
           ? (
-            <div
-              aria-busy="true"
-              aria-label={translate("settings.repositoryRules.loading")}
-              role="status"
-            >
-              <UI.Stack gap="compact">
-                {[0, 1, 2].map((row) => <UI.Skeleton key={row} shape="row" />)}
-              </UI.Stack>
-            </div>
+            <LoadingArea page>
+              <div
+                aria-busy="true"
+                aria-label={translate("settings.repositoryRules.loading")}
+                role="status"
+              >
+                <UI.Stack gap="compact">
+                  {[0, 1, 2].map((row) => (
+                    <UI.Skeleton
+                      key={row}
+                      shape="row"
+                    />
+                  ))}
+                </UI.Stack>
+              </div>
+            </LoadingArea>
           )
           : null}
         {waiting && rules.isError && !refused
           ? (
-            <UI.ErrorState
+            <LoadFailed
+              error={rules.error}
               action={
                 <UI.Button
                   loading={rules.isFetching}

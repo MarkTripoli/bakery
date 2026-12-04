@@ -7,7 +7,7 @@ import {
   effectiveAccessQueryOptions,
   installationSettingsQueryOptions,
 } from "../api/query.ts";
-import { isForbiddenFailure } from "../app/async-state.ts";
+import { useAccessRefusal } from "../app/no-access.tsx";
 import * as organizationSelection from "../app/organization-selection.ts";
 import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -144,9 +144,10 @@ export function OrganizationIntegrationsPage(
       provider: providerLook(removed.provider, translate).name,
       account: removed.label,
     });
-  const accessForbidden = access.isError && isForbiddenFailure(access.error);
+  const refuses = useAccessRefusal();
+  const accessForbidden = access.isError && refuses(access.error);
   const state: IntegrationsHomeState = accessForbidden ||
-      (connections.isError && isForbiddenFailure(connections.error))
+      (connections.isError && refuses(connections.error))
     ? "forbidden"
     : connections.isError
     ? "error"

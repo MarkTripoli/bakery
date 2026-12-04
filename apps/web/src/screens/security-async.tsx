@@ -4,6 +4,7 @@ import type { AsyncKind } from "../app/async-state.ts";
 import { PERSONAL_SETTINGS_PATH } from "../app/auth-paths.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /**
  * The shared async states every security screen renders (design R12).
@@ -33,6 +34,7 @@ export type SecurityAsyncBoundaryProps = {
   /** "Refresh" on `stale`. */
   readonly onRefresh: () => void;
   readonly children: ReactNode;
+  readonly card?: boolean;
 };
 
 /** Renders the async state around a screen body; `null` means ready. */
@@ -46,24 +48,27 @@ export function SecurityAsyncBoundary(
     onRefresh,
     onReload,
     onRetry,
+    card = false,
   }: SecurityAsyncBoundaryProps,
 ) {
   const { translate } = useI18n();
   switch (kind) {
     case "loading":
       return (
-        <UI.Stack
-          aria-busy="true"
-          data-testid="security-loading"
-          gap="compact"
-        >
-          <UI.Text role="status" variant="muted">
-            {translate("settings.async.loading")}
-          </UI.Text>
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea page={!card}>
+          <UI.Stack
+            aria-busy="true"
+            data-testid="security-loading"
+            gap="compact"
+          >
+            <UI.Text role="status" variant="muted">
+              {translate("settings.async.loading")}
+            </UI.Text>
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       );
     case "empty":
       return (
@@ -76,7 +81,8 @@ export function SecurityAsyncBoundary(
       );
     case "error":
       return (
-        <UI.ErrorState
+        <LoadFailed
+          page={!card}
           action={
             <UI.Button onClick={onRetry}>
               {translate("core.actions.retry")}
@@ -91,6 +97,7 @@ export function SecurityAsyncBoundary(
     case "forbidden":
       return (
         <UI.ErrorState
+          scene={card ? undefined : "forbidden"}
           action={
             <RouterLink to={PERSONAL_SETTINGS_PATH}>
               {translate("settings.async.forbiddenAction")}

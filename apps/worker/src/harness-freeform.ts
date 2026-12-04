@@ -17,7 +17,7 @@ import {
   type WorkflowRouteHandoff,
   WorkflowRouteHandoffSchema,
 } from "../../../packages/contracts/src/workflow-compiler/mod.ts";
-import type { ArtifactRef } from "./client.ts";
+import { type ArtifactRef, WorkerRequestError } from "./client.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import { harnessFault, sha256Hex } from "./harness-common.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
@@ -40,25 +40,37 @@ export type FreeformRoute = Readonly<{
   seat: string;
   handsTo: readonly string[];
   deciding?: boolean;
+  pingPongWith?: string;
   fromSeat?: string;
   fromSummary?: string;
 }>;
+
+function receivedFrom(route: FreeformRoute): string {
+  if (route.fromSeat === undefined) return "";
+  const handed = route.pingPongWith === undefined
+    ? "handed this work to you"
+    : `tried to hand this work to "${route.pingPongWith}"`;
+  return `\n\n"${route.fromSeat}" ${handed}:\n${route.fromSummary}`;
+}
+
+function turnTaken(route: FreeformRoute): string {
+  if (!route.deciding) return "Hand the work on by ending";
+  const spent = route.pingPongWith === undefined
+    ? "The team has used all its handoffs"
+    : "Those two seats have passed the work between them as often as the team allows";
+  return `${spent}, so you decide how this ends. End`;
+}
 
 function withRoutePrompt(
   prompt: string,
   route: FreeformRoute | undefined,
 ): string {
   if (route === undefined) return prompt;
-  const received = route.fromSeat === undefined
-    ? ""
-    : `\n\n"${route.fromSeat}" handed this work to you:\n${route.fromSummary}`;
   return [
-    `${prompt}${received}`,
+    `${prompt}${receivedFrom(route)}`,
     "",
     `You are the "${route.seat}" seat of a team. ${
-      route.deciding
-        ? "The team has used all its handoffs, so you decide how this ends. End"
-        : "Hand the work on by ending"
+      turnTaken(route)
     } your answer with this block, filled in, and write nothing after it:`,
     "```handoff",
     '{"to": "<name>", "summary": "<what you did and what the next seat should know>"}',
@@ -325,6 +337,13 @@ export function renderFreeformAnswer(options: {
   return kept;
 }
 
+function isRefusedDocument(
+  error: unknown,
+): error is WorkerRequestError & { kindRefusal: string } {
+  return error instanceof WorkerRequestError &&
+    error.kindRefusal !== undefined;
+}
+
 /**
  * Publishes the answer and builds the outcome. A stop is a completed outcome
  * with a non-`completed` status, so the partial answer survives as evidence;
@@ -355,6 +374,14 @@ export async function freeformOutcome(options: {
       metadata: { source: options.source, immutable: true },
     }, options.signal);
   } catch (error) {
+    if (isRefusedDocument(error)) {
+      return harnessFault(
+        "FREEFORM_DOCUMENT_REFUSED",
+        `The answer does not fit the document kind this step has to write, so it was not saved. ${error.kindRefusal}`,
+        422,
+        false,
+      );
+    }
     return harnessFault(
       "FREEFORM_PUBLISH_FAILED",
       `The freeform answer could not be published: ${

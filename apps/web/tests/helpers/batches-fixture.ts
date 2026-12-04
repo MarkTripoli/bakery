@@ -40,7 +40,11 @@ export type BatchIssueSeed = {
 export type BatchSeed = {
   id?: string;
   repositoryId?: string;
-  presetId?: "fixed-coding" | "fixed-coding-reviewed" | null;
+  presetId?:
+    | "fixed-coding"
+    | "fixed-coding-reviewed"
+    | "content-factory"
+    | null;
   startedBy?: string;
   maxIssues?: number;
   maxHours?: number;

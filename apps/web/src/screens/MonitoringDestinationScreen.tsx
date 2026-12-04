@@ -27,6 +27,7 @@ import {
   stateWords,
   unavailableFor,
 } from "./monitoring/monitoring-display.ts";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 export type MonitoringTest =
   | { readonly state: "sending" }
@@ -110,10 +111,12 @@ export function MonitoringDestinationScreen(
   if (state === "loading") {
     return (
       <UI.SettingsContent data-page="installation-monitoring-destination">
-        <UI.Stack aria-busy="true" gap="compact">
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea page>
+          <UI.Stack aria-busy="true" gap="compact">
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       </UI.SettingsContent>
     );
   }
@@ -132,7 +135,7 @@ export function MonitoringDestinationScreen(
   if (state === "error" || kind === null || draft === null) {
     return (
       <UI.SettingsContent data-page="installation-monitoring-destination">
-        <UI.ErrorState
+        <LoadFailed
           headingLevel={1}
           action={
             <UI.Button

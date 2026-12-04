@@ -95,6 +95,7 @@ export type WorkflowPresetResponse =
 export type WorkflowPresetsListQuery =
   ClientInputMap["WorkflowPresetsListQuery"];
 export type NamedDefinitionCreate = ClientInputMap["NamedDefinitionCreate"];
+export type WorkflowListingCreate = ClientInputMap["WorkflowListingCreate"];
 export type WorkflowVersionCreate = ClientInputMap["WorkflowVersionCreate"];
 export type WorkflowValidationInput = ClientInputMap["WorkflowValidation"];
 export type WorkflowDraftUpdate = ClientInputMap["WorkflowDraftUpdate"];
@@ -229,6 +230,12 @@ export type AlertChannelUpdate = ClientInputMap["AlertChannelUpdate"];
 export type AlertChannelSecretIssued =
   ClientOutputMap["AlertChannelSecretIssued"];
 export type AlertChannelTestResult = ClientOutputMap["AlertChannelTestResult"];
+export type SandboxProvider = ClientOutputMap["SandboxProvider"];
+export type SandboxProviderList = ClientOutputMap["SandboxProviderList"];
+export type SandboxProviderCreate = ClientInputMap["SandboxProviderCreate"];
+export type SandboxProviderUpdate = ClientInputMap["SandboxProviderUpdate"];
+export type SandboxProviderTestResult =
+  ClientOutputMap["SandboxProviderTestResult"];
 export type AlertList = ClientOutputMap["AlertList"];
 export type AlertListQuery = ClientInputMap["AlertListQuery"];
 export type AgentDefaults = ClientOutputMap["AgentDefaults"];
@@ -334,7 +341,10 @@ export type TicketRequestResponse = ClientOutputMap["TicketRequest"];
 export type TicketRequestIntent = "start" | "plan";
 
 /** The built-in workflows a start request can run (#61): the same two the source policy names. */
-export type TicketPresetId = "fixed-coding" | "fixed-coding-reviewed";
+export type TicketPresetId =
+  | "fixed-coding"
+  | "fixed-coding-reviewed"
+  | "content-factory";
 export type TicketTaskLinkResponse = ClientOutputMap["TicketTaskLink"];
 export type TicketTaskLinkListResponse =
   ClientOutputMap["Page<TicketTaskLink>"];
@@ -1884,6 +1894,29 @@ export type BakeryApiClient = {
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<AlertChannelSecretIssued>>;
   };
+  readonly sandboxProviders: {
+    readonly list: (
+      organizationId: string,
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<SandboxProviderList>>;
+    readonly create: (options: {
+      readonly input: SandboxProviderCreate;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<SandboxProvider>>;
+    readonly update: (options: {
+      readonly id: string;
+      readonly input: Omit<SandboxProviderUpdate, "id">;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<SandboxProvider>>;
+    readonly test: (options: {
+      readonly id: string;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<SandboxProviderTestResult>>;
+  };
   readonly alerts: {
     readonly list: (
       query?: AlertListQuery,
@@ -2842,6 +2875,14 @@ export type BakeryApiClient = {
   readonly createWorkflow: (options: {
     readonly organizationId: string;
     readonly input: NamedDefinitionCreate;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowDefinitionResponse>>;
+  readonly createWorkflowListing: (options: {
+    readonly organizationId: string;
+    readonly workflowId: string;
+    readonly version: number;
+    readonly input: WorkflowListingCreate;
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowDefinitionResponse>>;
@@ -5894,6 +5935,71 @@ export function createBakeryApiClient({
       },
     },
 
+    sandboxProviders: {
+      async list(organizationId, signal) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["sandboxProviders.list"](
+              { organizationId, limit: 100 },
+              { signal },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async create(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["sandboxProviders.create"](
+              options.input,
+              {
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async update(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["sandboxProviders.update"](
+              { id: options.id, ...options.input },
+              {
+                ifMatch: versionEtag(options.version),
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async test(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["sandboxProviders.test"](
+              { id: options.id },
+              {
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
     alerts: {
       async list(query, signal) {
         try {
@@ -8781,6 +8887,25 @@ export function createBakeryApiClient({
           idempotencyKey: options.idempotencyKey,
           signal: options.signal,
         });
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async createWorkflowListing(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowListings.create"](
+          { id: options.workflowId, ...options.input },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
         return { ok: true, data };
       } catch (error) {
         return failed(error);

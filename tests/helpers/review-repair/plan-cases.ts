@@ -12,6 +12,8 @@ import { withPgTransaction } from "../../../apps/server/src/platform/database.ts
 import { WORKFLOW_PROJECTION_OPERATION } from "../../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { PLAN_DELIVERY_STOPPED_CODE } from "../../../apps/server/src/modules/delivery/plan-host.ts";
 import { finding, fingerprintOf } from "./fixtures.ts";
+import { allowMoreRepairTries } from "../../../apps/server/src/modules/delivery/repair-allowance.ts";
+import { readRepairTries } from "../../../apps/server/src/modules/delivery/repair-tries.ts";
 import {
   HEADS,
   loopTest,
@@ -38,9 +40,9 @@ async function accept(
   assertEquals(response.status, 200, await response.clone().text());
 }
 
-const blocker = (line = 12) =>
+const blocker = (line = 12, mark = 1) =>
   finding({
-    fingerprint: fingerprintOf(1),
+    fingerprint: fingerprintOf(mark),
     severity: "blocker",
     path: "src/upload.ts",
     line,
@@ -100,7 +102,70 @@ async function repairedOnce(world: LoopWorld) {
 export function registerPlanCases(): void {
   registerProjectionCases();
   registerReviewCases();
+  registerPhaseCases();
 }
+
+function registerPhaseCases(): void {
+  loopTest(
+    "each phase of a plan has its own repair tries, and the candidate cannot merge while a phase is unbuilt (#429)",
+    () =>
+      withReviewedRun(async (world) => {
+        const reasonsAfter = async (iteration: number, report: unknown[]) => {
+          const review = await world.review(iteration);
+          await accept(review, review.report(report as never));
+          return (await world.decisions()).at(-1)!.reason;
+        };
+        const repairInto = async (iteration: number, head: string) => {
+          await world.repair(iteration, head);
+          await world.check(iteration, head);
+        };
+        assertEquals(await reasonsAfter(0, [blocker()]), "repair_selected");
+        await repairInto(1, HEADS[1]);
+        assertEquals(await reasonsAfter(1, []), "clean");
+        assertEquals((await gate(world)).reasons, ["phases_remaining"]);
+
+        await world.buildNextPhase(HEADS[2]);
+        await world.check(0, HEADS[2]);
+        assertEquals(await reasonsAfter(0, [blocker()]), "repair_selected");
+        assertEquals(await tries(world), 0);
+        await repairInto(1, HEADS[3]);
+        assertEquals(
+          await reasonsAfter(1, [blocker(40, 2)]),
+          "repair_cycles_exhausted",
+        );
+        assertEquals(await tries(world), 1);
+        assertEquals(await world.runStatus(), "failed");
+
+        await withPgTransaction(
+          world.fixture.pgDatabase,
+          (transaction) =>
+            allowMoreRepairTries(transaction, {
+              organizationId: world.fixture.organizationId,
+              principalId: world.fixture.principalId,
+              runId: world.runId,
+              tries: 1,
+              requestId: "allow-phase",
+              traceId: "allow-phase",
+            }),
+        );
+        await world.resumeEngine();
+        assertEquals(
+          await world.nextKey(),
+          "each@2.repair@2.repair_implement",
+        );
+      }, { plan: { repairs: 1, phases: true } }),
+  );
+}
+
+const tries = (world: LoopWorld) =>
+  withPgTransaction(
+    world.fixture.runtimePgDatabase,
+    async (transaction) =>
+      (await readRepairTries(transaction, {
+        organizationId: world.fixture.organizationId,
+        runId: world.runId,
+      })).length,
+  );
 
 function registerProjectionCases(): void {
   loopTest(

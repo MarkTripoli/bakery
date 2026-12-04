@@ -90,6 +90,7 @@ export {
   type SceneTheme,
 } from "./brand/scene-assets.ts";
 export * from "./atoms/Radio.tsx";
+export * from "./atoms/Scene.tsx";
 export * from "./atoms/Skeleton.tsx";
 export * from "./atoms/Spinner.tsx";
 export * from "./atoms/HandoffForm.tsx";

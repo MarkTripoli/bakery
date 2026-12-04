@@ -26595,6 +26595,46 @@ export const clientManifest = {
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
             "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. Each array item follows this format."
           }
+        },
+        "starts": {
+          "description": "The new draft's whole list of starts, in the shape WorkflowDraftUpdate takes, as when a copy keeps what its source starts on. Omit it for a draft that starts nothing. A list the contract refuses fails with UNPROCESSABLE start_invalid, and a schedule that cannot be read fails with VALIDATION_FAILED naming the start. A start is switched on only when a person uses the published version. WorkflowVersionCreate.starts must contain at most 32000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema1"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 32000
         }
       },
       "required": [
@@ -26705,6 +26745,117 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        },
+        "__schema1": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
                     },
                     "description": "JSON object value."
                   }
@@ -29256,11 +29407,12 @@ export const clientManifest = {
           "description": "Digest of the ticket's requirements (title, body, acceptance criteria) as observed by the caller; admission is rejected if it no longer matches the ticket's current requirements, so a stale request can't admit work against since-changed criteria. TicketRequestCreate.requirementsDigest must contain at most 200 characters."
         },
         "preset": {
-          "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding or fixed-coding-reviewed. Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own.",
+          "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding, fixed-coding-reviewed or content-factory (a document from the issue, run on the organization's default writer and reviewer agents with no repository checkout). Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own.",
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ]
         },
         "requirePlanApproval": {
@@ -35091,9 +35243,10 @@ export const clientManifest = {
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ],
-          "description": "The built-in workflow every issue in this batch runs: fixed-coding or fixed-coding-reviewed. Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
+          "description": "The built-in workflow every issue in this batch runs: fixed-coding, fixed-coding-reviewed or content-factory (a document from each issue on the organization's default writer and reviewer agents, with no repository checkout). Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
         },
         "maxIssues": {
           "type": "integer",
@@ -45265,6 +45418,36 @@ export const clientManifest = {
                   "additionalProperties": false,
                   "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
                 }
+              },
+              "currentPhase": {
+                "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -45871,7 +46054,41 @@ export const clientManifest = {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "phase": {
+                      "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -64690,7 +64907,41 @@ export const clientManifest = {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                "description": "The most turns, rounds or items this loop can run."
+              },
+              "deciding": {
+                "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
+              },
+              "phase": {
+                "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -68564,6 +68815,36 @@ export const clientManifest = {
             "additionalProperties": false,
             "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
           }
+        },
+        "currentPhase": {
+          "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -99860,7 +100141,8 @@ export const clientManifest = {
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ]
         },
         "presetRevision": {
@@ -100225,7 +100507,8 @@ export const clientManifest = {
                 "type": "string",
                 "enum": [
                   "fixed-coding",
-                  "fixed-coding-reviewed"
+                  "fixed-coding-reviewed",
+                  "content-factory"
                 ]
               },
               "presetRevision": {
@@ -120927,7 +121210,8 @@ export const clientManifest = {
               "type": "string",
               "enum": [
                 "fixed-coding",
-                "fixed-coding-reviewed"
+                "fixed-coding-reviewed",
+                "content-factory"
               ],
               "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
             },
@@ -121403,7 +121687,8 @@ export const clientManifest = {
                     "type": "string",
                     "enum": [
                       "fixed-coding",
-                      "fixed-coding-reviewed"
+                      "fixed-coding-reviewed",
+                      "content-factory"
                     ],
                     "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
                   },
@@ -124875,7 +125160,41 @@ export const clientManifest = {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                "description": "The most turns, rounds or items this loop can run."
+              },
+              "deciding": {
+                "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
+              },
+              "phase": {
+                "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -125272,7 +125591,41 @@ export const clientManifest = {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "phase": {
+                      "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [

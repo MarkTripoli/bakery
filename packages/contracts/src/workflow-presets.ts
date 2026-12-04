@@ -26,7 +26,7 @@ export const WORKFLOW_PRESET_IDS = Object.freeze(
 export type WorkflowPresetId = typeof WORKFLOW_PRESET_IDS[number];
 
 export const TICKET_PRESET_IDS = Object.freeze(
-  ["fixed-coding", "fixed-coding-reviewed"] as const,
+  ["fixed-coding", "fixed-coding-reviewed", "content-factory"] as const,
 );
 
 /** A preset written as the flat fixed workflow the retired executor ran. */
@@ -526,13 +526,13 @@ export const FIXED_CODING_REVIEWED_PRESET: WorkflowPresetDefinition = Object
 const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
   Object.freeze({
     "deliver-oneshot":
-      "cd9e3020fa81d100d12757bb00733630dd7e8ed6c0344a82de798ec06a5e822d",
+      "6503e3c855d95229ce84e3cc8ed7d82646e2c8aa5ddf42e63798b6b2151f1ba2",
     "deliver-lean":
-      "e190b6999704866c6e75dd20a8c5b74dcb1a9345307e5c4c6c1460740ffaa03a",
+      "b0b3be2c5337d115b933aaa94c0fb24f4de75948610d5f481d6ae6673ad385bc",
     "deliver-full":
-      "b3ddbbb130c2178400f14efd5078b004d7be372c1af734334d7626f361172c79",
+      "f3e841e3dba694de04b169c1ae43c681d345f3ed024ca64eb441443061738289",
     "deliver-prd":
-      "25a7b66562f014ed5b9fb58709ea286afafc88a438368ad1338e06956187660a",
+      "ed3a28e5331041ecd024de4112b49469fd77f5f8461c0f9355634a5abe7629e3",
   });
 
 const DELIVER_NAME_KEYS: Readonly<Record<DeliverTemplateId, string>> = Object
@@ -547,7 +547,7 @@ function deliverPreset(id: DeliverTemplateId): WorkflowPresetDefinition {
   const spec = deliverTemplateDefinition(id);
   return Object.freeze({
     id,
-    revision: 1,
+    revision: 2,
     slug: `preset:${id}`,
     nameKey: DELIVER_NAME_KEYS[id],
     defaultBudgetLimitUsd: "60.00",

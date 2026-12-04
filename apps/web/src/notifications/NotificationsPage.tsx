@@ -15,11 +15,13 @@ import {
 import { useConnectivity } from "../app/connectivity.ts";
 import type { NotificationResponse } from "../api/client.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { MarkAllReadToast } from "./MarkAllReadToast.tsx";
 import { NotificationsList } from "./NotificationsList.tsx";
 import { useMarkAllRead } from "./useMarkAllRead.ts";
 import { isNotificationView, type NotificationView } from "./presentation.ts";
+import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 export type NotificationsPageProps = {
   readonly view: NotificationView;
@@ -54,6 +56,7 @@ export function NotificationsPage(
   const queryClient = useQueryClient();
 
   const offline = useConnectivity() === "offline";
+  const disconnected = useOffline();
   const entryKey = useRouterState({
     select: (state) => state.location.state.__TSR_key,
   });
@@ -182,6 +185,8 @@ export function NotificationsPage(
   }));
 
   const empty = rows.length === 0 && !list.isPending && !list.isError;
+  const refuses = useAccessRefusal();
+  const refused = list.isError && refuses(list.error);
   const emptyKey = (): { title: string; sentence: string } => {
     if (view === "unread") {
       return {
@@ -200,6 +205,19 @@ export function NotificationsPage(
       sentence: translate("notifications.empty.all.sentence"),
     };
   };
+
+  if (refused) {
+    return (
+      <UI.Stack gap="spacious">
+        <UI.NotificationPageHeader>
+          <UI.Heading level="page">
+            {translate("notifications.title")}
+          </UI.Heading>
+        </UI.NotificationPageHeader>
+        <NoAccess page={translate("notifications.title")} />
+      </UI.Stack>
+    );
+  }
 
   return (
     <UI.Stack gap="spacious">
@@ -243,7 +261,7 @@ export function NotificationsPage(
           </UI.InlineNotice>
         )
         : null}
-      {offline
+      {offline && !(disconnected && list.isPending)
         ? (
           <UI.InlineNotice tone="information">
             {translate("notifications.offline")}
@@ -280,11 +298,13 @@ export function NotificationsPage(
         : null}
       {list.isPending
         ? (
-          <UI.Stack gap="compact">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <UI.Skeleton key={index} shape="text" />
-            ))}
-          </UI.Stack>
+          <LoadingArea page>
+            <UI.Stack gap="compact">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <UI.Skeleton key={index} shape="text" />
+              ))}
+            </UI.Stack>
+          </LoadingArea>
         )
         : list.isError && rows.length === 0
         ? (

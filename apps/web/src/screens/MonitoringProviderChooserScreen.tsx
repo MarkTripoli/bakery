@@ -1,6 +1,7 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { ProviderInfo } from "./monitoring/monitoring-display.ts";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 export type MonitoringProviderChooserScreenProps = {
   readonly state: "loading" | "error" | "ready";
@@ -31,15 +32,17 @@ export function MonitoringProviderChooserScreen(
       />
       {props.state === "loading"
         ? (
-          <UI.Stack aria-busy="true" gap="compact">
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea page>
+            <UI.Stack aria-busy="true" gap="compact">
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )
         : null}
       {props.state === "error"
         ? (
-          <UI.ErrorState
+          <LoadFailed
             action={
               <UI.Button onClick={props.onRetry} type="button">
                 {translate("installation.monitoring.retry")}

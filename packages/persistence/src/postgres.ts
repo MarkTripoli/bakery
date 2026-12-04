@@ -78,11 +78,23 @@ function queryWithAbort<R extends QueryResultRow>(
   });
 }
 
+const transactionConnections = new WeakMap<PgTransactionClient, PoolClient>();
+
+export function transactionWithSignal(
+  transaction: PgTransactionClient,
+  signal: AbortSignal,
+): PgTransactionClient {
+  const client = transactionConnections.get(transaction);
+  return client === undefined
+    ? transaction
+    : abortableTransactionClient(client, signal);
+}
+
 function abortableTransactionClient(
   client: PoolClient,
   signal: AbortSignal | undefined,
 ): PgTransactionClient {
-  return {
+  const transaction: PgTransactionClient = {
     query<R extends QueryResultRow = QueryResultRow>(
       queryTextOrConfig: string | QueryConfig<unknown[]>,
       values?: unknown[],
@@ -95,6 +107,8 @@ function abortableTransactionClient(
       return queryWithAbort(client, queryTextOrConfig, values, signal);
     },
   };
+  transactionConnections.set(transaction, client);
+  return transaction;
 }
 
 export function openDatabase(url: string, max = 4): Database {

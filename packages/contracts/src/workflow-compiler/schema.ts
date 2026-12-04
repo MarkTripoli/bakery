@@ -12,6 +12,7 @@ import {
 } from "../workspace-contract.ts";
 
 const IDENTIFIER = /^[a-z][a-z0-9_]{1,63}$/;
+export const OUTPUT_SLOT_KIND = /^[a-z](?:[a-z0-9_]|-(?=[a-z0-9])){0,63}$/;
 const FIELD_SEGMENT = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -432,6 +433,7 @@ export type WorkflowRouteNode = {
   entry: string;
   escalation: string;
   maxHops: number;
+  maxPingPong?: number | undefined;
   exits: string[];
   seats: WorkflowRouteSeat[];
 };
@@ -493,7 +495,7 @@ const actionNodeSchema = z.object({
   outputs: z.array(
     z.object({
       name: nameSchema,
-      kind: described(z.string().regex(IDENTIFIER), "Artifact kind name.")
+      kind: described(z.string().regex(OUTPUT_SLOT_KIND), "Artifact kind key.")
         .optional().describe(
           "Artifact kind the published document must satisfy, when one is declared.",
         ),
@@ -703,6 +705,11 @@ const routeNodeSchema = z.object({
     .describe(
       "Most handoffs between seats in one run of the route; once they are used up the escalation seat makes one more visit that must pick an exit.",
     ),
+  maxPingPong: z.number().int().min(1).max(
+    WORKFLOW_COMPILER_LIMITS.routeMaxHops,
+  ).optional().describe(
+    "Most times the same two seats may pass the work between them in one run of the route; the next such handoff sends it to the escalation seat for the deciding visit instead. Absent means three.",
+  ),
   exits: z.array(
     described(z.string().regex(IDENTIFIER), "Exit identifier."),
   ).min(1).max(WORKFLOW_COMPILER_LIMITS.routeExits).describe(
@@ -808,7 +815,11 @@ export const WorkflowSemanticDocumentSchema = z.object({
     "Declared workflow inputs by name.",
   ),
   limits: z.object({
-    wallClockMs: durationMsSchema.min(1000),
+    wallClockMs: z.number().int().min(1000).max(
+      WORKFLOW_COMPILER_LIMITS.wallClockMaxMs,
+    ).describe(
+      "Worst-case active time of the workflow in milliseconds, at most seven days.",
+    ),
     maxCostUsd: z.number().min(0).max(10_000).optional().describe(
       "Workflow spend ceiling in US dollars.",
     ),

@@ -12,6 +12,7 @@ type RunStep = RunStepListResponse["items"][number];
  */
 export type TimelineRow = {
   description?: string;
+  phaseTitle?: string;
   id: string;
   status?:
     | "queued"
@@ -76,15 +77,22 @@ export function unplacedStepTitle(t: Translator, stepKey: string): string {
 function passTitle(
   t: Translator,
   title: string,
-  { loop, pass, max }: StepPass,
+  { loop, pass, phase, deciding }: StepPass,
 ): string {
+  if (phase !== undefined) {
+    return t("tasks.run.step.phase", {
+      step: title,
+      number: phase.number,
+      total: phase.total,
+    });
+  }
   if (loop === "forEach") {
     return t("tasks.run.step.item", { step: title, item: pass });
   }
   if (loop === "repeat") {
     return t("tasks.run.step.round", { step: title, round: pass });
   }
-  return pass === max
+  return deciding
     ? t("tasks.run.step.decides", { seat: title })
     : t("tasks.run.step.turn", { seat: title, turn: pass });
 }
@@ -94,7 +102,9 @@ export function stepTitle(t: Translator, step: PlacedStep): string {
   if (looped === null) return unplacedStepTitle(t, step.stepKey);
   const title = unplacedStepTitle(t, looped.leaf);
   if (step.passes !== undefined && step.passes.length > 0) {
-    return step.passes.reduceRight(
+    const phases = step.passes.filter((pass) => pass.phase !== undefined);
+    const others = step.passes.filter((pass) => pass.phase === undefined);
+    return [...phases, ...[...others].reverse()].reduce(
       (inner, pass) => passTitle(t, inner, pass),
       title,
     );
@@ -102,6 +112,10 @@ export function stepTitle(t: Translator, step: PlacedStep): string {
   return looped.pass === 0
     ? title
     : t("tasks.run.step.numbered", { step: title, number: looped.pass });
+}
+
+function phaseOf(step: Pick<RunStep, "passes">) {
+  return step.passes?.find((pass) => pass.phase !== undefined)?.phase;
 }
 
 export function stepTitleAmong(
@@ -228,6 +242,9 @@ export function stepTimelineEvents(
       id: step.id,
       title: labels.get(step.id)!,
       description: waitingText ?? t(`tasks.run.step.${step.status}`),
+      ...(phaseOf(step) === undefined
+        ? {}
+        : { phaseTitle: phaseOf(step)!.title }),
       reason: step.status !== "failed"
         ? undefined
         : hasHarnessFault(step)

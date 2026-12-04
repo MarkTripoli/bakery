@@ -14,6 +14,11 @@ import {
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import {
+  LoadingArea,
+  OfflineRead,
+  useOffline,
+} from "../../shell/offline-read.tsx";
 import { sizeParts } from "./files-state.ts";
 import { FilePreview, previewKind } from "./FilePreview.tsx";
 import { mismatchSubject } from "./mismatch-selection.ts";
@@ -57,6 +62,7 @@ export function FileDetails(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate, locale, timeZone } = useI18n();
+  const offline = useOffline();
   const ready = scope.organizationId !== null;
   const versions = useInfiniteQuery({
     ...storageFileVersionsQueryOptions(api, scope, file.id),
@@ -302,7 +308,9 @@ export function FileDetails(
         />
         <UI.DescriptionItem
           title={translate("files.detail.madeBy")}
-          description={versions.isPending ? "…" : madeBy(current)}
+          description={versions.isPending
+            ? <LoadingArea>…</LoadingArea>
+            : madeBy(current)}
         />
       </UI.DescriptionList>
     </UI.Stack>
@@ -320,6 +328,8 @@ export function FileDetails(
         {translate("files.panel.error")}
       </UI.AlertBanner>
     )
+    : offline && versions.isPending
+    ? <OfflineRead />
     : versionRows.length === 0 && !versions.isPending
     ? <UI.Text variant="muted">{translate("files.versions.empty")}</UI.Text>
     : (
@@ -422,6 +432,8 @@ export function FileDetails(
         {translate("files.panel.error")}
       </UI.AlertBanner>
     )
+    : offline && uses.isPending
+    ? <OfflineRead />
     : useRows.length === 0 && !uses.isPending
     ? (
       <UI.EmptyState

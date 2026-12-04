@@ -3,13 +3,14 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
 import type { RepositoryEffectiveRulesResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   repositoryEffectiveRulesQueryOptions,
   repositoryQueryOptions,
 } from "../api/query.ts";
-import { failureStatus, isForbiddenFailure } from "../app/async-state.ts";
+import { failureStatus } from "../app/async-state.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
@@ -21,6 +22,7 @@ import {
   summarize,
 } from "./repository-rules/presentation.ts";
 import { useRulesScope } from "./repository-rules/use-rules-scope.ts";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 type Effective = RepositoryEffectiveRulesResponse;
 type EffectiveEntry = Effective["entries"][number];
@@ -75,9 +77,8 @@ function rowsOf(data: Effective): Row[] {
   });
 }
 
-/** Whether the server refused the read, or does not know the repository: told apart from nothing. */
-function isRefusedRead(error: unknown): boolean {
-  return isForbiddenFailure(error) || failureStatus(error) === 404;
+function isMissingRead(error: unknown): boolean {
+  return failureStatus(error) === 404;
 }
 
 /**
@@ -110,8 +111,12 @@ export function RepositoryRulesPage(
     repositoryEffectiveRulesQueryOptions(api, scope, repositoryId),
   );
   const repository = useQuery(repositoryQueryOptions(api, scope, repositoryId));
-  const refused = (rules.isError && isRefusedRead(rules.error)) ||
-    (repository.isError && isRefusedRead(repository.error));
+  const refuses = useAccessRefusal();
+  const noAccess = (rules.isError && refuses(rules.error)) ||
+    (repository.isError && refuses(repository.error));
+  const refused = noAccess ||
+    (rules.isError && isMissingRead(rules.error)) ||
+    (repository.isError && isMissingRead(repository.error));
   const data = rules.isSuccess ? rules.data : undefined;
   const repositoryName = repository.data
     ? `${repository.data.owner} / ${repository.data.name}`
@@ -284,7 +289,14 @@ export function RepositoryRulesPage(
           {/* With no rules the empty state carries this link, so it appears once. */}
           {data && rows.length > 0 ? organizationRulesLink : null}
         </UI.Inline>
-        {waiting && refused
+        {waiting && noAccess
+          ? (
+            <NoAccess
+              page={translate("repository.rules.breadcrumb.projects")}
+            />
+          )
+          : null}
+        {waiting && refused && !noAccess
           ? (
             <UI.AlertBanner
               action={link(
@@ -300,23 +312,26 @@ export function RepositoryRulesPage(
           : null}
         {waiting && !refused && rules.isPending
           ? (
-            <div
-              aria-busy="true"
-              aria-label={translate("repository.rules.loading")}
-              data-testid="repository-rules-loading"
-              role="status"
-            >
-              <UI.Stack gap="compact">
-                {[0, 1, 2, 3, 4].map((row) => (
-                  <UI.Skeleton key={row} shape="row" />
-                ))}
-              </UI.Stack>
-            </div>
+            <LoadingArea page>
+              <div
+                aria-busy="true"
+                aria-label={translate("repository.rules.loading")}
+                data-testid="repository-rules-loading"
+                role="status"
+              >
+                <UI.Stack gap="compact">
+                  {[0, 1, 2, 3, 4].map((row) => (
+                    <UI.Skeleton key={row} shape="row" />
+                  ))}
+                </UI.Stack>
+              </div>
+            </LoadingArea>
           )
           : null}
         {waiting && rules.isError && !refused
           ? (
-            <UI.ErrorState
+            <LoadFailed
+              error={rules.error}
               action={
                 <UI.Button
                   loading={rules.isFetching}

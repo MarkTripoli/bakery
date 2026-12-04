@@ -1,6 +1,7 @@
 import { type HTMLAttributes, useLayoutEffect, useRef, useState } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { logo } from "../brand/logo-assets.ts";
+import { useHeldArt } from "./use-held-art.ts";
 import "./atoms.css";
 
 const artwork = {
@@ -54,6 +55,7 @@ export function LogoMark(
   const light = appearance === "inverse" ? pair.dark : pair.light;
   const dark = appearance === "inverse" ? pair.light : pair.dark;
   const selected = darkTheme ? dark : light;
+  useHeldArt(darkTheme ? light.src : dark.src);
   const art = variant === "wordmark" ? "lockup" : "mark";
   return (
     <span

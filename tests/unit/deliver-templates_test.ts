@@ -5,6 +5,13 @@ import {
   deliverTemplateDefinition,
   type DeliverTemplateId,
 } from "../../packages/contracts/src/deliver-templates.ts";
+import {
+  artifactKindDefinitionDefects,
+  BUILT_IN_ARTIFACT_KINDS,
+} from "../../packages/contracts/src/artifact-kinds.ts";
+import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
+import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { OUTPUT_SLOT_KIND } from "../../packages/contracts/src/workflow-compiler/schema.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 
@@ -208,13 +215,25 @@ Deno.test("the build step reads the approved plan's document, not only the brief
     const steps = definition.steps as readonly Record<string, unknown>[];
     const planStep = planStepOf[id];
     assert(steps.some((step) => step.id === planStep), `${id}: ${planStep}`);
-    const build = steps.find((step) => step.id === "build") as {
-      steps: readonly { id: string; with: Record<string, unknown> }[];
+    const phases = steps.find((step) => step.id === "phases") as {
+      forEach: {
+        items: string;
+        as: string;
+        steps: readonly { id: string; with: Record<string, unknown> }[];
+      };
     };
-    const implement = build.steps.find((step) => step.id === "implement")!;
     assertEquals(
-      implement.with.planArtifact,
-      `$step.${planStep}.outputs.${planStep}.versionId`,
+      phases.forEach.items,
+      `$step.${planStep}.outputs.${planStep}.facts.phases`,
+      id,
+    );
+    assertEquals(phases.forEach.as, "phase", id);
+    const build = phases.forEach.steps.find((step) =>
+      step.id === "build_the_phase"
+    )!;
+    assertEquals(
+      [build.with.planArtifact, build.with.phase],
+      [`$step.${planStep}.outputs.${planStep}.versionId`, "$each.phase"],
       id,
     );
   }
@@ -230,4 +249,54 @@ Deno.test("the audit names each gap with its design reference and what stands in
     DELIVER_TEMPLATE_AUDIT_GAPS.map((g) => g.construct).length,
     0,
   );
+});
+
+Deno.test("every freeform step of a built-in template fits the input its worker action accepts (#429)", () => {
+  const accepts = registeredWorkerActionInputSchema("agent.freeform");
+  let checked = 0;
+  const visit = (value: unknown) => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (typeof value !== "object" || value === null) return;
+    const node = value as Record<string, unknown>;
+    if (node.uses === "agent.freeform") {
+      checked += 1;
+      const parsed = accepts.safeParse(node.with);
+      assert(parsed.success, `${node.id}: ${parsed.error?.message}`);
+    }
+    Object.values(node).forEach(visit);
+  };
+  for (const preset of WORKFLOW_PRESETS) visit(preset.spec);
+  assert(checked > 0);
+});
+
+Deno.test("every document a Deliver template writes names one of Bakery's kinds (#429)", () => {
+  const kinds: string[] = [];
+  const visit = (value: unknown) => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (typeof value !== "object" || value === null) return;
+    const node = value as Record<string, unknown>;
+    if (node.uses === "agent.freeform") {
+      for (const slot of node.outputs as readonly { kind: string }[]) {
+        kinds.push(slot.kind);
+      }
+    }
+    Object.values(node).forEach(visit);
+  };
+  for (const id of DELIVER_TEMPLATE_IDS) visit(deliverTemplateDefinition(id));
+  assertEquals(
+    [...new Set(kinds)].sort(),
+    [...BUILT_IN_ARTIFACT_KINDS.keys()].sort(),
+  );
+  for (const definition of BUILT_IN_ARTIFACT_KINDS.values()) {
+    assertEquals(artifactKindDefinitionDefects(definition), [], definition.key);
+  }
+});
+
+Deno.test("an output slot may name a kebab-case kind key, and a trailing or doubled hyphen is refused (#429)", () => {
+  for (const kind of ["render-cut", "bakery-plan", "outline_review", "plan"]) {
+    assert(OUTPUT_SLOT_KIND.test(kind), kind);
+  }
+  for (const kind of ["render-", "render--cut", "-cut", "Plan", "a.b"]) {
+    assert(!OUTPUT_SLOT_KIND.test(kind), kind);
+  }
 });

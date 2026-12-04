@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import { evaluationsFixture, IDS } from "./helpers/evaluations-fixture.ts";
 
@@ -331,6 +332,10 @@ for (
       await page.goto(compare(IDS.met, IDS.gaps));
       await expect(page.getByText("These runs could not be compared."))
         .toBeVisible();
+      await expectScene(
+        page.locator('[data-ui-component="errorState"]'),
+        "server-error",
+      );
       const before = seen.filter((entry) =>
         entry.path.endsWith("/compare")
       ).length;

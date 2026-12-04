@@ -39,8 +39,9 @@ export function useEditorNotice(edit: unknown) {
 }
 
 export function EditorToast(
-  { notice, onUndoDelete, onUse, onClose }: {
+  { notice, usable, onUndoDelete, onUse, onClose }: {
     notice: EditorNotice;
+    usable: boolean;
     onUndoDelete: () => void;
     onUse: (version: PublishedNotice) => void;
     onClose: () => void;
@@ -90,6 +91,12 @@ export function EditorToast(
       );
     case "published": {
       const version = { version: String(notice.revision) };
+      if (!usable) {
+        return toast(
+          "success",
+          translate("library.editor.published.unlisted", version),
+        );
+      }
       if (notice.used) {
         return toast(
           "success",

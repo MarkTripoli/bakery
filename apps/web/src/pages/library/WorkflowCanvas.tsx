@@ -37,6 +37,11 @@ import {
   STEP_SIZE,
   WIRE_LENGTH,
 } from "./canvas-graph.ts";
+import {
+  type CanvasRest,
+  revealSelected,
+  viewBefore,
+} from "./canvas-reveal.ts";
 
 export type WorkflowCanvasProps = Readonly<{
   graph: CanvasGraph;
@@ -56,6 +61,7 @@ const RenderContext = createContext<Render>({
 });
 
 const PAD = 16;
+const PANEL_CLEARANCE = 24;
 const PAGE_MIN_ZOOM = 0.6;
 
 const isContainer = (block: CanvasBlock) =>
@@ -293,27 +299,45 @@ function Surface(props: WorkflowCanvasProps) {
     });
   }, [width]);
 
+  const rest = useRef<CanvasRest | null>(null);
+  const keepZoom = () => {
+    rest.current = null;
+  };
   useEffect(() => {
-    if (mode !== "editor" || selectedId === null || laid === null) return;
+    if (mode !== "editor" || laid === null) return;
+    if (selectedId === null) {
+      const back = rest.current === null
+        ? null
+        : viewBefore(rest.current, width);
+      rest.current = null;
+      if (back !== null) flow.setViewport(back);
+      return;
+    }
     const node = stores.nodesStore.getState().nodeLookup.get(selectedId);
     if (node === undefined) return;
-    const [viewX, viewY, scale] = stores.viewportStore.getState().transform;
-    const left = node.internals.positionAbsolute.x * scale + viewX;
-    const top = node.internals.positionAbsolute.y * scale + viewY;
-    const wide = (node.measured.width ?? 0) * scale;
-    const tall = (node.measured.height ?? 0) * scale;
-    let dx = 0;
-    let dy = 0;
-    if (top < PAD) dy = PAD - top;
-    else if (top + tall > height - PAD) dy = height - PAD - (top + tall);
-    if (left < PAD) dx = PAD - left;
-    else if (left + wide > width - PAD) dx = width - PAD - (left + wide);
-    if (dx === 0 && dy === 0) return;
+    const [x, y, zoom] = stores.viewportStore.getState().transform;
+    const view = { x, y, zoom };
+    const shown = revealSelected(
+      {
+        ...node.internals.positionAbsolute,
+        width: node.measured.width ?? 0,
+        height: node.measured.height ?? 0,
+      },
+      view,
+      {
+        width,
+        height,
+        side: PANEL_CLEARANCE,
+        end: PAD,
+        floor: PAGE_MIN_ZOOM,
+      },
+      rest.current,
+    );
+    rest.current = shown.rest;
+    if (shown.view === view) return;
     const calm = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")
       .matches ?? false;
-    flow.setViewport({ x: viewX + dx, y: viewY + dy, zoom: scale }, {
-      duration: calm ? 0 : 200,
-    });
+    flow.setViewport(shown.view, { duration: calm ? 0 : 200 });
   }, [selectedId, laid, width, height]);
 
   const wider = (bounds.w + 2 * PAD) * zoom > width;
@@ -362,6 +386,11 @@ function Surface(props: WorkflowCanvasProps) {
           nodesDraggable={false}
           nodesFocusable={false}
           onNodeClick={ignoreNodeClick}
+          onMove={(event, moved) => {
+            if (event !== null && moved.zoom !== rest.current?.applied) {
+              keepZoom();
+            }
+          }}
           nodeTypes={NODE_TYPES}
           panOnDrag={mode === "editor" || sideways}
           panOnScroll={mode === "editor"}
@@ -381,26 +410,34 @@ function Surface(props: WorkflowCanvasProps) {
               >
                 <ControlButton
                   aria-label={labels.zoomOut}
-                  onClick={() => void flow.zoomOut()}
+                  onClick={() => {
+                    keepZoom();
+                    void flow.zoomOut();
+                  }}
                   title={labels.zoomOut}
                 >
                   {"\u2212"}
                 </ControlButton>
                 <ControlButton
                   aria-label={labels.zoomIn}
-                  onClick={() => void flow.zoomIn()}
+                  onClick={() => {
+                    keepZoom();
+                    void flow.zoomIn();
+                  }}
                   title={labels.zoomIn}
                 >
                   +
                 </ControlButton>
                 <ControlButton
                   data-fit="true"
-                  onClick={() =>
+                  onClick={() => {
+                    keepZoom();
                     void flow.setViewport({
                       x: Math.max(PAD, (width - bounds.w * fitted) / 2),
                       y: PAD,
                       zoom: fitted,
-                    })}
+                    });
+                  }}
                 >
                   {labels.fit}
                 </ControlButton>

@@ -82,6 +82,33 @@ Deno.test("evaluation.check scores the pinned output bytes", async () => {
   });
 });
 
+Deno.test("evaluation.check reads a large output by range before scoring it", async () => {
+  const { contentBase64, ...listed } = await pinned("all done");
+  const outcome = await createEvaluationExecutor(inner, {
+    readAttemptContext: () =>
+      Promise.resolve({
+        inputs: [{ ...listed, lazy: true as const }],
+        facts: null,
+        readRange: (range) =>
+          Promise.resolve({
+            attemptId: VERSION,
+            runId: VERSION,
+            digest: listed.digest,
+            sizeBytes: listed.sizeBytes,
+            ...range,
+            contentBase64: contentBase64!,
+          }),
+      }),
+  }).execute(
+    assignment("evaluation.check", checkInput),
+    new AbortController().signal,
+  );
+  assertEquals(outcome, {
+    status: "completed",
+    result: { state: "passed", score: 1, reason: null },
+  });
+});
+
 Deno.test("an unpinned version, a digest mismatch or a reader crash is an error, not a verdict", async () => {
   const cases: Array<() => ReturnType<ReadAttemptContext>> = [
     () => Promise.resolve({ inputs: [], facts: null }),

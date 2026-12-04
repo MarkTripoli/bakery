@@ -20,6 +20,9 @@ export type PinnedBrief = {
   }>;
 };
 
+export const ADD_FILE_BESIDE_INPUTS =
+  `echo unpinned > "$HOME/../context/extra.md"`;
+
 const BRIEF = "# The brief";
 
 /** One markdown slot, `brief`, written to `brief.md` in the attempt's context. */
@@ -42,6 +45,7 @@ export async function pinnedBrief(): Promise<PinnedBrief> {
     withContext: (assignment) => ({
       ...assignment,
       contextInputs: [{
+        entryKind: "file" as const,
         slot: "brief",
         path: "brief.md",
         digest,
@@ -85,6 +89,7 @@ export async function pinnedInput(options: {
       ({
         ...assignment,
         contextInputs: [{
+          entryKind: "file" as const,
           slot: options.slot,
           path: options.path,
           digest,

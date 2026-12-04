@@ -253,6 +253,12 @@ function fakeApi(
       test: rejecting,
       rotateSecret: rejecting,
     },
+    sandboxProviders: {
+      list: rejecting,
+      create: rejecting,
+      update: rejecting,
+      test: rejecting,
+    },
     alerts: { list: rejecting },
     installationRestore: { get: rejecting, step: rejecting },
     backups: {
@@ -493,6 +499,7 @@ function fakeApi(
     getSkillVersion: rejecting,
     updateAgent: rejecting,
     createWorkflow: rejecting,
+    createWorkflowListing: rejecting,
     createWorkflowVersion: rejecting,
     updateWorkflowVersion: rejecting,
     publishWorkflowVersion: rejecting,

@@ -40,6 +40,10 @@ import {
 } from "../harness.ts";
 import { syntheticAuthSource } from "../harness-auth.ts";
 import {
+  ADD_FILE_BESIDE_INPUTS,
+  pinnedBrief,
+} from "../harness-context-fixture.ts";
+import {
   assertCleanedUp,
   boundRule,
   checkAssignment,
@@ -944,6 +948,7 @@ export function registerRunnerCases(): void {
         const text = new TextEncoder().encode("the brief");
         const digest = await sha256Bytes(text);
         const pin = {
+          entryKind: "file" as const,
           slot: "brief",
           path: "brief",
           digest,
@@ -983,6 +988,28 @@ export function registerRunnerCases(): void {
   );
 
   runnerTest(
+    "a check that changes its pinned inputs is refused and publishes no evidence",
+    async () => {
+      const scratch = await committedScratch();
+      const state = await stateWithCredentials();
+      try {
+        const brief = await pinnedBrief();
+        const run = await runCheckExecutor({
+          scratch,
+          state,
+          assignment: brief.withContext,
+          readAttemptContext: brief.readAttemptContext,
+          commands: [{ id: "unit", argv: sh(ADD_FILE_BESIDE_INPUTS) }],
+        });
+        assertEquals(faultCode(run.outcome), "CHECK_CONTEXT_CHANGED");
+        assertEquals(run.publications.length, 0);
+      } finally {
+        await disposeRun({ stateDir: state.stateDir, scratch });
+      }
+    },
+  );
+
+  runnerTest(
     "an assignment that pins inputs with no reader refuses rather than running unchecked",
     async () => {
       const scratch = await committedScratch();
@@ -997,6 +1024,7 @@ export function registerRunnerCases(): void {
           assignment: (assignment) => ({
             ...assignment,
             contextInputs: [{
+              entryKind: "file" as const,
               slot: "brief",
               path: "brief",
               digest,

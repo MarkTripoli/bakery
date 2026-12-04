@@ -13,6 +13,7 @@ import {
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadingArea } from "../../shell/offline-read.tsx";
 import { sizeParts } from "./files-state.ts";
 
 export const MEDIA_GROUPS = [
@@ -453,9 +454,11 @@ export function FileSearchResults(
   }
   if (search.isPending) {
     return (
-      <UI.Text aria-busy="true" role="status">
-        {translate("files.loading")}
-      </UI.Text>
+      <LoadingArea page>
+        <UI.Text aria-busy="true" role="status">
+          {translate("files.loading")}
+        </UI.Text>
+      </LoadingArea>
     );
   }
   if (hits.length === 0) {
@@ -468,6 +471,7 @@ export function FileSearchResults(
     const where = !state.everywhere && folderPath !== "" ? "folder" : "all";
     return (
       <UI.EmptyState
+        scene="empty-search"
         title={translate("files.search.none.title")}
         description={translate(`files.search.none.${set}.${where}` as never)}
       />

@@ -7,7 +7,8 @@ import {
   effectiveAccessQueryOptions,
   integrationConnectionQueryOptions,
 } from "../../api/query.ts";
-import { failureStatus, isForbiddenFailure } from "../../app/async-state.ts";
+import { failureStatus } from "../../app/async-state.ts";
+import { useAccessRefusal } from "../../app/no-access.tsx";
 import * as organizationSelection from "../../app/organization-selection.ts";
 import { protectedQueryKey } from "../../app/query-scope.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
@@ -67,8 +68,9 @@ export function ConnectionPage(
     ...integrationConnectionQueryOptions(api, scoped, connectionId),
     retry: false,
   });
-  const forbidden = (access.isError && isForbiddenFailure(access.error)) ||
-    (read.isError && isForbiddenFailure(read.error)) ||
+  const refuses = useAccessRefusal();
+  const forbidden = (access.isError && refuses(access.error)) ||
+    (read.isError && refuses(read.error)) ||
     (organizationId === null && !restoring);
   const state: ConnectionViewState = forbidden
     ? "forbidden"

@@ -1,4 +1,11 @@
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { RouterLink } from "../app/router-link.tsx";
@@ -17,6 +24,8 @@ import {
   workflowPresetsQueryOptions,
 } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
+import { NoAccess, useAccessRefusal } from "../app/no-access.tsx";
+import { ShellSlot } from "../shell/shell-slots.tsx";
 import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { presetDeclaresGates } from "./library/library-state.ts";
@@ -46,6 +55,7 @@ import {
   admissionRefusal,
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
+import { LoadFailed, OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 type Values = UI.TaskComposerValues;
 
@@ -123,7 +133,8 @@ function useOnlineStatus(onBack: () => Promise<unknown>) {
  * same-key retry whenever the server's outcome is unknown.
  */
 export function NewTaskComposer(
-  { draft, layout }: {
+  { actions, draft, layout }: {
+    actions?: ReactNode;
     draft: RefObject<ComposerDraft | null>;
     layout: "rail" | "sheet";
   },
@@ -134,6 +145,7 @@ export function NewTaskComposer(
   const cache = useQueryClient();
   const navigate = useNavigate();
   const { translate: t, locale } = useI18n();
+  const areaOffline = useOffline();
   const organizationId = scope.organizationId;
   const principalId = session.identity?.principalId ?? null;
   const intentKey = organizationId !== null && principalId !== null
@@ -271,6 +283,12 @@ export function NewTaskComposer(
     )
     : [];
   const failed = repositories.isError || presets.isError;
+  const refuses = useAccessRefusal();
+  const refused = (repositories.isError && refuses(repositories.error)) ||
+    (presets.isError && refuses(presets.error));
+  const actionsSlot = actions === undefined
+    ? null
+    : <ShellSlot name="actions">{actions}</ShellSlot>;
   const view: UI.TaskComposerView = failed ? "ready" : repositories.isPending ||
       (presets.isPending && presets.data === undefined)
     ? "loading"
@@ -450,22 +468,35 @@ export function NewTaskComposer(
     void navigate({ to: "/tasks" });
   };
 
+  if (refused) {
+    return (
+      <UI.Stack gap="spacious">
+        <UI.PageHeader variant="list" flush title={t("tasks.queue.title")} />
+        <NoAccess page={t("tasks.queue.title")} />
+      </UI.Stack>
+    );
+  }
   if (failed) {
     return (
-      <UI.ErrorState
-        title={t("tasks.live.error")}
-        variant={layout === "sheet" ? "page" : "region"}
-        action={
-          <UI.Button
-            onClick={() => {
-              void repositories.refetch();
-              void presets.refetch();
-            }}
-          >
-            {t("tasks.live.retry")}
-          </UI.Button>
-        }
-      />
+      <>
+        {actionsSlot}
+        <LoadFailed
+          error={repositories.error ?? presets.error}
+          page={layout === "sheet"}
+          title={t("tasks.live.error")}
+          variant={layout === "sheet" ? "page" : "region"}
+          action={
+            <UI.Button
+              onClick={() => {
+                void repositories.refetch();
+                void presets.refetch();
+              }}
+            >
+              {t("tasks.live.retry")}
+            </UI.Button>
+          }
+        />
+      </>
     );
   }
   const branchChanged = branchChangedFor === null
@@ -473,6 +504,7 @@ export function NewTaskComposer(
     : repositories.data?.items.find((item) => item.id === branchChangedFor);
   return (
     <UI.Stack gap="standard" ref={composer}>
+      {actionsSlot}
       {branchChanged !== undefined && (
         <div
           data-testid="default-branch-changed"
@@ -505,6 +537,9 @@ export function NewTaskComposer(
           : undefined}
         headingLevel={layout === "sheet" ? 1 : 2}
         labels={labels}
+        waitingLine={areaOffline && view === "loading"
+          ? <OfflineRead />
+          : undefined}
         onChange={change}
         onDiscard={discard}
         onRetry={retry}

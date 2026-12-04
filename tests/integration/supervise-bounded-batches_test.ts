@@ -35,9 +35,11 @@ import {
   ACCEPTANCE_BODY,
   AFTER_SINCE,
   automaticPolicy,
+  bindRepositoryWriter,
   EXECUTE_LABEL,
   HOLD_LABEL,
   recordOpenIssues,
+  seedDefaultAgents,
   seedLabeler,
   type TicketFixture,
   withTicketFixture,
@@ -935,6 +937,103 @@ Deno.test("batches: a request a person made for the issue is not taken, only pas
     assertEquals(
       (await batchRow(fx, batchId)).finish_reason,
       "nothing_eligible",
+    );
+  }));
+
+Deno.test("issue 442: a content-factory batch admits its issue through the real port and starts a cloud_only run", () =>
+  withBatches(async (fx) => {
+    await seedDefaultAgents(fx);
+    const sourceId = await fx.insertSource({
+      policy: { ...automaticPolicy(fx), preset: "content-factory" },
+    });
+    seedLabeler(fx);
+    fx.reader.setIssue({ number: 5, labels: [EXECUTE_LABEL] });
+    fx.reader.setLabelApplied(5, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    await recordOpenIssues(fx, sourceId);
+    const batchId = await insertBatch(fx, { presetId: "content-factory" });
+
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+
+    const issues = await issueRows(fx, batchId);
+    assertEquals(issues.map((issue) => issue.state), ["started"]);
+    const run = (await fx.owner.query<{
+      preset: string;
+      snapshot: Record<string, unknown>;
+    }>(
+      `select request.pinned_preset->>'id' as preset, run.snapshot
+         from bakery.ticket_requests request
+         join bakery.workflow_runs run on run.id = request.workflow_run_id
+        where request.id = $1`,
+      [issues[0].ticket_request_id],
+    )).rows[0]!;
+    assertEquals(run.preset, "content-factory");
+    assertEquals(run.snapshot.executionMode, "cloud_only");
+    assertEquals(
+      JSON.stringify({ ...run.snapshot, task: null }).includes(
+        '"repositoryProfileId":"',
+      ),
+      false,
+    );
+  }));
+
+Deno.test("issue 442: a content-factory batch without default agents pauses for them, and a resume while still missing pauses again", () =>
+  withBatches(async (fx) => {
+    const sourceId = await fx.insertSource({
+      policy: { ...automaticPolicy(fx), preset: "content-factory" },
+    });
+    seedLabeler(fx);
+    fx.reader.setIssue({ number: 6, labels: [EXECUTE_LABEL] });
+    fx.reader.setLabelApplied(6, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    await recordOpenIssues(fx, sourceId);
+    const batchId = await insertBatch(fx, { presetId: "content-factory" });
+
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+    let batch = await batchRow(fx, batchId);
+    assertEquals([batch.state, batch.pause_reason], [
+      "paused",
+      "default_agents_required",
+    ]);
+    assertEquals(await requestCount(fx), 0);
+
+    await fx.owner.query(
+      "update bakery.batches set state = 'running', pause_reason = null where id = $1",
+      [batchId],
+    );
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+    batch = await batchRow(fx, batchId);
+    assertEquals([batch.state, batch.pause_reason], [
+      "paused",
+      "default_agents_required",
+    ]);
+
+    await seedDefaultAgents(fx);
+    await fx.owner.query(
+      "update bakery.batches set state = 'running', pause_reason = null where id = $1",
+      [batchId],
+    );
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+    assertEquals(
+      (await issueRows(fx, batchId)).map((issue) => issue.state),
+      ["started"],
+    );
+  }));
+
+Deno.test("issue 442: a content-factory batch in a repository that binds its own writing agent starts with no organization defaults", () =>
+  withBatches(async (fx) => {
+    await bindRepositoryWriter(fx);
+    const sourceId = await fx.insertSource({
+      policy: { ...automaticPolicy(fx), preset: "content-factory" },
+    });
+    seedLabeler(fx);
+    fx.reader.setIssue({ number: 8, labels: [EXECUTE_LABEL] });
+    fx.reader.setLabelApplied(8, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    await recordOpenIssues(fx, sourceId);
+    const batchId = await insertBatch(fx, { presetId: "content-factory" });
+    await superviseBatches(fx.runtime, { startNext: realStartPort(fx) });
+    assertEquals((await batchRow(fx, batchId)).pause_reason, null);
+    assertEquals(
+      (await issueRows(fx, batchId)).map((issue) => issue.state),
+      ["started"],
     );
   }));
 

@@ -10,6 +10,7 @@ import {
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
+import { NoAccess } from "../app/no-access.tsx";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import {
   type ContinueMode,
@@ -31,13 +32,14 @@ import {
 } from "./batches/batch-refusal.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
-import { TICKET_PRESETS } from "./issue-sources.ts";
+import { SOURCE_PRESETS } from "./issue-sources.ts";
 import {
   composerLabels,
   composerSetupReasons,
   presetCopy,
 } from "./task-composer-labels.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
+import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/issues/batches";
 
@@ -210,10 +212,14 @@ export function BatchStartPage() {
     start.mutate();
   };
 
-  const chosenPreset = TICKET_PRESETS.find((id) => id === form.presetId) ??
+  const chosenPreset = SOURCE_PRESETS.find((id) => id === form.presetId) ??
     null;
   const workflowHint = repositoryChosen === ""
     ? translate("batches.start.workflow.helpNone" as never)
+    : chosenPreset === "content-factory"
+    ? translate("batches.start.workflow.helpContentFactory" as never, {
+      repository: repositoryName ?? "",
+    })
     : presetDefault === ""
     ? translate("batches.start.workflow.helpUnset" as never, {
       repository: repositoryName ?? "",
@@ -312,16 +318,18 @@ export function BatchStartPage() {
     if (form.repositoryId === "") return null;
     if (startable.isPending) {
       return (
-        <UI.Stack
-          gap="tight"
-          aria-busy="true"
-          aria-label={translate("batches.start.startable.loading" as never)}
-          data-testid="batch-startable-loading"
-        >
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-          <UI.Skeleton shape="row" />
-        </UI.Stack>
+        <LoadingArea>
+          <UI.Stack
+            gap="tight"
+            aria-busy="true"
+            aria-label={translate("batches.start.startable.loading" as never)}
+            data-testid="batch-startable-loading"
+          >
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </LoadingArea>
       );
     }
     if (startable.isError) {
@@ -439,6 +447,23 @@ export function BatchStartPage() {
     />
   );
 
+  if (lookups.refused) {
+    return (
+      <>
+        <ShellActiveNavigation id="issues" />
+        <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
+        <UI.Stack gap="spacious" data-testid="batch-start-page">
+          <UI.PageHeader
+            variant="list"
+            flush
+            title={translate("batches.start.title" as never)}
+          />
+          <NoAccess page={translate("batches.title" as never)} />
+        </UI.Stack>
+      </>
+    );
+  }
+
   if (lookups.sourcesReady && choices.length === 0) {
     return (
       <>
@@ -497,6 +522,7 @@ export function BatchStartPage() {
           title={translate("batches.start.title" as never)}
           subtitle={translate("batches.start.description" as never)}
         />
+        {lookups.unread ? <OfflineRead /> : null}
         <UI.FormWithSummary
           aside={
             <>
@@ -672,7 +698,7 @@ export function BatchStartPage() {
               id="batch-workflow"
               label={translate("batches.start.workflow.label" as never)}
               labelHidden
-              items={TICKET_PRESETS.map((id) => ({
+              items={SOURCE_PRESETS.map((id) => ({
                 id,
                 title: presetCopy(translate, id).title,
                 description: presetCopy(translate, id).description,

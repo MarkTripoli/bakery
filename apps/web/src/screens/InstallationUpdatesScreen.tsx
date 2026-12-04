@@ -16,6 +16,7 @@ import {
   splitSlots,
   type UpdateRow,
 } from "./updates/update-history.ts";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 export type UpdatesScreenState = "loading" | "error" | "notFound" | "ready";
 export type UpdatePolicyValue = "go_back" | "ask";
@@ -162,34 +163,33 @@ export function InstallationUpdatesScreen(
         />
         {state === "loading"
           ? (
-            <UI.Stack
-              aria-busy="true"
-              aria-label={translate("installation.updates.loading")}
-              gap="standard"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
+            <LoadingArea page>
+              <UI.Stack
+                aria-busy="true"
+                aria-label={translate("installation.updates.loading")}
+                gap="standard"
+              >
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+                <UI.Skeleton shape="row" />
+              </UI.Stack>
+            </LoadingArea>
           )
           : state === "error" || status === null
           ? (
-            <UI.InlineNotice
+            <LoadFailed
               action={
                 <UI.Button onClick={props.onRetry} variant="secondary">
                   {translate("core.actions.retry")}
                 </UI.Button>
               }
-              role="alert"
-              tone="error"
-            >
-              {translate("installation.updates.error")}
-            </UI.InlineNotice>
+              title={translate("installation.updates.error")}
+            />
           )
           : (
             <>
@@ -596,17 +596,19 @@ function History(
     >
       {history.state === "loading"
         ? (
-          <UI.Stack
-            aria-busy="true"
-            aria-label={translate("installation.updates.loading")}
-            gap="tight"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea>
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("installation.updates.loading")}
+              gap="tight"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )
         : history.state === "error" && history.rows.length === 0
         ? (

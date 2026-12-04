@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
+import { NoAccess } from "../../app/no-access.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 import type { Health } from "./model.ts";
 import type { ConnectionOutcome } from "./outcomes.ts";
@@ -232,18 +234,20 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
         : null}
       {state === "loading"
         ? (
-          <UI.Stack
-            aria-label={translate("settings.connections.loading")}
-            gap="compact"
-            role="status"
-          >
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-          </UI.Stack>
+          <LoadingArea page>
+            <UI.Stack
+              aria-label={translate("settings.connections.loading")}
+              gap="compact"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          </LoadingArea>
         )
         : state === "error"
         ? (
-          <UI.ErrorState
+          <LoadFailed
             action={
               <UI.Button
                 onClick={props.onReload}
@@ -258,11 +262,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
           />
         )
         : state === "forbidden"
-        ? (
-          <UI.AlertBanner tone="information">
-            {translate("settings.connections.forbidden")}
-          </UI.AlertBanner>
-        )
+        ? <NoAccess page={translate("settings.connections.title")} />
         : (
           <>
             {!canManage
