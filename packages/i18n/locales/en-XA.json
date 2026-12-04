@@ -9291,5 +9291,7 @@
   "tasks.video.sceneRow": "⟦Šçëñë {number} ŧë⟧",
   "tasks.stepApproval.video.lastRound": "⟦Ŧĥïš ïš ŧĥë ļàšŧ ŕôûñð. Ïƒ ÿôû àšķ ƒôŕ çĥàñĝëš, ŧĥë ŕûñ šŧôþš ŵïŧĥôûŧ þûƀļïšĥïñĝ à ṽïðëô. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "files.detail.duration": "⟦Ðûŕàŧïôñ…⟧",
-  "files.preview.unplayableVideo": "⟦Ŧĥïš ṽïðëô çàñ'ŧ ƀë þļàÿëð ĥëŕë. ŧëšŧ çôþÿ⟧"
+  "files.preview.unplayableVideo": "⟦Ŧĥïš ṽïðëô çàñ'ŧ ƀë þļàÿëð ĥëŕë. ŧëšŧ çôþÿ⟧",
+  "tasks.conversation.stage.titleDone": "⟦{number} · {name} · Ðôñë ŧëšŧ ç⟧",
+  "tasks.conversation.stage.allDone": "⟦Ëṽëŕÿ šŧàĝë ïš ðôñë ŧëšŧ⟧"
 }

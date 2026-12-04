@@ -102,22 +102,28 @@ export function RunMediaPanel(
         <div key={scene.number} role="listitem" {...attributes(scene)}>
           <UI.StackedRow
             flush
-            title={t("tasks.video.sceneRow", { number: scene.number })}
-            status={badge(scene)}
+            title={
+              <UI.Inline gap="compact" data-scene-line="true">
+                <UI.Inline gap="compact">
+                  {t("tasks.video.sceneRow", { number: scene.number })}
+                  {badge(scene)}
+                </UI.Inline>
+                <UI.Text>{shows(scene)}</UI.Text>
+                {scene.state === "ready"
+                  ? (
+                    <UI.Inline gap="compact">
+                      <UI.MediaPoster />
+                      <UI.Text variant="caption">{facts(scene)}</UI.Text>
+                    </UI.Inline>
+                  )
+                  : facts(scene) === ""
+                  ? null
+                  : <UI.Text variant="caption">{facts(scene)}</UI.Text>}
+              </UI.Inline>
+            }
             titleLines="wrap"
           >
-            <UI.Text>{shows(scene)}</UI.Text>
             {stateLine(scene)}
-            {scene.state === "ready"
-              ? (
-                <UI.Inline gap="compact">
-                  <UI.MediaPoster />
-                  <UI.Text variant="caption">{facts(scene)}</UI.Text>
-                </UI.Inline>
-              )
-              : facts(scene) === ""
-              ? null
-              : <UI.Text variant="caption">{facts(scene)}</UI.Text>}
           </UI.StackedRow>
         </div>
       ))}

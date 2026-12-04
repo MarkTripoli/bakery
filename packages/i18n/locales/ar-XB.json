@@ -9291,5 +9291,7 @@
   "tasks.video.sceneRow": "⟪Scene {number}⟫",
   "tasks.stepApproval.video.lastRound": "⟪This is the last round. If you ask for changes, the run stops without publishing a video.⟫",
   "files.detail.duration": "⟪Duration⟫",
-  "files.preview.unplayableVideo": "⟪This video can't be played here.⟫"
+  "files.preview.unplayableVideo": "⟪This video can't be played here.⟫",
+  "tasks.conversation.stage.titleDone": "⟪{number} · {name} · Done⟫",
+  "tasks.conversation.stage.allDone": "⟪Every stage is done⟫"
 }

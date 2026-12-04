@@ -6613,6 +6613,79 @@ test.describe("a video task", () => {
     await still(page, "task-video-scene-rows");
   });
 
+  test("a scene row keeps its number, state, what it shows, clip and cost on one line where the pane is wide (#442)", async ({ page }) => {
+    test.skip(isPhone(page), "the phone row wraps by design");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openContentRun(
+      page,
+      [["brief", "completed"]],
+      {
+        task: { ...videoTask, status: "active", currentRunId: runId },
+      },
+      videoRead({
+        scenes: videoRead().scenes.map((scene) =>
+          scene.number === 1 ? { ...scene, shows: "The dashboard" } : scene
+        ),
+      }),
+    );
+    const row = videoPanel(page).locator('[role="listitem"][data-scene="1"]');
+    const line = row.locator("[data-scene-line]");
+    const label = line.locator('> [data-ui-component="inline"]').first();
+    const badge = label.locator('[data-ui-component="badge"]');
+    const shows = line.getByText("The dashboard");
+    const facts = line.getByText("0:06 · $0.40");
+    await expect(facts).toBeVisible();
+    const middle = async (target: typeof line) => {
+      const box = (await target.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    const centers = [
+      await middle(label),
+      await middle(shows),
+      await middle(facts),
+    ];
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(8);
+    const labelBox = (await label.boundingBox())!;
+    const badgeBox = (await badge.boundingBox())!;
+    expect(badgeBox.x).toBeLessThan(labelBox.x + 120);
+  });
+
+  test("a completed video run shows every stage done and no current stage (#442)", async ({ page }) => {
+    const done = (key: string) => ({ key, state: "done" });
+    await openContentRun(
+      page,
+      [["brief", "completed"]],
+      {
+        task: { ...videoTask, status: "completed", currentRunId: runId },
+      },
+      videoRead({
+        stages: ["script", "storyboard", "scenes", "cut", "approve", "publish"]
+          .map(done),
+      }),
+    );
+    await expect(stageStrip(page).locator('[aria-current="step"]'))
+      .toHaveCount(0);
+    await expect(stageStrip(page)).not.toContainText("Current stage");
+    if (isPhone(page)) {
+      await expect(stageStrip(page)).toContainText("Every stage is done");
+    } else {
+      for (
+        const [number, name] of [
+          [1, "Script"],
+          [2, "Storyboard"],
+          [3, "Scenes"],
+          [4, "Cut"],
+          [5, "Approve"],
+          [6, "Publish"],
+        ] as const
+      ) {
+        await expect(stageStrip(page)).toContainText(
+          `${number} · ${name} · Done`,
+        );
+      }
+    }
+  });
+
   test("a re-cut shows the Cut stage while the approval is done (#442)", async ({ page }) => {
     const done = (key: string) => ({ key, state: "done" });
     await openContentRun(

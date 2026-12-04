@@ -3984,6 +3984,8 @@
   "tasks.conversation.stage.automatic": "Automatic",
   "tasks.conversation.stage.title": "{number} · {name}",
   "tasks.conversation.stage.titleCurrent": "{number} · {name} · Current stage",
+  "tasks.conversation.stage.titleDone": "{number} · {name} · Done",
+  "tasks.conversation.stage.allDone": "Every stage is done",
   "tasks.conversation.sheet.close": "Close plan",
   "tasks.conversation.stage.planningOnly": "Planning only",
   "tasks.conversation.stage.planningOnlyHint.off": "Turn on to stop after the plan, so no run starts.",

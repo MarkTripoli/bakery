@@ -62,10 +62,13 @@ function isVideoStage(key: string): key is StageId {
 
 export function videoStage(
   stages: readonly Readonly<{ key: string; state: string }>[],
-): StageId {
+): StageId | null {
   const known = stages.flatMap((stage) =>
     isVideoStage(stage.key) ? [{ key: stage.key, state: stage.state }] : []
   );
+  if (known.length > 0 && known.every((stage) => stage.state === "done")) {
+    return null;
+  }
   const live = known.find((stage) =>
     stage.state === "running" || stage.state === "failed"
   );
