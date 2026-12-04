@@ -57,6 +57,7 @@ export type {
   WorkflowNode,
   WorkflowOutputSlot,
   WorkflowReferenceNode,
+  WorkflowRouteGate,
   WorkflowRouteHandoff,
   WorkflowRouteNode,
   WorkflowRouteSeat,

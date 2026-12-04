@@ -425,6 +425,10 @@ export type WorkflowRouteSeat = {
   handsTo: string[];
   step: WorkflowActionNode;
 };
+export type WorkflowRouteGate = {
+  to: string;
+  after: string[];
+};
 export type WorkflowRouteNode = {
   kind: "route";
   id: string;
@@ -434,6 +438,7 @@ export type WorkflowRouteNode = {
   escalation: string;
   maxHops: number;
   maxPingPong?: number | undefined;
+  gates?: WorkflowRouteGate[] | undefined;
   exits: string[];
   seats: WorkflowRouteSeat[];
 };
@@ -692,6 +697,19 @@ const routeSeatSchema = z.object({
   "One seat of a route: the action step that runs each visit, with the seat id as its id and role, and the paths it may hand the work to.",
 );
 
+const routeGateSchema = z.object({
+  to: z.string().regex(IDENTIFIER).describe(
+    "The seat or exit the gate guards; the work cannot go there until every seat in after has had a turn.",
+  ),
+  after: z.array(
+    described(z.string().regex(IDENTIFIER), "A seat of the same route."),
+  ).min(1).max(WORKFLOW_COMPILER_LIMITS.routeSeats).describe(
+    "Seats that must each have had a turn in this run of the route, in the order the work is sent to them when one is still owed a turn.",
+  ),
+}).strict().describe(
+  "One gate of a route: a seat or exit that only opens once the listed seats have each had a turn.",
+);
+
 const routeNodeSchema = z.object({
   kind: z.literal("route").describe(
     "Tag marking a route, where each visit's handoff picks the next seat.",
@@ -709,6 +727,11 @@ const routeNodeSchema = z.object({
     WORKFLOW_COMPILER_LIMITS.routeMaxHops,
   ).optional().describe(
     "Most times the same two seats may pass the work between them in one run of the route; the next such handoff sends it to the escalation seat for the deciding visit instead. Absent means three.",
+  ),
+  gates: z.array(routeGateSchema).min(1).max(
+    WORKFLOW_COMPILER_LIMITS.routeSeats + WORKFLOW_COMPILER_LIMITS.routeExits,
+  ).optional().describe(
+    "Gates in authored order, at most one per seat or exit; absent means no handoff waits on another seat's turn. The deciding visit after the hop limit is not gated.",
   ),
   exits: z.array(
     described(z.string().regex(IDENTIFIER), "Exit identifier."),

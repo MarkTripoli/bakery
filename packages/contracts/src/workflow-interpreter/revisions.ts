@@ -8,6 +8,7 @@ import {
   nextStepWithGroups,
   nextStepWithLoopBounds,
   nextStepWithLoops,
+  nextStepWithRouteGates,
   nextStepWithRoutePingPong,
   nextStepWithRoutes,
   type RunState,
@@ -29,9 +30,10 @@ export const INTERPRETER_REVISIONS: Readonly<
   "5": nextStepWithCollectedLoops,
   "6": nextStepWithRoutes,
   "7": nextStepWithRoutePingPong,
+  "8": nextStepWithRouteGates,
 });
 
-export const CURRENT_INTERPRETER_REVISION = "7";
+export const CURRENT_INTERPRETER_REVISION = "8";
 
 /**
  * What a run freezes at admission so a later deploy cannot change how it runs:

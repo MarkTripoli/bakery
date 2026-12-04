@@ -61,7 +61,7 @@ const withCases = (
 const asRevision3 = { interpreter: nextStepWithLoops };
 
 Deno.test("revision 3 is the forEach interpreter, kept beside the current one; revisions 1 and 2 refuse a forEach by name", async () => {
-  assertEquals(CURRENT_INTERPRETER_REVISION, "7");
+  assertEquals(CURRENT_INTERPRETER_REVISION, "8");
   assertEquals(Object.keys(INTERPRETER_REVISIONS), [
     "1",
     "2",
@@ -69,7 +69,7 @@ Deno.test("revision 3 is the forEach interpreter, kept beside the current one; r
     "4",
     "5",
     "6",
-    "7",
+    "8",
   ]);
   assert(INTERPRETER_REVISIONS["3"] === nextStepWithLoops);
   const document = await compiled([

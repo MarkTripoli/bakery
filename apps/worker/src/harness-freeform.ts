@@ -41,13 +41,16 @@ export type FreeformRoute = Readonly<{
   handsTo: readonly string[];
   deciding?: boolean;
   pingPongWith?: string;
+  gatedFor?: string;
   fromSeat?: string;
   fromSummary?: string;
 }>;
 
 function receivedFrom(route: FreeformRoute): string {
   if (route.fromSeat === undefined) return "";
-  const handed = route.pingPongWith === undefined
+  const handed = route.gatedFor !== undefined
+    ? `tried to hand this work to "${route.gatedFor}", which only opens once you have had your turn`
+    : route.pingPongWith === undefined
     ? "handed this work to you"
     : `tried to hand this work to "${route.pingPongWith}"`;
   return `\n\n"${route.fromSeat}" ${handed}:\n${route.fromSummary}`;

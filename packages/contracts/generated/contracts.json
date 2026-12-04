@@ -90033,6 +90033,12 @@
                   "minLength": 0,
                   "maxLength": 64
                 },
+                "gatedFor": {
+                  "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 64
+                },
                 "fromSeat": {
                   "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
                   "type": "string",
@@ -90088,6 +90094,12 @@
             },
             "pingPongWith": {
               "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 64
+            },
+            "gatedFor": {
+              "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
               "type": "string",
               "minLength": 0,
               "maxLength": 64
@@ -230084,6 +230096,12 @@
                           "minLength": 0,
                           "maxLength": 64
                         },
+                        "gatedFor": {
+                          "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 64
+                        },
                         "fromSeat": {
                           "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
                           "type": "string",
@@ -348012,6 +348030,12 @@
               "minLength": 0,
               "maxLength": 64
             },
+            "gatedFor": {
+              "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 64
+            },
             "fromSeat": {
               "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
               "type": "string",
@@ -348067,6 +348091,12 @@
         },
         "pingPongWith": {
           "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "gatedFor": {
+          "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
           "type": "string",
           "minLength": 0,
           "maxLength": 64
@@ -488403,6 +488433,12 @@
                     },
                     "pingPongWith": {
                       "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 64
+                    },
+                    "gatedFor": {
+                      "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
                       "type": "string",
                       "minLength": 0,
                       "maxLength": 64
