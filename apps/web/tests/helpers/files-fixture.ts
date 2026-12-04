@@ -316,6 +316,7 @@ export type FilesOptions = {
   entriesFail?: boolean;
   /** Every folder read after the first page fails. */
   failAfterFirstPage?: boolean;
+  holdAfterFirstPage?: boolean;
   /** More people than one page of 100, to show the Made by filter reads every page. */
   principalCount?: number;
   /** An account that was switched off, whose files are still there. */
@@ -397,6 +398,9 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
       const url = new URL(route.request().url());
       const id = url.pathname.split("/")[4]!;
       seen.entries.push(id);
+      if (options.holdAfterFirstPage && url.searchParams.has("cursor")) {
+        return;
+      }
       if (
         options.entriesFail ||
         (options.failAfterFirstPage && url.searchParams.has("cursor"))

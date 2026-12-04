@@ -5,6 +5,7 @@ import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { readsSettled } from "./helpers/reads-settled.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 registerPageHealth(test);
 
@@ -61,6 +62,7 @@ type Options = {
   status?: Record<string, unknown>;
   scheduleReadStatus?: number;
   failScheduleReadsUntilRetry?: boolean;
+  failEveryReadUntilRetry?: boolean;
   hold?: Promise<void>;
 };
 
@@ -119,7 +121,9 @@ async function fixture(page: Page, options: Options = {}) {
     staleOffsite: false,
     stalePointInTime: false,
     failScheduleReads: options.failScheduleReadsUntilRetry === true,
+    failEveryRead: options.failEveryReadUntilRetry === true,
   };
+  const refused = () => problem(503, "DEPENDENCY_UNAVAILABLE");
   await page.route(
     "**/v1/installation/status",
     (route) =>
@@ -142,6 +146,7 @@ async function fixture(page: Page, options: Options = {}) {
     (url) => url.pathname === "/v1/installation/backups/status",
     async (route) => {
       await options.hold;
+      if (next.failEveryRead) return route.fulfill(refused());
       return route.fulfill(json({
         state: "protected",
         lastGoodBackupAt: hoursAgo(3),
@@ -201,8 +206,8 @@ async function fixture(page: Page, options: Options = {}) {
           ),
         );
       }
-      if (next.failScheduleReads) {
-        return route.fulfill(problem(503, "DEPENDENCY_UNAVAILABLE"));
+      if (next.failScheduleReads || next.failEveryRead) {
+        return route.fulfill(refused());
       }
       await options.hold;
       return route.fulfill(json(server.schedule));
@@ -246,6 +251,7 @@ async function fixture(page: Page, options: Options = {}) {
         };
         return route.fulfill(json(server.offsite));
       }
+      if (next.failEveryRead) return route.fulfill(refused());
       return route.fulfill(json(server.offsite));
     },
   );
@@ -285,6 +291,7 @@ async function fixture(page: Page, options: Options = {}) {
         };
         return route.fulfill(json(server.pointInTime));
       }
+      if (next.failEveryRead) return route.fulfill(refused());
       return route.fulfill(json(server.pointInTime));
     },
   );
@@ -1030,6 +1037,27 @@ for (
       await tryAgain.click();
       await expect(schedule(page)).toBeVisible();
       expect(sent.reads.schedule).toBeGreaterThan(reads);
+    });
+
+    test("every read failed: one block with the scene, and Try again reads all of them", async ({ page }) => {
+      test.setTimeout(laneBudgetMs(120_000));
+      const { next } = await fixture(page, { failEveryReadUntilRetry: true });
+      await page.goto("/installation/backups/settings");
+      const failed = page.locator("[data-result='load-failed']");
+      await expect(failed).toHaveCount(1);
+      await expect(failed).toContainText(
+        "Backup settings could not be loaded.",
+      );
+      await expectScene(failed, "server-error");
+      await expect(page.locator("[data-section]")).toHaveCount(0);
+      await page.mouse.move(5, 5);
+      await still(page, "settings-every-read-failed");
+      next.failEveryRead = false;
+      await failed.getByRole("button", { name: "Try again" }).click();
+      await expect(schedule(page)).toBeVisible();
+      await expect(offsite(page)).toBeVisible();
+      await expect(pitr(page)).toBeVisible();
+      await expect(service(page)).toBeVisible();
     });
 
     test("loading: skeleton rows with the label", async ({ page }) => {

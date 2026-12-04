@@ -1,7 +1,7 @@
 import * as UI from "@bakery/ui";
 import type { SandboxProvider } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 import {
   MAX_SPEND_CAP_USD,
   MAX_TIME_LIMIT_HOURS,
@@ -135,7 +135,7 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
   if (state === "loading") {
     return (
       <UI.SettingsContent data-page="installation-sandbox-provider">
-        <LoadingArea>
+        <LoadingArea page>
           <UI.Stack aria-busy="true" gap="compact">
             <UI.Skeleton shape="row" />
             <UI.Skeleton shape="row" />
@@ -147,7 +147,7 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
   if (state === "error") {
     return (
       <UI.SettingsContent data-page="installation-sandbox-provider">
-        <UI.ErrorState
+        <LoadFailed
           action={
             <UI.Button
               onClick={props.onRetry}

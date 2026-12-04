@@ -126,7 +126,7 @@ export async function prepareGlobalSkillInstall(options: {
   const installs: GlobalSkillInstall[] = [];
   const reactivations: GlobalSkillReactivation[] = [];
   let principalReady = false;
-  for (const bundled of packages) {
+  for (const [listRank, bundled] of packages.entries()) {
     const skillId = await globalSkillId(organizationId, bundled.slug);
     const existing = await transaction.query<{
       id: string;
@@ -182,6 +182,7 @@ export async function prepareGlobalSkillInstall(options: {
       slug: bundled.slug,
       name: bundled.name,
       packageSlug: bundled.slug,
+      listRank,
     });
     if (own === undefined) {
       await insertGlobalSkillIdentity(

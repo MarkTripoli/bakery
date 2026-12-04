@@ -208,6 +208,7 @@ export type LoopWorld = {
     workerHostId: string;
     principalId: string;
   }>;
+  buildNextPhase(headSha: string): Promise<{ stepId: string }>;
   /** Admits and runs `repair@iteration`, reporting `headSha`. */
   repair(
     iteration: number,
@@ -414,6 +415,7 @@ export async function openLoopWorld(
      */
     plan?: {
       readonly repairs: number;
+      readonly phases?: boolean;
       readonly limits?: {
         readonly wallClock?: string;
         readonly maxCostUsd?: number;
@@ -442,6 +444,7 @@ export async function openLoopWorld(
         name: `plan-loop-${suffix}`,
         agents: bindings,
         repairs: options.plan?.repairs ?? 2,
+        phases: options.plan?.phases,
         limits: options.plan?.limits,
       }),
     );
@@ -567,6 +570,7 @@ export async function openLoopWorld(
     const stepKey = planStepKey(
       logical as Parameters<typeof planStepKey>[0],
       logicalIteration,
+      phase,
     );
     const iteration = 0;
     // The engine completes a projection step itself (no job): settle admits and
@@ -650,6 +654,16 @@ export async function openLoopWorld(
     };
   };
 
+  let phase = options.plan?.phases === true ? 1 : 0;
+  const buildCandidate = async (headSha: string) => {
+    const implement = await admit("implement", 0);
+    const done = await harnessResult(
+      implement.stepId,
+      "harness.implement",
+      headSha,
+    );
+    return { stepId: implement.stepId, ...done };
+  };
   const world: LoopWorld = {
     fixture,
     repository,
@@ -665,13 +679,11 @@ export async function openLoopWorld(
           sha256: "d".repeat(64),
         },
       });
-      const implement = await admit("implement", 0);
-      const done = await harnessResult(
-        implement.stepId,
-        "harness.implement",
-        headSha,
-      );
-      return { stepId: implement.stepId, ...done };
+      return await buildCandidate(headSha);
+    },
+    async buildNextPhase(headSha) {
+      phase += 1;
+      return await buildCandidate(headSha);
     },
     async repair(iteration, headSha, host) {
       const repair = await admit("repair", iteration);
@@ -997,6 +1009,7 @@ export async function withReviewedRun<T>(
     /** Run the reviewed workflow as a compiled plan (#397). */
     plan?: {
       readonly repairs: number;
+      readonly phases?: boolean;
       readonly limits?: { wallClock?: string; maxCostUsd?: number };
     };
     seed?: Readonly<Record<string, Outcome>>;

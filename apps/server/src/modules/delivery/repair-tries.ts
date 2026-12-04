@@ -4,6 +4,7 @@ import {
 } from "@bakery/contracts/review-evidence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { formatMicroUsd, parseMicroUsd } from "../work/budget.ts";
+import { isInLoopItem, loopItemOf } from "./plan-run-view.ts";
 
 /**
  * One repair try of a run's review and repair loop, derived from what the run
@@ -57,8 +58,8 @@ export type TryStep = {
 export function tryOfStep(
   step: Pick<TryStep, "stepKey" | "iteration">,
 ): number {
-  const marked = /@(\d+)\./.exec(step.stepKey);
-  return marked === null ? step.iteration : Number(marked[1]);
+  const marked = [...step.stepKey.matchAll(/@(\d+)\./g)].at(-1);
+  return marked === undefined ? step.iteration : Number(marked[1]);
 }
 
 /**
@@ -111,6 +112,7 @@ export function deriveRepairTries(
 type CycleRow = {
   id: string;
   ordinal: number;
+  review_step_key: string | null;
   created_at: Date;
   blocking_count: number;
   blocking: string[];
@@ -132,8 +134,19 @@ export async function readRepairTries(
   input: { readonly organizationId: string; readonly runId: string },
 ): Promise<RepairTryRecord[]> {
   const blockingSeverities = REVIEW_SEVERITIES.filter(isBlockingSeverity);
+  const run = await transaction.query<{ snapshot: unknown }>(
+    `select snapshot from bakery.workflow_runs
+      where organization_id = $1 and id = $2`,
+    [input.organizationId, input.runId],
+  );
+  const snapshot = run.rows[0]?.snapshot;
   const cycles = await transaction.query<CycleRow>(
     `select cycle.id, cycle.ordinal, cycle.created_at, cycle.blocking_count,
+            (
+              select step.step_key from bakery.run_steps step
+               where step.organization_id = cycle.organization_id
+                 and step.id = cycle.run_step_id
+            ) as review_step_key,
             coalesce((
               select array_agg(finding.fingerprint order by finding.fingerprint)
                 from bakery.review_findings finding
@@ -167,10 +180,17 @@ export async function readRepairTries(
       where step.organization_id = $1 and step.run_id = $2`,
     [input.organizationId, input.runId],
   );
+  const item = loopItemOf(
+    snapshot,
+    cycles.rows.at(-1)?.review_step_key ?? null,
+  );
+  const inItem = cycles.rows.filter((row) =>
+    loopItemOf(snapshot, row.review_step_key) === item
+  );
   return deriveRepairTries(
-    cycles.rows.map((row) => ({
+    inItem.map((row, ordinal) => ({
       id: row.id,
-      ordinal: row.ordinal,
+      ordinal,
       createdAt: row.created_at,
       blockingCount: row.blocking_count,
       blocking: row.blocking,
@@ -180,8 +200,8 @@ export async function readRepairTries(
         failedChecks: row.failed_checks ?? 0,
       },
     })),
-    steps.rows.map((row) => ({
-      stepKey: row.step_key,
+    steps.rows.filter((row) => isInLoopItem(item, row.step_key)).map((row) => ({
+      stepKey: item === "" ? row.step_key : row.step_key.slice(item.length + 1),
       iteration: row.iteration,
       startedAt: row.started_at,
       costUsd: row.cost,

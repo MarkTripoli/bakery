@@ -1108,7 +1108,7 @@ Deno.test("limits, durations, agents and step agent versions", async () => {
     ],
     [
       "wallClock above the ceiling",
-      withLimits({ wallClock: "25h" }),
+      withLimits({ wallClock: "169h" }),
       [{ path: "/limits/wallClock", code: "timeout_exceeds_ceiling" }],
     ],
     [

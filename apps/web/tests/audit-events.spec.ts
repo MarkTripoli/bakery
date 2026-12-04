@@ -5,6 +5,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
 import { goOffline } from "./helpers/go-offline.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 /** The phone draws events as a list of rows; a wide screen draws a table. */
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 744;
@@ -509,6 +510,10 @@ test.describe("organization audit log", () => {
       .toBeVisible();
     await expect(page.getByText("Check your connection, then try again."))
       .toBeVisible();
+    await expectScene(
+      page.locator('[data-ui-component="errorState"]'),
+      "server-error",
+    );
     await shot(page, "audit-error");
     state.failing = false;
     await page.getByRole("button", { name: "Try again" }).click();

@@ -52,6 +52,7 @@ function StateError({
 }) {
   return (
     <UI.ErrorState
+      scene={kind === "offline" ? "offline" : "server-error"}
       state={busy ? "retrying" : "default"}
       title={translate(`machines.${kind}.title` as never)}
       description={translate(`machines.${kind}.description` as never)}
@@ -238,6 +239,7 @@ export function MachinesPage() {
           : rows.length === 0 && !workers.isPending
           ? (
             <UI.EmptyState
+              scene="empty-workers"
               title={translate("machines.empty.title")}
               description={translate(
                 (isAdmin

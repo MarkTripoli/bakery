@@ -62,7 +62,7 @@ import {
   type Words,
   workflowsBehind,
 } from "./library/skills-state.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** A card's own small failure: what did not load, and Try again. */
 function CardError(
@@ -1025,7 +1025,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
         {breadcrumbs}
         <UI.SettingsContent data-testid="skill-page" variant="wide">
           {heading}
-          <LoadingArea>
+          <LoadingArea page>
             <UI.Stack gap="standard" aria-busy="true">
               <UI.Text variant="muted" role="status">
                 {translate("library.skill.loading")}
@@ -1063,7 +1063,8 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
               />
             )
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={read.error}
                 title={translate(
                   offline ? "library.offlineTitle" : "library.skill.error",
                 )}

@@ -1440,7 +1440,7 @@ export function OrganizationAccessPage({
           : undefined}
         notice={
           <>
-            {waitingOffline ? <OfflineRead /> : null}
+            {waitingOffline ? <OfflineRead page /> : null}
             {refused
               ? (
                 <NoAccess

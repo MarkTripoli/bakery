@@ -334,7 +334,7 @@ export function ScimConnectionPage() {
           </UI.Text>
         </UI.Stack>
         {offline && connection.isPending && !forbidden
-          ? <OfflineRead />
+          ? <OfflineRead page />
           : notice
           ? (
             <UI.AlertBanner

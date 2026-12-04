@@ -44,7 +44,7 @@ import {
 } from "./library/skill-update-state.ts";
 import { fileSize, usedByGroups } from "./library/skills-state.ts";
 import { useCanChangeSkill } from "./library/useCanChangeSkill.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const POLL_MS = 1500;
 
@@ -451,7 +451,7 @@ function UpdateBody({ skill }: { readonly skill: SkillResponse }) {
   }
   if (check.isPending || source.isPending) {
     return frame(
-      <LoadingArea>
+      <LoadingArea page>
         <UI.Text role="status" variant="muted">
           {translate("library.skills.update.reading")}
         </UI.Text>
@@ -462,7 +462,8 @@ function UpdateBody({ skill }: { readonly skill: SkillResponse }) {
   }
   if (check.isError) {
     return frame(
-      <UI.ErrorState
+      <LoadFailed
+        error={check.error}
         action={retry}
         description={translate("library.error.description")}
         title={translate("library.skills.update.checkFailed")}
@@ -554,7 +555,8 @@ export function SkillUpdatePage({ skillId }: { readonly skillId: string }) {
   );
   const body = read.isError
     ? (
-      <UI.ErrorState
+      <LoadFailed
+        error={read.error}
         action={
           <UI.Button onClick={() => void read.refetch()} variant="secondary">
             {translate("library.retry")}
@@ -566,7 +568,7 @@ export function SkillUpdatePage({ skillId }: { readonly skillId: string }) {
     )
     : skill === undefined || canChange === undefined
     ? (
-      <LoadingArea>
+      <LoadingArea page>
         <UI.Skeleton shape="row" />
       </LoadingArea>
     )

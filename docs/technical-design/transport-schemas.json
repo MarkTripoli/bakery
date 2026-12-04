@@ -831,7 +831,7 @@
           "description": "Complete definition of the new kind version: its key, name, description, whether it is text, the facts the engine may read and the platform rule types it composes. It contains declarations only; there is no field that accepts code, a script or a URL, which is what keeps customer logic out of the publication path."
         }
       ],
-      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
+      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
       "rules": [
         "Idempotency-Key required. Admin only. The server assigns revision = expectedRevision + 1 and never accepts a client revision. The path organization and kind key must be the caller's own, otherwise the answer is RESOURCE_NOT_FOUND; a key that does not exist yet is created by the first publication at revision 1. A stale expectedRevision is PRECONDITION_FAILED and writes nothing. Publication is audited as artifactKindVersions.create and announced as artifactKinds.published. A definition must stay within 65,536 canonical bytes so every publisher reports the same digest for the same definition."
       ],
@@ -9818,6 +9818,47 @@
             "maxLength": 4000
           },
           "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present."
+        },
+        {
+          "name": "phase",
+          "type": "DocumentPhase",
+          "required": false,
+          "description": "The one phase of the plan this step builds; absent when the step builds the whole plan."
+        }
+      ]
+    },
+    "DocumentPhase": {
+      "description": "One numbered phase of a plan or structure outline, read from its headings when the document was published.",
+      "fields": [
+        {
+          "name": "number",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "minimum": 1,
+            "maximum": 12
+          },
+          "description": "Position of the phase in the document, counted from 1."
+        },
+        {
+          "name": "total",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "minimum": 1,
+            "maximum": 12
+          },
+          "description": "How many phases the document has."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "Title written on the phase heading."
         }
       ]
     },
@@ -23595,19 +23636,25 @@
       "fields": [
         "loop",
         "pass",
-        "max"
+        "max",
+        "phase"
       ],
       "fieldTypes": {
         "loop": "enum(repeat|forEach|route)",
         "pass": "integer",
-        "max": "integer"
+        "max": "integer",
+        "phase": "DocumentPhase"
       },
+      "optionalFields": [
+        "phase"
+      ],
       "nullableFields": [],
       "description": "One loop a run step sits in and which time round it this is.",
       "fieldDescriptions": {
         "loop": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats.",
         "pass": "Which round, item or turn this is, counted from 1.",
-        "max": "The most this loop can run; in a team the turn equal to it is the deciding one."
+        "max": "The most this loop can run; in a team the turn equal to it is the deciding one.",
+        "phase": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop."
       }
     },
     "RunStepHandoffManifest": {
@@ -25130,9 +25177,11 @@
         "limitStop",
         "seatLimitStop",
         "agentWaitAgentKey",
-        "agentWaitMachines"
+        "agentWaitMachines",
+        "currentPhase"
       ],
       "fieldTypes": {
+        "currentPhase": "DocumentPhase",
         "id": "uuid",
         "kind": "enum(workflow|skill_import)",
         "taskId": "uuid|null",
@@ -25198,9 +25247,11 @@
         "limitStop",
         "seatLimitStop",
         "agentWaitAgentKey",
-        "agentWaitMachines"
+        "agentWaitMachines",
+        "currentPhase"
       ],
       "computedFields": {
+        "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
         "budgetSummary": "Join budget_accounts + outstanding reservations for this run and the applicable installation period under one consistent read snapshot.",
         "workspaceBaseSha": "Base commit reported by the first completed harness step of this run: the step's output baseSha when it is a git SHA, else null. Read from run_steps joined to jobs by harness action; never written to workflow_runs.",
@@ -25211,6 +25262,7 @@
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read."
       },
       "fieldDescriptions": {
+        "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
         "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",
         "taskId": "Task UUID for workflow runs; null for skill import runs.",

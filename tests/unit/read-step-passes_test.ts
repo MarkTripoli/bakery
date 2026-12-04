@@ -56,3 +56,18 @@ Deno.test("a key outside every loop, or one the plan cannot place, has no passes
   assertEquals(stepPassesOf({})("team@1.writer"), []);
   assertEquals(stepPassesOf(null)("team@1.writer"), []);
 });
+
+Deno.test("a loop over plan phases names every step of a time round with the phase it builds (#429)", () => {
+  const retries = { number: 2, total: 4, title: "Show retries" };
+  const passes = stepPassesOf(
+    frozen,
+    new Map([["files@2.fixes@0.draft", retries]]),
+  );
+  assertEquals(passes("files@2.fixes@3.repair"), [
+    { loop: "forEach", pass: 2, max: 5, phase: retries },
+    { loop: "repeat", pass: 3, max: 3 },
+  ]);
+  assertEquals(passes("files@1.fixes@0.draft"), [
+    { loop: "forEach", pass: 1, max: 5 },
+  ]);
+});

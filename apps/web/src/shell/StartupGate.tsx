@@ -226,6 +226,7 @@ export function StartupGate(
     }
     return (
       <UI.ErrorState
+        scene={offline ? "offline" : "server-error"}
         action={
           <UI.Inline gap="compact">
             <UI.Button onClick={onRetry} type="button" variant="secondary">
