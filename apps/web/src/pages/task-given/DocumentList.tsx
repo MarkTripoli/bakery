@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
@@ -13,11 +13,12 @@ export type ListedDocument = Readonly<{
 }>;
 
 export function DocumentList(
-  { documents, unchecked, gone, hidden }: {
+  { documents, unchecked, gone, hidden, children }: {
     readonly documents: readonly ListedDocument[];
     readonly unchecked: number;
     readonly gone: number;
     readonly hidden: number;
+    readonly children?: ReactNode;
   },
 ) {
   const { translate: t } = useI18n();
@@ -59,6 +60,7 @@ export function DocumentList(
           </UI.Inline>
         )
         : null}
+      {children}
       {unchecked === 0
         ? null
         : (

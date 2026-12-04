@@ -470,7 +470,18 @@ export function FileDetails(
             <UI.DescriptionItem
               key={use.id}
               title={<UseTitle use={use} />}
-              description={useLine(use)}
+              description={use.folderPath === null
+                ? useLine(use)
+                : (
+                  <UI.Stack gap="none">
+                    {useLine(use)}
+                    <UI.Text variant="muted">
+                      {translate("files.use.throughFolder", {
+                        path: use.folderPath,
+                      })}
+                    </UI.Text>
+                  </UI.Stack>
+                )}
             />
           ))}
         </UI.DescriptionList>

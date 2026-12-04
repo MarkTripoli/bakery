@@ -93,6 +93,8 @@ Deno.test(
           organizationId: fixture.organizationId,
           runId: seeded.runId,
           stepKey: seeded.stepKey,
+          context: { sessionScopes: [] },
+          principalId: fixture.principalId,
           readerMayRead,
         });
 
@@ -184,6 +186,8 @@ Deno.test(
           organizationId: fixture.organizationId,
           runId: seeded.runId,
           stepKey: seeded.stepKey,
+          context: { sessionScopes: [] },
+          principalId: fixture.principalId,
           readerMayRead: true,
         });
 
@@ -358,6 +362,8 @@ Deno.test(
           organizationId: fixture.organizationId,
           runId: seeded.runId,
           stepKey: seeded.stepKey,
+          context: { sessionScopes: [] },
+          principalId: fixture.principalId,
           readerMayRead,
         });
 
@@ -410,6 +416,8 @@ Deno.test(
           runId: seeded.runId,
           stepKey: seeded.stepKey,
           ...(runStepId === undefined ? {} : { runStepId }),
+          context: { sessionScopes: [] },
+          principalId: fixture.principalId,
           readerMayRead: true,
         });
 

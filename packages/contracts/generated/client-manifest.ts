@@ -127734,7 +127734,7 @@ export const clientManifest = {
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "Id of the run's input pin."
+                "description": "Id of the record that pinned the version for the run."
               },
               "workItemId": {
                 "type": "string",
@@ -127758,7 +127758,7 @@ export const clientManifest = {
                   {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "The run input that named the file by its storage path; null when the input named the version directly. Pins are per run, so no step is recorded."
+                    "description": "The run input that named the file or its folder by storage path; null when the input named the version directly. Pins are per run, so no step is recorded."
                   },
                   {
                     "type": "null",
@@ -127767,11 +127767,25 @@ export const clientManifest = {
                 ],
                 "description": "StorageFileUse.inputName may be null in this transport value."
               },
+              "folderPath": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The folder the run read this file through; null when the input named the file itself, or when the reader may not see that folder."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "StorageFileUse.folderPath may be null in this transport value."
+              },
               "versionId": {
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "The artifact version the run pinned."
+                "description": "The version the run pinned."
               },
               "revision": {
                 "type": "integer",
@@ -127792,12 +127806,13 @@ export const clientManifest = {
               "workItemTitle",
               "runId",
               "inputName",
+              "folderPath",
               "versionId",
               "revision",
               "usedAt"
             ],
             "additionalProperties": false,
-            "description": "One run that used a storage-tree file: the run pinned one of the file's versions as an input when it was admitted, and keeps that version even if the file changes or is deleted."
+            "description": "One run that used a storage-tree file: the run pinned one of the file's versions when it was admitted, directly or through a folder, and keeps that version even if the file changes or is deleted."
           },
           "description": "StorageFileUse items in this cursor page. Page<StorageFileUse>.items must contain at most 100 items."
         },
@@ -139382,21 +139397,113 @@ export const clientManifest = {
               "sizeBytes"
             ],
             "additionalProperties": false,
-            "description": "The documents the step was given that the reader may still see. Each array item follows this format."
+            "description": "The single documents the step was given that the reader may still see; files that came through a folder are listed under folders. Each array item follows this format."
           },
-          "description": "The documents the step was given that the reader may still see."
+          "description": "The single documents the step was given that the reader may still see; files that came through a folder are listed under folders."
+        },
+        "folders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Id of the run's folder snapshot."
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 4096,
+                "description": "The folder's path as the run named it. GivenFolder.path must contain at most 4096 characters."
+              },
+              "pinnedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "When the run started and pinned the folder."
+              },
+              "files": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "entryId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The file in the storage tree."
+                    },
+                    "versionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The version the run pinned when it started."
+                    },
+                    "path": {
+                      "type": "string",
+                      "maxLength": 4096,
+                      "description": "The file's path relative to the pinned folder, as it was at start. GivenFolderFile.path must contain at most 4096 characters."
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "That version's number. GivenFolderFile.version must be at least 1."
+                    },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Size of the pinned version in bytes. GivenFolderFile.sizeBytes must be at least 0."
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "as_given",
+                        "changed_since",
+                        "deleted_since"
+                      ],
+                      "description": "as_given while that version is still the file's current one; changed_since once a newer version exists; deleted_since once the file was moved to the trash."
+                    }
+                  },
+                  "required": [
+                    "entryId",
+                    "versionId",
+                    "path",
+                    "version",
+                    "sizeBytes",
+                    "state"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The files the reader may still see, in path order. Each array item follows this format."
+                },
+                "description": "The files the reader may still see, in path order. GivenFolder.files must contain at most 200 items."
+              }
+            },
+            "required": [
+              "id",
+              "path",
+              "pinnedAt",
+              "files"
+            ],
+            "additionalProperties": false,
+            "description": "The folders the run pinned that the reader may still see, each with its files. Each array item follows this format."
+          },
+          "description": "The folders the run pinned that the reader may still see, each with its files."
         },
         "documentsHidden": {
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991,
-          "description": "Documents the reader may no longer see, counted but not named. StepGiven.documentsHidden must be at least 0."
+          "description": "Documents and folder files the reader may no longer see, counted but not named. StepGiven.documentsHidden must be at least 0."
         },
         "documentsGone": {
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991,
-          "description": "Documents whose bytes are purged, counted but not named. StepGiven.documentsGone must be at least 0."
+          "description": "Documents and folder files whose bytes are purged, counted but not named. StepGiven.documentsGone must be at least 0."
         },
         "documentsUnchecked": {
           "type": "integer",
@@ -139412,12 +139519,13 @@ export const clientManifest = {
         "facts",
         "factsOmitted",
         "documents",
+        "folders",
         "documentsHidden",
         "documentsGone",
         "documentsUnchecked"
       ],
       "additionalProperties": false,
-      "description": "What a step was given: the sourced-memory facts and pinned documents in use when it started, redacted to the reader."
+      "description": "What a step was given: the sourced-memory facts, pinned documents and pinned folders in use when it started, redacted to the reader."
     },
     "MySlackLink": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

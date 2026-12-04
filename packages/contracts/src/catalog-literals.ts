@@ -1575,6 +1575,8 @@ export type ContractOutputName =
   | "GivenDocument"
   | "GivenDocumentFact"
   | "GivenFact"
+  | "GivenFolder"
+  | "GivenFolderFile"
   | "Group"
   | "GroupFromRole"
   | "GroupMember"

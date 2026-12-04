@@ -39241,6 +39241,7 @@ const transportSchemas = {
         "workItemTitle",
         "runId",
         "inputName",
+        "folderPath",
         "versionId",
         "revision",
         "usedAt"
@@ -39251,28 +39252,31 @@ const transportSchemas = {
         "workItemTitle": "string",
         "runId": "uuid",
         "inputName": "string|null",
+        "folderPath": "string|null",
         "versionId": "uuid",
         "revision": "integer",
         "usedAt": "timestamp"
       },
       "nullableFields": [
-        "inputName"
+        "inputName",
+        "folderPath"
       ],
-      "description": "One run that used a storage-tree file: the run pinned one of the file's versions as an input when it was admitted, and keeps that version even if the file changes or is deleted.",
+      "description": "One run that used a storage-tree file: the run pinned one of the file's versions when it was admitted, directly or through a folder, and keeps that version even if the file changes or is deleted.",
       "fieldDescriptions": {
-        "id": "Id of the run's input pin.",
+        "id": "Id of the record that pinned the version for the run.",
         "workItemId": "The work item the run worked on.",
         "workItemTitle": "That work item's title.",
         "runId": "The run that used the file.",
-        "inputName": "The run input that named the file by its storage path; null when the input named the version directly. Pins are per run, so no step is recorded.",
-        "versionId": "The artifact version the run pinned.",
+        "inputName": "The run input that named the file or its folder by storage path; null when the input named the version directly. Pins are per run, so no step is recorded.",
+        "folderPath": "The folder the run read this file through; null when the input named the file itself, or when the reader may not see that folder.",
+        "versionId": "The version the run pinned.",
         "revision": "That version's number, for 'used version n'.",
         "usedAt": "When the run was admitted and pinned the version."
       }
     },
     "Page<StorageFileUse>": {
       "pageOf": "StorageFileUse",
-      "description": "Cursor page of the runs that used a storage-tree file, newest first, only those whose work item the caller may open. Only a work item's document can be used by a run; a working-area file lists none. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, offsets or totals."
+      "description": "Cursor page of the runs that used a storage-tree file, directly or through a pinned folder, newest first, only those whose work item the caller may open. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, offsets or totals."
     },
     "Page<MergeAttempt>": {
       "pageOf": "MergeAttempt",
@@ -42171,6 +42175,73 @@ const transportSchemas = {
       },
       "description": "One document the step was given, redacted to the reader."
     },
+    "GivenFolder": {
+      "fields": [
+        "id",
+        "path",
+        "pinnedAt",
+        "files"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "path": "string",
+        "pinnedAt": "timestamp",
+        "files": "GivenFolderFile[]"
+      },
+      "fieldBounds": {
+        "path": {
+          "maxLength": 4096
+        },
+        "files": {
+          "maxItems": 200
+        }
+      },
+      "fieldDescriptions": {
+        "id": "Id of the run's folder snapshot.",
+        "path": "The folder's path as the run named it.",
+        "pinnedAt": "When the run started and pinned the folder.",
+        "files": "The files the reader may still see, in path order."
+      },
+      "description": "One folder the run pinned, with the files it gave the step, redacted to the reader."
+    },
+    "GivenFolderFile": {
+      "fields": [
+        "entryId",
+        "versionId",
+        "path",
+        "version",
+        "sizeBytes",
+        "state"
+      ],
+      "fieldTypes": {
+        "entryId": "uuid",
+        "versionId": "uuid",
+        "path": "string",
+        "version": "integer",
+        "sizeBytes": "integer",
+        "state": "enum(as_given|changed_since|deleted_since)"
+      },
+      "fieldBounds": {
+        "path": {
+          "maxLength": 4096
+        },
+        "version": {
+          "min": 1
+        },
+        "sizeBytes": {
+          "min": 0
+        }
+      },
+      "fieldDescriptions": {
+        "entryId": "The file in the storage tree.",
+        "versionId": "The version the run pinned when it started.",
+        "path": "The file's path relative to the pinned folder, as it was at start.",
+        "version": "That version's number.",
+        "sizeBytes": "Size of the pinned version in bytes.",
+        "state": "as_given while that version is still the file's current one; changed_since once a newer version exists; deleted_since once the file was moved to the trash."
+      },
+      "description": "One file a pinned folder gave a step, at the version the run pinned."
+    },
     "RunActivityEntry": {
       "fields": [
         "id",
@@ -42238,6 +42309,7 @@ const transportSchemas = {
         "facts",
         "factsOmitted",
         "documents",
+        "folders",
         "documentsHidden",
         "documentsGone",
         "documentsUnchecked"
@@ -42249,6 +42321,7 @@ const transportSchemas = {
         "facts": "GivenFact[]",
         "factsOmitted": "integer",
         "documents": "GivenDocument[]",
+        "folders": "GivenFolder[]",
         "documentsHidden": "integer",
         "documentsGone": "integer",
         "documentsUnchecked": "integer"
@@ -42279,12 +42352,13 @@ const transportSchemas = {
         "ranAnAgent": "Whether an agent session ran for this step.",
         "facts": "The sourced-memory facts the step was given, each with its state now.",
         "factsOmitted": "How many facts were left out to stay inside the step bound.",
-        "documents": "The documents the step was given that the reader may still see.",
-        "documentsHidden": "Documents the reader may no longer see, counted but not named.",
-        "documentsGone": "Documents whose bytes are purged, counted but not named.",
+        "documents": "The single documents the step was given that the reader may still see; files that came through a folder are listed under folders.",
+        "folders": "The folders the run pinned that the reader may still see, each with its files.",
+        "documentsHidden": "Documents and folder files the reader may no longer see, counted but not named.",
+        "documentsGone": "Documents and folder files whose bytes are purged, counted but not named.",
         "documentsUnchecked": "Documents nothing truthful can be said about, counted but not named."
       },
-      "description": "What a step was given: the sourced-memory facts and pinned documents in use when it started, redacted to the reader."
+      "description": "What a step was given: the sourced-memory facts, pinned documents and pinned folders in use when it started, redacted to the reader."
     },
     "MySlackLink": {
       "fields": [

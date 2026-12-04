@@ -753,7 +753,8 @@ export function createRunControlRegistry(
         OrganizationContextPolicy.RequiredAuthenticatedContext,
     },
     handler: async (context, input) => {
-      const { transaction, organizationId } = requireWorkTransaction(context);
+      const { transaction, organizationId, principalId } =
+        requireWorkTransaction(context);
       const runId = context.params.id;
       const stepKey = context.params.stepKey;
       if (!runId || !stepKey) {
@@ -766,6 +767,8 @@ export function createRunControlRegistry(
         ...(input.runStepId === undefined
           ? {}
           : { runStepId: input.runStepId }),
+        context,
+        principalId,
         readerMayRead: readerMayReadArtifactVersions(context),
       });
       if (given === null) {
@@ -775,6 +778,10 @@ export function createRunControlRegistry(
         ...given,
         facts: [...given.facts],
         documents: [...given.documents],
+        folders: given.folders.map((folder) => ({
+          ...folder,
+          files: [...folder.files],
+        })),
       };
     },
   });
