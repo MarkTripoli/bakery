@@ -10,9 +10,13 @@ type Call = { readonly name: string; readonly input: unknown };
 type Answer = { ok: true; data: unknown } | { ok: false; error: ApiFailure };
 
 const ok = (data: unknown): Answer => ({ ok: true, data });
-const problem = (code: string, retryable = false): Answer => ({
+const problem = (
+  code: string,
+  retryable = false,
+  reason?: string,
+): Answer => ({
   ok: false,
-  error: { kind: "problem", problem: { code, retryable } },
+  error: { kind: "problem", problem: { code, retryable, reason } },
 } as unknown as Answer);
 const network: Answer = { ok: false, error: { kind: "network" } };
 
@@ -283,13 +287,26 @@ Deno.test("a part that keeps failing stops after three retries and Try again res
   run.uploads.close();
 });
 
-Deno.test("full storage says so and does not retry (#446)", async () => {
-  const run = rig({ startUpload: () => problem("STORAGE_QUOTA_EXCEEDED") });
-  run.uploads.add([report()], folder);
-  const failed = await run.reaches("failed");
-  assertEquals(failed.state, { step: "failed", failure: { reason: "quota" } });
-  assertEquals(run.waits, []);
-  run.uploads.close();
+Deno.test("full storage says whose is full and does not retry (#446)", async () => {
+  const cases = [
+    ["organization", "organization"],
+    ["project", "project"],
+    ["personal", "personal"],
+    [undefined, "organization"],
+  ] as const;
+  for (const [reason, full] of cases) {
+    const run = rig({
+      startUpload: () => problem("STORAGE_QUOTA_EXCEEDED", false, reason),
+    });
+    run.uploads.add([report()], folder);
+    const failed = await run.reaches("failed");
+    assertEquals(failed.state, {
+      step: "failed",
+      failure: { reason: "quota", full },
+    });
+    assertEquals(run.waits, []);
+    run.uploads.close();
+  }
 });
 
 Deno.test("a new version asked for on a file that moved on saves over the latest one (#446)", async () => {

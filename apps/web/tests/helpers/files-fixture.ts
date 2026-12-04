@@ -137,12 +137,11 @@ export const TREE: Entry[] = [
   },
   {
     id: 12,
-    parent: null,
+    parent: 9,
     path: "/users/me",
     name: "me",
     kind: "folder",
     policy: "personal",
-    displayName: "Your files",
   },
   {
     id: 13,
@@ -391,7 +390,11 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
     (route) =>
       json(
         route,
-        page_(tree.filter((entry) => entry.parent === null).map(item)),
+        page_(
+          tree.filter((entry) =>
+            entry.parent === null || entry.path === "/users/me"
+          ).map(item),
+        ),
       ),
   );
   await page.route(

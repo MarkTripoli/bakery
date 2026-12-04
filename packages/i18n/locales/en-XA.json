@@ -9199,12 +9199,9 @@
   "files.upload.retry": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
   "files.upload.retryNamed": "⟦Ŧŕÿ àĝàïñ ŵïŧĥ {name} ŧëšŧŧ⟧",
   "files.upload.paused": "⟦Þàûšëð: ÿôû'ŕë ôƒƒļïñë. Ïŧ çôñŧïñûëš ŵĥëñ ŧĥë çôññëçŧïôñ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "files.upload.taken": "⟦{name} ïš àļŕëàðÿ ĥëŕë. ŧëšŧ ç⟧",
   "files.upload.asVersion": "⟦Šàṽë àš ṽëŕšïôñ {number, number} ŧëšŧ çôþÿ⟧",
   "files.upload.keepBoth": "⟦Ķëëþ ƀôŧĥ ŧ⟧",
   "files.upload.saved": "⟦Ûþļôàðëð…⟧",
-  "files.upload.tooLarge": "⟦{name} ïš ļàŕĝëŕ ŧĥàñ {limit}, ŧĥë ɱôšŧ Ɓàķëŕÿ ŧàķëš. Ïŧ ŵàšñ'ŧ ûþļôàðëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
-  "files.upload.quota": "⟦Šàṽïñĝ ñëŵ ƒïļëš ïš þàûšëð: ÿôûŕ ôŕĝàñïžàŧïôñ'š šŧôŕàĝë ïš ƒûļļ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "files.upload.unreadable": "⟦Ɓàķëŕÿ çàñ'ŧ ŕëàð ŧĥïš ķïñð ôƒ ƒïļë. ŧëšŧ çôþÿŧ⟧",
   "files.upload.stopped": "⟦Ŧĥë ûþļôàð šŧôþþëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþ⟧",
   "batches.banner.pausedAgents.title": "⟦Þàûšëð: Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš. ŧëšŧ çôþÿ ŧëš⟧",
@@ -9216,5 +9213,10 @@
   "issues.start.workflowContentFactory": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ #{number}. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "issues.settings.workflow.contentFactoryHint": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ ëàçĥ ïššûë. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "issues.settings.workflow.needsDefaultAgents": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš. Šëŧ ŧĥëɱ ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧"
+  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧",
+  "files.upload.taken": "⟦À ƒïļë ŵïŧĥ ŧĥïš ñàɱë ïš àļŕëàðÿ ĥëŕë. ŧëšŧ çôþÿ ŧ⟧",
+  "files.upload.tooLarge": "⟦Ŧĥïš ƒïļë ïš ļàŕĝëŕ ŧĥàñ {limit}, ŧĥë ɱôšŧ Ɓàķëŕÿ ŧàķëš. Ïŧ ŵàšñ'ŧ ûþļôàðëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "files.upload.quota.organization": "⟦Šàṽïñĝ ñëŵ ƒïļëš ïš þàûšëð: ÿôûŕ ôŕĝàñïžàŧïôñ'š šŧôŕàĝë ïš ƒûļļ. Àšķ àñ àðɱïñïšŧŕàŧôŕ ƒôŕ ɱôŕë šþàçë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "files.upload.quota.project": "⟦Šàṽïñĝ ñëŵ ƒïļëš ïš þàûšëð: ŧĥïš þŕôĵëçŧ'š šŧôŕàĝë ïš ƒûļļ. Àšķ àñ àðɱïñïšŧŕàŧôŕ ƒôŕ ɱôŕë šþàçë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "files.upload.quota.personal": "⟦Šàṽïñĝ ñëŵ ƒïļëš ïš þàûšëð: ÿôûŕ þëŕšôñàļ šŧôŕàĝë ïš ƒûļļ. Ðëļëŧë ƒïļëš ÿôû ñô ļôñĝëŕ ñëëð ŧô ɱàķë ŕôôɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
 }
