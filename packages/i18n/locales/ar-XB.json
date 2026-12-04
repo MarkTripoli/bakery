@@ -9179,5 +9179,20 @@
   "tasks.run.phase": "⟪Phase {number, number} of {total, number}: {title}⟫",
   "tasks.run.step.phase": "⟪{step} · phase {number, number} of {total, number}⟫",
   "library.editor.group.eachPhase": "⟪For each phase of the plan⟫",
-  "library.editor.group.fixRounds": "⟪Up to {max, plural, one {# round} other {# rounds}}⟫"
+  "library.editor.group.fixRounds": "⟪Up to {max, plural, one {# round} other {# rounds}}⟫",
+  "issues.settings.before.automaticAny": "⟪Start right away⟫",
+  "issues.settings.saveFailed": "⟪Settings weren't saved. Try again.⟫",
+  "issues.reason.default_agents_required": "⟪Written content needs default agents before work can start.⟫",
+  "issues.next.askAdminDefaultAgents": "⟪Ask an administrator to set default agents.⟫",
+  "issues.next.setDefaultAgents": "⟪Set default agents⟫",
+  "batches.banner.pausedAgents.title": "⟪Paused: Written content needs default agents.⟫",
+  "batches.banner.pausedAgents.admin": "⟪Set default agents, then resume this batch.⟫",
+  "batches.banner.pausedAgents.member": "⟪Ask an administrator to set default agents, then resume this batch.⟫",
+  "batches.banner.pausedAgents.still": "⟪Default agents still aren't set.⟫",
+  "batches.action.setDefaultAgents": "⟪Set default agents⟫",
+  "batches.start.workflow.helpContentFactory": "⟪Bakery writes a document from each issue in this batch. It doesn't change code in {repository}.⟫",
+  "issues.start.workflowContentFactory": "⟪Bakery writes a document from #{number}. It doesn't change code in {repository}.⟫",
+  "issues.settings.workflow.contentFactoryHint": "⟪Bakery writes a document from each issue. It doesn't change code in {repository}.⟫",
+  "issues.settings.workflow.needsDefaultAgents": "⟪Written content needs default agents. Set them in {defaultAgents}.⟫",
+  "issues.settings.workflow.defaultAgentsPage": "⟪Default agents⟫"
 }

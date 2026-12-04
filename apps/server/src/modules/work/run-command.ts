@@ -107,6 +107,7 @@ import {
   fixedPolicyDeniesSteps,
   presetDeclaresGates,
   presetRunInputs,
+  repositoryAgentBindings,
 } from "./workflow-presets.ts";
 
 type RunCreateInput = z.output<typeof contractSchemas.RunCreate>;
@@ -1191,7 +1192,13 @@ export async function createRunCommand(
       organizationId,
       definition: workflow.normalized_spec,
       requiresRepository: workspaceRequirement.required,
-      profileAgentBindings: profile?.config.agentBindings,
+      profileAgentBindings: profile === null
+        ? await repositoryAgentBindings(
+          transaction,
+          organizationId,
+          task.repository_id,
+        )
+        : profile.config.agentBindings,
     },
   );
   const filesWorkspaces = await admitFilesWorkspaces(transaction, {

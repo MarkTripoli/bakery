@@ -28,9 +28,16 @@ export const TICKET_PRESETS = [
   "fixed-coding-reviewed",
 ] as const satisfies readonly TicketPresetId[];
 
+export const SOURCE_PRESETS = [
+  ...TICKET_PRESETS,
+  "content-factory",
+] as const satisfies readonly TicketPresetId[];
+
+export const DEFAULT_AGENTS_REQUIRED = "default_agents_required";
+
 export function presetOfPolicy(policy: unknown): TicketPresetId | null {
   const preset = record(policy).preset;
-  return TICKET_PRESETS.find((id) => id === preset) ?? null;
+  return SOURCE_PRESETS.find((id) => id === preset) ?? null;
 }
 
 /**

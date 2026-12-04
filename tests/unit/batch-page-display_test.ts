@@ -213,6 +213,26 @@ Deno.test("a batch whose workflow can no longer start says which workflow and wh
   assertEquals(banner.actions, []);
 });
 
+Deno.test("a batch paused for default agents names them, offers Set default agents to administrators, and says still after a resume", () => {
+  const paused = batch({
+    state: "paused",
+    pauseReason: "default_agents_required",
+  });
+  const admin = bannerFor(paused, { ...facts, isAdmin: true });
+  assertEquals(admin.title.key, "batches.banner.pausedAgents.title");
+  assertEquals(admin.body.key, "batches.banner.pausedAgents.admin");
+  assertEquals(admin.actions, ["setDefaultAgents", "resume"]);
+  const member = bannerFor(paused, { ...facts, isAdmin: false });
+  assertEquals(member.body.key, "batches.banner.pausedAgents.member");
+  assertEquals(member.actions, ["resume"]);
+  const still = bannerFor(paused, {
+    ...facts,
+    isAdmin: true,
+    resumedWithoutAgents: true,
+  });
+  assertEquals(still.body.key, "batches.banner.pausedAgents.still");
+});
+
 Deno.test("a batch paused because the server cannot start work says so, and any other pause is plain", () => {
   const noStart = bannerFor(
     batch({ state: "paused", pauseReason: "starting_not_available" }),
