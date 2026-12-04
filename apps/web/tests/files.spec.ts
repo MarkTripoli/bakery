@@ -1358,6 +1358,34 @@ for (
       ).toHaveText("Copy path");
     });
 
+    test("a use that came through a folder says which folder (#446)", async ({ page }) => {
+      await filesFixture(page, {
+        uses: [{
+          id: 1,
+          workItemTitle: "Fix the login redirect",
+          inputName: "/projects/web-app/plan.md",
+          revision: 2,
+        }, {
+          id: 2,
+          workItemTitle: "Check the refund rules",
+          inputName: "docs",
+          folderPath: "/projects/web-app/workspaces/reference",
+          revision: 1,
+        }],
+      });
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}&tab=uses`);
+      const panel = page.getByTestId("file-details");
+      await expect(panel).toContainText(
+        "Through the folder /projects/web-app/workspaces/reference",
+      );
+      await expect(panel.getByText(/^Through the folder/)).toHaveCount(1);
+      await expect(panel).toContainText(
+        "Runs that read this file, directly or through a folder.",
+      );
+      await page.mouse.move(700, 700);
+      await still(page, "files-uses-through-folder");
+    });
+
     test("a file nothing has used says so", async ({ page }) => {
       await filesFixture(page, { uses: [] });
       await page.goto(`/files/projects/web-app?file=${uuid(40)}&tab=uses`);

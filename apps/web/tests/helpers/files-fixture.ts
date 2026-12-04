@@ -113,6 +113,7 @@ export type Use = {
   id: number;
   workItemTitle: string;
   inputName?: string | null;
+  folderPath?: string | null;
   revision: number;
 };
 
@@ -887,6 +888,7 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           workItemTitle: use.workItemTitle,
           runId: uuid(601),
           inputName: use.inputName ?? null,
+          folderPath: use.folderPath ?? null,
           versionId: uuid(500 + use.revision),
           revision: use.revision,
           usedAt: "2026-01-04T10:00:00.000Z",

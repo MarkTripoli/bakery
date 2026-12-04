@@ -4530,7 +4530,6 @@
   "files.versions.empty": "⟦Ŧĥïš ƒïļë ĥàš ñô šàṽëð ṽëŕšïôñš. ŧëšŧ çôþÿ⟧",
   "files.use.line": "⟦{input} · ûšëð ṽëŕšïôñ {number} · {when} ŧëšŧ çôþÿ ŧ⟧",
   "files.use.lineNoInput": "⟦Ûšëð ṽëŕšïôñ {number} · {when} ŧëšŧ çôþ⟧",
-  "files.uses.note": "⟦Ŕûñš ŧĥàŧ ŕëàð ŧĥïš ƒïļë. Ëàçĥ ôñë ķëëþš ŧĥë ṽëŕšïôñ ïŧ ûšëð, ëṽëñ ïƒ ŧĥë ƒïļë çĥàñĝëš ôŕ ïš ðëļëŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "files.uses.empty.title": "⟦Ñôŧĥïñĝ ĥàš ûšëð ŧĥïš ƒïļë ÿëŧ ŧëšŧ çôþ⟧",
   "files.uses.empty.description": "⟦Ŵĥëñ à ŕûñ ŕëàðš ŧĥïš ƒïļë, ïŧ ïš ļïšŧëð ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "files.panel.error": "⟦Ŧĥë ðëŧàïļš ðïð ñôŧ ļôàð. ŧëšŧ ç⟧",
@@ -9196,5 +9195,12 @@
   "issues.start.workflowContentFactory": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ #{number}. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "issues.settings.workflow.contentFactoryHint": "⟦Ɓàķëŕÿ ŵŕïŧëš à ðôçûɱëñŧ ƒŕôɱ ëàçĥ ïššûë. Ïŧ ðôëšñ'ŧ çĥàñĝë çôðë ïñ {repository}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "issues.settings.workflow.needsDefaultAgents": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš. Šëŧ ŧĥëɱ ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧"
+  "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧",
+  "tasks.run.given.files": "⟦Ƒïļëš · {count} ŧëš⟧",
+  "tasks.run.given.folderFiles": "⟦{count, plural, one {# file} other {# files}}, àš ôƒ {when} ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.run.given.fileVersion": "⟦ṽëŕšïôñ {version} ŧëš⟧",
+  "tasks.run.given.changed": "⟦çĥàñĝëð šïñçë ŧë⟧",
+  "tasks.run.given.deleted": "⟦ðëļëŧëð šïñçë ŧë⟧",
+  "files.uses.note": "⟦Ŕûñš ŧĥàŧ ŕëàð ŧĥïš ƒïļë, ðïŕëçŧļÿ ôŕ ŧĥŕôûĝĥ à ƒôļðëŕ. Ëàçĥ ôñë ķëëþš ŧĥë ṽëŕšïôñ ïŧ ûšëð, ëṽëñ ïƒ ŧĥë ƒïļë çĥàñĝëš ôŕ ïš ðëļëŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "files.use.throughFolder": "⟦Ŧĥŕôûĝĥ ŧĥë ƒôļðëŕ {path} ŧëšŧ ç⟧"
 }

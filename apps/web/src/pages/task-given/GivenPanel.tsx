@@ -8,6 +8,7 @@ import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import { fileSize } from "../library/skills-state.ts";
 import { capitalized } from "../task-step-approval/model.ts";
 import { DocumentList } from "./DocumentList.tsx";
+import { GivenFolderRow } from "./GivenFolderRow.tsx";
 import type { StepGivenOffer } from "./use-step-given.ts";
 
 const FACTS_SHOWN = 5;
@@ -68,9 +69,13 @@ function Given({ given }: { readonly given: StepGivenResponse }) {
       ].filter((part) => part !== null).join(" · "),
     }]
   );
-  const documentCount = documents.length + given.documentsHidden +
+  const folderFiles = given.folders.reduce(
+    (total, folder) => total + folder.files.length,
+    0,
+  );
+  const fileCount = documents.length + folderFiles + given.documentsHidden +
     given.documentsGone + given.documentsUnchecked;
-  const nothing = documentCount === 0 && given.facts.length === 0 &&
+  const nothing = fileCount === 0 && given.facts.length === 0 &&
     given.factsOmitted === 0;
   return (
     <UI.Stack gap="standard">
@@ -89,24 +94,26 @@ function Given({ given }: { readonly given: StepGivenResponse }) {
         ? <UI.Text variant="muted">{t("tasks.run.given.nothing")}</UI.Text>
         : (
           <UI.DescriptionList>
-            {documentCount === 0 ? null : (
+            {given.facts.length === 0 && given.factsOmitted === 0
+              ? null
+              : <Facts facts={given.facts} omitted={given.factsOmitted} />}
+            {fileCount === 0 ? null : (
               <UI.DescriptionItem
-                title={t("tasks.run.handover.documents", {
-                  count: documentCount,
-                })}
+                title={t("tasks.run.given.files", { count: fileCount })}
                 description={
                   <DocumentList
                     documents={documents}
                     gone={given.documentsGone}
                     hidden={given.documentsHidden}
                     unchecked={given.documentsUnchecked}
-                  />
+                  >
+                    {given.folders.map((folder) => (
+                      <GivenFolderRow folder={folder} key={folder.id} />
+                    ))}
+                  </DocumentList>
                 }
               />
             )}
-            {given.facts.length === 0 && given.factsOmitted === 0
-              ? null
-              : <Facts facts={given.facts} omitted={given.factsOmitted} />}
           </UI.DescriptionList>
         )}
     </UI.Stack>

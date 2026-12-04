@@ -4529,7 +4529,6 @@
   "files.versions.empty": "⟪This file has no saved versions.⟫",
   "files.use.line": "⟪{input} · used version {number} · {when}⟫",
   "files.use.lineNoInput": "⟪Used version {number} · {when}⟫",
-  "files.uses.note": "⟪Runs that read this file. Each one keeps the version it used, even if the file changes or is deleted.⟫",
   "files.uses.empty.title": "⟪Nothing has used this file yet⟫",
   "files.uses.empty.description": "⟪When a run reads this file, it is listed here.⟫",
   "files.panel.error": "⟪The details did not load.⟫",
@@ -9196,5 +9195,12 @@
   "issues.start.workflowContentFactory": "⟪Bakery writes a document from #{number}. It doesn't change code in {repository}.⟫",
   "issues.settings.workflow.contentFactoryHint": "⟪Bakery writes a document from each issue. It doesn't change code in {repository}.⟫",
   "issues.settings.workflow.needsDefaultAgents": "⟪Written content needs default agents. Set them in {defaultAgents}.⟫",
-  "issues.settings.workflow.defaultAgentsPage": "⟪Default agents⟫"
+  "issues.settings.workflow.defaultAgentsPage": "⟪Default agents⟫",
+  "tasks.run.given.files": "⟪Files · {count}⟫",
+  "tasks.run.given.folderFiles": "⟪{count, plural, one {# file} other {# files}}, as of {when}⟫",
+  "tasks.run.given.fileVersion": "⟪version {version}⟫",
+  "tasks.run.given.changed": "⟪changed since⟫",
+  "tasks.run.given.deleted": "⟪deleted since⟫",
+  "files.uses.note": "⟪Runs that read this file, directly or through a folder. Each one keeps the version it used, even if the file changes or is deleted.⟫",
+  "files.use.throughFolder": "⟪Through the folder {path}⟫"
 }
