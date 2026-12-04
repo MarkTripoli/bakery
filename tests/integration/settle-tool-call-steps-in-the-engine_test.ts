@@ -268,8 +268,10 @@ Deno.test("a tool.call the broker refuses before writing the request frees the h
         testBroker({
           ...rig,
           port: {
+            loads: 0,
             load: async (key) => {
               const snapshot = await rig.port.load(key);
+              if (snapshot === null) return null;
               return {
                 ...snapshot,
                 connection: { ...snapshot.connection, providerPermissions: {} },
