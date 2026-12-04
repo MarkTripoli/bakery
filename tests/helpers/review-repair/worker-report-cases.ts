@@ -531,6 +531,50 @@ export function registerWorkerReportCases(): void {
   );
 
   reportTest(
+    "a finding that repeats an earlier id keeps it, once, even when reworded (#429)",
+    async () => {
+      const earlier = await findingFingerprint({
+        path: "src/feature.ts",
+        category: "correctness",
+        title: "Earlier title",
+      });
+      const own = directFinding({ title: "Present under its own key" });
+      const ownFingerprint = await findingFingerprint({
+        path: own.path,
+        category: own.category,
+        title: own.title,
+      });
+      const assembled = await assembleReviewReport(DIRECT_IDENTITY, [
+        directFinding({ title: "Reworded", repeats: earlier }),
+        directFinding({ title: "Also claims it", repeats: earlier }),
+        own,
+        directFinding({
+          title: "Claims a present one",
+          repeats: ownFingerprint,
+        }),
+        directFinding({ title: "Not an id", repeats: "the first one" }),
+        directFinding({ title: "New", repeats: null }),
+      ]);
+      assert(assembled.status === "ok");
+      const report = assembled.report as unknown as Record<string, unknown>;
+      const fingerprints = findingsOf(report).map((finding) =>
+        finding.fingerprint
+      );
+      assertEquals(fingerprints.length, 6);
+      assertEquals(
+        fingerprints.filter((value) => value === earlier).length,
+        1,
+      );
+      assertEquals(
+        fingerprints.filter((value) => value === ownFingerprint).length,
+        1,
+      );
+      assertEquals(new Set(fingerprints).size, 6);
+      assertSendable(report, DIRECT_IDENTITY);
+    },
+  );
+
+  reportTest(
     "the assembly itself counts UTF-16 units: astral text 101 and 251 characters long is refused when handed in directly",
     async () => {
       // The model schema already refuses these answers, so production never

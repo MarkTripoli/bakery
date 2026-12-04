@@ -38,6 +38,8 @@ export const REVIEW_LINE_MAX = 2_147_483_647;
 
 /** Postgres `text` cannot hold U+0000, so no report text may carry one. */
 const NUL = "\u0000";
+const REPEATS_MAX_LENGTH = 128;
+const FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
 
 /**
  * True when `text` can be a reported path or detail the way the server
@@ -82,6 +84,9 @@ export const ReviewerFindingSchema = z.strictObject({
     { error: `detail ${reportableMessage(REVIEW_FINDING_DETAIL_MAX_LENGTH)}` },
   ).describe(
     "Explanation of the issue and how to fix it, written for the engineer who repairs it; not blank, at most 500 UTF-16 code units (an emoji counts as two).",
+  ),
+  repeats: z.string().max(REPEATS_MAX_LENGTH).nullable().optional().describe(
+    "Finding id of the issue in the earlier review or fix report that this finding repeats; absent or null for a new issue.",
   ),
 }).describe("One issue found in the candidate revision under review.");
 
@@ -183,6 +188,21 @@ function isRepresentable(finding: ReviewWireFinding): boolean {
     (finding.line === null || wireLine(finding.line) === finding.line);
 }
 
+function adoptRepeatedFingerprints(
+  wire: readonly ReviewWireFinding[],
+  findings: readonly ReviewerFinding[],
+): ReviewWireFinding[] {
+  const claimed = new Set(wire.map((finding) => finding.fingerprint));
+  return wire.map((finding, index) => {
+    const repeats = findings[index].repeats ?? "";
+    if (!FINGERPRINT_PATTERN.test(repeats) || claimed.has(repeats)) {
+      return finding;
+    }
+    claimed.add(repeats);
+    return { ...finding, fingerprint: repeats };
+  });
+}
+
 /** One model finding as it goes on the wire, fingerprinted. */
 async function wireFinding(
   finding: ReviewerFinding,
@@ -254,7 +274,7 @@ export async function assembleReviewReport(
   // Every finding the model gave, before duplicates collapse or the byte rule
   // drops any: an unusable one refuses the answer instead of vanishing.
   if (!all.every(isRepresentable)) return { status: "invalid" };
-  const wire = collapseDuplicates(all);
+  const wire = collapseDuplicates(adoptRepeatedFingerprints(all, findings));
   const reportOf = (
     candidate: readonly ReviewWireFinding[],
   ): ReviewReport => ({
