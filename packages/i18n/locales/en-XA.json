@@ -9185,6 +9185,8 @@
   "issues.reason.default_agents_required": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš ƀëƒôŕë ŵôŕķ çàñ šŧàŕŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "issues.next.askAdminDefaultAgents": "⟦Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô šëŧ ðëƒàûļŧ àĝëñŧš. ŧëšŧ çôþÿ ŧëš⟧",
   "issues.next.setDefaultAgents": "⟦Šëŧ ðëƒàûļŧ àĝëñŧš ŧëšŧ⟧",
+  "library.editor.team.panel.pingPong": "⟦Ûþ ŧô {max, plural, one {# handoff} other {# handoffs}} ƀëŧŵëëñ ŧĥë šàɱë ŧŵô šëàŧš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.editor.publish.teamPingPong": "⟦{name}: ûþ ŧô {max, plural, one {# handoff} other {# handoffs}} ƀëŧŵëëñ ŧĥë šàɱë ŧŵô šëàŧš. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "batches.banner.pausedAgents.title": "⟦Þàûšëð: Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš. ŧëšŧ çôþÿ ŧëš⟧",
   "batches.banner.pausedAgents.admin": "⟦Šëŧ ðëƒàûļŧ àĝëñŧš, ŧĥëñ ŕëšûɱë ŧĥïš ƀàŧçĥ. ŧëšŧ çôþÿ ŧëš⟧",
   "batches.banner.pausedAgents.member": "⟦Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô šëŧ ðëƒàûļŧ àĝëñŧš, ŧĥëñ ŕëšûɱë ŧĥïš ƀàŧçĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
