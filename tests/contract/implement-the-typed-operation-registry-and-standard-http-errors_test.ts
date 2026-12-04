@@ -487,6 +487,15 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
         method: "DELETE",
       }),
     ],
+    ["taskTargets.get", new Request(`http://test/v1/tasks/${id}/target`)],
+    [
+      "taskTargets.save",
+      new Request(`http://test/v1/tasks/${id}/target/save`, {
+        method: "POST",
+        body: JSON.stringify({ saveAs: "new_file", currentVersionId: id }),
+        headers: { "content-type": "application/json" },
+      }),
+    ],
     [
       "runs.create",
       new Request(`http://test/v1/tasks/${id}/runs`, {
