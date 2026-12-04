@@ -9261,5 +9261,10 @@
   "files.kind.artifact.plan": "⟪Plan⟫",
   "files.kind.artifact.research": "⟪Research⟫",
   "files.kind.artifact.review": "⟪Review⟫",
-  "files.upload.overTotal": "⟪Files of {small} or less can add up to {limit}, and this one would go past that. Remove one of them, then try again.⟫"
+  "files.upload.overTotal": "⟪Files of {small} or less can add up to {limit}, and this one would go past that. Remove one of them, then try again.⟫",
+  "tasks.attached.title": "⟪Attached files⟫",
+  "tasks.attached.version": "⟪Version⟫",
+  "tasks.fileDetails.loading": "⟪Loading file details⟫",
+  "tasks.fileDetails.failed": "⟪Couldn't load this file's details.⟫",
+  "tasks.fileDetails.retryNamed": "⟪Try again to load {name}⟫"
 }

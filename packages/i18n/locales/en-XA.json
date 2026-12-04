@@ -9261,5 +9261,10 @@
   "files.kind.artifact.plan": "⟦Þļàñ⟧",
   "files.kind.artifact.research": "⟦Ŕëšëàŕçĥ…⟧",
   "files.kind.artifact.review": "⟦Ŕëṽïëŵ…⟧",
-  "files.upload.overTotal": "⟦Ƒïļëš ôƒ {small} ôŕ ļëšš çàñ àðð ûþ ŧô {limit}, àñð ŧĥïš ôñë ŵôûļð ĝô þàšŧ ŧĥàŧ. Ŕëɱôṽë ôñë ôƒ ŧĥëɱ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "files.upload.overTotal": "⟦Ƒïļëš ôƒ {small} ôŕ ļëšš çàñ àðð ûþ ŧô {limit}, àñð ŧĥïš ôñë ŵôûļð ĝô þàšŧ ŧĥàŧ. Ŕëɱôṽë ôñë ôƒ ŧĥëɱ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.attached.title": "⟦Àŧŧàçĥëð ƒïļëš ŧë⟧",
+  "tasks.attached.version": "⟦Ṽëŕšïôñ…⟧",
+  "tasks.fileDetails.loading": "⟦Ļôàðïñĝ ƒïļë ðëŧàïļš ŧëšŧ⟧",
+  "tasks.fileDetails.failed": "⟦Çôûļðñ'ŧ ļôàð ŧĥïš ƒïļë'š ðëŧàïļš. ŧëšŧ çôþÿ⟧",
+  "tasks.fileDetails.retryNamed": "⟦Ŧŕÿ àĝàïñ ŧô ļôàð {name} ŧëšŧ ç⟧"
 }

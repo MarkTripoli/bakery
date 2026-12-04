@@ -2827,14 +2827,17 @@ async function mockArtifacts(
   await page.route(
     "**/v1/artifacts?*",
     (route) => {
-      const start = Number(
-        new URL(route.request().url()).searchParams.get("cursor") ?? 0,
+      const params = new URL(route.request().url()).searchParams;
+      const type = params.get("artifactType");
+      const matching = entries.filter((entry) =>
+        type === null || entry.artifact.artifactType === type
       );
+      const start = Number(params.get("cursor") ?? 0);
       const end = start + pageSize;
       return route.fulfill({
         json: {
-          items: entries.slice(start, end).map((entry) => entry.artifact),
-          nextCursor: end < entries.length ? String(end) : null,
+          items: matching.slice(start, end).map((entry) => entry.artifact),
+          nextCursor: end < matching.length ? String(end) : null,
         },
       });
     },
@@ -2997,6 +3000,175 @@ test("an artifact published outside this run never becomes the aside card", asyn
   });
   await expect(pane).toHaveCount(0);
 });
+
+function storedEntry(
+  suffix: number,
+  artifactType: string,
+  name: string,
+  sizeBytes: number,
+  revision = 1,
+) {
+  const entryId = `00000000-0000-4000-8000-0000000005${suffix}0`;
+  const versionId = `00000000-0000-4000-8000-0000000005${suffix}1`;
+  return {
+    artifact: {
+      ...artifact,
+      id: entryId,
+      artifactType,
+      name,
+      currentVersionId: versionId,
+      version: revision + 1,
+    },
+    versions: [{
+      ...artifactVersion(0, "text/x-diff"),
+      id: versionId,
+      artifactId: entryId,
+      revision,
+      sizeBytes,
+    }],
+  };
+}
+
+async function holdVersions(
+  page: Page,
+  entry: ReturnType<typeof storedEntry>,
+) {
+  const state = { failing: true };
+  await page.route(
+    `**/v1/artifacts/${entry.artifact.id}/versions*`,
+    (route) =>
+      state.failing
+        ? route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          body: JSON.stringify(problem(404, "NOT_FOUND")),
+        })
+        : route.fulfill({
+          json: { items: entry.versions, nextCursor: null },
+        }),
+  );
+  return state;
+}
+
+const UNREAD = "Couldn't load this file's details.";
+
+function attachedFiles(section: Locator, phone: boolean) {
+  const list = section.getByRole(phone ? "list" : "table", {
+    name: "Attached files",
+  });
+  const row = (name: string) =>
+    list.getByRole(phone ? "listitem" : "row").filter({ hasText: name });
+  return {
+    list,
+    row,
+    async expectRead(name: string, size: string, revision: number) {
+      if (phone) {
+        await expect(row(name)).toContainText(`${size} · Version ${revision}`);
+        return;
+      }
+      const cells = row(name).getByRole("cell");
+      await expect(cells.nth(1)).toHaveText(size);
+      await expect(cells.nth(2)).toHaveText(String(revision));
+    },
+  };
+}
+
+test(
+  "attached files share one table above the run's outputs (#446)",
+  async ({ page }, testInfo) => {
+    const patch = storedEntry(1, "patch", "Implement patch", 640);
+    const large = storedEntry(
+      2,
+      "attachment",
+      "interviews.pdf",
+      12 * 1024 ** 2,
+      3,
+    );
+    const broken = storedEntry(3, "attachment", "notes.txt", 40);
+    const slow = storedEntry(4, "attachment", "week-1.csv", 2048);
+    await mockArtifacts(page, [patch, large, broken, slow]);
+    const unread = await holdVersions(page, broken);
+    const release = Promise.withResolvers<void>();
+    await page.route(
+      `**/v1/artifacts/${slow.artifact.id}/versions*`,
+      async (route) => {
+        await release.promise;
+        await route.fulfill({
+          json: { items: slow.versions, nextCursor: null },
+        });
+      },
+    );
+    await page.goto(`/tasks/${id}`);
+    const section = page.getByLabel("Task artifacts", { exact: true });
+    const files = attachedFiles(section, testInfo.project.name === "mobile");
+    await files.expectRead("interviews.pdf", "12 MB", 3);
+    const brokenRow = files.row("notes.txt");
+    await expect(brokenRow).toContainText(UNREAD, { timeout: 20_000 });
+    await expect(
+      files.row("week-1.csv").getByLabel("Loading file details").first(),
+    ).toBeVisible();
+    const cards = section.locator('[data-ui-component="runArtifactSummary"]');
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText("Implement patch");
+    await expect(section.getByText("Unknown")).toHaveCount(0);
+    expect((await files.list.boundingBox())!.y).toBeLessThan(
+      (await cards.boundingBox())!.y,
+    );
+    await files.list.scrollIntoViewIfNeeded();
+    await still(page, "task-attached-files-states");
+    unread.failing = false;
+    await brokenRow.getByRole("button", { name: "Try again to load notes.txt" })
+      .click();
+    release.resolve();
+    await files.expectRead("notes.txt", "40 B", 1);
+    await files.expectRead("week-1.csv", "2 KB", 1);
+    await files.list.scrollIntoViewIfNeeded();
+    await still(page, "task-attached-files");
+    await files.list.getByRole("link", { name: "interviews.pdf" }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/tasks/${id}/artifacts/${large.artifact.id}$`),
+    );
+  },
+);
+
+test("a run output whose details can't load says so and tries again (#446)", async ({ page }) => {
+  const patch = storedEntry(5, "patch", "Implement patch", 640);
+  await mockArtifacts(page, [patch]);
+  const unread = await holdVersions(page, patch);
+  await page.goto(`/tasks/${id}`);
+  const section = page.getByLabel("Task artifacts", { exact: true });
+  const card = section.locator('[data-ui-component="runArtifactSummary"]');
+  await expect(card).toContainText(UNREAD, { timeout: 20_000 });
+  await expect(card.getByText("Unknown")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Download" })).toHaveCount(0);
+  await card.scrollIntoViewIfNeeded();
+  await still(page, "task-output-unread");
+  unread.failing = false;
+  await card.getByRole("button", { name: "Try again" }).click();
+  await expect(card).toContainText("Version 1");
+  await expect(card).not.toContainText(UNREAD);
+});
+
+test(
+  "a task with no run lists attached files and labels every other kind (#446)",
+  async ({ page }, testInfo) => {
+    const plan = storedEntry(6, "plan", "Rollout plan", 900);
+    const attached = storedEntry(7, "attachment", "notes.txt", 40);
+    await mockArtifacts(page, [plan, attached]);
+    await page.route(
+      `**/v1/tasks/${id}`,
+      (route) => route.fulfill({ json: { ...task, currentRunId: null } }),
+    );
+    await page.goto(`/tasks/${id}`);
+    const section = page.getByLabel("Task artifacts", { exact: true });
+    await attachedFiles(section, testInfo.project.name === "mobile")
+      .expectRead("notes.txt", "40 B", 1);
+    await expect(section.getByText("Plan · Version 1")).toBeVisible();
+    await expect(section.getByText(/attachment|plan ·/)).toHaveCount(0);
+    await section.scrollIntoViewIfNeeded();
+    await still(page, "task-attached-files-no-run");
+  },
+);
 
 test("a transcript log owned by this run never becomes the aside card", async ({ page }) => {
   const log = {
