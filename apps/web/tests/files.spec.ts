@@ -407,6 +407,60 @@ for (
       await expect(page.getByTestId("file-details")).toHaveCount(0);
     });
 
+    test("Change this opens a new task on the version being shown (#446)", async ({ page }) => {
+      await filesFixture(page);
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+      const panel = page.getByTestId("file-details");
+      const change = panel.getByRole("button", { name: "Change this" });
+      await expect(change).toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "files-change-this");
+      await change.click();
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/new\\?file=${uuid(40)}&version=${uuid(502)}`),
+      );
+    });
+
+    test("Change this on an older version names that version, not the current one (#446)", async ({ page }) => {
+      await filesFixture(page);
+      await page.goto(
+        `/files/projects/web-app?file=${uuid(40)}&tab=details&version=1`,
+      );
+      await page.getByTestId("file-details").getByRole("button", {
+        name: "Change this",
+      }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/new\\?file=${uuid(40)}&version=${uuid(501)}`),
+      );
+    });
+
+    test("a version a task made names that task, linked to it (#446)", async ({ page }) => {
+      await filesFixture(page, {
+        versions: [
+          {
+            revision: 2,
+            isCurrent: true,
+            sizeBytes: 4200,
+            makerKind: "agent",
+            agentName: "Reviewer",
+            sourceTaskId: 700,
+            sourceTaskTitle: "Tighten the summary",
+          },
+          { revision: 1, isCurrent: false, sizeBytes: 3900 },
+        ],
+      });
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+      const panel = page.getByTestId("file-details");
+      await expect(panel.getByText("From task", { exact: false }))
+        .toBeVisible();
+      await expect(panel.getByRole("link", { name: /Tighten the summary/ }))
+        .toHaveAttribute("href", `/tasks/${uuid(700)}`);
+      await page.getByRole("tab", { name: "Versions" }).click();
+      await expect(panel).toContainText("from task Tighten the summary");
+      await page.mouse.move(700, 700);
+      await still(page, "files-from-task");
+    });
+
     test("the preview shows the current text, and an older version says it is not the current one", async ({ page }) => {
       const { seen } = await filesFixture(page);
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);

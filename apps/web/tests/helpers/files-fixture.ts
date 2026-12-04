@@ -108,6 +108,8 @@ export type Version = {
   agentName?: string | null;
   stepName?: string | null;
   workItemTitle?: string | null;
+  sourceTaskId?: number | null;
+  sourceTaskTitle?: string | null;
 };
 
 export type Use = {
@@ -386,6 +388,15 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
   const json = (route: import("@playwright/test").Route, body: string) =>
     route.fulfill({ status: 200, contentType: "application/json", body });
 
+  await page.route("**/v1/organizations/*/effective-access", (route) =>
+    json(
+      route,
+      JSON.stringify({
+        organizationId: MOCK_ORGANIZATION_ID,
+        role: "admin",
+        capabilities: [],
+      }),
+    ));
   await page.route(
     (url) => url.pathname === "/v1/storage/roots",
     (route) =>
@@ -471,8 +482,11 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           agentName: version.agentName ?? null,
           actingForPrincipalId: null,
           actingForName: null,
-          sourceTaskId: null,
-          sourceTaskTitle: null,
+          sourceTaskId: version.sourceTaskId === undefined ||
+              version.sourceTaskId === null
+            ? null
+            : uuid(version.sourceTaskId),
+          sourceTaskTitle: version.sourceTaskTitle ?? null,
         }))),
       );
     },

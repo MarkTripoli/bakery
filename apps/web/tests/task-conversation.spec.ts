@@ -1340,6 +1340,7 @@ test("Start run right after approving still carries the approval id", async ({ p
         digest: "a".repeat(64),
         nameKey: "workflowPresets.fixedCoding.name",
         steps: [{ id: "implement", uses: "harness.implement" }],
+        acceptsTarget: false,
         defaultBudgetLimitUsd: "5.00",
         availability: {
           minimumBudgetLimitUsd: null,
@@ -3533,6 +3534,7 @@ async function openStartRun(
         digest: "a".repeat(64),
         nameKey: "workflowPresets.fixedCoding.name",
         steps: [{ id: "implement", uses: "harness.implement" }],
+        acceptsTarget: false,
         defaultBudgetLimitUsd: "5.00",
         availability: { minimumBudgetLimitUsd: null, ...availability },
       }].map((preset) => presetRead(preset))),
@@ -3711,6 +3713,7 @@ test("an expired approval hides Start a run, and Approve again brings it back", 
         digest: "a".repeat(64),
         nameKey: "workflowPresets.fixedCoding.name",
         steps: [{ id: "implement", uses: "harness.implement" }],
+        acceptsTarget: false,
         defaultBudgetLimitUsd: "5.00",
         availability: {
           minimumBudgetLimitUsd: null,
@@ -3777,6 +3780,7 @@ test("a Start run press that beats the expiry says the approval expired", async 
         digest: "a".repeat(64),
         nameKey: "workflowPresets.fixedCoding.name",
         steps: [{ id: "implement", uses: "harness.implement" }],
+        acceptsTarget: false,
         defaultBudgetLimitUsd: "5.00",
         availability: {
           minimumBudgetLimitUsd: null,
@@ -6193,6 +6197,7 @@ test.describe("a written content task", () => {
           digest: "a".repeat(64),
           nameKey: "workflowPresets.contentFactory.name",
           steps: [{ id: "draft", uses: "agent.work" }],
+          acceptsTarget: false,
           defaultBudgetLimitUsd: "5.00",
           availability: {
             minimumBudgetLimitUsd: null,

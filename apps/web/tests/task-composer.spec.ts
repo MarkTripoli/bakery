@@ -61,6 +61,7 @@ const preset = (
       uses: "harness.implement",
     }],
     defaultBudgetLimitUsd: "5.00",
+    acceptsTarget: false,
     availability: { minimumBudgetLimitUsd: null, ...availability },
   });
 const task = {
@@ -1313,6 +1314,7 @@ const deliver = (id: string) =>
       id: "plan",
       uses: "rpi.plan",
     }],
+    acceptsTarget: false,
     defaultBudgetLimitUsd: "5.00",
     availability: { minimumBudgetLimitUsd: null, status: "ready", reasons: [] },
   }, GATES_INPUTS);
@@ -1510,6 +1512,7 @@ const writtenContent = (
       id: "draft",
       uses: "agent.freeform",
     }],
+    acceptsTarget: false,
     defaultBudgetLimitUsd: "5.00",
     availability: { minimumBudgetLimitUsd: null, ...availability },
   });
@@ -2082,4 +2085,246 @@ test("Start run on a task page gives the run the files attached to the task (#44
   expect(seen.runs[0].body).toMatchObject({
     attachmentVersionIds: [attachmentVersionId],
   });
+});
+
+const targetFileId = "00000000-0000-4000-8000-0000000000f1";
+const targetOlderId = "00000000-0000-4000-8000-0000000000f2";
+const targetCurrentId = "00000000-0000-4000-8000-0000000000f3";
+const targetUrl = (versionId: string) =>
+  `/tasks/new?file=${targetFileId}&version=${versionId}`;
+const acceptingPreset = presetRead({
+  id: "content-factory",
+  revision: 1,
+  digest: "d".repeat(64),
+  nameKey: "workflowPresets.contentFactory.name",
+  steps: [{ id: "brief", uses: "task.brief" }, {
+    id: "draft",
+    uses: "harness.implement",
+  }],
+  defaultBudgetLimitUsd: "5.00",
+  acceptsTarget: true,
+  availability: { minimumBudgetLimitUsd: null, status: "ready", reasons: [] },
+});
+const TARGET_PRESETS = [preset(), acceptingPreset];
+
+async function mockTargetFile(
+  page: Page,
+  options: { found?: boolean; currentRevision?: number } = {},
+) {
+  const currentRevision = options.currentRevision ?? 3;
+  const file = {
+    id: targetFileId,
+    parentId: null,
+    path: "/projects/web/report.md",
+    name: "report.md",
+    displayName: null,
+    kind: "file",
+    policy: "record",
+    kindName: null,
+    mediaType: "text/markdown",
+    sizeBytes: 900,
+    artifactId: null,
+    pinned: false,
+    contentRemoved: false,
+    canAddFiles: false,
+    version: 1,
+    updatedAt: "2026-01-04T13:00:00.000Z",
+  };
+  await page.route(
+    (url) => /^\/v1\/storage\/file-versions\/[^/]+$/.test(url.pathname),
+    (route) => {
+      const id = new URL(route.request().url()).pathname.split("/")[4]!;
+      if (options.found === false) {
+        return route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          json: problem(404, "RESOURCE_NOT_FOUND"),
+        });
+      }
+      return route.fulfill({
+        json: {
+          file,
+          versionId: id,
+          revision: id === targetCurrentId ? currentRevision : 1,
+          isCurrent: id === targetCurrentId,
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/storage/files/${targetFileId}/versions`,
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            { id: targetCurrentId, revision: currentRevision, isCurrent: true },
+            { id: targetOlderId, revision: 1, isCurrent: false },
+          ].map((version) => ({
+            ...version,
+            createdAt: "2026-01-02T10:00:00.000Z",
+            sizeBytes: 900,
+            mediaType: "text/markdown",
+            sha256: "0".repeat(64),
+            contentRemoved: false,
+            removedAt: null,
+            makerKind: "person",
+            makerPrincipalId: principalId,
+            makerName: "Ana Reyes",
+            stepId: null,
+            stepName: null,
+            runId: null,
+            workItemId: null,
+            workItemTitle: null,
+            sessionId: null,
+            attemptId: null,
+            agentName: null,
+            actingForPrincipalId: null,
+            actingForName: null,
+            sourceTaskId: null,
+            sourceTaskTitle: null,
+          })),
+          nextCursor: null,
+        },
+      }),
+  );
+}
+
+const whatToChange = (page: Page) =>
+  page.getByRole("textbox", { name: /^What to change/ });
+const targetRow = (page: Page) =>
+  page.getByRole("list", { name: "File to change" });
+
+test("a task started from the current version of a file lists it, asks what to change and sends the target (#446)", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: TARGET_PRESETS });
+  await mockTargetFile(page);
+  await page.goto(targetUrl(targetCurrentId));
+  await expect(targetRow(page).getByText("report.md, version 3")).toBeVisible();
+  await expect(targetRow(page).getByText(/You're starting from version/))
+    .toHaveCount(0);
+  await expect(field.preset(page).locator("option")).toHaveText([
+    "No workflow",
+    "Written content",
+  ]);
+  await expect(field.preset(page)).toHaveValue("content-factory");
+  await expect(page.getByText("What to change", { exact: false }).first())
+    .toBeVisible();
+  await expect(
+    page.getByText(
+      "Say what should be different. The agent works on this version.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "When you approve the result, it's saved as version 4 of report.md.",
+    ),
+  ).toBeVisible();
+  await field.title(page).fill("Tighten the summary");
+  await whatToChange(page).fill("Shorten the summary to three lines.");
+  await still(page, "task-composer-target-current");
+  await field.start(page).click();
+  await expect.poll(() => seen.tasks.length).toBe(1);
+  expect(seen.tasks[0].body).toMatchObject({
+    target: { fileId: targetFileId, baseVersionId: targetCurrentId },
+  });
+});
+
+test("an older version says which version it starts from and which is current", async ({ page }) => {
+  await mockComposer(page, { presets: TARGET_PRESETS });
+  await mockTargetFile(page);
+  await page.goto(targetUrl(targetOlderId));
+  await expect(targetRow(page).getByText("report.md, version 1")).toBeVisible();
+  await expect(
+    targetRow(page).getByText(
+      "You're starting from version 1. The current version is 3.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "When you approve the result, it's saved as version 4 of report.md.",
+    ),
+  ).toBeVisible();
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-target-older");
+});
+
+test("a missing description in a file task asks what to change and sends nothing", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: TARGET_PRESETS });
+  await mockTargetFile(page);
+  await page.goto(targetUrl(targetCurrentId));
+  await field.title(page).fill("Tighten the summary");
+  await field.start(page).click();
+  await expect(page.getByText("Say what to change.")).toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
+});
+
+test("Remove drops the file: every workflow is offered again and the task is ordinary", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: TARGET_PRESETS });
+  await mockTargetFile(page);
+  await page.goto(targetUrl(targetOlderId));
+  await targetRow(page).getByRole("button", {
+    name: "Remove report.md from this task",
+  }).click();
+  await expect(targetRow(page)).toHaveCount(0);
+  await expect(field.preset(page).locator("option")).toHaveCount(3);
+  await field.preset(page).selectOption("fixed-coding");
+  await fill(page);
+  await field.start(page).click();
+  await expect.poll(() => seen.tasks.length).toBe(1);
+  expect(seen.tasks[0].body).not.toHaveProperty("target");
+});
+
+test("a file that can't be found says so and can be removed; nothing is sent with it", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: TARGET_PRESETS });
+  await mockTargetFile(page, { found: false });
+  await page.goto(targetUrl(targetCurrentId));
+  await expect(page.getByText("This version was not found.")).toBeVisible();
+  await expect(page.getByText(
+    "It may have been removed, or you may not have access to it.",
+  )).toBeVisible();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(page.getByText("This version was not found.")).toHaveCount(0);
+  expect(seen.tasks).toHaveLength(0);
+});
+
+test("when no workflow can change a file, the page says so instead of offering one", async ({ page }) => {
+  await mockComposer(page, { presets: [preset()] });
+  await mockTargetFile(page);
+  await page.goto(targetUrl(targetCurrentId));
+  await expect(
+    page.getByText(
+      "No workflow here can change a file yet. Remove the file to start an ordinary task.",
+    ),
+  ).toBeVisible();
+});
+
+test("a server refusal because the person can't change the file keeps the draft and names the file", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: TARGET_PRESETS,
+    taskReply: (route) =>
+      route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        json: {
+          ...problem(422, "UNPROCESSABLE"),
+          issues: [{
+            path: ["target"],
+            code: "target_unavailable",
+            message: "target unavailable",
+          }],
+        },
+      }),
+  });
+  await mockTargetFile(page);
+  await page.goto(targetUrl(targetCurrentId));
+  await field.title(page).fill("Tighten the summary");
+  await whatToChange(page).fill("Shorten the summary to three lines.");
+  await field.start(page).click();
+  await expect(
+    page.getByRole("alert").getByText(
+      "You can't change report.md from here. Ask for edit access, or remove the file to start an ordinary task.",
+    ),
+  ).toBeVisible();
+  await expect(field.title(page)).toHaveValue("Tighten the summary");
+  await expect(field.start(page)).toBeEnabled();
+  expect(seen.tasks).toHaveLength(1);
 });

@@ -9272,5 +9272,21 @@
   "files.kind.artifact.review": "⟦Ŕëṽïëŵ…⟧",
   "files.upload.overTotal": "⟦Ƒïļëš ôƒ {small} ôŕ ļëšš çàñ àðð ûþ ŧô {limit}, àñð ŧĥïš ôñë ŵôûļð ĝô þàšŧ ŧĥàŧ. Ŕëɱôṽë ôñë ôƒ ŧĥëɱ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "files.uses.note": "⟦Ŕûñš ŧĥàŧ ŕëàð ŧĥïš ƒïļë, ðïŕëçŧļÿ ôŕ ŧĥŕôûĝĥ à ƒôļðëŕ. Ëàçĥ ôñë ķëëþš ŧĥë ṽëŕšïôñ ïŧ ûšëð, ëṽëñ ïƒ ŧĥë ƒïļë çĥàñĝëš ôŕ ïš ðëļëŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
-  "files.use.throughFolder": "⟦Ŧĥŕôûĝĥ ŧĥë ƒôļðëŕ {path} ŧëšŧ ç⟧"
+  "files.use.throughFolder": "⟦Ŧĥŕôûĝĥ ŧĥë ƒôļðëŕ {path} ŧëšŧ ç⟧",
+  "tasks.composer.target.list": "⟦Ƒïļë ŧô çĥàñĝë ŧë⟧",
+  "tasks.composer.target.row": "⟦{name}, ṽëŕšïôñ {number, number} ŧëšŧ çôþÿ⟧",
+  "tasks.composer.target.remove": "⟦Ŕëɱôṽë…⟧",
+  "tasks.composer.target.removeNamed": "⟦Ŕëɱôṽë {name} ƒŕôɱ ŧĥïš ŧàšķ ŧëšŧ çô⟧",
+  "tasks.composer.target.older": "⟦Ÿôû'ŕë šŧàŕŧïñĝ ƒŕôɱ ṽëŕšïôñ {number, number}. Ŧĥë çûŕŕëñŧ ṽëŕšïôñ ïš {current, number}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.composer.target.brief": "⟦Ŵĥàŧ ŧô çĥàñĝë ŧë⟧",
+  "tasks.composer.target.briefHint": "⟦Šàÿ ŵĥàŧ šĥôûļð ƀë ðïƒƒëŕëñŧ. Ŧĥë àĝëñŧ ŵôŕķš ôñ ŧĥïš ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.composer.target.briefMissing": "⟦Šàÿ ŵĥàŧ ŧô çĥàñĝë. ŧëšŧ⟧",
+  "tasks.composer.target.startNote": "⟦Ŵĥëñ ÿôû àþþŕôṽë ŧĥë ŕëšûļŧ, ïŧ'š šàṽëð àš ṽëŕšïôñ {number, number} ôƒ {name}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.composer.target.loading": "⟦Ƒïñðïñĝ ŧĥë ƒïļë… ŧëš⟧",
+  "tasks.composer.target.unavailable": "⟦Ÿôû çàñ'ŧ çĥàñĝë {name} ƒŕôɱ ĥëŕë. Àšķ ƒôŕ ëðïŧ àççëšš, ôŕ ŕëɱôṽë ŧĥë ƒïļë ŧô šŧàŕŧ àñ ôŕðïñàŕÿ ŧàšķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "tasks.composer.target.needsApproval": "⟦Ŧĥïš ŵôŕķƒļôŵ çàñ'ŧ šàṽë à ŕëšûļŧ ŧô à ƒïļë. Þïçķ ôñë ŧĥàŧ àšķš ƒôŕ ÿôûŕ àþþŕôṽàļ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.composer.target.noWorkflow": "⟦Ñô ŵôŕķƒļôŵ ĥëŕë çàñ çĥàñĝë à ƒïļë ÿëŧ. Ŕëɱôṽë ŧĥë ƒïļë ŧô šŧàŕŧ àñ ôŕðïñàŕÿ ŧàšķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "files.version.lineFromTask": "⟦{when} · {who} · {size} · ƒŕôɱ ŧàšķ {task} ŧëšŧ çôþÿ ŧë⟧",
+  "files.madeBy.fromTask": "⟦Ƒŕôɱ ŧàšķ {task} ŧëš⟧",
+  "files.action.changeThis": "⟦Çĥàñĝë ŧĥïš ŧ⟧"
 }

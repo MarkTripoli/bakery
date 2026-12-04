@@ -49,6 +49,7 @@ import {
 import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import { type ComposerDraft, NewTaskComposer } from "./NewTaskComposer.tsx";
+import type { TaskTargetFile } from "./task-targets/target-search.ts";
 import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
@@ -100,6 +101,7 @@ import {
 export function TasksPage(
   {
     composing = false,
+    target,
     landing,
     questionDefaults,
     references,
@@ -107,6 +109,7 @@ export function TasksPage(
     taskId,
   }: {
     composing?: boolean;
+    target?: TaskTargetFile;
     /** Where a notification landed on this task (see notifications/landing.ts). */
     landing?: LandingSearch;
     /** Takes the read marker out of the address once the landing is done. */
@@ -125,16 +128,17 @@ export function TasksPage(
   const scopeKey = `${scope.sessionGeneration}:${scope.organizationId}`;
   const draft = useMemo(
     (): { current: ComposerDraft | null } => ({ current: null }),
-    [scopeKey, composing],
+    [scopeKey, composing, target?.versionId],
   );
   useEffect(() => () => draft.current?.uploads.close(), [draft]);
   if (composing && phone) {
     // Phones get the composer as a full page, not a panel beside the queue.
     return (
       <NewTaskComposer
-        key={scopeKey}
+        key={`${scopeKey}:${target?.versionId}`}
         draft={draft}
         layout="sheet"
+        target={target}
         actions={
           <RouterLink
             to="/tasks/new"
@@ -154,7 +158,14 @@ export function TasksPage(
       <Inbox
         key={scopeKey}
         composer={composing
-          ? <NewTaskComposer draft={draft} layout="rail" />
+          ? (
+            <NewTaskComposer
+              key={target?.versionId}
+              draft={draft}
+              layout="rail"
+              target={target}
+            />
+          )
           : undefined}
         scopeRestore={scopeRestore}
       />

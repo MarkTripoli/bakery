@@ -537,6 +537,7 @@ for (
                   digest: "a".repeat(64),
                   nameKey: `workflowPresets.${id}.name`,
                   steps: [{ id: "brief", uses: "task.brief" }],
+                  acceptsTarget: false,
                   defaultBudgetLimitUsd: "5.00",
                   availability: {
                     minimumBudgetLimitUsd: null,
@@ -607,6 +608,7 @@ for (
                     digest: "a".repeat(64),
                     nameKey: `workflowPresets.${id}.name`,
                     steps: [{ id: "brief", uses: "task.brief" }],
+                    acceptsTarget: false,
                     defaultBudgetLimitUsd: "5.00",
                     availability: {
                       minimumBudgetLimitUsd: null,

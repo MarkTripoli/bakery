@@ -314,6 +314,7 @@ export async function issuesFixture(page: Page, options: Options = {}) {
               digest: "a".repeat(64),
               nameKey: `workflowPresets.${id}.name`,
               steps: [{ id: "brief", uses: "task.brief" }],
+              acceptsTarget: false,
               defaultBudgetLimitUsd: "5.00",
               availability: {
                 minimumBudgetLimitUsd: null,

@@ -85,6 +85,7 @@ export function composerLabels(
   /** The smallest budget that works, already formatted, when the server says. */
   minimumBudget: string | null = null,
   repositoryFree = false,
+  target: { name: string; next: number } | null = null,
 ): TaskComposerLabels {
   return {
     heading: t("tasks.composer.heading"),
@@ -102,9 +103,18 @@ export function composerLabels(
       maintenance: t("tasks.composer.taskType.maintenance"),
     },
     description: t("tasks.composer.description"),
-    brief: t("tasks.composer.brief"),
-    briefHint: t("tasks.composer.briefHint"),
-    briefStartNote: t("tasks.composer.briefStartNote"),
+    brief: target === null
+      ? t("tasks.composer.brief")
+      : t("tasks.composer.target.brief"),
+    briefHint: target === null
+      ? t("tasks.composer.briefHint")
+      : t("tasks.composer.target.briefHint"),
+    briefStartNote: target === null
+      ? t("tasks.composer.briefStartNote")
+      : t("tasks.composer.target.startNote", {
+        name: target.name,
+        number: target.next,
+      }),
     budget: t("tasks.composer.budget"),
     budgetHint: t("tasks.composer.budgetHint"),
     submit: t("tasks.composer.submit"),
