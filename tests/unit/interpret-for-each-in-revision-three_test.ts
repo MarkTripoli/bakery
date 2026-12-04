@@ -69,6 +69,7 @@ Deno.test("revision 3 is the forEach interpreter, kept beside the current one; r
     "4",
     "5",
     "6",
+    "7",
     "8",
   ]);
   assert(INTERPRETER_REVISIONS["3"] === nextStepWithLoops);

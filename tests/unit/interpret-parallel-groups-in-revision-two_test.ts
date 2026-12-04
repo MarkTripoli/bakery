@@ -77,6 +77,7 @@ Deno.test("revision 1 still refuses a group by name; revision 2 stays deployed",
     "4",
     "5",
     "6",
+    "7",
     "8",
   ]);
   assert(INTERPRETER_REVISIONS["1"] === nextStep);

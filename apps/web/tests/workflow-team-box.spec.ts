@@ -19,7 +19,16 @@ const REVIEWER = {
   handsTo: ["writer", "done"],
 };
 
-async function editor(page: Page, reviewerUses: string) {
+const GATES = [
+  { to: "done", after: ["reviewer"] },
+  { to: "reviewer", after: ["writer"] },
+];
+
+async function editor(
+  page: Page,
+  reviewerUses: string,
+  gates: typeof GATES | undefined = undefined,
+) {
   await libraryFixture(page, {
     workflows: [{ ...WORKFLOW }],
     versions: [{
@@ -34,6 +43,7 @@ async function editor(page: Page, reviewerUses: string) {
           entry: "writer",
           maxHops: 4,
           exits: ["done"],
+          ...(gates === undefined ? {} : { gates }),
           seats: [WRITER, { ...REVIEWER, uses: reviewerUses }],
         },
       }],
@@ -122,4 +132,46 @@ test("a team with a person seat says runs cannot start it", async ({ page }) => 
   await editor(page, "human.approval");
   await expect(page.getByText(NOTICE).first()).toBeVisible();
   await still(page, "team-box-person");
+});
+
+test("a gated exit and seat read only after, on the box and in the side panel", async ({ page }) => {
+  await editor(page, "agent.freeform", GATES);
+  const outline = page.viewportSize()!.width <= 700;
+  await expect(
+    page.getByText("Ends when: done (only after Reviewer)").locator(
+      "visible=true",
+    ).first(),
+  ).toBeVisible();
+  if (!outline) {
+    await expect(
+      page.getByText("Gets work only after Writer.").first(),
+    ).toBeVisible();
+  }
+  await page.getByText("Team: Draft and review").first().click();
+  const panel = page.getByRole("complementary").last();
+  await expect(
+    page.getByText(
+      "If a seat hands work on too early, Bakery sends it to the first seat still owed a turn.",
+    ).locator("visible=true"),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "Only after" }).locator(
+      "visible=true",
+    ).first(),
+  ).toBeVisible();
+  await expect(panel).toBeDefined();
+  await still(page, "team-gates");
+});
+
+test("a team without gates adds no Only after column", async ({ page }) => {
+  await editor(page, "agent.freeform");
+  await page.getByText("Team: Draft and review").first().click();
+  await expect(
+    page.getByText("Up to 3 handoffs between the same two seats.").locator(
+      "visible=true",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText("sends it to the first seat still owed a turn"),
+  ).toHaveCount(0);
 });
