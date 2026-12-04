@@ -53,13 +53,13 @@ import { requestHumanApproval, stopRun } from "../work/human-approval-store.ts";
 import {
   budgetContentDigest,
   type BudgetPolicy,
-  reportedToolCostMicroUsd,
   reserveToolCallCost,
   reserveWorkflowAction,
   settleExistingToolCallCost,
   settleRunToolCallCosts,
   settleToolCallCost,
   type ToolCallCostReservation,
+  toolCallReportedMicroUsd,
 } from "../work/budget.ts";
 import {
   pinStepContextInputs,
@@ -1899,9 +1899,7 @@ async function admitEngineStep(
         await settleToolCallCost(transaction, {
           organizationId: row.organizationId,
           intentId: costReservation.intentId,
-          reportedMicros: result.kind === "completed"
-            ? reportedToolCostMicroUsd(result.output)
-            : null,
+          reportedMicros: toolCallReportedMicroUsd(result),
         });
       }
       return await finishEngineStep(
@@ -1920,6 +1918,7 @@ async function admitEngineStep(
         await settleToolCallCost(transaction, {
           organizationId: row.organizationId,
           intentId: costReservation.intentId,
+          reportedMicros: toolCallReportedMicroUsd(result),
         });
       }
       await projectFailure(

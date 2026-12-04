@@ -4,7 +4,11 @@ import {
   workflowPresetById,
   type WorkflowPresetDefinition,
 } from "../../packages/contracts/src/workflow-presets.ts";
-import { reportedToolCostMicroUsd } from "../../apps/server/src/modules/work/budget.ts";
+import {
+  chargedToolCostMicroUsd,
+  reportedToolCostMicroUsd,
+  toolCallReportedMicroUsd,
+} from "../../apps/server/src/modules/work/budget.ts";
 import {
   clipDurationMs,
   mediaReadFor,
@@ -181,4 +185,58 @@ Deno.test("a tool's settled cost is the cost the provider reported in its answer
   assertEquals(reportedToolCostMicroUsd({ costUsd: -1 }), null);
   assertEquals(reportedToolCostMicroUsd({ costUsd: "0.4" }), null);
   assertEquals(reportedToolCostMicroUsd({ result: { clip: "clip-1" } }), null);
+});
+
+const hold = 1_000_000n;
+
+Deno.test("a tool call with no reported cost is charged the full hold", () => {
+  const reported = toolCallReportedMicroUsd({
+    kind: "completed",
+    output: { clip: "clip-1" },
+  });
+  assertEquals(reported, null);
+  assertEquals(chargedToolCostMicroUsd(hold, reported), hold);
+  assertEquals(
+    chargedToolCostMicroUsd(
+      hold,
+      toolCallReportedMicroUsd({ kind: "needs_human" }),
+    ),
+    hold,
+  );
+});
+
+Deno.test("an invalid reported cost is charged the full hold", () => {
+  for (const costUsd of [-0.2, Number.NaN, Number.POSITIVE_INFINITY, "0.4"]) {
+    const reported = toolCallReportedMicroUsd({
+      kind: "completed",
+      output: { costUsd },
+    });
+    assertEquals(chargedToolCostMicroUsd(hold, reported), hold);
+  }
+  assertEquals(chargedToolCostMicroUsd(hold, -5n), hold);
+});
+
+Deno.test("a reported cost over the hold is charged the hold", () => {
+  const reported = toolCallReportedMicroUsd({
+    kind: "completed",
+    output: { costUsd: 2.5 },
+  });
+  assertEquals(reported, 2_500_000n);
+  assertEquals(chargedToolCostMicroUsd(hold, reported), hold);
+});
+
+Deno.test("a reported cost under the hold is charged and the rest released", () => {
+  const reported = toolCallReportedMicroUsd({
+    kind: "completed",
+    output: { result: { costUsd: 0.4 } },
+  });
+  const charged = chargedToolCostMicroUsd(hold, reported);
+  assertEquals(charged, 400_000n);
+  assertEquals(hold - charged, 600_000n);
+});
+
+Deno.test("a provider refusal is charged nothing", () => {
+  const reported = toolCallReportedMicroUsd({ kind: "failed" });
+  assertEquals(reported, 0n);
+  assertEquals(chargedToolCostMicroUsd(hold, reported), 0n);
 });

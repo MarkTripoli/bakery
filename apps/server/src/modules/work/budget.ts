@@ -1106,6 +1106,24 @@ export function reportedToolCostMicroUsd(
   return null;
 }
 
+export function toolCallReportedMicroUsd(
+  result: Readonly<{ kind: string; output?: unknown }>,
+): bigint | null {
+  if (result.kind === "failed") return 0n;
+  if (result.kind === "completed") {
+    return reportedToolCostMicroUsd(result.output);
+  }
+  return null;
+}
+
+export function chargedToolCostMicroUsd(
+  heldMicros: bigint,
+  reportedMicros: bigint | null,
+): bigint {
+  if (reportedMicros === null || reportedMicros < 0n) return heldMicros;
+  return reportedMicros < heldMicros ? reportedMicros : heldMicros;
+}
+
 async function settleToolCallCostIntent(
   transaction: PgTransactionClient,
   intent: ToolCallCostIntentRow,
@@ -1144,9 +1162,7 @@ async function settleToolCallCostIntent(
   );
   const amount = formatMicroUsd(amountMicros);
   const charged = formatMicroUsd(
-    reportedMicros !== null && reportedMicros < amountMicros
-      ? reportedMicros
-      : amountMicros,
+    chargedToolCostMicroUsd(amountMicros, reportedMicros),
   );
   for (const reservation of reservations) {
     if (
