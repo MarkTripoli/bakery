@@ -8,6 +8,7 @@ import { StandardError, unprocessable } from "@bakery/contracts/http";
 import type {
   WorkflowNode,
   WorkflowSemanticDocument,
+  WorkflowValueNode,
 } from "@bakery/contracts/workflow-compiler";
 import { appendAudit } from "@bakery/persistence/event-audit";
 import type { z } from "zod";
@@ -42,7 +43,13 @@ import { requireWorkTransaction } from "./work-transaction.ts";
 
 const ARTIFACT_PUBLISH_ACTION = "artifact.publish";
 const ARTIFACT_NAME_LIMIT = 200;
+const ENTRY_NAME_BYTES = 255;
+const EXTENSION_LIMIT = 32;
+const TITLE_LABEL_LIMIT = 80;
+const TITLE_LABEL_BYTES = 120;
 const NAME_ATTEMPTS = 20;
+const characters = new Intl.Segmenter();
+const utf8 = new TextEncoder();
 
 export const TargetState = {
   AwaitingResult: "awaiting_result",
@@ -83,6 +90,7 @@ type TargetFile = Readonly<{
   fileId: string;
   name: string;
   path: string;
+  trashed: boolean;
   entryVersion: number;
   currentVersionId: string | null;
   record: RecordOwner | null;
@@ -173,6 +181,15 @@ async function targetFile(
   fileId: string,
   access: "view" | "edit",
 ): Promise<TargetFile | null> {
+  const found = await fileEvenTrashed(caller, fileId, access);
+  return found && !found.trashed ? found : null;
+}
+
+async function fileEvenTrashed(
+  caller: Caller,
+  fileId: string,
+  access: "view" | "edit",
+): Promise<TargetFile | null> {
   const { transaction, organizationId, principalId } = caller;
   const isAdmin = await isOrganizationAdmin(
     transaction,
@@ -189,10 +206,7 @@ async function targetFile(
       fileId,
     )
   );
-  if (
-    !entry || entry.kind !== "file" || entry.purged_at !== null ||
-    entry.path.startsWith("/trash/")
-  ) return null;
+  if (!entry || entry.kind !== "file" || entry.purged_at !== null) return null;
   if (
     access === "edit" &&
     !await mayEditAt(transaction, organizationId, principalId, entry.id)
@@ -206,6 +220,7 @@ async function targetFile(
     fileId: entry.id,
     name: entry.name,
     path: entry.path,
+    trashed: entry.path.startsWith("/trash/"),
     entryVersion: Number(stored.rows[0]!.version),
   };
   if (entry.artifact_id === null) {
@@ -310,12 +325,38 @@ async function bytesOf(
   );
 }
 
+function wholeCharacters(text: string, units: number, bytes: number): string {
+  let kept = "";
+  let size = 0;
+  for (const { segment } of characters.segment(text)) {
+    size += utf8.encode(segment).byteLength;
+    if (kept.length + segment.length > units || size > bytes) break;
+    kept += segment;
+  }
+  return kept;
+}
+
 function numberedName(name: string, suffix: string): string {
   const dot = name.lastIndexOf(".");
-  const stem = dot > 0 ? name.slice(0, dot) : name;
-  const extension = dot > 0 ? name.slice(dot) : "";
-  const room = ARTIFACT_NAME_LIMIT - suffix.length - extension.length;
-  return `${stem.slice(0, Math.max(1, room))}${suffix}${extension}`;
+  const split = dot > 0 && name.length - dot <= EXTENSION_LIMIT;
+  const stem = split ? name.slice(0, dot) : name;
+  const extension = split ? name.slice(dot) : "";
+  const tail = `${suffix}${extension}`;
+  const kept = wholeCharacters(
+    stem,
+    ARTIFACT_NAME_LIMIT - tail.length,
+    ENTRY_NAME_BYTES - utf8.encode(tail).byteLength,
+  );
+  return `${kept}${tail}`;
+}
+
+function fromTitle(title: string): string {
+  const flat = title.normalize("NFC")
+    .replaceAll("/", "-")
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .trim();
+  return `from ${wholeCharacters(flat, TITLE_LABEL_LIMIT, TITLE_LABEL_BYTES)}`
+    .trim();
 }
 
 function candidateNames(name: string, label: string): readonly string[] {
@@ -359,6 +400,16 @@ async function createNamedArtifact(
     code: "STATE_CONFLICT",
     params: { reason: "artifact_name_taken" },
   });
+}
+
+async function createOwnedArtifact(
+  caller: Caller,
+  input: Parameters<typeof createNamedArtifact>[1],
+): Promise<RecordOwner> {
+  const { id } = await createNamedArtifact(caller, input);
+  const { currentVersionId: _, ...owner } =
+    (await recordOwner(caller, id, "edit"))!;
+  return owner;
 }
 
 async function commitOntoArtifact(
@@ -434,49 +485,74 @@ export async function recordTaskTarget(
   );
 }
 
+function publishesOneOf(
+  input: WorkflowValueNode,
+  completed: ReadonlySet<string>,
+): boolean {
+  const artifact = input.kind === "object" ? input.fields.artifact : undefined;
+  if (artifact?.kind !== "ref" || artifact.root !== "step") return false;
+  return artifact.path.some((_, index) =>
+    completed.has(artifact.path.slice(0, index + 1).join("."))
+  );
+}
+
 export function publishesAfterApproval(
   document: WorkflowSemanticDocument,
 ): boolean {
-  let approved = false;
+  const completed = new Set<string>();
+  let reviewed: ReadonlySet<string> = new Set();
   let publishes = 0;
-  let afterApproval = false;
-  const visit = (nodes: readonly WorkflowNode[], always: boolean) => {
+  let publishesReviewed = false;
+  const visit = (
+    nodes: readonly WorkflowNode[],
+    within: readonly string[],
+    always: boolean,
+  ) => {
     for (const node of nodes) {
+      const path = [...within, node.id];
+      const certain = always && node.if === undefined;
       switch (node.kind) {
         case "action":
-          if (node.action === HUMAN_APPROVAL_STEP_KEY) approved = true;
+          if (node.action === HUMAN_APPROVAL_STEP_KEY && certain) {
+            reviewed = new Set(completed);
+          }
           if (node.action === ARTIFACT_PUBLISH_ACTION) {
             publishes += 1;
-            afterApproval = always && approved;
+            publishesReviewed = certain && publishesOneOf(node.with, reviewed);
           }
           break;
         case "sequence":
-          visit(node.steps, always);
+          visit(node.steps, path, certain);
           break;
         case "forEach":
-          visit(node.steps, false);
+          visit(node.steps, path, false);
           break;
         case "branch":
-          visit(node.then, false);
-          visit(node.else, false);
+          visit(node.then, path, false);
+          visit(node.else, path, false);
           break;
         case "repeat":
-          if (node.seed.form === "sequence") visit(node.seed.steps, false);
-          visit(node.steps, false);
+          if (node.seed.form === "sequence") {
+            visit(node.seed.steps, path, false);
+          }
+          visit(node.steps, path, false);
           break;
         case "parallel":
-          for (const lane of node.lanes) visit(lane.steps, false);
+          for (const lane of node.lanes) {
+            visit(lane.steps, [...path, lane.id], false);
+          }
           break;
         case "route":
-          visit(node.seats.map((seat) => seat.step), false);
+          visit(node.seats.map((seat) => seat.step), path, false);
           break;
         default:
           break;
       }
+      if (certain) completed.add(path.join("."));
     }
   };
-  visit(document.steps, true);
-  return publishes === 1 && afterApproval;
+  visit(document.steps, [], true);
+  return publishes === 1 && publishesReviewed;
 }
 
 async function lockTarget(
@@ -520,38 +596,19 @@ async function baseAsAttachment(
   if (found) {
     return { ...shared, artifactId: found.artifact_id, versionId: found.id };
   }
-  const artifact = await createNamedArtifact(caller, {
+  const record = await createOwnedArtifact(caller, {
     taskId,
     artifactType: "attachment",
     names: candidateNames(file.name, ""),
   });
-  const task = await caller.transaction.query<{
-    application_id: string | null;
-    repository_id: string | null;
-    conversation_id: string | null;
-  }>(
-    `select application_id, repository_id, conversation_id
-       from bakery.tasks where organization_id = $1 and id = $2`,
-    [caller.organizationId, taskId],
-  );
-  const scope = task.rows[0]!;
   const versionId = await commitOntoArtifact(caller, {
-    record: {
-      artifactId: artifact.id,
-      taskId,
-      applicationId: scope.application_id,
-      repositoryId: scope.repository_id,
-      conversationId: scope.conversation_id,
-      artifactType: "attachment",
-      revision: 0,
-      version: artifact.version,
-    },
+    record,
     currentVersionId: null,
     source: base,
     metadata: { targetVersionId: base.id },
     blobStore,
   });
-  return { ...shared, artifactId: artifact.id, versionId };
+  return { ...shared, artifactId: record.artifactId, versionId };
 }
 
 export function withTargetFirst(
@@ -691,24 +748,16 @@ async function saveAsNewFile(
     blobStore: OrganizationBlobStore | undefined;
   }>,
 ): Promise<Readonly<{ fileId: string; versionId: string }>> {
-  const names = candidateNames(
-    input.file.name,
-    `from ${input.taskTitle.replaceAll("/", "-").slice(0, 80)}`,
-  );
+  const names = candidateNames(input.file.name, fromTitle(input.taskTitle));
   const { record } = input.file;
   if (record !== null) {
-    const artifact = await createNamedArtifact(caller, {
+    const created = await createOwnedArtifact(caller, {
       taskId: record.taskId,
       artifactType: record.artifactType,
       names,
     });
     const versionId = await commitOntoArtifact(caller, {
-      record: {
-        ...record,
-        artifactId: artifact.id,
-        revision: 0,
-        version: artifact.version,
-      },
+      record: created,
       currentVersionId: null,
       source: input.result,
       metadata: { sourceTaskId: input.taskId },
@@ -717,7 +766,7 @@ async function saveAsNewFile(
     const entry = await caller.transaction.query<{ id: string }>(
       `select id from bakery.storage_entries
         where organization_id = $1 and artifact_id = $2`,
-      [caller.organizationId, artifact.id],
+      [caller.organizationId, created.artifactId],
     );
     return { fileId: entry.rows[0]!.id, versionId };
   }
@@ -877,7 +926,7 @@ async function targetView(
   caller: Caller,
   target: TargetRow,
 ): Promise<z.infer<typeof contractSchemas.TaskTarget>> {
-  const file = await targetFile(caller, target.file_id, "view");
+  const file = await fileEvenTrashed(caller, target.file_id, "view");
   if (!file) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   const base = await fileVersion(caller, file, target.base_version_id);
   const current = file.currentVersionId === null
@@ -892,11 +941,13 @@ async function targetView(
   return contractSchemas.TaskTarget.parse({
     fileId: file.fileId,
     fileName: file.name,
+    fileTrashed: file.trashed,
     baseVersionId: target.base_version_id,
     baseRevision: base?.revision ?? null,
     currentVersionId: file.currentVersionId,
     currentRevision: current?.revision ?? null,
     state: target.state,
+    resultVersionId: target.result_version_id,
     savedFileId: savedFile?.fileId ?? null,
     savedFileName: savedFile?.name ?? null,
     savedVersionId: savedVersion?.id ?? null,
@@ -944,8 +995,13 @@ export async function saveTaskTarget(
       params: { reason: "target_not_waiting" },
     });
   }
-  if (!await targetFile(caller, target.file_id, "view")) {
-    throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  const seen = await fileEvenTrashed(caller, target.file_id, "view");
+  if (!seen) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  if (seen.trashed) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "target_trashed" },
+    });
   }
   const file = await targetFile(caller, target.file_id, "edit");
   if (!file) throw new StandardError({ code: "AUTH_FORBIDDEN" });

@@ -140147,6 +140147,10 @@ export const clientManifest = {
           "maxLength": 65536,
           "description": "The target file's current name."
         },
+        "fileTrashed": {
+          "type": "boolean",
+          "description": "True while the target file is in the trash; nothing can be saved to it until someone restores it, and saving answers 409 target_trashed."
+        },
         "baseVersionId": {
           "type": "string",
           "format": "uuid",
@@ -140206,6 +140210,21 @@ export const clientManifest = {
             "saved"
           ],
           "description": "awaiting_result until an approved result is published; needs_choice when the file moved or could not be written, so a person decides; saved once the result is in a file."
+        },
+        "resultVersionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The published version this task offers for the target, readable as one of the task's documents; null until a result is published."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.resultVersionId may be null in this transport value."
         },
         "savedFileId": {
           "anyOf": [
@@ -140270,11 +140289,13 @@ export const clientManifest = {
       "required": [
         "fileId",
         "fileName",
+        "fileTrashed",
         "baseVersionId",
         "baseRevision",
         "currentVersionId",
         "currentRevision",
         "state",
+        "resultVersionId",
         "savedFileId",
         "savedFileName",
         "savedVersionId",

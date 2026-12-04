@@ -575,7 +575,10 @@ type Target = {
   state: string;
   savedFileId: string | null;
   savedFileName: string | null;
+  savedVersionId: string | null;
   savedRevision: number | null;
+  fileTrashed: boolean;
+  resultVersionId: string | null;
 };
 const publishedText = "Upload retry is automatic.";
 const planFolder = "/projects/notes-desk/workspaces/reference";
@@ -625,12 +628,13 @@ const targetTask = (
   fixture: WorkerFixture,
   target: { fileId: string; baseVersionId: string },
   cookie?: string,
+  title = "Update the plan",
 ) =>
   apiCall(fixture, fixture, "POST", "/v1/tasks", {
     cookie,
     body: {
       taskType: "content",
-      title: "Update the plan",
+      title,
       description: "Rewrite the plan for operators.",
       target,
     },
@@ -963,4 +967,215 @@ Deno.test("a target is refused unless the person can edit the file and the workf
       )).rows[0]!.n,
       "0",
     );
+  }, { env: presetBudgetEnv }));
+
+const targetedTask = async (
+  fixture: WorkerFixture,
+  file: { id: string; currentVersionId: string },
+  title?: string,
+) =>
+  (await expectJson<{ id: string }>(
+    await targetTask(
+      fixture,
+      { fileId: file.id, baseVersionId: file.currentVersionId },
+      undefined,
+      title,
+    ),
+    201,
+  )).id;
+
+const fileHolding = async (fixture: WorkerFixture, versionId: string) => ({
+  id: (await expectJson<{ file: { id: string } }>(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/storage/file-versions/${versionId}`,
+    ),
+    200,
+  )).file.id,
+  currentVersionId: versionId,
+});
+
+Deno.test("a file that holds a target's base or its saved copy starts at its first version (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const first = await targetedTask(fixture, plan);
+    const { jobs } = await runToPublish(fixture, first);
+    assertEquals(
+      (await fixture.pgDatabase.query<{ revision: string }>(
+        `select revision::text as revision from bakery.artifact_versions
+          where metadata ->> 'targetVersionId' = $1`,
+        [plan.currentVersionId],
+      )).rows.map((row) => row.revision),
+      ["1"],
+    );
+
+    const record = await fileHolding(fixture, jobs[2]!.versionId);
+    const copied = await targetedTask(fixture, record);
+    const ahead = await targetedTask(fixture, record);
+    await runToPublish(fixture, ahead);
+    await runToPublish(fixture, copied);
+    const waiting = await readTarget(fixture, copied);
+    assertEquals(waiting.state, "needs_choice");
+    const saved = await expectJson<Target>(
+      await saveTarget(fixture, copied, "new_file", waiting.currentVersionId!),
+      200,
+    );
+    assertEquals(saved.savedRevision, 1);
+    assert(saved.savedFileId !== null);
+    assertEquals(await sourcesOf(fixture, saved.savedFileId), [[1, copied]]);
+    const follow = await targetedTask(fixture, {
+      id: saved.savedFileId,
+      currentVersionId: saved.savedVersionId!,
+    });
+    await runToPublish(fixture, follow);
+    assertEquals((await readTarget(fixture, follow)).savedRevision, 2);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a copy saved beside the target is named from any task title (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const broken = await targetedTask(fixture, plan, "Rewrite\nthe\tplan");
+    const long = await targetedTask(
+      fixture,
+      plan,
+      `${"x".repeat(79)}\u{1F680} launch`,
+    );
+    await runToPublish(fixture, broken, async () => {
+      await putPlan(fixture, "Edited meanwhile.", plan.version);
+    });
+    await runToPublish(fixture, long);
+    const names = [];
+    for (const task of [broken, long]) {
+      const waiting = await readTarget(fixture, task);
+      names.push(
+        (await expectJson<Target>(
+          await saveTarget(
+            fixture,
+            task,
+            "new_file",
+            waiting.currentVersionId!,
+          ),
+          200,
+        )).savedFileName,
+      );
+    }
+    assertEquals(names, [
+      "plan (from Rewrite the plan).md",
+      `plan (from ${"x".repeat(79)}).md`,
+    ]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a trashed target says so, keeps the result readable and takes it after a restore (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const task = await targetedTask(fixture, plan);
+    let version = plan.version;
+    await runToPublish(fixture, task, async () => {
+      version = (await expectJson<Entry>(
+        await apiCall(
+          fixture,
+          fixture,
+          "DELETE",
+          `/v1/storage/entries/${plan.id}`,
+          { headers: { "if-match": `"${version}"` } },
+        ),
+        200,
+      )).version;
+    });
+    const trashed = await readTarget(fixture, task);
+    assertEquals(
+      [trashed.state, trashed.fileTrashed, trashed.savedFileId],
+      ["needs_choice", true, null],
+    );
+    assert(trashed.resultVersionId !== null);
+    assertEquals(
+      (await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        `/v1/storage/file-versions/${trashed.resultVersionId}`,
+      )).status,
+      200,
+    );
+    const save = () =>
+      saveTarget(fixture, task, "new_file", plan.currentVersionId);
+    const refused = await refusal(await save(), 409);
+    assert(refused.includes("target_trashed"), refused);
+    await expectJson(
+      await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/storage/entries/${plan.id}/restore`,
+        { body: {}, headers: { "if-match": `"${version}"` } },
+      ),
+      200,
+    );
+    assertEquals((await readTarget(fixture, task)).fileTrashed, false);
+    assertEquals((await expectJson<Target>(await save(), 200)).state, "saved");
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a reader of a file who cannot read the task is not told which task wrote a version (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const task = await targetedTask(fixture, plan);
+    await runToPublish(fixture, task);
+    const role = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/organization-roles", {
+        body: {
+          key: "file-readers",
+          name: "File readers",
+          permissions: ["artifact:read", "artifactVersion:read"],
+        },
+      }),
+      201,
+    );
+    const reader = await addMember(fixture, "erin", "guest");
+    const assigned = await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/organization-roles/${role.id}/members`,
+      { body: { principalId: reader.principalId } },
+    );
+    assert(assigned.ok, await assigned.text());
+    const listed = await expectJson<
+      {
+        items: {
+          revision: number;
+          sourceTaskId: string | null;
+          sourceTaskTitle: string | null;
+        }[];
+      }
+    >(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        `/v1/storage/files/${plan.id}/versions`,
+        { cookie: reader.cookie },
+      ),
+      200,
+    );
+    assertEquals(
+      (await apiCall(fixture, fixture, "GET", `/v1/tasks/${task}`, {
+        cookie: reader.cookie,
+      })).status,
+      404,
+    );
+    assertEquals(
+      listed.items.map((item) => [
+        item.revision,
+        item.sourceTaskId,
+        item.sourceTaskTitle,
+      ]),
+      [[2, null, null], [1, null, null]],
+    );
+    assertEquals(await sourcesOf(fixture, plan.id), [[2, task], [1, null]]);
   }, { env: presetBudgetEnv }));
