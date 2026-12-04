@@ -293,7 +293,6 @@ async function loadContentMetadata(
   transaction: PgTransactionClient,
   organizationId: string,
   versionId: string | undefined,
-  readsBytes = true,
 ) {
   const metadata = await transaction.query<
     Pick<VersionRow, "id" | "media_type" | "size_bytes" | "sha256"> & {
@@ -337,7 +336,7 @@ async function loadContentMetadata(
   if (
     !Number.isSafeInteger(size) ||
     size < 0 ||
-    ((readsBytes || row.blob_id === null) && size > MAX_ARTIFACT_BYTES) ||
+    (row.blob_id === null && size > MAX_ARTIFACT_BYTES) ||
     mediaSafety === null ||
     !/^[0-9a-f]{64}$/.test(row.sha256)
   ) {
@@ -636,7 +635,6 @@ export function createArtifactReadHandlers(
         transaction,
         organizationId,
         context.params.id,
-        false,
       );
       await refuseHiddenVersion(context, organizationId, row.id);
       return {
@@ -661,7 +659,6 @@ export function createArtifactReadHandlers(
         transaction,
         organizationId,
         context.params.id,
-        false,
       );
       // The runner keys a store-less version's answer on the version itself, so
       // stopping here left every such version reading as never probed.

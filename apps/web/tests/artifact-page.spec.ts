@@ -304,3 +304,42 @@ test("forbidden artifact hides preview and comments", async ({ page }) => {
   await expect(page.getByLabel("Comment", { exact: true })).toHaveCount(0);
   await expect(page.getByText(ROOT.body ?? "", { exact: true })).toHaveCount(0);
 });
+
+test("a download the server fails says it did not start, not that it could not be verified (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.goto(PATH);
+  const download = page.getByTestId("artifact-retrieval-download");
+  await expect(download).toBeEnabled();
+  await page.route(
+    "**/v1/artifact-versions/**/content",
+    (route) => route.fulfill(problem(500, "INTERNAL")),
+  );
+  await download.click();
+  await expect(page.getByText("The download did not start. Try again."))
+    .toBeVisible();
+  await expect(page.getByText(/could not be verified/)).toHaveCount(0);
+});
+
+test("a download whose digest disagrees with the version says it could not be verified (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.goto(PATH);
+  const download = page.getByTestId("artifact-retrieval-download");
+  await expect(download).toBeEnabled();
+  await page.route(
+    "**/v1/artifact-versions/**/content",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          "content-type": "text/plain",
+          "content-disposition": 'attachment; filename="artifact.txt"',
+          etag: `"${"0".repeat(64)}"`,
+        },
+        body: "tampered",
+      }),
+  );
+  await download.click();
+  await expect(
+    page.getByText("The download could not be verified. No bytes were saved."),
+  ).toBeVisible();
+});

@@ -206,7 +206,9 @@ export function ArtifactRetrievalPage(
   // The bytes and the record disagree: the page must not offer to save them
   // either, so the preview tells this controller and the button goes away.
   const [digestMismatch, setDigestMismatch] = useState(false);
-  const [downloadError, setDownloadError] = useState(false);
+  const [downloadError, setDownloadError] = useState<
+    false | "unverified" | "failed"
+  >(false);
   const [startByteInput, setStartByteInput] = useState("0");
   const [extractionInput, setExtractionInput] = useState<
     {
@@ -693,10 +695,16 @@ export function ArtifactRetrievalPage(
       anchor.remove();
       globalThis.setTimeout(() => URL.revokeObjectURL(href), 0);
       setDownloadState("success");
-    } catch {
+    } catch (error) {
       if (request !== downloadRequest.current) return;
       setDownloadState("idle");
-      setDownloadError(true);
+      setDownloadError(
+        error instanceof Error ||
+          (typeof error === "object" && error !== null &&
+            "kind" in error && error.kind === "invalid-response")
+          ? "unverified"
+          : "failed",
+      );
     } finally {
       if (downloadAbort.current === controller) downloadAbort.current = null;
     }
@@ -782,7 +790,11 @@ export function ArtifactRetrievalPage(
         {downloadError
           ? (
             <UI.InlineNotice tone="error">
-              {translate("artifact.retrieval.downloadFailed")}
+              {translate(
+                downloadError === "unverified"
+                  ? "artifact.retrieval.downloadFailed"
+                  : "files.action.downloadFailed",
+              )}
             </UI.InlineNotice>
           )
           : downloadState === "success"
