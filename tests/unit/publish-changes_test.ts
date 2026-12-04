@@ -286,6 +286,39 @@ Deno.test("a team's limit, exits, entry and escalation changes are said in words
   ]);
 });
 
+Deno.test("a team's gates are said in words, added, changed and removed", () => {
+  const gated = (gates: unknown) => ({ steps: [team({ gates })] });
+  const line = (before: unknown, after: unknown) =>
+    publishChanges(gated(before), gated(after), english, "en");
+  assertEquals(
+    line(undefined, [{ to: "done", after: ["writer", "reviewer"] }]).teams,
+    ["Team: done only after Writer and reviewer. Before: any time."],
+  );
+  assertEquals(
+    line([{ to: "done", after: ["writer", "reviewer"] }], [{
+      to: "done",
+      after: ["writer"],
+    }]).teams,
+    [
+      "Team: done only after Writer. Before: only after Writer and reviewer.",
+    ],
+  );
+  assertEquals(
+    line([{ to: "done", after: ["writer"] }], undefined).teams,
+    ["Team: done any time. Before: only after Writer."],
+  );
+  assertEquals(
+    line(undefined, [{ to: "reviewer", after: ["writer"] }]).teams,
+    ["Team: reviewer gets work only after Writer. Before: any time."],
+  );
+  const same = line([{ to: "done", after: ["writer"] }], [{
+    to: "done",
+    after: ["writer"],
+  }]);
+  assertEquals(same.teams, []);
+  assertEquals(same.changed, []);
+});
+
 Deno.test("a team's ping-pong limit change is said in words, and naming the default is no change", () => {
   const changes = publishChanges(
     { steps: [team()] },

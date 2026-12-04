@@ -398,3 +398,83 @@ Deno.test("a finding on a called workflow's route seat points at the call", asyn
     );
   }
 });
+
+Deno.test("a route keeps the gates it names and has none otherwise", async () => {
+  const [gated] = (await compiled([
+    team({
+      gates: [
+        { to: "done", after: ["reviewer", "writer"] },
+        { to: "reviewer", after: ["writer"] },
+      ],
+    }),
+  ])).steps;
+  assert(gated!.kind === "route");
+  assertEquals(gated.gates, [
+    { to: "done", after: ["reviewer", "writer"] },
+    { to: "reviewer", after: ["writer"] },
+  ]);
+  const [plain] = (await compiled([team()])).steps;
+  assert(plain!.kind === "route");
+  assertEquals("gates" in plain, false);
+});
+
+Deno.test("a route refuses a gate that is not whole", async () => {
+  const gatePath = "/steps/0/route/gates/0";
+  const bad: unknown[] = [
+    [],
+    "done",
+    [{ to: "done" }],
+    [{ to: "done", after: [] }],
+    [{ to: "done", after: ["writer", "writer"] }],
+    [{ to: "done", after: ["done"] }],
+    [{ to: 4, after: ["writer"] }],
+    [{ to: "done", after: [4] }],
+  ];
+  for (const gates of bad) {
+    const [first] = await diagnose([team({ gates })]);
+    assertEquals(first![0], "route_gate_invalid", JSON.stringify(gates));
+    assert(String(first![1]).startsWith("/steps/0/route/gates"));
+  }
+  assertEquals(
+    await diagnose([
+      team({ gates: [{ to: "done", after: ["writer"], x: 1 }] }),
+    ]),
+    [["field_unknown", gatePath]],
+  );
+  assertEquals(
+    await diagnose([team({
+      gates: [
+        { to: "done", after: ["writer"] },
+        { to: "done", after: ["reviewer"] },
+      ],
+    })]),
+    [["route_gate_invalid", "/steps/0/route/gates"]],
+  );
+});
+
+Deno.test("a route refuses a gate on, or waiting for, a name it does not have", async () => {
+  assertEquals(
+    await diagnose([team({ gates: [{ to: "elsewhere", after: ["writer"] }] })]),
+    [["route_gate_invalid", "/steps/0/route/gates/0"]],
+  );
+  assertEquals(
+    await diagnose([team({ gates: [{ to: "done", after: ["nobody"] }] })]),
+    [["route_gate_invalid", "/steps/0/route/gates/0"]],
+  );
+  assertEquals(
+    await diagnose([team({ gates: [{ to: "done", after: ["dropped"] }] })]),
+    [["route_gate_invalid", "/steps/0/route/gates/0"]],
+  );
+});
+
+Deno.test("a route refuses gates that wait on each other", async () => {
+  assertEquals(
+    await diagnose([team({
+      gates: [
+        { to: "writer", after: ["reviewer"] },
+        { to: "reviewer", after: ["writer"] },
+      ],
+    })]),
+    [["route_gate_cycle", "/steps/0/route/gates/0"]],
+  );
+});

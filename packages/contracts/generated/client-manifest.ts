@@ -46618,6 +46618,15 @@ export const clientManifest = {
                       "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
                       "type": "boolean"
                     },
+                    "gatedFor": {
+                      "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "gatedForExit": {
+                      "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                      "type": "boolean"
+                    },
                     "phase": {
                       "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
                       "type": "object",
@@ -65576,6 +65585,15 @@ export const clientManifest = {
               },
               "deciding": {
                 "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
+              },
+              "gatedFor": {
+                "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "gatedForExit": {
+                "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
                 "type": "boolean"
               },
               "phase": {
@@ -126109,6 +126127,15 @@ export const clientManifest = {
                 "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
                 "type": "boolean"
               },
+              "gatedFor": {
+                "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "gatedForExit": {
+                "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                "type": "boolean"
+              },
               "phase": {
                 "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
                 "type": "object",
@@ -126538,6 +126565,15 @@ export const clientManifest = {
                     },
                     "deciding": {
                       "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "gatedFor": {
+                      "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "gatedForExit": {
+                      "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
                       "type": "boolean"
                     },
                     "phase": {

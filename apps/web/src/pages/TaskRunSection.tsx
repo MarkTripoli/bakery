@@ -84,9 +84,11 @@ import { LoadingArea } from "../shell/offline-read.tsx";
  * is still on this page, else the running step, else the latest step that has
  * started, else the first. Never an unstarted step that cannot have output.
  */
-type DescribedRow = Omit<TimelineRow, "description" | "phaseTitle"> & {
-  description?: UI.RunTimelineEvent["description"];
-};
+type DescribedRow =
+  & Omit<TimelineRow, "description" | "phaseTitle" | "gateNote">
+  & {
+    description?: UI.RunTimelineEvent["description"];
+  };
 
 function resolveOutputStepId(
   items:
@@ -657,12 +659,19 @@ export function TaskRunSection(
       document.querySelector<HTMLElement>(`[data-given-step="${id}"]`)
     );
   };
-  const withPhaseTitle = ({ phaseTitle, ...row }: TimelineRow): DescribedRow =>
-    phaseTitle === undefined ? row : {
+  const withPhaseTitle = (
+    { phaseTitle, gateNote, ...row }: TimelineRow,
+  ): DescribedRow =>
+    phaseTitle === undefined && gateNote === undefined ? row : {
       ...row,
       description: (
         <UI.Stack gap="none">
-          <UI.Text variant="muted">{phaseTitle}</UI.Text>
+          {phaseTitle === undefined
+            ? null
+            : <UI.Text variant="muted">{phaseTitle}</UI.Text>}
+          {gateNote === undefined
+            ? null
+            : <UI.Text variant="muted">{gateNote}</UI.Text>}
           <span>{row.description}</span>
         </UI.Stack>
       ),
