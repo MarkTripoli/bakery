@@ -265,6 +265,8 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     })),
   ];
 
+  const phoneFolder = phone && !atTop ? chain.data?.at(-1) : undefined;
+
   const failed = atTop ? roots.isError : chain.isError || entries.isError;
   const refuses = useAccessRefusal();
   const refused = failed &&
@@ -321,6 +323,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const detailsPanel = selected === null ? null : (
     <FileDetails
       file={selected}
+      location={[...(chain.data ?? []), selected].map(nameOf).join(" / ")}
       onNewVersion={newVersion}
       uploadRows={filePage && uploads !== null
         ? (
@@ -395,48 +398,51 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           </ShellSlot>
         )}
       <UI.Stack gap="spacious" data-testid="files-page">
+        {atTop || filePage || !phone ? null : (
+          <UI.Link
+            href={crumbs.at(-2)?.href ?? "/files"}
+            variant="back"
+            onClick={(event) => {
+              event.preventDefault();
+              if (crumbs.length > 2) {
+                void navigate({
+                  to: "/files/$",
+                  params: {
+                    _splat: (crumbs.at(-2)?.href ?? "").slice(
+                      "/files/".length,
+                    ),
+                  },
+                });
+              } else {
+                void navigate({ to: "/files" });
+              }
+            }}
+          >
+            {translate("files.back", {
+              name: crumbs.at(-2)?.label ??
+                translate("files.breadcrumb.root"),
+            })}
+          </UI.Link>
+        )}
         {filePage ? null : (
           <UI.PageHeader
             variant="list"
             flush
-            title={translate("files.title")}
-            subtitle={translate("files.description")}
+            title={phoneFolder === undefined
+              ? translate("files.title")
+              : nameOf(phoneFolder)}
+            subtitle={phone && !atTop
+              ? undefined
+              : translate("files.description")}
             actions={phone ? uploadButton("files-upload") : undefined}
           />
         )}
-        {atTop || filePage ? null : phone
-          ? (
-            <UI.Link
-              href={crumbs.at(-2)?.href ?? "/files"}
-              variant="back"
-              onClick={(event) => {
-                event.preventDefault();
-                if (crumbs.length > 2) {
-                  void navigate({
-                    to: "/files/$",
-                    params: {
-                      _splat: (crumbs.at(-2)?.href ?? "").slice(
-                        "/files/".length,
-                      ),
-                    },
-                  });
-                } else {
-                  void navigate({ to: "/files" });
-                }
-              }}
-            >
-              {translate("files.back", {
-                name: crumbs.at(-2)?.label ??
-                  translate("files.breadcrumb.root"),
-              })}
-            </UI.Link>
-          )
-          : (
-            <UI.Breadcrumbs
-              aria-label={translate("files.breadcrumb")}
-              items={crumbs}
-            />
-          )}
+        {atTop || filePage || phone ? null : (
+          <UI.Breadcrumbs
+            aria-label={translate("files.breadcrumb")}
+            items={crumbs}
+          />
+        )}
         {filePage ? null : (
           <FileSearchControls
             state={searchState}

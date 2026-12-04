@@ -370,3 +370,18 @@ test("a folder the person cannot add to offers no Upload (#446)", async ({ page 
   await expect(page.getByRole("button", { name: "Upload", exact: true }))
     .toHaveCount(0);
 });
+
+test("on a phone a folder page names the folder Upload saves into (#446)", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 600);
+  await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  const back = page.getByRole("link", { name: "Back to Projects" });
+  const title = page.getByRole("heading", { name: "web-app", level: 1 });
+  const button = page.getByRole("button", { name: "Upload", exact: true });
+  await expect(button).toBeVisible();
+  const top = async (target: typeof title) => (await target.boundingBox())!.y;
+  expect(await top(back)).toBeLessThan(await top(title));
+  expect(await top(title)).toBeLessThan(await top(button));
+  await expect(page.getByText("Walk to any stored file")).toHaveCount(0);
+  await still(page, "files-upload-folder-title");
+});

@@ -1,4 +1,4 @@
-import type { StorageFolderItem } from "../../api/client.ts";
+import type { FileSearchHit, StorageFolderItem } from "../../api/client.ts";
 
 /** The files page's address for a folder path: `/files` at the top, else `/files/projects/web`. */
 export function filesHref(path: string): string {
@@ -44,7 +44,12 @@ export function rootNoteKey(item: StorageFolderItem) {
 
 /** The designed name of a top-level folder, by where it sits. */
 export function rootNameKey(item: StorageFolderItem) {
-  const top = item.path.split("/").filter((part) => part !== "")[0] ?? "";
+  return topNameKey(
+    item.path.split("/").filter((part) => part !== "")[0] ?? "",
+  );
+}
+
+function topNameKey(top: string) {
   switch (top) {
     case "projects":
       return "files.root.name.projects" as const;
@@ -72,4 +77,24 @@ export function sizeParts(bytes: number): {
   if (bytes < 1024 ** 2) return { value: bytes / 1024, unit: "kilobytes" };
   if (bytes < 1024 ** 3) return { value: bytes / 1024 ** 2, unit: "megabytes" };
   return { value: bytes / 1024 ** 3, unit: "gigabytes" };
+}
+
+type PlaceKey =
+  | NonNullable<ReturnType<typeof topNameKey>>
+  | "files.root.yoursName"
+  | "files.breadcrumb.root";
+
+export function searchPlace(
+  hit: Pick<FileSearchHit, "path" | "folderNames">,
+  say: (key: PlaceKey) => string,
+): string {
+  if (/^\/users\/[^/]+\//.test(hit.path)) {
+    return [say("files.root.yoursName"), ...hit.folderNames.slice(2)].join(
+      " / ",
+    );
+  }
+  const [top, ...below] = hit.folderNames;
+  if (top === undefined) return say("files.breadcrumb.root");
+  const key = topNameKey(top);
+  return [key === null ? top : say(key), ...below].join(" / ");
 }

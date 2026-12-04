@@ -666,6 +666,7 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
             entryId: null,
             itemId: uuid(id as number),
             path: `/library/${section}/${slug}`,
+            folderNames: [],
             name: name!,
             kind: kind!,
             mediaType: null,
@@ -712,6 +713,12 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           entryId: uuid(entry.id),
           itemId: null,
           path: entry.path,
+          folderNames: entry.path.split("/").slice(1, -1).map(
+            (segment, at, all) =>
+              tree.find((folder) =>
+                folder.path === `/${all.slice(0, at + 1).join("/")}`
+              )?.displayName ?? segment,
+          ),
           name: entry.name,
           kind: entry.kindName ?? "File",
           mediaType: entry.mediaType ?? null,

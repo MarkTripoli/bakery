@@ -9218,5 +9218,7 @@
   "files.upload.tooLarge": "⟪This file is larger than {limit}, the most Bakery takes. It wasn't uploaded.⟫",
   "files.upload.quota.organization": "⟪Saving new files is paused: your organization's storage is full. Ask an administrator for more space.⟫",
   "files.upload.quota.project": "⟪Saving new files is paused: this project's storage is full. Ask an administrator for more space.⟫",
-  "files.upload.quota.personal": "⟪Saving new files is paused: your personal storage is full. Delete files you no longer need to make room.⟫"
+  "files.upload.quota.personal": "⟪Saving new files is paused: your personal storage is full. Delete files you no longer need to make room.⟫",
+  "files.detail.location": "⟪Location⟫",
+  "files.action.copyPathHelp": "⟪Copies the path agents and the API use.⟫"
 }
