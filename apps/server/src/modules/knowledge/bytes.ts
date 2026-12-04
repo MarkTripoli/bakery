@@ -138,6 +138,28 @@ function validateWorkerArtifactScalars(input: ArtifactUpload): void {
   }
 }
 
+export function assertStorableMetadata(metadata: unknown): void {
+  if (
+    metadata === null || typeof metadata !== "object" ||
+    Array.isArray(metadata) || exceedsMetadataDepth(metadata)
+  ) {
+    throw new StandardError({ code: "UNPROCESSABLE" });
+  }
+  let serializedMetadata: string;
+  try {
+    serializedMetadata = JSON.stringify(metadata);
+  } catch {
+    throw new StandardError({ code: "UNPROCESSABLE" });
+  }
+  if (
+    typeof serializedMetadata !== "string" ||
+    SERIALIZED_NUL_PATTERN.test(serializedMetadata) ||
+    containsUnpairedSurrogate(metadata)
+  ) {
+    throw new StandardError({ code: "UNPROCESSABLE" });
+  }
+}
+
 export function validateArtifactUpload(input: ArtifactUpload): void {
   if (exceedsMetadataDepth(input.metadata)) {
     throw new StandardError({ code: "UNPROCESSABLE" });
@@ -151,25 +173,12 @@ export function validateArtifactUpload(input: ArtifactUpload): void {
     throw new StandardError({ code: "UNPROCESSABLE" });
   }
   input.contentType = media.mediaType;
-  let serializedMetadata: string;
-  try {
-    serializedMetadata = JSON.stringify(input.metadata);
-  } catch {
-    throw new StandardError({ code: "UNPROCESSABLE" });
-  }
-  if (typeof serializedMetadata !== "string") {
-    throw new StandardError({ code: "UNPROCESSABLE" });
-  }
+  assertStorableMetadata(input.metadata);
   if (
     input.name.includes("\0") ||
     input.stepKey?.includes("\0") === true ||
-    SERIALIZED_NUL_PATTERN.test(serializedMetadata) ||
-    containsUnpairedSurrogate(input.metadata) ||
     (input.contentSha256 !== undefined &&
-      !/^[0-9a-f]{64}$/.test(input.contentSha256)) ||
-    input.metadata === null ||
-    typeof input.metadata !== "object" ||
-    Array.isArray(input.metadata)
+      !/^[0-9a-f]{64}$/.test(input.contentSha256))
   ) {
     throw new StandardError({ code: "UNPROCESSABLE" });
   }

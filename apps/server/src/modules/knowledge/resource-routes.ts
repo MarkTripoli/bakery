@@ -68,6 +68,7 @@ import {
   listStorageRoots,
   parseRevision,
   readStorageFileByVersion,
+  type StorageListingReader,
   type StorageReader,
 } from "./storage-reads.ts";
 import { pinStorageFile } from "./storage-pin.ts";
@@ -75,7 +76,10 @@ import {
   createAgentFileGrant,
   revokeAgentFileGrant,
 } from "./agent-file-grants.ts";
-import type { AuthorizedActionContext } from "../auth/application/authority.ts";
+import type {
+  AuthorizedActionContext,
+  OrganizationActor,
+} from "../auth/application/authority.ts";
 import {
   createFileFactsHandler,
   createFileSearchHandler,
@@ -98,6 +102,10 @@ import {
   proveArtifactVersionImport,
 } from "./import.ts";
 import { artifactContentActionDefinition } from "./content-action.ts";
+import {
+  createTaskArtifact,
+  publishUploadedVersion,
+} from "./artifact-uploads.ts";
 import { createArtifactReadHandlers } from "./reads.ts";
 import {
   createBlobUploadHandlers,
@@ -234,6 +242,22 @@ function storageReader(
   }
 }
 
+function storageListingReader(
+  context: ActionContext,
+  action: CatalogActionName,
+): StorageListingReader {
+  const reader = storageReader(context, action);
+  try {
+    requireArtifactPermission(context, "artifact:create", action);
+    return { ...reader, mayCreateFiles: true };
+  } catch (error) {
+    if (error instanceof StandardError) {
+      return { ...reader, mayCreateFiles: false };
+    }
+    throw error;
+  }
+}
+
 /** Storage limits and the purge are an organization Admin's. */
 function storageAdminPolicy(action: CatalogActionName) {
   return {
@@ -245,6 +269,34 @@ function storageAdminPolicy(action: CatalogActionName) {
     },
   } as const;
 }
+function artifactWritePolicy(
+  permission: CatalogPermissionKey,
+  action: CatalogActionName,
+) {
+  return {
+    type: ActionKind.Command,
+    access: ActionAccess.Developer,
+    organizationContext: OrganizationContextPolicy.RequiredAuthenticatedContext,
+    authorize: (context: ActionContext) => {
+      requireArtifactPermission(context, permission, action);
+    },
+  } as const;
+}
+
+function artifactWriter(context: ActionContext) {
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
+  return {
+    transaction,
+    organizationId,
+    principalId,
+    actor: (context as AuthorizedActionContext).authority as OrganizationActor,
+    requestId: context.requestId,
+    traceId: context.traceId,
+  };
+}
+
 const contextPackPolicy = {
   ...readPolicy,
   authorize: (context: ActionContext) => {
@@ -563,6 +615,51 @@ export function createArtifactActions(
         contractSchemas["Page<ArtifactVersionMetadata>"].parse(
           await handlers.listArtifactVersions(context, input),
         ),
+    })
+    .register({
+      name: ArtifactImplementedAction.ArtifactsCreate,
+      method: HttpMethod.Post,
+      path: "/v1/artifacts",
+      input: contractSchemas.ArtifactCreate,
+      output: contractSchemas.Artifact,
+      explicitIdempotency: "key",
+      policy: artifactWritePolicy(
+        "artifact:write",
+        ArtifactImplementedAction.ArtifactsCreate,
+      ),
+      handler: (context, input) =>
+        createTaskArtifact(artifactWriter(context), input),
+    })
+    .register({
+      name: ArtifactImplementedAction.ArtifactVersionsCreate,
+      method: HttpMethod.Post,
+      path: "/v1/artifacts/:id/versions",
+      input: contractSchemas.ArtifactVersionCreate,
+      output: contractSchemas.ArtifactVersionMetadata,
+      explicitIdempotency: "key-and-if-match",
+      policy: artifactWritePolicy(
+        "artifactVersion:write",
+        ArtifactImplementedAction.ArtifactVersionsCreate,
+      ),
+      handler: async (context, input) => {
+        const artifactId = context.params.id;
+        if (!artifactId) {
+          throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+        }
+        return contractSchemas.ArtifactVersionMetadata.parse(
+          await publishUploadedVersion({
+            ...artifactWriter(context),
+            blobStore: options.blobStore,
+            artifactId,
+            expectedVersion: parseStrongIfMatch(
+              context.request.headers.get("if-match"),
+            )!,
+            idempotencyKey: parseIdempotencyKey(
+              context.request.headers.get("idempotency-key"),
+            ),
+          }, input),
+        );
+      },
     })
     .register({
       name: ArtifactImplementedAction.ArtifactVersionsImport,
@@ -1028,7 +1125,7 @@ function registerStorageActions(
         contractSchemas["Page<StorageFolderItem>"].parse(
           await listStorageRoots(
             context,
-            storageReader(context, A.StorageRootsList),
+            storageListingReader(context, A.StorageRootsList),
           ),
         ),
     })
@@ -1043,7 +1140,7 @@ function registerStorageActions(
         contractSchemas["Page<StorageFolderItem>"].parse(
           await listFolder(
             context,
-            storageReader(context, A.StorageFolderEntriesList),
+            storageListingReader(context, A.StorageFolderEntriesList),
             input,
           ),
         ),

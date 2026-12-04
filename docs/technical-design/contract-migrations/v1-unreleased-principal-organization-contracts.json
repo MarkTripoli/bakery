@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "31b20eda50f0311cbc195a9eb19f8a79cdd66c19"
+    "dea90361efabf5e38e9e71a16710a31a104ceca9"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:d9a02800f2609d67448ee5dd81832a763810cc9ca133e34982e2f003a3d5e66c",
-  "reason": "Evaluation pin definitions say which built-in workflow they stand for (#442): EvaluationPinDefinition gains a required, nullable catalogKey, onto main 31b20eda. The earlier approval for efbed25e is displaced.",
+  "targetCompatibilityDigest": "sha256:9edc2e0604426b255f8f5d0505315775b726814030ad9ae18b4d6d80b4ac612a",
+  "reason": "Publishing an uploaded file as an artifact version (#446): ArtifactVersionCreate takes blobId in place of inline content and drops the run provenance fields a person cannot assert, onto main dea90361. The earlier approval for 31b20eda is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "31b20eda50f0311cbc195a9eb19f8a79cdd66c19"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:d9a02800f2609d67448ee5dd81832a763810cc9ca133e34982e2f003a3d5e66c",
+      "reason": "Evaluation pin definitions say which built-in workflow they stand for (#442): EvaluationPinDefinition gains a required, nullable catalogKey, onto main 31b20eda. The earlier approval for efbed25e is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

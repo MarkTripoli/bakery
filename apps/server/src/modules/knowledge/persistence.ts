@@ -75,7 +75,7 @@ export async function commitArtifactVersion(
     scope: {
       organizationId: string;
       taskId: string;
-      applicationId: string;
+      applicationId: string | null;
       repositoryId: string | null;
       conversationId: string | null;
     };

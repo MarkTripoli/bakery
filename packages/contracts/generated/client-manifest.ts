@@ -7657,6 +7657,35 @@ export const clientManifest = {
     },
     {
       "group": "Artifacts",
+      "method": "POST",
+      "path": "/v1/artifacts",
+      "action": "artifacts.create",
+      "access": "Developer",
+      "permission": "artifact:write",
+      "input": "ArtifactCreate",
+      "output": "Artifact",
+      "event": "artifact.created",
+      "mcp": "bakery_artifacts_create",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Artifacts",
       "method": "GET",
       "path": "/v1/artifacts/{id}/versions",
       "action": "artifactVersions.list",
@@ -7674,6 +7703,38 @@ export const clientManifest = {
         "SCOPE_REQUIRED",
         "INVALID_CURSOR",
         "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Artifacts",
+      "method": "POST",
+      "path": "/v1/artifacts/{id}/versions",
+      "action": "artifactVersions.create",
+      "access": "Developer",
+      "permission": "artifactVersion:write",
+      "input": "ArtifactVersionCreate",
+      "output": "ArtifactVersionMetadata",
+      "event": "artifact.version_created",
+      "mcp": "bakery_artifactVersions_create",
+      "idempotency": "Idempotency-Key and parent artifact If-Match required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH",
+        "DEPENDENCY_UNAVAILABLE"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -17624,7 +17685,7 @@ export const clientManifest = {
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "artifactType": {
-          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, or other); omit to return every type the caller can see.",
+          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see.",
           "type": "string",
           "enum": [
             "research",
@@ -17635,6 +17696,7 @@ export const clientManifest = {
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ]
         },
@@ -17943,6 +18005,46 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Edits, resolves, reopens, deletes, or restores one comment with its current If-Match. Only the author may edit the body. Authors and Admins may delete; only an Admin or the recorded deleting principal may restore. Deleted comments reject body edits and resolution changes, including combined restore requests."
     },
+    "ArtifactCreate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Identifier of the task that owns this artifact; the artifact inherits that task's organization, application, repository, and conversation access boundary."
+        },
+        "artifactType": {
+          "type": "string",
+          "enum": [
+            "research",
+            "plan",
+            "design",
+            "check",
+            "review",
+            "log",
+            "image",
+            "patch",
+            "attachment",
+            "other"
+          ],
+          "description": "Classifies the kind of work product this artifact represents: research notes, a plan, a design, an automated check, a review, a log, an image, a patch/diff, a file a person attached to the task, or another bounded output type."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Human-readable label for this artifact, shown in the task's artifact list and version picker. ArtifactCreate.name must contain at most 200 characters."
+        }
+      },
+      "required": [
+        "taskId",
+        "artifactType",
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "Creates a new named artifact under the given task with an empty version history; publish a version separately to attach content."
+    },
     "ArtifactVersionImport": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -17965,6 +18067,184 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Imports one regular file from the server-selected trusted repository at an exact commit and canonical path; the caller supplies no repository, bytes, digest, run step or provenance authority."
+    },
+    "ArtifactVersionCreate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "contentType": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*;[ \\t]*[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*=[ \\t]*(?:\"(?:[\\t\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e]|\\\\[\\t\\x20-\\x7e])*\"|[!#$%&'*+\\-.^_`|~0-9A-Za-z]+))?)*$",
+          "description": "IANA media type of the uploaded bytes; validated against an allowlist and safe content sniffing rather than trusted as given, since an unknown or active type is served as a download instead of rendered inline. ArtifactVersionCreate.contentType must contain at most 255 characters."
+        },
+        "blobId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "A blob the caller's own completed upload stored in this organization (blobUploads.complete); its bytes become this version."
+        },
+        "metadata": {
+          "description": "Structured, bounded metadata for this version; the keys Bakery records itself are refused. ArtifactVersionCreate.metadata must contain at most 32000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 32000
+        }
+      },
+      "required": [
+        "contentType",
+        "blobId",
+        "metadata"
+      ],
+      "additionalProperties": false,
+      "description": "Publishes an uploaded file as the next immutable version of the parent artifact and advances its current pointer; requires the artifact's current If-Match.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
     },
     "AuditQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -43485,6 +43765,7 @@ export const clientManifest = {
                   "log",
                   "image",
                   "patch",
+                  "attachment",
                   "other"
                 ],
                 "description": "Classification of artifact content."
@@ -63394,6 +63675,7 @@ export const clientManifest = {
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ],
           "description": "Classification of artifact content."
@@ -125930,6 +126212,10 @@ export const clientManifest = {
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                 "description": "When the entry or its current version last changed."
+              },
+              "canAddFiles": {
+                "type": "boolean",
+                "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
               }
             },
             "required": [
@@ -125946,7 +126232,8 @@ export const clientManifest = {
               "artifactId",
               "pinned",
               "contentRemoved",
-              "updatedAt"
+              "updatedAt",
+              "canAddFiles"
             ],
             "additionalProperties": false,
             "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document."
@@ -126478,6 +126765,10 @@ export const clientManifest = {
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "description": "When the entry or its current version last changed."
+            },
+            "canAddFiles": {
+              "type": "boolean",
+              "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
             }
           },
           "required": [
@@ -126494,7 +126785,8 @@ export const clientManifest = {
             "artifactId",
             "pinned",
             "contentRemoved",
-            "updatedAt"
+            "updatedAt",
+            "canAddFiles"
           ],
           "additionalProperties": false,
           "description": "The file as the files browser lists it, at its current path; open its history with storageFileVersions.list."
