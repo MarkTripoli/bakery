@@ -27,6 +27,7 @@ type StepRow = Readonly<{
   started_at: Date | null;
   cost_usd: string | null;
   clip_duration_ms: string | null;
+  document_phases: unknown;
 }>;
 
 type StepStatus = Readonly<{ step_key: string; status: string }>;
@@ -190,9 +191,35 @@ export function stoppedAtCap(
     });
 }
 
+export function plainReason(message: string): string | null {
+  const plain = message
+    .replace(/^[A-Z][A-Z0-9_]+:\s*/, "")
+    .replace(/\s*\([a-z0-9]+(?:_[a-z0-9]+)+\)/g, "")
+    .replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b:?\s*/g, "")
+    .replace(/\b[a-z0-9]+(?:_[a-z0-9]+)+\b/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([.,;:])/g, "$1")
+    .trim();
+  return plain.length === 0 ? null : plain.slice(0, 2000);
+}
+
 function failureReason(error: unknown): string | null {
   const message = field(error, ["message"]);
-  return typeof message === "string" ? message.slice(0, 2000) : null;
+  return typeof message === "string" ? plainReason(message) : null;
+}
+
+export function storyboardTitles(
+  steps: readonly Readonly<{ step_key: string; document_phases: unknown }>[],
+): readonly (string | null)[] {
+  const phases = steps.find((step) => step.step_key === "storyboard")
+    ?.document_phases;
+  if (!Array.isArray(phases)) return [];
+  return phases.map((phase) => {
+    const title = field(phase, ["title"]);
+    return typeof title === "string" && title.trim().length > 0
+      ? title.trim().slice(0, 200)
+      : null;
+  });
 }
 
 export async function readRunMedia(
@@ -246,7 +273,12 @@ export async function readRunMedia(
                 and version.run_step_id = step.id
                 and probe.duration_ms is not null
               order by version.created_at desc, version.id desc
-              limit 1) as clip_duration_ms
+              limit 1) as clip_duration_ms,
+            (select version.metadata -> 'documentPhases'
+               from bakery.artifact_versions version
+              where version.organization_id = step.organization_id
+                and version.id::text = step.output #>> '{artifacts,0,versionId}')
+              as document_phases
        from bakery.run_steps step
       where step.organization_id = $1 and step.run_id = $2
       order by step.step_key, step.iteration desc, step.created_at desc`,
@@ -312,6 +344,7 @@ export async function readRunMedia(
       order by question.decided_at, question.id`,
     [organizationId, runId],
   )).rows;
+  const titles = storyboardTitles(steps);
   return contractSchemas.RunMedia.parse({
     runId,
     capUsd: run.budget_limit_usd,
@@ -323,7 +356,7 @@ export async function readRunMedia(
       if (step === null) {
         return {
           number,
-          shows: null,
+          shows: titles[number - 1] ?? null,
           state: "waiting" as const,
           startedAt: null,
           reason: null,
@@ -334,7 +367,7 @@ export async function readRunMedia(
       const state = sceneState(step.status);
       return {
         number,
-        shows: sceneTitle(step.input),
+        shows: sceneTitle(step.input) ?? titles[number - 1] ?? null,
         state,
         startedAt: step.started_at?.toISOString() ?? null,
         reason: state === "failed" ? failureReason(step.error) : null,

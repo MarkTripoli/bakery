@@ -15,10 +15,12 @@ import {
   clipDurationMs,
   mediaReadFor,
   mediaStages,
+  plainReason,
   repeatedItems,
   sceneRows,
   sceneState,
   stoppedAtCap,
+  storyboardTitles,
 } from "../../apps/server/src/modules/work/run-media-read.ts";
 
 const videoPreset = workflowPresetById("video-factory")!;
@@ -276,4 +278,39 @@ Deno.test("an absurd reported cost is clamped to the hold and never throws", () 
     });
     assertEquals(chargedToolCostMicroUsd(hold, reported), hold);
   }
+});
+
+Deno.test("an unstarted scene is named from the storyboard (#442)", () => {
+  assertEquals(
+    storyboardTitles([
+      { step_key: "script", document_phases: null },
+      {
+        step_key: "storyboard",
+        document_phases: [
+          { number: 1, total: 2, title: "The dashboard" },
+          { number: 2, total: 2, title: "The upload resumes" },
+        ],
+      },
+    ]),
+    ["The dashboard", "The upload resumes"],
+  );
+  assertEquals(storyboardTitles([]), []);
+});
+
+Deno.test("a scene's reason carries no internal codes (#442)", () => {
+  assertEquals(
+    plainReason("The MCP server did not take the write (async_poll_invalid)."),
+    "The MCP server did not take the write.",
+  );
+  assertEquals(
+    plainReason(
+      "TOOL_CALL_EFFECT_FAILED: The provider did not accept the write.",
+    ),
+    "The provider did not accept the write.",
+  );
+  assertEquals(
+    plainReason("The provider rejected the prompt."),
+    "The provider rejected the prompt.",
+  );
+  assertEquals(plainReason("retry_exhausted"), null);
 });
