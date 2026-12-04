@@ -236,7 +236,6 @@ function forEachRoute(
   }
 }
 
-/** The exits of each route, keyed by the route's qualified id. */
 export function routeExits(
   document: WorkflowSemanticDocument,
 ): ReadonlyMap<string, ReadonlySet<string>> {

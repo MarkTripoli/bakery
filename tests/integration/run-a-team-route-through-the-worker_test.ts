@@ -398,7 +398,13 @@ Deno.test({
             ["team@1.writer", [{ loop: "route", pass: 1, max: 5 }]],
             [
               "team@2.reviewer",
-              [{ loop: "route", pass: 2, max: 5, gatedFor: "done" }],
+              [{
+                loop: "route",
+                pass: 2,
+                max: 5,
+                gatedFor: "done",
+                gatedForExit: true,
+              }],
             ],
           ],
         );
