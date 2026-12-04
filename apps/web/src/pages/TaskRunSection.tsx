@@ -30,6 +30,7 @@ import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { ReferenceLink } from "../app/ReferenceLink.tsx";
 import { TaskRunRevision } from "./TaskRunRevision.tsx";
+import { StepReviewLines } from "./TaskRunStepReview.tsx";
 import { TaskRunOutput } from "./TaskRunOutput.tsx";
 import { TaskRunControls } from "./TaskRunControls.tsx";
 import {
@@ -38,6 +39,7 @@ import {
   useRunRules,
 } from "./RunRules.tsx";
 import {
+  durationText,
   mergeByTime,
   passName,
   repeatedStepKeys,
@@ -297,6 +299,9 @@ export function TaskRunSection(
     : stepName(null);
   const copy = approvalCopy(t, content, approvalStepName);
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
+  const stop = run.data?.status === "canceled"
+    ? run.data.workflowStop ?? null
+    : null;
   const outcomePerson = outcome === null
     ? null
     : stepApproval.nameOf(outcome.decidedBy) ??
@@ -469,6 +474,7 @@ export function TaskRunSection(
         </UI.Text>
       );
     }
+    if (stop !== null) return null;
     if (waitingOnYou && online) {
       return (
         <>
@@ -552,7 +558,6 @@ export function TaskRunSection(
             </UI.Text>
           );
         }
-        const whole = Math.round(lasted / 1000);
         return (
           <UI.Text data-placement="line">
             {t(
@@ -562,14 +567,7 @@ export function TaskRunSection(
               {
                 files: changed?.runId === runId ? changed.files : 0,
                 steps: steps.data.items.length,
-                duration: lasted < 1000
-                  ? t("tasks.run.duration.instant")
-                  : whole < 60
-                  ? t("tasks.run.duration.seconds", { seconds: whole })
-                  : t("tasks.run.duration.minutes", {
-                    minutes: Math.floor(whole / 60),
-                    seconds: whole % 60,
-                  }),
+                duration: durationText(t, lasted),
               },
             )}
           </UI.Text>
@@ -639,6 +637,19 @@ export function TaskRunSection(
         </UI.Stack>
       ),
     };
+  const withReview = (row: DescribedRow): DescribedRow => {
+    const step = steps.data?.items.find((item) => item.id === row.id);
+    if (step?.review === undefined) return row;
+    return {
+      ...row,
+      description: (
+        <UI.Stack gap="tight">
+          <span>{row.description}</span>
+          <StepReviewLines step={step} />
+        </UI.Stack>
+      ),
+    };
+  };
   const withGiven = (row: DescribedRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
@@ -653,12 +664,12 @@ export function TaskRunSection(
               aria-label={repeated.has(offer.step.stepKey)
                 ? t("tasks.run.given.forStepPass", {
                   label: t("tasks.run.given.open"),
-                  step: row.title,
+                  step: labels.get(row.id)!,
                   time: row.timeLabel ?? "",
                 })
                 : t("tasks.run.given.forStep", {
                   label: t("tasks.run.given.open"),
-                  step: row.title,
+                  step: labels.get(row.id)!,
                 })}
               data-given-step={row.id}
               onClick={() => {
@@ -691,7 +702,8 @@ export function TaskRunSection(
               ],
             ),
             formatRowTime,
-          ).map(withPhaseTitle).map(withGiven).map(withSteered),
+            stop?.stepId,
+          ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered),
           [...handoverEvents, ...activityEvents],
         ),
         ...(receipts.authority === authority ? receipts.events : []),
@@ -736,12 +748,16 @@ export function TaskRunSection(
                 <UI.Badge
                   tone={outcome !== null
                     ? outcome.decision === "reject" ? "danger" : "warning"
+                    : stop !== null
+                    ? "neutral"
                     : agentWait !== null || waitingOnModel || waitingOnYou
                     ? "warning"
                     : RUN_TONES[run.data.status]}
                 >
                   {outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
+                    : stop !== null
+                    ? t("tasks.run.stopped.badge")
                     : waitingOnYou
                     ? t("tasks.stepApproval.badge")
                     : agentWait !== null
@@ -776,6 +792,13 @@ export function TaskRunSection(
               )
               : null}
           </UI.Inline>
+          {stop === null
+            ? null
+            : (
+              <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
+                <UI.Text>{stop.reason}</UI.Text>
+              </UI.InlineNotice>
+            )}
           {phase === undefined ? null : (
             <UI.Text variant="muted">
               {t("tasks.run.phase", {
@@ -857,6 +880,8 @@ export function TaskRunSection(
                 <>
                   {t("tasks.run.heading")}: {outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
+                    : stop !== null
+                    ? t("tasks.run.stopped.badge")
                     : agentWait !== null
                     ? t("tasks.agentWait.badge")
                     : waitingOnModel
@@ -1015,6 +1040,7 @@ export function TaskRunSection(
             enabled={activeRun}
             baseSha={run.data.workspaceBaseSha ?? run.data.baseSha}
             limitStop={run.data.limitStop}
+            phase={run.data.currentPhase}
             paused={run.data.status === "paused"}
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}

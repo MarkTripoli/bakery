@@ -497,6 +497,83 @@ Deno.test("a reviewer outside the writer's run tree, and its own writes, stay un
     );
   }));
 
+async function makeFreeformStepAs(
+  fixture: Fixture,
+  agent: Agent,
+  role: "writer" | "reviewer",
+): Promise<void> {
+  const definition = {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    name: "role-reads",
+    steps: [{
+      id: "check",
+      uses: "agent.freeform",
+      role,
+      with: {
+        prompt: "Check the build.",
+        maxTurns: 5,
+        timeout: "10m",
+        maxCostUsd: 1,
+        allowedTools: ["read"],
+      },
+    }],
+  };
+  await fixture.pgDatabase.query(
+    "update bakery.jobs set action = 'agent.freeform'" +
+      " where organization_id = $1 and id = $2",
+    [fixture.organizationId, agent.job.jobId],
+  );
+  await fixture.pgDatabase.query(
+    "update bakery.run_steps set step_key = 'check'" +
+      " where organization_id = $1 and id = $2",
+    [fixture.organizationId, agent.job.runStepId],
+  );
+  const changed = await fixture.pgDatabase.query(
+    "update bakery.workflow_versions set normalized_spec = $3::jsonb" +
+      " where organization_id = $1 and id = (select workflow_version_id" +
+      " from bakery.workflow_runs where organization_id = $1 and id = $2)" +
+      " returning id",
+    [fixture.organizationId, agent.job.runId, JSON.stringify(definition)],
+  );
+  assertEquals(changed.rows.length, 1);
+}
+
+Deno.test("an agent step with the reviewer role reads as a reviewer does; with the writer role it does not (#429)", () =>
+  withWorkerFixture(async (fixture) => {
+    const folder = await json(
+      await asPerson(fixture, "POST", "/v1/storage/folders", {
+        path: "/shared/review-429-role",
+      }),
+      201,
+    );
+    const folderId = folder.id as string;
+    const writer = await agentSession(
+      fixture,
+      "writer-429-role",
+      (job) => grantFolder(fixture, job.workflowId, folderId, "write"),
+    );
+    const side = await sessionResult(
+      await writer.call(
+        "storageFiles.put",
+        put("/shared/review-429-role/side.md", "the writer's side note"),
+      ),
+    );
+    const checker = await agentSession(
+      fixture,
+      "checker-429-role",
+      (job) => grantFolder(fixture, job.workflowId, folderId, "read"),
+    );
+    await joinTree(fixture, checker, writer);
+    await makeFreeformStepAs(fixture, checker, "reviewer");
+    const hidden = await checker.call("storageFiles.content", { id: side.id });
+    assertEquals(hidden.status, 404, await hidden.text());
+    await makeFreeformStepAs(fixture, checker, "writer");
+    await sessionResult(
+      await checker.call("storageFiles.content", { id: side.id }),
+    );
+  }));
+
 Deno.test("a declared output of the tree reaches the reviewer where nothing else of that folder does", () =>
   withWorkerFixture(async (fixture) => {
     const writer = await agentSession(

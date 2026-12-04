@@ -473,24 +473,33 @@ export function candidateImplementer(
   return produced.find(({ iteration }) => iteration === latest) ?? null;
 }
 
-/**
- * Milliseconds the run's loop has been active, on the database clock. Null
- * before any cycle exists. Callers record the cycle first, so the first review
- * of a run measures a few milliseconds, never a missing value, and a later
- * review measures the whole loop.
- *
- * Time spent waiting on a person is excluded. A run blocked on a human approval
- * is not looping, and charging that wait to the loop would make a slow approver
- * look like a slow implementation - the number exists to measure the work, not
- * the queue in front of it.
- */
 export async function loopElapsedMs(
   transaction: PgTransactionClient,
-  input: { readonly organizationId: string; readonly runId: string },
+  input: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly snapshot: unknown;
+    readonly reviewStepKey: string;
+  },
 ): Promise<number | null> {
+  const cycles = await transaction.query<
+    { id: string; stepKey: string | null }
+  >(
+    `select cycle.id, step.step_key as "stepKey"
+       from bakery.review_cycles cycle
+       left join bakery.run_steps step
+         on step.organization_id = cycle.organization_id
+        and step.id = cycle.run_step_id
+      where cycle.organization_id = $1 and cycle.run_id = $2`,
+    [input.organizationId, input.runId],
+  );
+  const item = loopItemOf(input.snapshot, input.reviewStepKey);
   return await activeLoopElapsedMs(transaction, {
     organizationId: input.organizationId,
     runId: input.runId,
+    cycleIds: cycles.rows.filter((cycle) =>
+      loopItemOf(input.snapshot, cycle.stepKey) === item
+    ).map((cycle) => cycle.id),
   });
 }
 

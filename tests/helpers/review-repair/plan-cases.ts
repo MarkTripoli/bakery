@@ -20,6 +20,7 @@ import {
   type LoopWorld,
   withReviewedRun,
 } from "./loop-world.ts";
+import { apiCall, expectJson } from "../fixed-coding-preset.ts";
 
 // #397. The review and repair loop on a compiled plan: the same verification,
 // the same evidence rows and the same decisions as a flat run, with the plan's
@@ -85,6 +86,33 @@ async function projectionAudits(world: LoopWorld) {
   return rows.rows.map(({ details }) => details);
 }
 
+async function reviewSteps(world: LoopWorld) {
+  const listed = await expectJson<{
+    items: Array<{
+      stepKey: string;
+      review?: {
+        phaseRound?: {
+          round: number;
+          maxRounds: number;
+          startedAt: string | null;
+          passed: boolean;
+        };
+      };
+    }>;
+  }>(
+    await apiCall(
+      world.fixture,
+      world.fixture,
+      "GET",
+      `/v1/runs/${world.runId}/steps?limit=100`,
+    ),
+    200,
+  );
+  return listed.items.flatMap(({ stepKey, review }) =>
+    review === undefined ? [] : [{ stepKey, ...review }]
+  );
+}
+
 const PROJECTED = "repair@1.candidate_evidence";
 
 /** Drives a plan run through a blocking review, a repair and a clean second review. */
@@ -123,6 +151,24 @@ function registerPhaseCases(): void {
         await repairInto(1, HEADS[1]);
         assertEquals(await reasonsAfter(1, []), "clean");
         assertEquals((await gate(world)).reasons, ["phases_remaining"]);
+        const rounds = await reviewSteps(world);
+        assertEquals(
+          rounds.map(({ stepKey, phaseRound }) => [
+            stepKey,
+            phaseRound?.round,
+            phaseRound?.maxRounds,
+            phaseRound?.passed,
+          ]),
+          [
+            ["each@1.review", 1, 2, false],
+            ["each@1.repair@1.repair_review", 2, 2, true],
+          ],
+        );
+        const [began, again] = rounds.map(({ phaseRound }) =>
+          phaseRound?.startedAt
+        );
+        assert(typeof began === "string", JSON.stringify(rounds));
+        assertEquals(again, began);
 
         await world.buildNextPhase(HEADS[2]);
         await world.check(0, HEADS[2]);
@@ -153,7 +199,52 @@ function registerPhaseCases(): void {
           await world.nextKey(),
           "each@2.repair@2.repair_implement",
         );
+        await repairInto(2, HEADS[4]);
+        assertEquals(await reasonsAfter(2, []), "clean");
+        assertEquals(
+          (await reviewSteps(world)).filter(({ stepKey }) =>
+            stepKey.startsWith("each@2.")
+          ).map(({ phaseRound }) => [
+            phaseRound?.round,
+            phaseRound?.maxRounds,
+          ]),
+          [[1, 3], [2, 3], [3, 3]],
+        );
       }, { plan: { repairs: 1, phases: true } }),
+  );
+
+  loopTest(
+    "the repair clock of a phase starts at that phase's first review (#429)",
+    () =>
+      withReviewedRun(async (world) => {
+        const reasonsAfter = async (iteration: number, report: unknown[]) => {
+          const review = await world.review(iteration);
+          await accept(review, review.report(report as never));
+          return (await world.decisions()).at(-1)!.reason;
+        };
+        assertEquals(await reasonsAfter(0, []), "clean");
+        await world.fixture.pgDatabase.query(
+          `update bakery.review_cycles
+              set created_at = created_at - interval '25 hours'
+            where organization_id = $1 and run_id = $2`,
+          [world.fixture.organizationId, world.runId],
+        );
+        await world.buildNextPhase(HEADS[1]);
+        await world.check(0, HEADS[1]);
+        assertEquals(await reasonsAfter(0, [blocker()]), "repair_selected");
+        await world.repair(1, HEADS[2]);
+        await world.check(1, HEADS[2]);
+        await world.fixture.pgDatabase.query(
+          `update bakery.review_cycles
+              set created_at = created_at - interval '25 hours'
+            where organization_id = $1 and run_id = $2 and ordinal = 1`,
+          [world.fixture.organizationId, world.runId],
+        );
+        assertEquals(
+          await reasonsAfter(1, [blocker(40, 2)]),
+          "repair_time_exhausted",
+        );
+      }, { plan: { repairs: 2, phases: true } }),
   );
 }
 
@@ -396,6 +487,10 @@ function registerReviewCases(): void {
           "repair@1.repair_check@0",
           "repair@1.repair_review@0",
           "repair@1.candidate_evidence@0",
+        ]);
+        assertEquals(await reviewSteps(world), [
+          { stepKey: "review" },
+          { stepKey: "repair@1.repair_review" },
         ]);
       }, { plan: PLAN }),
   );
