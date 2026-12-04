@@ -1,0 +1,968 @@
+import type { ActionContext } from "@bakery/contracts/action-registry";
+import {
+  contractSchemas,
+  organizationId as toOrganizationId,
+  principalId as toPrincipalId,
+} from "@bakery/contracts/contracts";
+import { StandardError, unprocessable } from "@bakery/contracts/http";
+import type {
+  WorkflowNode,
+  WorkflowSemanticDocument,
+} from "@bakery/contracts/workflow-compiler";
+import { appendAudit } from "@bakery/persistence/event-audit";
+import type { z } from "zod";
+import { resolveOrganizationActor } from "../auth/adapters/authority-postgres.ts";
+import type { OrganizationActor } from "../auth/application/authority.ts";
+import { authorize } from "../auth/application/authorize.ts";
+import type { PgTransactionClient } from "../../platform/database.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { createTaskArtifact } from "../knowledge/artifact-uploads.ts";
+import {
+  isOrganizationAdmin,
+  mayEditAt,
+} from "../knowledge/folder-access-store.ts";
+import { commitArtifactVersion } from "../knowledge/persistence.ts";
+import { readBlobBytes } from "../knowledge/reads.ts";
+import { readableEntry } from "../knowledge/storage-reads.ts";
+import {
+  type FileBytes,
+  writableParent,
+  writeWorkingFile,
+} from "../knowledge/storage-working-areas.ts";
+import { withWholeFileSlot } from "../knowledge/whole-file-slot.ts";
+import { internalContext } from "../workflows/automations/start.ts";
+import { HUMAN_APPROVAL_STEP_KEY } from "./human-approval.ts";
+import { readableTaskClause } from "./run-activity.ts";
+import { MAX_FOLDER_INPUT_FILE_BYTES } from "./run-input-folders.ts";
+import { assertPinnableVersion, type RunAttachment } from "./run-input-pins.ts";
+import { requireWorkTransaction } from "./work-transaction.ts";
+
+const ARTIFACT_PUBLISH_ACTION = "artifact.publish";
+const ARTIFACT_NAME_LIMIT = 200;
+const NAME_ATTEMPTS = 20;
+
+export const TargetState = {
+  AwaitingResult: "awaiting_result",
+  NeedsChoice: "needs_choice",
+  Saved: "saved",
+} as const;
+
+type TargetRow = Readonly<{
+  task_id: string;
+  file_id: string;
+  base_version_id: string;
+  state: (typeof TargetState)[keyof typeof TargetState];
+  result_version_id: string | null;
+  saved_file_id: string | null;
+  saved_version_id: string | null;
+}>;
+
+type Caller = Readonly<{
+  context: ActionContext;
+  transaction: PgTransactionClient;
+  organizationId: string;
+  principalId: string;
+  actor: OrganizationActor;
+}>;
+
+type RecordOwner = Readonly<{
+  artifactId: string;
+  taskId: string;
+  applicationId: string | null;
+  repositoryId: string | null;
+  conversationId: string | null;
+  artifactType: z.infer<typeof contractSchemas.ArtifactCreate>["artifactType"];
+  revision: number;
+  version: number;
+}>;
+
+type TargetFile = Readonly<{
+  fileId: string;
+  name: string;
+  path: string;
+  entryVersion: number;
+  currentVersionId: string | null;
+  record: RecordOwner | null;
+}>;
+
+type FileVersion = Readonly<{
+  id: string;
+  revision: number;
+  sha256: string;
+  sizeBytes: number;
+  mediaType: string;
+  blobId: string | null;
+  content: Uint8Array | null;
+}>;
+
+function callerOf(context: ActionContext): Caller {
+  const { transaction, organizationId, principalId, actor } =
+    requireWorkTransaction(context);
+  return { context, transaction, organizationId, principalId, actor };
+}
+
+function isPerson(caller: Caller): boolean {
+  return caller.actor.subject.principalType === "human" &&
+    caller.context.agentSession === undefined;
+}
+
+async function orNothing<T>(work: () => Promise<T>): Promise<T | null> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof StandardError) return null;
+    throw error;
+  }
+}
+
+async function recordOwner(
+  caller: Caller,
+  artifactId: string,
+  access: "view" | "edit",
+): Promise<(RecordOwner & { currentVersionId: string | null }) | null> {
+  const reach = readableTaskClause(caller.actor, 3);
+  const found = await caller.transaction.query<{
+    task_id: string;
+    application_id: string | null;
+    repository_id: string | null;
+    conversation_id: string | null;
+    artifact_type: RecordOwner["artifactType"];
+    revision: number;
+    version: number;
+    current_version_id: string | null;
+  }>(
+    `select artifact.task_id, task.application_id, task.repository_id,
+            task.conversation_id, artifact.artifact_type, artifact.revision,
+            artifact.version, artifact.current_version_id
+       from bakery.artifacts artifact
+       join bakery.tasks task
+         on task.organization_id = artifact.organization_id
+        and task.id = artifact.task_id
+      where artifact.organization_id = $1 and artifact.id = $2
+        and artifact.artifact_type <> 'log'
+        and task.archived_at is null and ${reach.sql}
+        and not exists (
+          select 1 from bakery.applications application
+           where application.organization_id = task.organization_id
+             and application.id = task.application_id
+             and application.archived_at is not null
+        )
+      ${access === "edit" ? "for update of artifact" : ""}`,
+    [caller.organizationId, artifactId, ...reach.values],
+  );
+  const row = found.rows[0];
+  if (!row) return null;
+  return {
+    artifactId,
+    taskId: row.task_id,
+    applicationId: row.application_id,
+    repositoryId: row.repository_id,
+    conversationId: row.conversation_id,
+    artifactType: row.artifact_type,
+    revision: Number(row.revision),
+    version: Number(row.version),
+    currentVersionId: row.current_version_id,
+  };
+}
+
+async function targetFile(
+  caller: Caller,
+  fileId: string,
+  access: "view" | "edit",
+): Promise<TargetFile | null> {
+  const { transaction, organizationId, principalId } = caller;
+  const isAdmin = await isOrganizationAdmin(
+    transaction,
+    organizationId,
+    principalId,
+  );
+  const entry = await orNothing(() =>
+    readableEntry(
+      caller.context,
+      transaction,
+      organizationId,
+      principalId,
+      { isAdmin },
+      fileId,
+    )
+  );
+  if (
+    !entry || entry.kind !== "file" || entry.purged_at !== null ||
+    entry.path.startsWith("/trash/")
+  ) return null;
+  if (
+    access === "edit" &&
+    !await mayEditAt(transaction, organizationId, principalId, entry.id)
+  ) return null;
+  const stored = await transaction.query<{ version: string | number }>(
+    `select version from bakery.storage_entries
+      where organization_id = $1 and id = $2`,
+    [organizationId, entry.id],
+  );
+  const shared = {
+    fileId: entry.id,
+    name: entry.name,
+    path: entry.path,
+    entryVersion: Number(stored.rows[0]!.version),
+  };
+  if (entry.artifact_id === null) {
+    if (
+      access === "edit" &&
+      !await orNothing(() =>
+        writableParent(transaction, organizationId, principalId, entry.path)
+      )
+    ) return null;
+    return {
+      ...shared,
+      currentVersionId: entry.current_version_id,
+      record: null,
+    };
+  }
+  const owner = await recordOwner(caller, entry.artifact_id, access);
+  if (!owner) return null;
+  const { currentVersionId, ...record } = owner;
+  return { ...shared, currentVersionId, record };
+}
+
+const VERSION_COLUMNS =
+  "id, revision, sha256, size_bytes, media_type, blob_id, content";
+
+const WORKING_VERSION = `select ${VERSION_COLUMNS}
+  from bakery.storage_file_versions
+ where organization_id = $1 and id = $2 and entry_id = $3`;
+
+const RECORD_VERSION = `select ${VERSION_COLUMNS}
+  from bakery.artifact_versions
+ where organization_id = $1 and id = $2 and artifact_id = $3
+   and publication_status = 'current' and purged_at is null`;
+
+const PUBLISHED_VERSION = `select ${VERSION_COLUMNS}
+  from bakery.artifact_versions
+ where organization_id = $1 and id = $2 and task_id = $3
+   and publication_status = 'current' and purged_at is null`;
+
+async function queryVersion(
+  transaction: PgTransactionClient,
+  sql: string,
+  values: readonly string[],
+): Promise<FileVersion | null> {
+  const found = await transaction.query<{
+    id: string;
+    revision: number;
+    sha256: string;
+    size_bytes: string | number;
+    media_type: string;
+    blob_id: string | null;
+    content: Uint8Array | null;
+  }>(sql, [...values]);
+  const row = found.rows[0];
+  return row
+    ? {
+      id: row.id,
+      revision: Number(row.revision),
+      sha256: row.sha256,
+      sizeBytes: Number(row.size_bytes),
+      mediaType: row.media_type,
+      blobId: row.blob_id,
+      content: row.content,
+    }
+    : null;
+}
+
+function fileVersion(
+  caller: Pick<Caller, "transaction" | "organizationId">,
+  file: TargetFile,
+  versionId: string,
+): Promise<FileVersion | null> {
+  return queryVersion(
+    caller.transaction,
+    file.record === null ? WORKING_VERSION : RECORD_VERSION,
+    [caller.organizationId, versionId, file.record?.artifactId ?? file.fileId],
+  );
+}
+
+function resultVersion(
+  caller: Pick<Caller, "transaction" | "organizationId">,
+  taskId: string,
+  versionId: string,
+): Promise<FileVersion | null> {
+  return queryVersion(caller.transaction, PUBLISHED_VERSION, [
+    caller.organizationId,
+    versionId,
+    taskId,
+  ]);
+}
+
+async function bytesOf(
+  organizationId: string,
+  version: FileVersion,
+  blobStore: OrganizationBlobStore | undefined,
+): Promise<Uint8Array> {
+  if (version.content !== null) return new Uint8Array(version.content);
+  return await withWholeFileSlot(() =>
+    readBlobBytes(blobStore, organizationId, {
+      sha256: version.sha256,
+      size_bytes: version.sizeBytes,
+    })
+  );
+}
+
+function numberedName(name: string, suffix: string): string {
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const extension = dot > 0 ? name.slice(dot) : "";
+  const room = ARTIFACT_NAME_LIMIT - suffix.length - extension.length;
+  return `${stem.slice(0, Math.max(1, room))}${suffix}${extension}`;
+}
+
+function candidateNames(name: string, label: string): readonly string[] {
+  const first = label === "" ? name : numberedName(name, ` (${label})`);
+  return Array.from(
+    { length: NAME_ATTEMPTS },
+    (_, index) => index === 0 ? first : numberedName(first, ` ${index + 1}`),
+  );
+}
+
+async function createNamedArtifact(
+  caller: Caller,
+  input: Readonly<{
+    taskId: string;
+    artifactType: RecordOwner["artifactType"];
+    names: readonly string[];
+  }>,
+) {
+  for (const name of input.names) {
+    try {
+      return await createTaskArtifact({
+        transaction: caller.transaction,
+        organizationId: caller.organizationId,
+        principalId: caller.principalId,
+        actor: caller.actor,
+        requestId: caller.context.requestId,
+        traceId: caller.context.traceId,
+      }, {
+        taskId: input.taskId,
+        artifactType: input.artifactType,
+        name,
+      });
+    } catch (error) {
+      if (
+        !(error instanceof StandardError) ||
+        error.params?.reason !== "artifact_name_taken"
+      ) throw error;
+    }
+  }
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: { reason: "artifact_name_taken" },
+  });
+}
+
+async function commitOntoArtifact(
+  caller: Caller,
+  input: Readonly<{
+    record: RecordOwner;
+    currentVersionId: string | null;
+    source: FileVersion;
+    metadata: Record<string, unknown>;
+    blobStore: OrganizationBlobStore | undefined;
+  }>,
+): Promise<string> {
+  const { record, source } = input;
+  const content = await bytesOf(
+    caller.organizationId,
+    source,
+    input.blobStore,
+  );
+  const committed = await commitArtifactVersion(caller.transaction, {
+    scope: {
+      organizationId: caller.organizationId,
+      taskId: record.taskId,
+      applicationId: record.applicationId,
+      repositoryId: record.repositoryId,
+      conversationId: record.conversationId,
+    },
+    parent: {
+      id: record.artifactId,
+      revision: record.revision,
+      version: record.version,
+      currentVersionId: input.currentVersionId,
+    },
+    version: {
+      parentVersionId: input.currentVersionId === null
+        ? null
+        : `"${input.currentVersionId}"`,
+      runStepId: null,
+      authorId: caller.principalId,
+      subjectHeadSha: null,
+      subjectBaseSha: null,
+      stepKey: null,
+      metadata: input.metadata,
+      content,
+      sha256: source.sha256,
+      mediaType: source.mediaType,
+    },
+    promotion: { kind: "human" },
+    ...(source.blobId === null || input.blobStore === undefined
+      ? {}
+      : { blobStore: input.blobStore }),
+    traceId: caller.context.traceId,
+  });
+  return String(committed.id);
+}
+
+export async function recordTaskTarget(
+  context: ActionContext,
+  taskId: string,
+  target: Readonly<{ fileId: string; baseVersionId: string }>,
+): Promise<void> {
+  const caller = callerOf(context);
+  const file = isPerson(caller)
+    ? await targetFile(caller, target.fileId, "edit")
+    : null;
+  if (!file || !await fileVersion(caller, file, target.baseVersionId)) {
+    throw unprocessable(["target"], "target_unavailable");
+  }
+  await caller.transaction.query(
+    `insert into bakery.task_targets
+       (organization_id, task_id, file_id, base_version_id)
+     values ($1, $2, $3, $4)`,
+    [caller.organizationId, taskId, file.fileId, target.baseVersionId],
+  );
+}
+
+export function publishesAfterApproval(
+  document: WorkflowSemanticDocument,
+): boolean {
+  let approved = false;
+  let publishes = 0;
+  let afterApproval = false;
+  const visit = (nodes: readonly WorkflowNode[], always: boolean) => {
+    for (const node of nodes) {
+      switch (node.kind) {
+        case "action":
+          if (node.action === HUMAN_APPROVAL_STEP_KEY) approved = true;
+          if (node.action === ARTIFACT_PUBLISH_ACTION) {
+            publishes += 1;
+            afterApproval = always && approved;
+          }
+          break;
+        case "sequence":
+          visit(node.steps, always);
+          break;
+        case "forEach":
+          visit(node.steps, false);
+          break;
+        case "branch":
+          visit(node.then, false);
+          visit(node.else, false);
+          break;
+        case "repeat":
+          if (node.seed.form === "sequence") visit(node.seed.steps, false);
+          visit(node.steps, false);
+          break;
+        case "parallel":
+          for (const lane of node.lanes) visit(lane.steps, false);
+          break;
+        case "route":
+          visit(node.seats.map((seat) => seat.step), false);
+          break;
+        default:
+          break;
+      }
+    }
+  };
+  visit(document.steps, true);
+  return publishes === 1 && afterApproval;
+}
+
+async function lockTarget(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  taskId: string,
+): Promise<TargetRow | undefined> {
+  const found = await transaction.query<TargetRow>(
+    `select task_id, file_id, base_version_id, state, result_version_id,
+            saved_file_id, saved_version_id
+       from bakery.task_targets
+      where organization_id = $1 and task_id = $2
+      for update`,
+    [organizationId, taskId],
+  );
+  return found.rows[0];
+}
+
+async function baseAsAttachment(
+  caller: Caller,
+  taskId: string,
+  file: TargetFile,
+  base: FileVersion,
+  blobStore: OrganizationBlobStore | undefined,
+): Promise<RunAttachment> {
+  const existing = await caller.transaction.query<
+    { artifact_id: string; id: string }
+  >(
+    `select version.artifact_id, version.id
+       from bakery.artifacts artifact
+       join bakery.artifact_versions version
+         on version.organization_id = artifact.organization_id
+        and version.id = artifact.current_version_id
+      where artifact.organization_id = $1 and artifact.task_id = $2
+        and artifact.artifact_type = 'attachment'
+        and version.metadata ->> 'targetVersionId' = $3`,
+    [caller.organizationId, taskId, base.id],
+  );
+  const found = existing.rows[0];
+  const shared = { sha256: base.sha256, sizeBytes: base.sizeBytes };
+  if (found) {
+    return { ...shared, artifactId: found.artifact_id, versionId: found.id };
+  }
+  const artifact = await createNamedArtifact(caller, {
+    taskId,
+    artifactType: "attachment",
+    names: candidateNames(file.name, ""),
+  });
+  const task = await caller.transaction.query<{
+    application_id: string | null;
+    repository_id: string | null;
+    conversation_id: string | null;
+  }>(
+    `select application_id, repository_id, conversation_id
+       from bakery.tasks where organization_id = $1 and id = $2`,
+    [caller.organizationId, taskId],
+  );
+  const scope = task.rows[0]!;
+  const versionId = await commitOntoArtifact(caller, {
+    record: {
+      artifactId: artifact.id,
+      taskId,
+      applicationId: scope.application_id,
+      repositoryId: scope.repository_id,
+      conversationId: scope.conversation_id,
+      artifactType: "attachment",
+      revision: 0,
+      version: artifact.version,
+    },
+    currentVersionId: null,
+    source: base,
+    metadata: { targetVersionId: base.id },
+    blobStore,
+  });
+  return { ...shared, artifactId: artifact.id, versionId };
+}
+
+export function withTargetFirst(
+  target: readonly RunAttachment[],
+  others: readonly RunAttachment[],
+): readonly RunAttachment[] {
+  const first = new Set(target.map((item) => item.versionId));
+  return [...target, ...others.filter((item) => !first.has(item.versionId))];
+}
+
+export async function resolveRunTarget(
+  context: ActionContext,
+  input: Readonly<{
+    taskId: string;
+    document: WorkflowSemanticDocument;
+    blobStore: OrganizationBlobStore | undefined;
+  }>,
+): Promise<readonly RunAttachment[]> {
+  const caller = callerOf(context);
+  const target = await lockTarget(
+    caller.transaction,
+    caller.organizationId,
+    input.taskId,
+  );
+  if (!target) return [];
+  if (!publishesAfterApproval(input.document)) {
+    throw unprocessable(["target"], "target_needs_approved_publish");
+  }
+  const file = isPerson(caller)
+    ? await targetFile(caller, target.file_id, "view")
+    : null;
+  const base = file
+    ? await fileVersion(caller, file, target.base_version_id)
+    : null;
+  if (!file || !base) throw unprocessable(["target"], "target_unavailable");
+  if (base.sizeBytes > MAX_FOLDER_INPUT_FILE_BYTES) {
+    throw unprocessable(["target"], "attachment_too_large");
+  }
+  if (file.record === null) {
+    return [
+      await baseAsAttachment(
+        caller,
+        input.taskId,
+        file,
+        base,
+        input.blobStore,
+      ),
+    ];
+  }
+  const pinned = await caller.transaction.query<
+    { id: string; publication_status: string }
+  >(
+    `select id, publication_status from bakery.artifact_versions
+      where organization_id = $1 and id = $2`,
+    [caller.organizationId, base.id],
+  );
+  assertPinnableVersion(["target"], pinned.rows[0]!);
+  return [{
+    versionId: base.id,
+    artifactId: file.record.artifactId,
+    sha256: base.sha256,
+    sizeBytes: base.sizeBytes,
+  }];
+}
+
+async function saveAsNextVersion(
+  caller: Caller,
+  input: Readonly<{
+    taskId: string;
+    file: TargetFile;
+    result: FileVersion;
+    blobStore: OrganizationBlobStore | undefined;
+  }>,
+): Promise<Readonly<{ fileId: string; versionId: string }>> {
+  const { file, result } = input;
+  if (file.record !== null) {
+    const versionId = await commitOntoArtifact(caller, {
+      record: file.record,
+      currentVersionId: file.currentVersionId,
+      source: result,
+      metadata: { sourceTaskId: input.taskId },
+      blobStore: input.blobStore,
+    });
+    return { fileId: file.fileId, versionId };
+  }
+  return await saveWorkingFile(caller, {
+    path: file.path,
+    expectedVersion: file.entryVersion,
+    result,
+  });
+}
+
+async function saveWorkingFile(
+  caller: Caller,
+  input: Readonly<{
+    path: string;
+    expectedVersion: number | undefined;
+    result: FileVersion;
+  }>,
+): Promise<Readonly<{ fileId: string; versionId: string }>> {
+  const bytes: FileBytes = {
+    blobId: input.result.blobId,
+    content: input.result.blobId === null ? input.result.content : null,
+    sha256: input.result.sha256,
+    sizeBytes: input.result.sizeBytes,
+    mediaType: input.result.mediaType,
+  };
+  const saved = await writeWorkingFile(
+    {
+      ...caller.context,
+      commandMetadata: {
+        operation: "taskTargets.save",
+        idempotencyKey: `task-target:${caller.context.requestId}`,
+        target: input.path,
+        ...(input.expectedVersion === undefined
+          ? {}
+          : { expectedVersion: input.expectedVersion }),
+      },
+    } as ActionContext,
+    input.path,
+    () => Promise.resolve(bytes),
+  );
+  return { fileId: saved.id, versionId: saved.currentVersionId! };
+}
+
+async function saveAsNewFile(
+  caller: Caller,
+  input: Readonly<{
+    taskId: string;
+    taskTitle: string;
+    file: TargetFile;
+    result: FileVersion;
+    blobStore: OrganizationBlobStore | undefined;
+  }>,
+): Promise<Readonly<{ fileId: string; versionId: string }>> {
+  const names = candidateNames(
+    input.file.name,
+    `from ${input.taskTitle.replaceAll("/", "-").slice(0, 80)}`,
+  );
+  const { record } = input.file;
+  if (record !== null) {
+    const artifact = await createNamedArtifact(caller, {
+      taskId: record.taskId,
+      artifactType: record.artifactType,
+      names,
+    });
+    const versionId = await commitOntoArtifact(caller, {
+      record: {
+        ...record,
+        artifactId: artifact.id,
+        revision: 0,
+        version: artifact.version,
+      },
+      currentVersionId: null,
+      source: input.result,
+      metadata: { sourceTaskId: input.taskId },
+      blobStore: input.blobStore,
+    });
+    const entry = await caller.transaction.query<{ id: string }>(
+      `select id from bakery.storage_entries
+        where organization_id = $1 and artifact_id = $2`,
+      [caller.organizationId, artifact.id],
+    );
+    return { fileId: entry.rows[0]!.id, versionId };
+  }
+  const folder = input.file.path.slice(0, input.file.path.lastIndexOf("/"));
+  for (const name of names) {
+    const taken = await caller.transaction.query(
+      `select 1
+         from bakery.storage_entries sibling
+         join bakery.storage_entries original
+           on original.organization_id = sibling.organization_id
+          and original.parent_id = sibling.parent_id
+        where original.organization_id = $1 and original.id = $2
+          and lower(sibling.name) = lower($3)`,
+      [caller.organizationId, input.file.fileId, name],
+    );
+    if (taken.rows.length > 0) continue;
+    return await saveWorkingFile(caller, {
+      path: `${folder}/${name}`,
+      expectedVersion: undefined,
+      result: input.result,
+    });
+  }
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: { reason: "artifact_name_taken" },
+  });
+}
+
+async function markSaved(
+  caller: Caller,
+  taskId: string,
+  resultVersionId: string,
+  saved: Readonly<{ fileId: string; versionId: string }>,
+): Promise<void> {
+  await caller.transaction.query(
+    `update bakery.task_targets
+        set state = $3, result_version_id = $4, saved_file_id = $5,
+            saved_version_id = $6, updated_at = now()
+      where organization_id = $1 and task_id = $2`,
+    [
+      caller.organizationId,
+      taskId,
+      TargetState.Saved,
+      resultVersionId,
+      saved.fileId,
+      saved.versionId,
+    ],
+  );
+  await appendAudit(caller.transaction, {
+    organizationId: caller.organizationId,
+    principalId: caller.principalId,
+    operation: "taskTargets.save",
+    resourceType: "task",
+    resourceId: taskId,
+    requestId: caller.context.requestId,
+    traceId: caller.context.traceId,
+    details: { fileId: saved.fileId, versionId: saved.versionId },
+  });
+}
+
+async function approverOf(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<OrganizationActor | null> {
+  const latest = await transaction.query<
+    { decided_by: string; kind: string; actor_kind: string | null }
+  >(
+    `select decided_by, kind, detail ->> 'actorKind' as actor_kind
+       from bakery.decisions_ledger
+      where organization_id = $1 and run_id = $2 and subject_kind = 'approval'
+      order by decided_at desc, id desc
+      limit 1`,
+    [organizationId, runId],
+  );
+  const decision = latest.rows[0];
+  if (decision?.kind !== "approval" || decision.actor_kind !== "person") {
+    return null;
+  }
+  return await orNothing(async () => {
+    const actor = await resolveOrganizationActor(
+      transaction,
+      toPrincipalId(decision.decided_by),
+      toOrganizationId(organizationId),
+    );
+    authorize(actor, "artifactVersion:write");
+    return actor;
+  });
+}
+
+export async function settleTaskTarget(
+  transaction: PgTransactionClient,
+  input: Readonly<{
+    organizationId: string;
+    taskId: string;
+    runId: string;
+    traceId: string;
+    resultVersionId: string;
+    blobStore: OrganizationBlobStore | undefined;
+  }>,
+): Promise<void> {
+  const { organizationId, taskId } = input;
+  const target = await lockTarget(transaction, organizationId, taskId);
+  if (!target || target.state === TargetState.Saved) return;
+  const actor = await approverOf(transaction, organizationId, input.runId);
+  if (actor) {
+    const context = internalContext(
+      transaction,
+      actor,
+      { requestId: input.runId, traceId: input.traceId },
+      { id: taskId },
+    );
+    const caller = callerOf(context);
+    await transaction.query("savepoint task_target_save");
+    try {
+      const file = await targetFile(caller, target.file_id, "edit");
+      const result = await resultVersion(caller, taskId, input.resultVersionId);
+      if (file && result && file.currentVersionId === target.base_version_id) {
+        const saved = await saveAsNextVersion(caller, {
+          taskId,
+          file,
+          result,
+          blobStore: input.blobStore,
+        });
+        await markSaved(caller, taskId, input.resultVersionId, saved);
+        return;
+      }
+    } catch (error) {
+      if (!(error instanceof StandardError)) throw error;
+      await transaction.query("rollback to savepoint task_target_save");
+    }
+  }
+  await transaction.query(
+    `update bakery.task_targets
+        set state = $3, result_version_id = $4, updated_at = now()
+      where organization_id = $1 and task_id = $2`,
+    [organizationId, taskId, TargetState.NeedsChoice, input.resultVersionId],
+  );
+}
+
+async function readableTask(
+  caller: Caller,
+  taskId: string | undefined,
+): Promise<Readonly<{ id: string; title: string }>> {
+  const reach = readableTaskClause(caller.actor, 3);
+  const found = await caller.transaction.query<{ id: string; title: string }>(
+    `select task.id, task.title from bakery.tasks task
+      where task.organization_id = $1 and task.id = $2 and ${reach.sql}`,
+    [caller.organizationId, taskId, ...reach.values],
+  );
+  const task = found.rows[0];
+  if (!task) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  return task;
+}
+
+async function targetView(
+  caller: Caller,
+  target: TargetRow,
+): Promise<z.infer<typeof contractSchemas.TaskTarget>> {
+  const file = await targetFile(caller, target.file_id, "view");
+  if (!file) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  const base = await fileVersion(caller, file, target.base_version_id);
+  const current = file.currentVersionId === null
+    ? null
+    : await fileVersion(caller, file, file.currentVersionId);
+  const savedFile = target.saved_file_id === null
+    ? null
+    : await targetFile(caller, target.saved_file_id, "view");
+  const savedVersion = savedFile && target.saved_version_id !== null
+    ? await fileVersion(caller, savedFile, target.saved_version_id)
+    : null;
+  return contractSchemas.TaskTarget.parse({
+    fileId: file.fileId,
+    fileName: file.name,
+    baseVersionId: target.base_version_id,
+    baseRevision: base?.revision ?? null,
+    currentVersionId: file.currentVersionId,
+    currentRevision: current?.revision ?? null,
+    state: target.state,
+    savedFileId: savedFile?.fileId ?? null,
+    savedFileName: savedFile?.name ?? null,
+    savedVersionId: savedVersion?.id ?? null,
+    savedRevision: savedVersion?.revision ?? null,
+  });
+}
+
+export async function readTaskTarget(context: ActionContext) {
+  const caller = callerOf(context);
+  const task = await readableTask(caller, context.params.id);
+  const found = await caller.transaction.query<TargetRow>(
+    `select task_id, file_id, base_version_id, state, result_version_id,
+            saved_file_id, saved_version_id
+       from bakery.task_targets
+      where organization_id = $1 and task_id = $2`,
+    [caller.organizationId, task.id],
+  );
+  const target = found.rows[0];
+  if (!target) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  return await targetView(caller, target);
+}
+
+export async function saveTaskTarget(
+  context: ActionContext,
+  input: z.infer<typeof contractSchemas.TaskTargetSave>,
+  blobStore: OrganizationBlobStore | undefined,
+) {
+  const caller = callerOf(context);
+  if (!isPerson(caller)) {
+    throw new StandardError({ code: "AUTH_FORBIDDEN" });
+  }
+  const task = await readableTask(caller, context.params.id);
+  const target = await lockTarget(
+    caller.transaction,
+    caller.organizationId,
+    task.id,
+  );
+  if (!target) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  if (
+    target.state !== TargetState.NeedsChoice ||
+    target.result_version_id === null
+  ) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "target_not_waiting" },
+    });
+  }
+  if (!await targetFile(caller, target.file_id, "view")) {
+    throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  }
+  const file = await targetFile(caller, target.file_id, "edit");
+  if (!file) throw new StandardError({ code: "AUTH_FORBIDDEN" });
+  if (file.currentVersionId !== input.currentVersionId) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "target_version_moved" },
+    });
+  }
+  const result = await resultVersion(
+    caller,
+    task.id,
+    target.result_version_id,
+  );
+  if (!result) {
+    throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
+  }
+  const request = { taskId: task.id, file, result, blobStore };
+  const saved = input.saveAs === "new_file"
+    ? await saveAsNewFile(caller, { ...request, taskTitle: task.title })
+    : await saveAsNextVersion(caller, request);
+  await markSaved(caller, task.id, target.result_version_id, saved);
+  return await targetView(
+    caller,
+    (await lockTarget(caller.transaction, caller.organizationId, task.id))!,
+  );
+}

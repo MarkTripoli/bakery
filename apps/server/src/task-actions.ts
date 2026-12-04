@@ -57,6 +57,18 @@ export type TaskActionHandlers = {
   ) =>
     | z.output<typeof contractSchemas.NoContent>
     | Promise<z.output<typeof contractSchemas.NoContent>>;
+  targetGet: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) =>
+    | z.output<typeof contractSchemas.TaskTarget>
+    | Promise<z.output<typeof contractSchemas.TaskTarget>>;
+  targetSave: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.TaskTargetSave>,
+  ) =>
+    | z.output<typeof contractSchemas.TaskTarget>
+    | Promise<z.output<typeof contractSchemas.TaskTarget>>;
   runsCreate: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.RunCreate>,
@@ -188,6 +200,24 @@ export function createTaskActionRegistry(
     policy: commandPolicy,
     handler: handlers.deleteDependency,
     naturalIdempotency: true,
+  });
+  registry.register({
+    name: TaskImplementedAction.TaskTargetsGet,
+    method: HttpMethod.Get,
+    path: "/v1/tasks/:id/target",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.TaskTarget,
+    policy,
+    handler: handlers.targetGet,
+  });
+  registry.register({
+    name: TaskImplementedAction.TaskTargetsSave,
+    method: HttpMethod.Post,
+    path: "/v1/tasks/:id/target/save",
+    input: contractSchemas.TaskTargetSave,
+    output: contractSchemas.TaskTarget,
+    policy: commandPolicy,
+    handler: handlers.targetSave,
   });
   registry.register({
     name: TaskImplementedAction.RunsCreate,
