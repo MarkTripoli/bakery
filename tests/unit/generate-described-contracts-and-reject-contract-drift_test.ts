@@ -884,10 +884,10 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "effe788bf245f6c7c500784823849cf362813ca4",
+    "0ea5d5318c91e64cd1f6534dbc3716f3e4d3d19a",
   ];
-  const taskTargetsBase = "8afce57340be5283683a7c4ebe717dfe644ca918";
-  const taskTargetsDigest =
+  const targetOntoDeliverBase = "8afce57340be5283683a7c4ebe717dfe644ca918";
+  const targetOntoDeliverDigest =
     "sha256:25becf40397c44c4ff591313892afff85623328648c627f89396c1a349d80aa8";
   const requestLimitBase = "1d2b8ae5229d253f7a424b9b8fd8903c39fb3d8b";
   const requestLimitDigest =
@@ -1004,7 +1004,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:58359ae6baf77f349278ae466ebb010fbeb1935d2bb0651ca088889192dde3eb";
+    "sha256:3482e89bda926bc16f6da345461af8a350d3267725dfc093a565b670fabd1e31";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1452,7 +1452,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
-    taskTargets,
+    targetOntoDeliver,
     requestLimit,
     searchWhere,
     uploadPublish,
@@ -1496,7 +1496,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
-      taskTargets,
+      targetOntoDeliver,
       requestLimit,
       searchWhere,
       uploadPublish,
@@ -1543,7 +1543,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
-      [[taskTargetsBase], taskTargetsDigest],
+      [[targetOntoDeliverBase], targetOntoDeliverDigest],
       [[requestLimitBase], requestLimitDigest],
       [[searchWhereBase], searchWhereDigest],
       [[uploadPublishBase], uploadPublishDigest],
