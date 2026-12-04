@@ -78,12 +78,18 @@ export type TreeSeat = {
   readonly workflow?: string;
 };
 
+export type TreeGate = {
+  readonly to: string;
+  readonly after: readonly string[];
+};
+
 export type TreeRoute = {
   readonly name: string | null;
   readonly entry: string;
   readonly escalation: string | null;
   readonly maxHops: number | null;
   readonly maxPingPong: number | null;
+  readonly gates: readonly TreeGate[];
   readonly exits: readonly string[];
   readonly seats: readonly TreeSeat[];
 };
@@ -163,6 +169,7 @@ function withKind(node: Record<string, unknown>): Record<string, unknown> {
       escalation: route.escalation,
       maxHops: route.maxHops,
       maxPingPong: route.maxPingPong,
+      gates: route.gates,
       exits: route.exits,
       seats: route.seats,
     };
@@ -633,6 +640,14 @@ function routeOf(node: Record<string, unknown>): TreeRoute {
     maxPingPong: node.maxPingPong === undefined
       ? WORKFLOW_COMPILER_LIMITS.routePingPong
       : wholeOrNull(node.maxPingPong),
+    gates: (Array.isArray(node.gates) ? node.gates : []).flatMap(
+      (raw): TreeGate[] => {
+        const gate = record(raw);
+        const to = text(gate.to);
+        const after = names(gate.after);
+        return to === "" || after.length === 0 ? [] : [{ to, after }];
+      },
+    ),
     exits: names(node.exits),
     seats: [
       ...seats.filter((seat) => seat.id === entry),

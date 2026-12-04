@@ -626,7 +626,7 @@ HealthOutput         = {deploymentId: uuid, status: enum(healthy|degraded|failed
 FreeformInput        = {prompt: string minLength=1, maxTurns: integer 1..50, timeout: duration, maxCostUsd: number 0..100, allowedTools: string[] maxItems=20, route?: RouteVisit}
 FreeformOutput       = {sessionId: uuid, artifacts: ArtifactRef[], status: enum(completed|failed|canceled|timed_out), handoff?: RouteHandoff, claudeCodeVersion?: string|null, codexVersion?: string|null, piVersion?: string|null, model?: string|null, telemetry?: FreeformTelemetry}
 FreeformTelemetry    = {total_cost_usd?: number|null >= 0, tokens?: integer >= 0, cost_usd?: number >= 0, unpriced_tokens?: integer >= 0}
-RouteVisit           = {seat: string 1..64, handsTo: string[] 1..33, deciding?: boolean, pingPongWith?: string 0..64, fromSeat?: string 0..64, fromSummary?: string 0..1200}
+RouteVisit           = {seat: string 1..64, handsTo: string[] 1..33, deciding?: boolean, pingPongWith?: string 0..64, gatedFor?: string 0..64, fromSeat?: string 0..64, fromSummary?: string 0..1200}
 RouteHandoff         = {to: string 1..64, summary: string 1..1200}
 EmptyInput           = {}
 EmptyOutput          = {}
@@ -652,7 +652,11 @@ are used up, the escalation seat gets one more, deciding visit whose only names
 are the exits. The same two seats may pass the work between them `maxPingPong`
 times, three when the team names none; the next such handoff sends the run to the
 same deciding visit, which is told the seat the work was heading back to in
-`pingPongWith`. Every visit is a new session: nothing resumes an earlier one. A
+`pingPongWith`. A route may list `gates`, each `{to, after}` for a seat or
+exit: a handoff to `to` before every seat in `after` has had a turn in this run
+is sent to the first seat still owed one, and that visit is told the name the work
+was heading to in `gatedFor`. The deciding visit is not gated. Every visit is a
+new session: nothing resumes an earlier one. A
 run starts only a team whose seats are all `agent.freeform`.
 
 `CheckOutput.failedCheckIds` is empty when all required checks pass and

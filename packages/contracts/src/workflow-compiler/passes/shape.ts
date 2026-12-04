@@ -51,6 +51,7 @@ import type {
   WorkflowParallelNode,
   WorkflowRepeatNode,
   WorkflowRepeatSeed,
+  WorkflowRouteGate,
   WorkflowRouteNode,
   WorkflowRouteSeat,
   WorkflowSemanticDocument,
@@ -207,9 +208,11 @@ const ROUTE_BODY_KEYS: ReadonlySet<string> = new Set([
   "escalation",
   "maxHops",
   "maxPingPong",
+  "gates",
   "exits",
   "seats",
 ]);
+const ROUTE_GATE_KEYS: ReadonlySet<string> = new Set(["to", "after"]);
 const ROUTE_SEAT_OMITTED: ReadonlySet<string> = new Set([
   "needs",
   "if",
@@ -1575,6 +1578,88 @@ function readRouteExits(
   return [...(raw as string[])].sort();
 }
 
+function readRouteGates(
+  context: Context,
+  raw: unknown,
+  path: Path,
+): WorkflowRouteGate[] | undefined {
+  const limit = WORKFLOW_COMPILER_LIMITS.routeSeats +
+    WORKFLOW_COMPILER_LIMITS.routeExits;
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > limit) {
+    report(context, path, "route_gate_invalid");
+    return undefined;
+  }
+  const gates: WorkflowRouteGate[] = [];
+  let failed = false;
+  raw.forEach((entry, index) => {
+    const gatePath = [...path, index];
+    if (!isPlainObject(entry)) {
+      report(context, gatePath, "route_gate_invalid");
+      failed = true;
+      return;
+    }
+    checkKeys(context, entry, gatePath, ROUTE_GATE_KEYS);
+    const { to, after } = entry;
+    if (
+      typeof to !== "string" || !ROUTE_ID.test(to) ||
+      !Array.isArray(after) || after.length === 0 ||
+      after.length > WORKFLOW_COMPILER_LIMITS.routeSeats ||
+      after.some((seat) => typeof seat !== "string" || !ROUTE_ID.test(seat)) ||
+      new Set(after).size !== after.length || after.includes(to)
+    ) {
+      report(context, gatePath, "route_gate_invalid");
+      failed = true;
+      return;
+    }
+    gates.push({ to, after: [...(after as string[])] });
+  });
+  if (failed) return undefined;
+  if (new Set(gates.map((gate) => gate.to)).size !== gates.length) {
+    report(context, path, "route_gate_invalid");
+    return undefined;
+  }
+  return gates;
+}
+
+function checkRouteGates(
+  context: Context,
+  bodyPath: Path,
+  node: WorkflowRouteNode,
+): boolean {
+  const gates = node.gates ?? [];
+  const seats = new Set(node.seats.map((seat) => seat.step.id));
+  const exits = new Set(node.exits);
+  let failed = false;
+  gates.forEach((gate, index) => {
+    const unknown = !seats.has(gate.to) && !exits.has(gate.to) ||
+      gate.after.some((seat) => !seats.has(seat));
+    if (unknown) {
+      report(context, [...bodyPath, "gates", index], "route_gate_invalid");
+      failed = true;
+    }
+  });
+  if (failed) return false;
+  const needs = new Map(gates.map((gate) => [gate.to, gate.after]));
+  const settled = new Set<string>();
+  const walking = new Set<string>();
+  const loops = (seat: string): boolean => {
+    if (walking.has(seat)) return true;
+    if (settled.has(seat)) return false;
+    walking.add(seat);
+    const cyclic = (needs.get(seat) ?? []).some(loops);
+    walking.delete(seat);
+    settled.add(seat);
+    return cyclic;
+  };
+  gates.forEach((gate, index) => {
+    if (loops(gate.to)) {
+      report(context, [...bodyPath, "gates", index], "route_gate_cycle");
+      failed = true;
+    }
+  });
+  return !failed;
+}
+
 function shapeRouteSeat(
   context: Context,
   raw: unknown,
@@ -1735,6 +1820,11 @@ function shapeRoute(
       failed = true;
     } else maxPingPong = body["maxPingPong"];
   }
+  let gates: WorkflowRouteGate[] | undefined;
+  if (Object.hasOwn(body, "gates")) {
+    gates = readRouteGates(context, body["gates"], [...bodyPath, "gates"]);
+    if (!gates) failed = true;
+  }
   let exits: string[] | undefined;
   if (!Object.hasOwn(body, "exits")) {
     report(context, [...bodyPath, "exits"], "field_missing");
@@ -1806,6 +1896,7 @@ function shapeRoute(
     seats,
   };
   if (maxPingPong !== undefined) node.maxPingPong = maxPingPong;
+  if (gates !== undefined) node.gates = gates;
   if (
     !checkRouteGraph(
       context,
@@ -1815,6 +1906,7 @@ function shapeRoute(
       names.escalation !== undefined,
     )
   ) return undefined;
+  if (!checkRouteGates(context, bodyPath, node)) return undefined;
   if (condition) node.if = condition;
   return node;
 }

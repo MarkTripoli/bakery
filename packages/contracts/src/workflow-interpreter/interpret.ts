@@ -181,6 +181,7 @@ type RouteVisit = {
   handsTo: string[];
   deciding?: boolean;
   pingPongWith?: string;
+  gatedFor?: string;
   fromSeat?: string;
   fromSummary?: string;
 };
@@ -271,6 +272,7 @@ class Run {
     private readonly collectedLoops: boolean = false,
     private readonly routes: boolean = false,
     private readonly pingPong: boolean = false,
+    private readonly gates: boolean = false,
   ) {}
 
   next(): NextStep {
@@ -878,6 +880,11 @@ class Run {
     const passes = new Map<string, number>();
     const mostPasses = node.maxPingPong ??
       WORKFLOW_COMPILER_LIMITS.routePingPong;
+    const gateOf = new Map(
+      (this.gates ? node.gates ?? [] : []).map((gate) => [gate.to, gate.after]),
+    );
+    const visited = new Set<string>();
+    let gatedFor: string | undefined;
     for (let hop = 1;; hop += 1) {
       const deciding = refused !== undefined || hop > node.maxHops;
       const seat = seats.get(deciding ? node.escalation : target);
@@ -893,6 +900,7 @@ class Run {
         handsTo: [...handsTo],
         ...(deciding ? { deciding } : {}),
         ...(refused === undefined ? {} : { pingPongWith: refused }),
+        ...(gatedFor === undefined ? {} : { gatedFor }),
         ...(received === undefined
           ? {}
           : { fromSeat: received.seat, fromSummary: received.summary }),
@@ -904,7 +912,20 @@ class Run {
       if (!handsTo.includes(handoff.to)) {
         throw new WorkflowInterpreterError("route_handoff_invalid");
       }
-      const next = handoff.to === ROUTE_ESCALATE ? node.escalation : handoff.to;
+      visited.add(seat.step.id);
+      gatedFor = undefined;
+      const wanted = handoff.to === ROUTE_ESCALATE
+        ? node.escalation
+        : handoff.to;
+      let next = wanted;
+      for (;;) {
+        const owed = deciding
+          ? undefined
+          : (gateOf.get(next) ?? []).find((owing) => !visited.has(owing));
+        if (owed === undefined) break;
+        next = owed;
+      }
+      if (next !== wanted) gatedFor = wanted;
       if (exits.has(next)) {
         this.routeResults.set(key, {
           exit: next,
@@ -1123,6 +1144,15 @@ export function nextStepWithRoutes(
 ): NextStep {
   return cloneJson(
     new Run(document, state, true, true, true, true, true).next(),
+  ) as NextStep;
+}
+
+export function nextStepWithRouteGates(
+  document: WorkflowSemanticDocument,
+  state: RunState,
+): NextStep {
+  return cloneJson(
+    new Run(document, state, true, true, true, true, true, true, true).next(),
   ) as NextStep;
 }
 

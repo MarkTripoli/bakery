@@ -36,7 +36,9 @@ import {
   filledBy,
   handsToLine,
   holdsSeatRunsCannotStart,
+  onlyAfter,
   type Say,
+  seatGateLine,
   seatName,
   teamSubtitle,
   teamTitle,
@@ -156,7 +158,7 @@ export function WorkflowDiagram(
     view = "diagram",
   }: DiagramProps,
 ) {
-  const { translate } = useI18n();
+  const { translate, locale } = useI18n();
   const phone = useShellViewport() === "phone";
   // Fix 14 of the #67 UX ruling: "Edited in code" tells a person where to go and
   // change something, so it belongs in the editor. On a read-only page nothing
@@ -348,6 +350,13 @@ export function WorkflowDiagram(
               <UI.Text variant="muted">
                 {handsToLine(route, seat, say)}
               </UI.Text>
+              {seatGateLine(route, seat, say, locale) === undefined
+                ? null
+                : (
+                  <UI.Text variant="muted">
+                    {seatGateLine(route, seat, say, locale)}
+                  </UI.Text>
+                )}
             </>
           }
           disabled={!canManage}
@@ -659,7 +668,7 @@ export function WorkflowDiagram(
           const route = group.route;
           const label = teamTitle(route, say);
           const subtitle = teamSubtitle(route, say);
-          const exits = exitsLine(route, say);
+          const exits = exitsLine(route, say, locale);
           return (
             <UI.StepGroup
               data-group={group.label}
@@ -779,7 +788,7 @@ export function WorkflowDiagram(
     if (route === undefined) return null;
     const title = teamTitle(route, say);
     const subtitle = teamSubtitle(route, say);
-    const exits = exitsLine(route, say);
+    const exits = exitsLine(route, say, locale);
     return (
       <UI.OutlineRow
         add={addBefore?.has(node.id) ? outlineAdd(node.id) : undefined}
@@ -820,6 +829,9 @@ export function WorkflowDiagram(
                 <>
                   {seat.id === route.entry ? startsHere : null}{" "}
                   {handsToLine(route, seat, say)}
+                  {onlyAfter(route, seat.id, say, locale) === undefined
+                    ? null
+                    : ` · ${onlyAfter(route, seat.id, say, locale)}`}
                 </>
               }
               title={translate("library.editor.team.outlineSeat" as never, {
