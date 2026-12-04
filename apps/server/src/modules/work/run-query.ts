@@ -35,6 +35,7 @@ import {
   withStepPasses,
 } from "../workflow-adapter/step-passes.ts";
 import { withStepReviews } from "../workflow-adapter/step-reviews.ts";
+import { loadRepairAllowances } from "../delivery/review-store.ts";
 import {
   readLimitStop,
   readSeatLimitStop,
@@ -532,6 +533,7 @@ export function createRunQueryHandlers(secret: string) {
           { organizationId, runId },
           visible.map(toRunStep),
         ),
+        () => loadRepairAllowances(transaction, { organizationId, runId }),
       );
       const terminalStep = items.find((step) =>
         terminalRunStepStatuses[step.status] === true

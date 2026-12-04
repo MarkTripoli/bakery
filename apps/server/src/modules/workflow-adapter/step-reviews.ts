@@ -4,13 +4,11 @@ import {
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
 import type { PgTransactionClient } from "../../platform/database.ts";
-import { repeatKeyInLoopItem } from "../delivery/plan-run-view.ts";
-import { loadRepairAllowances } from "../delivery/review-store.ts";
 import {
   REVIEW_ACTION,
   reviewerStepsAmong,
 } from "../knowledge/reviewer-isolation.ts";
-import { itemOf, type StepPass } from "./step-passes.ts";
+import { itemOf, repeatKeyInLoopItem, type StepPass } from "./step-passes.ts";
 
 export type StepPhaseRound = {
   round: number;
@@ -93,6 +91,7 @@ export async function withStepReviews<Item extends Listed>(
   transaction: Pick<PgTransactionClient, "query">,
   input: Readonly<{ organizationId: string; runId: string }>,
   items: readonly Item[],
+  readGrantedTries: () => Promise<readonly GrantedTries[]>,
 ): Promise<(Item & { review?: StepReview })[]> {
   const steps = (await transaction.query<RunStepRow>(
     `select step.id, step.step_key, step.started_at, job.action,
@@ -132,7 +131,7 @@ export async function withStepReviews<Item extends Listed>(
   const phaseRoundOf = phaseRoundsOf(
     run?.snapshot,
     steps,
-    await loadRepairAllowances(transaction, input),
+    await readGrantedTries(),
   );
   return items.map((item) => {
     if (!reviewers.has(item.id)) return item;
