@@ -67,6 +67,8 @@ async function uploadServer(
       answer(route, 200, {
         maxFileBytes: options.maxFileBytes ?? 1024,
         partBytes: PART,
+        maxAttachmentBytes: options.maxFileBytes ?? 1024,
+        maxAttachmentsTotalBytes: 32 * 1024,
       }),
   );
   await page.route(
