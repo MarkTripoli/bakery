@@ -10,6 +10,7 @@ import {
   seedPresetRepository,
   startPresetRun,
 } from "../helpers/fixed-coding-preset.ts";
+import { publishWorkflow } from "../helpers/pinned-rules.ts";
 import { onboardObserved } from "../helpers/review-repair/preset-integration-cases.ts";
 import { type WorkerFixture } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -88,7 +89,11 @@ const boundKinds = async (fixture: WorkerFixture) =>
     [fixture.organizationId],
   )).rows;
 
-const publishKind = (fixture: WorkerFixture, key: string) =>
+const publishKind = (
+  fixture: WorkerFixture,
+  key: string,
+  extra: Record<string, unknown> = {},
+) =>
   apiCall(
     fixture,
     fixture,
@@ -108,6 +113,7 @@ const publishKind = (fixture: WorkerFixture, key: string) =>
             severity: "require",
             options: { value: 20 },
           }],
+          ...extra,
         },
       },
     },
@@ -184,6 +190,114 @@ Deno.test("an organization's own kind holds a step whose output slot names it (#
     const outcome = await answer(draft, "A short note.");
     assert(outcome.status === "completed", JSON.stringify(outcome));
     assertEquals(await boundKinds(fixture), [{ key: "draft", revision: 1 }]);
+  }, { env: presetBudgetEnv }));
+
+const freeform = (
+  id: string,
+  role: "writer" | "reviewer",
+  needs: string,
+  slots: Record<string, unknown>,
+) => ({
+  id,
+  needs: [needs],
+  uses: "agent.freeform",
+  role,
+  ...slots,
+  with: {
+    prompt: "Do the step.",
+    maxTurns: 5,
+    timeout: "10m",
+    maxCostUsd: 1,
+    allowedTools: ["read"],
+  },
+});
+
+async function notesThenReviewStep(fixture: WorkerFixture) {
+  const agent = await seedFundedCodingAgent(fixture, fixture, "notes");
+  const repository = await onboardObserved(
+    fixture,
+    Object.fromEntries(
+      [
+        "agent.freeform",
+        "harness.implement",
+        "harness.repair",
+        "review.independent",
+      ].map((action) => [action, agent]),
+    ),
+  );
+  const task = await createPresetTask(fixture, fixture, repository);
+  const published = await publishWorkflow(fixture, fixture, "closed-notes", {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    name: "closed-notes",
+    agents: { "agent.freeform": agent },
+    inputs: {
+      repositoryId: { type: "uuid", required: true },
+      brief: { type: "TaskBrief", required: true },
+    },
+    steps: [
+      {
+        id: "brief",
+        uses: "task.brief",
+        with: { brief: "$input.brief", repositoryId: "$input.repositoryId" },
+      },
+      freeform("notes", "writer", "brief", {
+        outputs: [{ name: "notes", kind: "closed-note" }],
+      }),
+      freeform("look", "reviewer", "notes", {
+        inputs: [{ name: "notes", from: "$step.notes.outputs.notes" }],
+      }),
+    ],
+  });
+  const run = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+      body: {
+        workflowVersionId: published.versionId,
+        executionMode: "repository",
+        repositoryProfileId: repository.profileId,
+        budgetLimitUsd: "12.00",
+        inputs: {
+          repositoryId: repository.repositoryId,
+          brief: {
+            title: "Add upload retry",
+            description: "Retry failed uploads twice.",
+            taskType: "feature",
+          },
+        },
+      },
+    }),
+    201,
+  );
+  return await claimAt(fixture, run.id, "notes");
+}
+
+Deno.test("a reviewer step is refused an organization's writers-only document when it is admitted (#429)", () =>
+  withWorkerFixture(async (fixture) => {
+    await expectJson(
+      await publishKind(fixture, "closed-note", { readableBy: "writers" }),
+      201,
+    );
+    const notes = await notesThenReviewStep(fixture);
+    const written = await answer(notes, "Private note.");
+    assert(written.status === "completed", JSON.stringify(written));
+    await notes.complete(written);
+
+    const look = await notes.engine.findNext(notes.runId, notes.owner);
+    assertEquals(look?.stepKey, "look");
+    const admitted = await notes.engine.admit(look!, notes.owner);
+    assertEquals(admitted.jobId, undefined, JSON.stringify(admitted));
+    const step = (await fixture.pgDatabase.query<
+      { status: string; error: unknown }
+    >(
+      `select status, error from bakery.run_steps
+        where organization_id = $1 and run_id = $2 and step_key = 'look'`,
+      [fixture.organizationId, notes.runId],
+    )).rows[0];
+    assertEquals(step.status, "failed", JSON.stringify(step));
+    assert(
+      JSON.stringify(step.error).includes("REVIEW_INPUT_FORBIDDEN"),
+      JSON.stringify(step),
+    );
   }, { env: presetBudgetEnv }));
 
 async function deliverPlanStep(fixture: WorkerFixture) {
