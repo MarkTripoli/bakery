@@ -47,6 +47,8 @@ import {
   resolveRunAttachments,
 } from "./run-input-pins.ts";
 import { requestRunStart } from "./run-start.ts";
+import { resolveRunTarget, withTargetFirst } from "./task-targets.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { resolveDependencyReadiness } from "./dependency-readiness.ts";
 import {
   appendTaskProjectionEvent,
@@ -969,6 +971,7 @@ export async function createRunCommand(
   options: {
     placement?: RunPlacement;
     storageConnections?: StorageConnectionDeps;
+    blobStore?: OrganizationBlobStore;
   } = {},
 ): Promise<RunOutput> {
   const { transaction, organizationId, principalId } = requireWorkTransaction(
@@ -1140,7 +1143,7 @@ export async function createRunCommand(
     },
   );
   validateRunInputs(inputs);
-  const attachments = await resolveRunAttachments(transaction, {
+  const uploaded = await resolveRunAttachments(transaction, {
     organizationId,
     principalId,
     context,
@@ -1221,6 +1224,14 @@ export async function createRunCommand(
         )
         : profile.config.agentBindings,
     },
+  );
+  const attachments = withTargetFirst(
+    await resolveRunTarget(context, {
+      taskId: task.id,
+      document: planAdmission.document,
+      blobStore: options.blobStore,
+    }),
+    uploaded,
   );
   const filesWorkspaces = await admitFilesWorkspaces(transaction, {
     organizationId,

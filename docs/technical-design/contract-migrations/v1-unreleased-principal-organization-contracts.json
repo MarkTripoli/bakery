@@ -1,13 +1,33 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "8afce57340be5283683a7c4ebe717dfe644ca918"
+    "46dcc4928dcad3592a9c44de22a0ed5dc6cdd18b"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:25becf40397c44c4ff591313892afff85623328648c627f89396c1a349d80aa8",
-  "reason": "A file search hit says where it is in words (#446): FileSearchHit gains required folderNames, onto main 8afce573. The earlier approval for 1d2b8ae5 is displaced.",
+  "targetCompatibilityDigest": "sha256:579555fbbb3bc87a5114b9080d6cf0def94acd394ff61168c213e7d8f7a93fd3",
+  "reason": "Task file targets (#446): TaskCreate takes an optional target, taskTargets.get and taskTargets.save are added, StorageFileVersion gains sourceTaskId and sourceTaskTitle and Problem gains currentVersion, onto main 46dcc492. The earlier approval for 0ea5d531 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "0ea5d5318c91e64cd1f6534dbc3716f3e4d3d19a"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:ba844ec2d3d3761bff383829b5aa8090d81109e09340dd288b8f8a5198e084e4",
+      "reason": "Task attachment upload (#446): taskAttachments.upload is added as an MCP tool with its input and output, onto main 0ea5d531. The earlier approval for 8afce573 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "8afce57340be5283683a7c4ebe717dfe644ca918"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:25becf40397c44c4ff591313892afff85623328648c627f89396c1a349d80aa8",
+      "reason": "A file search hit says where it is in words (#446): FileSearchHit gains required folderNames, onto main 8afce573. The earlier approval for 1d2b8ae5 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

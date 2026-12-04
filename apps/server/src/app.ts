@@ -584,6 +584,9 @@ export function createApp(options: {
         budget: options.config.budget,
         agentSpawn: options.config.agentSpawn,
         storageLocalRoot: options.config.storageLocalRoot?.root,
+        ...(skillFileStore
+          ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+          : {}),
       }),
     {
       authorityRunner: new PostgresAuthorityRunner(options.pgDatabase),
@@ -869,7 +872,12 @@ export function createApp(options: {
         // started the run (#422).
         createSplitStepRunner({ database: options.pgDatabase }),
         createPeopleTagStepRunner({ database: options.pgDatabase }),
-        createArtifactPublishStepRunner({ database: options.pgDatabase }),
+        createArtifactPublishStepRunner({
+          database: options.pgDatabase,
+          ...(skillFileStore
+            ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+            : {}),
+        }),
         createToolCallStepRunner({
           database: options.pgDatabase,
           registry: integrationRegistry,

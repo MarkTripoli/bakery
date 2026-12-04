@@ -425,6 +425,8 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
     },
     createDependency: () => null as never,
     deleteDependency: () => null as never,
+    targetGet: () => null as never,
+    targetSave: () => null as never,
     runsCreate: () => null as never,
     runsList: () => null as never,
     runsGet: () => null as never,
@@ -483,6 +485,15 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
       "taskDependencies.delete",
       new Request(`http://test/v1/tasks/${id}/dependencies/${id}`, {
         method: "DELETE",
+      }),
+    ],
+    ["taskTargets.get", new Request(`http://test/v1/tasks/${id}/target`)],
+    [
+      "taskTargets.save",
+      new Request(`http://test/v1/tasks/${id}/target/save`, {
+        method: "POST",
+        body: JSON.stringify({ saveAs: "new_file", currentVersionId: id }),
+        headers: { "content-type": "application/json" },
       }),
     ],
     [

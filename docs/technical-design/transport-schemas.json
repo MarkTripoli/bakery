@@ -1264,6 +1264,50 @@
       ],
       "description": "Publishes an uploaded file as the next immutable version of the parent artifact and advances its current pointer; requires the artifact's current If-Match."
     },
+    "TaskAttachmentUpload": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": "File name of the attachment, unique among the task's attachments; it is the name the run's first step reads the file under."
+        },
+        {
+          "name": "mediaType",
+          "type": "mediaType",
+          "required": true,
+          "bounds": {
+            "maxLength": 255
+          },
+          "description": "IANA media type of the file; checked against the bytes, so a declaration the content does not match is refused."
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 4194304
+          },
+          "description": "The whole file in base64, for files up to 3 MiB. Send exactly one of content or blobId."
+        },
+        {
+          "name": "blobId",
+          "type": "uuid",
+          "required": false,
+          "description": "A blob the caller's own completed upload stored in this organization (blobUploads.complete), for files too large for content. Send exactly one of content or blobId."
+        }
+      ],
+      "rules": [
+        "Idempotency-Key is required.",
+        "Only a person uploads this way. Exactly one of content or blobId is accepted; neither or both is 422."
+      ],
+      "description": "Attaches one file to a task in a single call and returns the pinned artifact version, ready to be named in attachmentVersionIds when a run starts."
+    },
     "AuditQuery": {
       "fields": [
         {
@@ -4613,6 +4657,40 @@
       ],
       "description": "Bounded authenticated task-inbox filters with cursor pagination; invalid statuses, identifiers, bounds, and cross-filter cursors are rejected."
     },
+    "TaskTargetRequest": {
+      "fields": [
+        {
+          "name": "fileId",
+          "type": "uuid",
+          "required": true,
+          "description": "Id of the file the task is asked to change, as storage listings give it."
+        },
+        {
+          "name": "baseVersionId",
+          "type": "uuid",
+          "required": true,
+          "description": "Id of the file version the work starts from, as the file's version list gives it."
+        }
+      ],
+      "description": "The file a new task is asked to change, with the version the work starts from. The result is saved back to that file after an approved publish."
+    },
+    "TaskTargetSave": {
+      "fields": [
+        {
+          "name": "saveAs",
+          "type": "enum(new_file|next_version_anyway)",
+          "required": true,
+          "description": "new_file saves the approved result as a new file beside the target; next_version_anyway saves it as the target's next version although the file moved."
+        },
+        {
+          "name": "currentVersionId",
+          "type": "uuid",
+          "required": true,
+          "description": "The target file's current version as the caller last read it; the save is refused when the file has moved again."
+        }
+      ],
+      "description": "A person's choice of where to save an approved result whose target file changed while the work ran."
+    },
     "TaskCreate": {
       "fields": [
         {
@@ -4696,6 +4774,12 @@
           "type": "boolean",
           "required": false,
           "description": "When true the task is discussion and planning only: runs.create is refused with STATE_CONFLICT planning_only until the flag is cleared. Defaults to false."
+        },
+        {
+          "name": "target",
+          "type": "TaskTargetRequest",
+          "required": false,
+          "description": "A file this task is asked to change. The caller must be able to edit it; a run then starts from the chosen version and needs a workflow that publishes after an approval."
         }
       ],
       "description": "Creates a new task, the top-level unit of user-visible work and optionally a parent epic, under a Bakery application."
@@ -23428,6 +23512,34 @@
         "refusedReason"
       ]
     },
+    "TaskAttachment": {
+      "fields": [
+        "artifactId",
+        "versionId",
+        "name",
+        "mediaType",
+        "sizeBytes",
+        "sha256"
+      ],
+      "fieldTypes": {
+        "artifactId": "uuid",
+        "versionId": "uuid",
+        "name": "string",
+        "mediaType": "string",
+        "sizeBytes": "integer",
+        "sha256": "string"
+      },
+      "nullableFields": [],
+      "description": "The attachment one upload call wrote: its artifact, the immutable version it published, and the digest and size of the stored bytes.",
+      "fieldDescriptions": {
+        "artifactId": "The attachment artifact created on the task.",
+        "versionId": "The published version holding the uploaded bytes; a run start accepts it in attachmentVersionIds.",
+        "name": "The attachment's file name.",
+        "mediaType": "The media type recorded for the stored bytes.",
+        "sizeBytes": "Size of the stored file in bytes.",
+        "sha256": "Lowercase hexadecimal SHA-256 of the stored file."
+      }
+    },
     "ChannelLink": {
       "projection": "channel_links",
       "fields": [
@@ -30668,7 +30780,8 @@
         "retainedFrom",
         "retryWithoutAfter",
         "reason",
-        "existingResourceId"
+        "existingResourceId",
+        "currentVersion"
       ],
       "fieldTypes": {
         "type": "uri",
@@ -30688,7 +30801,8 @@
         "retainedFrom": "decimalString",
         "retryWithoutAfter": "boolean",
         "reason": "string",
-        "existingResourceId": "uuid"
+        "existingResourceId": "uuid",
+        "currentVersion": "uuid"
       },
       "bounds": {
         "issuesMaxItems": 50,
@@ -30706,7 +30820,8 @@
         "retainedFrom",
         "retryWithoutAfter",
         "reason",
-        "existingResourceId"
+        "existingResourceId",
+        "currentVersion"
       ],
       "additionalProperties": "bounded JSON extension members; server allowlists by problem type, client ignores unknown members",
       "rules": [
@@ -30736,7 +30851,8 @@
         "retainedFrom": "Earliest retained event sequence that can be used to establish a fresh sync position.",
         "retryWithoutAfter": "Whether the client should retry the sync request without its after cursor.",
         "reason": "Stable lowercase snake_case slug naming the state rule a 409 STATE_CONFLICT refused on, such as approval_required or approval_unavailable; for a refused draft edit, why: text_changed or draft_moved_on on a 412, or for a refused draft comment anchor comment_quote_mismatch, comment_anchor_stale or comment_anchor_splits_character on a 412, or for a refused ticket operation source_policy_changed or requirements_changed on a 412; agent_edit_requires_suggestion, suggestion_decision_requires_person, rollover_requires_person, definition_proposal_decision_requires_person or workflow_listing_requires_person on a 403. Absent when the problem has no named rule.",
-        "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem."
+        "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+        "currentVersion": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem."
       }
     },
     "ProviderUsageSummary": {
@@ -33900,63 +34016,6 @@
         "turnedOffAgent",
         "media"
       ]
-    },
-    "WorkflowPresetTurnedOffAgent": {
-      "fields": [
-        "id",
-        "name"
-      ],
-      "fieldTypes": {
-        "id": "uuid",
-        "name": "string"
-      },
-      "description": "An agent a preset needs that an administrator has turned off.",
-      "fieldDescriptions": {
-        "id": "Agent definition id, the one the agent page at /library/agents/{id} opens.",
-        "name": "The agent's display name."
-      }
-    },
-    "WorkflowPresetMedia": {
-      "fields": [
-        "connections",
-        "missingToolCount",
-        "tools"
-      ],
-      "fieldTypes": {
-        "connections": "WorkflowPresetMediaConnection[]",
-        "missingToolCount": "integer",
-        "tools": "string[]"
-      },
-      "bounds": {
-        "connectionsMaxItems": 50,
-        "toolsMaxItems": 32
-      },
-      "fieldBounds": {
-        "missingToolCount": {
-          "min": 0
-        }
-      },
-      "description": "The media connection choice for a preset that makes media: the enabled organization connections that offer every media tool it needs, the count of those that offer only some, and the tool names it needs.",
-      "fieldDescriptions": {
-        "connections": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one.",
-        "missingToolCount": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it.",
-        "tools": "Names of the media tools the preset calls, sorted."
-      }
-    },
-    "WorkflowPresetMediaConnection": {
-      "fields": [
-        "id",
-        "name"
-      ],
-      "fieldTypes": {
-        "id": "uuid",
-        "name": "string"
-      },
-      "description": "One integration connection that can serve every media tool of a preset.",
-      "fieldDescriptions": {
-        "id": "Integration connection id that runs.create mediaConnectionId accepts.",
-        "name": "The connection label an administrator gave it."
-      }
     },
     "WorkflowPreset": {
       "fields": [
@@ -39065,7 +39124,9 @@
         "attemptId",
         "agentName",
         "actingForPrincipalId",
-        "actingForName"
+        "actingForName",
+        "sourceTaskId",
+        "sourceTaskTitle"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -39089,7 +39150,9 @@
         "attemptId": "uuid|null",
         "agentName": "string|null",
         "actingForPrincipalId": "uuid|null",
-        "actingForName": "string|null"
+        "actingForName": "string|null",
+        "sourceTaskId": "uuid|null",
+        "sourceTaskTitle": "string|null"
       },
       "nullableFields": [
         "removedAt",
@@ -39103,7 +39166,9 @@
         "attemptId",
         "agentName",
         "actingForPrincipalId",
-        "actingForName"
+        "actingForName",
+        "sourceTaskId",
+        "sourceTaskTitle"
       ],
       "description": "One version of a storage-tree file: its number, when and by whom it was saved (a person, or the run, step, attempt and agent session that produced it, with the person the run acts for), its size, and whether its contents are still there.",
       "fieldDescriptions": {
@@ -39128,7 +39193,9 @@
         "attemptId": "The job attempt the version recorded when it was written, for a step's or an agent's version; null for a person's version or for a version written before Bakery recorded it.",
         "agentName": "Name of the agent that sessionId ran; null without a session, or when the agent is not recorded.",
         "actingForPrincipalId": "The person the producing run acts for, recorded when the version was written: the principal of the attempt's session credential, else the run's requester; null for a person's version or one written before Bakery recorded it.",
-        "actingForName": "Display name of actingForPrincipalId; null with it."
+        "actingForName": "Display name of actingForPrincipalId; null with it.",
+        "sourceTaskId": "The task whose approved result was saved as this version; null for any other version, or when the reader cannot read that task.",
+        "sourceTaskTitle": "That task's title; null with sourceTaskId."
       }
     },
     "Page<StorageFileVersion>": {
@@ -42586,6 +42653,122 @@
         "seconds": "Whole seconds the test took, rounded up.",
         "reason": "The provider's reason and the fix in plain words when it did not work, or null.",
         "status": "The provider's status after the test."
+      }
+    },
+    "TaskTarget": {
+      "fields": [
+        "fileId",
+        "fileName",
+        "fileState",
+        "baseVersionId",
+        "baseRevision",
+        "currentVersionId",
+        "currentRevision",
+        "state",
+        "resultVersionId",
+        "savedFileId",
+        "savedFileName",
+        "savedVersionId",
+        "savedRevision"
+      ],
+      "fieldTypes": {
+        "fileId": "uuid",
+        "fileName": "string|null",
+        "fileState": "enum(present|trashed|removed)",
+        "baseVersionId": "uuid",
+        "baseRevision": "integer|null",
+        "currentVersionId": "uuid|null",
+        "currentRevision": "integer|null",
+        "state": "enum(awaiting_result|needs_choice|saved)",
+        "resultVersionId": "uuid|null",
+        "savedFileId": "uuid|null",
+        "savedFileName": "string|null",
+        "savedVersionId": "uuid|null",
+        "savedRevision": "integer|null"
+      },
+      "nullableFields": [
+        "fileName",
+        "baseRevision",
+        "currentVersionId",
+        "currentRevision",
+        "resultVersionId",
+        "savedFileId",
+        "savedFileName",
+        "savedVersionId",
+        "savedRevision"
+      ],
+      "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved.",
+      "fieldDescriptions": {
+        "fileId": "The file the task is asked to change.",
+        "fileName": "The target file's current name; null once the file has been permanently removed.",
+        "fileState": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed.",
+        "baseVersionId": "The version of the file the work started from.",
+        "baseRevision": "Revision number of the base version; null when that version is no longer listed.",
+        "currentVersionId": "The version the file shows now; null when it has none or the file has been removed.",
+        "currentRevision": "Revision number of the current version; null with currentVersionId.",
+        "state": "awaiting_result until an approved result is published; needs_choice when the file moved or could not be written, so a person decides; saved once the result is in a file.",
+        "resultVersionId": "The published version this task offers for the target, readable as one of the task's documents; null until a result is published.",
+        "savedFileId": "The file the result was saved to; null until saved, or when the reader cannot view it.",
+        "savedFileName": "Name of the file the result was saved to; null with savedFileId.",
+        "savedVersionId": "The version that holds the saved result; null with savedFileId.",
+        "savedRevision": "Revision number of the saved version; null with savedVersionId."
+      }
+    },
+    "WorkflowPresetTurnedOffAgent": {
+      "fields": [
+        "id",
+        "name"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "name": "string"
+      },
+      "description": "An agent a preset needs that an administrator has turned off.",
+      "fieldDescriptions": {
+        "id": "Agent definition id, the one the agent page at /library/agents/{id} opens.",
+        "name": "The agent's display name."
+      }
+    },
+    "WorkflowPresetMedia": {
+      "fields": [
+        "connections",
+        "missingToolCount",
+        "tools"
+      ],
+      "fieldTypes": {
+        "connections": "WorkflowPresetMediaConnection[]",
+        "missingToolCount": "integer",
+        "tools": "string[]"
+      },
+      "bounds": {
+        "connectionsMaxItems": 50,
+        "toolsMaxItems": 32
+      },
+      "fieldBounds": {
+        "missingToolCount": {
+          "min": 0
+        }
+      },
+      "description": "The media connection choice for a preset that makes media: the enabled organization connections that offer every media tool it needs, the count of those that offer only some, and the tool names it needs.",
+      "fieldDescriptions": {
+        "connections": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one.",
+        "missingToolCount": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it.",
+        "tools": "Names of the media tools the preset calls, sorted."
+      }
+    },
+    "WorkflowPresetMediaConnection": {
+      "fields": [
+        "id",
+        "name"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "name": "string"
+      },
+      "description": "One integration connection that can serve every media tool of a preset.",
+      "fieldDescriptions": {
+        "id": "Integration connection id that runs.create mediaConnectionId accepts.",
+        "name": "The connection label an administrator gave it."
       }
     },
     "RunMedia": {

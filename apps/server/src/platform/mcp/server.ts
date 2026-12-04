@@ -27,13 +27,17 @@ import type { McpCallTrace } from "./trace.ts";
 
 const MAX_REQUEST_BYTES = 64 * 1024;
 
+function requestLimit(tool: McpCatalogTool | undefined): number {
+  return MAX_REQUEST_BYTES + (tool?.requestMaxBytes ?? 0);
+}
+
 function requestTooLarge(): Response {
   return jsonError(413, "payload_too_large", "The request is too large.");
 }
 
-async function readRequest(request: Request) {
+async function readRequestUpTo(request: Request, maxBytes: number) {
   try {
-    return await readBoundedBody(request, MAX_REQUEST_BYTES);
+    return await readBoundedBody(request, maxBytes);
   } catch (error) {
     if (error instanceof StandardError && error.code === "BODY_TOO_LARGE") {
       return undefined;
@@ -93,6 +97,15 @@ function hasAllowedTool(
 ): boolean {
   return Object.values(McpTool).some((tool) => toolAllowed(grant, tool)) ||
     (catalog?.tools.some((tool) => catalogToolAllowed(grant, tool)) ?? false);
+}
+
+function largestRequestFor(
+  grant: McpGrant,
+  catalog?: McpCatalogToolRunner,
+): number {
+  const allowed =
+    catalog?.tools.filter((tool) => catalogToolAllowed(grant, tool)) ?? [];
+  return Math.max(requestLimit(undefined), ...allowed.map(requestLimit));
 }
 
 /** Problem body a failed catalog tool returns: closed code and status, no internals. */
@@ -325,7 +338,10 @@ export function createMcpRoutes(options: {
     const granted = await guardMcpRequest(request, options.guard);
     if (granted instanceof Response) return granted;
 
-    const body = await readRequest(request);
+    const body = await readRequestUpTo(
+      request,
+      largestRequestFor(granted, options.catalog),
+    );
     if (!body) return requestTooLarge();
     let message: unknown;
     try {
@@ -334,6 +350,10 @@ export function createMcpRoutes(options: {
       message = undefined;
     }
     const name = calledTool(message);
+    const catalogTool = name === undefined
+      ? undefined
+      : options.catalog?.get(name);
+    if (body.byteLength > requestLimit(catalogTool)) return requestTooLarge();
     const headerName = request.headers.get("mcp-name");
     if (name !== undefined && headerName !== null && headerName !== name) {
       return jsonError(
@@ -380,9 +400,6 @@ export function createMcpRoutes(options: {
         });
       }
     }
-    const catalogTool = name === undefined
-      ? undefined
-      : options.catalog?.get(name);
     if (catalogTool) {
       const decision = decideMcpPermissionAccess({
         permission: catalogTool.permission,
@@ -427,7 +444,7 @@ export function createMcpRoutes(options: {
         new Request(request.url, {
           method: request.method,
           headers: request.headers,
-          body,
+          body: new Uint8Array(body),
           signal: request.signal,
         }),
       );

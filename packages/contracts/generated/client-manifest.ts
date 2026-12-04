@@ -664,6 +664,63 @@ export const clientManifest = {
     },
     {
       "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/target",
+      "action": "taskTargets.get",
+      "access": "Developer",
+      "permission": "task:read",
+      "input": "IdPath",
+      "output": "TaskTarget",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/target/save",
+      "action": "taskTargets.save",
+      "access": "Developer",
+      "permission": "artifactVersion:write",
+      "input": "TaskTargetSave",
+      "output": "TaskTarget",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_EXPIRED",
+        "DEPENDENCY_UNAVAILABLE",
+        "STORAGE_FILE_TOO_LARGE",
+        "STORAGE_QUOTA_EXCEEDED",
+        "STORAGE_AREA_REFUSED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
       "method": "POST",
       "path": "/v1/tasks",
       "action": "tasks.create",
@@ -7759,6 +7816,39 @@ export const clientManifest = {
         "ARTIFACT_CONTENT_MISMATCH",
         "DEPENDENCY_UNAVAILABLE",
         "STORAGE_FILE_TOO_LARGE"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Artifacts",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/attachments",
+      "action": "taskAttachments.upload",
+      "access": "Developer",
+      "permission": "artifactVersion:write",
+      "input": "TaskAttachmentUpload",
+      "output": "TaskAttachment",
+      "event": "artifact.version_created",
+      "mcp": "bakery_taskAttachments_upload",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH",
+        "DEPENDENCY_UNAVAILABLE",
+        "STORAGE_FILE_TOO_LARGE",
+        "BODY_TOO_LARGE"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -18270,6 +18360,42 @@ export const clientManifest = {
         }
       }
     },
+    "TaskAttachmentUpload": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "File name of the attachment, unique among the task's attachments; it is the name the run's first step reads the file under. TaskAttachmentUpload.name must contain at least 1 characters. TaskAttachmentUpload.name must contain at most 255 characters."
+        },
+        "mediaType": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*;[ \\t]*[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*=[ \\t]*(?:\"(?:[\\t\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e]|\\\\[\\t\\x20-\\x7e])*\"|[!#$%&'*+\\-.^_`|~0-9A-Za-z]+))?)*$",
+          "description": "IANA media type of the file; checked against the bytes, so a declaration the content does not match is refused. TaskAttachmentUpload.mediaType must contain at most 255 characters."
+        },
+        "content": {
+          "description": "The whole file in base64, for files up to 3 MiB. Send exactly one of content or blobId. TaskAttachmentUpload.content must contain at least 1 characters. TaskAttachmentUpload.content must contain at most 4194304 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4194304
+        },
+        "blobId": {
+          "description": "A blob the caller's own completed upload stored in this organization (blobUploads.complete), for files too large for content. Send exactly one of content or blobId.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "name",
+        "mediaType"
+      ],
+      "additionalProperties": false,
+      "description": "Attaches one file to a task in a single call and returns the pinned artifact version, ready to be named in attachmentVersionIds when a run starts."
+    },
     "AuditQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -22053,6 +22179,8 @@ export const clientManifest = {
             "repositoryObservations.get",
             "tasks.list",
             "tasks.get",
+            "taskTargets.get",
+            "taskTargets.save",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -22358,6 +22486,7 @@ export const clientManifest = {
             "artifacts.create",
             "artifactVersions.list",
             "artifactVersions.create",
+            "taskAttachments.upload",
             "artifactVersions.content",
             "artifactVersions.probe",
             "artifactVersions.import",
@@ -24843,6 +24972,32 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Bounded authenticated task-inbox filters with cursor pagination; invalid statuses, identifiers, bounds, and cross-filter cursors are rejected."
     },
+    "TaskTargetSave": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "saveAs": {
+          "type": "string",
+          "enum": [
+            "new_file",
+            "next_version_anyway"
+          ],
+          "description": "new_file saves the approved result as a new file beside the target; next_version_anyway saves it as the target's next version although the file moved."
+        },
+        "currentVersionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The target file's current version as the caller last read it; the save is refused when the file has moved again."
+        }
+      },
+      "required": [
+        "saveAs",
+        "currentVersionId"
+      ],
+      "additionalProperties": false,
+      "description": "A person's choice of where to save an approved result whose target file changed while the work ran."
+    },
     "TaskCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -24957,6 +25112,29 @@ export const clientManifest = {
         "planningOnly": {
           "description": "When true the task is discussion and planning only: runs.create is refused with STATE_CONFLICT planning_only until the flag is cleared. Defaults to false.",
           "type": "boolean"
+        },
+        "target": {
+          "description": "A file this task is asked to change. The caller must be able to edit it; a run then starts from the chosen version and needs a workflow that publishes after an approval.",
+          "type": "object",
+          "properties": {
+            "fileId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Id of the file the task is asked to change, as storage listings give it."
+            },
+            "baseVersionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Id of the file version the work starts from, as the file's version list gives it."
+            }
+          },
+          "required": [
+            "fileId",
+            "baseVersionId"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -55038,6 +55216,8 @@ export const clientManifest = {
                   "repositoryObservations.get",
                   "tasks.list",
                   "tasks.get",
+                  "taskTargets.get",
+                  "taskTargets.save",
                   "tasks.create",
                   "tasks.update",
                   "taskDependencies.create",
@@ -55343,6 +55523,7 @@ export const clientManifest = {
                   "artifacts.create",
                   "artifactVersions.list",
                   "artifactVersions.create",
+                  "taskAttachments.upload",
                   "artifactVersions.content",
                   "artifactVersions.probe",
                   "artifactVersions.import",
@@ -65049,6 +65230,55 @@ export const clientManifest = {
           "description": "JSON value node."
         }
       }
+    },
+    "TaskAttachment": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "artifactId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The attachment artifact created on the task."
+        },
+        "versionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The published version holding the uploaded bytes; a run start accepts it in attachmentVersionIds."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The attachment's file name."
+        },
+        "mediaType": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The media type recorded for the stored bytes."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Size of the stored file in bytes."
+        },
+        "sha256": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Lowercase hexadecimal SHA-256 of the stored file."
+        }
+      },
+      "required": [
+        "artifactId",
+        "versionId",
+        "name",
+        "mediaType",
+        "sizeBytes",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "description": "The attachment one upload call wrote: its artifact, the immutable version it published, and the digest and size of the stored bytes."
     },
     "RunStep": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -82700,6 +82930,8 @@ export const clientManifest = {
             "repositoryObservations.get",
             "tasks.list",
             "tasks.get",
+            "taskTargets.get",
+            "taskTargets.save",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -83005,6 +83237,7 @@ export const clientManifest = {
             "artifacts.create",
             "artifactVersions.list",
             "artifactVersions.create",
+            "taskAttachments.upload",
             "artifactVersions.content",
             "artifactVersions.probe",
             "artifactVersions.import",
@@ -89003,6 +89236,12 @@ export const clientManifest = {
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 }
               },
               "required": [
@@ -92354,6 +92593,12 @@ export const clientManifest = {
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "currentVersion": {
+          "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [
@@ -92713,6 +92958,12 @@ export const clientManifest = {
                 },
                 "existingResourceId": {
                   "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -93179,6 +93430,12 @@ export const clientManifest = {
                       },
                       "existingResourceId": {
                         "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "currentVersion": {
+                        "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -94059,6 +94316,7 @@ export const clientManifest = {
               "repositoryOnboarding:read",
               "repositoryObservation:read",
               "task:read",
+              "artifactVersion:write",
               "task:write",
               "taskDependency:write",
               "run:write",
@@ -94162,7 +94420,6 @@ export const clientManifest = {
               "artifact:share",
               "artifact:write",
               "artifactVersion:read",
-              "artifactVersion:write",
               "artifactComment:read",
               "artifactComment:write",
               "memory:read",
@@ -127119,6 +127376,35 @@ export const clientManifest = {
                   }
                 ],
                 "description": "StorageFileVersion.actingForName may be null in this transport value."
+              },
+              "sourceTaskId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task whose approved result was saved as this version; null for any other version, or when the reader cannot read that task."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "StorageFileVersion.sourceTaskId may be null in this transport value."
+              },
+              "sourceTaskTitle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "That task's title; null with sourceTaskId."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "StorageFileVersion.sourceTaskTitle may be null in this transport value."
               }
             },
             "required": [
@@ -127143,7 +127429,9 @@ export const clientManifest = {
               "attemptId",
               "agentName",
               "actingForPrincipalId",
-              "actingForName"
+              "actingForName",
+              "sourceTaskId",
+              "sourceTaskTitle"
             ],
             "additionalProperties": false,
             "description": "One version of a storage-tree file: its number, when and by whom it was saved (a person, or the run, step, attempt and agent session that produced it, with the person the run acts for), its size, and whether its contents are still there."
@@ -140389,6 +140677,192 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "What happened when Bakery started and destroyed one tiny sandbox with the provider."
+    },
+    "TaskTarget": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "fileId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The file the task is asked to change."
+        },
+        "fileName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The target file's current name; null once the file has been permanently removed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.fileName may be null in this transport value."
+        },
+        "fileState": {
+          "type": "string",
+          "enum": [
+            "present",
+            "trashed",
+            "removed"
+          ],
+          "description": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed."
+        },
+        "baseVersionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The version of the file the work started from."
+        },
+        "baseRevision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Revision number of the base version; null when that version is no longer listed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.baseRevision may be null in this transport value."
+        },
+        "currentVersionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The version the file shows now; null when it has none or the file has been removed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.currentVersionId may be null in this transport value."
+        },
+        "currentRevision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Revision number of the current version; null with currentVersionId."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.currentRevision may be null in this transport value."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "awaiting_result",
+            "needs_choice",
+            "saved"
+          ],
+          "description": "awaiting_result until an approved result is published; needs_choice when the file moved or could not be written, so a person decides; saved once the result is in a file."
+        },
+        "resultVersionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The published version this task offers for the target, readable as one of the task's documents; null until a result is published."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.resultVersionId may be null in this transport value."
+        },
+        "savedFileId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The file the result was saved to; null until saved, or when the reader cannot view it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.savedFileId may be null in this transport value."
+        },
+        "savedFileName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Name of the file the result was saved to; null with savedFileId."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.savedFileName may be null in this transport value."
+        },
+        "savedVersionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The version that holds the saved result; null with savedFileId."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.savedVersionId may be null in this transport value."
+        },
+        "savedRevision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Revision number of the saved version; null with savedVersionId."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.savedRevision may be null in this transport value."
+        }
+      },
+      "required": [
+        "fileId",
+        "fileName",
+        "fileState",
+        "baseVersionId",
+        "baseRevision",
+        "currentVersionId",
+        "currentRevision",
+        "state",
+        "resultVersionId",
+        "savedFileId",
+        "savedFileName",
+        "savedVersionId",
+        "savedRevision"
+      ],
+      "additionalProperties": false,
+      "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved."
     },
     "RunMedia": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

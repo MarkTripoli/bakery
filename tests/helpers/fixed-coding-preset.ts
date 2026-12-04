@@ -61,7 +61,7 @@ export function presetBilling(
 export async function apiCall(
   fixture: Pick<WorkerFixture, "app">,
   scope: PresetScope,
-  method: "GET" | "POST" | "PUT" | "PATCH",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   options: {
     body?: unknown;
