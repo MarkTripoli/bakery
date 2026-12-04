@@ -83,6 +83,7 @@ const preset = {
     reasons: [],
     minimumBudgetLimitUsd: "1.500000",
   },
+  acceptsTarget: false,
 };
 
 Deno.test("workflowPresets.list is a Developer read route with the generated query and page shapes", async () => {

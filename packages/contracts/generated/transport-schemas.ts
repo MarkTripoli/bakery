@@ -34006,7 +34006,8 @@ const transportSchemas = {
         "steps",
         "defaultBudgetLimitUsd",
         "availability",
-        "definition"
+        "definition",
+        "acceptsTarget"
       ],
       "fieldTypes": {
         "id": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory)",
@@ -34016,7 +34017,8 @@ const transportSchemas = {
         "steps": "WorkflowPresetStep[]",
         "defaultBudgetLimitUsd": "decimal",
         "availability": "WorkflowPresetAvailability|null",
-        "definition": "json"
+        "definition": "json",
+        "acceptsTarget": "boolean"
       },
       "bounds": {
         "stepsMaxItems": 100
@@ -34033,7 +34035,8 @@ const transportSchemas = {
         "steps": "Ordered steps the preset runs.",
         "defaultBudgetLimitUsd": "Run budget the preset applies when the caller does not supply one, in US dollars.",
         "availability": "Availability verdict for the requested repository; a preset that needs no repository is judged without one, and others are null when no repository was supplied.",
-        "definition": "The preset's complete workflow definition in the published grammar, the document the digest covers: what the read-only page draws and what Make a copy keeps, approvals, repeats and limits included."
+        "definition": "The preset's complete workflow definition in the published grammar, the document the digest covers: what the read-only page draws and what Make a copy keeps, approvals, repeats and limits included.",
+        "acceptsTarget": "True when a task that names a file to change can start a run of this preset: it publishes its result exactly once, after an approval. Starting any other preset on such a task answers 422 target_needs_approved_publish."
       }
     },
     "Page<WorkflowPreset>": {

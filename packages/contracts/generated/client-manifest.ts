@@ -106658,6 +106658,10 @@ export const clientManifest = {
                   }
                 ],
                 "description": "The preset's complete workflow definition in the published grammar, the document the digest covers: what the read-only page draws and what Make a copy keeps, approvals, repeats and limits included."
+              },
+              "acceptsTarget": {
+                "type": "boolean",
+                "description": "True when a task that names a file to change can start a run of this preset: it publishes its result exactly once, after an approval. Starting any other preset on such a task answers 422 target_needs_approved_publish."
               }
             },
             "required": [
@@ -106668,7 +106672,8 @@ export const clientManifest = {
               "steps",
               "defaultBudgetLimitUsd",
               "availability",
-              "definition"
+              "definition",
+              "acceptsTarget"
             ],
             "additionalProperties": false,
             "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and its availability."

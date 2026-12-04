@@ -26,7 +26,11 @@ Deno.test("no built-in workflow is marked default, required, selected or recomme
   assert(WORKFLOW_PRESETS.length > 0);
   for (const preset of WORKFLOW_PRESETS) {
     assertEquals(choiceKeys(preset), [], preset.id);
-    assertEquals(choiceKeys(presetOutput(preset, [], null)), [], preset.id);
+    assertEquals(
+      choiceKeys(presetOutput(preset, [], null, false)),
+      [],
+      preset.id,
+    );
     assertEquals(choiceKeys(preset.spec), [], preset.id);
   }
 });

@@ -23,6 +23,7 @@ import { selectStepAgentVersion } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
+import { publishesAfterApproval } from "./task-targets.ts";
 import {
   budgetPolicyUsable,
   findTrustedPricingSnapshot,
@@ -552,10 +553,22 @@ export async function presetAvailability(
 }
 
 /** One preset as the list read returns it; the repair loop's steps name their repeat. */
+export async function presetAcceptsTarget(
+  source: WorkflowPresetSource,
+): Promise<boolean> {
+  if (!isPresetDocument(source)) return false;
+  const { result } = await compileWorkflowDocumentDetailed(
+    source,
+    { catalog: defaultWorkflowCompilerCatalog() },
+  );
+  return result.ok && publishesAfterApproval(result.document);
+}
+
 export function presetOutput(
   preset: WorkflowPresetDefinition,
   steps: readonly FixedWorkflowStep[],
   availability: AvailabilityOutput | null,
+  acceptsTarget: boolean,
 ): WorkflowPresetOutput {
   return {
     definition: preset.spec as unknown as WorkflowPresetOutput["definition"],
@@ -572,6 +585,7 @@ export function presetOutput(
     })),
     defaultBudgetLimitUsd: preset.defaultBudgetLimitUsd,
     availability,
+    acceptsTarget,
   };
 }
 
@@ -737,6 +751,7 @@ export function createWorkflowPresetHandlers(
             preset.defaultBudgetLimitUsd,
             options.budget,
           ),
+          await presetAcceptsTarget(preset.spec),
         ));
       }
       return { items, nextCursor: null };

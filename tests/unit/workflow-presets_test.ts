@@ -16,6 +16,7 @@ import {
   IMPLEMENT_INSTRUCTIONS_MAX_LENGTH,
   renderImplementInstructions,
   WORKFLOW_PRESET_IDS,
+  WORKFLOW_PRESETS,
   workflowPresetById,
 } from "../../packages/contracts/src/workflow-presets.ts";
 import {
@@ -34,6 +35,7 @@ import {
 } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   boundBriefPlan,
+  presetAcceptsTarget,
   presetActionSteps,
   presetBriefInputs,
   presetOutput,
@@ -427,6 +429,7 @@ Deno.test("a preset's list read names the repeat its repair steps sit in, and no
     FIXED_CODING_REVIEWED_PRESET,
     await presetActionSteps(FIXED_CODING_REVIEWED_PRESET.spec),
     null,
+    false,
   );
   // The read still satisfies the published contract.
   contractSchemas.WorkflowPreset.parse(reviewed);
@@ -451,6 +454,7 @@ Deno.test("a preset's list read names the repeat its repair steps sit in, and no
     FIXED_CODING_PRESET,
     await presetActionSteps(FIXED_CODING_PRESET.spec),
     null,
+    false,
   );
   contractSchemas.WorkflowPreset.parse(plain);
   for (const step of plain.steps) {
@@ -557,4 +561,23 @@ Deno.test("an action site reports its nearest enclosing repeat, and only a reada
     ]),
     { id: "wrapper", max: 4 },
   );
+});
+
+Deno.test("only a preset that publishes once, after an approval, accepts a target file", async () => {
+  const accepting: string[] = [];
+  for (const preset of WORKFLOW_PRESETS) {
+    const accepts = await presetAcceptsTarget(preset.spec);
+    const output = presetOutput(
+      preset,
+      await presetActionSteps(preset.spec),
+      null,
+      accepts,
+    );
+    assertEquals(
+      contractSchemas.WorkflowPreset.parse(output).acceptsTarget,
+      accepts,
+    );
+    if (accepts) accepting.push(preset.id);
+  }
+  assertEquals(accepting, ["content-factory"]);
 });
