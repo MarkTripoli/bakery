@@ -43,6 +43,7 @@ export type UploadFailure =
 
 export type NameTaken = {
   readonly kind: "file";
+  readonly path: string;
   readonly replacing: number;
   readonly nextRevision: number;
 } | { readonly kind: "unreplaceable" };
@@ -246,7 +247,7 @@ export class Uploads {
       job.target = {
         kind: "nextVersion",
         folderId: job.target.folderId,
-        path: `${job.target.folderPath}/${job.file.name}`,
+        path: taken.path,
         replacing: taken.replacing,
       };
     }
@@ -282,6 +283,7 @@ export class Uploads {
   }
 
   #resume(job: Job): void {
+    job.abort.abort();
     job.abort = new AbortController();
     job.running = false;
     this.#show(job, { step: "sending" });
@@ -550,7 +552,10 @@ export class Uploads {
   ): Promise<NameTaken> {
     const entry = await this.#entry(job, folderId, name, signal);
     if (entry === undefined) throw new Failed({ reason: "stopped" });
-    if (entry.kind === "folder" || entry.version === undefined) {
+    if (
+      entry.kind === "folder" || entry.artifactId !== null ||
+      entry.version === undefined
+    ) {
       return { kind: "unreplaceable" };
     }
     const history = this.#need(
@@ -564,7 +569,12 @@ export class Uploads {
         )),
     );
     const latest = Math.max(0, ...history.items.map((item) => item.revision));
-    return { kind: "file", replacing: entry.version, nextRevision: latest + 1 };
+    return {
+      kind: "file",
+      path: entry.path,
+      replacing: entry.version,
+      nextRevision: latest + 1,
+    };
   }
 
   #done(job: Job, file: SavedFile): void {

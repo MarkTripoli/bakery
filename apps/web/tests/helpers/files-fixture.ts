@@ -93,6 +93,7 @@ export type Entry = {
   contentRemoved?: boolean;
   pinned?: boolean;
   canAddFiles?: boolean;
+  version?: number;
 };
 
 export type Version = {
@@ -361,6 +362,7 @@ const item = (entry: Entry) => ({
   pinned: entry.pinned ?? false,
   contentRemoved: entry.contentRemoved ?? false,
   canAddFiles: entry.canAddFiles ?? false,
+  version: entry.version ?? 1,
   updatedAt: entry.updatedAt ?? STAMP,
 });
 

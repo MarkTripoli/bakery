@@ -386,6 +386,13 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           </ShellSlot>
         )
         : null}
+      {filePage || phone || dropFiles === null
+        ? null
+        : (
+          <ShellSlot name="actions">
+            {uploadButton("files-upload")}
+          </ShellSlot>
+        )}
       <UI.Stack gap="spacious" data-testid="files-page">
         {filePage ? null : (
           <UI.PageHeader
@@ -393,7 +400,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             flush
             title={translate("files.title")}
             subtitle={translate("files.description")}
-            actions={uploadButton("files-upload")}
+            actions={phone ? uploadButton("files-upload") : undefined}
           />
         )}
         {atTop || filePage ? null : phone
