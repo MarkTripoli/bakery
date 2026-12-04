@@ -27,7 +27,13 @@ export type SeatWait = Readonly<
 >;
 
 const LIVE_STEP_STATUSES = ["pending", "running", "waiting"] as const;
-const ENDED_RUN_STATUSES = ["completed", "failed", "canceled"] as const;
+const ENDED_RUN_STATUSES = [
+  "completed",
+  "failed",
+  "canceled",
+  "blocked",
+  "needs_human",
+] as const;
 
 const REGEX_META = /[.*+?^${}()|[\]\\]/g;
 
@@ -188,6 +194,19 @@ async function holdsPlaceInTeam(
   return found.rows.length > 0;
 }
 
+async function limitsToTake(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  limits: readonly TeamLimit[],
+): Promise<readonly TeamLimit[]> {
+  const places = limits.find((limit) => limit.limit === "runs");
+  if (
+    places === undefined ||
+    !await holdsPlaceInTeam(transaction, run, places.stepKey)
+  ) return limits;
+  return limits.filter((limit) => limit !== places);
+}
+
 async function firstFullLimit(
   transaction: PgTransactionClient,
   run: TeamRun,
@@ -195,10 +214,6 @@ async function firstFullLimit(
   reserved: ReadonlyMap<string, number>,
 ): Promise<TeamLimit | undefined> {
   for (const limit of limits) {
-    if (
-      limit.limit === "runs" &&
-      await holdsPlaceInTeam(transaction, run, limit.stepKey)
-    ) continue;
     const used = await measureLimit(transaction, run, limit);
     if (used + (reserved.get(reservationKey(limit)) ?? 0) >= limit.capacity) {
       return limit;
@@ -263,9 +278,12 @@ export async function admitSeatVisits<Planned extends { key: string }>(
         where organization_id = $1 and run_id = $2 and step_key = $3`,
       [run.organizationId, run.runId, step.key],
     );
-    const full = own.rows.length > 0
-      ? undefined
-      : await firstFullLimit(transaction, teamRun, limits, new Map());
+    const full = own.rows.length > 0 ? undefined : await firstFullLimit(
+      transaction,
+      teamRun,
+      await limitsToTake(transaction, teamRun, limits),
+      new Map(),
+    );
     if (full === undefined) admitted.push(step);
     else waiting ??= full;
   }
@@ -326,6 +344,24 @@ type Waiter = Readonly<{
   traceId: string;
 }>;
 
+export async function listSeatWaitingWorkflows(
+  database: PgTransactionClient,
+): Promise<readonly Readonly<{ organizationId: string; runId: string }>[]> {
+  const found = await database.query<
+    { organizationId: string; runId: string }
+  >(
+    `select distinct on (run.organization_id, version.workflow_id)
+            run.organization_id as "organizationId", run.id as "runId"
+       from bakery.workflow_runs run
+       join bakery.workflow_versions version
+         on version.organization_id = run.organization_id
+        and version.id = run.workflow_version_id
+      where run.status = 'waiting_capacity' and run.seat_wait is not null
+      order by run.organization_id, version.workflow_id, run.updated_at`,
+  );
+  return found.rows;
+}
+
 export async function wakeSeatWaiters(
   transaction: PgTransactionClient,
   input: Readonly<{ organizationId: string; runId: string }>,
@@ -375,7 +411,8 @@ export async function wakeSeatWaiters(
              and own_version.id = own_run.workflow_version_id
            where own_run.organization_id = $1 and own_run.id = $2)
         and run.status = 'waiting_capacity' and run.seat_wait is not null
-        and run.engine_owner_token is null
+        and (run.engine_owner_token is null
+             or run.engine_owner_lease_expires_at <= clock_timestamp())
       order by run.updated_at asc, run.id asc
         for update of run skip locked`,
     [input.organizationId, input.runId],
@@ -391,9 +428,13 @@ export async function wakeSeatWaiters(
       workflowId: row.workflowId,
     };
     await lockTeam(transaction, teamRun, stepKey);
-    const limits = teamLimitsOf(row.runSnapshot, stepKey);
-    if (await firstFullLimit(transaction, teamRun, limits, reserved)) continue;
-    for (const limit of limits) {
+    const wanted = await limitsToTake(
+      transaction,
+      teamRun,
+      teamLimitsOf(row.runSnapshot, stepKey),
+    );
+    if (await firstFullLimit(transaction, teamRun, wanted, reserved)) continue;
+    for (const limit of wanted) {
       const key = reservationKey(limit);
       reserved.set(key, (reserved.get(key) ?? 0) + 1);
     }

@@ -6,6 +6,7 @@ import type {
   JobAssignment,
   WorkerResultRequest,
 } from "../../apps/worker/src/types.ts";
+import { coordinateExecutionOnce } from "../../apps/server/src/modules/execution/coordination.ts";
 import {
   observePullRequest,
   registerPullRequest,
@@ -66,13 +67,14 @@ const seat = (
 
 type TeamShape = Readonly<{
   writerCapacity?: number;
+  reviewerCapacity?: number;
   maxActiveItems?: number;
   maxSessions?: number;
   counterLimits?: { counter: string; max: number; seats: string[] }[];
 }>;
 
 async function publishTeam(fixture: WorkerFixture, shape: TeamShape) {
-  const { writerCapacity, ...teamLimits } = shape;
+  const { writerCapacity, reviewerCapacity, ...teamLimits } = shape;
   const agent = await seedFundedCodingAgent(fixture, fixture, "seat");
   const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
     agentVersionId: agent,
@@ -91,7 +93,7 @@ async function publishTeam(fixture: WorkerFixture, shape: TeamShape) {
         ...teamLimits,
         seats: [
           seat("writer", agent, ["reviewer"], writerCapacity),
-          seat("reviewer", agent, ["writer", "done"]),
+          seat("reviewer", agent, ["writer", "done"], reviewerCapacity),
         ],
       },
     }],
@@ -149,6 +151,13 @@ async function claudeWorker(fixture: WorkerFixture) {
     SYNTHETIC_CLAUDE_CREDENTIALS,
   );
   const executable = `${scratch.dir}/fake-claude`;
+  const claim = async () =>
+    (await client.claim({
+      claimKey: crypto.randomUUID(),
+      workerHostId: worker.registration.workerHostId,
+      capabilities: [...workerFixtureCapabilities],
+      ...session,
+    })).value;
 
   async function answerNext(answer: string) {
     const lines = [
@@ -175,12 +184,7 @@ async function claudeWorker(fixture: WorkerFixture) {
       }\n`,
     );
     await Deno.chmod(executable, 0o755);
-    const claimed = (await client.claim({
-      claimKey: crypto.randomUUID(),
-      workerHostId: worker.registration.workerHostId,
-      capabilities: [...workerFixtureCapabilities],
-      ...session,
-    })).value;
+    const claimed = await claim();
     assert(claimed);
     const proof = {
       leaseToken: claimed.leaseToken,
@@ -214,6 +218,7 @@ async function claudeWorker(fixture: WorkerFixture) {
     );
   }
   return {
+    claim,
     answerNext,
     close: () => Deno.remove(scratch.dir, { recursive: true }),
   };
@@ -419,8 +424,123 @@ Deno.test({
     }, { env: presetBudgetEnv }),
 });
 
+type Race = Awaited<ReturnType<typeof seatRace>>;
+
+type Held =
+  & Race
+  & Readonly<{
+    fixture: WorkerFixture;
+    jobId: string;
+    worker: Awaited<ReturnType<typeof claudeWorker>>;
+  }>;
+
+const HOLDER_ENDINGS: readonly [string, (held: Held) => Promise<void>][] = [
+  ["its visit completes", async ({ worker }) => {
+    await worker.answerNext(handoff("reviewer", "Drafted the note."));
+  }],
+  ["its run is canceled", async ({ fixture, startedRun }) => {
+    await expectJson(
+      await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/runs/${startedRun}/controls`,
+        { body: { action: "cancel" } },
+      ),
+      201,
+    );
+  }],
+  ["its run completes", async ({ engine, owners, startedRun }) => {
+    await engine.finishPlanRun(
+      startedRun,
+      "completed",
+      owners.get(startedRun)!,
+    );
+  }],
+  ["its run fails", async ({ engine, owners, startedRun }) => {
+    await engine.finishPlanRun(startedRun, "failed", owners.get(startedRun)!);
+  }],
+  ["its run stops for a person", async ({ engine, owners, startedRun }) => {
+    await engine.finishPlanRun(
+      startedRun,
+      "needs_human",
+      owners.get(startedRun)!,
+    );
+  }],
+  ["its job is refused at claim", async ({ fixture, jobId, worker }) => {
+    await fixture.pgDatabase.query(
+      `update bakery.jobs
+          set billing = billing || jsonb_build_object('model', 'other-model')
+        where id = $1`,
+      [jobId],
+    );
+    assertEquals(await worker.claim(), null);
+  }],
+  [
+    "its lease expires on the last attempt",
+    async ({ fixture, jobId, worker }) => {
+      await fixture.pgDatabase.query(
+        "update bakery.jobs set max_attempts = 1 where id = $1",
+        [jobId],
+      );
+      const claimed = await worker.claim();
+      assert(claimed);
+      await fixture.pgDatabase.query(
+        `update bakery.job_attempts
+            set lease_expires_at = clock_timestamp() - interval '1 second'
+          where id = $1`,
+        [claimed.attemptId],
+      );
+    },
+  ],
+];
+
+async function holdTheSeat(fixture: WorkerFixture) {
+  const race = await seatRace(fixture);
+  const admission = await race.engine.admit(
+    race.startedKey,
+    race.owners.get(race.startedRun)!,
+  );
+  assert(admission.jobId !== undefined, JSON.stringify(admission));
+  return { ...race, fixture, jobId: admission.jobId };
+}
+
+async function assertWokenByCoordinator(held: Omit<Held, "worker">) {
+  await coordinateExecutionOnce(held.fixture.runtimePgDatabase);
+  const woken = await held.statusOf(held.waitingRun);
+  assertEquals([woken.status, woken.seatWait ?? null], ["queued", null]);
+}
+
+for (const [ending, end] of HOLDER_ENDINGS) {
+  Deno.test({
+    name:
+      `the waiting run is woken when the run holding the seat ends its hold because ${ending}`,
+    sanitizeResources: false,
+    sanitizeOps: false,
+    fn: () =>
+      withWorkerFixture(async (fixture) => {
+        const held = await holdTheSeat(fixture);
+        const worker = await claudeWorker(fixture);
+        try {
+          await held.engine.releaseEngineOwner(
+            held.owners.get(held.waitingRun)!,
+          );
+          assertEquals(
+            (await held.statusOf(held.waitingRun)).status,
+            "waiting_capacity",
+          );
+          await end({ ...held, worker });
+          await assertWokenByCoordinator(held);
+        } finally {
+          await worker.close();
+        }
+      }, { env: presetBudgetEnv }),
+  });
+}
+
 Deno.test({
-  name: "cancelling the run that holds the last place wakes the waiting run",
+  name:
+    "cancelling the run that holds the last place wakes the waiting run at once",
   sanitizeResources: false,
   sanitizeOps: false,
   fn: () =>
@@ -434,6 +554,31 @@ Deno.test({
       assertEquals((await statusOf(startedRun)).status, "canceled");
       const woken = await statusOf(waitingRun);
       assertEquals([woken.status, woken.seatWait ?? null], ["queued", null]);
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a waiting run whose engine never let go is woken once that ownership lapses",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const held = await holdTheSeat(fixture);
+      const worker = await claudeWorker(fixture);
+      try {
+        await fixture.pgDatabase.query(
+          `update bakery.workflow_runs
+              set engine_owner_lease_expires_at =
+                    clock_timestamp() - interval '1 second'
+            where id = $1`,
+          [held.waitingRun],
+        );
+        await worker.answerNext(handoff("reviewer", "Drafted the note."));
+        await assertWokenByCoordinator(held);
+      } finally {
+        await worker.close();
+      }
     }, { env: presetBudgetEnv }),
 });
 
@@ -481,6 +626,52 @@ Deno.test({
 
         await cancelRun(fixture, startedRun);
         assertEquals((await statusOf(waitingRun)).status, "queued");
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "waking a run that already has a place in the team does not take a second place from the next waiting run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const { team, first, second, engine, owners, ownerOf, statusOf } =
+        await twoRuns(fixture, { maxActiveItems: 2, reviewerCapacity: 1 });
+      const worker = await claudeWorker(fixture);
+      const visit = async (runId: string) => {
+        const key = await engine.findNext(runId, owners.get(runId)!);
+        assert(key !== undefined);
+        const admission = await engine.admit(key, owners.get(runId)!);
+        assert(admission.jobId !== undefined, JSON.stringify(admission));
+        return key.stepKey;
+      };
+      try {
+        await visit(second);
+        await worker.answerNext(handoff("reviewer", "Drafted the second."));
+        await visit(first);
+        await worker.answerNext(handoff("reviewer", "Drafted the first."));
+        assertEquals(await visit(first), "team@2.reviewer");
+        assertEquals(
+          await engine.findNext(second, owners.get(second)!),
+          undefined,
+        );
+        const third = await startRun(fixture, team, "Third note");
+        const thirdOwner = await ownerOf(third);
+        assertEquals(await engine.findNext(third, thirdOwner), undefined);
+        assertEquals((await statusOf(third)).seatWait?.limit, "runs");
+        await engine.releaseEngineOwner(owners.get(second)!);
+        await engine.releaseEngineOwner(thirdOwner);
+
+        await engine.finishPlanRun(first, "completed", owners.get(first)!);
+
+        assertEquals(
+          [(await statusOf(second)).status, (await statusOf(third)).status],
+          ["queued", "queued"],
+        );
       } finally {
         await worker.close();
       }
