@@ -1,0 +1,387 @@
+import { expect, type Page, type Route, test } from "@playwright/test";
+import { type Entry, filesFixture, TREE } from "./helpers/files-fixture.ts";
+import { uuid } from "./helpers/issues-fixture.ts";
+import { goOffline } from "./helpers/go-offline.ts";
+import { registerPageHealth } from "./helpers/page-health.ts";
+import { still } from "./helpers/stills.ts";
+
+registerPageHealth(test);
+
+test.use({ timezoneId: "UTC", locale: "en-US" });
+
+const PART = 8;
+const STAMP = "2026-01-06T10:00:00.000Z";
+const FOLDER = "/files/projects/web-app";
+
+const writable = (extra: Entry[] = []): Entry[] => [
+  ...TREE.map((entry) => ({ ...entry, canAddFiles: entry.id === 20 })),
+  ...extra,
+];
+
+const answer = (route: Route, status: number, body: unknown) =>
+  route.fulfill({
+    status,
+    contentType: status < 400 ? "application/json" : "application/problem+json",
+    body: JSON.stringify(body),
+  });
+
+const refusal = (
+  route: Route,
+  status: number,
+  code: string,
+  reason?: string,
+) =>
+  answer(route, status, {
+    ...(reason === undefined ? {} : { reason }),
+    type: "about:blank",
+    title: code,
+    status,
+    code,
+    retryable: false,
+    detail: code,
+    requestId: crypto.randomUUID(),
+    traceId: crypto.randomUUID(),
+  });
+
+type Save = { path: string; ifMatch: string | undefined };
+
+async function uploadServer(
+  page: Page,
+  tree: Entry[],
+  options: { maxFileBytes?: number; holdPart?: number; full?: string } = {},
+) {
+  await filesFixture(page, { tree });
+  const seen = { parts: [] as number[], saves: [] as Save[] };
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let size = 0;
+  const session = (receivedBytes: number) => ({
+    id: uuid(9000),
+    state: "pending",
+    sha256: "0".repeat(64),
+    sizeBytes: size,
+    mediaType: "text/plain",
+    receivedBytes,
+    partCount: Math.ceil(size / PART),
+    expiresAt: "2027-01-01T00:00:00.000Z",
+  });
+  await page.route(
+    (url) => url.pathname === "/v1/blobs/upload-limits",
+    (route) =>
+      answer(route, 200, {
+        maxFileBytes: options.maxFileBytes ?? 1024,
+        partBytes: PART,
+        maxAttachmentBytes: options.maxFileBytes ?? 1024,
+        maxAttachmentsTotalBytes: 32 * 1024,
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/blobs/uploads",
+    (route) => {
+      size = route.request().postDataJSON().sizeBytes;
+      return answer(route, 200, session(0));
+    },
+  );
+  await page.route(
+    (url) => /^\/v1\/blobs\/uploads\/[^/]+\/parts\/\d+$/.test(url.pathname),
+    async (route) => {
+      const number = Number(
+        new URL(route.request().url()).pathname.split("/").at(-1),
+      );
+      seen.parts.push(number);
+      if (number === options.holdPart && seen.parts.length === number) {
+        await held;
+      }
+      await answer(route, 200, session(Math.min(number * PART, size))).catch(
+        () => undefined,
+      );
+    },
+  );
+  await page.route(
+    (url) => url.pathname.endsWith("/complete"),
+    (route) =>
+      answer(route, 200, {
+        id: uuid(9001),
+        sha256: "0".repeat(64),
+        sizeBytes: size,
+        mediaType: "text/plain",
+        createdAt: STAMP,
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/storage/files",
+    (route) => {
+      if (route.request().method() !== "PUT") return route.fallback();
+      const { path } = route.request().postDataJSON() as { path: string };
+      const ifMatch = route.request().headers()["if-match"];
+      seen.saves.push({ path, ifMatch });
+      if (options.full !== undefined) {
+        return refusal(route, 409, "STORAGE_QUOTA_EXCEEDED", options.full);
+      }
+      const existing = tree.find((entry) => entry.path === path);
+      if (existing !== undefined && ifMatch === undefined) {
+        return refusal(route, 428, "PRECONDITION_REQUIRED");
+      }
+      const name = path.slice(path.lastIndexOf("/") + 1);
+      const saved: Entry = existing ?? {
+        id: 9100 + seen.saves.length,
+        parent: 20,
+        path,
+        name,
+        kind: "file",
+        policy: "record",
+        mediaType: "text/plain",
+        sizeBytes: size,
+        updatedAt: STAMP,
+      };
+      if (existing === undefined) tree.push(saved);
+      else existing.version = (existing.version ?? 1) + 1;
+      return answer(route, 200, {
+        id: uuid(saved.id),
+        parentId: uuid(20),
+        path,
+        name,
+        kind: "file",
+        policy: "record",
+        artifactId: null,
+        currentVersionId: uuid(9002),
+        revision: 1,
+        sha256: "0".repeat(64),
+        sizeBytes: size,
+        mediaType: "text/plain",
+        trashedAt: null,
+        restoreParentId: null,
+        originalName: null,
+        originalFolderPath: null,
+        trashedById: null,
+        trashedByName: null,
+        deletionRequestedAt: null,
+        version: saved.version ?? 1,
+        updatedAt: STAMP,
+      });
+    },
+  );
+  return { seen, release: () => release() };
+}
+
+const text = (name: string, content = "twenty bytes of text") => ({
+  name,
+  mimeType: "text/plain",
+  buffer: Buffer.from(content),
+});
+
+async function pick(
+  page: Page,
+  open: () => Promise<void>,
+  file: ReturnType<typeof text>,
+) {
+  const chooser = page.waitForEvent("filechooser");
+  await open();
+  await (await chooser).setFiles(file);
+}
+
+const upload = (page: Page, file: ReturnType<typeof text>) =>
+  pick(
+    page,
+    () => page.getByRole("button", { name: "Upload", exact: true }).click(),
+    file,
+  );
+
+test("a picked file shows its progress, then takes its row marked Uploaded (#446)", async ({ page }) => {
+  const server = await uploadServer(page, writable(), { holdPart: 2 });
+  await page.goto(FOLDER);
+  await upload(page, text("notes.txt"));
+  const list = page.getByRole("list", { name: "Uploads" });
+  await expect(list.getByRole("progressbar", { name: "Uploading notes.txt" }))
+    .toBeVisible();
+  await expect(list.getByText("40%")).toBeVisible();
+  await still(page, "files-upload-progress");
+  server.release();
+  await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
+  await still(page, "files-upload-saved");
+  expect(server.seen.parts).toEqual([1, 2, 3]);
+  expect(server.seen.saves).toEqual([
+    { path: "/projects/web-app/notes.txt", ifMatch: undefined },
+  ]);
+  await expect(page.getByText("Uploaded", { exact: true })).toHaveCount(0, {
+    timeout: 8_000,
+  });
+  await expect(page.getByRole("link", { name: "notes.txt" })).toBeVisible();
+});
+
+test("Cancel takes a file off before it is saved (#446)", async ({ page }) => {
+  const server = await uploadServer(page, writable(), { holdPart: 2 });
+  await page.goto(FOLDER);
+  await upload(page, text("notes.txt"));
+  await page.getByRole("button", { name: "Cancel notes.txt" }).click();
+  await expect(page.getByRole("list", { name: "Uploads" })).toHaveCount(0);
+  server.release();
+  expect(server.seen.saves).toEqual([]);
+});
+
+test("a name already in the folder asks before it becomes the next version (#446)", async ({ page }) => {
+  const server = await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await upload(page, text("demo.webm"));
+  await expect(page.getByText("A file with this name is already here."))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: "Keep both" })).toBeVisible();
+  await still(page, "files-upload-name-taken");
+  await page.getByRole("button", { name: "Save as version 3" }).click();
+  await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
+  expect(server.seen.saves.at(-1)).toEqual({
+    path: "/projects/web-app/demo.webm",
+    ifMatch: '"v1"',
+  });
+});
+
+test("Keep both saves under the next free name (#446)", async ({ page }) => {
+  const server = await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await upload(page, text("demo.webm"));
+  await page.getByRole("button", { name: "Keep both" }).click();
+  await expect(page.getByRole("link", { name: "demo (2).webm" }))
+    .toBeVisible();
+  expect(server.seen.saves.at(-1)).toEqual({
+    path: "/projects/web-app/demo (2).webm",
+    ifMatch: undefined,
+  });
+});
+
+test("a file over the limit is refused on its row before anything is sent (#446)", async ({ page }) => {
+  const server = await uploadServer(page, writable(), { maxFileBytes: 10 });
+  await page.goto(FOLDER);
+  await upload(page, text("notes.txt"));
+  await expect(page.getByText(/This file is larger than 10/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again with notes.txt" }))
+    .toHaveCount(0);
+  await still(page, "files-upload-too-large");
+  await page.getByRole("button", { name: "Remove notes.txt" }).click();
+  await expect(page.getByRole("list", { name: "Uploads" })).toHaveCount(0);
+  expect(server.seen.parts).toEqual([]);
+});
+
+test("an upload pauses offline and finishes by itself (#446)", async ({ page }) => {
+  const server = await uploadServer(page, writable(), { holdPart: 2 });
+  await page.goto(FOLDER);
+  await upload(page, text("notes.txt"));
+  await expect(page.getByText("40%")).toBeVisible();
+  await goOffline(page);
+  await expect(
+    page.getByText(
+      "Paused: you're offline. It continues when the connection is back.",
+    ),
+  ).toBeVisible();
+  await still(page, "files-upload-paused");
+  server.release();
+  await page.context().setOffline(false);
+  await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
+  expect(server.seen.parts).toEqual([1, 2, 2, 3]);
+});
+
+test("files dropped on the list upload into the folder (#446)", async ({ page }) => {
+  const server = await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await expect(page.getByRole("link", { name: "demo.webm" })).toBeVisible();
+  const dataTransfer = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["dropped"], "dropped.txt"));
+    return transfer;
+  });
+  const area = page.getByTestId("file-drop-area");
+  await area.dispatchEvent("dragover", { dataTransfer });
+  await expect(area).toHaveAttribute("data-drop-active", "true");
+  await still(page, "files-upload-drop");
+  await area.dispatchEvent("drop", { dataTransfer });
+  await expect(page.getByRole("link", { name: "dropped.txt" })).toBeVisible();
+  expect(server.seen.saves).toEqual([
+    { path: "/projects/web-app/dropped.txt", ifMatch: undefined },
+  ]);
+});
+
+test("a file's More menu uploads its next version without asking (#446)", async ({ page }) => {
+  const server = await uploadServer(page, writable());
+  await page.goto(`${FOLDER}?file=${uuid(41)}`);
+  const details = page.getByTestId("file-details");
+  await details.getByRole("button", { name: "More" }).click();
+  await still(page, "files-upload-more-menu");
+  await pick(
+    page,
+    () => page.getByRole("button", { name: "Upload a new version" }).click(),
+    text("anything.webm"),
+  );
+  await expect.poll(() => server.seen.saves).toEqual([
+    { path: "/projects/web-app/demo.webm", ifMatch: '"v1"' },
+  ]);
+});
+
+for (
+  const [full, line] of [
+    [
+      "organization",
+      "your organization's storage is full. Ask an administrator for more space.",
+    ],
+    [
+      "project",
+      "this project's storage is full. Ask an administrator for more space.",
+    ],
+    [
+      "personal",
+      "your personal storage is full. Delete files you no longer need to make room.",
+    ],
+  ] as const
+) {
+  test(`a refused save says that ${full} storage is full and what to do (#446)`, async ({ page }) => {
+    await uploadServer(page, writable(), { full });
+    await page.goto(FOLDER);
+    await upload(page, text("notes.txt"));
+    await expect(page.getByText(`Saving new files is paused: ${line}`))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again with notes.txt" }))
+      .toBeVisible();
+    if (full === "personal") await still(page, "files-upload-personal-full");
+  });
+}
+
+test("an empty file sends no parts and saves (#446)", async ({ page }) => {
+  const server = await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  await upload(page, text("empty.txt", ""));
+  await expect(page.getByText("Uploaded", { exact: true })).toBeVisible();
+  expect(server.seen.parts).toEqual([]);
+  expect(server.seen.saves).toEqual([
+    { path: "/projects/web-app/empty.txt", ifMatch: undefined },
+  ]);
+});
+
+test("an empty folder says how to add files (#446)", async ({ page }) => {
+  await uploadServer(page, writable().filter((entry) => entry.parent !== 20));
+  await page.goto(FOLDER);
+  await expect(page.getByText("Upload files or drop them here.")).toBeVisible();
+  await still(page, "files-upload-empty-folder");
+});
+
+test("a folder the person cannot add to offers no Upload (#446)", async ({ page }) => {
+  await uploadServer(page, [...TREE]);
+  await page.goto(FOLDER);
+  await expect(page.getByRole("link", { name: "demo.webm" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload", exact: true }))
+    .toHaveCount(0);
+});
+
+test("on a phone a folder page names the folder Upload saves into (#446)", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 600);
+  await uploadServer(page, writable());
+  await page.goto(FOLDER);
+  const back = page.getByRole("link", { name: "Back to Projects" });
+  const title = page.getByRole("heading", { name: "web-app", level: 1 });
+  const button = page.getByRole("button", { name: "Upload", exact: true });
+  await expect(button).toBeVisible();
+  const top = async (target: typeof title) => (await target.boundingBox())!.y;
+  expect(await top(back)).toBeLessThan(await top(title));
+  expect(await top(title)).toBeLessThan(await top(button));
+  await expect(page.getByText("Walk to any stored file")).toHaveCount(0);
+  await still(page, "files-upload-folder-title");
+});

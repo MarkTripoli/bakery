@@ -37,7 +37,7 @@ export type TooltipProps =
     children: ReactElement<TooltipTriggerProps>;
     content: ReactNode;
     variant?: "label" | "description";
-    align?: "center" | "start";
+    align?: "center" | "start" | "end";
   };
 
 /** Supplies supplementary text on hover and keyboard focus. */

@@ -14,7 +14,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
-import { sizeParts } from "./files-state.ts";
+import { searchPlace, sizeParts } from "./files-state.ts";
 
 export const MEDIA_GROUPS = [
   "text",
@@ -486,16 +486,18 @@ export function FileSearchResults(
       }),
     });
   };
-  // A Library hit's kind is the catalog's word for it ("workflow"), which the
-  // folder table one click away writes as "Workflow"; the two must agree.
-  const kindName = (hit: FileSearchHit) =>
-    hit.source === "library" && LIBRARY_KINDS.includes(hit.kind)
+  const kindName = (hit: FileSearchHit) => {
+    if (hit.source === "files") {
+      return hit.kind === "file" ? translate("files.kind.none") : hit.kind;
+    }
+    return LIBRARY_KINDS.includes(hit.kind)
       ? translate(`files.library.kind.${hit.kind}` as never)
       : hit.kind;
+  };
   const where = (hit: FileSearchHit) =>
     hit.source === "library"
       ? translate("files.search.library")
-      : hit.path.slice(0, hit.path.lastIndexOf("/")) || "/";
+      : searchPlace(hit, translate);
   const link = (hit: FileSearchHit) => (
     <UI.Link
       href={libraryItemHref(hit) ?? hit.path}
@@ -594,13 +596,7 @@ export function FileSearchResults(
           {
             id: "where",
             header: translate("files.search.column.where"),
-            cell: (hit) => (
-              <UI.Text variant="muted">
-                {hit.source === "library"
-                  ? translate("files.search.library")
-                  : hit.path.slice(0, hit.path.lastIndexOf("/")) || "/"}
-              </UI.Text>
-            ),
+            cell: (hit) => <UI.Text variant="muted">{where(hit)}</UI.Text>,
           },
           {
             id: "kind",
