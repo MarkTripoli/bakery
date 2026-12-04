@@ -296,6 +296,30 @@ Deno.test("preset schemas are described and the availability reasons are closed"
       minimumBudgetLimitUsd: null,
     }).success,
   );
+  const named = availability.safeParse({
+    status: "setup_required",
+    reasons: ["coding_agent_disabled", "budget_below_reservation"],
+    minimumBudgetLimitUsd: "6",
+    availableBudgetUsd: "5",
+    turnedOffAgent: {
+      id: "00000000-0000-4000-8000-0000000000a1",
+      name: "Writer",
+    },
+  });
+  assert(named.success);
+  assertEquals(named.data.availableBudgetUsd, "5");
+  assertEquals(named.data.turnedOffAgent?.name, "Writer");
+  assert(
+    !availability.safeParse({
+      status: "setup_required",
+      reasons: ["coding_agent_disabled"],
+      turnedOffAgent: { id: "not-a-uuid", name: "Writer" },
+    }).success,
+  );
+  assertEquals(
+    findMissingDescriptions(contractSchemas.WorkflowPresetTurnedOffAgent),
+    [],
+  );
   assert(
     !availability.safeParse({
       status: "setup_required",

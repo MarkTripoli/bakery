@@ -38,6 +38,7 @@ import {
   readDefaultAgents,
   resolveDefaultAgent,
   sitesNeedingDefaultAgent,
+  type TurnedOffAgent,
 } from "./default-agents.ts";
 import { pinEffectiveRepositoryRules } from "../repository-rules/pinned.ts";
 import { assertStepsSatisfyRules } from "../workflows/rule-guard.ts";
@@ -391,6 +392,34 @@ export async function defaultAgentSites(
   );
 }
 
+async function turnedOffAgentOf(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  step: FixedWorkflowStep,
+  profileAgentBindings: Readonly<Record<string, string>> | undefined,
+): Promise<TurnedOffAgent | undefined> {
+  const { agentVersionId } = selectStepAgentVersion({
+    action: step.action,
+    stepAgentVersionId: step.stepAgentVersionId,
+    workflowAgents: step.workflowAgentVersionId === null
+      ? undefined
+      : { [step.action]: step.workflowAgentVersionId },
+    profileAgentBindings,
+  });
+  if (agentVersionId === null) return undefined;
+  const found = await transaction.query<TurnedOffAgent>(
+    `select definition.id, definition.name
+       from bakery.agent_versions version
+       join bakery.agent_definitions definition
+         on definition.organization_id = version.organization_id
+        and definition.id = version.agent_id
+      where version.organization_id = $1 and version.id = $2
+        and definition.enabled = false`,
+    [organizationId, agentVersionId],
+  );
+  return found.rows[0];
+}
+
 export async function presetAvailability(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -406,6 +435,7 @@ export async function presetAvailability(
   const config = repository?.config ?? null;
   const reasons = new Set<AvailabilityReason>();
   let minimumBudgetLimitUsd: string | null = null;
+  let turnedOffAgent: TurnedOffAgent | undefined;
   if (repository && repository.row.archived_at !== null) {
     reasons.add("repository_archived");
   }
@@ -485,6 +515,7 @@ export async function presetAvailability(
         );
         if ("reason" in resolved) {
           reasons.add(resolved.reason);
+          turnedOffAgent ??= resolved.turnedOff;
         } else {
           reservations.set(
             step.key,
@@ -543,6 +574,14 @@ export async function presetAvailability(
           if (problem === undefined) throw error;
           reasons.add(agentReasons[problem]);
         } else throw error;
+        if (agentReasons === CODING_AGENT_REASONS) {
+          turnedOffAgent ??= await turnedOffAgentOf(
+            transaction,
+            organizationId,
+            step,
+            config?.agentBindings,
+          );
+        }
       }
     }
     if (reservations.size === modelSteps.length) {
@@ -569,6 +608,14 @@ export async function presetAvailability(
     status: ordered.length === 0 ? "ready" : "setup_required",
     reasons: ordered,
     minimumBudgetLimitUsd,
+    ...(reasons.has("budget_below_reservation")
+      ? {
+        availableBudgetUsd: formatMicroUsd(
+          parseMicroUsd(budgetLimitUsd, "budget_limit"),
+        ),
+      }
+      : {}),
+    ...(turnedOffAgent === undefined ? {} : { turnedOffAgent }),
     ...(media === null ? {} : {
       media: {
         connections: [...media.connections],

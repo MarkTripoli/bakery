@@ -565,29 +565,41 @@ for (
       });
 
       for (
-        const [kind, reasons, minimum, expected] of [
+        const [kind, reasons, extra, expected] of [
           [
             "the writing agent is turned off",
             ["coding_agent_disabled"],
-            null,
-            "Written content can't start: its agent is turned off.",
+            {
+              minimumBudgetLimitUsd: null,
+              turnedOffAgent: {
+                id: "00000000-0000-4000-8000-0000000000a7",
+                name: "Writer",
+              },
+            },
+            "Written content can't start: its agent Writer is turned off.",
           ],
           [
             "the budget is below the reservation",
             ["budget_below_reservation"],
-            "7.50",
-            "Written content needs USD 7.50 to start, and the budget is lower. Raise your budget or ask an administrator.",
+            { minimumBudgetLimitUsd: "7.50", availableBudgetUsd: "5.00" },
+            "Written content needs $7.50 to start, and $5.00 is left. Ask an administrator to raise your budget.",
+          ],
+          [
+            "a required check is missing",
+            ["required_check_missing"],
+            { minimumBudgetLimitUsd: null },
+            "Written content can't start: a check this repository requires is not in the workflow.",
           ],
           [
             "the read is ready with no agent reason",
             [],
-            null,
+            { minimumBudgetLimitUsd: null },
             "Written content can't start right now. Nothing was started.",
           ],
           [
             "the read fails",
             null,
-            null,
+            { minimumBudgetLimitUsd: null },
             "Bakery couldn't read the Written content workflow.",
           ],
         ] as const
@@ -628,12 +640,17 @@ for (
                     nameKey: `workflowPresets.${id}.name`,
                     steps: [{ id: "brief", uses: "task.brief" }],
                     defaultBudgetLimitUsd: "5.00",
-                    availability: {
-                      minimumBudgetLimitUsd: minimum,
-                      ...(after && id === "content-factory"
-                        ? { status: "setup_required", reasons: [...reasons!] }
-                        : { status: "ready", reasons: [] }),
-                    },
+                    availability: after && id === "content-factory"
+                      ? {
+                        ...extra,
+                        status: "setup_required",
+                        reasons: [...reasons!],
+                      }
+                      : {
+                        minimumBudgetLimitUsd: extra.minimumBudgetLimitUsd,
+                        status: "ready",
+                        reasons: [],
+                      },
                   })
                 ),
                 nextCursor: null,
@@ -654,17 +671,23 @@ for (
           await expect(page.getByText("See why in the card")).toHaveCount(0);
           await expect(page.getByText("This issue cannot start yet."))
             .toHaveCount(0);
+          await expect(dialog).not.toContainText("preset setup required");
+          await expect(dialog).not.toContainText("availability:");
+          await expect(dialog.getByRole("link", { name: "Budgets" }))
+            .toHaveCount(0);
           if (reasons !== null && reasons[0] === "coding_agent_disabled") {
             if (role === "admin") {
-              await expect(dialog.getByRole("link", { name: "Default agents" }))
+              await expect(dialog.getByRole("link", { name: "Open Writer" }))
                 .toHaveAttribute(
                   "href",
-                  "/settings/organization/default-agents",
+                  "/library/agents/00000000-0000-4000-8000-0000000000a7",
                 );
             } else {
               await expect(dialog).toContainText(
                 "Ask an administrator to turn it on.",
               );
+              await expect(dialog.getByRole("link", { name: "Open Writer" }))
+                .toHaveCount(0);
             }
           }
           if (reasons === null) {

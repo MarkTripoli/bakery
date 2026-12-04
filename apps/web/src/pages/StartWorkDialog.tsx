@@ -15,6 +15,7 @@ import { SOURCE_PRESETS } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
+import { usd } from "../screens/usage/usage-money.ts";
 
 const DEFAULT_AGENT_REASONS = new Set([
   "default_writer_agent_unset",
@@ -33,11 +34,27 @@ function agentsMissing(
     availability.reasons.some((reason) => DEFAULT_AGENT_REASONS.has(reason));
 }
 
+type TurnedOffAgent = { readonly id: string; readonly name: string };
+
 type PresetRefusal =
-  | { readonly kind: "agentOff" }
-  | { readonly kind: "budget"; readonly amount: string | null }
+  | { readonly kind: "agentOff"; readonly agent: TurnedOffAgent }
+  | {
+    readonly kind: "budget";
+    readonly amount: string | null;
+    readonly available: string | null;
+  }
   | { readonly kind: "readFailed" }
-  | { readonly kind: "other" };
+  | { readonly kind: "other"; readonly reason: string | null };
+
+type PresetAvailability =
+  | {
+    readonly reasons: readonly string[];
+    readonly minimumBudgetLimitUsd?: string | null;
+    readonly availableBudgetUsd?: string;
+    readonly turnedOffAgent?: TurnedOffAgent;
+  }
+  | null
+  | undefined;
 
 function presetRefusalFrom(
   reread: {
@@ -45,10 +62,7 @@ function presetRefusalFrom(
     readonly data?: {
       readonly items: readonly {
         readonly id: string;
-        readonly availability?: {
-          readonly reasons: readonly string[];
-          readonly minimumBudgetLimitUsd?: string | null;
-        } | null;
+        readonly availability?: PresetAvailability;
       }[];
     };
   },
@@ -58,14 +72,47 @@ function presetRefusalFrom(
     item.id === "content-factory"
   )?.availability;
   const reasons = availability?.reasons ?? [];
-  if (reasons.includes("coding_agent_disabled")) return { kind: "agentOff" };
+  if (availability?.turnedOffAgent !== undefined) {
+    return { kind: "agentOff", agent: availability.turnedOffAgent };
+  }
   if (reasons.includes("budget_below_reservation")) {
     return {
       kind: "budget",
       amount: availability?.minimumBudgetLimitUsd ?? null,
+      available: availability?.availableBudgetUsd ?? null,
     };
   }
-  return { kind: "other" };
+  return { kind: "other", reason: reasons[0] ?? null };
+}
+
+const REFUSAL_REASON_KEYS: Readonly<Record<string, string>> = {
+  no_active_profile: "issues.start.refused.reason.no_active_profile",
+  repository_archived: "issues.start.refused.reason.repository_archived",
+  application_archived: "issues.start.refused.reason.application_archived",
+  coding_agent_unbound: "issues.start.refused.reason.coding_agent_unbound",
+  coding_agent_disabled: "issues.start.refused.reason.coding_agent_disabled",
+  coding_agent_unbilled: "issues.start.refused.reason.coding_agent_unbilled",
+  coding_agent_capability_denied:
+    "issues.start.refused.reason.coding_agent_capability_denied",
+  coding_agent_unpriced: "issues.start.refused.reason.coding_agent_unpriced",
+  review_agent_unavailable:
+    "issues.start.refused.reason.review_agent_unavailable",
+  repair_agent_unavailable:
+    "issues.start.refused.reason.repair_agent_unavailable",
+  profile_effect_denied: "issues.start.refused.reason.profile_effect_denied",
+  required_check_missing: "issues.start.refused.reason.required_check_missing",
+  budget_below_reservation:
+    "issues.start.refused.reason.budget_below_reservation",
+  budget_policy_unavailable:
+    "issues.start.refused.reason.budget_policy_unavailable",
+  media_connection_missing:
+    "issues.start.refused.reason.media_connection_missing",
+  media_connection_ambiguous:
+    "issues.start.refused.reason.media_connection_ambiguous",
+};
+
+function money(amount: string): string {
+  return usd(amount, (smallest) => smallest);
 }
 
 function presetSetupRefusal(error: unknown): boolean {
@@ -186,9 +233,12 @@ export function StartWorkDialog(
       void queryClient.invalidateQueries({ queryKey: ["protected"] });
       if (preset === "content-factory" && presetSetupRefusal(error)) {
         const reread = await presets.refetch();
-        const missing = !reread.isError && agentsMissing(
-          reread.data?.items.find((item) => item.id === preset)?.availability,
-        );
+        const rereadAvailability = reread.data?.items.find((item) =>
+          item.id === preset
+        )?.availability;
+        const missing = !reread.isError &&
+          rereadAvailability?.turnedOffAgent === undefined &&
+          agentsMissing(rereadAvailability);
         if (missing) {
           setAgentsTried(true);
           setAttempts((count) => count + 1);
@@ -204,19 +254,18 @@ export function StartWorkDialog(
   const plan = intent === "plan";
   const refusalError = (refusal: PresetRefusal) => {
     if (refusal.kind === "agentOff") {
+      const { agent } = refusal;
       return (
         <>
-          {translate("issues.start.refused.agentOff" as never)} {isAdmin
-            ? withLink(
-              translate("issues.start.refused.agentOffAdmin" as never, {
-                defaultAgents: LINK_SLOT,
-              }),
-              <UI.Link
-                variant="sentence"
-                href="/settings/organization/default-agents"
-              >
-                {translate("issues.settings.workflow.defaultAgentsPage")}
-              </UI.Link>,
+          {translate("issues.start.refused.agentOff" as never, {
+            agent: agent.name,
+          })} {isAdmin
+            ? (
+              <UI.Link variant="sentence" href={`/library/agents/${agent.id}`}>
+                {translate("issues.start.refused.openAgent" as never, {
+                  agent: agent.name,
+                })}
+              </UI.Link>
             )
             : translate("issues.start.refused.agentOffAsk" as never)}
         </>
@@ -224,17 +273,21 @@ export function StartWorkDialog(
     }
     if (refusal.kind === "budget") {
       return `${
-        refusal.amount === null
+        refusal.amount === null || refusal.available === null
           ? translate("issues.start.refused.budgetLow" as never)
           : translate("issues.start.refused.budget" as never, {
-            amount: refusal.amount,
+            amount: money(refusal.amount),
+            available: money(refusal.available),
           })
       } ${translate("issues.start.refused.budgetNext" as never)}`;
     }
     if (refusal.kind === "readFailed") {
       return translate("issues.start.refused.readFailed" as never);
     }
-    return translate("issues.start.refused.other" as never);
+    const key = refusal.reason === null
+      ? undefined
+      : REFUSAL_REASON_KEYS[refusal.reason];
+    return translate((key ?? "issues.start.refused.other") as never);
   };
   return (
     <UI.AlertDialog

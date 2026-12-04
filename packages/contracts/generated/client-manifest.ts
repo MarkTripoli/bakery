@@ -105926,6 +105926,33 @@ export const clientManifest = {
                           }
                         ]
                       },
+                      "availableBudgetUsd": {
+                        "description": "The run budget, in US dollars, this verdict was judged against, so a refusal can say how much there is beside how much is needed; present exactly when reasons include budget_below_reservation.",
+                        "type": "string",
+                        "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
+                      },
+                      "turnedOffAgent": {
+                        "description": "The agent that is turned off, so a refusal can name it and link to it; present when reasons include coding_agent_disabled or a default writer or reviewer agent that is turned off, and absent otherwise.",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Agent definition id, the one the agent page at /library/agents/{id} opens."
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The agent's display name."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
                       "media": {
                         "description": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media.",
                         "type": "object",

@@ -33800,12 +33800,16 @@ const transportSchemas = {
         "status",
         "reasons",
         "minimumBudgetLimitUsd",
+        "availableBudgetUsd",
+        "turnedOffAgent",
         "media"
       ],
       "fieldTypes": {
         "status": "enum(ready|setup_required)",
         "reasons": "enum(no_active_profile|repository_archived|coding_agent_unbound|coding_agent_disabled|coding_agent_unbilled|coding_agent_capability_denied|coding_agent_unpriced|review_agent_unavailable|repair_agent_unavailable|profile_effect_denied|required_check_missing|budget_below_reservation|budget_policy_unavailable|application_archived|default_writer_agent_unset|default_writer_agent_unusable|default_reviewer_agent_unset|default_reviewer_agent_unusable|media_connection_missing|media_connection_ambiguous)[]",
         "minimumBudgetLimitUsd": "decimal|null",
+        "availableBudgetUsd": "decimal",
+        "turnedOffAgent": "WorkflowPresetTurnedOffAgent",
         "media": "WorkflowPresetMedia"
       },
       "bounds": {
@@ -33819,12 +33823,31 @@ const transportSchemas = {
         "status": "ready when admission would accept the preset, otherwise setup_required.",
         "reasons": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository.",
         "minimumBudgetLimitUsd": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent.",
+        "availableBudgetUsd": "The run budget, in US dollars, this verdict was judged against, so a refusal can say how much there is beside how much is needed; present exactly when reasons include budget_below_reservation.",
+        "turnedOffAgent": "The agent that is turned off, so a refusal can name it and link to it; present when reasons include coding_agent_disabled or a default writer or reviewer agent that is turned off, and absent otherwise.",
         "media": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media."
       },
       "optionalFields": [
         "minimumBudgetLimitUsd",
+        "availableBudgetUsd",
+        "turnedOffAgent",
         "media"
       ]
+    },
+    "WorkflowPresetTurnedOffAgent": {
+      "fields": [
+        "id",
+        "name"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "name": "string"
+      },
+      "description": "An agent a preset needs that an administrator has turned off.",
+      "fieldDescriptions": {
+        "id": "Agent definition id, the one the agent page at /library/agents/{id} opens.",
+        "name": "The agent's display name."
+      }
     },
     "WorkflowPresetMedia": {
       "fields": [
