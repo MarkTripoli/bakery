@@ -580,6 +580,42 @@ Deno.test("a clip the provider refuses fails its scene with the provider's own w
     }
   }, { env: presetBudgetEnv }));
 
+Deno.test("a clip refused before it was sent, on a stale classification, charges nothing (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      await fixture.pgDatabase.query(
+        "update bakery.mcp_tool_classifications set snapshot_digest = repeat('d', 64)",
+      );
+      await driveRun(fixture, media, taskId, run.id, []);
+      const codes = (await fixture.pgDatabase.query<{ code: string | null }>(
+        "select error ->> 'code' as code from bakery.run_steps where run_id = $1 and step_key ~ 'clip$' and status = 'failed'",
+        [run.id],
+      )).rows.map((row) => row.code);
+      const read = await expectJson<{
+        spentUsd: string;
+        scenes: { number: number; state: string; costUsd: string | null }[];
+      }>(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${run.id}/media`),
+        200,
+      );
+      const shown = JSON.stringify({ codes, read });
+      assertEquals(codes, ["TOOL_CALL_MCP_CLASSIFICATION_STALE"], shown);
+      const failed = read.scenes.find((scene) => scene.state === "failed");
+      assert(failed !== undefined, shown);
+      assertEquals(Number(failed.costUsd ?? 0), 0, shown);
+      assertEquals(Number(read.spentUsd), 4, shown);
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
 async function cutRow(fixture: WorkerFixture, taskId: string) {
   return (await fixture.pgDatabase.query<
     { content: Uint8Array | null; sha256: string; size_bytes: string }

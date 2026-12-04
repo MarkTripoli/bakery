@@ -175,6 +175,7 @@ export type IntegrationInvokeDeps =
     bakeryOperations?: BakeryOperationPort;
     signal?: AbortSignal;
     now?: () => Date;
+    onSend?: () => void;
   }>;
 
 type ParsedInvocation = Readonly<{
@@ -239,6 +240,7 @@ export async function invokeIntegration(
       ...(deps.signal ? { signal: deps.signal } : {}),
       ...(deps.now ? { now: deps.now } : {}),
     });
+    deps.onSend?.();
     const output = await action.handler.invoke(ctx, input.arguments);
     return { route: "direct", action, output };
   }
@@ -266,6 +268,7 @@ export async function invokeIntegration(
       : {}),
     ...(args.approval ? { approval: args.approval } : {}),
   });
+  deps.onSend?.();
   const run = await executor.runEffect({
     organizationId: args.organizationId,
     effectId: prepare.effectId,
