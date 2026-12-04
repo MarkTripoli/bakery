@@ -268,7 +268,100 @@ async function notesThenReviewStep(fixture: WorkerFixture) {
     }),
     201,
   );
-  return await claimAt(fixture, run.id, "notes");
+  return { ...await claimAt(fixture, run.id, "notes"), agent, repository };
+}
+
+async function taskFolderOf(fixture: WorkerFixture, runId: string) {
+  const found = await fixture.pgDatabase.query<{ path: string }>(
+    `with recursive up as (
+       select entry.id, entry.parent_id, entry.name, 0 as depth
+         from bakery.workflow_runs run
+         join bakery.storage_entries entry
+           on entry.organization_id = run.organization_id
+          and entry.system_key = 'task:' || run.task_id::text
+        where run.organization_id = $1 and run.id = $2
+       union all
+       select above.id, above.parent_id, above.name, up.depth + 1
+         from bakery.storage_entries above
+         join up on above.id = up.parent_id
+     )
+     select '/' || string_agg(name, '/' order by depth desc) as path from up`,
+    [fixture.organizationId, runId],
+  );
+  return found.rows[0].path;
+}
+
+async function reviewOverFolder(
+  fixture: WorkerFixture,
+  notes: Awaited<ReturnType<typeof notesThenReviewStep>>,
+  folder: string,
+) {
+  const published = await publishWorkflow(fixture, fixture, "folder-look", {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    name: "folder-look",
+    agents: { "agent.freeform": notes.agent },
+    inputs: {
+      repositoryId: { type: "uuid", required: true },
+      brief: { type: "TaskBrief", required: true },
+      docs: { type: "uuid", required: true },
+    },
+    steps: [
+      {
+        id: "brief",
+        uses: "task.brief",
+        with: { brief: "$input.brief", repositoryId: "$input.repositoryId" },
+      },
+      freeform("pass", "writer", "brief", {}),
+      freeform("look", "reviewer", "pass", {
+        inputs: [{ name: "docs", from: "$input.docs" }],
+      }),
+    ],
+  });
+  const task = await createPresetTask(fixture, fixture, notes.repository);
+  const run = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+      body: {
+        workflowVersionId: published.versionId,
+        executionMode: "repository",
+        repositoryProfileId: notes.repository.profileId,
+        budgetLimitUsd: "12.00",
+        inputs: {
+          repositoryId: notes.repository.repositoryId,
+          brief: {
+            title: "Add upload retry",
+            description: "Retry failed uploads twice.",
+            taskType: "feature",
+          },
+        },
+        inputPaths: { docs: folder },
+      },
+    }),
+    201,
+  );
+  return await claimAt(fixture, run.id, "pass");
+}
+
+async function assertReviewRefused(
+  fixture: WorkerFixture,
+  run: Awaited<ReturnType<typeof claimAt>>,
+) {
+  const look = await run.engine.findNext(run.runId, run.owner);
+  assertEquals(look?.stepKey, "look");
+  const admitted = await run.engine.admit(look!, run.owner);
+  assertEquals(admitted.jobId, undefined, JSON.stringify(admitted));
+  const step = (await fixture.pgDatabase.query<
+    { status: string; error: unknown }
+  >(
+    `select status, error from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and step_key = 'look'`,
+    [fixture.organizationId, run.runId],
+  )).rows[0];
+  assertEquals(step.status, "failed", JSON.stringify(step));
+  assert(
+    JSON.stringify(step.error).includes("REVIEW_INPUT_FORBIDDEN"),
+    JSON.stringify(step),
+  );
 }
 
 Deno.test("a reviewer step is refused an organization's writers-only document when it is admitted (#429)", () =>
@@ -282,22 +375,17 @@ Deno.test("a reviewer step is refused an organization's writers-only document wh
     assert(written.status === "completed", JSON.stringify(written));
     await notes.complete(written);
 
-    const look = await notes.engine.findNext(notes.runId, notes.owner);
-    assertEquals(look?.stepKey, "look");
-    const admitted = await notes.engine.admit(look!, notes.owner);
-    assertEquals(admitted.jobId, undefined, JSON.stringify(admitted));
-    const step = (await fixture.pgDatabase.query<
-      { status: string; error: unknown }
-    >(
-      `select status, error from bakery.run_steps
-        where organization_id = $1 and run_id = $2 and step_key = 'look'`,
-      [fixture.organizationId, notes.runId],
-    )).rows[0];
-    assertEquals(step.status, "failed", JSON.stringify(step));
-    assert(
-      JSON.stringify(step.error).includes("REVIEW_INPUT_FORBIDDEN"),
-      JSON.stringify(step),
+    await assertReviewRefused(fixture, notes);
+
+    const over = await reviewOverFolder(
+      fixture,
+      notes,
+      await taskFolderOf(fixture, notes.runId),
     );
+    const passed = await answer(over, "Done.");
+    assert(passed.status === "completed", JSON.stringify(passed));
+    await over.complete(passed);
+    await assertReviewRefused(fixture, over);
   }, { env: presetBudgetEnv }));
 
 async function deliverPlanStep(fixture: WorkerFixture) {

@@ -2,7 +2,7 @@ import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { readsByRange } from "@bakery/contracts/worker-input-read";
-import { isWriterOnlyArtifact } from "../knowledge/reviewer-isolation.ts";
+import { anyWriterOnlyArtifact } from "../knowledge/reviewer-isolation.ts";
 import {
   folderInputDigest,
   folderInputRevision,
@@ -137,6 +137,14 @@ function refuse(
   };
 }
 
+function refuseWriterOnly(slot: string): StepInputPinning {
+  return refuse(
+    slot,
+    "a reviewer step is never given a writers-only document",
+    "REVIEW_INPUT_FORBIDDEN",
+  );
+}
+
 /**
  * What a slot's value names. A slot is normally bound to an artifact version id
  * (`$step.brief.artifact.versionId`); a full artifact reference is accepted
@@ -263,6 +271,13 @@ export async function pinStepContextInputs(
         id: value,
       });
       if (folder) {
+        if (
+          options.reviewer === true && await anyWriterOnlyArtifact(
+            transaction,
+            options.organizationId,
+            folder.files.flatMap((file) => file.artifactId ?? []),
+          )
+        ) return refuseWriterOnly(slot);
         pinned.push(await folderStepInput(slot, folder));
         continue;
       }
@@ -300,18 +315,12 @@ export async function pinStepContextInputs(
       return refuse(slot, "the version no longer has the referenced digest");
     }
     if (
-      options.reviewer === true && await isWriterOnlyArtifact(
+      options.reviewer === true && await anyWriterOnlyArtifact(
         transaction,
         options.organizationId,
-        version.artifact_id,
+        [version.artifact_id],
       )
-    ) {
-      return refuse(
-        slot,
-        "a reviewer step is never given a writers-only document",
-        "REVIEW_INPUT_FORBIDDEN",
-      );
-    }
+    ) return refuseWriterOnly(slot);
     const sizeBytes = Number(version.size_bytes);
     await insertRunInputPin(transaction, {
       organizationId: options.organizationId,

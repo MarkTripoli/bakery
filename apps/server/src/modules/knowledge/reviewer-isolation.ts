@@ -167,15 +167,17 @@ function artifactHiddenSql(v: string, a: string, own: string): string {
     and ${v}.run_step_id is distinct from ${own}::uuid)`;
 }
 
-export async function isWriterOnlyArtifact(
+export async function anyWriterOnlyArtifact(
   tx: Query,
   organizationId: string,
-  artifactId: string,
+  artifactIds: readonly string[],
 ): Promise<boolean> {
   const found = await tx.query(
     `select 1 from bakery.artifacts a
-      where a.organization_id = $1 and a.id = $2 and ${writerOnlySql("a")}`,
-    [organizationId, artifactId],
+      where a.organization_id = $1 and a.id = any($2::uuid[])
+        and ${writerOnlySql("a")}
+      limit 1`,
+    [organizationId, artifactIds],
   );
   return found.rows.length > 0;
 }
