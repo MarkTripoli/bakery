@@ -293,6 +293,89 @@ Deno.test(
 );
 
 Deno.test(
+  "a document lists the typed facts its kind declares, only to a reader of the document (#429)",
+  () =>
+    withWorkerFixture(async (fixture) => {
+      const seeded = await seedStep(fixture);
+      const versionId = await seedCitedVersion(fixture, seeded.runId);
+      const kindId = crypto.randomUUID();
+      const kindVersionId = crypto.randomUUID();
+      const declared = [
+        ["wordCount", "integer"],
+        ["ready", "boolean"],
+        ["reviewedAt", "timestamp"],
+        ["score", "number"],
+        ["audience", "string"],
+      ].map(([name, type]) => ({ name, type }));
+      await fixture.pgDatabase.query(
+        `insert into bakery.artifact_kinds (id, organization_id, key)
+         values ($1, $2, 'campaign-brief')`,
+        [kindId, fixture.organizationId],
+      );
+      await fixture.pgDatabase.query(
+        `insert into bakery.artifact_kind_versions (
+           id, organization_id, kind_id, revision, definition, digest
+         ) values ($1, $2, $3, 1, $4::jsonb, $5)`,
+        [
+          kindVersionId,
+          fixture.organizationId,
+          kindId,
+          JSON.stringify({ facts: declared }),
+          "b".repeat(64),
+        ],
+      );
+      await fixture.pgDatabase.query(
+        `update bakery.artifacts a set kind_version_id = $2
+           from bakery.artifact_versions v
+          where v.id = $1 and a.id = v.artifact_id`,
+        [versionId, kindVersionId],
+      );
+      await fixture.pgDatabase.query(
+        `update bakery.artifact_versions set metadata = $2::jsonb where id = $1`,
+        [
+          versionId,
+          JSON.stringify({
+            wordCount: 1200,
+            ready: false,
+            reviewedAt: "2026-11-20T09:00:00Z",
+            score: "high",
+            undeclared: "left out",
+          }),
+        ],
+      );
+      await fixture.pgDatabase.query(
+        `insert into bakery.run_input_pins (
+           organization_id, run_id, artifact_id, artifact_version_id,
+           sha256, size_bytes
+         ) select $1, $2, v.artifact_id, v.id, v.sha256, v.size_bytes
+             from bakery.artifact_versions v
+            where v.organization_id = $1 and v.id = $3::uuid`,
+        [fixture.organizationId, seeded.runId, versionId],
+      );
+
+      const read = (readerMayRead: boolean) =>
+        readStepGiven(fixture.pgDatabase, {
+          organizationId: fixture.organizationId,
+          runId: seeded.runId,
+          stepKey: seeded.stepKey,
+          readerMayRead,
+        });
+
+      const shown = contractSchemas.StepGiven.parse(await read(true));
+      assertEquals(shown.documents.map((entry) => entry.facts), [[
+        { name: "wordCount", type: "integer", value: "1200" },
+        { name: "ready", type: "boolean", value: "false" },
+        {
+          name: "reviewedAt",
+          type: "timestamp",
+          value: "2026-11-20T09:00:00Z",
+        },
+      ]]);
+      assertEquals((await read(false))?.documents, []);
+    }),
+);
+
+Deno.test(
   "a repeated step answers for the pass the reader names, and for its latest pass by default",
   () =>
     withWorkerFixture(async (fixture) => {

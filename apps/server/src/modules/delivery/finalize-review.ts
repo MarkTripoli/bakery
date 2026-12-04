@@ -305,6 +305,8 @@ export async function finalizeReview(
     elapsedMs: await loopElapsedMs(transaction, {
       organizationId,
       runId: job.runId,
+      snapshot: facts.snapshot,
+      reviewStepKey: job.stepKey,
     }) ?? 0,
     budget: await readRunBudgetHeadroom(transaction, {
       organizationId,

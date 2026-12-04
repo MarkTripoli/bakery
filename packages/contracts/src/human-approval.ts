@@ -118,8 +118,9 @@ export const WorkflowStopInputSchema = z.object({
 );
 export type WorkflowStopInput = z.output<typeof WorkflowStopInputSchema>;
 
-/** Outcome a run ends with when a step stops it without naming one. */
 export const DEFAULT_STOP_OUTCOME = "stopped";
+
+export const DONE_STOP_OUTCOME = "done";
 
 /**
  * Input of `workflow.stop` with its default applied. A stop that names no

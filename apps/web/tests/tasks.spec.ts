@@ -1951,6 +1951,7 @@ async function mockSession(
     steps: unknown[];
     finishedAt?: string | null;
     capabilities?: unknown;
+    workflowStop?: { stepId: string; reason: string };
   },
 ) {
   await mockControlReads(page, () => options.runStatus);
@@ -1962,6 +1963,7 @@ async function mockSession(
           ...run,
           status: options.runStatus,
           finishedAt: options.finishedAt ?? null,
+          workflowStop: options.workflowStop ?? null,
         },
       }),
   );
@@ -2126,6 +2128,153 @@ test("a canceled run says when on the run line and adds no row of its own", asyn
   await expect(timeline(page).getByRole("listitem")).toHaveCount(1);
   await expect(timeline(page).getByText("Run canceled")).toHaveCount(0);
   await expect(page.getByText(/^Canceled .+\.$/)).toBeVisible();
+});
+
+test("a run a workflow stopped says Stopped, why, and which step did it (#429)", async ({ page }) => {
+  const reason =
+    "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.";
+  const stopping = stepOf("implement", "completed", {
+    stepKey: "plan_size.stop_before_building",
+    createdAt: "2026-01-01T00:00:04.000Z",
+    finishedAt: "2026-01-01T00:00:05.000Z",
+  });
+  await mockSession(page, {
+    runStatus: "canceled",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed"), stopping],
+    workflowStop: { stepId: stopping.id, reason },
+  });
+  await page.goto(`/tasks/${id}`);
+  const notice = page.locator('[data-ui-region="run-stopped"]');
+  await expect(notice).toHaveText(reason);
+  await expect(page.getByText("Run stopped", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Stopped", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
+    "Current run: Stopped",
+  );
+  const stoppedRow = timeline(page).getByRole("listitem").filter({
+    hasText: "Stopped the run",
+  });
+  await expect(stoppedRow).toHaveCount(1);
+  await expect(stoppedRow).toContainText("Check the plan has one phase");
+  await expect(stoppedRow).not.toContainText("Completed");
+  await expect(page.getByText("No plan yet")).toHaveCount(0);
+  await expect(page.getByText(/^Canceled .+\.$/)).toHaveCount(0);
+  await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("a phase review's row says its round and time, and every reviewer's row says it was reviewed fresh (#429)", async ({ page, isMobile }) => {
+  const ago = (seconds: number) =>
+    new Date(Date.now() - seconds * 1000).toISOString();
+  const phase = { number: 2, total: 2, title: "Show retries" };
+  const reviewOf = (
+    n: number,
+    stepKey: string,
+    status: string,
+    extra: Record<string, unknown>,
+  ) =>
+    stepOf(stepKey, status, {
+      id: `00000000-0000-4000-8000-00000000020${n}`,
+      createdAt: `2026-01-01T00:00:0${n}.000Z`,
+      ...extra,
+    });
+  const fresh = "Reviewed in a fresh session that didn't see how it was built.";
+  await mockSession(page, {
+    runStatus: "running",
+    finishedAt: null,
+    steps: [
+      reviewOf(1, "outline_check", "completed", { review: {} }),
+      reviewOf(2, "phases@1.review_the_fix", "completed", {
+        finishedAt: "2026-01-01T00:03:00.000Z",
+        passes: [{ loop: "forEach", pass: 1, max: 2, phase }],
+        review: {
+          phaseRound: {
+            round: 2,
+            maxRounds: 4,
+            startedAt: "2026-01-01T00:00:00.000Z",
+            passed: true,
+          },
+        },
+      }),
+      reviewOf(3, "phases@2.repair@1.repair_review", "running", {
+        finishedAt: null,
+        passes: [
+          { loop: "forEach", pass: 2, max: 2, phase },
+          { loop: "repeat", pass: 1, max: 3 },
+        ],
+        review: {
+          phaseRound: {
+            round: 1,
+            maxRounds: 4,
+            startedAt: ago(125),
+            passed: false,
+          },
+        },
+      }),
+      reviewOf(4, "implement", "completed", {}),
+    ],
+  });
+  await page.goto(`/tasks/${id}`);
+  const rows = timeline(page).getByRole("listitem");
+  const reviewing = rows.filter({ hasText: "Reviewing" });
+  await expect(reviewing).toHaveCount(1);
+  await expect(reviewing).toContainText("Round 1 of 4");
+  await expect(reviewing).toContainText("Repair review");
+  await expect(reviewing).not.toContainText("· round");
+  await expect(reviewing).not.toContainText("· review");
+  await expect(reviewing).not.toContainText("Running");
+  await expect(reviewing).toContainText(/2 min \d+ s/);
+  await expect(reviewing).toContainText(fresh);
+  const passed = rows.filter({ hasText: "Passed after" });
+  await expect(passed).toHaveCount(1);
+  await expect(passed).toContainText("Passed after 2 rounds, 3 min 0 s.");
+  await expect(passed).toContainText(fresh);
+  await expect(passed).not.toContainText("Round 2 of 4");
+  await expect(rows.filter({ hasText: fresh })).toHaveCount(3);
+  await expect(rows.filter({ hasText: /Round \d/ })).toHaveCount(1);
+  if (isMobile) await expect(page.getByText("No plan yet")).toBeVisible();
+  await expect(page.getByText("No plan to approve")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("two review rounds of one phase stay apart in the Step list while each row counts its round once (#429)", async ({ page }) => {
+  const phase = { number: 2, total: 2, title: "Show retries" };
+  const round = (pass: number, status: string) =>
+    stepOf(`phases@2.repair@${pass}.repair_review`, status, {
+      id: `00000000-0000-4000-8000-00000000021${pass}`,
+      createdAt: `2026-01-01T00:00:0${pass}.000Z`,
+      passes: [
+        { loop: "forEach", pass: 2, max: 2, phase },
+        { loop: "repeat", pass, max: 3 },
+      ],
+      review: {
+        phaseRound: {
+          round: pass + 1,
+          maxRounds: 4,
+          startedAt: "2026-01-01T00:00:00.000Z",
+          passed: false,
+        },
+      },
+    });
+  await mockSession(page, {
+    runStatus: "running",
+    finishedAt: null,
+    steps: [round(1, "completed"), round(2, "completed")],
+  });
+  await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByRole("combobox", { name: "Step" }).locator("option"),
+  ).toHaveText([
+    "Repair review · phase 2 of 2 · review 2",
+    "Repair review · phase 2 of 2 · review 3",
+  ]);
+  const rows = timeline(page).getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await expect(timeline(page)).not.toContainText("· round");
+  await expect(timeline(page)).not.toContainText("· review");
+  await expect(timeline(page)).toContainText("Round 2 of 4");
+  await expect(timeline(page)).toContainText("Round 3 of 4");
 });
 
 /**
