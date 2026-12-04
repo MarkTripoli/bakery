@@ -57,6 +57,7 @@ export type {
   WorkflowNode,
   WorkflowOutputSlot,
   WorkflowReferenceNode,
+  WorkflowRouteGate,
   WorkflowRouteHandoff,
   WorkflowRouteNode,
   WorkflowRouteSeat,
@@ -123,6 +124,7 @@ export {
   buildWorkflowPlan,
   expandStepKeys,
   parseStepKey,
+  routeExits,
   WorkflowStepKeyError,
 } from "./plan.ts";
 export type { PlanStep, WorkflowPlan } from "./plan.ts";

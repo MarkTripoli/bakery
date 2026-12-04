@@ -2,6 +2,7 @@ import { routeVisits, WORKFLOW_COMPILER_LIMITS } from "./limits.ts";
 import type {
   WorkflowNode,
   WorkflowPlanStep,
+  WorkflowRouteNode,
   WorkflowSemanticDocument,
 } from "./schema.ts";
 import { workflowWorstCase } from "./passes/bounds.ts";
@@ -197,6 +198,52 @@ export function buildWorkflowPlan(
     1,
   );
   return { steps, worstCase: workflowWorstCase(document) };
+}
+
+function forEachRoute(
+  nodes: readonly WorkflowNode[],
+  prefix: readonly string[],
+  visit: (qualifiedId: string, route: WorkflowRouteNode) => void,
+): void {
+  for (const node of nodes) {
+    const here = [...prefix, node.id];
+    switch (node.kind) {
+      case "route":
+        visit(here.join("."), node);
+        break;
+      case "repeat":
+        if (node.seed.form === "sequence") {
+          forEachRoute(node.seed.steps, here, visit);
+        }
+        forEachRoute(node.steps, here, visit);
+        break;
+      case "sequence":
+      case "forEach":
+        forEachRoute(node.steps, here, visit);
+        break;
+      case "branch":
+        forEachRoute(node.then, here, visit);
+        forEachRoute(node.else, here, visit);
+        break;
+      case "parallel":
+        for (const lane of node.lanes) {
+          forEachRoute(lane.steps, [...here, lane.id], visit);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+export function routeExits(
+  document: WorkflowSemanticDocument,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const exits = new Map<string, ReadonlySet<string>>();
+  forEachRoute(document.steps, [], (qualifiedId, route) => {
+    exits.set(qualifiedId, new Set(route.exits));
+  });
+  return exits;
 }
 
 /**

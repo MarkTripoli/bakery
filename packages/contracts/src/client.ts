@@ -21,6 +21,7 @@ export type ApiProblem = {
   /** Which state rule a 409 STATE_CONFLICT refused on, e.g. `approval_required`. */
   reason?: string;
   existingResourceId?: string;
+  currentVersion?: string;
   /** Stable `code` of each reported issue, in order, e.g. a probe outcome. */
   issueCodes?: readonly string[];
   /** Each reported issue's field path (a JSON Pointer) and plain message, bounded. */
@@ -648,6 +649,9 @@ function safeProblem(value: unknown): ApiProblem | undefined {
     ...(typeof declared.reason === "string" ? { reason: declared.reason } : {}),
     ...(typeof declared.existingResourceId === "string"
       ? { existingResourceId: declared.existingResourceId }
+      : {}),
+    ...(typeof declared.currentVersion === "string"
+      ? { currentVersion: declared.currentVersion }
       : {}),
     ...(issueCodes(declared.issues)
       ? { issueCodes: issueCodes(declared.issues) }

@@ -1,4 +1,5 @@
 import type { PgTransactionClient } from "@bakery/persistence";
+import { declaredArtifactVersionIds } from "./declared-input-versions.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
 import { isOrganizationAdmin } from "../knowledge/folder-access-store.ts";
@@ -20,16 +21,6 @@ import {
 } from "./run-input-folders.ts";
 
 export type ConnectionInputIngest = (path: string) => Promise<StoragePin>;
-
-/**
- * The key an input value uses to declare a pinned artifact version.
- *
- * A run's declared inputs are free JSON, so the one structural fact this module
- * fixes is how an input names a version. Keeping it a single well-known key
- * means the pin is a value in the run's own inputs rather than a second place
- * a caller has to remember to update.
- */
-export const DECLARED_ARTIFACT_VERSION_KEY = "artifactVersionId";
 
 /**
  * Refuses a version that is not published as current (O29, #437).
@@ -60,38 +51,25 @@ export function assertPinnableVersion(
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Every artifact version id the input tree declares, in first-seen order and
- * without duplicates.
- *
- * A version named twice is pinned once: the pin is keyed by the run and the
- * version, so repetition carries no extra meaning and a duplicate insert would
- * only be noise.
- */
-export function declaredArtifactVersionIds(inputs: unknown): string[] {
-  const seen = new Set<string>();
-  const ids: string[] = [];
-  const walk = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      for (const item of value) walk(item);
-      return;
-    }
-    if (value === null || typeof value !== "object") return;
-    for (
-      const [key, child] of Object.entries(value as Record<string, unknown>)
-    ) {
-      if (key === DECLARED_ARTIFACT_VERSION_KEY && typeof child === "string") {
-        if (!seen.has(child)) {
-          seen.add(child);
-          ids.push(child);
-        }
-        continue;
-      }
-      walk(child);
-    }
-  };
-  walk(inputs);
-  return ids;
+export async function readDirectInputVersionIds(
+  transaction: PgTransactionClient,
+  options: Readonly<{ organizationId: string; runId: string }>,
+): Promise<ReadonlySet<string>> {
+  const key = [options.organizationId, options.runId];
+  const run = await transaction.query<{ inputs: unknown }>(
+    `select snapshot -> 'inputs' as inputs from bakery.workflow_runs
+      where organization_id = $1 and id = $2`,
+    key,
+  );
+  const named = await transaction.query<{ id: string }>(
+    `select artifact_version_id as id from bakery.run_input_paths
+      where organization_id = $1 and run_id = $2`,
+    key,
+  );
+  return new Set([
+    ...declaredArtifactVersionIds(run.rows[0]?.inputs),
+    ...named.rows.map((row) => row.id),
+  ]);
 }
 
 /** Pins one version for a run: the row a worker's read is checked against. */
@@ -459,6 +437,13 @@ export type RunAttachment = Readonly<{
   sizeBytes: number;
 }>;
 
+export async function attachmentByteLimit(
+  transaction: PgTransactionClient,
+  organizationId: string,
+): Promise<number> {
+  return (await readStorageLimits(transaction, organizationId)).maxFileBytes;
+}
+
 export async function resolveRunAttachments(
   transaction: PgTransactionClient,
   options: Parameters<typeof readableByCaller>[1] & {
@@ -467,7 +452,10 @@ export async function resolveRunAttachments(
   },
 ): Promise<readonly RunAttachment[]> {
   const attachments: RunAttachment[] = [];
-  const limits = await readStorageLimits(transaction, options.organizationId);
+  const maxFileBytes = await attachmentByteLimit(
+    transaction,
+    options.organizationId,
+  );
   for (const [index, versionId] of new Set(options.versionIds).entries()) {
     const path = ["attachmentVersionIds", Number(index)];
     const found = await transaction.query<{
@@ -501,7 +489,7 @@ export async function resolveRunAttachments(
     }
     assertPinnableVersion(path, version);
     const sizeBytes = Number(version.size_bytes);
-    if (sizeBytes > limits.maxFileBytes) {
+    if (sizeBytes > maxFileBytes) {
       throw unprocessable(path, "attachment_too_large");
     }
     attachments.push({

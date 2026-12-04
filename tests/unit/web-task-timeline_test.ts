@@ -164,6 +164,51 @@ Deno.test("a team visit reads as its seat and turn, and one sent to decide as de
   );
 });
 
+Deno.test("a team visit the gates sent the work to says what it was heading for", () => {
+  const sent = stepTimelineEvents(
+    [
+      step("s1", {
+        stepKey: "team@2.qa",
+        passes: [{
+          loop: "route",
+          pass: 2,
+          max: 3,
+          gatedFor: "done",
+          gatedForExit: true,
+        }],
+      }),
+      step("s2", { stepKey: "team@1.writer", passes: team(1) }),
+    ] as never,
+    named,
+  );
+  assertEquals(sent[0].gateNote, "sentFirst:Qa:done");
+  assertEquals(sent[1].gateNote, undefined);
+});
+
+Deno.test("a gated team exit stays as its id and a gated seat reads as its title", () => {
+  const sent = stepTimelineEvents(
+    [
+      step("s1", {
+        stepKey: "team@2.qa",
+        passes: [{
+          loop: "route",
+          pass: 2,
+          max: 3,
+          gatedFor: "done",
+          gatedForExit: true,
+        }],
+      }),
+      step("s2", {
+        stepKey: "team@3.qa",
+        passes: [{ loop: "route", pass: 3, max: 3, gatedFor: "reviewer" }],
+      }),
+    ] as never,
+    named,
+  );
+  assertEquals(sent[0].gateNote, "sentFirst:Qa:done");
+  assertEquals(sent[1].gateNote, "sentFirst:Qa:Reviewer");
+});
+
 Deno.test("a repeat reads as a round and a for-each as an item, outer loops included", () => {
   assertEquals(
     stepTitle(named, {
