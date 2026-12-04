@@ -6,6 +6,7 @@ import { readsSettled } from "./helpers/reads-settled.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import { pressEscapeRepeatedly } from "./helpers/press-escape.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 registerPageHealth(test);
 
@@ -998,6 +999,8 @@ for (
       await page.goto("/installation/backups");
       const failed = page.locator("[data-result='load-failed']");
       await expect(failed).toContainText("Backups could not be loaded.");
+      await expectScene(failed, "server-error");
+      await still(page, "backups-load-failed");
       await readsSettled(() => served.statusReads.length);
       const tryAgain = failed.getByRole("button", { name: "Try again" });
       await expect(tryAgain).toBeVisible();

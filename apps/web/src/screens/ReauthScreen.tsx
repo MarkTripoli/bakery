@@ -85,6 +85,7 @@ export function ReauthScreen(props: ReauthScreenProps) {
         title={translate("settings.reauth.title")}
       />
       <SecurityAsyncBoundary
+        card
         emptyDescription={translate("settings.reauth.emptyDescription")}
         emptyTitle={translate("settings.reauth.emptyTitle")}
         kind={async}

@@ -6,6 +6,7 @@ import {
   repository,
 } from "./helpers/projects-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import { shot } from "./helpers/real-api.ts";
 
@@ -138,6 +139,10 @@ for (
       const retry = page.getByRole("button", { name: "Try again" });
       await expect(retry).toBeVisible();
       await page.mouse.move(700, 700);
+      await expectScene(
+        page.locator('[data-ui-component="errorState"]'),
+        "server-error",
+      );
       await shot(page, "projects-repositories-failed");
       await still(page, "projects-error");
       const before = seen.repositoryReads;

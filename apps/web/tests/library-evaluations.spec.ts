@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import { evaluationsFixture, IDS } from "./helpers/evaluations-fixture.ts";
 
@@ -486,6 +487,28 @@ for (
       await viewer.close();
     });
 
+    test("a list that cannot be read shows the server-error scene", async ({ page }) => {
+      await evaluationsFixture(page, { listStatus: 500 });
+      await page.goto(LIST);
+      const error = page.locator('[data-ui-component="errorState"]');
+      await expect(error.getByRole("button", { name: "Try again" }))
+        .toBeVisible();
+      await expectScene(error, "server-error");
+      await still(page, "evaluations-load-failed");
+    });
+
+    test("a list the server cannot be reached for shows the offline scene", async ({ page }) => {
+      await evaluationsFixture(page);
+      await page.route(
+        (url) => url.pathname === "/v1/evaluation-batches",
+        (route) => route.abort("connectionrefused"),
+      );
+      await page.goto(LIST);
+      const error = page.locator('[data-ui-component="errorState"]');
+      await expect(error).toContainText("You are offline");
+      await expectScene(error, "offline");
+    });
+
     test("a run that is not there says so, and a failed read offers Try again", async ({ page }) => {
       await evaluationsFixture(page, { getStatus: 404 });
       await page.goto(run(IDS.gaps));
@@ -501,6 +524,10 @@ for (
       await failing.goto(run(IDS.gaps));
       await expect(failing.getByText("This run could not be loaded."))
         .toBeVisible();
+      await expectScene(
+        failing.locator('[data-ui-component="errorState"]'),
+        "server-error",
+      );
       await expect(failing.getByRole("button", { name: "Try again" }))
         .toBeVisible();
       await failing.mouse.move(700, 700);

@@ -137,7 +137,7 @@ export function NotificationOpening(
           />
         )
         : (
-          <LoadingArea>
+          <LoadingArea page>
             <UI.Stack
               aria-busy="true"
               aria-label={translate("notifications.loading")}

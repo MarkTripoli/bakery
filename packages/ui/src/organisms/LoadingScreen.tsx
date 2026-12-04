@@ -1,7 +1,6 @@
 import type { HTMLAttributes } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
-import { scene } from "../brand/scene-assets.ts";
-import { useTheme } from "../atoms/ThemeProvider.tsx";
+import { Scene } from "../atoms/Scene.tsx";
 import "../feedback.css";
 import "./loading-screen.css";
 
@@ -12,8 +11,6 @@ export type LoadingScreenProps =
   };
 
 export function LoadingScreen({ message, ...props }: LoadingScreenProps) {
-  const { resolvedTheme } = useTheme();
-  const art = scene("loading", { theme: resolvedTheme });
   return (
     <div
       aria-busy="true"
@@ -24,14 +21,7 @@ export function LoadingScreen({ message, ...props }: LoadingScreenProps) {
       data-state="loading"
       data-variant="default"
     >
-      <img
-        alt=""
-        className="ui-loading-screen__scene"
-        height={art.height}
-        src={art.src}
-        srcSet={art.srcSet}
-        width={art.width}
-      />
+      <Scene scene="loading" size="page" />
       <p className="ui-loading-screen__message">{message}</p>
     </div>
   );

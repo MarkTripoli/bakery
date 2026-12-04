@@ -3,6 +3,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 
 const problem = (status: number, code: string) => ({
@@ -110,6 +111,7 @@ async function expectNoAccess(page: Page, name: string) {
     "Your role in this organization doesn’t include it. Ask an organization administrator if you need it.",
   );
   await expect(state.getByRole("button")).toHaveCount(0);
+  await expectScene(state, "forbidden");
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   await expect(page.locator('[data-ui-component="errorState"]'))
     .toHaveCount(0);

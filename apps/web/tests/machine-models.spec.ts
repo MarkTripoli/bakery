@@ -6,6 +6,7 @@ import {
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import { goOffline } from "./helpers/go-offline.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 // #70 slice 4: the Models tab lists the models this machine may use, with one state each and, for an
 // administrator, a switch; adding a model is a page with three sections. The server is stubbed at the
@@ -964,6 +965,10 @@ test.describe("machine page: Add a model", () => {
       .toBeVisible();
     await expect(page.getByText("Not signed in on this machine.")).toHaveCount(
       0,
+    );
+    await expectScene(
+      page.locator('[data-ui-component="errorState"]'),
+      "server-error",
     );
     await expect(page.getByRole("radio")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Add model" })).toHaveCount(

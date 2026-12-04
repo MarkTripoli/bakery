@@ -1,0 +1,17 @@
+@import "../foundations/index.css";
+
+.ui-scene-picture {
+  display: contents;
+}
+.ui-scene {
+  block-size: auto;
+  max-inline-size: 100%;
+}
+.ui-scene--area {
+  inline-size: calc(var(--layout-inspector) / 2);
+}
+@media (max-width: 743px) {
+  .ui-scene--area {
+    inline-size: calc(var(--space-16) * 2);
+  }
+}
