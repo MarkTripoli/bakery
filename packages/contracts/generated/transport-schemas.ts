@@ -1275,6 +1275,50 @@ const transportSchemas = {
       ],
       "description": "Publishes an uploaded file as the next immutable version of the parent artifact and advances its current pointer; requires the artifact's current If-Match."
     },
+    "TaskAttachmentUpload": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "description": "File name of the attachment, unique among the task's attachments; it is the name the run's first step reads the file under."
+        },
+        {
+          "name": "mediaType",
+          "type": "mediaType",
+          "required": true,
+          "bounds": {
+            "maxLength": 255
+          },
+          "description": "IANA media type of the file; checked against the bytes, so a declaration the content does not match is refused."
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 4194304
+          },
+          "description": "The whole file in base64, for files up to 3 MiB. Send exactly one of content or blobId."
+        },
+        {
+          "name": "blobId",
+          "type": "uuid",
+          "required": false,
+          "description": "A blob the caller's own completed upload stored in this organization (blobUploads.complete), for files too large for content. Send exactly one of content or blobId."
+        }
+      ],
+      "rules": [
+        "Idempotency-Key is required.",
+        "Only a person uploads this way. Exactly one of content or blobId is accepted; neither or both is 422."
+      ],
+      "description": "Attaches one file to a task in a single call and returns the pinned artifact version, ready to be named in attachmentVersionIds when a run starts."
+    },
     "AuditQuery": {
       "fields": [
         {
@@ -23404,6 +23448,34 @@ const transportSchemas = {
         "refusedRuleType",
         "refusedReason"
       ]
+    },
+    "TaskAttachment": {
+      "fields": [
+        "artifactId",
+        "versionId",
+        "name",
+        "mediaType",
+        "sizeBytes",
+        "sha256"
+      ],
+      "fieldTypes": {
+        "artifactId": "uuid",
+        "versionId": "uuid",
+        "name": "string",
+        "mediaType": "string",
+        "sizeBytes": "integer",
+        "sha256": "string"
+      },
+      "nullableFields": [],
+      "description": "The attachment one upload call wrote: its artifact, the immutable version it published, and the digest and size of the stored bytes.",
+      "fieldDescriptions": {
+        "artifactId": "The attachment artifact created on the task.",
+        "versionId": "The published version holding the uploaded bytes; a run start accepts it in attachmentVersionIds.",
+        "name": "The attachment's file name.",
+        "mediaType": "The media type recorded for the stored bytes.",
+        "sizeBytes": "Size of the stored file in bytes.",
+        "sha256": "Lowercase hexadecimal SHA-256 of the stored file."
+      }
     },
     "ChannelLink": {
       "projection": "channel_links",

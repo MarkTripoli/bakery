@@ -1,5 +1,5 @@
 import { contractSchemas } from "@bakery/contracts/contracts";
-import { StandardError } from "@bakery/contracts/http";
+import { StandardError, unprocessable } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "@bakery/persistence";
 import {
   appendAudit,
@@ -261,4 +261,46 @@ export async function publishUploadedVersion(
     },
   });
   return response;
+}
+
+export async function uploadTaskAttachment(
+  writer: Writer & {
+    blobStore: OrganizationBlobStore | undefined;
+    taskId: string;
+    idempotencyKey: string;
+    storeContent: (content: string, mediaType: string) => Promise<string>;
+  },
+  input: z.infer<typeof contractSchemas.TaskAttachmentUpload>,
+): Promise<z.infer<typeof contractSchemas.TaskAttachment>> {
+  const { content, blobId, name, mediaType } = input;
+  if ((content === undefined) === (blobId === undefined)) {
+    throw unprocessable(["content"], "one_of_content_or_blob_id");
+  }
+  const artifact = await createTaskArtifact(writer, {
+    taskId: writer.taskId,
+    artifactType: "attachment",
+    name,
+  });
+  const version = contractSchemas.ArtifactVersionMetadata.parse(
+    await publishUploadedVersion(
+      {
+        ...writer,
+        artifactId: artifact.id,
+        expectedVersion: artifact.version,
+      },
+      {
+        contentType: mediaType,
+        blobId: blobId ?? await writer.storeContent(content!, mediaType),
+        metadata: {},
+      },
+    ),
+  );
+  return contractSchemas.TaskAttachment.parse({
+    artifactId: artifact.id,
+    versionId: version.id,
+    name: artifact.name,
+    mediaType: version.mediaType,
+    sizeBytes: version.sizeBytes,
+    sha256: version.sha256,
+  });
 }

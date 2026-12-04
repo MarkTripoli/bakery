@@ -8,6 +8,8 @@ import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { classifyArtifactMedia } from "./media.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { readBlobBytes } from "./reads.ts";
 import {
   cachedExtractWindow,
   CONTEXT_EXTRACTOR_VERSION,
@@ -37,6 +39,7 @@ export type ArtifactVersionIdentity = {
   media_type: string;
   size_bytes: number | string;
   sha256: string;
+  blob_id: string | null;
 };
 
 type ArtifactExtractionRow = {
@@ -191,7 +194,8 @@ export async function readArtifactVersionIdentity(
   versionId: string,
 ): Promise<ArtifactVersionIdentity> {
   const result = await transaction.query<ArtifactVersionIdentity>(
-    `select v.id,v.purged_at,v.artifact_id,v.media_type,v.size_bytes,v.sha256
+    `select v.id,v.purged_at,v.artifact_id,v.media_type,v.size_bytes,v.sha256,
+            v.blob_id
        from bakery.artifact_versions v
        join bakery.artifacts a
          on a.organization_id=v.organization_id
@@ -224,17 +228,52 @@ export async function readArtifactVersionIdentity(
   return row;
 }
 
-async function loadArtifactExtractionRow(
+function windowRange(startByte: number, maxBytes: number) {
+  const offset = Math.max(0, startByte - MAX_UTF8_CODE_POINT_BYTES);
+  const prefixLength = startByte - offset;
+  return {
+    offset,
+    prefixLength,
+    length: prefixLength + maxBytes + MAX_UTF8_CODE_POINT_BYTES,
+  };
+}
+
+async function loadBlobExtractionRow(
+  blobStore: OrganizationBlobStore | undefined,
+  organizationId: string,
+  identity: ArtifactVersionIdentity,
+  startByte: number,
+  maxBytes: number,
+): Promise<ArtifactExtractionRow> {
+  const content = await readBlobBytes(blobStore, organizationId, {
+    sha256: identity.sha256,
+    size_bytes: Number(identity.size_bytes),
+  });
+  if (content.includes(0)) rejectExtraction();
+  decode(content);
+  const range = windowRange(startByte, maxBytes);
+  return {
+    id: identity.id,
+    purged_at: identity.purged_at,
+    media_type: identity.media_type,
+    size_bytes: identity.size_bytes,
+    content_size_bytes: content.byteLength,
+    validated_text_size: content.byteLength,
+    content_sha256: identity.sha256,
+    sha256: identity.sha256,
+    media_probe: content.subarray(0, MEDIA_PROBE_BYTES),
+    window: content.subarray(range.offset, range.offset + range.length),
+  };
+}
+
+async function loadInlineExtractionRow(
   transaction: PgTransactionClient,
   organizationId: string,
   versionId: string,
   startByte: number,
   maxBytes: number,
 ): Promise<ArtifactExtractionRow> {
-  const lookbehindStart = Math.max(0, startByte - MAX_UTF8_CODE_POINT_BYTES);
-  const windowStart = lookbehindStart + 1;
-  const prefixLength = startByte - lookbehindStart;
-  const windowLength = prefixLength + maxBytes + MAX_UTF8_CODE_POINT_BYTES;
+  const range = windowRange(startByte, maxBytes);
   const result = await transaction.query<ArtifactExtractionRow>(
     `select v.id,v.purged_at,
             v.media_type,
@@ -271,8 +310,8 @@ async function loadArtifactExtractionRow(
       organizationId,
       versionId,
       MEDIA_PROBE_BYTES,
-      windowStart,
-      windowLength,
+      range.offset + 1,
+      range.length,
     ],
   );
   const row = result.rows[0];
@@ -286,6 +325,7 @@ async function loadArtifactExtractionRow(
 export async function extractArtifactVersion(
   context: ActionContext,
   input: ArtifactExtractQuery,
+  blobStore?: OrganizationBlobStore,
 ): Promise<ArtifactExtraction> {
   const work = requireWorkTransaction(context);
   const { transaction, organizationId } = work;
@@ -317,9 +357,12 @@ export async function extractArtifactVersion(
     if (
       !Number.isSafeInteger(identitySize) ||
       identitySize < 0 ||
-      identitySize > MAX_ARTIFACT_BYTES ||
       !/^[0-9a-f]{64}$/.test(identity.sha256)
     ) internalFailure();
+    if (identitySize > MAX_ARTIFACT_BYTES) {
+      if (identity.blob_id) rejectExtraction();
+      internalFailure();
+    }
     if (startByte > identitySize) rejectExtraction();
 
     // A bounded extract is a pure function of version, digest, range and
@@ -364,13 +407,21 @@ export async function extractArtifactVersion(
 
     let row: ArtifactExtractionRow;
     try {
-      row = await loadArtifactExtractionRow(
-        transaction,
-        organizationId,
-        versionId,
-        startByte,
-        maxBytes,
-      );
+      row = identity.blob_id
+        ? await loadBlobExtractionRow(
+          blobStore,
+          organizationId,
+          identity,
+          startByte,
+          maxBytes,
+        )
+        : await loadInlineExtractionRow(
+          transaction,
+          organizationId,
+          versionId,
+          startByte,
+          maxBytes,
+        );
     } catch (error) {
       if (
         error !== null && typeof error === "object" && "code" in error &&
@@ -404,13 +455,9 @@ export async function extractArtifactVersion(
       !isTextMediaType(media.mediaType)
     ) rejectExtraction();
 
-    const prefixLength = startByte - Math.max(
-      0,
-      startByte - MAX_UTF8_CODE_POINT_BYTES,
-    );
     const extracted = extractWindow(
       window,
-      prefixLength,
+      windowRange(startByte, maxBytes).prefixLength,
       maxBytes,
       size,
       startByte,

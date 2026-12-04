@@ -107,6 +107,7 @@ import { artifactContentActionDefinition } from "./content-action.ts";
 import {
   createTaskArtifact,
   publishUploadedVersion,
+  uploadTaskAttachment,
 } from "./artifact-uploads.ts";
 import { createArtifactReadHandlers } from "./reads.ts";
 import {
@@ -115,6 +116,7 @@ import {
   LARGE_FILE_DEADLINE_MS,
   type PartInput,
   type StartInput,
+  storeWholeUpload,
 } from "./blob-upload-handlers.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { registerCommentActions } from "./comments/routes.ts";
@@ -669,6 +671,36 @@ export function createArtifactActions(
       },
     })
     .register({
+      name: ArtifactImplementedAction.TaskAttachmentsUpload,
+      method: HttpMethod.Post,
+      path: "/v1/tasks/:id/attachments",
+      input: contractSchemas.TaskAttachmentUpload,
+      output: contractSchemas.TaskAttachment,
+      explicitIdempotency: "key",
+      requestMaxBytes: BLOB_PART_REQUEST_BYTES,
+      requestDeadlineMs: LARGE_FILE_DEADLINE_MS,
+      policy: artifactWritePolicy(
+        "artifactVersion:write",
+        ArtifactImplementedAction.TaskAttachmentsUpload,
+      ),
+      handler: (context, input) => {
+        const taskId = context.params.id;
+        if (!taskId) {
+          throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+        }
+        return uploadTaskAttachment({
+          ...artifactWriter(context),
+          blobStore: options.blobStore,
+          taskId,
+          idempotencyKey: parseIdempotencyKey(
+            context.request.headers.get("idempotency-key"),
+          ),
+          storeContent: (content, mediaType) =>
+            storeWholeUpload(blobUploads, context, { content, mediaType }),
+        }, input);
+      },
+    })
+    .register({
       name: ArtifactImplementedAction.ArtifactVersionsImport,
       method: HttpMethod.Post,
       path: "/v1/artifacts/:id/versions/import",
@@ -719,7 +751,7 @@ export function createArtifactActions(
       policy: extractionPolicy,
       handler: async (context, input) =>
         contractSchemas.ArtifactExtraction.parse(
-          await extractArtifactVersion(context, input),
+          await extractArtifactVersion(context, input, options.blobStore),
         ),
     })
     .register({
@@ -734,7 +766,7 @@ export function createArtifactActions(
       policy: contextPackPolicy,
       handler: async (context, input) =>
         contractSchemas.ContextPack.parse(
-          await buildContextPack(context, input),
+          await buildContextPack(context, input, options.blobStore),
         ),
     })
     .register({
@@ -1501,6 +1533,7 @@ export function createArtifactResourceRoutes(
   app.use("/v1/artifact-comments/*", session);
   app.use("/v1/artifact-storage", session);
   app.use("/v1/artifacts", session);
+  app.use("/v1/tasks/:id/attachments", session);
   // An access token reads exactly the file routes the command line calls, and
   // nothing else on this router: not storage settings, the trash, grants or
   // the library. A write on the same paths does not accept one either. A path

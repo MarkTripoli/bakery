@@ -7742,6 +7742,39 @@ export const clientManifest = {
     },
     {
       "group": "Artifacts",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/attachments",
+      "action": "taskAttachments.upload",
+      "access": "Developer",
+      "permission": "artifactVersion:write",
+      "input": "TaskAttachmentUpload",
+      "output": "TaskAttachment",
+      "event": "artifact.version_created",
+      "mcp": "bakery_taskAttachments_upload",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH",
+        "DEPENDENCY_UNAVAILABLE",
+        "STORAGE_FILE_TOO_LARGE",
+        "BODY_TOO_LARGE"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Artifacts",
       "method": "GET",
       "path": "/v1/artifact-versions/{id}/content",
       "action": "artifactVersions.content",
@@ -18247,6 +18280,42 @@ export const clientManifest = {
         }
       }
     },
+    "TaskAttachmentUpload": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "File name of the attachment, unique among the task's attachments; it is the name the run's first step reads the file under. TaskAttachmentUpload.name must contain at least 1 characters. TaskAttachmentUpload.name must contain at most 255 characters."
+        },
+        "mediaType": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*;[ \\t]*[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*=[ \\t]*(?:\"(?:[\\t\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e]|\\\\[\\t\\x20-\\x7e])*\"|[!#$%&'*+\\-.^_`|~0-9A-Za-z]+))?)*$",
+          "description": "IANA media type of the file; checked against the bytes, so a declaration the content does not match is refused. TaskAttachmentUpload.mediaType must contain at most 255 characters."
+        },
+        "content": {
+          "description": "The whole file in base64, for files up to 3 MiB. Send exactly one of content or blobId. TaskAttachmentUpload.content must contain at least 1 characters. TaskAttachmentUpload.content must contain at most 4194304 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4194304
+        },
+        "blobId": {
+          "description": "A blob the caller's own completed upload stored in this organization (blobUploads.complete), for files too large for content. Send exactly one of content or blobId.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "name",
+        "mediaType"
+      ],
+      "additionalProperties": false,
+      "description": "Attaches one file to a task in a single call and returns the pinned artifact version, ready to be named in attachmentVersionIds when a run starts."
+    },
     "AuditQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -22334,6 +22403,7 @@ export const clientManifest = {
             "artifacts.create",
             "artifactVersions.list",
             "artifactVersions.create",
+            "taskAttachments.upload",
             "artifactVersions.content",
             "artifactVersions.probe",
             "artifactVersions.import",
@@ -55227,6 +55297,7 @@ export const clientManifest = {
                   "artifacts.create",
                   "artifactVersions.list",
                   "artifactVersions.create",
+                  "taskAttachments.upload",
                   "artifactVersions.content",
                   "artifactVersions.probe",
                   "artifactVersions.import",
@@ -64932,6 +65003,55 @@ export const clientManifest = {
           "description": "JSON value node."
         }
       }
+    },
+    "TaskAttachment": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "artifactId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The attachment artifact created on the task."
+        },
+        "versionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The published version holding the uploaded bytes; a run start accepts it in attachmentVersionIds."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The attachment's file name."
+        },
+        "mediaType": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The media type recorded for the stored bytes."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Size of the stored file in bytes."
+        },
+        "sha256": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Lowercase hexadecimal SHA-256 of the stored file."
+        }
+      },
+      "required": [
+        "artifactId",
+        "versionId",
+        "name",
+        "mediaType",
+        "sizeBytes",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "description": "The attachment one upload call wrote: its artifact, the immutable version it published, and the digest and size of the stored bytes."
     },
     "RunStep": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -82804,6 +82924,7 @@ export const clientManifest = {
             "artifacts.create",
             "artifactVersions.list",
             "artifactVersions.create",
+            "taskAttachments.upload",
             "artifactVersions.content",
             "artifactVersions.probe",
             "artifactVersions.import",
