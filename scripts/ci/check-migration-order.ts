@@ -59,22 +59,45 @@ export function bakeryMigrationVersions(paths: readonly string[]): string[] {
   return migrationVersions("bakery", paths);
 }
 
+export type LedgerFailure =
+  | { kind: "late"; ledger: MigrationLedger; late: string[]; highest: string }
+  | { kind: "duplicate"; ledger: MigrationLedger; duplicates: string[] };
+
+export function findDuplicateVersions(versions: readonly string[]): string[] {
+  const sorted = [...versions].sort();
+  return [
+    ...new Set(
+      sorted.filter((version, index) => sorted[index - 1] === version),
+    ),
+  ];
+}
+
 export async function findLateMigrations(
   base: { paths: readonly string[]; readSource: ReadSource },
   candidate: { paths: readonly string[]; readSource: ReadSource },
-): Promise<{ ledger: MigrationLedger; late: string[]; highest: string }[]> {
+): Promise<LedgerFailure[]> {
   const results = await Promise.all(MIGRATION_LEDGERS.map(async (ledger) => {
     const baseVersions = await ledgerVersions(
       ledger,
       base.paths,
       base.readSource,
     );
-    const late = findMigrationsAtOrBelowBase(
-      baseVersions,
-      await ledgerVersions(ledger, candidate.paths, candidate.readSource),
+    const candidateVersions = await ledgerVersions(
+      ledger,
+      candidate.paths,
+      candidate.readSource,
     );
+    const late = findMigrationsAtOrBelowBase(baseVersions, candidateVersions);
+    const duplicates = findDuplicateVersions(candidateVersions);
     const highest = baseVersions.at(-1);
-    return late.length > 0 && highest ? [{ ledger, late, highest }] : [];
+    const failures: LedgerFailure[] = [];
+    if (late.length > 0 && highest) {
+      failures.push({ kind: "late", ledger, late, highest });
+    }
+    if (duplicates.length > 0) {
+      failures.push({ kind: "duplicate", ledger, duplicates });
+    }
+    return failures;
   }));
   return results.flat();
 }
@@ -83,12 +106,20 @@ export function findMigrationsAtOrBelowBase(
   baseVersions: readonly string[],
   candidateVersions: readonly string[],
 ): string[] {
-  const base = new Set(baseVersions);
+  const unclaimed = new Map<string, number>();
+  for (const version of baseVersions) {
+    unclaimed.set(version, (unclaimed.get(version) ?? 0) + 1);
+  }
   const highest = [...baseVersions].sort().at(-1);
   if (highest === undefined) return [];
-  return candidateVersions.filter((version) =>
-    !base.has(version) && version <= highest
-  );
+  return candidateVersions.filter((version) => {
+    const remaining = unclaimed.get(version) ?? 0;
+    if (remaining > 0) {
+      unclaimed.set(version, remaining - 1);
+      return false;
+    }
+    return version <= highest;
+  });
 }
 
 async function listTree(ref: string): Promise<string[]> {
@@ -113,6 +144,10 @@ function gitSource(ref: string): ReadSource {
   };
 }
 
+export function isMissingBase(ref: string): boolean {
+  return /^0+$/.test(ref);
+}
+
 if (import.meta.main) {
   const [baseRef, candidateRef] = Deno.args;
   if (!baseRef || !candidateRef) {
@@ -121,6 +156,12 @@ if (import.meta.main) {
     );
     Deno.exit(2);
   }
+  if (isMissingBase(baseRef)) {
+    console.log(
+      "MIGRATION_ORDER_SKIPPED: the push has no base commit to compare against.",
+    );
+    Deno.exit(0);
+  }
   const failures = await findLateMigrations(
     { paths: await listTree(baseRef), readSource: gitSource(baseRef) },
     {
@@ -128,11 +169,15 @@ if (import.meta.main) {
       readSource: gitSource(candidateRef),
     },
   );
-  for (const { ledger, late, highest } of failures) {
+  for (const failure of failures) {
     console.error(
-      `MIGRATION_NUMBER_NOT_ABOVE_BASE: ${ledger} ledger: ${
-        late.join(", ")
-      } must be numbered above ${highest}, the highest ${ledger} migration on the base ref. Rebase and renumber.`,
+      failure.kind === "late"
+        ? `MIGRATION_NUMBER_NOT_ABOVE_BASE: ${failure.ledger} ledger: ${
+          failure.late.join(", ")
+        } must be numbered above ${failure.highest}, the highest ${failure.ledger} migration on the base ref. Rebase and renumber.`
+        : `MIGRATION_VERSION_DUPLICATED: ${failure.ledger} ledger: ${
+          failure.duplicates.join(", ")
+        } is declared more than once. Give each migration its own version.`,
     );
   }
   if (failures.length > 0) Deno.exit(1);

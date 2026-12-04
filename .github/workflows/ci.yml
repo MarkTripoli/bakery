@@ -226,10 +226,10 @@ jobs:
           CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
         run: deno run --allow-run scripts/ci/validate-semantic.ts --commit-range "$BASE_SHA" "$CANDIDATE_SHA"
       - name: Validate new migrations are numbered above the base
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: deno run --allow-run=git scripts/ci/check-migration-order.ts "$BASE_SHA" "$CANDIDATE_SHA"
       - name: Validate pushed commit subjects
         if: github.event_name == 'push'

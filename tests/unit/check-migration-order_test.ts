@@ -4,6 +4,7 @@ import {
   declaredDataVersion,
   findLateMigrations,
   findMigrationsAtOrBelowBase,
+  isMissingBase,
   type ReadSource,
 } from "../../scripts/ci/check-migration-order.ts";
 
@@ -73,6 +74,7 @@ Deno.test("a lower new data migration is refused", async () => {
       ]),
     ),
     [{
+      kind: "late",
       ledger: "data",
       late: ["0170_backfill"],
       highest: "0175_workflow_origin_provenance",
@@ -90,6 +92,7 @@ Deno.test("a lower new provider migration is refused", async () => {
       ]),
     ),
     [{
+      kind: "late",
       ledger: "provider",
       late: ["0012_late_column"],
       highest: "0013_latest_provider",
@@ -136,6 +139,7 @@ Deno.test("a data migration whose declared version is lower than its file name i
       tree([...ledgerBase, renamed], { [renamed]: "0100_old_number" }),
     ),
     [{
+      kind: "late",
       ledger: "data",
       late: ["0100_old_number"],
       highest: "0175_workflow_origin_provenance",
@@ -166,6 +170,7 @@ Deno.test("the base's highest data version is its declared version", async () =>
       ], { [base]: "0374_workflow_start_tick_dedupe" }),
     ),
     [{
+      kind: "late",
       ledger: "data",
       late: ["0374_workflow_aaa"],
       highest: "0374_workflow_start_tick_dedupe",
@@ -179,4 +184,48 @@ Deno.test("a data migration without a declared version is an error", () => {
     Error,
     "DATA_MIGRATION_VERSION_NOT_DECLARED:x.ts",
   );
+});
+
+Deno.test("a new data migration declaring the base's highest version is refused", async () => {
+  const copy =
+    "apps/server/src/modules/work/migrations/data/0414_same_version.ts";
+  assertEquals(
+    await findLateMigrations(
+      tree(ledgerBase),
+      tree([...ledgerBase, copy], {
+        [copy]: "0175_workflow_origin_provenance",
+      }),
+    ),
+    [{
+      kind: "late",
+      ledger: "data",
+      late: ["0175_workflow_origin_provenance"],
+      highest: "0175_workflow_origin_provenance",
+    }, {
+      kind: "duplicate",
+      ledger: "data",
+      duplicates: ["0175_workflow_origin_provenance"],
+    }],
+  );
+});
+
+Deno.test("two new data migrations declaring one version above the base are refused", async () => {
+  const first = "apps/server/src/modules/work/migrations/data/0500_first.ts";
+  const second = "apps/server/src/modules/mcp/migrations/data/0501_second.ts";
+  assertEquals(
+    await findLateMigrations(
+      tree(ledgerBase),
+      tree([...ledgerBase, first, second], {
+        [first]: "0500_shared",
+        [second]: "0500_shared",
+      }),
+    ),
+    [{ kind: "duplicate", ledger: "data", duplicates: ["0500_shared"] }],
+  );
+});
+
+Deno.test("a push with no before commit has no base to compare", () => {
+  assertEquals(isMissingBase("0000000000000000000000000000000000000000"), true);
+  assertEquals(isMissingBase("9e4e3411"), false);
+  assertEquals(isMissingBase("origin/main"), false);
 });
