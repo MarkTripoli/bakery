@@ -14,6 +14,7 @@ import {
   type McpTransport,
 } from "./discovery-transport.ts";
 import type { McpToolTransport } from "./invoke.ts";
+import { providerMessageFrom } from "../effects/schema.ts";
 
 /**
  * The call half of a remote MCP connection (#435, chapter 25 section 15.4): the
@@ -51,7 +52,10 @@ export type McpToolCallFailure =
   | "result_too_large";
 
 export class McpToolCallError extends Error {
-  constructor(readonly reason: McpToolCallFailure) {
+  constructor(
+    readonly reason: McpToolCallFailure,
+    readonly providerMessage: string | null = null,
+  ) {
     super(reason);
     this.name = "McpToolCallError";
   }
@@ -180,9 +184,11 @@ export function createRemoteMcpToolTransport(deps: {
         name: input.toolName,
         arguments: input.arguments,
       });
-      // The tool ran and said it failed: the step fails, whatever text it left.
       if (called.result.isError === true) {
-        throw new McpToolCallError("tool_failed");
+        throw new McpToolCallError(
+          "tool_failed",
+          providerMessageFrom(textOf(called.result.content)),
+        );
       }
       const answer = isRecord(called.result.structuredContent)
         ? called.result.structuredContent
@@ -198,3 +204,12 @@ export function createRemoteMcpToolTransport(deps: {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
+
+function textOf(content: unknown): string | null {
+  if (!Array.isArray(content)) return null;
+  return content.flatMap((part) =>
+    isRecord(part) && part.type === "text" && typeof part.text === "string"
+      ? [part.text]
+      : []
+  ).join("\n");
+}

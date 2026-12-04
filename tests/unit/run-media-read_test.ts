@@ -8,6 +8,9 @@ import {
   mediaReadFor,
   mediaStages,
   repeatedItems,
+  sceneRows,
+  sceneState,
+  stoppedAtCap,
 } from "../../apps/server/src/modules/work/run-media-read.ts";
 
 const videoPreset = workflowPresetById("video-factory")!;
@@ -34,6 +37,7 @@ const imagePreset: WorkflowPresetDefinition = {
       approve: "approve",
     },
     repeated: { group: "variants", step: "image" },
+    recutLimit: null,
   },
 };
 
@@ -87,4 +91,66 @@ Deno.test("a run whose preset declares no stages, or that no preset made, has no
   assertEquals(mediaReadFor("content-factory", presets), null);
   assertEquals(mediaReadFor("someone-elses-workflow", presets), null);
   assertEquals(mediaReadFor(null, presets), null);
+});
+
+const videoMedia = mediaReadFor("video-factory")!;
+const stageOf = (
+  steps: readonly { step_key: string; status: string }[],
+  key: string,
+) =>
+  mediaStages(videoMedia, steps, false).find((stage) => stage.key === key)
+    ?.state;
+
+Deno.test("a clip out at the provider reads as rendering and holds the strip on Scenes (#442)", () => {
+  assertEquals(sceneState("pending"), "rendering");
+  assertEquals(sceneState("queued"), "rendering");
+  const steps = [
+    { step_key: "storyboard", status: "completed" },
+    { step_key: "scenes", status: "pending" },
+    { step_key: "scenes@1.clip", status: "pending" },
+  ];
+  assertEquals(stageOf(steps, "storyboard"), "done");
+  assertEquals(stageOf(steps, "scenes"), "running");
+});
+
+Deno.test("voiceover and render in progress read as the Cut stage (#442)", () => {
+  const steps = [
+    { step_key: "scenes", status: "completed" },
+    { step_key: "scenes@1.clip", status: "completed" },
+    { step_key: "voiceover", status: "pending" },
+  ];
+  assertEquals(stageOf(steps, "scenes"), "done");
+  assertEquals(stageOf(steps, "cut"), "running");
+});
+
+Deno.test("a re-cut in progress reads as the Cut stage before Approve (#442)", () => {
+  const steps = [
+    { step_key: "render", status: "completed" },
+    { step_key: "approve", status: "completed" },
+    { step_key: "recut", status: "pending" },
+    { step_key: "recut@1.edit", status: "pending" },
+  ];
+  assertEquals(stageOf(steps, "cut"), "running");
+  assertEquals(stageOf(steps, "approve"), "done");
+});
+
+Deno.test("every storyboard scene has a row, waiting until its clip starts (#442)", () => {
+  const step = { step_key: "scenes@1.clip", status: "completed", total: 3 };
+  const rows = sceneRows([{ number: 1, step }], (row) => row.total);
+  assertEquals(rows.map((row) => [row.number, row.step?.status ?? null]), [
+    [1, "completed"],
+    [2, null],
+    [3, null],
+  ]);
+});
+
+Deno.test("a run is stopped at the cap only when it ended on a cap refusal (#442)", () => {
+  const capped = [{ error: { code: "BUDGET_CAP_EXCEEDED", message: "x" } }];
+  assertEquals(stoppedAtCap(true, capped), true);
+  assertEquals(stoppedAtCap(false, capped), false);
+  assertEquals(stoppedAtCap(true, [{ error: null }]), false);
+  assertEquals(
+    stoppedAtCap(true, [{ error: { code: "TOOL_CALL_EFFECT_FAILED" } }]),
+    false,
+  );
 });

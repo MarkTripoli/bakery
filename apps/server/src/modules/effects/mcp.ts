@@ -52,6 +52,7 @@ export type McpWriteResult =
     kind: "rejected";
     retryable: boolean;
     retryAfterSeconds?: number;
+    providerMessage?: string;
   }>
   /** Something may have reached the server (a timeout, a broken answer, a dropped line). */
   | Readonly<{ kind: "unknown" }>;
@@ -86,7 +87,11 @@ export type McpEffectPort = Readonly<{
   ): Promise<
     | Readonly<{ status: "confirmed"; result: unknown }>
     | Readonly<{ status: "unconfirmed" }>
-    | Readonly<{ status: "failed"; failureCode: EffectFailureCode }>
+    | Readonly<{
+      status: "failed";
+      failureCode: EffectFailureCode;
+      providerMessage?: string;
+    }>
   >;
 }>;
 
@@ -362,7 +367,15 @@ export async function dispatchMcpEffect(
       admitted.effectClass === "write_idempotent"
     ? retryOrExhaust(effect.dispatchGeneration, maxGenerations)
     : classified;
-  return { outcome, requests: [record] };
+  const providerMessage = sent.ok && sent.value.kind === "rejected"
+    ? sent.value.providerMessage
+    : undefined;
+  return {
+    outcome: outcome.kind === "failed" && providerMessage !== undefined
+      ? { ...outcome, providerMessage }
+      : outcome,
+    requests: [record],
+  };
 }
 
 /** What one confirmation found, in the terms reconciliation records. */
@@ -381,6 +394,7 @@ export type McpConfirmResult =
   | Readonly<{
     kind: "failed";
     failureCode: EffectFailureCode;
+    providerMessage?: string;
     requests: readonly RequestRecord[];
   }>;
 
@@ -430,6 +444,9 @@ export async function confirmMcpEffect(
       return {
         kind: "failed",
         failureCode: checked.value.failureCode,
+        ...(checked.value.providerMessage === undefined
+          ? {}
+          : { providerMessage: checked.value.providerMessage }),
         requests,
       };
     case "unconfirmed":

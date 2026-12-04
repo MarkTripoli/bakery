@@ -42480,6 +42480,8 @@ const transportSchemas = {
         "runId",
         "capUsd",
         "spentUsd",
+        "recutLimit",
+        "stoppedAtCap",
         "stages",
         "scenes",
         "cuts"
@@ -42488,14 +42490,26 @@ const transportSchemas = {
         "runId": "uuid",
         "capUsd": "decimal",
         "spentUsd": "decimal",
+        "recutLimit": "integer|null",
+        "stoppedAtCap": "boolean",
         "stages": "RunMediaStage[]",
         "scenes": "RunMediaScene[]",
         "cuts": "RunMediaCut[]"
+      },
+      "nullableFields": [
+        "recutLimit"
+      ],
+      "fieldBounds": {
+        "recutLimit": {
+          "min": 0
+        }
       },
       "fieldDescriptions": {
         "runId": "The run this describes.",
         "capUsd": "The run's budget cap in US dollars; the run stops before spending past it.",
         "spentUsd": "What the run has spent so far in US dollars: settled media and agent costs, plus what open calls still hold.",
+        "recutLimit": "How many re-cuts the preset allows after the first cut; a change request past it ends the run without publishing. Null when the preset has no re-cut loop.",
+        "stoppedAtCap": "True only when the run ended because a step was refused for going over the cost cap.",
         "stages": "The stages the run's preset declares, in order, each with its state now.",
         "scenes": "One row per repeated item the preset declares, such as a storyboard scene, in order, each with its step's state.",
         "cuts": "Every rendered cut of the run's media, newest first."
@@ -42564,7 +42578,7 @@ const transportSchemas = {
       },
       "fieldDescriptions": {
         "number": "The scene's place in the storyboard, from 1.",
-        "shows": "What the scene shows: its storyboard file name, or null before the storyboard names it.",
+        "shows": "What the scene shows: the title of its storyboard heading, or null before its clip starts.",
         "state": "waiting before its clip starts; rendering while the provider makes it; ready once the clip is back; failed when the clip failed.",
         "startedAt": "When the clip started, or null before it has.",
         "reason": "Why the clip failed, or null unless it did.",

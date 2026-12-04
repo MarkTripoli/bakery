@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { executeTaskBrief } from "../../apps/worker/src/task-brief.ts";
+import { freeformOutcome } from "../../apps/worker/src/harness-freeform.ts";
 import type { WorkerResultRequest } from "../../apps/worker/src/types.ts";
 import { createArtifactPublishStepRunner } from "../../apps/server/src/modules/work/artifact-publish-step.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
@@ -50,6 +51,12 @@ const MEDIA_SERVER = new URL(
   import.meta.url,
 ).pathname;
 const SCENES = 2;
+const STORYBOARD =
+  "# Storyboard\n\n## Scene 1: The operator opens the dashboard\nNarration: Start here. 3 s\n\n## Scene 2: The upload resumes after a drop\nNarration: Nothing is lost. 4 s\n";
+const SCENE_TITLES = [
+  "The operator opens the dashboard",
+  "The upload resumes after a drop",
+];
 
 type Line = Record<string, unknown>;
 
@@ -256,7 +263,11 @@ const startVideo = (
     },
   });
 
-async function completeNextJob(fixture: WorkerFixture, stepKey: string) {
+async function completeNextJob(
+  fixture: WorkerFixture,
+  stepKey: string,
+  storyboard = STORYBOARD,
+) {
   const worker = await registeredWorker(fixture, { slots: 1 });
   const client = new WorkerApiClient({
     baseUrl: fixture.config.publicBaseUrl,
@@ -286,35 +297,22 @@ async function completeNextJob(fixture: WorkerFixture, stepKey: string) {
       ...proof,
       ...request,
     });
-  const files = stepKey === "storyboard"
-    ? Array.from({ length: SCENES }, (_, i) => "scene-" + (i + 1))
-    : ["document"];
-  const artifacts = [];
-  if (assignment.action !== "task.brief") {
-    for (const name of files) {
-      artifacts.push(
-        await publish({
-          idempotencyKey: name + ":" + assignment.jobId,
-          artifactType: "other",
-          mediaType: "text/markdown",
-          name: name + "-" + assignment.jobId + ".md",
-          bytes: new TextEncoder().encode(name + ": the launch."),
-          metadata: { immutable: true },
-        }),
-      );
-    }
-  }
+  const answer = stepKey === "storyboard"
+    ? storyboard
+    : stepKey + ": the launch.\n";
   const outcome = assignment.action === "task.brief"
     ? await executeTaskBrief(assignment, new AbortController().signal, publish)
-    : {
-      status: "completed" as const,
-      result: {
-        sessionId: assignment.agentSessionId,
-        status: "completed",
-        artifacts,
-      },
-    };
-  assert(outcome.status === "completed", JSON.stringify(outcome));
+    : await freeformOutcome({
+      assignment,
+      publish,
+      signal: new AbortController().signal,
+      bytes: new TextEncoder().encode(answer),
+      answer,
+      route: undefined,
+      stop: undefined,
+      limits: { maxTurns: 30, maxCostUsd: 2, timeoutMs: 1_200_000 },
+      source: "video-factory-test",
+    });
   await client.postResult(
     assignment.attemptId,
     { ...proof, localSeq: "1", ...outcome } as unknown as WorkerResultRequest,
@@ -367,11 +365,13 @@ async function driveRun(
   runId: string,
   decisions: ("approve" | "request_changes")[],
   onPending?: () => Promise<void>,
-  toolCall: Readonly<{
+  options: Readonly<{
     returnedFile?: ReturnedFileLimits;
     fileFetch?: typeof fetch;
+    storyboard?: string;
   }> = {},
 ) {
+  const { storyboard, ...toolCall } = options;
   const limits = toolCall.returnedFile ?? DEFAULT_RETURNED_FILE_LIMITS;
   const mcpDb = openDatabase(readTestDatabaseConfig().databaseUrl);
   try {
@@ -427,7 +427,7 @@ async function driveRun(
       }
       const admitted = await engine.admit(key, owner);
       if (admitted.jobId !== undefined) {
-        await completeNextJob(fixture, key.stepKey);
+        await completeNextJob(fixture, key.stepKey, storyboard);
       } else if (!admitted.terminal) {
         await onPending?.();
       }
@@ -482,9 +482,15 @@ Deno.test("a video run makes one clip per scene, records each call's cost cap an
         "completed",
         JSON.stringify({ visited, steps }),
       );
+      const clipCalls = media.calls.filter((call) =>
+        call.name === "generate_clip"
+      );
+      assertEquals(clipCalls.length, SCENES);
       assertEquals(
-        media.calls.filter((call) => call.name === "generate_clip").length,
-        SCENES,
+        clipCalls.map((call) =>
+          (call.arguments.scene as { title: string }).title
+        ),
+        SCENE_TITLES,
       );
       const render = media.calls.find((call) => call.name === "render");
       assertEquals((render?.arguments.clips as unknown[]).length, SCENES);
@@ -499,6 +505,74 @@ Deno.test("a video run makes one clip per scene, records each call's cost cap an
         describeMedia(new Uint8Array(cuts[0]!.content!), "video/mp4"),
         { durationMs: SCENES * 1000 },
       );
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a storyboard with no numbered scene headings fails its step with the reason and makes no clip (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      await driveRun(fixture, media, taskId, run.id, [], undefined, {
+        storyboard: "Scene one: a loaf. Scene two: a knife.\n",
+      });
+      const storyboard = (await fixture.pgDatabase.query<
+        { status: string; error: { code: string; detail: string } }
+      >(
+        "select status, error from bakery.run_steps where run_id = $1 and step_key = 'storyboard'",
+        [run.id],
+      )).rows[0];
+      assertEquals(storyboard?.status, "failed", JSON.stringify(storyboard));
+      assertEquals(storyboard?.error.code, "FREEFORM_DOCUMENT_REFUSED");
+      assert(
+        storyboard?.error.detail.includes("## Scene 1: What it shows"),
+        JSON.stringify(storyboard?.error),
+      );
+      assertEquals(
+        media.calls.filter((call) => call.name === "generate_clip").length,
+        0,
+      );
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a clip the provider refuses fails its scene with the provider's own words (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn({ MEDIA_FAIL_CLIP: "2" });
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      await driveRun(fixture, media, taskId, run.id, []);
+      const read = await expectJson<{
+        stoppedAtCap: boolean;
+        scenes: { number: number; state: string; reason: string | null }[];
+      }>(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${run.id}/media`),
+        200,
+      );
+      const shown = JSON.stringify(read);
+      assertEquals(
+        read.scenes.map((scene) => [scene.number, scene.state, scene.reason]),
+        [[1, "ready", null], [
+          2,
+          "failed",
+          "The provider rejected the prompt.",
+        ]],
+        shown,
+      );
+      assertEquals(read.stoppedAtCap, false, shown);
     } finally {
       await media.close();
     }
@@ -985,6 +1059,8 @@ Deno.test("the video read shows spend against the cap, the six stages, each scen
         runId: string;
         capUsd: string;
         spentUsd: string;
+        recutLimit: number | null;
+        stoppedAtCap: boolean;
         stages: { key: string; state: string }[];
         scenes: {
           number: number;
@@ -1019,10 +1095,16 @@ Deno.test("the video read shows spend against the cap, the six stages, each scen
         ],
         shown,
       );
+      assertEquals(read.recutLimit, 3, shown);
+      assertEquals(read.stoppedAtCap, false, shown);
       assertEquals(read.scenes.map((scene) => scene.number), [1, 2], shown);
+      assertEquals(
+        read.scenes.map((scene) => scene.shows),
+        SCENE_TITLES,
+        shown,
+      );
       for (const scene of read.scenes) {
         assertEquals(scene.state, "ready", shown);
-        assert(scene.shows !== null, shown);
         assert(scene.startedAt !== null, shown);
         assert(Number(scene.costUsd) > 0, shown);
       }

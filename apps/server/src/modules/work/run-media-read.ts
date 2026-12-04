@@ -34,14 +34,28 @@ export function baseStepKey(stepKey: string): string {
   return (stepKey.split(".").at(-1) ?? stepKey).replace(/@\d+$/, "");
 }
 
+const UNDERWAY_STEP_STATUSES: readonly string[] = [
+  "pending",
+  "queued",
+  "running",
+  "waiting",
+];
+
+function isUnderway(status: string): boolean {
+  return UNDERWAY_STEP_STATUSES.includes(status);
+}
+
+const CAP_STOP_CODES: readonly string[] = [
+  "BUDGET_CAP_EXCEEDED",
+  "PLAN_BUDGET_CAP_EXCEEDED",
+];
+
 export function stageState(
   statuses: readonly string[],
   runFinished: boolean,
 ): StageState {
   if (statuses.includes("failed")) return "failed";
-  if (statuses.some((status) => status === "running" || status === "waiting")) {
-    return "running";
-  }
+  if (statuses.some(isUnderway)) return "running";
   const settled = statuses.filter((status) => status !== "skipped");
   if (settled.length > 0 && settled.every((status) => status === "completed")) {
     return "done";
@@ -53,7 +67,7 @@ export function stageState(
 export function sceneState(status: string): SceneState {
   if (status === "completed") return "ready";
   if (status === "failed" || status === "canceled") return "failed";
-  if (status === "running" || status === "waiting") return "rendering";
+  if (isUnderway(status)) return "rendering";
   return "waiting";
 }
 
@@ -121,11 +135,50 @@ function findNumber(value: unknown, key: string, depth = 0): number | null {
   return null;
 }
 
-function sceneArtifactId(input: unknown): string | null {
-  const id = field(input, ["arguments", "scene", "artifactId"]) ??
-    field(input, ["with", "arguments", "scene", "artifactId"]) ??
-    field(input, ["scene", "artifactId"]);
-  return typeof id === "string" ? id : null;
+function sceneField(input: unknown, key: string): unknown {
+  return field(input, ["arguments", "scene", key]) ??
+    field(input, ["with", "arguments", "scene", key]) ??
+    field(input, ["scene", key]);
+}
+
+function sceneTitle(input: unknown): string | null {
+  const title = sceneField(input, "title");
+  return typeof title === "string" && title.trim().length > 0
+    ? title.trim().slice(0, 200)
+    : null;
+}
+
+function sceneTotal(input: unknown): number | null {
+  const total = sceneField(input, "total");
+  return typeof total === "number" && Number.isInteger(total) && total > 0
+    ? total
+    : null;
+}
+
+export function sceneRows<Step extends StepStatus>(
+  clips: readonly { number: number; step: Step }[],
+  totalOf: (step: Step) => number | null,
+): { number: number; step: Step | null }[] {
+  const total = clips.reduce(
+    (most, clip) => Math.max(most, totalOf(clip.step) ?? 0, clip.number),
+    0,
+  );
+  const byNumber = new Map(clips.map((clip) => [clip.number, clip.step]));
+  return Array.from({ length: total }, (_, index) => ({
+    number: index + 1,
+    step: byNumber.get(index + 1) ?? null,
+  }));
+}
+
+export function stoppedAtCap(
+  runFinished: boolean,
+  steps: readonly Readonly<{ error: unknown }>[],
+): boolean {
+  return runFinished &&
+    steps.some((step) => {
+      const code = field(step.error, ["code"]);
+      return typeof code === "string" && CAP_STOP_CODES.includes(code);
+    });
 }
 
 function failureReason(error: unknown): string | null {
@@ -183,15 +236,9 @@ export async function readRunMedia(
       parseMicroUsd(budget.reservedUsd, "run_reserved"),
   );
   const finished = ["completed", "failed", "canceled"].includes(run.status);
-  const clips = repeatedItems(media, steps);
-  const sceneIds = clips.map((clip) => sceneArtifactId(clip.step.input))
-    .filter((id): id is string => id !== null);
-  const names = new Map(
-    (await transaction.query<{ id: string; name: string }>(
-      `select id, name from bakery.artifacts
-        where organization_id = $1 and id = any($2::uuid[])`,
-      [organizationId, sceneIds],
-    )).rows.map((row) => [row.id, row.name]),
+  const scenes = sceneRows(
+    repeatedItems(media, steps),
+    (step) => sceneTotal(step.input),
   );
   const cuts = (await transaction.query<{
     id: string;
@@ -243,13 +290,25 @@ export async function readRunMedia(
     runId,
     capUsd: run.budget_limit_usd,
     spentUsd: spent,
+    recutLimit: media.recutLimit,
+    stoppedAtCap: stoppedAtCap(finished, steps),
     stages: mediaStages(media, steps, finished),
-    scenes: clips.map(({ number, step }) => {
-      const sceneId = sceneArtifactId(step.input);
+    scenes: scenes.map(({ number, step }) => {
+      if (step === null) {
+        return {
+          number,
+          shows: null,
+          state: "waiting" as const,
+          startedAt: null,
+          reason: null,
+          durationMs: null,
+          costUsd: null,
+        };
+      }
       const state = sceneState(step.status);
       return {
         number,
-        shows: sceneId === null ? null : names.get(sceneId) ?? null,
+        shows: sceneTitle(step.input),
         state,
         startedAt: step.started_at?.toISOString() ?? null,
         reason: state === "failed" ? failureReason(step.error) : null,

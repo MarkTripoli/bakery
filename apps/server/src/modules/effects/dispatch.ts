@@ -26,6 +26,7 @@ import {
   type EffectOutcome,
   EffectOutcomeSchema,
   type ExternalEffectRow,
+  failedEffectResult,
 } from "./schema.ts";
 
 /** Wall-clock budget for one handler call, in milliseconds; below the dispatch lease. */
@@ -205,7 +206,11 @@ export async function recordOutcome(
     const change = outcome.kind === "retry"
       ? { kind: "retry" as const, delaySeconds: outcome.retryAfterSeconds }
       : outcome.kind === "failed"
-      ? { kind: "failed" as const, failureCode: outcome.failureCode }
+      ? {
+        kind: "failed" as const,
+        failureCode: outcome.failureCode,
+        safeResult: failedEffectResult(outcome.providerMessage),
+      }
       : outcome;
     const written = await casOutcome(
       tx,

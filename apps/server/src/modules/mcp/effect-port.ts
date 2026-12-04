@@ -12,6 +12,7 @@ import {
   type EffectFailureCode,
   type ExternalEffectRow,
   MAX_EFFECT_JSON_BYTES,
+  providerMessageFrom,
 } from "../effects/schema.ts";
 import { invokeMcpTool, type McpInvokeDeps } from "./invoke.ts";
 import { McpToolCallError, type McpToolCallFailure } from "./tool-transport.ts";
@@ -67,6 +68,11 @@ export const AsyncPollResultSchema = z.discriminatedUnion("state", [
   }).describe("A poll answer for an operation that ended well."),
   z.strictObject({
     state: z.literal("failed").describe("The operation ended and failed."),
+    message: z.string().max(4000).describe(
+      "The provider's own words for why the operation failed.",
+    ).optional().describe(
+      "The provider's own words for why the operation failed, when it gives any.",
+    ),
   }).describe("A poll answer for an operation that ended in failure."),
   z.strictObject({
     state: z.literal("canceled").describe(
@@ -80,7 +86,11 @@ export const AsyncPollResultSchema = z.discriminatedUnion("state", [
 type PollVerdict =
   | Readonly<{ status: "confirmed"; result: unknown }>
   | Readonly<{ status: "unconfirmed" }>
-  | Readonly<{ status: "failed"; failureCode: EffectFailureCode }>;
+  | Readonly<{
+    status: "failed";
+    failureCode: EffectFailureCode;
+    providerMessage?: string;
+  }>;
 
 export function pollVerdict(answer: unknown): PollVerdict {
   const parsed = AsyncPollResultSchema.safeParse(answer);
@@ -91,8 +101,14 @@ export function pollVerdict(answer: unknown): PollVerdict {
     case "pending":
     case "not_found":
       return { status: "unconfirmed" };
-    case "failed":
-      return { status: "failed", failureCode: "async_poll_failed" };
+    case "failed": {
+      const providerMessage = providerMessageFrom(parsed.data.message ?? null);
+      return {
+        status: "failed",
+        failureCode: "async_poll_failed",
+        ...(providerMessage === null ? {} : { providerMessage }),
+      };
+    }
     case "canceled":
       return { status: "failed", failureCode: "async_poll_canceled" };
     case "succeeded": {
@@ -148,7 +164,13 @@ export function mcpWriteFailure(error: unknown): McpWriteResult {
       return { kind: "not_sent", retryable: false };
     }
     if (REJECTED.has(error.reason)) {
-      return { kind: "rejected", retryable: false };
+      return {
+        kind: "rejected",
+        retryable: false,
+        ...(error.providerMessage === null
+          ? {}
+          : { providerMessage: error.providerMessage }),
+      };
     }
   }
   return { kind: "unknown" };

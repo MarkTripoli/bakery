@@ -11,6 +11,7 @@ import {
   createEffectExecutor,
   type EffectExecutorDeps,
 } from "../effects/index.ts";
+import { providerMessageOf } from "../effects/schema.ts";
 import { type McpAsyncForm, parseMcpAsyncForm } from "../mcp/async-form.ts";
 import { createMcpEffectPort } from "../mcp/effect-port.ts";
 import { invokeMcpTool, type McpInvokeDeps } from "../mcp/invoke.ts";
@@ -422,9 +423,10 @@ export function createToolCallStepRunner(
         case "failed":
           return failed(
             "TOOL_CALL_EFFECT_FAILED",
-            `The MCP server did not take the write (${
-              ran.effect.failureCode ?? "refused"
-            }).`,
+            providerMessageOf(ran.effect.safeResult) ??
+              `The MCP server did not take the write (${
+                ran.effect.failureCode ?? "refused"
+              }).`,
           );
         default:
           // In flight, uncertain or scheduled for another try: the engine looks

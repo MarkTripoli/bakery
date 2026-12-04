@@ -68,6 +68,7 @@ export type PresetMediaRead = Readonly<{
   stages: readonly string[];
   stepStages: Readonly<Record<string, string>>;
   repeated: Readonly<{ group: string; step: string }> | null;
+  recutLimit: number | null;
 }>;
 
 /** The flat form, under the name every reader knows it by today. */
@@ -591,7 +592,7 @@ function videoFactoryPreset(): WorkflowPresetDefinition {
     slug: "preset:video-factory",
     nameKey: "workflowPresets.videoFactory.name",
     defaultBudgetLimitUsd: "20.00",
-    digest: "2f72554f14dfb9e6c176aa8cd5af562a91afd212d8eff12973906c433f666d40",
+    digest: "93481311e5e1e4c5b3a921d9dc135cc5994ccf41eec67e0fce43c9b839a3c9d6",
     sourceYaml: JSON.stringify(VIDEO_FACTORY_DEFINITION, null, 2),
     spec: VIDEO_FACTORY_DEFINITION,
     stages: Object.freeze([]),

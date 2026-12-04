@@ -1,3 +1,4 @@
+import { MAX_STORYBOARD_SCENES } from "./artifact-kinds.ts";
 import type {
   PresetMediaRead,
   WorkflowPresetDocument,
@@ -12,7 +13,8 @@ const MEDIA_CONNECTION = "$input.media";
 const WRITE_BUDGET = { maxTurns: 30, timeout: "20m", maxCostUsd: 2 } as const;
 const REVIEW_BUDGET = { maxTurns: 20, timeout: "15m", maxCostUsd: 1 } as const;
 
-export const VIDEO_FACTORY_MAX_SCENES = 6;
+export const VIDEO_FACTORY_MAX_SCENES = MAX_STORYBOARD_SCENES;
+export const VIDEO_FACTORY_STORYBOARD_KIND = "bakery-storyboard";
 export const VIDEO_FACTORY_MAX_RECUTS = 3;
 
 export const VIDEO_FACTORY_MEDIA_TOOLS = Object.freeze({
@@ -64,6 +66,7 @@ export const VIDEO_FACTORY_MEDIA_READ: PresetMediaRead = Object.freeze({
   stages: VIDEO_FACTORY_STAGES,
   stepStages: VIDEO_FACTORY_STEP_STAGES,
   repeated: Object.freeze({ group: "scenes", step: "clip" }),
+  recutLimit: VIDEO_FACTORY_MAX_RECUTS,
 });
 
 type StepWords = Readonly<{ name: string; description: string }>;
@@ -190,7 +193,7 @@ export const VIDEO_FACTORY_DEFINITION: WorkflowPresetDocument = Object.freeze({
       id: "storyboard",
       name: "Plan the scenes",
       description:
-        "An agent splits the script into scenes, one storyboard file per scene.",
+        "An agent splits the script into scenes, each under its own numbered heading.",
       needs: Object.freeze(["script_revise"]),
       uses: "agent.freeform",
       role: "writer",
@@ -201,10 +204,15 @@ export const VIDEO_FACTORY_DEFINITION: WorkflowPresetDocument = Object.freeze({
           from: "$step.script_revise.outputs.script_revise",
         }),
       ]),
-      outputs: Object.freeze([Object.freeze({ name: "scene", kind: "scene" })]),
+      outputs: Object.freeze([
+        Object.freeze({
+          name: "storyboard",
+          kind: VIDEO_FACTORY_STORYBOARD_KIND,
+        }),
+      ]),
       with: Object.freeze({
         prompt:
-          `Split the script into at most ${VIDEO_FACTORY_MAX_SCENES} scenes. Write one scene file per scene: what it shows, its narration line and its length in seconds.`,
+          `Split the script into at most ${VIDEO_FACTORY_MAX_SCENES} scenes. Start each scene with a heading written "## Scene 1: What it shows", numbered from 1 with no gaps, where the title is one sentence describing the picture. Under each heading write its narration line and its length in seconds.`,
         ...WRITE_BUDGET,
         allowedTools: READ_ONLY_TOOLS,
       }),
@@ -216,7 +224,7 @@ export const VIDEO_FACTORY_DEFINITION: WorkflowPresetDocument = Object.freeze({
         "Each scene's clip is made on the media provider, one by one.",
       needs: Object.freeze(["storyboard"]),
       forEach: Object.freeze({
-        items: "$step.storyboard.artifacts",
+        items: "$step.storyboard.outputs.storyboard.facts.phases",
         max: VIDEO_FACTORY_MAX_SCENES,
         as: "scene",
         steps: Object.freeze([

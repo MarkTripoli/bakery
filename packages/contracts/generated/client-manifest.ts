@@ -139829,6 +139829,25 @@ export const clientManifest = {
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
           "description": "What the run has spent so far in US dollars: settled media and agent costs, plus what open calls still hold."
         },
+        "recutLimit": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "How many re-cuts the preset allows after the first cut; a change request past it ends the run without publishing. Null when the preset has no re-cut loop. RunMedia.recutLimit must be at least 0."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RunMedia.recutLimit may be null in this transport value."
+        },
+        "stoppedAtCap": {
+          "type": "boolean",
+          "description": "True only when the run ended because a step was refused for going over the cost cap."
+        },
         "stages": {
           "type": "array",
           "items": {
@@ -139876,7 +139895,7 @@ export const clientManifest = {
                   {
                     "type": "string",
                     "maxLength": 200,
-                    "description": "What the scene shows: its storyboard file name, or null before the storyboard names it. RunMediaScene.shows must contain at most 200 characters."
+                    "description": "What the scene shows: the title of its storyboard heading, or null before its clip starts. RunMediaScene.shows must contain at most 200 characters."
                   },
                   {
                     "type": "null",
@@ -140128,6 +140147,8 @@ export const clientManifest = {
         "runId",
         "capUsd",
         "spentUsd",
+        "recutLimit",
+        "stoppedAtCap",
         "stages",
         "scenes",
         "cuts"
