@@ -23,6 +23,13 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
       "the document is held to its kind; no fact is read from it, so nothing branches on its contents",
   },
   {
+    construct:
+      "document reviews over the candidate checkout that feed the review decision",
+    design: "A4/A6",
+    stand_in:
+      "plan reviews and the verification step run as reviewer-role freeform steps with no repository, and their documents feed no decision",
+  },
+  {
     construct: "run-level decisions record read by later steps",
     design: "A8",
     stand_in: "approvals record their decision in the decisions ledger only",
