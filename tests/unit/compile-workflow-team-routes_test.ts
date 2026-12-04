@@ -536,3 +536,67 @@ Deno.test("a seat refuses a capacity that is not a whole number from 1 to 8", as
     ], JSON.stringify(capacity));
   }
 });
+
+Deno.test("a route keeps its team limits and counter limits and leaves them out when absent", async () => {
+  const [limited] = (await compiled([team({
+    maxActiveItems: 12,
+    maxSessions: 8,
+    counterLimits: [{
+      counter: "open_pull_requests",
+      max: 8,
+      seats: [
+        "writer",
+      ],
+    }],
+  })])).steps;
+  assert(limited?.kind === "route");
+  assertEquals(limited.maxActiveItems, 12);
+  assertEquals(limited.maxSessions, 8);
+  assertEquals(limited.counterLimits, [{
+    counter: "open_pull_requests",
+    max: 8,
+    seats: ["writer"],
+  }]);
+  const [open] = (await compiled([team()])).steps;
+  assert(open?.kind === "route");
+  for (const key of ["maxActiveItems", "maxSessions", "counterLimits"]) {
+    assertEquals(key in open, false, key);
+  }
+});
+
+Deno.test("a route refuses team limits outside their bounds", async () => {
+  for (const key of ["maxActiveItems", "maxSessions"]) {
+    for (const value of [0, 101, 1.5, "3", null]) {
+      assertEquals(await diagnose([team({ [key]: value })]), [[
+        "route_limit_invalid",
+        `/steps/0/route/${key}`,
+      ]]);
+    }
+  }
+});
+
+Deno.test("a route refuses a counter limit with an unknown counter, bad max or seat", async () => {
+  const limit = (extra: Raw = {}) => ({
+    counter: "items_held",
+    max: 2,
+    seats: ["writer"],
+    ...extra,
+  });
+  const cases: [unknown, string, string][] = [
+    [[], "route_limit_invalid", ""],
+    [[limit({ counter: "stars" })], "route_counter_invalid", "/0/counter"],
+    [[limit({ max: 0 })], "route_limit_invalid", "/0"],
+    [[limit({ max: 1001 })], "route_limit_invalid", "/0"],
+    [[limit({ seats: [] })], "route_limit_invalid", "/0"],
+    [[limit({ seats: ["writer", "writer"] })], "route_limit_invalid", "/0"],
+    [[limit({ seats: ["nobody"] })], "route_limit_invalid", "/0/seats"],
+    [[limit(), limit({ max: 3 })], "route_counter_invalid", ""],
+  ];
+  for (const [counterLimits, code, suffix] of cases) {
+    assertEquals(
+      await diagnose([team({ counterLimits })]),
+      [[code, `/steps/0/route/counterLimits${suffix}`]],
+      JSON.stringify(counterLimits),
+    );
+  }
+});

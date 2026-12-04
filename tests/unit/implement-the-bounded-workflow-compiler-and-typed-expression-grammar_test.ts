@@ -5123,6 +5123,8 @@ Deno.test("every closed diagnostic code is exercised by this suite", () => {
       "route_exit_unreachable",
       "route_gate_invalid",
       "route_gate_cycle",
+      "route_limit_invalid",
+      "route_counter_invalid",
       "route_expansion_exceeded",
       "reference_route_scope",
     ] as const

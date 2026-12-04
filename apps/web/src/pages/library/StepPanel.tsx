@@ -929,11 +929,12 @@ export function TeamPanelBody(
                         } as never)}
                       </UI.Text>
                     )}
-                  {row.capacity === undefined
+                  {row.limits === undefined
                     ? null
-                    : (
+                    : row.capped
+                    ? (
                       <UI.Text variant="muted" data-hung-tip>
-                        {row.capacity}
+                        {row.limits}
                         <UI.HelpTip
                           label={say(
                             "library.editor.team.panel.capacityHelpLabel",
@@ -942,7 +943,8 @@ export function TeamPanelBody(
                           {say("library.editor.team.panel.capacityHelp")}
                         </UI.HelpTip>
                       </UI.Text>
-                    )}
+                    )
+                    : <UI.Text variant="muted">{row.limits}</UI.Text>}
                 </UI.Stack>
               ),
             },

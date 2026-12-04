@@ -5,6 +5,7 @@ import {
   type WorkflowCompilerDiagnosticCode,
 } from "../diagnostics.ts";
 import { rememberAuthoredOrder } from "./authored-order.ts";
+import { isWorkflowCounterKey } from "../counters.ts";
 import type { WorkflowCallNode } from "../call.ts";
 import { parseReferenceText } from "../reference.ts";
 import { HUMAN_APPROVAL_EVENT as HUMAN_APPROVAL_COMPILER_EVENT } from "../../human-approval.ts";
@@ -51,6 +52,7 @@ import type {
   WorkflowParallelNode,
   WorkflowRepeatNode,
   WorkflowRepeatSeed,
+  WorkflowRouteCounterLimit,
   WorkflowRouteGate,
   WorkflowRouteNode,
   WorkflowRouteSeat,
@@ -209,10 +211,18 @@ const ROUTE_BODY_KEYS: ReadonlySet<string> = new Set([
   "maxHops",
   "maxPingPong",
   "gates",
+  "maxActiveItems",
+  "maxSessions",
+  "counterLimits",
   "exits",
   "seats",
 ]);
 const ROUTE_GATE_KEYS: ReadonlySet<string> = new Set(["to", "after"]);
+const ROUTE_COUNTER_LIMIT_KEYS: ReadonlySet<string> = new Set([
+  "counter",
+  "max",
+  "seats",
+]);
 const ROUTE_SEAT_OMITTED: ReadonlySet<string> = new Set([
   "needs",
   "if",
@@ -1622,6 +1632,75 @@ function readRouteGates(
   return gates;
 }
 
+function readRouteCounterLimits(
+  context: Context,
+  raw: unknown,
+  path: Path,
+): WorkflowRouteCounterLimit[] | undefined {
+  if (
+    !Array.isArray(raw) || raw.length === 0 ||
+    raw.length > WORKFLOW_COMPILER_LIMITS.routeCounterLimits
+  ) {
+    report(context, path, "route_limit_invalid");
+    return undefined;
+  }
+  const limits: WorkflowRouteCounterLimit[] = [];
+  let failed = false;
+  raw.forEach((entry, index) => {
+    const limitPath = [...path, index];
+    if (!isPlainObject(entry)) {
+      report(context, limitPath, "route_limit_invalid");
+      failed = true;
+      return;
+    }
+    checkKeys(context, entry, limitPath, ROUTE_COUNTER_LIMIT_KEYS);
+    const { counter, max, seats } = entry;
+    if (!isWorkflowCounterKey(counter)) {
+      report(context, [...limitPath, "counter"], "route_counter_invalid");
+      failed = true;
+      return;
+    }
+    if (
+      !isInteger(max, 1, WORKFLOW_COMPILER_LIMITS.routeCounterMax) ||
+      !Array.isArray(seats) || seats.length === 0 ||
+      seats.length > WORKFLOW_COMPILER_LIMITS.routeSeats ||
+      seats.some((seat) => typeof seat !== "string" || !ROUTE_ID.test(seat)) ||
+      new Set(seats).size !== seats.length
+    ) {
+      report(context, limitPath, "route_limit_invalid");
+      failed = true;
+      return;
+    }
+    limits.push({ counter, max, seats: [...(seats as string[])] });
+  });
+  if (failed) return undefined;
+  if (new Set(limits.map((limit) => limit.counter)).size !== limits.length) {
+    report(context, path, "route_counter_invalid");
+    return undefined;
+  }
+  return limits;
+}
+
+function checkRouteCounterSeats(
+  context: Context,
+  bodyPath: Path,
+  node: WorkflowRouteNode,
+): boolean {
+  const seats = new Set(node.seats.map((seat) => seat.step.id));
+  let failed = false;
+  (node.counterLimits ?? []).forEach((limit, index) => {
+    if (limit.seats.some((seat) => !seats.has(seat))) {
+      report(
+        context,
+        [...bodyPath, "counterLimits", index, "seats"],
+        "route_limit_invalid",
+      );
+      failed = true;
+    }
+  });
+  return !failed;
+}
+
 function checkRouteGates(
   context: Context,
   bodyPath: Path,
@@ -1845,6 +1924,37 @@ function shapeRoute(
     gates = readRouteGates(context, body["gates"], [...bodyPath, "gates"]);
     if (!gates) failed = true;
   }
+  let maxActiveItems: number | undefined;
+  if (Object.hasOwn(body, "maxActiveItems")) {
+    if (
+      !isInteger(
+        body["maxActiveItems"],
+        1,
+        WORKFLOW_COMPILER_LIMITS.routeActiveItems,
+      )
+    ) {
+      report(context, [...bodyPath, "maxActiveItems"], "route_limit_invalid");
+      failed = true;
+    } else maxActiveItems = body["maxActiveItems"];
+  }
+  let maxSessions: number | undefined;
+  if (Object.hasOwn(body, "maxSessions")) {
+    if (
+      !isInteger(body["maxSessions"], 1, WORKFLOW_COMPILER_LIMITS.routeSessions)
+    ) {
+      report(context, [...bodyPath, "maxSessions"], "route_limit_invalid");
+      failed = true;
+    } else maxSessions = body["maxSessions"];
+  }
+  let counterLimits: WorkflowRouteCounterLimit[] | undefined;
+  if (Object.hasOwn(body, "counterLimits")) {
+    counterLimits = readRouteCounterLimits(
+      context,
+      body["counterLimits"],
+      [...bodyPath, "counterLimits"],
+    );
+    if (!counterLimits) failed = true;
+  }
   let exits: string[] | undefined;
   if (!Object.hasOwn(body, "exits")) {
     report(context, [...bodyPath, "exits"], "field_missing");
@@ -1917,6 +2027,9 @@ function shapeRoute(
   };
   if (maxPingPong !== undefined) node.maxPingPong = maxPingPong;
   if (gates !== undefined) node.gates = gates;
+  if (maxActiveItems !== undefined) node.maxActiveItems = maxActiveItems;
+  if (maxSessions !== undefined) node.maxSessions = maxSessions;
+  if (counterLimits !== undefined) node.counterLimits = counterLimits;
   if (
     !checkRouteGraph(
       context,
@@ -1927,6 +2040,7 @@ function shapeRoute(
     )
   ) return undefined;
   if (!checkRouteGates(context, bodyPath, node)) return undefined;
+  if (!checkRouteCounterSeats(context, bodyPath, node)) return undefined;
   if (condition) node.if = condition;
   return node;
 }

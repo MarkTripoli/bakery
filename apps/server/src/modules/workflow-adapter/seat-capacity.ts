@@ -1,19 +1,29 @@
 import {
   parseStepKey,
   routeSeatCapacities,
+  routeTeamLimits,
 } from "@bakery/contracts/workflow-compiler";
-import type { WorkflowSemanticDocument } from "@bakery/contracts/workflow-compiler";
+import type {
+  WorkflowCounterKey,
+  WorkflowSemanticDocument,
+} from "@bakery/contracts/workflow-compiler";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { requestRunStart } from "../work/run-start.ts";
+import { readCounter } from "./counter-sources.ts";
 
-export type SeatPlace = Readonly<{
+export type LimitKind = "seat" | "runs" | "sessions" | "counter";
+
+export type TeamLimit = Readonly<{
   stepKey: string;
+  team: string;
   seat: string;
+  limit: LimitKind;
+  counter?: WorkflowCounterKey;
   capacity: number;
 }>;
 
 export type SeatWait = Readonly<
-  { seat: string; capacity: number; inUse: number }
+  Omit<TeamLimit, "stepKey"> & { inUse: number }
 >;
 
 const LIVE_STEP_STATUSES = ["pending", "running", "waiting"] as const;
@@ -22,25 +32,64 @@ const ENDED_RUN_STATUSES = ["completed", "failed", "canceled"] as const;
 const REGEX_META = /[.*+?^${}()|[\]\\]/g;
 
 export function seatKeyPattern(stepKey: string): string {
-  const escaped = stepKey.replace(REGEX_META, (char) => `\\${char}`);
-  return `^${escaped.replace(/@[0-9]+/g, "@[0-9]+")}$`;
+  return `^${keySource(stepKey)}$`;
 }
 
-export function seatCapacityOf(
+function keySource(stepKey: string): string {
+  const escaped = stepKey.replace(REGEX_META, (char) => `\\${char}`);
+  return escaped.replace(/@[0-9]+/g, "@[0-9]+");
+}
+
+function teamPrefix(stepKey: string): string {
+  return stepKey.slice(0, stepKey.lastIndexOf("."));
+}
+
+export function teamKeyPattern(stepKey: string): string {
+  return `^${keySource(teamPrefix(stepKey))}\\.[a-z][a-z0-9_]*$`;
+}
+
+export function teamLimitsOf(
   runSnapshot: unknown,
   stepKey: string,
-): SeatPlace | undefined {
+): readonly TeamLimit[] {
   const document = (runSnapshot as {
     runtime?: { document?: unknown };
   } | null)?.runtime?.document;
-  if (typeof document !== "object" || document === null) return undefined;
+  if (typeof document !== "object" || document === null) return [];
   const { qualifiedId } = parseStepKey(stepKey);
-  const capacity = routeSeatCapacities(document as WorkflowSemanticDocument)
-    .get(qualifiedId);
-  return capacity === undefined
-    ? undefined
-    : { stepKey, seat: stepKey.split(".").at(-1)!, capacity };
+  const cut = qualifiedId.lastIndexOf(".");
+  if (cut < 0) return [];
+  const team = qualifiedId.slice(0, cut);
+  const seat = qualifiedId.slice(cut + 1);
+  const semantic = document as WorkflowSemanticDocument;
+  const base = { stepKey, team: team.split(".").at(-1)!, seat };
+  const found: TeamLimit[] = [];
+  const places = routeSeatCapacities(semantic).get(qualifiedId);
+  if (places !== undefined) {
+    found.push({ ...base, limit: "seat", capacity: places });
+  }
+  const limits = routeTeamLimits(semantic).get(team);
+  if (limits?.maxSessions !== undefined) {
+    found.push({ ...base, limit: "sessions", capacity: limits.maxSessions });
+  }
+  if (limits?.maxActiveItems !== undefined) {
+    found.push({ ...base, limit: "runs", capacity: limits.maxActiveItems });
+  }
+  for (const counted of limits?.counterLimits ?? []) {
+    if (!counted.seats.includes(seat)) continue;
+    found.push({
+      ...base,
+      limit: "counter",
+      counter: counted.counter,
+      capacity: counted.max,
+    });
+  }
+  return found;
 }
+
+type TeamRun = Readonly<
+  { organizationId: string; runId: string; workflowId: string }
+>;
 
 async function workflowIdOf(
   transaction: PgTransactionClient,
@@ -57,14 +106,15 @@ async function workflowIdOf(
   return row.workflowId;
 }
 
-export async function countLiveSeatVisits(
+async function countAcrossRuns(
   transaction: PgTransactionClient,
-  input: Readonly<
-    { organizationId: string; workflowId: string; stepKey: string }
-  >,
+  run: TeamRun,
+  what: "visits" | "runs",
+  pattern: string,
 ): Promise<number> {
-  const counted = await transaction.query<{ live: number }>(
-    `select count(*)::integer as live
+  const visits = what === "visits";
+  const counted = await transaction.query<{ total: number }>(
+    `select count(${visits ? "*" : "distinct run.id"})::integer as total
        from bakery.run_steps step
        join bakery.workflow_runs run
          on run.organization_id = step.organization_id and run.id = step.run_id
@@ -73,35 +123,105 @@ export async function countLiveSeatVisits(
         and version.id = run.workflow_version_id
       where step.organization_id = $1 and version.workflow_id = $2
         and step.step_key ~ $3
-        and step.status = any($4::text[])
-        and run.status <> all($5::text[])`,
+        and run.status <> all($4::text[])
+        ${visits ? "and step.status = any($5::text[])" : ""}`,
     [
-      input.organizationId,
-      input.workflowId,
-      seatKeyPattern(input.stepKey),
-      [...LIVE_STEP_STATUSES],
+      run.organizationId,
+      run.workflowId,
+      pattern,
       [...ENDED_RUN_STATUSES],
+      ...(visits ? [[...LIVE_STEP_STATUSES]] : []),
     ],
   );
-  return counted.rows[0]?.live ?? 0;
+  return counted.rows[0]?.total ?? 0;
 }
 
-async function lockSeat(
+async function measureLimit(
   transaction: PgTransactionClient,
-  organizationId: string,
-  workflowId: string,
+  run: TeamRun,
+  limit: TeamLimit,
+): Promise<number> {
+  switch (limit.limit) {
+    case "seat":
+      return await countAcrossRuns(
+        transaction,
+        run,
+        "visits",
+        seatKeyPattern(limit.stepKey),
+      );
+    case "sessions":
+      return await countAcrossRuns(
+        transaction,
+        run,
+        "visits",
+        teamKeyPattern(limit.stepKey),
+      );
+    case "runs":
+      return await countAcrossRuns(
+        transaction,
+        run,
+        "runs",
+        teamKeyPattern(limit.stepKey),
+      );
+    case "counter":
+      return await readCounter(transaction, limit.counter!, run);
+  }
+}
+
+function reservationKey(limit: TeamLimit): string {
+  const scope = limit.limit === "seat"
+    ? seatKeyPattern(limit.stepKey)
+    : teamKeyPattern(limit.stepKey);
+  return `${limit.limit}:${limit.counter ?? ""}:${scope}`;
+}
+
+async function holdsPlaceInTeam(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  stepKey: string,
+): Promise<boolean> {
+  const found = await transaction.query(
+    `select 1 from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and step_key ~ $3 limit 1`,
+    [run.organizationId, run.runId, teamKeyPattern(stepKey)],
+  );
+  return found.rows.length > 0;
+}
+
+async function firstFullLimit(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  limits: readonly TeamLimit[],
+  reserved: ReadonlyMap<string, number>,
+): Promise<TeamLimit | undefined> {
+  for (const limit of limits) {
+    if (
+      limit.limit === "runs" &&
+      await holdsPlaceInTeam(transaction, run, limit.stepKey)
+    ) continue;
+    const used = await measureLimit(transaction, run, limit);
+    if (used + (reserved.get(reservationKey(limit)) ?? 0) >= limit.capacity) {
+      return limit;
+    }
+  }
+  return undefined;
+}
+
+async function lockTeam(
+  transaction: PgTransactionClient,
+  run: TeamRun,
   stepKey: string,
 ): Promise<void> {
   await transaction.query(
     `select pg_advisory_xact_lock(
        hashtextextended($1::text || ':' || $2::text || ':' || $3::text, 0))`,
-    [organizationId, workflowId, seatKeyPattern(stepKey)],
+    [run.organizationId, run.workflowId, teamKeyPattern(stepKey)],
   );
 }
 
 export type SeatAdmission<Planned> = Readonly<{
   admitted: readonly Planned[];
-  waiting?: SeatPlace;
+  waiting?: TeamLimit;
 }>;
 
 export async function admitSeatVisits<Planned extends { key: string }>(
@@ -116,43 +236,38 @@ export async function admitSeatVisits<Planned extends { key: string }>(
 ): Promise<SeatAdmission<Planned>> {
   const limited = planned.map((step) => ({
     step,
-    place: seatCapacityOf(run.runSnapshot, step.key),
+    limits: teamLimitsOf(run.runSnapshot, step.key),
   }));
-  if (limited.every(({ place }) => place === undefined)) {
+  if (limited.every(({ limits }) => limits.length === 0)) {
     return { admitted: planned };
   }
-  const workflowId = await workflowIdOf(
-    transaction,
-    run.organizationId,
-    run.workflowVersionId,
-  );
+  const teamRun: TeamRun = {
+    organizationId: run.organizationId,
+    runId: run.runId,
+    workflowId: await workflowIdOf(
+      transaction,
+      run.organizationId,
+      run.workflowVersionId,
+    ),
+  };
   const admitted: Planned[] = [];
-  let waiting: SeatPlace | undefined;
-  for (const { step, place } of limited) {
-    if (place === undefined) {
+  let waiting: TeamLimit | undefined;
+  for (const { step, limits } of limited) {
+    if (limits.length === 0) {
       admitted.push(step);
       continue;
     }
-    await lockSeat(transaction, run.organizationId, workflowId, place.stepKey);
+    await lockTeam(transaction, teamRun, step.key);
     const own = await transaction.query(
       `select 1 from bakery.run_steps
         where organization_id = $1 and run_id = $2 and step_key = $3`,
-      [run.organizationId, run.runId, place.stepKey],
+      [run.organizationId, run.runId, step.key],
     );
-    if (own.rows.length > 0) {
-      admitted.push(step);
-      continue;
-    }
-    const inUse = await countLiveSeatVisits(transaction, {
-      organizationId: run.organizationId,
-      workflowId,
-      stepKey: place.stepKey,
-    });
-    if (inUse >= place.capacity) {
-      waiting ??= place;
-      continue;
-    }
-    admitted.push(step);
+    const full = own.rows.length > 0
+      ? undefined
+      : await firstFullLimit(transaction, teamRun, limits, new Map());
+    if (full === undefined) admitted.push(step);
+    else waiting ??= full;
   }
   return waiting === undefined ? { admitted } : { admitted, waiting };
 }
@@ -162,7 +277,7 @@ export async function readSeatWait(
   input: Readonly<{ organizationId: string; runId: string }>,
 ): Promise<SeatWait | null> {
   const found = await transaction.query<
-    { workflowId: string; seatWait: SeatPlace | null }
+    { workflowId: string; seatWait: TeamLimit | null }
   >(
     `select version.workflow_id as "workflowId", run.seat_wait as "seatWait"
        from bakery.workflow_runs run
@@ -174,22 +289,21 @@ export async function readSeatWait(
   );
   const row = found.rows[0];
   if (!row?.seatWait) return null;
-  const inUse = await countLiveSeatVisits(transaction, {
-    organizationId: input.organizationId,
-    workflowId: row.workflowId,
-    stepKey: row.seatWait.stepKey,
-  });
+  const { stepKey: _stepKey, ...wait } = row.seatWait;
   return {
-    seat: row.seatWait.seat,
-    capacity: row.seatWait.capacity,
-    inUse,
+    ...wait,
+    inUse: await measureLimit(
+      transaction,
+      { ...input, workflowId: row.workflowId },
+      row.seatWait,
+    ),
   };
 }
 
 export async function parkRunForSeat(
   transaction: PgTransactionClient,
   run: Readonly<{ organizationId: string; runId: string }>,
-  place: SeatPlace,
+  full: TeamLimit,
 ): Promise<number | undefined> {
   const parked = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
@@ -198,15 +312,7 @@ export async function parkRunForSeat(
       where organization_id = $1 and id = $2
         and status in ('queued', 'running')
       returning version`,
-    [
-      run.organizationId,
-      run.runId,
-      JSON.stringify({
-        stepKey: place.stepKey,
-        seat: place.seat,
-        capacity: place.capacity,
-      }),
-    ],
+    [run.organizationId, run.runId, JSON.stringify(full)],
   );
   return parked.rows[0]?.version;
 }
@@ -218,7 +324,6 @@ type Waiter = Readonly<{
   repositoryId: string | null;
   conversationId: string | null;
   traceId: string;
-  seat: SeatPlace;
 }>;
 
 export async function wakeSeatWaiters(
@@ -234,7 +339,8 @@ export async function wakeSeatWaiters(
       repositoryId: string | null;
       conversationId: string | null;
       traceId: string | null;
-      seatWait: SeatPlace;
+      runSnapshot: unknown;
+      seatWait: TeamLimit;
     }
   >(
     `select version.workflow_id as "workflowId", run.id as "runId",
@@ -243,6 +349,7 @@ export async function wakeSeatWaiters(
             task.repository_id as "repositoryId",
             task.conversation_id as "conversationId",
             original_request.trace_id as "traceId",
+            run.snapshot as "runSnapshot",
             run.seat_wait as "seatWait"
        from bakery.workflow_runs run
        join bakery.workflow_versions version
@@ -273,28 +380,23 @@ export async function wakeSeatWaiters(
         for update of run skip locked`,
     [input.organizationId, input.runId],
   );
-  const room = new Map<string, number>();
+  const reserved = new Map<string, number>();
   let woken = 0;
   for (const row of waiting.rows) {
     if (row.traceId === null) continue;
-    const pattern = seatKeyPattern(row.seatWait.stepKey);
-    await lockSeat(
-      transaction,
-      input.organizationId,
-      row.workflowId,
-      row.seatWait.stepKey,
-    );
-    if (!room.has(pattern)) {
-      const inUse = await countLiveSeatVisits(transaction, {
-        organizationId: input.organizationId,
-        workflowId: row.workflowId,
-        stepKey: row.seatWait.stepKey,
-      });
-      room.set(pattern, row.seatWait.capacity - inUse);
+    const { stepKey } = row.seatWait;
+    const teamRun = {
+      organizationId: input.organizationId,
+      runId: row.runId,
+      workflowId: row.workflowId,
+    };
+    await lockTeam(transaction, teamRun, stepKey);
+    const limits = teamLimitsOf(row.runSnapshot, stepKey);
+    if (await firstFullLimit(transaction, teamRun, limits, reserved)) continue;
+    for (const limit of limits) {
+      const key = reservationKey(limit);
+      reserved.set(key, (reserved.get(key) ?? 0) + 1);
     }
-    const left = room.get(pattern)!;
-    if (left <= 0) continue;
-    room.set(pattern, left - 1);
     await wakeRun(transaction, input.organizationId, {
       runId: row.runId,
       taskId: row.taskId,
@@ -302,7 +404,6 @@ export async function wakeSeatWaiters(
       repositoryId: row.repositoryId,
       conversationId: row.conversationId,
       traceId: row.traceId,
-      seat: row.seatWait,
     });
     woken += 1;
   }

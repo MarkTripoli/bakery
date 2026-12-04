@@ -6,7 +6,12 @@ import type {
   JobAssignment,
   WorkerResultRequest,
 } from "../../apps/worker/src/types.ts";
+import {
+  observePullRequest,
+  registerPullRequest,
+} from "../../apps/server/src/modules/integrations/pull-requests.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import {
   apiCall,
   expectJson,
@@ -27,6 +32,15 @@ import {
   workerFixtureCapabilities,
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+
+type SeatWaitRead = Readonly<{
+  limit: string;
+  team: string;
+  seat: string;
+  counter?: string;
+  capacity: number;
+  inUse: number;
+}>;
 
 const SESSION_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -50,7 +64,15 @@ const seat = (
   },
 });
 
-async function publishTeam(fixture: WorkerFixture, writerCapacity: number) {
+type TeamShape = Readonly<{
+  writerCapacity?: number;
+  maxActiveItems?: number;
+  maxSessions?: number;
+  counterLimits?: { counter: string; max: number; seats: string[] }[];
+}>;
+
+async function publishTeam(fixture: WorkerFixture, shape: TeamShape) {
+  const { writerCapacity, ...teamLimits } = shape;
   const agent = await seedFundedCodingAgent(fixture, fixture, "seat");
   const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
     agentVersionId: agent,
@@ -66,6 +88,7 @@ async function publishTeam(fixture: WorkerFixture, writerCapacity: number) {
         entry: "writer",
         maxHops: 4,
         exits: ["done"],
+        ...teamLimits,
         seats: [
           seat("writer", agent, ["reviewer"], writerCapacity),
           seat("reviewer", agent, ["writer", "done"]),
@@ -73,7 +96,7 @@ async function publishTeam(fixture: WorkerFixture, writerCapacity: number) {
       },
     }],
   });
-  return { applicationId: repository.applicationId, versionId };
+  return { ...repository, versionId };
 }
 
 async function startRun(
@@ -199,8 +222,8 @@ async function claudeWorker(fixture: WorkerFixture) {
 const handoff = (to: string, summary: string) =>
   `Work done.\n\n\`\`\`handoff\n${JSON.stringify({ to, summary })}\n\`\`\``;
 
-async function seatRace(fixture: WorkerFixture) {
-  const team = await publishTeam(fixture, 1);
+async function twoRuns(fixture: WorkerFixture, shape: TeamShape) {
+  const team = await publishTeam(fixture, shape);
   const first = await startRun(fixture, team, "First note");
   const second = await startRun(fixture, team, "Second note");
   const engine = createBakeryPostgresWorkflowRepository({
@@ -222,12 +245,19 @@ async function seatRace(fixture: WorkerFixture) {
     [second, await ownerOf(second)],
   ]);
   const statusOf = async (runId: string) =>
-    await expectJson<
-      {
-        status: string;
-        seatWait?: { seat: string; capacity: number; inUse: number } | null;
-      }
-    >(await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`), 200);
+    await expectJson<{ status: string; seatWait?: SeatWaitRead | null }>(
+      await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`),
+      200,
+    );
+  return { team, first, second, engine, owners, ownerOf, statusOf };
+}
+
+async function seatRace(
+  fixture: WorkerFixture,
+  shape: TeamShape = { writerCapacity: 1 },
+) {
+  const runs = await twoRuns(fixture, shape);
+  const { first, second, engine, owners } = runs;
   const answers = await Promise.all(
     [first, second].map(async (runId) =>
       [runId, await engine.findNext(runId, owners.get(runId)!)] as const
@@ -240,14 +270,100 @@ async function seatRace(fixture: WorkerFixture) {
   const [startedRun, startedKey] = starters[0]!;
   const [waitingRun] = waiters[0]!;
   assertEquals(startedKey?.stepKey, "team@1.writer");
+  return { ...runs, startedRun, startedKey: startedKey!, waitingRun };
+}
+
+async function startHolderAndParkWaiter(
+  race: Awaited<ReturnType<typeof seatRace>>,
+) {
+  const { engine, owners, statusOf, startedRun, waitingRun } = race;
+  const admission = await engine.admit(
+    race.startedKey,
+    owners.get(startedRun)!,
+  );
+  assert(admission.jobId !== undefined, JSON.stringify(admission));
+  assertEquals(
+    await engine.releaseEngineOwner(owners.get(waitingRun)!),
+    true,
+  );
+  assertEquals((await statusOf(waitingRun)).status, "waiting_capacity");
+}
+
+async function cancelRun(fixture: WorkerFixture, runId: string) {
+  await expectJson(
+    await apiCall(fixture, fixture, "POST", `/v1/runs/${runId}/controls`, {
+      body: { action: "cancel" },
+    }),
+    201,
+  );
+}
+
+const writerWait = (
+  limit: string,
+  extra: Partial<SeatWaitRead> = {},
+) => ({
+  limit,
+  team: "team",
+  seat: "writer",
+  capacity: 1,
+  inUse: 1,
+  ...extra,
+});
+
+async function openPullRequest(
+  fixture: WorkerFixture,
+  repositoryId: string,
+  runId: string,
+) {
+  const found = await fixture.pgDatabase.query<
+    { organizationId: string; taskId: string }
+  >(
+    `select organization_id as "organizationId", task_id as "taskId"
+       from bakery.workflow_runs where id = $1`,
+    [runId],
+  );
+  const { organizationId, taskId } = found.rows[0]!;
+  const pull = {
+    number: 7,
+    url: "https://github.com/acme/widgets/pull/7",
+    headSha: "a".repeat(40),
+    baseSha: "b".repeat(40),
+  };
+  await withPgTransaction(
+    fixture.pgDatabase,
+    (transaction) =>
+      registerPullRequest(transaction, {
+        organizationId,
+        taskId,
+        repositoryId,
+        providerNumber: pull.number,
+        url: pull.url,
+        headSha: pull.headSha,
+        baseSha: pull.baseSha,
+        runId,
+      }),
+  );
   return {
-    engine,
-    owners,
-    ownerOf,
-    statusOf,
-    startedRun,
-    startedKey: startedKey!,
-    waitingRun,
+    merge: () =>
+      withPgTransaction(
+        fixture.pgDatabase,
+        (transaction) =>
+          observePullRequest(transaction, repositoryId, {
+            organizationId,
+            ...pull,
+            state: "closed",
+            merged: true,
+            mergedSha: "c".repeat(40),
+            providerUpdatedAt: new Date(),
+            observedStartedAt: new Date(),
+            openedAt: null,
+            closedAt: new Date(),
+            mergedAt: new Date(),
+            additions: null,
+            deletions: null,
+            changedFiles: null,
+          }),
+      ),
   };
 }
 
@@ -264,11 +380,7 @@ Deno.test({
       try {
         const parked = await statusOf(waitingRun);
         assertEquals(parked.status, "waiting_capacity");
-        assertEquals(parked.seatWait, {
-          seat: "writer",
-          capacity: 1,
-          inUse: 1,
-        });
+        assertEquals(parked.seatWait, writerWait("seat"));
         assertEquals((await statusOf(startedRun)).seatWait ?? null, null);
 
         const admission = await engine.admit(
@@ -314,28 +426,10 @@ Deno.test({
   fn: () =>
     withWorkerFixture(async (fixture) => {
       const race = await seatRace(fixture);
-      const { engine, owners, statusOf, startedRun, waitingRun } = race;
-      const admission = await engine.admit(
-        race.startedKey,
-        owners.get(startedRun)!,
-      );
-      assert(admission.jobId !== undefined, JSON.stringify(admission));
-      assertEquals(
-        await engine.releaseEngineOwner(owners.get(waitingRun)!),
-        true,
-      );
-      assertEquals((await statusOf(waitingRun)).status, "waiting_capacity");
+      const { statusOf, startedRun, waitingRun } = race;
+      await startHolderAndParkWaiter(race);
 
-      await expectJson(
-        await apiCall(
-          fixture,
-          fixture,
-          "POST",
-          `/v1/runs/${startedRun}/controls`,
-          { body: { action: "cancel" } },
-        ),
-        201,
-      );
+      await cancelRun(fixture, startedRun);
 
       assertEquals((await statusOf(startedRun)).status, "canceled");
       const woken = await statusOf(waitingRun);
@@ -349,25 +443,126 @@ Deno.test({
   sanitizeOps: false,
   fn: () =>
     withWorkerFixture(async (fixture) => {
-      const team = await publishTeam(fixture, 2);
-      const first = await startRun(fixture, team, "First note");
-      const second = await startRun(fixture, team, "Second note");
-      const engine = createBakeryPostgresWorkflowRepository({
-        database: fixture.pgDatabase,
-        maxAttempts: 3,
-        budgetPolicy: presetBudgetPolicy,
+      const { first, second, engine, owners } = await twoRuns(fixture, {
+        writerCapacity: 2,
+        maxActiveItems: 2,
+        maxSessions: 2,
       });
       const keys = await Promise.all(
-        [first, second].map(async (runId) => {
-          const owner = await engine.acquireEngineOwner(
-            runId,
-            crypto.randomUUID(),
-            300_000,
-          );
-          assert(owner !== undefined);
-          return (await engine.findNext(runId, owner))?.stepKey;
-        }),
+        [first, second].map(async (runId) =>
+          (await engine.findNext(runId, owners.get(runId)!))?.stepKey
+        ),
       );
       assertEquals(keys, ["team@1.writer", "team@1.writer"]);
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a team at its run limit lets the run it holds move on and holds the next run until that one ends",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const race = await seatRace(fixture, { maxActiveItems: 1 });
+      const { engine, owners, statusOf, startedRun, waitingRun } = race;
+      const worker = await claudeWorker(fixture);
+      try {
+        assertEquals(
+          (await statusOf(waitingRun)).seatWait,
+          writerWait("runs"),
+        );
+        await startHolderAndParkWaiter(race);
+
+        await worker.answerNext(handoff("reviewer", "Drafted the note."));
+        const next = await engine.findNext(startedRun, owners.get(startedRun)!);
+        assertEquals(next?.stepKey, "team@2.reviewer");
+        assertEquals((await statusOf(waitingRun)).status, "waiting_capacity");
+
+        await cancelRun(fixture, startedRun);
+        assertEquals((await statusOf(waitingRun)).status, "queued");
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a team with every seat session in use holds the next visit until one frees",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const race = await seatRace(fixture, { maxSessions: 1 });
+      const { statusOf, startedRun, waitingRun } = race;
+      assertEquals(
+        (await statusOf(waitingRun)).seatWait,
+        writerWait("sessions"),
+      );
+      await startHolderAndParkWaiter(race);
+
+      await cancelRun(fixture, startedRun);
+      assertEquals((await statusOf(waitingRun)).status, "queued");
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a limited seat waits while another run's pull request is open and starts once it merges",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const { team, first, second, engine, owners, statusOf } = await twoRuns(
+        fixture,
+        {
+          counterLimits: [
+            { counter: "open_pull_requests", max: 1, seats: ["writer"] },
+          ],
+        },
+      );
+      const opened = await openPullRequest(fixture, team.repositoryId, first);
+
+      assertEquals(
+        await engine.findNext(second, owners.get(second)!),
+        undefined,
+      );
+      assertEquals(
+        (await statusOf(second)).seatWait,
+        writerWait("counter", { counter: "open_pull_requests" }),
+      );
+      assertEquals(
+        (await engine.findNext(first, owners.get(first)!))?.stepKey,
+        "team@1.writer",
+      );
+      assertEquals(await engine.releaseEngineOwner(owners.get(second)!), true);
+      assertEquals((await statusOf(second)).status, "waiting_capacity");
+
+      await opened.merge();
+
+      const woken = await statusOf(second);
+      assertEquals([woken.status, woken.seatWait ?? null], ["queued", null]);
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name: "a run is never held by its own place in a counter",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const race = await seatRace(fixture, {
+        counterLimits: [{ counter: "items_held", max: 1, seats: ["writer"] }],
+      });
+      const { statusOf, startedRun, waitingRun } = race;
+      assertEquals(
+        (await statusOf(waitingRun)).seatWait,
+        writerWait("counter", { counter: "items_held" }),
+      );
+      await startHolderAndParkWaiter(race);
+
+      await cancelRun(fixture, startedRun);
+      assertEquals((await statusOf(waitingRun)).status, "queued");
     }, { env: presetBudgetEnv }),
 });

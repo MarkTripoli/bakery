@@ -57,6 +57,7 @@ export type {
   WorkflowNode,
   WorkflowOutputSlot,
   WorkflowReferenceNode,
+  WorkflowRouteCounterLimit,
   WorkflowRouteGate,
   WorkflowRouteHandoff,
   WorkflowRouteNode,
@@ -126,9 +127,16 @@ export {
   parseStepKey,
   routeExits,
   routeSeatCapacities,
+  routeTeamLimits,
   WorkflowStepKeyError,
 } from "./plan.ts";
-export type { PlanStep, WorkflowPlan } from "./plan.ts";
+export type { PlanStep, RouteTeamLimits, WorkflowPlan } from "./plan.ts";
+export {
+  isWorkflowCounterKey,
+  WORKFLOW_COUNTER_KEYS,
+  WORKFLOW_COUNTERS,
+} from "./counters.ts";
+export type { WorkflowCounter, WorkflowCounterKey } from "./counters.ts";
 export {
   boundStepConnections,
   DEFAULT_STEP_FILES,
