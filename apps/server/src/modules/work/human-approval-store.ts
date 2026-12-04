@@ -10,7 +10,6 @@ import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { mayActOnQuestion } from "../auth/application/run-grants.ts";
-import { wakeSeatWaiters } from "../workflow-adapter/seat-capacity.ts";
 import { internalContext, liveActor } from "../workflows/automations/start.ts";
 import type { OrganizationActor } from "../auth/application/authority.ts";
 import {
@@ -489,10 +488,6 @@ async function recordOutcome(
       status,
     ],
   );
-  await wakeSeatWaiters(transaction, {
-    organizationId: input.organizationId,
-    runId: input.runId,
-  });
 }
 
 /**

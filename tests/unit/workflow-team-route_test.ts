@@ -304,23 +304,23 @@ Deno.test("a seat's limit reads up to n at once, alone or beside its gate", () =
     ),
   });
   const seat = (id: string) => route.seats.find((one) => one.id === id)!;
-  assertEquals(capacityLine(seat("writer"), say), "Up to 3 at once");
-  assertEquals(capacityInline(seat("writer"), say), "up to 3 at once");
+  assertEquals(capacityLine(seat("writer"), say), "Up to 3 at once");
+  assertEquals(capacityInline(seat("writer"), say), "up to 3 at once");
   assertEquals(
     seatGateLine(route, seat("writer"), say, "en"),
-    "Up to 3 at once",
+    "Up to 3 at once",
   );
   assertEquals(
     seatGateLine(route, seat("reviewer"), say, "en"),
-    "Up to 2 at once · only after Writer",
+    "Up to 2 at once · only after Writer",
   );
   assertEquals(capacityLine(seat("lead"), say), undefined);
   assertEquals(seatGateLine(route, seat("lead"), say, "en"), undefined);
   assertEquals(
     teamSeatRows(route, say, "en").map((row) => [row.id, row.capacity]),
     [
-      ["writer", "Up to 3 at once"],
-      ["reviewer", "Up to 2 at once"],
+      ["writer", "Up to 3 at once"],
+      ["reviewer", "Up to 2 at once"],
       ["lead", undefined],
       ["spare", undefined],
     ],

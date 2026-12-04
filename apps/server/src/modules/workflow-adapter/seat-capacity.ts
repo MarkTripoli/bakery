@@ -17,7 +17,13 @@ export type SeatWait = Readonly<
 >;
 
 const LIVE_STEP_STATUSES = ["pending", "running", "waiting"] as const;
-const ENDED_RUN_STATUSES = ["completed", "failed", "canceled"] as const;
+const ENDED_RUN_STATUSES = [
+  "completed",
+  "failed",
+  "canceled",
+  "blocked",
+  "needs_human",
+] as const;
 
 const REGEX_META = /[.*+?^${}()|[\]\\]/g;
 
@@ -221,6 +227,24 @@ type Waiter = Readonly<{
   seat: SeatPlace;
 }>;
 
+export async function listSeatWaitingWorkflows(
+  database: PgTransactionClient,
+): Promise<readonly Readonly<{ organizationId: string; runId: string }>[]> {
+  const found = await database.query<
+    { organizationId: string; runId: string }
+  >(
+    `select distinct on (run.organization_id, version.workflow_id)
+            run.organization_id as "organizationId", run.id as "runId"
+       from bakery.workflow_runs run
+       join bakery.workflow_versions version
+         on version.organization_id = run.organization_id
+        and version.id = run.workflow_version_id
+      where run.status = 'waiting_capacity' and run.seat_wait is not null
+      order by run.organization_id, version.workflow_id, run.updated_at`,
+  );
+  return found.rows;
+}
+
 export async function wakeSeatWaiters(
   transaction: PgTransactionClient,
   input: Readonly<{ organizationId: string; runId: string }>,
@@ -268,7 +292,8 @@ export async function wakeSeatWaiters(
              and own_version.id = own_run.workflow_version_id
            where own_run.organization_id = $1 and own_run.id = $2)
         and run.status = 'waiting_capacity' and run.seat_wait is not null
-        and run.engine_owner_token is null
+        and (run.engine_owner_token is null
+             or run.engine_owner_lease_expires_at <= clock_timestamp())
       order by run.updated_at asc, run.id asc
         for update of run skip locked`,
     [input.organizationId, input.runId],
