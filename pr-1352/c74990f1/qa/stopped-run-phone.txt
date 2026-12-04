@@ -1,0 +1,99 @@
+Add upload retry
+
+inspection-2a261072-d0f1-4669-b43d-b83243c7bf3f · inspection-2a261072-d0f1-4669-b43d-b83243c7bf3f
+
+1
+Discuss
+Plan
+Implement
+Review
+
+Review · Automatic
+
+Participants (1)
+
+I3
+
+Task brief
+
+Retry failed uploads twice.
+
+No messages yet. Say what you want done, or ask the agent to plan it.
+Plan
+No plan to approve
+Current run
+Failed
+
+Send a message to try again.
+
+Phase 2 of 2: Show retries
+
+Current run: Failed
+Repair review · phase 2 of 2
+
+Show retries
+
+Completed
+
+Round 2 of 2
+
+13 s
+
+Reviewed in a fresh session that didn't see how it was built.
+
+What it was given
+Dec 4, 2026, 2:13 AM
+Repair check · phase 2 of 2 · round 1
+
+Show retries
+
+Completed
+Dec 4, 2026, 2:13 AM
+Repair implement · phase 2 of 2 · round 1
+
+Show retries
+
+Completed
+What it was given
+Dec 4, 2026, 2:13 AM
+Earlier steps (7)
+Step
+Write task brief
+Implement · phase 1 of 2
+Check · phase 1 of 2
+Review · phase 1 of 2 · round 1
+Implement · phase 2 of 2
+Check · phase 2 of 2
+Review · phase 2 of 2 · round 1
+Repair implement · phase 2 of 2 · round 1
+Repair check · phase 2 of 2 · round 1
+Repair review · phase 2 of 2 · round 2
+Nothing here yet
+Messages and the agent's work appear here as the session runs.
+Raw output
+Delivery
+Bakery could not fix phase 2: Show retries
+
+It stopped after 1 try. Nothing was merged. Send a message to say what to do next.
+
+Tell Bakery what to change
+Give Bakery more tries
+
+Needs attention
+
+Review finding
+
+src/upload.ts:40
+
+The retry loop never stops when the provider keeps failing.
+
+2 checks passed
+
+What Bakery tried
+Details
+Run details
+Discuss
+Ask agent
+Send
+
+Shared conversation. Messages are visible to this task's participants.

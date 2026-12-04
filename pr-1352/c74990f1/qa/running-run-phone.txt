@@ -1,0 +1,91 @@
+Add upload retry
+
+inspection-2a261072-d0f1-4669-b43d-b83243c7bf3f · inspection-2a261072-d0f1-4669-b43d-b83243c7bf3f
+
+Discuss
+Plan
+Implement
+Review
+
+Implement · Automatic
+
+Participants (1)
+
+I3
+
+Task brief
+
+Retry failed uploads twice.
+
+No messages yet. Say what you want done, or ask the agent to plan it.
+Plan
+No plan yet
+Current run
+Running
+
+Started 2:12 AM
+
+Run actions
+
+Phase 1 of 2: Retry uploads
+
+You cannot redirect this run while it works. Your message is saved and the agent reads it at its next step.
+Current run: Running
+Review · phase 1 of 2
+
+Retry uploads
+
+Reviewing
+
+Round 1 of 2
+
+20 s
+
+Reviewed in a fresh session that didn't see how it was built.
+
+What it was given
+Dec 4, 2026, 2:12 AM
+Check · phase 1 of 2
+
+Retry uploads
+
+Completed
+Dec 4, 2026, 2:12 AM
+Implement · phase 1 of 2
+
+Retry uploads
+
+Completed
+What it was given
+Dec 4, 2026, 2:12 AM
+Write task brief
+Completed
+Dec 4, 2026, 2:12 AM
+Step
+Write task brief
+Implement · phase 1 of 2
+Check · phase 1 of 2
+Review · phase 1 of 2 · round 1
+Nothing here yet
+Messages and the agent's work appear here as the session runs.
+Raw output
+Delivery
+Checking the changes
+
+Nothing for you to do yet.
+
+2 checks passed
+
+Review not started
+
+Details
+Run details
+
+Waiting to start…
+
+A run is in progress. Your message is saved and the agent reads it at its next step.
+Discuss
+Ask agent
+Send
+
+Shared conversation. Messages are visible to this task's participants.
