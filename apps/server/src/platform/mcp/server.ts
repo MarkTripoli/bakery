@@ -7,6 +7,7 @@ import {
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { StandardError } from "@bakery/contracts/http";
+import { readBoundedBody } from "../../modules/integrations/intake-body.ts";
 import {
   challengeResponse,
   guardMcpRequest,
@@ -24,8 +25,22 @@ import {
 import type { McpToolRunner } from "./tools.ts";
 import type { McpCallTrace } from "./trace.ts";
 
-/** A tool call is a few hundred bytes; anything larger is not one. */
 const MAX_REQUEST_BYTES = 64 * 1024;
+
+function requestTooLarge(): Response {
+  return jsonError(413, "payload_too_large", "The request is too large.");
+}
+
+async function readRequest(request: Request) {
+  try {
+    return await readBoundedBody(request, MAX_REQUEST_BYTES);
+  } catch (error) {
+    if (error instanceof StandardError && error.code === "BODY_TOO_LARGE") {
+      return undefined;
+    }
+    throw error;
+  }
+}
 
 const TOOL_METADATA: Readonly<
   Record<McpTool, { title: string; description: string }>
@@ -310,17 +325,11 @@ export function createMcpRoutes(options: {
     const granted = await guardMcpRequest(request, options.guard);
     if (granted instanceof Response) return granted;
 
-    const declared = Number(request.headers.get("content-length") ?? "0");
-    if (declared > MAX_REQUEST_BYTES) {
-      return jsonError(413, "payload_too_large", "The request is too large.");
-    }
-    const text = await request.clone().text();
-    if (text.length > MAX_REQUEST_BYTES) {
-      return jsonError(413, "payload_too_large", "The request is too large.");
-    }
+    const body = await readRequest(request);
+    if (!body) return requestTooLarge();
     let message: unknown;
     try {
-      message = JSON.parse(text);
+      message = JSON.parse(new TextDecoder().decode(body));
     } catch {
       message = undefined;
     }
@@ -414,7 +423,14 @@ export function createMcpRoutes(options: {
       { legacy: "reject", responseMode: "json", maxSubscriptions: 0 },
     );
     try {
-      return await handler.fetch(request);
+      return await handler.fetch(
+        new Request(request.url, {
+          method: request.method,
+          headers: request.headers,
+          body,
+          signal: request.signal,
+        }),
+      );
     } finally {
       await handler.close();
     }
