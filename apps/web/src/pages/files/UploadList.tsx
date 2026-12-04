@@ -1,3 +1,4 @@
+import { LAZY_CONTEXT_INPUT_BYTES } from "@bakery/contracts/worker-input-read";
 import { formatNumber } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -50,6 +51,7 @@ function UploadRow(
     if (failure.reason === "tooLarge" || failure.reason === "overTotal") {
       return translate(`files.upload.${failure.reason}`, {
         limit: size(failure.limitBytes),
+        small: size(LAZY_CONTEXT_INPUT_BYTES),
       });
     }
     if (failure.reason === "quota") {

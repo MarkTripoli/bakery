@@ -1861,7 +1861,11 @@ test("an attached file is uploaded, saved on the task and given to the run (#446
   const server = await mockAttaching(page, { holdParts: true });
   await page.goto("/tasks/new");
   await fill(page);
-  await expect(page.getByText("Up to 10 files, 1 KB each and 2 KB together."))
+  await expect(
+    page.getByText(
+      "Up to 10 files, 1 KB each. Files of 8 MB or less can add up to 2 KB.",
+    ),
+  )
     .toBeVisible();
   await attach(page, textFile("notes.txt"));
   const list = attachedList(page);
@@ -1939,7 +1943,7 @@ test("files past the total for one run are refused until room is made (#446)", a
   await attach(page, textFile("third.txt", "c".repeat(400)));
   await expect(
     list.getByText(
-      "This file would take the attached files past 2 KB together. Remove a file, then try again.",
+      "Files of 8 MB or less can add up to 2 KB, and this one would go past that. Remove one of them, then try again.",
     ),
   ).toBeVisible();
   await field.start(page).click();
@@ -1984,7 +1988,7 @@ test("a run refused for its attached files says why on the task page (#446)", as
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   await expect(
     page.locator('[data-ui-region="start-run"]').getByText(
-      "The attached files and folders are more than one run takes, so the run didn't start. Create a new task with fewer or smaller files.",
+      "The attached files and folders are more than one run takes, so the run didn't start. Create a new task with fewer files.",
     ),
   ).toBeVisible();
   await still(page, "task-attach-run-refused");

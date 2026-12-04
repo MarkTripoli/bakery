@@ -1,3 +1,4 @@
+import { readsByRange } from "@bakery/contracts/worker-input-read";
 import type {
   ApiFailure,
   ApiResult,
@@ -420,8 +421,8 @@ export class Uploads {
       throw new Failed({ reason: "tooLarge", limitBytes: most });
     }
     if (
-      attaching &&
-      this.#attachedBesides(job) + job.file.size >
+      attaching && !readsByRange(job.file.size) &&
+      this.#readWholeBesides(job) + job.file.size >
         limits.maxAttachmentsTotalBytes
     ) {
       throw new Failed({
@@ -481,11 +482,12 @@ export class Uploads {
     ).id;
   }
 
-  #attachedBesides(job: Job): number {
+  #readWholeBesides(job: Job): number {
     return this.#jobs.reduce(
       (total, other) =>
         other !== job && other.target.kind === "attachment" &&
-          other.state.step !== "failed" && other.limitBytes > 0
+          other.state.step !== "failed" && other.limitBytes > 0 &&
+          !readsByRange(other.file.size)
           ? total + other.file.size
           : total,
       0,

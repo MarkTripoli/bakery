@@ -12,6 +12,7 @@ import {
   type UploadFiles,
   Uploads,
 } from "../../apps/web/src/pages/files/uploads.ts";
+import { LAZY_CONTEXT_INPUT_BYTES } from "@bakery/contracts/worker-input-read";
 
 type Call = {
   readonly name: string;
@@ -172,16 +173,18 @@ Deno.test("a file attached to a new task is uploaded and not saved into a folder
   assertEquals(uploads.unsaved(), false);
 });
 
-function attaching() {
+function attaching(
+  caps = {
+    maxFileBytes: 40,
+    maxAttachmentBytes: 10,
+    maxAttachmentsTotalBytes: 15,
+    partBytes: 40,
+  },
+) {
   const answer = (data: unknown) => () => Promise.resolve({ ok: true, data });
   const uploads = new Uploads({
     files: {
-      uploadLimits: answer({
-        maxFileBytes: 40,
-        maxAttachmentBytes: 10,
-        maxAttachmentsTotalBytes: 15,
-        partBytes: 40,
-      }),
+      uploadLimits: answer(caps),
       startUpload: answer({ id: "session-1" }),
       uploadPart: answer({}),
       completeUpload: answer({ id: "blob-1" }),
@@ -212,6 +215,27 @@ function attaching() {
     );
   return { uploads, settled, add, states };
 }
+
+Deno.test("a file the run reads by range stays outside the total the small ones share (#446)", async () => {
+  const run = attaching({
+    maxFileBytes: 2 * LAZY_CONTEXT_INPUT_BYTES,
+    maxAttachmentBytes: 2 * LAZY_CONTEXT_INPUT_BYTES,
+    maxAttachmentsTotalBytes: 15,
+    partBytes: 2 * LAZY_CONTEXT_INPUT_BYTES,
+  });
+  run.add("first.txt", 9);
+  run.add("ranged.bin", LAZY_CONTEXT_INPUT_BYTES + 1);
+  run.add("second.txt", 6);
+  run.add("whole.bin", LAZY_CONTEXT_INPUT_BYTES);
+  await run.settled();
+  assertEquals(run.states(), [
+    "uploaded",
+    "uploaded",
+    "uploaded",
+    { reason: "overTotal", limitBytes: 15 },
+  ]);
+  run.uploads.close();
+});
 
 Deno.test("an attachment is held to the cap for one file and for the run (#446)", async () => {
   const run = attaching();

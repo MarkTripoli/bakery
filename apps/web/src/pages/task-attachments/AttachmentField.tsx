@@ -1,4 +1,5 @@
 import type { Ref } from "react";
+import { LAZY_CONTEXT_INPUT_BYTES } from "@bakery/contracts/worker-input-read";
 import { useQuery } from "@tanstack/react-query";
 import { formatNumber } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
@@ -62,6 +63,7 @@ export function AttachmentField(
           : t("tasks.composer.attach.help", {
             count: MAX_ATTACHMENTS,
             limit: size(limits.data.maxAttachmentBytes),
+            small: size(LAZY_CONTEXT_INPUT_BYTES),
             total: size(limits.data.maxAttachmentsTotalBytes),
           })}
       </UI.Text>
@@ -133,7 +135,10 @@ function AttachmentRow(
         failure.reason === "tooLarge"
           ? "tasks.composer.attach.tooLarge"
           : "files.upload.overTotal",
-        { limit: size(failure.limitBytes) },
+        {
+          limit: size(failure.limitBytes),
+          small: size(LAZY_CONTEXT_INPUT_BYTES),
+        },
       );
     }
     if (failure.reason === "quota") {
