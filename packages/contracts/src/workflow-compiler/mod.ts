@@ -154,3 +154,4 @@ export {
   DOCUMENT_OUTPUT_ACTIONS,
   documentOutputSlot,
 } from "./document-slots.ts";
+export { isReviewerStep } from "./passes/reviewer-inputs.ts";

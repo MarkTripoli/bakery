@@ -8,6 +8,7 @@ import {
 import {
   artifactKindDefinitionDefects,
   BUILT_IN_ARTIFACT_KINDS,
+  isWriterPrivateKind,
 } from "../../packages/contracts/src/artifact-kinds.ts";
 import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
@@ -277,7 +278,7 @@ Deno.test("every document a Deliver template writes names one of Bakery's kinds 
     if (Array.isArray(value)) return value.forEach(visit);
     if (typeof value !== "object" || value === null) return;
     const node = value as Record<string, unknown>;
-    if (node.uses === "agent.freeform") {
+    if (typeof node.uses === "string" && Array.isArray(node.outputs)) {
       for (const slot of node.outputs as readonly { kind: string }[]) {
         kinds.push(slot.kind);
       }
@@ -287,7 +288,9 @@ Deno.test("every document a Deliver template writes names one of Bakery's kinds 
   for (const id of DELIVER_TEMPLATE_IDS) visit(deliverTemplateDefinition(id));
   assertEquals(
     [...new Set(kinds)].sort(),
-    [...BUILT_IN_ARTIFACT_KINDS.keys()].sort(),
+    [...BUILT_IN_ARTIFACT_KINDS.values()]
+      .filter((definition) => !isWriterPrivateKind(definition))
+      .map((definition) => definition.key).sort(),
   );
   for (const definition of BUILT_IN_ARTIFACT_KINDS.values()) {
     assertEquals(artifactKindDefinitionDefects(definition), [], definition.key);
