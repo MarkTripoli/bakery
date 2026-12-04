@@ -45,6 +45,7 @@ export async function pinnedBrief(): Promise<PinnedBrief> {
     withContext: (assignment) => ({
       ...assignment,
       contextInputs: [{
+        entryKind: "file" as const,
         slot: "brief",
         path: "brief.md",
         digest,
@@ -88,6 +89,7 @@ export async function pinnedInput(options: {
       ({
         ...assignment,
         contextInputs: [{
+          entryKind: "file" as const,
           slot: options.slot,
           path: options.path,
           digest,

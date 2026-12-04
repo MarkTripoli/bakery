@@ -948,6 +948,7 @@ export function registerRunnerCases(): void {
         const text = new TextEncoder().encode("the brief");
         const digest = await sha256Bytes(text);
         const pin = {
+          entryKind: "file" as const,
           slot: "brief",
           path: "brief",
           digest,
@@ -1023,6 +1024,7 @@ export function registerRunnerCases(): void {
           assignment: (assignment) => ({
             ...assignment,
             contextInputs: [{
+              entryKind: "file" as const,
               slot: "brief",
               path: "brief",
               digest,

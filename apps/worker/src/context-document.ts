@@ -16,6 +16,7 @@ export type ContextInputEntry = {
   readonly digest: string;
   readonly sizeBytes: number;
   readonly mediaType: string;
+  readonly inFolder?: boolean;
 };
 
 export type ContextFactEntry = {
@@ -146,7 +147,7 @@ export function validateContextDocument(
   document: ContextDocument,
 ): ContextFault | null {
   if (document.goal.trim() === "") return { reason: "context_goal_missing" };
-  const slots = new Set<string>();
+  const slots = new Map<string, boolean>();
   const paths = new Set<string>();
   for (const input of document.inputs) {
     // A slot is how the reader knows WHAT it is reading, so an empty one is as
@@ -159,9 +160,12 @@ export function validateContextDocument(
     if (!isSafeRelativePath(input.path)) {
       return { reason: "context_input_path_unsafe" };
     }
-    if (slots.has(input.slot)) return { reason: "context_input_slot_repeated" };
+    const inFolder = input.inFolder === true;
+    if (slots.has(input.slot) && !(inFolder && slots.get(input.slot))) {
+      return { reason: "context_input_slot_repeated" };
+    }
     if (paths.has(input.path)) return { reason: "context_input_path_repeated" };
-    slots.add(input.slot);
+    slots.set(input.slot, inFolder);
     paths.add(input.path);
   }
   return null;
