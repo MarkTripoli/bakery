@@ -8246,7 +8246,8 @@
         "INSTALLATION_QUIESCED",
         "INSTALLATION_RESTORING",
         "ARTIFACT_CONTENT_MISMATCH",
-        "DEPENDENCY_UNAVAILABLE"
+        "DEPENDENCY_UNAVAILABLE",
+        "STORAGE_FILE_TOO_LARGE"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -40385,7 +40386,7 @@
               "description": "Precondition failed (PRECONDITION_FAILED)."
             },
             "422": {
-              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH, STORAGE_FILE_TOO_LARGE)."
             },
             "428": {
               "description": "Precondition required (PRECONDITION_REQUIRED)."
