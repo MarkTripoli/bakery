@@ -1,3 +1,7 @@
+import {
+  LAZY_CONTEXT_INPUT_BYTES,
+  readsByRange,
+} from "@bakery/contracts/worker-input-read";
 import type { PgTransactionClient } from "@bakery/persistence";
 import {
   folderInputDigest,
@@ -8,8 +12,13 @@ import {
 } from "../knowledge/storage-folder-input.ts";
 
 export const MAX_FOLDER_INPUT_FILES = 200;
-export const MAX_FOLDER_INPUT_FILE_BYTES = 8 * 1024 * 1024;
-export const MAX_FOLDER_INPUT_TOTAL_BYTES = 32 * 1024 * 1024;
+export const MAX_RUN_INPUT_WHOLE_BYTES = 32 * 1024 * 1024;
+
+function wholeReadBytes(files: readonly FolderInputFile[]): number {
+  return files
+    .filter((file) => !readsByRange(file.sizeBytes))
+    .reduce((sum, file) => sum + file.sizeBytes, 0);
+}
 
 export type FolderSnapshot = Readonly<{
   id: string;
@@ -60,11 +69,7 @@ export async function snapshotInputFolder(
     }
     files.push(entry.file);
   }
-  const total = files.reduce((sum, file) => sum + file.sizeBytes, 0);
-  if (
-    total > MAX_FOLDER_INPUT_TOTAL_BYTES ||
-    files.some((file) => file.sizeBytes > MAX_FOLDER_INPUT_FILE_BYTES)
-  ) {
+  if (wholeReadBytes(files) > MAX_RUN_INPUT_WHOLE_BYTES) {
     return "input_storage_folder_too_large";
   }
   return {
@@ -88,14 +93,14 @@ export async function runExceedsInputBounds(
   const records = await transaction.query<{ bytes: string }>(
     `select coalesce(sum(size_bytes), 0)::text as bytes
        from bakery.run_input_pins
-      where organization_id = $1 and run_id = $2`,
-    [options.organizationId, options.runId],
+      where organization_id = $1 and run_id = $2 and size_bytes <= $3`,
+    [options.organizationId, options.runId, LAZY_CONTEXT_INPUT_BYTES],
   );
-  const working = files
-    .filter((file) => file.artifactId === null)
-    .reduce((sum, file) => sum + file.sizeBytes, 0);
+  const working = wholeReadBytes(
+    files.filter((file) => file.artifactId === null),
+  );
   return working + Number(records.rows[0]?.bytes ?? 0) >
-    MAX_FOLDER_INPUT_TOTAL_BYTES;
+    MAX_RUN_INPUT_WHOLE_BYTES;
 }
 
 export async function filesAddedSinceFolderPin(
