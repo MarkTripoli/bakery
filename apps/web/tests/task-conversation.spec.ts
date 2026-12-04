@@ -6496,10 +6496,13 @@ const videoRead = (overrides: Record<string, unknown> = {}) => ({
     },
   ],
   cuts: [],
+  recutLimit: 3,
+  stoppedAtCap: false,
   ...overrides,
 });
 
 const videoPanel = (page: Page) => page.getByRole("region", { name: "Video" });
+const videoSpend = (page: Page) => page.locator("[data-video-spend]");
 
 test.describe("a video task", () => {
   test("shows six stages, spend against the cap and each scene's state (#442)", async ({ page }) => {
@@ -6517,9 +6520,19 @@ test.describe("a video task", () => {
       }
     }
     const panel = videoPanel(page);
-    await expect(panel.getByText("Spent $3.10 of $20.00")).toBeVisible();
+    await expect(videoSpend(page).getByText("Spent $3.10 of $20.00"))
+      .toBeVisible();
+    await expect(panel.getByText(/Spent/)).toHaveCount(0);
     await expect(panel.getByText("1 of 4 scenes ready")).toBeVisible();
     const row = (n: number) => panel.locator(`[data-scene="${n}"]`);
+    const tone = (n: number) =>
+      row(n).locator('[data-ui-component="badge"]').getAttribute(
+        "data-variant",
+      );
+    expect(await tone(1)).toBe("success");
+    expect(await tone(2)).toBe("information");
+    expect(await tone(3)).toBe("danger");
+    expect(await tone(4)).toBe("neutral");
     await expect(row(1)).toContainText("Ready");
     await expect(row(1)).toContainText("0:06");
     await expect(row(2)).toContainText("Rendering");
@@ -6537,26 +6550,94 @@ test.describe("a video task", () => {
     await still(page, "task-video-scenes");
   });
 
-  test("close to the cap it warns, and at the cap it says the run stopped (#442)", async ({ page }) => {
+  test("close to the cap the header warns, and says the run stopped only when the cap stopped it (#442)", async ({ page }) => {
+    const stopped =
+      "Stopped at the cost cap. Raise the budget, then send a message with Ask agent to start a new run.";
+    const reread = async (read: Record<string, unknown>) => {
+      await page.unroute(`**/v1/runs/${runId}/media`);
+      await page.route(
+        `**/v1/runs/${runId}/media`,
+        (route) => route.fulfill({ json: read }),
+      );
+      await page.reload();
+    };
     await openContentRun(page, [["brief", "completed"]], {
       task: { ...videoTask, status: "active", currentRunId: runId },
     }, videoRead({ spentUsd: "17.000000" }));
     await expect(
-      videoPanel(page).getByText(
+      videoSpend(page).getByText(
         "Close to the cap. The run stops if it reaches $20.00.",
       ),
     ).toBeVisible();
-    await page.unroute(`**/v1/runs/${runId}/media`);
-    await page.route(
-      `**/v1/runs/${runId}/media`,
-      (route) => route.fulfill({ json: videoRead({ spentUsd: "20.000000" }) }),
+    await reread(videoRead({ spentUsd: "20.000000" }));
+    await expect(videoSpend(page).getByText("Spent $20.00 of $20.00"))
+      .toBeVisible();
+    await expect(page.getByText(stopped)).toHaveCount(0);
+    await reread(videoRead({ spentUsd: "20.000000", stoppedAtCap: true }));
+    await expect(videoSpend(page).getByText(stopped)).toBeVisible();
+    await expect(videoPanel(page).getByText(stopped)).toHaveCount(0);
+  });
+
+  test("the scenes fit the side pane as rows, with nothing cut off (#442)", async ({ page }) => {
+    await openContentRun(
+      page,
+      [["brief", "completed"]],
+      {
+        task: { ...videoTask, status: "active", currentRunId: runId },
+      },
+      videoRead({
+        scenes: videoRead().scenes.map((scene) => ({
+          ...scene,
+          shows: scene.shows === null
+            ? null
+            : "The operator opens the dashboard and the upload resumes after a dropped connection",
+        })),
+      }),
     );
-    await page.reload();
-    await expect(
-      videoPanel(page).getByText(
-        "Stopped at the cost cap. Raise the budget, then send a message with Ask agent to start a new run.",
-      ),
-    ).toBeVisible();
+    const panel = videoPanel(page);
+    const row = panel.locator('[role="listitem"][data-scene="1"]');
+    await expect(row).toContainText("Scene 1");
+    await expect(row).toContainText("Ready");
+    await expect(row).toContainText("The operator opens the dashboard");
+    await expect(row).toContainText("0:06 · $0.40");
+    await expect(panel.locator('[data-scene="2"]')).toContainText("$0.50");
+    await expect(panel.locator("table")).toHaveCount(0);
+    const overflow = await panel.evaluate((region) => {
+      const edge = region.getBoundingClientRect().right;
+      return [...region.querySelectorAll("*")].some((node) =>
+        node.getBoundingClientRect().right > edge + 0.5
+      ) || document.documentElement.scrollWidth > globalThis.innerWidth;
+    });
+    expect(overflow).toBe(false);
+    await page.mouse.move(5, 5);
+    await still(page, "task-video-scene-rows");
+  });
+
+  test("a re-cut shows the Cut stage while the approval is done (#442)", async ({ page }) => {
+    const done = (key: string) => ({ key, state: "done" });
+    await openContentRun(
+      page,
+      [["brief", "completed"]],
+      {
+        task: { ...videoTask, status: "active", currentRunId: runId },
+      },
+      videoRead({
+        scenes: [],
+        stages: [
+          done("script"),
+          done("storyboard"),
+          done("scenes"),
+          { key: "cut", state: "running" },
+          done("approve"),
+          { key: "publish", state: "waiting" },
+        ],
+      }),
+    );
+    if (isPhone(page)) {
+      await expect(stageStrip(page)).toContainText("Cut");
+    } else {
+      await expect(stageStrip(page)).toContainText("4 · Cut · Current stage");
+    }
   });
 
   test("shows no stages until the video read arrives, never Written content's (#442)", async ({ page }) => {
@@ -6585,6 +6666,108 @@ test.describe("a video task", () => {
     await expect(videoPanel(page)).toHaveCount(0);
   });
 });
+
+const lastCutArtifactId = "00000000-0000-4000-8000-000000000781";
+
+const videoCut = (
+  number: number,
+  decided: boolean,
+  durationMs = 30_000,
+) => ({
+  number,
+  artifactId: lastCutArtifactId,
+  artifactVersionId: `00000000-0000-4000-8000-00000000078${number + 1}`,
+  publicationStatus: "current",
+  durationMs,
+  sizeBytes: DEMO_WEBM.length,
+  mediaType: "video/webm",
+  createdAt: stamp(20 + number),
+  decision: decided ? "request_changes" : null,
+  decidedBy: decided ? principalId : null,
+  decidedAt: decided ? stamp(21 + number) : null,
+  decisionNote: decided ? "Shorter, please." : null,
+});
+
+async function openVideoApproval(
+  page: Page,
+  cuts: readonly ReturnType<typeof videoCut>[],
+  probe: Record<string, unknown> | null = null,
+) {
+  const shown = cuts[0]!.artifactVersionId;
+  const cutDigest = createHash("sha256").update(DEMO_WEBM).digest("hex");
+  const done = (key: string) => ({ key, state: "done" });
+  await openContentRun(
+    page,
+    [["brief", "completed"], ["approve", "waiting"]],
+    {
+      task: { ...videoTask, status: "active", currentRunId: runId },
+      approvals: [
+        approval(1, {
+          prompt: "Approve the cut before it is published.",
+          subjectType: "run_step",
+          subjectId: runId,
+          runId,
+          scope: { stage: "step" },
+          expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+        }),
+      ],
+    },
+    videoRead({
+      stages: [
+        done("script"),
+        done("storyboard"),
+        done("scenes"),
+        done("cut"),
+        { key: "approve", state: "running" },
+        { key: "publish", state: "waiting" },
+      ],
+      scenes: [],
+      cuts,
+    }),
+  );
+  await page.route(
+    `**/v1/artifacts/${lastCutArtifactId}/versions*`,
+    (route) =>
+      route.fulfill({
+        json: page_([{
+          ...versionFixture(
+            { ...notesArtifact, id: lastCutArtifactId },
+            shown,
+            cuts[0]!.number,
+            "video/webm",
+            DEMO_WEBM.length,
+          ),
+          sha256: cutDigest,
+        }]),
+      }),
+  );
+  await page.route(
+    `**/v1/artifact-versions/${shown}/probe`,
+    (route) =>
+      probe === null
+        ? route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          json: problem(404, "RESOURCE_NOT_FOUND"),
+        })
+        : route.fulfill({ json: probe }),
+  );
+  await page.route(
+    `**/v1/artifact-versions/${shown}/content*`,
+    (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          "content-type": "video/webm",
+          "content-length": String(DEMO_WEBM.length),
+          etag: `"${cutDigest}"`,
+        },
+        body: DEMO_WEBM,
+      }),
+  );
+  await page.getByRole("button", { name: "Review the video" }).click();
+  return page.locator('[data-ui-region="step-approval"]');
+}
 
 test.describe("a video task's approval", () => {
   test("plays the latest cut above Approve and lists the earlier cut (#442)", async ({ page }) => {
@@ -6717,6 +6900,82 @@ test.describe("a video task's approval", () => {
     await expect(ask.getByLabel("What to change")).toBeVisible();
     await page.mouse.move(5, 5);
     await still(page, "task-video-request-changes");
+  });
+
+  test("past the re-cut limit Request changes says it is the last round and promises no new cut (#442)", async ({ page }) => {
+    const pane = await openVideoApproval(page, [
+      videoCut(4, false),
+      videoCut(3, true),
+      videoCut(2, true),
+      videoCut(1, true),
+    ]);
+    await expect(pane.locator("[data-video-cut]")).toContainText("Cut 4");
+    await page.getByRole("button", { name: "Request changes" }).click();
+    const ask = page.getByRole("alertdialog", {
+      name: "Ask for changes to the video?",
+    });
+    await expect(
+      ask.getByText(
+        "This is the last round. If you ask for changes, the run stops without publishing a video.",
+      ),
+    ).toBeVisible();
+    await expect(
+      ask.getByText("An editor agent re-cuts the video from your note."),
+    ).toHaveCount(0);
+    await ask.getByLabel("What to change").fill("Brighter, please.");
+    await ask.getByRole("button", { name: "Ask for changes" }).click();
+    const said = page.locator(
+      '[data-ui-region="step-approval-announcement"]',
+    );
+    await expect(said).toHaveText(
+      "Changes asked for. That was the last re-cut, so the run stopped without publishing.",
+    );
+    await expect(page.getByText(/making cut 5/)).toHaveCount(0);
+  });
+
+  test("before the limit Request changes still promises the next cut (#442)", async ({ page }) => {
+    await openVideoApproval(page, [
+      videoCut(3, false),
+      videoCut(2, true),
+      videoCut(1, true),
+    ]);
+    await page.getByRole("button", { name: "Request changes" }).click();
+    const ask = page.getByRole("alertdialog", {
+      name: "Ask for changes to the video?",
+    });
+    await expect(
+      ask.getByText("An editor agent re-cuts the video from your note."),
+    ).toBeVisible();
+    await ask.getByLabel("What to change").fill("Brighter, please.");
+    await ask.getByRole("button", { name: "Ask for changes" }).click();
+    await expect(
+      page.locator('[data-ui-region="step-approval-announcement"]'),
+    ).toHaveText(
+      "Changes asked for. An editor agent is making cut 4 from your note.",
+    );
+  });
+
+  test("the cut player states each fact once (#442)", async ({ page }) => {
+    const pane = await openVideoApproval(page, [videoCut(1, false)], {
+      status: "described",
+      kind: "video",
+      mediaType: "video/webm",
+      byteLength: DEMO_WEBM.length,
+      width: null,
+      height: null,
+      durationMs: 30_000,
+      lineCount: null,
+      utf8: null,
+      code: null,
+      limit: null,
+      probedAt: stamp(21),
+    });
+    const player = pane.locator("[data-video-cut]");
+    await expect(pane.locator("video")).toBeVisible();
+    await expect(player).toContainText("0:30");
+    const text = (await player.innerText()).replace(/\s+/g, " ");
+    expect(text.match(/0:30/g)?.length ?? 0).toBe(1);
+    expect(text).not.toContain("30 s");
   });
 
   test("after Request changes the run says which cut is being made, not that it ended (#442)", async ({ page }) => {

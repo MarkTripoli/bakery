@@ -57,6 +57,7 @@ import {
   approvalSubject,
 } from "./task-step-approval/approval-copy.ts";
 import { useRunMedia } from "./task-media/RunMediaPanel.tsx";
+import { recuttingCut } from "./task-media/recut-limit.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
@@ -301,10 +302,7 @@ export function TaskRunSection(
     : stepName(null);
   const videoRead = useRunMedia(content ? runId : null).data;
   const video = videoRead !== undefined;
-  const recutCut = videoRead?.cuts[0];
-  const recutting = recutCut?.decision === "request_changes"
-    ? recutCut.number + 1
-    : null;
+  const recutting = recuttingCut(videoRead);
   const copy = approvalCopy(
     t,
     approvalSubject(content, video),

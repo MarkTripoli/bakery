@@ -10,12 +10,12 @@ import { formatFileSize } from "../file-size.ts";
 
 type Scene = RunMediaResponse["scenes"][number];
 
-const SCENE_STATUS = {
-  waiting: "queued",
-  rendering: "active",
-  ready: "healthy",
-  failed: "failed",
-} as const satisfies Record<Scene["state"], UI.StatusBadgeProps["status"]>;
+const SCENE_TONE = {
+  waiting: "neutral",
+  rendering: "information",
+  ready: "success",
+  failed: "danger",
+} as const satisfies Record<Scene["state"], UI.BadgeProps["tone"]>;
 
 export function spendShare(
   read: Pick<RunMediaResponse, "spentUsd" | "capUsd">,
@@ -54,16 +54,75 @@ export function RunMediaPanel(
       amount,
       (smallest) => t("tasks.video.lessThanCent", { amount: smallest }),
     );
-  const share = spendShare(video);
-  const spent = money(video.spentUsd);
-  const cap = money(video.capUsd);
-  const spendText = t("tasks.video.spent", { spent, cap });
   const ready = video.scenes.filter((scene) => scene.state === "ready").length;
   const rendering = video.scenes.some((scene) => scene.state === "rendering");
   const time = (iso: string) =>
     new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone }).format(
       new Date(iso),
     );
+  const badge = (scene: Scene) => (
+    <UI.Badge tone={SCENE_TONE[scene.state]}>
+      {t(`tasks.video.scene.${scene.state}`)}
+    </UI.Badge>
+  );
+  const stateLine = (scene: Scene) =>
+    scene.state === "rendering" && scene.startedAt !== null
+      ? (
+        <UI.Text variant="caption">
+          {t("tasks.video.startedAt", { time: time(scene.startedAt) })}
+        </UI.Text>
+      )
+      : scene.state === "failed"
+      ? (
+        <UI.Text variant="caption">
+          {scene.reason ?? t("tasks.video.failedUnknown")}
+        </UI.Text>
+      )
+      : null;
+  const shows = (scene: Scene) => scene.shows ?? t("tasks.video.showsUnknown");
+  const clip = (scene: Scene) =>
+    scene.state === "ready" && scene.durationMs !== null
+      ? durationText(scene.durationMs)
+      : null;
+  const cost = (scene: Scene) =>
+    scene.costUsd === null ? null : money(scene.costUsd);
+  const facts = (scene: Scene) =>
+    [clip(scene), cost(scene)].filter((fact) => fact !== null).join(" · ");
+  const attributes = (scene: Scene) => ({
+    "data-scene": String(scene.number),
+    "data-scene-state": scene.state,
+  });
+  const rows = (
+    <UI.Stack
+      gap="none"
+      role="list"
+      aria-label={t("tasks.video.scenesCaption")}
+    >
+      {video.scenes.map((scene) => (
+        <div key={scene.number} role="listitem" {...attributes(scene)}>
+          <UI.StackedRow
+            flush
+            title={t("tasks.video.sceneRow", { number: scene.number })}
+            status={badge(scene)}
+            titleLines="wrap"
+          >
+            <UI.Text>{shows(scene)}</UI.Text>
+            {stateLine(scene)}
+            {scene.state === "ready"
+              ? (
+                <UI.Inline gap="compact">
+                  <UI.MediaPoster />
+                  <UI.Text variant="caption">{facts(scene)}</UI.Text>
+                </UI.Inline>
+              )
+              : facts(scene) === ""
+              ? null
+              : <UI.Text variant="caption">{facts(scene)}</UI.Text>}
+          </UI.StackedRow>
+        </div>
+      ))}
+    </UI.Stack>
+  );
   return (
     <UI.PaneSection
       ruled
@@ -75,29 +134,6 @@ export function RunMediaPanel(
       role="region"
     >
       <UI.Stack gap="standard">
-        <UI.Stack gap="compact">
-          <UI.UsageMeter
-            label={t("tasks.video.spendLabel")}
-            limit={Number(video.capUsd)}
-            value={Number(video.spentUsd)}
-            valueText={spendText}
-            state={share >= 1 ? "paused" : share >= 0.8 ? "warning" : "ok"}
-          />
-          <UI.Text variant="caption">{spendText}</UI.Text>
-        </UI.Stack>
-        {share >= 1
-          ? (
-            <UI.InlineNotice tone="error">
-              {t("tasks.video.capReached")}
-            </UI.InlineNotice>
-          )
-          : share >= 0.8
-          ? (
-            <UI.InlineNotice tone="warning">
-              {t("tasks.video.capClose", { cap })}
-            </UI.InlineNotice>
-          )
-          : null}
         {video.scenes.length > 0
           ? (
             <UI.Stack gap="compact">
@@ -107,83 +143,7 @@ export function RunMediaPanel(
                   total: video.scenes.length,
                 })}
               </UI.Text>
-              <UI.DataTable
-                caption={t("tasks.video.scenesCaption")}
-                captionHidden
-                rows={[...video.scenes]}
-                getRowKey={(scene) => String(scene.number)}
-                getRowAttributes={(scene) => ({
-                  "data-scene": String(scene.number),
-                  "data-scene-state": scene.state,
-                })}
-                columns={[
-                  {
-                    id: "number",
-                    header: t("tasks.video.col.scene"),
-                    width: "64px",
-                    cell: (scene) => scene.number,
-                  },
-                  {
-                    id: "shows",
-                    header: t("tasks.video.col.shows"),
-                    cell: (scene) =>
-                      scene.shows ?? t("tasks.video.showsUnknown"),
-                  },
-                  {
-                    id: "state",
-                    header: t("tasks.video.col.state"),
-                    cell: (scene) => (
-                      <UI.Stack gap="none">
-                        <UI.StatusBadge status={SCENE_STATUS[scene.state]}>
-                          {t(`tasks.video.scene.${scene.state}`)}
-                        </UI.StatusBadge>
-                        {scene.state === "rendering" && scene.startedAt !== null
-                          ? (
-                            <UI.Text variant="caption">
-                              {t("tasks.video.startedAt", {
-                                time: time(scene.startedAt),
-                              })}
-                            </UI.Text>
-                          )
-                          : null}
-                        {scene.state === "failed"
-                          ? (
-                            <UI.Stack gap="none">
-                              <UI.Text variant="caption">
-                                {scene.reason ?? t("tasks.video.failedUnknown")}
-                              </UI.Text>
-                            </UI.Stack>
-                          )
-                          : null}
-                      </UI.Stack>
-                    ),
-                  },
-                  {
-                    id: "clip",
-                    header: t("tasks.video.col.clip"),
-                    width: "128px",
-                    cell: (scene) =>
-                      scene.state === "ready"
-                        ? (
-                          <UI.Inline gap="compact">
-                            <UI.MediaPoster />
-                            {scene.durationMs === null
-                              ? null
-                              : durationText(scene.durationMs)}
-                          </UI.Inline>
-                        )
-                        : "",
-                  },
-                  {
-                    id: "cost",
-                    header: t("tasks.video.col.cost"),
-                    width: "96px",
-                    align: "end",
-                    cell: (scene) =>
-                      scene.costUsd === null ? "" : money(scene.costUsd),
-                  },
-                ]}
-              />
+              {rows}
               {rendering
                 ? (
                   <UI.Text variant="muted">

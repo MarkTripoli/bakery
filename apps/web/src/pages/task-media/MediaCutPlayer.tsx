@@ -78,6 +78,7 @@ export function MediaCutPlayer(
           <ArtifactPreviewBody
             version={version.data}
             label={t("tasks.video.cut", { number: latest.number })}
+            factsLine={facts(latest)}
           />
         )
         : (
@@ -86,7 +87,6 @@ export function MediaCutPlayer(
             <UI.Text variant="muted">{t("tasks.video.loading")}</UI.Text>
           </UI.Inline>
         )}
-      <UI.Text variant="caption">{facts(latest)}</UI.Text>
       {decided(latest)}
       {earlier.length > 0
         ? (

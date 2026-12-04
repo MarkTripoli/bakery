@@ -1049,7 +1049,7 @@ for (
         await video.play().catch(() => undefined);
       });
       const details = page.getByTestId("file-details");
-      await expect(details.getByText("This file could not be played here."))
+      await expect(details.getByText("This video can't be played here."))
         .toBeVisible();
       // One Download, the main action, and no Open: there is nothing to open.
       await expect(details.getByRole("button", { name: "Download" }))
@@ -1424,5 +1424,26 @@ test.describe("a video in Files", () => {
     }
     await page.mouse.move(5, 5);
     await still(page, "files-video-row");
+  });
+
+  test("its details state how long it plays, and a row drops a fact it lacks (#442)", async ({ page }) => {
+    await filesFixture(page, {
+      tree: TREE.map((entry) =>
+        entry.id === 41
+          ? { ...entry, kindName: null, durationMs: 30_000 }
+          : entry
+      ),
+    });
+    await page.goto("/files/projects/web-app");
+    const row = page.locator(`[data-entry-id="${uuid(41)}"]`);
+    await expect(row).toContainText("0:30");
+    if ((page.viewportSize()?.width ?? 1280) < 744) {
+      await expect(row).not.toContainText("—");
+    }
+    await page.goto(`/files/projects/web-app?file=${uuid(41)}`);
+    const details = page.getByTestId("file-details");
+    await expect(details.getByText("Duration", { exact: true }))
+      .toBeVisible();
+    await expect(details.getByText("0:30", { exact: true })).toBeVisible();
   });
 });

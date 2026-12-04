@@ -15,6 +15,7 @@ export function approvalCopy(
   t: Translator,
   subject: ApprovalSubject,
   step: string,
+  lastRound = false,
 ) {
   const changes = {
     changesBody: t("tasks.stepApproval.changesBody"),
@@ -27,7 +28,9 @@ export function approvalCopy(
       line: t("tasks.stepApproval.video.line"),
       review: t("tasks.stepApproval.video.review"),
       changesTitle: t("tasks.stepApproval.video.changesTitle"),
-      changesBody: t("tasks.stepApproval.video.changesBody"),
+      changesBody: lastRound
+        ? t("tasks.stepApproval.video.lastRound")
+        : t("tasks.stepApproval.video.changesBody"),
       changesField: t("tasks.stepApproval.video.changesField"),
       changesRequired: t("tasks.stepApproval.video.changesRequired"),
       rejectTitle: t("tasks.stepApproval.video.rejectTitle"),

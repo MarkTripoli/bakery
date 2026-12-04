@@ -21,6 +21,7 @@ import {
 } from "../../shell/offline-read.tsx";
 import { sizeParts } from "./files-state.ts";
 import { FilePreview, previewKind } from "./FilePreview.tsx";
+import { durationText } from "../task-media/RunMediaPanel.tsx";
 import { mismatchSubject } from "./mismatch-selection.ts";
 import { refusedDownload } from "./media-failure.ts";
 import { offersDownload } from "../preview-actions.ts";
@@ -302,6 +303,14 @@ export function FileDetails(
             ? "—"
             : size(file.sizeBytes)}
         />
+        {file.durationMs === null || file.durationMs === undefined
+          ? null
+          : (
+            <UI.DescriptionItem
+              title={translate("files.detail.duration")}
+              description={durationText(file.durationMs)}
+            />
+          )}
         <UI.DescriptionItem
           title={translate("files.detail.changed")}
           description={when(shown?.createdAt ?? file.updatedAt)}

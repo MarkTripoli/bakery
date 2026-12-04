@@ -79,22 +79,24 @@ export function ArtifactContentPreview(
  * check would be the one path that showed it anyway.
  */
 export function ArtifactPreviewBody(
-  { version, label, onDownload, onViewDetails, cutText, onMismatch }: {
-    readonly version: PreviewVersion | null;
-    readonly label: string;
-    /** Absent when the surrounding surface already offers these. */
-    readonly onDownload?: (() => void) | undefined;
-    readonly onViewDetails?: (() => void) | undefined;
-    /**
-     * Show the first lines under a fade, at the panel's cap (#437).
-     *
-     * True in a side pane, where Download and the details must stay above the fold;
-     * false on the artifact page, which is where a person reads the whole file.
-     */
-    readonly cutText?: boolean;
-    /** Told when the bytes on screen are not the bytes the record describes. */
-    readonly onMismatch?: ((mismatch: boolean) => void) | undefined;
-  },
+  { version, label, onDownload, onViewDetails, cutText, onMismatch, factsLine }:
+    {
+      readonly version: PreviewVersion | null;
+      readonly label: string;
+      readonly factsLine?: string;
+      /** Absent when the surrounding surface already offers these. */
+      readonly onDownload?: (() => void) | undefined;
+      readonly onViewDetails?: (() => void) | undefined;
+      /**
+       * Show the first lines under a fade, at the panel's cap (#437).
+       *
+       * True in a side pane, where Download and the details must stay above the fold;
+       * false on the artifact page, which is where a person reads the whole file.
+       */
+      readonly cutText?: boolean;
+      /** Told when the bytes on screen are not the bytes the record describes. */
+      readonly onMismatch?: ((mismatch: boolean) => void) | undefined;
+    },
 ): ReactNode {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -204,7 +206,10 @@ export function ArtifactPreviewBody(
   }, [onMismatch, mismatched]);
   if (version === null) return null;
   const expired = isExpired(probe.error) || isExpired(content.error);
-  const footer = facts ? <UI.Text variant="muted">{facts}</UI.Text> : undefined;
+  const shownFacts = factsLine ?? facts;
+  const footer = shownFacts
+    ? <UI.Text variant="muted">{shownFacts}</UI.Text>
+    : undefined;
 
   // The bytes are not the bytes the record describes. Design's answer is a
   // danger Banner and no preview and no download, because here something really

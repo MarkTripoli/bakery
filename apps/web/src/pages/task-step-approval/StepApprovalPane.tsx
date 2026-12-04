@@ -9,6 +9,7 @@ import { type Decision, decisionOf, refusalOf, stepName } from "./model.ts";
 import { useStepApproval } from "./use-step-approval.ts";
 import { MediaCutPlayer } from "../task-media/MediaCutPlayer.tsx";
 import { useRunMedia } from "../task-media/RunMediaPanel.tsx";
+import { lastRecutRound, recuttingCut } from "../task-media/recut-limit.ts";
 
 type Asking = "request_changes" | "reject" | null;
 
@@ -38,14 +39,13 @@ export function StepApprovalPane(
   const videoRead = useRunMedia(content ? runId : null).data;
   const video = videoRead !== undefined;
   const shownCut = videoRead?.cuts[0];
-  const recutting = shownCut !== undefined && !open &&
-      shownCut.decision === "request_changes"
-    ? shownCut.number + 1
-    : null;
+  const recutting = open ? null : recuttingCut(videoRead);
+  const lastRound = videoRead !== undefined && lastRecutRound(videoRead);
   const copy = approvalCopy(
     t,
     approvalSubject(content, video),
     read.step ? stepPhrase(t, read.step) : stepName(null),
+    lastRound,
   );
   const title = copy.title;
   const locked = phase === "deciding" || phase === "unknown";
@@ -59,9 +59,11 @@ export function StepApprovalPane(
     if (result !== "idle") return;
     onDecided(
       choice,
-      choice === "request_changes" && shownCut !== undefined
-        ? t("tasks.video.recutAnnounce", { next: shownCut.number + 1 })
-        : null,
+      choice !== "request_changes" || shownCut === undefined
+        ? null
+        : lastRound
+        ? t("tasks.video.recutStopped")
+        : t("tasks.video.recutAnnounce", { next: shownCut.number + 1 }),
     );
   };
   const confirmAsk = async () => {

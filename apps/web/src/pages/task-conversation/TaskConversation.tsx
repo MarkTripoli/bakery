@@ -97,6 +97,7 @@ import { rereadRequests } from "../task-requests/reread.ts";
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
 import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
 import { useRunMedia } from "../task-media/RunMediaPanel.tsx";
+import { VideoSpend } from "../task-media/VideoSpend.tsx";
 import { TurnStatus } from "./TurnStatus.tsx";
 
 const POLL_MS = 3_000;
@@ -946,6 +947,9 @@ export function TaskConversation(
                   runId={task.currentRunId}
                 />
               )}
+              {videoRead.data === undefined
+                ? null
+                : <VideoSpend read={videoRead.data} />}
             </>
           }
           data-ui-region="task-conversation"
