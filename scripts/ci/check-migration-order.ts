@@ -122,6 +122,67 @@ export function findMigrationsAtOrBelowBase(
   });
 }
 
+async function git(args: string[]): Promise<string[]> {
+  const output = await new Deno.Command("git", {
+    args,
+    stdout: "piped",
+    stderr: "inherit",
+  }).output();
+  if (!output.success) throw new Error(`GIT_FAILED:${args.join(" ")}`);
+  return new TextDecoder().decode(output.stdout).split("\n").filter(Boolean);
+}
+
+async function treeAt(ref: string) {
+  return { paths: await listTree(ref), readSource: gitSource(ref) };
+}
+
+function report(failures: readonly LedgerFailure[], at: string): void {
+  for (const failure of failures) {
+    console.error(
+      at +
+        (failure.kind === "late"
+          ? `MIGRATION_NUMBER_NOT_ABOVE_BASE: ${failure.ledger} ledger: ${
+            failure.late.join(", ")
+          } must be numbered above ${failure.highest}, the highest ${failure.ledger} migration on the base ref. Rebase and renumber.`
+          : `MIGRATION_VERSION_DUPLICATED: ${failure.ledger} ledger: ${
+            failure.duplicates.join(", ")
+          } is declared more than once. Give each migration its own version.`),
+    );
+  }
+}
+
+async function checkPush(before: string, head: string): Promise<number> {
+  const history = await git(["rev-list", "--first-parent", head]);
+  const sinceBefore = isMissingBase(before)
+    ? []
+    : await git(["rev-list", "--first-parent", `${before}..${head}`]);
+  const recent = await git([
+    "rev-list",
+    "--first-parent",
+    `--max-count=${PUSH_LOOKBACK_MIGRATION_COMMITS}`,
+    head,
+    "--",
+    ...MIGRATION_PATHSPECS,
+  ]);
+  const reviewed = reviewedLateLandedVersions(
+    (await git(["show", `${head}:apps/server/src/platform/migrate.ts`]))
+      .join("\n"),
+  );
+  let failed = 0;
+  for (const commit of pushCommitsToCheck(history, sinceBefore, recent)) {
+    const parents = await git(["rev-list", "--parents", "-n", "1", commit]);
+    const parent = parents[0]?.split(" ")[1];
+    if (!parent) continue;
+    const failures = withoutReviewed(
+      await findLateMigrations(await treeAt(parent), await treeAt(commit)),
+      reviewed,
+    );
+    report(failures, `${commit.slice(0, 9)}: `);
+    failed += failures.length;
+  }
+  return failed > 0 ? 1 : 0;
+}
+
 async function listTree(ref: string): Promise<string[]> {
   const output = await new Deno.Command("git", {
     args: ["ls-tree", "-r", "--name-only", ref, "--", "apps/server/src"],
@@ -144,41 +205,80 @@ function gitSource(ref: string): ReadSource {
   };
 }
 
+export const PUSH_LOOKBACK_MIGRATION_COMMITS = 30;
+
+const MIGRATION_PATHSPECS = [
+  "apps/server/src/platform/migrations",
+  ":(glob)apps/server/src/modules/*/migrations/**",
+];
+
+const LATE_LANDED_LIST =
+  /LATE_LANDED_MIGRATIONS\s*=\s*Object\.freeze\(\s*\[([^\]]*)\]/;
+
+export function reviewedLateLandedVersions(migrateSource: string): string[] {
+  if (!migrateSource.includes("LATE_LANDED_MIGRATIONS")) return [];
+  const list = LATE_LANDED_LIST.exec(migrateSource)?.[1];
+  if (list === undefined) throw new Error("LATE_LANDED_MIGRATIONS_NOT_FOUND");
+  return [...list.matchAll(/"(\d{4}_[a-z0-9_]+)"/g)].map((match) => match[1]!);
+}
+
+export function withoutReviewed(
+  failures: readonly LedgerFailure[],
+  reviewed: readonly string[],
+): LedgerFailure[] {
+  const allowed = new Set(reviewed);
+  return failures.flatMap((failure): LedgerFailure[] => {
+    if (failure.kind !== "late" || failure.ledger !== "bakery") {
+      return [failure];
+    }
+    const late = failure.late.filter((version) => !allowed.has(version));
+    return late.length > 0 ? [{ ...failure, late }] : [];
+  });
+}
+
+export function pushCommitsToCheck(
+  firstParentHistory: readonly string[],
+  sinceBefore: readonly string[],
+  recentMigrationCommits: readonly string[],
+): string[] {
+  const wanted = new Set([...sinceBefore, ...recentMigrationCommits]);
+  return firstParentHistory.filter((commit) => wanted.has(commit)).reverse();
+}
+
 export function isMissingBase(ref: string): boolean {
   return /^0+$/.test(ref);
 }
 
+export function parseArgs(
+  args: readonly string[],
+): { mode: "pull-request" | "push"; base: string; head: string } | undefined {
+  const push = args[0] === "--push";
+  const [base, head, ...rest] = push ? args.slice(1) : args;
+  if (!base || !head || rest.length > 0) return undefined;
+  return { mode: push ? "push" : "pull-request", base, head };
+}
+
 if (import.meta.main) {
-  const [baseRef, candidateRef] = Deno.args;
-  if (!baseRef || !candidateRef) {
+  const parsed = parseArgs(Deno.args);
+  if (!parsed) {
     console.error(
-      "usage: check-migration-order.ts <base-ref> <candidate-ref>",
+      "usage: check-migration-order.ts [--push] <base-ref> <candidate-ref>",
     );
     Deno.exit(2);
   }
-  if (isMissingBase(baseRef)) {
+  if (parsed.mode === "push") {
+    Deno.exit(await checkPush(parsed.base, parsed.head));
+  }
+  if (isMissingBase(parsed.base)) {
     console.log(
       "MIGRATION_ORDER_SKIPPED: the push has no base commit to compare against.",
     );
     Deno.exit(0);
   }
   const failures = await findLateMigrations(
-    { paths: await listTree(baseRef), readSource: gitSource(baseRef) },
-    {
-      paths: await listTree(candidateRef),
-      readSource: gitSource(candidateRef),
-    },
+    await treeAt(parsed.base),
+    await treeAt(parsed.head),
   );
-  for (const failure of failures) {
-    console.error(
-      failure.kind === "late"
-        ? `MIGRATION_NUMBER_NOT_ABOVE_BASE: ${failure.ledger} ledger: ${
-          failure.late.join(", ")
-        } must be numbered above ${failure.highest}, the highest ${failure.ledger} migration on the base ref. Rebase and renumber.`
-        : `MIGRATION_VERSION_DUPLICATED: ${failure.ledger} ledger: ${
-          failure.duplicates.join(", ")
-        } is declared more than once. Give each migration its own version.`,
-    );
-  }
+  report(failures, "");
   if (failures.length > 0) Deno.exit(1);
 }

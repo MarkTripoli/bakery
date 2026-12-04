@@ -5,7 +5,11 @@ import {
   findLateMigrations,
   findMigrationsAtOrBelowBase,
   isMissingBase,
+  parseArgs,
+  pushCommitsToCheck,
   type ReadSource,
+  reviewedLateLandedVersions,
+  withoutReviewed,
 } from "../../scripts/ci/check-migration-order.ts";
 
 const base = bakeryMigrationVersions([
@@ -228,4 +232,101 @@ Deno.test("a push with no before commit has no base to compare", () => {
   assertEquals(isMissingBase("0000000000000000000000000000000000000000"), true);
   assertEquals(isMissingBase("9e4e3411"), false);
   assertEquals(isMissingBase("origin/main"), false);
+});
+
+Deno.test("arguments choose pull-request or push mode", () => {
+  assertEquals(parseArgs(["base", "head"]), {
+    mode: "pull-request",
+    base: "base",
+    head: "head",
+  });
+  assertEquals(parseArgs(["--push", "before", "sha"]), {
+    mode: "push",
+    base: "before",
+    head: "sha",
+  });
+  assertEquals(parseArgs(["--push", "before"]), undefined);
+  assertEquals(parseArgs(["base"]), undefined);
+  assertEquals(parseArgs(["a", "b", "c"]), undefined);
+});
+
+Deno.test("a push rechecks recent migration commits a replaced run never compared", () => {
+  const history = ["head", "merged", "replaced", "late", "older"];
+  assertEquals(
+    pushCommitsToCheck(history, ["head"], ["replaced", "late"]),
+    ["late", "replaced", "head"],
+  );
+  assertEquals(pushCommitsToCheck(history, [], []), []);
+});
+
+Deno.test("the reviewed late-landed list is read from migrate.ts source", () => {
+  assertEquals(
+    reviewedLateLandedVersions(
+      `export const LATE_LANDED_MIGRATIONS = Object.freeze(
+  [
+    "0395_slack_outbound_messages",
+    "0419_run_input_folders",
+  ] as const,
+);`,
+    ),
+    ["0395_slack_outbound_messages", "0419_run_input_folders"],
+  );
+  assertEquals(reviewedLateLandedVersions("export const other = 1;"), []);
+  assertThrows(
+    () => reviewedLateLandedVersions("const LATE_LANDED_MIGRATIONS = list;"),
+    Error,
+    "LATE_LANDED_MIGRATIONS_NOT_FOUND",
+  );
+});
+
+Deno.test("only reviewed Bakery versions are excused from a push check", () => {
+  assertEquals(
+    withoutReviewed([
+      {
+        kind: "late",
+        ledger: "bakery",
+        late: ["0419_run_input_folders", "0418_unreviewed"],
+        highest: "0420_x",
+      },
+      {
+        kind: "late",
+        ledger: "data",
+        late: ["0419_run_input_folders"],
+        highest: "0420_y",
+      },
+      {
+        kind: "duplicate",
+        ledger: "bakery",
+        duplicates: ["0419_run_input_folders"],
+      },
+    ], ["0419_run_input_folders"]),
+    [
+      {
+        kind: "late",
+        ledger: "bakery",
+        late: ["0418_unreviewed"],
+        highest: "0420_x",
+      },
+      {
+        kind: "late",
+        ledger: "data",
+        late: ["0419_run_input_folders"],
+        highest: "0420_y",
+      },
+      {
+        kind: "duplicate",
+        ledger: "bakery",
+        duplicates: ["0419_run_input_folders"],
+      },
+    ],
+  );
+  assertEquals(
+    withoutReviewed([{
+      kind: "late",
+      ledger: "bakery",
+      late: ["0419_run_input_folders"],
+      highest: "0420_x",
+    }], ["0419_run_input_folders"]),
+    [],
+  );
 });
