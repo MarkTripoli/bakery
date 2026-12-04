@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "5bcb4e50c24bad6c20952e72f891090e8fb1cf90"
+    "e50e229b1b2bdd64d55b0e4d89a07629f5d78243"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:cd46b6c91ad588e07942ed6f5e6dd338ede57fde542d2fa5b2aa1b9dbe2655e1",
-  "reason": "Publishing an uploaded file as an artifact version (#446): ArtifactVersionCreate takes blobId in place of inline content and drops the run provenance fields a person cannot assert, RunCreate takes attachmentVersionIds, BlobUploadLimits gains required maxAttachmentBytes and maxAttachmentsTotalBytes, text fields declared longer than 64 KiB accept their declared length, and artifactVersions.create gains STORAGE_FILE_TOO_LARGE, onto main 5bcb4e50. The earlier approval for dea90361 is displaced.",
+  "reason": "Publishing an uploaded file as an artifact version (#446): ArtifactVersionCreate takes blobId in place of inline content and drops the run provenance fields a person cannot assert, RunCreate takes attachmentVersionIds, BlobUploadLimits gains required maxAttachmentBytes and maxAttachmentsTotalBytes, text fields declared longer than 64 KiB accept their declared length, and artifactVersions.create gains STORAGE_FILE_TOO_LARGE, onto main e50e229b. The earlier approval for dea90361 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
