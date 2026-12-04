@@ -350,11 +350,15 @@ function numberedName(name: string, suffix: string): string {
   return `${kept}${tail}`;
 }
 
-function fromTitle(title: string): string {
-  const flat = title.normalize("NFC")
+function flatTitle(title: string): string {
+  return title.normalize("NFC")
     .replaceAll("/", "-")
     .replace(/[\s\p{Cc}]+/gu, " ")
     .trim();
+}
+
+function fromTitle(title: string): string {
+  const flat = flatTitle(title);
   return `from ${wholeCharacters(flat, TITLE_LABEL_LIMIT, TITLE_LABEL_BYTES)}`
     .trim();
 }
@@ -860,20 +864,93 @@ async function approverOf(
   });
 }
 
+export type PublishedDocument = Readonly<{
+  artifactId: string;
+  versionId: string;
+  sha256: string;
+}>;
+
+type Settlement = Readonly<{
+  organizationId: string;
+  taskId: string;
+  runId: string;
+  traceId: string;
+  resultVersionId: string;
+  blobStore: OrganizationBlobStore | undefined;
+}>;
+
+function documentName(title: string): string {
+  return numberedName(`${flatTitle(title)}.md`, "");
+}
+
+async function documentPublishedFrom(
+  transaction: PgTransactionClient,
+  input: Settlement,
+): Promise<PublishedDocument | null> {
+  const found = await transaction.query<
+    { artifact_id: string; id: string; sha256: string }
+  >(
+    `select artifact_id, id, sha256
+       from bakery.artifact_versions
+      where organization_id = $1 and task_id = $2
+        and metadata ->> 'publishedFromVersionId' = $3
+      order by created_at, id
+      limit 1`,
+    [input.organizationId, input.taskId, input.resultVersionId],
+  );
+  const row = found.rows[0];
+  return row
+    ? { artifactId: row.artifact_id, versionId: row.id, sha256: row.sha256 }
+    : null;
+}
+
+async function publishDocument(
+  transaction: PgTransactionClient,
+  input: Settlement,
+): Promise<PublishedDocument | null> {
+  const earlier = await documentPublishedFrom(transaction, input);
+  if (earlier) return earlier;
+  const actor = await approverOf(
+    transaction,
+    input.organizationId,
+    input.runId,
+  );
+  if (!actor) return null;
+  const caller = callerOf(internalContext(
+    transaction,
+    actor,
+    { requestId: input.runId, traceId: input.traceId },
+    { id: input.taskId },
+  ));
+  const task = await readableTask(caller, input.taskId);
+  const result = await resultVersion(caller, task.id, input.resultVersionId);
+  if (!result) return null;
+  const record = await createOwnedArtifact(caller, {
+    taskId: task.id,
+    artifactType: "other",
+    names: candidateNames(documentName(task.title), ""),
+  });
+  const versionId = await commitOntoArtifact(caller, {
+    record,
+    currentVersionId: null,
+    source: result,
+    metadata: {
+      sourceTaskId: task.id,
+      publishedFromVersionId: input.resultVersionId,
+    },
+    blobStore: input.blobStore,
+  });
+  return { artifactId: record.artifactId, versionId, sha256: result.sha256 };
+}
+
 export async function settleTaskTarget(
   transaction: PgTransactionClient,
-  input: Readonly<{
-    organizationId: string;
-    taskId: string;
-    runId: string;
-    traceId: string;
-    resultVersionId: string;
-    blobStore: OrganizationBlobStore | undefined;
-  }>,
-): Promise<void> {
+  input: Settlement,
+): Promise<PublishedDocument | null> {
   const { organizationId, taskId } = input;
   const target = await lockTarget(transaction, organizationId, taskId);
-  if (!target || target.state === TargetState.Saved) return;
+  if (!target) return await publishDocument(transaction, input);
+  if (target.state === TargetState.Saved) return null;
   const actor = await approverOf(transaction, organizationId, input.runId);
   if (actor) {
     const context = internalContext(
@@ -895,7 +972,7 @@ export async function settleTaskTarget(
           blobStore: input.blobStore,
         });
         await markSaved(caller, taskId, input.resultVersionId, saved);
-        return;
+        return null;
       }
     } catch (error) {
       if (!(error instanceof StandardError)) throw error;
@@ -908,6 +985,7 @@ export async function settleTaskTarget(
       where organization_id = $1 and task_id = $2`,
     [organizationId, taskId, TargetState.NeedsChoice, input.resultVersionId],
   );
+  return null;
 }
 
 async function readableTask(

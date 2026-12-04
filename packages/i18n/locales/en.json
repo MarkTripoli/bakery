@@ -1784,6 +1784,8 @@
   "tasks.artifactPane.meta": "Version {version} · {mediaType}",
   "tasks.artifactPane.versionSelect": "Artifact version",
   "tasks.artifactPane.version": "Version {version}",
+  "tasks.artifactPane.draft.first": "Draft 1",
+  "tasks.artifactPane.draft.revised": "Draft 2 (revised)",
   "tasks.artifactPane.preview": "Preview",
   "tasks.artifactPane.truncated": "Preview truncated. Download the artifact to read all of it.",
   "tasks.artifactPane.unavailable": "Preview unavailable for this media type. Download or open the artifact.",

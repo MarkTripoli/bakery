@@ -88,8 +88,10 @@ export function createArtifactPublishStepRunner(
       return found.rows[0];
     });
     const judged = judgePublication(request.taskId, reference, stored);
-    if (judged.kind === "completed") {
-      await withPgTransaction(deps.database, (tx) =>
+    if (judged.kind !== "completed") return judged;
+    const document = await withPgTransaction(
+      deps.database,
+      (tx) =>
         settleTaskTarget(tx, {
           organizationId: request.organizationId,
           taskId: request.taskId,
@@ -97,9 +99,11 @@ export function createArtifactPublishStepRunner(
           traceId: request.traceId,
           resultVersionId: reference.versionId,
           blobStore: deps.blobStore,
-        }));
-    }
-    return judged;
+        }),
+    );
+    return document === null
+      ? judged
+      : { kind: "completed", output: { artifact: document } };
   }
 
   return {

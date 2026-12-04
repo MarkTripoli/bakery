@@ -682,7 +682,18 @@ function Detail(
                 key={task.currentRunId}
                 taskId={id}
                 runId={task.currentRunId}
-                fromStepKey={isContentTask(task) ? "draft" : undefined}
+                drafts={isContentTask(task)
+                  ? [
+                    {
+                      stepKey: "draft",
+                      label: t("tasks.artifactPane.draft.first"),
+                    },
+                    {
+                      stepKey: "revise",
+                      label: t("tasks.artifactPane.draft.revised"),
+                    },
+                  ]
+                  : undefined}
                 connectivity={syncConnectivity}
               />
             </UI.Stack>

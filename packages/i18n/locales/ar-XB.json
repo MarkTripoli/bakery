@@ -9249,5 +9249,7 @@
   "library.editor.team.panel.noGate": "⟪—⟫",
   "library.editor.team.panel.gateNote": "⟪If a seat hands work on too early, Bakery sends it to the first seat still owed a turn.⟫",
   "library.editor.publish.teamExitGate": "⟪{name}: {to} {now}. Before: {was}.⟫",
-  "library.editor.publish.teamSeatGate": "⟪{name}: {to} gets work {now}. Before: {was}.⟫"
+  "library.editor.publish.teamSeatGate": "⟪{name}: {to} gets work {now}. Before: {was}.⟫",
+  "tasks.artifactPane.draft.first": "⟪Draft 1⟫",
+  "tasks.artifactPane.draft.revised": "⟪Draft 2 (revised)⟫"
 }

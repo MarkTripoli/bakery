@@ -6,8 +6,9 @@ import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/wor
 
 type Step = Readonly<Record<string, unknown>>;
 
-const [brief, draft, review, approve, publish] = CONTENT_FACTORY_DEFINITION
-  .steps as readonly Step[];
+const [brief, draft, review, revise, approve, publish] =
+  CONTENT_FACTORY_DEFINITION
+    .steps as readonly Step[];
 
 const redraft: Step = {
   ...draft,
@@ -32,15 +33,19 @@ async function offers(...steps: readonly (Step | undefined)[]) {
 }
 
 Deno.test("a target takes the result an approval that always runs came after (#446)", async () => {
-  assertEquals(await offers(brief, draft, review, approve, publish), true);
+  assertEquals(
+    await offers(brief, draft, review, revise, approve, publish),
+    true,
+  );
   assertEquals(
     await offers(
       brief,
       draft,
       review,
+      revise,
       {
         id: "gate",
-        needs: ["review"],
+        needs: ["revise"],
         steps: [{ ...approve, needs: [] }],
       },
       publishAfter("gate"),
@@ -55,6 +60,7 @@ Deno.test("a result written after the approval is not offered to a target (#446)
       brief,
       draft,
       review,
+      revise,
       approve,
       redraft,
       publishAfter("redraft", "$step.redraft.outputs.redraft"),
@@ -69,9 +75,10 @@ Deno.test("an approval that can be skipped covers nothing for a target (#446)", 
       brief,
       draft,
       review,
+      revise,
       {
         id: "gate",
-        needs: ["review"],
+        needs: ["revise"],
         branch: {
           when: '$input.brief.title == "plan"',
           then: [{ ...approve, needs: [] }],
@@ -87,6 +94,7 @@ Deno.test("an approval that can be skipped covers nothing for a target (#446)", 
       brief,
       draft,
       review,
+      revise,
       { ...approve, if: '$input.brief.title == "plan"' },
       publish,
     ),

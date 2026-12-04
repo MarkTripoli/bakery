@@ -132,7 +132,10 @@ async function contentTask(
   );
 }
 
-async function completeNextJob(fixture: WorkerFixture) {
+async function completeNextJob(
+  fixture: WorkerFixture,
+  text = "Upload retry is automatic.",
+) {
   const worker = await registeredWorker(fixture, { slots: 1 });
   const client = new WorkerApiClient({
     baseUrl: fixture.config.publicBaseUrl,
@@ -179,7 +182,7 @@ async function completeNextJob(fixture: WorkerFixture) {
             artifactType: "other",
             mediaType: "text/markdown",
             name: `document-${assignment.jobId}.md`,
-            bytes: new TextEncoder().encode("Upload retry is automatic."),
+            bytes: new TextEncoder().encode(text),
             metadata: { immutable: true },
           }),
         ],
@@ -313,7 +316,11 @@ Deno.test("a repository-free content run is admitted with the organization's def
           ? []
           : [[step.id, step.agentVersionId]]
       ),
-      [["draft", writer.versionId], ["review", reviewer.versionId]],
+      [
+        ["draft", writer.versionId],
+        ["review", reviewer.versionId],
+        ["revise", writer.versionId],
+      ],
     );
 
     const loose = await expectJson<{ id: string }>(
@@ -505,7 +512,7 @@ Deno.test("a content run of a task with no project files its documents under the
       assertEquals(key?.stepKey, stepKey);
       await engine.admit(key!, owner);
     };
-    for (const stepKey of ["brief", "draft", "review"]) {
+    for (const stepKey of ["brief", "draft", "review", "revise"]) {
       await admitNext(stepKey);
       const { versionId } = await completeNextJob(fixture);
       const path = await storagePathOf(fixture, versionId);
@@ -527,10 +534,150 @@ Deno.test("a content run of a task with no project files its documents under the
         "select step_key, status from bakery.run_steps where run_id = $1 order by position",
         [runId],
       )).rows.map((row) => [row.step_key, row.status]),
-      ["brief", "draft", "review", "approve", "publish"].map((
+      ["brief", "draft", "review", "revise", "approve", "publish"].map((
         key,
       ) => [key, "completed"]),
     );
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a content run publishes the revised, approved draft as a document anyone who can read the task can open (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    await seedPresetRepository(fixture.pgDatabase, fixture, {});
+    const writer = await activeAgent(fixture, "writer");
+    const reviewer = await activeAgent(fixture, "reviewer");
+    await expectJson(
+      await save(fixture, writer.agentId, reviewer.agentId),
+      200,
+    );
+    const { taskId, runId } = await looseContentRun(fixture);
+    const engine = createBakeryPostgresWorkflowRepository({
+      database: fixture.pgDatabase,
+      maxAttempts: 1,
+      budgetPolicy: presetBudgetPolicy,
+      engineSteps: createArtifactPublishStepRunner({
+        database: fixture.pgDatabase,
+      }),
+    });
+    const owner = await engine.acquireEngineOwner(
+      runId,
+      crypto.randomUUID(),
+      600_000,
+    );
+    assert(owner !== undefined);
+    const admitNext = async (stepKey: string) => {
+      const key = await engine.findNext(runId, owner);
+      assertEquals(key?.stepKey, stepKey);
+      await engine.admit(key!, owner);
+    };
+    const words = {
+      draft: "Upload retry is autmatic.",
+      review: "Blocking: 'autmatic' is misspelt.",
+      revise: "Upload retry is automatic.",
+    };
+    await admitNext("brief");
+    await completeNextJob(fixture);
+    const made: Record<string, Awaited<ReturnType<typeof completeNextJob>>> =
+      {};
+    for (const stepKey of ["draft", "review", "revise"] as const) {
+      await admitNext(stepKey);
+      made[stepKey] = await completeNextJob(fixture, words[stepKey]);
+    }
+    const digestOf = async (text: string) =>
+      Array.from(
+        new Uint8Array(
+          await crypto.subtle.digest(
+            "SHA-256",
+            new TextEncoder().encode(text),
+          ),
+        ),
+        (byte) => byte.toString(16).padStart(2, "0"),
+      ).join("");
+    const handed = made.revise!.contextInputs as readonly {
+      slot: string;
+      digest: string;
+    }[];
+    assertEquals(
+      handed.filter((input) => input.slot !== "brief").map((input) => [
+        input.slot,
+        input.digest,
+      ]),
+      [
+        ["draft", await digestOf(words.draft)],
+        ["review", await digestOf(words.review)],
+      ],
+    );
+
+    const approval = await engine.findNext(runId, owner);
+    assertEquals(approval?.stepKey, "approve");
+    await approveWait(fixture, taskId);
+    assertEquals(await engine.completeApprovalWait(approval!, owner), true);
+    await admitNext("publish");
+    assertEquals(await engine.findNext(runId, owner), undefined);
+
+    const output = (await fixture.pgDatabase.query<
+      { output: { artifact: { versionId: string } } }
+    >(
+      "select output from bakery.run_steps where run_id = $1 and step_key = 'publish'",
+      [runId],
+    )).rows[0]!.output;
+    const published = output.artifact.versionId;
+    assert(published !== made.revise!.versionId);
+    const path = await storagePathOf(fixture, published);
+    assert(
+      /^\/projects\/No project\/artifacts\/newsletter-[^/]+\/Newsletter\.md$/
+        .test(path),
+      path,
+    );
+    const content = await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/artifact-versions/${published}/content`,
+      { headers: { accept: "application/octet-stream" } },
+    );
+    assertEquals(content.status, 200);
+    assertEquals(await content.text(), words.revise);
+    const artifacts = await expectJson<{ items: { name: string }[] }>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        `/v1/artifacts?taskId=${taskId}&limit=100`,
+      ),
+      200,
+    );
+    assertEquals(
+      artifacts.items.filter((item) => item.name === "Newsletter.md").length,
+      1,
+    );
+
+    const replay = await createArtifactPublishStepRunner({
+      database: fixture.pgDatabase,
+    }).run({
+      organizationId: fixture.organizationId,
+      runId,
+      taskId,
+      repositoryId: null,
+      requestedBy: fixture.principalId,
+      traceId: "trace-442-replay",
+      stepKey: "publish",
+      iteration: 0,
+      action: "artifact.publish",
+      input: {
+        artifact: {
+          artifactId: (await fixture.pgDatabase.query<{ artifact_id: string }>(
+            "select artifact_id from bakery.artifact_versions where id = $1",
+            [made.revise!.versionId],
+          )).rows[0]!.artifact_id,
+          versionId: made.revise!.versionId,
+          sha256: (await fixture.pgDatabase.query<{ sha256: string }>(
+            "select sha256 from bakery.artifact_versions where id = $1",
+            [made.revise!.versionId],
+          )).rows[0]!.sha256,
+        },
+      },
+    });
+    assertEquals(replay, { kind: "completed", output });
   }, { env: presetBudgetEnv }));
 
 Deno.test("a repository's own agents win over the organization's default agents", () =>
@@ -679,7 +826,7 @@ async function runToPublish(
     await engine.admit(key, owner);
   };
   const jobs = [];
-  for (let step = 0; step < 3; step += 1) {
+  for (let step = 0; step < 4; step += 1) {
     await admitNext();
     jobs.push(await completeNextJob(fixture));
   }

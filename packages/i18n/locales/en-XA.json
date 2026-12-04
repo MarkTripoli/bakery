@@ -9249,5 +9249,7 @@
   "library.editor.team.panel.noGate": "⟦—⟧",
   "library.editor.team.panel.gateNote": "⟦Ïƒ à šëàŧ ĥàñðš ŵôŕķ ôñ ŧôô ëàŕļÿ, Ɓàķëŕÿ šëñðš ïŧ ŧô ŧĥë ƒïŕšŧ šëàŧ šŧïļļ ôŵëð à ŧûŕñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "library.editor.publish.teamExitGate": "⟦{name}: {to} {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ⟧",
-  "library.editor.publish.teamSeatGate": "⟦{name}: {to} ĝëŧš ŵôŕķ {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧"
+  "library.editor.publish.teamSeatGate": "⟦{name}: {to} ĝëŧš ŵôŕķ {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧",
+  "tasks.artifactPane.draft.first": "⟦Ðŕàƒŧ 1…⟧",
+  "tasks.artifactPane.draft.revised": "⟦Ðŕàƒŧ 2 (ŕëṽïšëð) ŧëš⟧"
 }

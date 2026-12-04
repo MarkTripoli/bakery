@@ -6015,6 +6015,13 @@ const contentUuid = (n: number) =>
 
 const contentPieces = [
   {
+    key: "revise",
+    type: "other",
+    name: "freeform-revise.md",
+    text: "Operators do nothing: an upload picks up from the last saved byte.",
+    n: 4,
+  },
+  {
     key: "review",
     type: "other",
     name: "freeform-review.md",
@@ -6036,6 +6043,13 @@ const contentPieces = [
     n: 1,
   },
 ];
+
+const textOf = (key: string) =>
+  contentPieces.find((piece) => piece.key === key)!.text;
+const DRAFT_TEXT = textOf("draft");
+const REVIEW_TEXT = textOf("review");
+const BRIEF_TEXT = textOf("brief");
+const REVISED_TEXT = textOf("revise");
 
 async function openContentRun(
   page: Page,
@@ -6060,7 +6074,9 @@ async function openContentRun(
     finishedAt: status === "completed" ? stepFixture.finishedAt : null,
   }));
   const pieces = contentPieces.filter((piece) =>
-    steps.some((step) => step.stepKey === piece.key)
+    steps.some((step) =>
+      step.stepKey === piece.key && step.status === "completed"
+    )
   );
   const artifactOf = (piece: typeof contentPieces[number]) => ({
     ...notesArtifact,
@@ -6295,8 +6311,23 @@ test.describe("a written content task", () => {
       ["review", "running"],
     ]);
     await expectContentStage(page, 2, "Review", "Automatic");
-    await expect(page.getByText(contentPieces[1].text).first()).toBeVisible();
-    await expect(page.getByText(contentPieces[0].text)).toHaveCount(0);
+    await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
+    await expect(page.getByText(REVIEW_TEXT)).toHaveCount(0);
+  });
+
+  test("keeps Review current while the writer revises, with the first draft shown", async ({ page }) => {
+    await openContentRun(page, [
+      ["brief", "completed"],
+      ["draft", "completed"],
+      ["review", "completed"],
+      ["revise", "running"],
+    ]);
+    await expectContentStage(page, 2, "Review", "Automatic");
+    await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
+    await expect(page.getByText(REVIEW_TEXT)).toHaveCount(0);
+    await expect(page.getByLabel("Artifact version").first()).toContainText(
+      "Draft 1",
+    );
   });
 
   test("asks for the draft's approval at Approve, beside the latest draft", async ({ page }) => {
@@ -6306,6 +6337,7 @@ test.describe("a written content task", () => {
         ["brief", "completed"],
         ["draft", "completed"],
         ["review", "completed"],
+        ["revise", "completed"],
         ["approve", "waiting"],
       ],
       {
@@ -6322,9 +6354,22 @@ test.describe("a written content task", () => {
       },
     );
     await expectContentStage(page, 3, "Approve", "Human approval");
-    await expect(page.getByText(contentPieces[1].text).first()).toBeVisible();
-    await expect(page.getByText(contentPieces[0].text)).toHaveCount(0);
-    await expect(page.getByText(contentPieces[2].text)).toHaveCount(0);
+    await expect(page.getByText(REVISED_TEXT).first()).toBeVisible();
+    await expect(page.getByText(DRAFT_TEXT)).toHaveCount(0);
+    await expect(page.getByText(REVIEW_TEXT)).toHaveCount(0);
+    await expect(page.getByText(BRIEF_TEXT)).toHaveCount(0);
+    const versions = page.getByLabel("Artifact version").first();
+    await expect(versions.locator("option")).toHaveText([
+      "Draft 2 (revised)",
+      "Draft 1",
+    ]);
+    await still(page, "content-task-revised-draft");
+    await versions.selectOption({ label: "Draft 1" });
+    await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
+    await expect(page.getByText(REVISED_TEXT)).toHaveCount(0);
+    await still(page, "content-task-first-draft");
+    await versions.selectOption({ label: "Draft 2 (revised)" });
+    await expect(page.getByText(REVISED_TEXT).first()).toBeVisible();
     await expect(
       page.getByText(
         "The draft needs your approval before Bakery publishes it.",
@@ -6352,11 +6397,12 @@ test.describe("a written content task", () => {
       ["brief", "completed"],
       ["draft", "completed"],
       ["review", "completed"],
+      ["revise", "completed"],
       ["approve", "completed"],
       ["publish", "running"],
     ]);
     await expectContentStage(page, 4, "Publish", "Automatic");
-    await expect(page.getByText(contentPieces[1].text).first()).toBeVisible();
+    await expect(page.getByText(REVISED_TEXT).first()).toBeVisible();
     await expect(page.getByText("What you were asked did not load."))
       .toHaveCount(0);
     await still(page, "content-task-publish");
