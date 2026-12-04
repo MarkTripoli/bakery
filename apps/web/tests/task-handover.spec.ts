@@ -285,8 +285,12 @@ async function open(page: Page, w: World) {
     }));
   await page.route("**/v1/runs?*", (r) => r.fulfill({ json: page_([run]) }));
   await page.route(
+    `**/v1/tasks/${taskId}/runs*`,
+    (r) => r.fulfill({ json: page_([run]) }),
+  );
+  await page.route(
     `**/v1/runs/${runId}/requests/mine*`,
-    (r) => r.fulfill({ json: page_([]) }),
+    (r) => r.fulfill({ json: { requests: [] } }),
   );
   await page.route(`**/v1/runs/${runId}/steps/*/given*`, (r) => {
     if ((w.givenFailures ?? 0) > 0) {
@@ -1271,6 +1275,8 @@ test.describe("what a step was given", () => {
     await open(page, world({ stepHasManifest: false, given: givenAll }));
     await givenButton(page).click();
     const panel = givenPanel(page);
+    await expect(page.getByText("What you were asked did not load."))
+      .toHaveCount(0);
     await expect(panel).toContainText("As given when this step started,");
     await expect(panel).toContainText("Documents · 2");
     await expect(

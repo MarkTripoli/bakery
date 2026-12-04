@@ -35,7 +35,7 @@ import {
   withStepPasses,
 } from "../workflow-adapter/step-passes.ts";
 import { withStepReviews } from "../workflow-adapter/step-reviews.ts";
-import { loadRepairAllowances } from "../delivery/review-store.ts";
+import { loadRepairAllowances } from "../delivery/repair-tries.ts";
 import {
   readLimitStop,
   readSeatLimitStop,
