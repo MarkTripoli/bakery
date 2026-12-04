@@ -131,6 +131,8 @@ export type ApprovalStatus =
 
 export type ApprovalChoice = "approve" | "request_changes" | "reject";
 
+export type DeliveryPhase = Readonly<{ number: number; title: string }>;
+
 /** A pull request as the delivery section reads it, before one is chosen. */
 export type DeliveryPullRequest = Readonly<{
   id: string;
@@ -415,6 +417,7 @@ export type DeliveryInput = Readonly<{
   mergeUnavailable: boolean;
   deployments?: readonly DeliveryDeployment[];
   mayDeploy?: boolean;
+  phase?: DeliveryPhase;
   paused: boolean;
 }>;
 
@@ -532,6 +535,7 @@ export type NowCard =
       blocking: number;
       unavailableChecks: number;
       findingTitle: string | null;
+      phase?: DeliveryPhase;
       /** A merge attempt on this pull request merged, so "Nothing was merged." would be false. */
       merged: boolean;
     }
@@ -543,6 +547,7 @@ export type NowCard =
     max: number;
     room: number;
     blocking: number;
+    phase?: DeliveryPhase;
     merged: boolean;
   }>;
 
@@ -1315,6 +1320,7 @@ function nowCard(
       max: input.limitStop.max,
       room: input.limitStop.max - input.limitStop.allowed,
       blocking: blocking.length,
+      ...(input.phase ? { phase: input.phase } : {}),
       merged,
     };
   }
@@ -1333,6 +1339,7 @@ function nowCard(
           blocking.length,
         unavailableChecks: checks.unavailable,
         findingTitle: blocking[0] ? findingTitle(blocking[0].body) : null,
+        ...(input.phase ? { phase: input.phase } : {}),
         merged,
       };
     }

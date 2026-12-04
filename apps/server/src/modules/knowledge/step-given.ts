@@ -1,4 +1,9 @@
 import type { PgTransactionClient } from "@bakery/persistence";
+import {
+  type ArtifactKindFact,
+  type FactType,
+  factValueMatchesType,
+} from "@bakery/contracts/artifact-kinds";
 import { toIso } from "../work/postgres.ts";
 import { readDirectInputVersionIds } from "../work/run-input-pins.ts";
 import { resolveMemorySources } from "./memory-source-state.ts";
@@ -56,6 +61,12 @@ export type GivenDocumentState =
   | "gone"
   | "unchecked";
 
+export type GivenDocumentFact = Readonly<{
+  name: string;
+  type: FactType;
+  value: string;
+}>;
+
 export type GivenDocument = Readonly<{
   artifactVersionId: string;
   state: GivenDocumentState;
@@ -63,7 +74,19 @@ export type GivenDocument = Readonly<{
   kind: string | null;
   version: number | null;
   sizeBytes: number;
+  facts?: GivenDocumentFact[];
 }>;
+
+function publishedFacts(
+  declared: readonly ArtifactKindFact[] | null,
+  metadata: Readonly<Record<string, unknown>>,
+): GivenDocumentFact[] {
+  return (declared ?? []).flatMap(({ name, type }) =>
+    Object.hasOwn(metadata, name) && factValueMatchesType(type, metadata[name])
+      ? [{ name, type, value: String(metadata[name]) }]
+      : []
+  );
+}
 
 export type StepGiven = Readonly<{
   stepKey: string;
@@ -169,12 +192,16 @@ async function readGivenDocuments(
     kind: string;
     version: number;
     sizeBytes: number;
+    metadata: Record<string, unknown>;
+    declared: readonly ArtifactKindFact[] | null;
   }>(
     `select version.id as "artifactVersionId",
             artifact.name as "name",
             artifact.artifact_type as "kind",
             version.revision::integer as "version",
-            version.size_bytes as "sizeBytes"
+            version.size_bytes as "sizeBytes",
+            version.metadata as "metadata",
+            kind.definition -> 'facts' as "declared"
        from bakery.run_input_pins pin
        join bakery.artifact_versions version
          on version.organization_id = pin.organization_id
@@ -182,6 +209,9 @@ async function readGivenDocuments(
        join bakery.artifacts artifact
          on artifact.organization_id = version.organization_id
         and artifact.id = version.artifact_id
+       left join bakery.artifact_kind_versions kind
+         on kind.organization_id = artifact.organization_id
+        and kind.id = artifact.kind_version_id
       where pin.organization_id = $1 and pin.run_id = $2
       order by pin.created_at, pin.id`,
     [input.organizationId, input.runId],
@@ -222,7 +252,9 @@ async function readGivenDocuments(
       documentsUnchecked++;
       continue;
     }
-    documents.push({ ...pin, state });
+    const { metadata, declared, ...listed } = pin;
+    const facts = publishedFacts(declared, metadata);
+    documents.push({ ...listed, state, ...(facts.length ? { facts } : {}) });
   }
   return {
     documents,

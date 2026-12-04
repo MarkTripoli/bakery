@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as UI from "@bakery/ui";
-import { formatDate } from "@bakery/i18n";
+import { formatDate, formatNumber } from "@bakery/i18n";
 import type { StepGivenResponse } from "../../api/client.ts";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -56,8 +56,43 @@ export function GivenPanel(
   );
 }
 
+type DocumentFact = NonNullable<
+  StepGivenResponse["documents"][number]["facts"]
+>[number];
+
+const factLabel = (name: string) =>
+  capitalized(name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase());
+
+function useFactValue() {
+  const { translate: t, locale, timeZone } = useI18n();
+  return ({ type, value }: DocumentFact): string => {
+    switch (type) {
+      case "string":
+        return value;
+      case "integer":
+      case "number":
+        return formatNumber(Number(value), locale, {
+          maximumFractionDigits: 20,
+        });
+      case "boolean":
+        return t(
+          value === "true"
+            ? "tasks.run.given.fact.yes"
+            : "tasks.run.given.fact.no",
+        );
+      case "timestamp":
+        return formatDate(new Date(value), locale, {
+          timeZone,
+          dateStyle: "medium",
+          timeStyle: "short",
+        });
+    }
+  };
+}
+
 function Given({ given }: { readonly given: StepGivenResponse }) {
   const { translate: t, locale, timeZone } = useI18n();
+  const factValue = useFactValue();
   const documents = given.documents.flatMap((document) =>
     document.name === null || document.version === null ? [] : [{
       versionId: document.artifactVersionId,
@@ -67,6 +102,11 @@ function Given({ given }: { readonly given: StepGivenResponse }) {
         document.kind === null ? null : capitalized(document.kind),
         fileSize(document.sizeBytes, locale),
       ].filter((part) => part !== null).join(" · "),
+      facts: document.facts?.map((fact) => ({
+        key: fact.name,
+        label: factLabel(fact.name),
+        value: factValue(fact),
+      })),
     }]
   );
   const folderFiles = given.folders.reduce(

@@ -76,6 +76,11 @@ function fakeApi(
       probe: rejecting,
       mediaUrl: () => "",
       facts: rejecting,
+      uploadLimits: rejecting,
+      startUpload: rejecting,
+      uploadPart: rejecting,
+      completeUpload: rejecting,
+      save: rejecting,
     },
     invitations: {
       preview: rejecting,

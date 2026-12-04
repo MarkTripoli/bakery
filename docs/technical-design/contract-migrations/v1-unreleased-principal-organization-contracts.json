@@ -1,13 +1,43 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "8afce57340be5283683a7c4ebe717dfe644ca918"
+    "0ea5d5318c91e64cd1f6534dbc3716f3e4d3d19a"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:a7af3005e82ed4625d16cac3d13ef9bcaf394e086abbcd40c5f56107c454c453",
-  "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 8afce573. The earlier approval for e50e229b is displaced.",
+  "targetCompatibilityDigest": "sha256:e9912471ef17d11a1fc2227625b67f5327830aeab0dc7842ee43a815fb2e913a",
+  "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 0ea5d531. The earlier approval for 8afce573 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "8afce57340be5283683a7c4ebe717dfe644ca918"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:25becf40397c44c4ff591313892afff85623328648c627f89396c1a349d80aa8",
+      "reason": "A file search hit says where it is in words (#446): FileSearchHit gains required folderNames, onto main 8afce573. The earlier approval for 1d2b8ae5 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "1d2b8ae5229d253f7a424b9b8fd8903c39fb3d8b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:25becf40397c44c4ff591313892afff85623328648c627f89396c1a349d80aa8",
+      "reason": "A file search hit says where it is in words (#446): FileSearchHit gains required folderNames, onto main 1d2b8ae5. The earlier approval for 7b8d59fc is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7b8d59fcc5cb50cf8d12f4f8c5a4eea7dc7a93ee"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:6282901cc07276cea3e338ff21ee93cab6234e0651537414e2836e5fec04430f",
+      "reason": "A file search hit says where it is in words (#446): FileSearchHit gains required folderNames, onto main 7b8d59fc. The earlier approval for e50e229b is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

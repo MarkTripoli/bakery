@@ -252,7 +252,13 @@ function withDocumentSlot(
   if (!isRecord(published)) return output;
   const { facts: _claimed, ...reference } = published;
   const document = Array.isArray(row.documentPhases)
-    ? { ...reference, facts: { phases: row.documentPhases } }
+    ? {
+      ...reference,
+      facts: {
+        phaseCount: row.documentPhases.length,
+        phases: row.documentPhases,
+      },
+    }
     : reference;
   return { ...output, outputs: { [slot]: document } } as JsonValue;
 }
