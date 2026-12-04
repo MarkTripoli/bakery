@@ -927,6 +927,80 @@ async function aRestrictedRootIsHiddenFromTheRootsList(
   assertEquals((await rootNames(bob.cookie)).includes("shared"), true);
 }
 
+const entriesByName = async (response: Response) =>
+  new Map(
+    ((await ok(response)).items as Json[]).map((item) => [
+      String(item.name),
+      item,
+    ]),
+  );
+
+async function folderItemsSayWhetherTheCallerMayAddFiles(
+  fixture: Fixture,
+): Promise<void> {
+  const admin = fixture.adminCookie;
+  const seed = { organizationId: fixture.organizationId } as never;
+  const dana: Member = await addMember(fixture as never, seed, "dana");
+  const guest: Member = await addMember(
+    fixture as never,
+    seed,
+    "gus",
+    "viewer",
+  );
+  const vault = await folder(fixture, admin, "/shared/uploads-vault");
+  await folder(fixture, admin, "/shared/uploads-vault/inner");
+  await ok(await put(fixture, admin, "/shared/uploads-vault/note.txt"));
+  const doomed = await folder(fixture, admin, "/shared/uploads-doomed");
+  await folder(fixture, admin, "/shared/uploads-doomed/below");
+  await ok(await restrict(fixture, admin, vault, true), 200);
+
+  const roots = async (cookie: string) =>
+    await entriesByName(
+      await call(fixture, cookie, "GET", "/v1/storage/roots"),
+    );
+  const top = await roots(dana.cookie);
+  assertEquals(
+    ["shared", "library", "trash"].map((name) => top.get(name)?.canAddFiles),
+    [true, false, false],
+  );
+  assertEquals(
+    [...top.values()].filter((item) => item.policy === "personal")
+      .map((item) => item.canAddFiles),
+    [true],
+  );
+  assertEquals((await roots(guest.cookie)).get("shared")?.canAddFiles, false);
+  const shared = String(top.get("shared")!.id);
+  const vaultItem = async (cookie: string) =>
+    (await entriesByName(await listing(fixture, cookie, shared))).get(
+      "uploads-vault",
+    )?.canAddFiles;
+  assertEquals(await vaultItem(admin), true);
+  assertEquals(await vaultItem(guest.cookie), undefined);
+
+  await ok(await grant(fixture, admin, vault, dana.principalId, "view"), 201);
+  assertEquals(await vaultItem(dana.cookie), false);
+  const inside = async () =>
+    await entriesByName(await listing(fixture, dana.cookie, vault));
+  const viewing = await inside();
+  assertEquals(
+    ["inner", "note.txt"].map((name) => viewing.get(name)?.canAddFiles),
+    [false, false],
+  );
+  await ok(await grant(fixture, admin, vault, dana.principalId, "edit"), 201);
+  assertEquals(await vaultItem(dana.cookie), true);
+  const editing = await inside();
+  assertEquals(
+    ["inner", "note.txt"].map((name) => editing.get(name)?.canAddFiles),
+    [true, false],
+  );
+
+  const entry = (await entriesByName(await listing(fixture, admin, shared)))
+    .get("uploads-doomed")!;
+  await ok(await trash(fixture, admin, entry));
+  const below = await entriesByName(await listing(fixture, admin, doomed));
+  assertEquals(below.get("below")?.canAddFiles, false);
+}
+
 Deno.test("folder grants and restricted folders", async () => {
   try {
     await withWorkerFixture(async (fixture) => {
@@ -958,6 +1032,7 @@ Deno.test("folder grants and restricted folders", async () => {
       await aReopenKeepsAGrantAnotherRestrictionStillCovers(fixture);
       await aTrashedRestrictedFolderIsHiddenFromTrash(fixture);
       await aFolderTakesAtMostTwoHundredGrants(fixture);
+      await folderItemsSayWhetherTheCallerMayAddFiles(fixture);
       await aRestrictedRootIsHiddenFromTheRootsList(fixture);
     });
   } finally {

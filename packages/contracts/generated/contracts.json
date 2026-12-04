@@ -8186,10 +8186,15 @@
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
-        "IDEMPOTENCY_PAYLOAD_MISMATCH"
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING"
       ],
-      "organizationContext": "none",
-      "implemented": false
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
     },
     {
       "group": "Artifacts",
@@ -8233,10 +8238,19 @@
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
-        "IDEMPOTENCY_PAYLOAD_MISMATCH"
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH",
+        "DEPENDENCY_UNAVAILABLE",
+        "STORAGE_FILE_TOO_LARGE"
       ],
-      "organizationContext": "none",
-      "implemented": false
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
     },
     {
       "group": "Artifacts",
@@ -12301,6 +12315,27 @@
     },
     {
       "group": "Blobs",
+      "method": "GET",
+      "path": "/v1/blobs/upload-limits",
+      "action": "blobUploads.limits",
+      "access": "Developer",
+      "permission": "artifact:create",
+      "input": "Empty",
+      "output": "BlobUploadLimits",
+      "event": "",
+      "mcp": "bakery_blobUploads_limits",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Blobs",
       "method": "POST",
       "path": "/v1/blobs/uploads",
       "action": "blobUploads.start",
@@ -12317,6 +12352,7 @@
         "SCOPE_REQUIRED",
         "MALFORMED_REQUEST",
         "UNPROCESSABLE",
+        "STORAGE_FILE_TOO_LARGE",
         "BODY_TOO_LARGE"
       ],
       "organizationContext": "required_authenticated_context",
@@ -16697,6 +16733,8 @@
     "artifacts.update",
     "artifactStorage.get",
     "artifactVersions.list",
+    "artifacts.create",
+    "artifactVersions.create",
     "artifactVersions.import",
     "artifactVersions.extract",
     "artifactVersions.content",
@@ -16856,6 +16894,7 @@
     "batches.stop",
     "batches.startNext",
     "batches.finish",
+    "blobUploads.limits",
     "blobUploads.start",
     "blobUploads.part",
     "blobUploads.complete",
@@ -39357,7 +39396,7 @@
               "in": "query",
               "required": false,
               "schema": {
-                "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, or other); omit to return every type the caller can see.",
+                "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see.",
                 "type": "string",
                 "enum": [
                   "research",
@@ -39368,6 +39407,7 @@
                   "log",
                   "image",
                   "patch",
+                  "attachment",
                   "other"
                 ]
               }
@@ -39437,7 +39477,20 @@
         },
         "post": {
           "operationId": "artifacts.create",
-          "parameters": [],
+          "parameters": [
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
           "responses": {
             "200": {
               "description": "Successful response",
@@ -39450,19 +39503,19 @@
               }
             },
             "400": {
-              "description": "Malformed request."
+              "description": "Malformed request (MALFORMED_REQUEST)."
             },
             "401": {
               "description": "Authentication required (AUTH_REQUIRED)."
             },
             "403": {
-              "description": "Forbidden (AUTH_FORBIDDEN)."
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
             },
             "404": {
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
             },
             "409": {
-              "description": "Conflict (STATE_CONFLICT)."
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT)."
             },
             "412": {
               "description": "Precondition failed (PRECONDITION_FAILED)."
@@ -39472,6 +39525,9 @@
             },
             "500": {
               "description": "Internal server error."
+            },
+            "503": {
+              "description": "Service unavailable (INSTALLATION_QUIESCED, INSTALLATION_RESTORING)."
             }
           },
           "requestBody": {
@@ -40286,6 +40342,18 @@
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
               }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
             }
           ],
           "responses": {
@@ -40300,28 +40368,34 @@
               }
             },
             "400": {
-              "description": "Malformed request."
+              "description": "Malformed request (MALFORMED_REQUEST)."
             },
             "401": {
               "description": "Authentication required (AUTH_REQUIRED)."
             },
             "403": {
-              "description": "Forbidden (AUTH_FORBIDDEN)."
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
             },
             "404": {
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
             },
             "409": {
-              "description": "Conflict (STATE_CONFLICT)."
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT, ARTIFACT_CONTENT_MISMATCH)."
             },
             "412": {
               "description": "Precondition failed (PRECONDITION_FAILED)."
             },
             "422": {
-              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH, STORAGE_FILE_TOO_LARGE)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
             },
             "500": {
               "description": "Internal server error."
+            },
+            "503": {
+              "description": "Service unavailable (INSTALLATION_QUIESCED, INSTALLATION_RESTORING, DEPENDENCY_UNAVAILABLE)."
             }
           },
           "requestBody": {
@@ -50773,6 +50847,49 @@
           }
         }
       },
+      "/v1/blobs/upload-limits": {
+        "get": {
+          "operationId": "blobUploads.limits",
+          "parameters": [
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/BlobUploadLimits"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          }
+        }
+      },
       "/v1/blobs/uploads": {
         "post": {
           "operationId": "blobUploads.start",
@@ -50814,7 +50931,7 @@
               "description": "Content too large (BODY_TOO_LARGE)."
             },
             "422": {
-              "description": "Unprocessable request (UNPROCESSABLE)."
+              "description": "Unprocessable request (UNPROCESSABLE, STORAGE_FILE_TOO_LARGE)."
             },
             "500": {
               "description": "Internal server error."
@@ -64950,7 +65067,7 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
             "artifactType": {
-              "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, or other); omit to return every type the caller can see.",
+              "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see.",
               "type": "string",
               "enum": [
                 "research",
@@ -64961,6 +65078,7 @@
                 "log",
                 "image",
                 "patch",
+                "attachment",
                 "other"
               ]
             },
@@ -65290,9 +65408,10 @@
                 "log",
                 "image",
                 "patch",
+                "attachment",
                 "other"
               ],
-              "description": "Classifies the kind of work product this artifact represents: research notes, a plan, a design, an automated check, a review, a log, an image, a patch/diff, or another bounded output type."
+              "description": "Classifies the kind of work product this artifact represents: research notes, a plan, a design, an automated check, a review, a log, an image, a patch/diff, a file a person attached to the task, or another bounded output type."
             },
             "name": {
               "type": "string",
@@ -65341,57 +65460,14 @@
               "pattern": "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*;[ \\t]*[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*=[ \\t]*(?:\"(?:[\\t\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e]|\\\\[\\t\\x20-\\x7e])*\"|[!#$%&'*+\\-.^_`|~0-9A-Za-z]+))?)*$",
               "description": "IANA media type of the uploaded bytes; validated against an allowlist and safe content sniffing rather than trusted as given, since an unknown or active type is served as a download instead of rendered inline. ArtifactVersionCreate.contentType must contain at most 255 characters."
             },
-            "content": {
-              "description": "Multipart streamed bytes; MCP may provide base64 only up to 1 MiB, normalized to bytes before this operation. ArtifactVersionCreate.content must contain at most 10485760 UTF-8 bytes.",
+            "blobId": {
               "type": "string",
-              "format": "binary",
-              "x-utf8-max-bytes": 10485760
-            },
-            "runStepId": {
-              "description": "ArtifactVersionCreate.runStepId may be null in this transport value.",
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid",
-                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                  "description": "Workflow step that produced this version, when it was generated by an automated run rather than a direct upload; omitted or null for versions created outside a workflow."
-                },
-                {
-                  "type": "null",
-                  "description": "Null indicates that the value is unavailable."
-                }
-              ]
-            },
-            "subjectHeadSha": {
-              "description": "ArtifactVersionCreate.subjectHeadSha may be null in this transport value.",
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
-                  "description": "Head commit SHA of the source revision this version's content describes, for artifacts such as patches or check evidence that are tied to a specific diff."
-                },
-                {
-                  "type": "null",
-                  "description": "Null indicates that the value is unavailable."
-                }
-              ]
-            },
-            "subjectBaseSha": {
-              "description": "ArtifactVersionCreate.subjectBaseSha may be null in this transport value.",
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
-                  "description": "Base commit SHA this version's content is compared against, paired with subjectHeadSha to identify the exact diff range the artifact represents."
-                },
-                {
-                  "type": "null",
-                  "description": "Null indicates that the value is unavailable."
-                }
-              ]
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "A blob the caller's own completed upload stored in this organization (blobUploads.complete); its bytes become this version."
             },
             "metadata": {
-              "description": "Structured, bounded metadata for this version. The reserved sourceRepositoryId, path, and commitSha keys assert repository provenance only when Bakery has verified them through a trusted repository read; caller-supplied values alone cannot claim that provenance. ArtifactVersionCreate.metadata must contain at most 32000 UTF-8 bytes.",
+              "description": "Structured, bounded metadata for this version; the keys Bakery records itself are refused. ArtifactVersionCreate.metadata must contain at most 32000 UTF-8 bytes.",
               "anyOf": [
                 {
                   "type": "string",
@@ -65429,20 +65505,15 @@
                 }
               ],
               "x-utf8-max-bytes": 32000
-            },
-            "sourceRevision": {
-              "description": "Free-form label for the external source revision this version came from when the producer is not git, such as a design-tool export ID or provider snapshot marker. Stored under metadata.sourceRevision without verification; it never replaces the verified sourceRepositoryId/path/commitSha provenance. ArtifactVersionCreate.sourceRevision must contain at most 200 characters.",
-              "type": "string",
-              "maxLength": 200
             }
           },
           "required": [
             "contentType",
-            "content",
+            "blobId",
             "metadata"
           ],
           "additionalProperties": false,
-          "description": "Publishes a new immutable version of the parent artifact and advances its current pointer; requires the parent artifact's current If-Match. Repository-provenance metadata (sourceRepositoryId, path, commitSha) must be supplied together or not at all, and is independently verified before being trusted."
+          "description": "Publishes an uploaded file as the next immutable version of the parent artifact and advances its current pointer; requires the artifact's current If-Match."
         },
         "ArtifactVersionCreate____schema0": {
           "description": "JSON value node.",
@@ -70369,6 +70440,7 @@
                 "alertRules.update",
                 "alerts.list",
                 "alerts.sendTest",
+                "blobUploads.limits",
                 "blobUploads.start",
                 "blobUploads.part",
                 "blobUploads.complete",
@@ -73158,6 +73230,17 @@
               ],
               "x-utf8-max-bytes": 20000
             },
+            "attachmentVersionIds": {
+              "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. RunCreate.attachmentVersionIds must contain at most 10 items.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Each array item follows this format."
+              }
+            },
             "approvalId": {
               "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run.",
               "type": "string",
@@ -73552,7 +73635,7 @@
             "value": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 65536,
+              "maxLength": 100000,
               "description": "New plaintext credential value for this rotation; encrypted at rest and stored as the secret's next version. SecretRotation.value must contain at most 100000 characters."
             },
             "expiresAt": {
@@ -82211,7 +82294,7 @@
             "sourceYaml": {
               "description": "Optional author-written source text for the draft; when omitted the server stores the canonical JSON text of `definition`, which is valid YAML 1.2. WorkflowVersionCreate.sourceYaml must contain at most 100000 characters.",
               "type": "string",
-              "maxLength": 65536
+              "maxLength": 100000
             },
             "confirmPersonalSkillUse": {
               "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. WorkflowVersionCreate.confirmPersonalSkillUse must contain at most 32 items.",
@@ -82564,7 +82647,7 @@
             "sourceYaml": {
               "description": "Optional author-written source text; when omitted the server stores the canonical JSON text of `definition`. WorkflowDraftUpdate.sourceYaml must contain at most 100000 characters.",
               "type": "string",
-              "maxLength": 65536
+              "maxLength": 100000
             },
             "confirmPersonalSkillUse": {
               "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. WorkflowDraftUpdate.confirmPersonalSkillUse must contain at most 32 items.",
@@ -92554,7 +92637,7 @@
             "content": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 65536,
+              "maxLength": 5242880,
               "description": "Raw bytes of this part, base64 in JSON and raw in a binary request. A part is bounded at 5 MiB so one request cannot exhaust the server's memory. BlobUploadPart.content must contain at least 1 characters. BlobUploadPart.content must contain at most 5242880 characters."
             },
             "sha256": {
@@ -94804,7 +94887,7 @@
             "content": {
               "description": "The file's bytes, base64, for a small file of at most 1 MiB. Send exactly one of content or blobId. StorageFilePut.content must contain at most 1398104 characters.",
               "type": "string",
-              "maxLength": 65536
+              "maxLength": 1398104
             },
             "blobId": {
               "description": "A blob a completed resumable upload stored in this organization (blobUploads.complete). This is how a large file is uploaded: upload the bytes, then put the blob at a path. Send exactly one of content or blobId.",
@@ -125795,6 +125878,7 @@
                 "alertRules.update",
                 "alerts.list",
                 "alerts.sendTest",
+                "blobUploads.limits",
                 "blobUploads.start",
                 "blobUploads.part",
                 "blobUploads.complete",
@@ -126551,6 +126635,7 @@
                 "alertRules.update",
                 "alerts.list",
                 "alerts.sendTest",
+                "blobUploads.limits",
                 "blobUploads.start",
                 "blobUploads.part",
                 "blobUploads.complete",
@@ -127307,6 +127392,7 @@
                 "alertRules.update",
                 "alerts.list",
                 "alerts.sendTest",
+                "blobUploads.limits",
                 "blobUploads.start",
                 "blobUploads.part",
                 "blobUploads.complete",
@@ -128085,6 +128171,7 @@
                 "log",
                 "image",
                 "patch",
+                "attachment",
                 "other"
               ],
               "description": "Classification of artifact content."
@@ -128168,6 +128255,7 @@
                 "log",
                 "image",
                 "patch",
+                "attachment",
                 "other"
               ],
               "description": "Classification of artifact content."
@@ -128265,6 +128353,7 @@
                 "log",
                 "image",
                 "patch",
+                "attachment",
                 "other"
               ],
               "description": "Classification of artifact content."
@@ -163945,6 +164034,7 @@
                       "log",
                       "image",
                       "patch",
+                      "attachment",
                       "other"
                     ],
                     "description": "Classification of artifact content."
@@ -176179,6 +176269,7 @@
                       "alertRules.update",
                       "alerts.list",
                       "alerts.sendTest",
+                      "blobUploads.limits",
                       "blobUploads.start",
                       "blobUploads.part",
                       "blobUploads.complete",
@@ -284037,6 +284128,44 @@
           "additionalProperties": false,
           "description": "What one reconciliation read settled for a pull request: the number of unknown attempts moved, split by whether GitHub reports the pull request merged."
         },
+        "BlobUploadLimits": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "maxFileBytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Largest file one upload may declare: the server's upload ceiling or the organization's maxFileBytes, whichever is lower."
+            },
+            "partBytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Bytes to put in each part before base64; every part but the last is this size."
+            },
+            "maxAttachmentBytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Largest file a run start accepts in attachmentVersionIds; a bigger one is refused with 422 attachment_too_large."
+            },
+            "maxAttachmentsTotalBytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
+            }
+          },
+          "required": [
+            "maxFileBytes",
+            "partBytes",
+            "maxAttachmentBytes",
+            "maxAttachmentsTotalBytes"
+          ],
+          "additionalProperties": false,
+          "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client."
+        },
         "BlobUploadSession": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -299356,6 +299485,10 @@
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "description": "When the entry or its current version last changed."
+            },
+            "canAddFiles": {
+              "type": "boolean",
+              "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
             }
           },
           "required": [
@@ -299372,7 +299505,8 @@
             "artifactId",
             "pinned",
             "contentRemoved",
-            "updatedAt"
+            "updatedAt",
+            "canAddFiles"
           ],
           "additionalProperties": false,
           "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document."
@@ -299529,6 +299663,10 @@
                     "format": "date-time",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                     "description": "When the entry or its current version last changed."
+                  },
+                  "canAddFiles": {
+                    "type": "boolean",
+                    "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
                   }
                 },
                 "required": [
@@ -299545,7 +299683,8 @@
                   "artifactId",
                   "pinned",
                   "contentRemoved",
-                  "updatedAt"
+                  "updatedAt",
+                  "canAddFiles"
                 ],
                 "additionalProperties": false,
                 "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document."
@@ -300341,6 +300480,10 @@
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                   "description": "When the entry or its current version last changed."
+                },
+                "canAddFiles": {
+                  "type": "boolean",
+                  "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
                 }
               },
               "required": [
@@ -300357,7 +300500,8 @@
                 "artifactId",
                 "pinned",
                 "contentRemoved",
-                "updatedAt"
+                "updatedAt",
+                "canAddFiles"
               ],
               "additionalProperties": false,
               "description": "The file as the files browser lists it, at its current path; open its history with storageFileVersions.list."
@@ -322257,7 +322401,7 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "artifactType": {
-          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, or other); omit to return every type the caller can see.",
+          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see.",
           "type": "string",
           "enum": [
             "research",
@@ -322268,6 +322412,7 @@
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ]
         },
@@ -322597,9 +322742,10 @@
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ],
-          "description": "Classifies the kind of work product this artifact represents: research notes, a plan, a design, an automated check, a review, a log, an image, a patch/diff, or another bounded output type."
+          "description": "Classifies the kind of work product this artifact represents: research notes, a plan, a design, an automated check, a review, a log, an image, a patch/diff, a file a person attached to the task, or another bounded output type."
         },
         "name": {
           "type": "string",
@@ -322648,57 +322794,14 @@
           "pattern": "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*;[ \\t]*[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*=[ \\t]*(?:\"(?:[\\t\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e]|\\\\[\\t\\x20-\\x7e])*\"|[!#$%&'*+\\-.^_`|~0-9A-Za-z]+))?)*$",
           "description": "IANA media type of the uploaded bytes; validated against an allowlist and safe content sniffing rather than trusted as given, since an unknown or active type is served as a download instead of rendered inline. ArtifactVersionCreate.contentType must contain at most 255 characters."
         },
-        "content": {
-          "description": "Multipart streamed bytes; MCP may provide base64 only up to 1 MiB, normalized to bytes before this operation. ArtifactVersionCreate.content must contain at most 10485760 UTF-8 bytes.",
+        "blobId": {
           "type": "string",
-          "format": "binary",
-          "x-utf8-max-bytes": 10485760
-        },
-        "runStepId": {
-          "description": "ArtifactVersionCreate.runStepId may be null in this transport value.",
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "Workflow step that produced this version, when it was generated by an automated run rather than a direct upload; omitted or null for versions created outside a workflow."
-            },
-            {
-              "type": "null",
-              "description": "Null indicates that the value is unavailable."
-            }
-          ]
-        },
-        "subjectHeadSha": {
-          "description": "ArtifactVersionCreate.subjectHeadSha may be null in this transport value.",
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
-              "description": "Head commit SHA of the source revision this version's content describes, for artifacts such as patches or check evidence that are tied to a specific diff."
-            },
-            {
-              "type": "null",
-              "description": "Null indicates that the value is unavailable."
-            }
-          ]
-        },
-        "subjectBaseSha": {
-          "description": "ArtifactVersionCreate.subjectBaseSha may be null in this transport value.",
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
-              "description": "Base commit SHA this version's content is compared against, paired with subjectHeadSha to identify the exact diff range the artifact represents."
-            },
-            {
-              "type": "null",
-              "description": "Null indicates that the value is unavailable."
-            }
-          ]
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "A blob the caller's own completed upload stored in this organization (blobUploads.complete); its bytes become this version."
         },
         "metadata": {
-          "description": "Structured, bounded metadata for this version. The reserved sourceRepositoryId, path, and commitSha keys assert repository provenance only when Bakery has verified them through a trusted repository read; caller-supplied values alone cannot claim that provenance. ArtifactVersionCreate.metadata must contain at most 32000 UTF-8 bytes.",
+          "description": "Structured, bounded metadata for this version; the keys Bakery records itself are refused. ArtifactVersionCreate.metadata must contain at most 32000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
@@ -322736,20 +322839,15 @@
             }
           ],
           "x-utf8-max-bytes": 32000
-        },
-        "sourceRevision": {
-          "description": "Free-form label for the external source revision this version came from when the producer is not git, such as a design-tool export ID or provider snapshot marker. Stored under metadata.sourceRevision without verification; it never replaces the verified sourceRepositoryId/path/commitSha provenance. ArtifactVersionCreate.sourceRevision must contain at most 200 characters.",
-          "type": "string",
-          "maxLength": 200
         }
       },
       "required": [
         "contentType",
-        "content",
+        "blobId",
         "metadata"
       ],
       "additionalProperties": false,
-      "description": "Publishes a new immutable version of the parent artifact and advances its current pointer; requires the parent artifact's current If-Match. Repository-provenance metadata (sourceRepositoryId, path, commitSha) must be supplied together or not at all, and is independently verified before being trusted.",
+      "description": "Publishes an uploaded file as the next immutable version of the parent artifact and advances its current pointer; requires the artifact's current If-Match.",
       "$defs": {
         "__schema0": {
           "description": "JSON value node.",
@@ -327706,6 +327804,7 @@
             "alertRules.update",
             "alerts.list",
             "alerts.sendTest",
+            "blobUploads.limits",
             "blobUploads.start",
             "blobUploads.part",
             "blobUploads.complete",
@@ -330499,6 +330598,17 @@
           ],
           "x-utf8-max-bytes": 20000
         },
+        "attachmentVersionIds": {
+          "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. RunCreate.attachmentVersionIds must contain at most 10 items.",
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Each array item follows this format."
+          }
+        },
         "approvalId": {
           "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run.",
           "type": "string",
@@ -330895,7 +331005,7 @@
         "value": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 65536,
+          "maxLength": 100000,
           "description": "New plaintext credential value for this rotation; encrypted at rest and stored as the secret's next version. SecretRotation.value must contain at most 100000 characters."
         },
         "expiresAt": {
@@ -339578,7 +339688,7 @@
         "sourceYaml": {
           "description": "Optional author-written source text for the draft; when omitted the server stores the canonical JSON text of `definition`, which is valid YAML 1.2. WorkflowVersionCreate.sourceYaml must contain at most 100000 characters.",
           "type": "string",
-          "maxLength": 65536
+          "maxLength": 100000
         },
         "confirmPersonalSkillUse": {
           "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. WorkflowVersionCreate.confirmPersonalSkillUse must contain at most 32 items.",
@@ -339933,7 +340043,7 @@
         "sourceYaml": {
           "description": "Optional author-written source text; when omitted the server stores the canonical JSON text of `definition`. WorkflowDraftUpdate.sourceYaml must contain at most 100000 characters.",
           "type": "string",
-          "maxLength": 65536
+          "maxLength": 100000
         },
         "confirmPersonalSkillUse": {
           "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. WorkflowDraftUpdate.confirmPersonalSkillUse must contain at most 32 items.",
@@ -349961,7 +350071,7 @@
         "content": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 65536,
+          "maxLength": 5242880,
           "description": "Raw bytes of this part, base64 in JSON and raw in a binary request. A part is bounded at 5 MiB so one request cannot exhaust the server's memory. BlobUploadPart.content must contain at least 1 characters. BlobUploadPart.content must contain at most 5242880 characters."
         },
         "sha256": {
@@ -352215,7 +352325,7 @@
         "content": {
           "description": "The file's bytes, base64, for a small file of at most 1 MiB. Send exactly one of content or blobId. StorageFilePut.content must contain at most 1398104 characters.",
           "type": "string",
-          "maxLength": 65536
+          "maxLength": 1398104
         },
         "blobId": {
           "description": "A blob a completed resumable upload stored in this organization (blobUploads.complete). This is how a large file is uploaded: upload the bytes, then put the blob at a path. Send exactly one of content or blobId.",
@@ -383318,6 +383428,7 @@
             "alertRules.update",
             "alerts.list",
             "alerts.sendTest",
+            "blobUploads.limits",
             "blobUploads.start",
             "blobUploads.part",
             "blobUploads.complete",
@@ -384074,6 +384185,7 @@
             "alertRules.update",
             "alerts.list",
             "alerts.sendTest",
+            "blobUploads.limits",
             "blobUploads.start",
             "blobUploads.part",
             "blobUploads.complete",
@@ -384830,6 +384942,7 @@
             "alertRules.update",
             "alerts.list",
             "alerts.sendTest",
+            "blobUploads.limits",
             "blobUploads.start",
             "blobUploads.part",
             "blobUploads.complete",
@@ -385608,6 +385721,7 @@
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ],
           "description": "Classification of artifact content."
@@ -385691,6 +385805,7 @@
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ],
           "description": "Classification of artifact content."
@@ -385788,6 +385903,7 @@
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ],
           "description": "Classification of artifact content."
@@ -421590,6 +421706,7 @@
                   "log",
                   "image",
                   "patch",
+                  "attachment",
                   "other"
                 ],
                 "description": "Classification of artifact content."
@@ -433852,6 +433969,7 @@
                   "alertRules.update",
                   "alerts.list",
                   "alerts.sendTest",
+                  "blobUploads.limits",
                   "blobUploads.start",
                   "blobUploads.part",
                   "blobUploads.complete",
@@ -541852,6 +541970,44 @@
       "additionalProperties": false,
       "description": "What one reconciliation read settled for a pull request: the number of unknown attempts moved, split by whether GitHub reports the pull request merged."
     },
+    "BlobUploadLimits": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "maxFileBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Largest file one upload may declare: the server's upload ceiling or the organization's maxFileBytes, whichever is lower."
+        },
+        "partBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Bytes to put in each part before base64; every part but the last is this size."
+        },
+        "maxAttachmentBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Largest file a run start accepts in attachmentVersionIds; a bigger one is refused with 422 attachment_too_large."
+        },
+        "maxAttachmentsTotalBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
+        }
+      },
+      "required": [
+        "maxFileBytes",
+        "partBytes",
+        "maxAttachmentBytes",
+        "maxAttachmentsTotalBytes"
+      ],
+      "additionalProperties": false,
+      "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client."
+    },
     "BlobUploadSession": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -557187,6 +557343,10 @@
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
           "description": "When the entry or its current version last changed."
+        },
+        "canAddFiles": {
+          "type": "boolean",
+          "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
         }
       },
       "required": [
@@ -557203,7 +557363,8 @@
         "artifactId",
         "pinned",
         "contentRemoved",
-        "updatedAt"
+        "updatedAt",
+        "canAddFiles"
       ],
       "additionalProperties": false,
       "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document."
@@ -557360,6 +557521,10 @@
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                 "description": "When the entry or its current version last changed."
+              },
+              "canAddFiles": {
+                "type": "boolean",
+                "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
               }
             },
             "required": [
@@ -557376,7 +557541,8 @@
               "artifactId",
               "pinned",
               "contentRemoved",
-              "updatedAt"
+              "updatedAt",
+              "canAddFiles"
             ],
             "additionalProperties": false,
             "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document."
@@ -558172,6 +558338,10 @@
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "description": "When the entry or its current version last changed."
+            },
+            "canAddFiles": {
+              "type": "boolean",
+              "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
             }
           },
           "required": [
@@ -558188,7 +558358,8 @@
             "artifactId",
             "pinned",
             "contentRemoved",
-            "updatedAt"
+            "updatedAt",
+            "canAddFiles"
           ],
           "additionalProperties": false,
           "description": "The file as the files browser lists it, at its current path; open its history with storageFileVersions.list."

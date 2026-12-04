@@ -101,7 +101,7 @@ const withBlobFixture = (
 function call(
   fixture: Fixture,
   path: string,
-  init: { method: string; body?: unknown },
+  init: { method: string; body?: unknown; headers?: Record<string, string> },
 ): Promise<Response> {
   return Promise.resolve(fixture.app.fetch(
     new Request(`${fixture.config.publicBaseUrl}${path}`, {
@@ -114,6 +114,7 @@ function call(
         // These are commands, so each carries a distinct key: a retry of the
         // same request replays, a new intent does not.
         "Idempotency-Key": crypto.randomUUID(),
+        ...init.headers,
       },
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
     }),
@@ -643,4 +644,229 @@ Deno.test("a completion racing a reaper never corrupts a legitimate upload", () 
         true,
       );
     }
+  }));
+
+Deno.test("a part of the advertised size is accepted and completes (#446)", () => {
+  const store = memoryStore();
+  return withWorkerFixture(async (fixture) => {
+    const limits = await (await call(fixture, "/v1/blobs/upload-limits", {
+      method: "GET",
+    })).json();
+    const bytes = new Uint8Array(limits.partBytes).fill(97);
+    const digest = await sha256Bytes(bytes);
+    const opened = await call(fixture, "/v1/blobs/uploads", {
+      method: "POST",
+      body: {
+        sha256: digest,
+        sizeBytes: bytes.length,
+        mediaType: "text/plain",
+      },
+    });
+    assertEquals(opened.status, 201, await opened.clone().text());
+    const { id } = await opened.json();
+    const part = await call(fixture, `/v1/blobs/uploads/${id}/parts/1`, {
+      method: "PUT",
+      body: { sha256: digest, content: base64(bytes) },
+    });
+    assertEquals(part.status, 200, await part.text());
+    const completed = await call(fixture, `/v1/blobs/uploads/${id}/complete`, {
+      method: "POST",
+      body: {},
+    });
+    assertEquals(completed.status, 201, await completed.text());
+  }, { skillFileStore: store });
+});
+
+Deno.test("the upload limit is read before sending bytes, and a larger declaration is refused (#446)", () => {
+  const store = memoryStore();
+  return withWorkerFixture(async (fixture) => {
+    const limits = async () => {
+      const response = await call(fixture, "/v1/blobs/upload-limits", {
+        method: "GET",
+      });
+      assertEquals(response.status, 200, await response.clone().text());
+      return await response.json();
+    };
+    const start = (sizeBytes: number) =>
+      call(fixture, "/v1/blobs/uploads", {
+        method: "POST",
+        body: {
+          sha256: "a".repeat(64),
+          sizeBytes,
+          mediaType: "video/mp4",
+        },
+      });
+
+    assertEquals(await limits(), {
+      maxFileBytes: 4 * 1_048_576,
+      partBytes: 3 * 1_048_576,
+      maxAttachmentBytes: 4 * 1_048_576,
+      maxAttachmentsTotalBytes: 32 * 1_048_576,
+    });
+    const refused = await start(4 * 1_048_576 + 1);
+    assertEquals(refused.status, 422);
+    assertEquals((await refused.json()).code, "STORAGE_FILE_TOO_LARGE");
+    const opened = await start(4 * 1_048_576);
+    assertEquals(opened.status, 201, await opened.text());
+
+    const saved = await call(fixture, "/v1/storage/settings", {
+      method: "GET",
+    });
+    const {
+      organizationUsedBytes: _used,
+      organizationQuotaState: _state,
+      customized: _customized,
+      version: _version,
+      ...settings
+    } = await saved.json();
+    const lowered = await call(fixture, "/v1/storage/settings", {
+      method: "PUT",
+      body: { ...settings, maxFileBytes: 2 * 1_048_576 },
+    });
+    assertEquals(lowered.status, 200, await lowered.text());
+    assertEquals((await limits()).maxFileBytes, 2 * 1_048_576);
+  }, {
+    skillFileStore: store,
+    env: { BAKERY_UPLOAD_MAX_BYTES: String(4 * 1_048_576) },
+  });
+});
+
+async function seedTask(fixture: Fixture) {
+  const applicationId = crypto.randomUUID();
+  await fixture.pgDatabase.query(
+    `insert into bakery.applications (id, organization_id, slug, name)
+     values ($1::uuid, $2, 'attachments', 'Attachments')`,
+    [applicationId, fixture.organizationId],
+  );
+  const conversation = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.conversations
+       (organization_id, application_id, title, created_by)
+     values ($1, $2, 'attachments', $3) returning id`,
+    [fixture.organizationId, applicationId, fixture.principalId],
+  );
+  const task = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.tasks
+       (organization_id, application_id, conversation_id, title, task_type,
+        status, created_by)
+     values ($1, $2, $3, 'Cut the demo', 'feature', 'completed', $4)
+     returning id`,
+    [
+      fixture.organizationId,
+      applicationId,
+      conversation.rows[0].id,
+      fixture.principalId,
+    ],
+  );
+  return task.rows[0].id;
+}
+
+async function upload(
+  fixture: Fixture,
+  bytes: Uint8Array,
+  mediaType: string,
+): Promise<{ id: string; sha256: string }> {
+  const sha256 = await sha256Bytes(bytes);
+  const opened = await call(fixture, "/v1/blobs/uploads", {
+    method: "POST",
+    body: { sha256, sizeBytes: bytes.byteLength, mediaType },
+  });
+  assertEquals(opened.status, 201, await opened.clone().text());
+  const session = await opened.json();
+  const part = await call(fixture, `/v1/blobs/uploads/${session.id}/parts/1`, {
+    method: "PUT",
+    body: { sha256, content: base64(bytes) },
+  });
+  assertEquals(part.status, 200, await part.text());
+  const completed = await call(
+    fixture,
+    `/v1/blobs/uploads/${session.id}/complete`,
+    { method: "POST", body: {} },
+  );
+  assertEquals(completed.status, 201, await completed.clone().text());
+  return await completed.json();
+}
+
+Deno.test("an uploaded file becomes a pinned version of a task attachment (#446)", () =>
+  withBlobFixture(async (fixture) => {
+    const taskId = await seedTask(fixture);
+    const bytes = new Uint8Array(2048).map((_, index) => index % 7);
+    bytes.set(new TextEncoder().encode("ftypisom"), 4);
+    const blob = await upload(fixture, bytes, "video/mp4");
+    const name = "demo.mp4";
+    const create = () =>
+      call(fixture, "/v1/artifacts", {
+        method: "POST",
+        body: { taskId, artifactType: "attachment", name },
+      });
+    const created = await create();
+    assertEquals(created.status, 201, await created.clone().text());
+    const artifact = await created.json();
+    assertEquals(artifact.currentVersionId, null);
+    const taken = await create();
+    assertEquals(taken.status, 409);
+    assertEquals((await taken.json()).reason, "artifact_name_taken");
+
+    const publish = (
+      body: Record<string, unknown>,
+      ifMatch: string | undefined,
+    ) =>
+      call(fixture, `/v1/artifacts/${artifact.id}/versions`, {
+        method: "POST",
+        body: { contentType: "video/mp4", metadata: {}, ...body },
+        ...(ifMatch === undefined ? {} : { headers: { "If-Match": ifMatch } }),
+      });
+    const refusals = [
+      [await publish({ blobId: blob.id }, undefined), 428],
+      [await publish({ blobId: blob.id }, '"9"'), 412],
+      [await publish({ blobId: crypto.randomUUID() }, '"1"'), 404],
+      [
+        await publish({ blobId: blob.id, contentType: "image/png" }, '"1"'),
+        422,
+      ],
+      [
+        await publish(
+          { blobId: blob.id, metadata: { sourceTaskId: taskId } },
+          '"1"',
+        ),
+        422,
+      ],
+    ] as const;
+    for (const [response, status] of refusals) {
+      assertEquals(response.status, status, await response.text());
+    }
+
+    const published = await publish({ blobId: blob.id }, '"1"');
+    assertEquals(published.status, 201, await published.clone().text());
+    const version = await published.json();
+    assertEquals(
+      [version.sha256, version.sizeBytes, version.mediaType],
+      [blob.sha256, bytes.byteLength, "video/mp4"],
+    );
+    const served = await call(
+      fixture,
+      `/v1/artifact-versions/${version.id}/content`,
+      { method: "GET" },
+    );
+    assertEquals(served.status, 200);
+    assertEquals(new Uint8Array(await served.arrayBuffer()), bytes);
+
+    const placed = await fixture.pgDatabase.query<
+      { id: string; folder: string }
+    >(
+      `select entry.id, folder.system_key as folder
+         from bakery.storage_entries entry
+         join bakery.storage_entries folder
+           on folder.organization_id = entry.organization_id
+          and folder.id = entry.parent_id
+        where entry.organization_id = $1 and entry.artifact_id = $2
+          and entry.name = $3`,
+      [fixture.organizationId, artifact.id, name],
+    );
+    assertEquals(placed.rows[0].folder, `task:${taskId}:attachments`);
+    const removed = await call(
+      fixture,
+      `/v1/storage/entries/${placed.rows[0].id}`,
+      { method: "DELETE", headers: { "If-Match": '"1"' } },
+    );
+    assertEquals(removed.status, 409, await removed.text());
   }));

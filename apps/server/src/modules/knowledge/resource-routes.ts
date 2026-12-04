@@ -70,6 +70,7 @@ import {
   parseRevision,
   readCopySource,
   readStorageFileByVersion,
+  type StorageListingReader,
   type StorageReader,
 } from "./storage-reads.ts";
 import { pinStorageFile } from "./storage-pin.ts";
@@ -77,7 +78,10 @@ import {
   createAgentFileGrant,
   revokeAgentFileGrant,
 } from "./agent-file-grants.ts";
-import type { AuthorizedActionContext } from "../auth/application/authority.ts";
+import type {
+  AuthorizedActionContext,
+  OrganizationActor,
+} from "../auth/application/authority.ts";
 import {
   createFileFactsHandler,
   createFileSearchHandler,
@@ -100,9 +104,15 @@ import {
   proveArtifactVersionImport,
 } from "./import.ts";
 import { artifactContentActionDefinition } from "./content-action.ts";
+import {
+  createTaskArtifact,
+  publishUploadedVersion,
+} from "./artifact-uploads.ts";
 import { createArtifactReadHandlers } from "./reads.ts";
 import {
+  BLOB_PART_REQUEST_BYTES,
   createBlobUploadHandlers,
+  LARGE_FILE_DEADLINE_MS,
   type PartInput,
   type StartInput,
 } from "./blob-upload-handlers.ts";
@@ -159,7 +169,10 @@ export type ArtifactResourceRouteOptions = {
   artifactActions?: ArtifactActions;
   /** Where completed uploads put their bytes; absent fails completion closed. */
   blobStore?: OrganizationBlobStore;
+  uploadMaxBytes?: number;
 };
+
+const INLINE_FILE_REQUEST_BYTES = 2 * 1_048_576;
 
 const readPolicy = {
   type: ActionKind.Query,
@@ -235,6 +248,22 @@ function storageReader(
   }
 }
 
+function storageListingReader(
+  context: ActionContext,
+  action: CatalogActionName,
+): StorageListingReader {
+  const reader = storageReader(context, action);
+  try {
+    requireArtifactPermission(context, "artifact:create", action);
+    return { ...reader, mayCreateFiles: true };
+  } catch (error) {
+    if (error instanceof StandardError) {
+      return { ...reader, mayCreateFiles: false };
+    }
+    throw error;
+  }
+}
+
 /** Storage limits and the purge are an organization Admin's. */
 function storageAdminPolicy(action: CatalogActionName) {
   return {
@@ -246,6 +275,34 @@ function storageAdminPolicy(action: CatalogActionName) {
     },
   } as const;
 }
+function artifactWritePolicy(
+  permission: CatalogPermissionKey,
+  action: CatalogActionName,
+) {
+  return {
+    type: ActionKind.Command,
+    access: ActionAccess.Developer,
+    organizationContext: OrganizationContextPolicy.RequiredAuthenticatedContext,
+    authorize: (context: ActionContext) => {
+      requireArtifactPermission(context, permission, action);
+    },
+  } as const;
+}
+
+function artifactWriter(context: ActionContext) {
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
+  return {
+    transaction,
+    organizationId,
+    principalId,
+    actor: (context as AuthorizedActionContext).authority as OrganizationActor,
+    requestId: context.requestId,
+    traceId: context.traceId,
+  };
+}
+
 const contextPackPolicy = {
   ...readPolicy,
   authorize: (context: ActionContext) => {
@@ -377,7 +434,10 @@ export function createArtifactActions(
     storageReader(context, ArtifactImplementedAction.FilesFacts).isAdmin
   );
   const listLibrary = createLibraryFolderHandler(options.secret);
-  const blobUploads = createBlobUploadHandlers(options.blobStore);
+  const blobUploads = createBlobUploadHandlers(
+    options.blobStore,
+    options.uploadMaxBytes,
+  );
   const trustedRepositoryResolver = createTrustedRepositoryResolver();
   const postgresAuthority = new PostgresAuthorityRunner(options.database);
   const postgresCommandRunner = createPostgresCommandRunner();
@@ -561,6 +621,52 @@ export function createArtifactActions(
         contractSchemas["Page<ArtifactVersionMetadata>"].parse(
           await handlers.listArtifactVersions(context, input),
         ),
+    })
+    .register({
+      name: ArtifactImplementedAction.ArtifactsCreate,
+      method: HttpMethod.Post,
+      path: "/v1/artifacts",
+      input: contractSchemas.ArtifactCreate,
+      output: contractSchemas.Artifact,
+      explicitIdempotency: "key",
+      policy: artifactWritePolicy(
+        "artifact:write",
+        ArtifactImplementedAction.ArtifactsCreate,
+      ),
+      handler: (context, input) =>
+        createTaskArtifact(artifactWriter(context), input),
+    })
+    .register({
+      name: ArtifactImplementedAction.ArtifactVersionsCreate,
+      method: HttpMethod.Post,
+      path: "/v1/artifacts/:id/versions",
+      input: contractSchemas.ArtifactVersionCreate,
+      output: contractSchemas.ArtifactVersionMetadata,
+      explicitIdempotency: "key-and-if-match",
+      requestDeadlineMs: LARGE_FILE_DEADLINE_MS,
+      policy: artifactWritePolicy(
+        "artifactVersion:write",
+        ArtifactImplementedAction.ArtifactVersionsCreate,
+      ),
+      handler: async (context, input) => {
+        const artifactId = context.params.id;
+        if (!artifactId) {
+          throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+        }
+        return contractSchemas.ArtifactVersionMetadata.parse(
+          await publishUploadedVersion({
+            ...artifactWriter(context),
+            blobStore: options.blobStore,
+            artifactId,
+            expectedVersion: parseStrongIfMatch(
+              context.request.headers.get("if-match"),
+            )!,
+            idempotencyKey: parseIdempotencyKey(
+              context.request.headers.get("idempotency-key"),
+            ),
+          }, input),
+        );
+      },
     })
     .register({
       name: ArtifactImplementedAction.ArtifactVersionsImport,
@@ -767,6 +873,18 @@ export function createArtifactActions(
     // ordinal, and completion verifies before recording. The client supplies
     // bytes and the digest it claims for them; the server checks the claim.
     .register({
+      name: BlobUploadImplementedAction.BlobUploadLimits,
+      method: HttpMethod.Get,
+      path: "/v1/blobs/upload-limits",
+      input: contractSchemas.Empty,
+      output: contractSchemas.BlobUploadLimits,
+      policy: { ...blobWritePolicy, type: ActionKind.Query },
+      handler: async (context) =>
+        contractSchemas.BlobUploadLimits.parse(
+          await blobUploads.readLimits(context),
+        ),
+    })
+    .register({
       name: BlobUploadImplementedAction.BlobUploadStart,
       method: HttpMethod.Post,
       path: "/v1/blobs/uploads",
@@ -783,6 +901,8 @@ export function createArtifactActions(
       input: contractSchemas.BlobUploadPart,
       output: contractSchemas.BlobUploadSession,
       policy: blobWritePolicy,
+      requestMaxBytes: BLOB_PART_REQUEST_BYTES,
+      requestDeadlineMs: LARGE_FILE_DEADLINE_MS,
       handler: (context, input) =>
         blobUploads.putPart(context, {
           ...(input as PartInput),
@@ -797,6 +917,7 @@ export function createArtifactActions(
       input: contractSchemas.BlobUploadComplete,
       output: contractSchemas.Blob,
       policy: blobWritePolicy,
+      requestDeadlineMs: LARGE_FILE_DEADLINE_MS,
       handler: (context) =>
         blobUploads.completeUpload(context, { id: context.params.id }),
     });
@@ -1014,7 +1135,7 @@ function registerStorageActions(
         contractSchemas["Page<StorageFolderItem>"].parse(
           await listStorageRoots(
             context,
-            storageReader(context, A.StorageRootsList),
+            storageListingReader(context, A.StorageRootsList),
           ),
         ),
     })
@@ -1029,7 +1150,7 @@ function registerStorageActions(
         contractSchemas["Page<StorageFolderItem>"].parse(
           await listFolder(
             context,
-            storageReader(context, A.StorageFolderEntriesList),
+            storageListingReader(context, A.StorageFolderEntriesList),
             input,
           ),
         ),
@@ -1131,6 +1252,7 @@ function registerStorageActions(
       input: contractSchemas.StorageFilePut,
       output: contractSchemas.StorageEntry,
       explicitIdempotency: "key",
+      requestMaxBytes: INLINE_FILE_REQUEST_BYTES,
       policy: storageWritePolicy(A.StorageFilesPut),
       handler: async (context, input) =>
         contractSchemas.StorageEntry.parse(

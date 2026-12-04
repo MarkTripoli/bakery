@@ -344,6 +344,38 @@ Deno.test("a folder input is refused when it is empty or holds a file the starte
     await expectJson(await startRun(folder), 201);
   }, { env: presetBudgetEnv }));
 
+Deno.test("folder names longer than a host allows still reach the step, each as its own file (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { startRun } = await desk(fixture);
+    const deep = `${folder}/${"é".repeat(150)}`;
+    await makeFolder(fixture, deep);
+    const stem = "漢".repeat(100);
+    await putFile(fixture, `${deep}/${stem}a.txt`, "first");
+    await putFile(fixture, `${deep}/${stem}b.txt`, "second");
+    const run = await expectJson<{ id: string }>(await startRun(folder), 201);
+    await admitFirstStep(fixture, run.id);
+    const { assignment, client } = await claimStep(fixture);
+    const root = await Deno.makeTempDir();
+    try {
+      const context = await prepareHarnessContext({
+        assignment,
+        attemptRoot: root,
+        goal: "Read the reference files.",
+        workDir: join(root, "work"),
+        readAttemptContext: async (attemptId, proof) =>
+          (await client.attemptContext(attemptId, proof)).value,
+      });
+      assert(context.ok, JSON.stringify(context));
+      const read: string[] = [];
+      for (const file of assignment.contextInputs![0]!.files!) {
+        read.push(await Deno.readTextFile(join(root, "context", file.path)));
+      }
+      assertEquals(read.sort(), ["first", "second"]);
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
+  }, { env: presetBudgetEnv }));
+
 Deno.test("a folder larger than one response is delivered to the step through the worker client (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun } = await desk(fixture);
