@@ -1951,6 +1951,7 @@ async function mockSession(
     steps: unknown[];
     finishedAt?: string | null;
     capabilities?: unknown;
+    workflowStop?: { stepId: string; reason: string };
   },
 ) {
   await mockControlReads(page, () => options.runStatus);
@@ -1962,6 +1963,7 @@ async function mockSession(
           ...run,
           status: options.runStatus,
           finishedAt: options.finishedAt ?? null,
+          workflowStop: options.workflowStop ?? null,
         },
       }),
   );
@@ -2126,6 +2128,37 @@ test("a canceled run says when on the run line and adds no row of its own", asyn
   await expect(timeline(page).getByRole("listitem")).toHaveCount(1);
   await expect(timeline(page).getByText("Run canceled")).toHaveCount(0);
   await expect(page.getByText(/^Canceled .+\.$/)).toBeVisible();
+});
+
+test("a run a workflow stopped says Stopped, why, and which step did it (#429)", async ({ page }) => {
+  const reason =
+    "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.";
+  const stopping = stepOf("implement", "completed", {
+    stepKey: "plan_size.stop_before_building",
+    createdAt: "2026-01-01T00:00:04.000Z",
+    finishedAt: "2026-01-01T00:00:05.000Z",
+  });
+  await mockSession(page, {
+    runStatus: "canceled",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed"), stopping],
+    workflowStop: { stepId: stopping.id, reason },
+  });
+  await page.goto(`/tasks/${id}`);
+  const notice = page.locator('[data-ui-region="run-stopped"]');
+  await expect(notice).toContainText("Run stopped");
+  await expect(notice).toContainText(reason);
+  await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
+    "Current run: Stopped",
+  );
+  const stoppedRow = timeline(page).getByRole("listitem").filter({
+    hasText: "Stopped the run",
+  });
+  await expect(stoppedRow).toHaveCount(1);
+  await expect(stoppedRow).not.toContainText("Completed");
+  await expect(page.getByText(/^Canceled .+\.$/)).toHaveCount(0);
+  await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
 /**
