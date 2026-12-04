@@ -1,8 +1,8 @@
 import { assertEquals, assertRejects } from "@std/assert";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
+import { declaredArtifactVersionIds } from "../../apps/server/src/modules/work/declared-input-versions.ts";
 import {
-  declaredArtifactVersionIds,
   pinDeclaredRunInputs,
   recordInputPaths,
 } from "../../apps/server/src/modules/work/run-input-pins.ts";

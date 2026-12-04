@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "46dcc4928dcad3592a9c44de22a0ed5dc6cdd18b"
+    "775421a64e228a200054e8bdd045b72f63bb6602"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:579555fbbb3bc87a5114b9080d6cf0def94acd394ff61168c213e7d8f7a93fd3",
-  "reason": "Task file targets (#446): TaskCreate takes an optional target, taskTargets.get and taskTargets.save are added, StorageFileVersion gains sourceTaskId and sourceTaskTitle and Problem gains currentVersion, onto main 46dcc492. The earlier approval for 0ea5d531 is displaced.",
+  "targetCompatibilityDigest": "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9",
+  "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 775421a6. The earlier approval for 46dcc492 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "46dcc4928dcad3592a9c44de22a0ed5dc6cdd18b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:579555fbbb3bc87a5114b9080d6cf0def94acd394ff61168c213e7d8f7a93fd3",
+      "reason": "Task file targets (#446): TaskCreate takes an optional target, taskTargets.get and taskTargets.save are added, StorageFileVersion gains sourceTaskId and sourceTaskTitle and Problem gains currentVersion, onto main 46dcc492. The earlier approval for 0ea5d531 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
