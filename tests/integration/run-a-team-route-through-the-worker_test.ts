@@ -48,8 +48,14 @@ const seat = (id: string, agentVersionId: string, handsTo: string[]) => ({
 
 async function startTeam(
   fixture: WorkerFixture,
-  limits: { maxHops?: number; maxPingPong?: number } = {},
+  limits: {
+    maxHops?: number;
+    maxPingPong?: number;
+    gates?: { to: string; after: string[] }[];
+    writerHandsTo?: string[];
+  } = {},
 ) {
+  const { writerHandsTo = ["reviewer"], ...routeLimits } = limits;
   const agent = await seedFundedCodingAgent(fixture, fixture, "team");
   const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
     agentVersionId: agent,
@@ -75,10 +81,10 @@ async function startTeam(
       route: {
         entry: "writer",
         maxHops: 4,
-        ...limits,
+        ...routeLimits,
         exits: ["done"],
         seats: [
-          seat("writer", agent, ["reviewer"]),
+          seat("writer", agent, writerHandsTo),
           seat("reviewer", agent, ["writer", "done"]),
         ],
       },
@@ -338,6 +344,67 @@ Deno.test({
             200,
           )).seatLimitStop,
           false,
+        );
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a seat that hands work to a gated exit too early sends it to the seat still owed a turn",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeam(fixture, {
+        writerHandsTo: ["reviewer", "done"],
+        gates: [{ to: "done", after: ["reviewer"] }],
+      });
+      const worker = await claudeWorker(fixture);
+      try {
+        const dispatch = dispatcher(team);
+        await dispatch("team@1.writer");
+        await worker.answerNext(handoff("done", "Wrote the note."));
+        await dispatch("team@2.reviewer");
+        const reviewed = await worker.answerNext(
+          handoff("done", "The note reads well."),
+        );
+        assert(
+          reviewed.prompt.includes(
+            '"writer" tried to hand this work to "done", which only opens once you have had your turn:\nWrote the note.',
+          ),
+          reviewed.prompt,
+        );
+        assertEquals(
+          await team.engine.findNext(team.runId, team.owner),
+          undefined,
+        );
+        const steps = await expectJson<
+          { items: { stepKey: string; passes?: unknown }[] }
+        >(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/runs/${team.runId}/steps`,
+          ),
+          200,
+        );
+        assertEquals(
+          steps.items.map((step) => [step.stepKey, step.passes]),
+          [
+            ["team@1.writer", [{ loop: "route", pass: 1, max: 5 }]],
+            [
+              "team@2.reviewer",
+              [{ loop: "route", pass: 2, max: 5, gatedFor: "done" }],
+            ],
+          ],
+        );
+        assertEquals(
+          (await state(fixture, team.seeded)).run.status,
+          "completed",
         );
       } finally {
         await worker.close();
