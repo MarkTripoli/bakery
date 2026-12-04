@@ -1,5 +1,6 @@
 import {
   type DecisionLedgerKind,
+  DONE_STOP_OUTCOME,
   HUMAN_APPROVAL_EVENT,
   HUMAN_APPROVAL_WAIT_LIMIT_MS,
   validateDecisionLedgerEntry,
@@ -469,7 +470,7 @@ async function recordOutcome(
      * a `workflow.stop` step carries an author-chosen name, so no list of
      * known-good strings can decide whether the run succeeded.
      */
-    status?: "succeeded" | "canceled";
+    status?: "completed" | "canceled";
   },
 ): Promise<void> {
   if (input.outcome === null) return;
@@ -482,7 +483,7 @@ async function recordOutcome(
       input.outcome === APPROVAL_EXPIRED_OUTCOME ||
       input.outcome === CHANGES_REQUESTED_OUTCOME
       ? "canceled"
-      : "succeeded"
+      : "completed"
   );
   await transaction.query(
     `update bakery.workflow_runs
@@ -778,13 +779,6 @@ export async function expireHumanApprovals(
   return expired;
 }
 
-/**
- * End a run on purpose with a named outcome (`workflow.stop`).
- *
- * A stop and a rejection are different events with different outcomes, so they
- * never share a name: the name is what a person reading the run branches on, and
- * a single "stopped" for both would throw that away.
- */
 export async function stopRun(
   transaction: PgTransactionClient,
   input: {
@@ -793,6 +787,7 @@ export async function stopRun(
     taskId: string;
     outcome: string;
     reason: string;
+    runStepId: string;
     decidedBy: string;
     traceId: string;
     applicationId: string;
@@ -800,8 +795,6 @@ export async function stopRun(
     conversationId: string;
   },
 ): Promise<void> {
-  // A stop requires a reason, enforced by the ledger validator, because a run
-  // that ends on purpose has to say why.
   await appendDecision(transaction, {
     organizationId: input.organizationId,
     taskId: input.taskId,
@@ -811,17 +804,14 @@ export async function stopRun(
     subjectId: input.runId,
     decidedBy: input.decidedBy,
     reason: input.reason,
-    detail: { outcome: input.outcome },
+    detail: { outcome: input.outcome, runStepId: input.runStepId },
   });
   await recordOutcome(transaction, {
     organizationId: input.organizationId,
     runId: input.runId,
     outcome: input.outcome,
     reason: input.reason,
-    // A run stopped on purpose did not succeed, whichever name the workflow
-    // author gave the ending. Inferring this from the name would mark a stop
-    // named `nothing_to_do` as a success.
-    status: "canceled",
+    status: input.outcome === DONE_STOP_OUTCOME ? "completed" : "canceled",
   });
   await appendDomainEvent(transaction, {
     organizationId: input.organizationId,
@@ -835,6 +825,22 @@ export async function stopRun(
     payload: { resourceId: input.runId, resourceVersion: 1 },
     traceId: input.traceId,
   });
+}
+
+export async function readWorkflowStop(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<{ stepId: string; reason: string } | null> {
+  const found = await transaction.query<{ stepId: string; reason: string }>(
+    `select detail ->> 'runStepId' as "stepId", reason
+       from bakery.decisions_ledger
+      where organization_id = $1 and run_id = $2 and kind = 'stop'
+        and subject_kind = 'run' and detail ? 'runStepId'
+      limit 1`,
+    [organizationId, runId],
+  );
+  return found.rows[0] ?? null;
 }
 
 export async function activeLoopElapsedMs(

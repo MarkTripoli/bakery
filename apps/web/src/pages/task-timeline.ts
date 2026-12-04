@@ -233,15 +233,22 @@ export function stepTimelineEvents(
   waiting: ReadonlyMap<string, string> = new Map(),
   /** How a time reads for the person; without it the record's own text shows. */
   formatTime: (iso: string) => string = (iso) => iso,
+  stoppedStepId?: string,
 ): TimelineRow[] {
   const labels = stepLabels(t, steps);
   return steps.map((step) => {
     const budgetKey = budgetFaultReason(step);
     const waitingText = waiting.get(step.id);
+    const stoppedTheRun = step.id === stoppedStepId;
     return {
       id: step.id,
       title: labels.get(step.id)!,
-      description: waitingText ?? t(`tasks.run.step.${step.status}`),
+      description: waitingText ??
+        t(
+          stoppedTheRun
+            ? "tasks.run.stopped.step"
+            : `tasks.run.step.${step.status}`,
+        ),
       ...(phaseOf(step) === undefined
         ? {}
         : { phaseTitle: phaseOf(step)!.title }),
@@ -258,7 +265,11 @@ export function stepTimelineEvents(
       timeLabel: formatTime(
         step.finishedAt ?? step.startedAt ?? step.createdAt,
       ),
-      status: waitingText === undefined ? STEP_STATUS[step.status] : "waiting",
+      status: waitingText !== undefined
+        ? "waiting"
+        : stoppedTheRun
+        ? "blocked"
+        : STEP_STATUS[step.status],
     };
   });
 }

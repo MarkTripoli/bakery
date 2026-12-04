@@ -115,6 +115,31 @@ function writer(
 const BRIEF_REF = "$step.brief.artifact.versionId";
 const artifactOf = (id: string) => `$step.${id}.outputs.${id}`;
 
+function onePhaseOnly(planStep: string): Json {
+  return Object.freeze({
+    id: "plan_size",
+    needs: Object.freeze([planStep]),
+    branch: Object.freeze({
+      when: `${artifactOf(planStep)}.facts.phaseCount > 1`,
+      then: Object.freeze([
+        Object.freeze({
+          id: "stop_before_building",
+          name: "Check the plan has one phase",
+          description:
+            "Stops the run before the build if the plan has more than one phase.",
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: "needs_human",
+            reason:
+              "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.",
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
+    }),
+  });
+}
+
 function signoff(id: string, needs: readonly string[], prompt: string): Json {
   return Object.freeze({
     id,
@@ -167,14 +192,15 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["brief"],
-            `Turn the brief's acceptance criteria into an implementation plan with exactly one phase. If the change needs more than one phase, say so plainly at the top and stop. ${PHASE_HEADINGS}`,
+            `Turn the brief's acceptance criteria into an implementation plan with exactly one phase. If the change needs more than one phase, write each phase it needs under its own heading and say so plainly at the top. ${PHASE_HEADINGS}`,
             [["brief", BRIEF_REF]],
             "plan",
             PLAN_BUDGET,
           ),
+          onePhaseOnly("plan"),
           signoff(
             "plan_signoff",
-            ["plan"],
+            ["plan_size"],
             "Approve the plan before the build starts.",
           ),
         ],

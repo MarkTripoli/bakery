@@ -9179,5 +9179,8 @@
   "tasks.run.phase": "⟦Þĥàšë {number, number} ôƒ {total, number}: {title} ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.run.step.phase": "⟦{step} · þĥàšë {number, number} ôƒ {total, number} ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "library.editor.group.eachPhase": "⟦Ƒôŕ ëàçĥ þĥàšë ôƒ ŧĥë þļàñ ŧëšŧ çô⟧",
-  "library.editor.group.fixRounds": "⟦Ûþ ŧô {max, plural, one {# round} other {# rounds}} ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "library.editor.group.fixRounds": "⟦Ûþ ŧô {max, plural, one {# round} other {# rounds}} ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.run.stopped.badge": "⟦Šŧôþþëð…⟧",
+  "tasks.run.stopped.title": "⟦Ŕûñ šŧôþþëð ŧ⟧",
+  "tasks.run.stopped.step": "⟦Šŧôþþëð ŧĥë ŕûñ ŧëš⟧"
 }

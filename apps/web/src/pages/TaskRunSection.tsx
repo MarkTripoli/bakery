@@ -297,6 +297,9 @@ export function TaskRunSection(
     : stepName(null);
   const copy = approvalCopy(t, content, approvalStepName);
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
+  const stop = run.data?.status === "canceled"
+    ? run.data.workflowStop ?? null
+    : null;
   const outcomePerson = outcome === null
     ? null
     : stepApproval.nameOf(outcome.decidedBy) ??
@@ -469,6 +472,7 @@ export function TaskRunSection(
         </UI.Text>
       );
     }
+    if (stop !== null) return null;
     if (waitingOnYou && online) {
       return (
         <>
@@ -691,6 +695,7 @@ export function TaskRunSection(
               ],
             ),
             formatRowTime,
+            stop?.stepId,
           ).map(withPhaseTitle).map(withGiven).map(withSteered),
           [...handoverEvents, ...activityEvents],
         ),
@@ -736,12 +741,16 @@ export function TaskRunSection(
                 <UI.Badge
                   tone={outcome !== null
                     ? outcome.decision === "reject" ? "danger" : "warning"
+                    : stop !== null
+                    ? "neutral"
                     : agentWait !== null || waitingOnModel || waitingOnYou
                     ? "warning"
                     : RUN_TONES[run.data.status]}
                 >
                   {outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
+                    : stop !== null
+                    ? t("tasks.run.stopped.badge")
                     : waitingOnYou
                     ? t("tasks.stepApproval.badge")
                     : agentWait !== null
@@ -776,6 +785,18 @@ export function TaskRunSection(
               )
               : null}
           </UI.Inline>
+          {stop === null
+            ? null
+            : (
+              <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
+                <UI.Stack gap="tight">
+                  <UI.Text variant="strong">
+                    {t("tasks.run.stopped.title")}
+                  </UI.Text>
+                  <UI.Text>{stop.reason}</UI.Text>
+                </UI.Stack>
+              </UI.InlineNotice>
+            )}
           {phase === undefined ? null : (
             <UI.Text variant="muted">
               {t("tasks.run.phase", {
@@ -857,6 +878,8 @@ export function TaskRunSection(
                 <>
                   {t("tasks.run.heading")}: {outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
+                    : stop !== null
+                    ? t("tasks.run.stopped.badge")
                     : agentWait !== null
                     ? t("tasks.agentWait.badge")
                     : waitingOnModel

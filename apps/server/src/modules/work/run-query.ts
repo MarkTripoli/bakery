@@ -38,6 +38,7 @@ import {
   readLimitStop,
   readSeatLimitStop,
 } from "../workflow-adapter/limit-stop.ts";
+import { readWorkflowStop } from "./human-approval-store.ts";
 
 const RUN_ORDERING = "createdAt:desc,id:desc";
 const RUN_STEP_ORDERING = "position:asc,iteration:asc,id:asc";
@@ -439,6 +440,9 @@ export function createRunQueryHandlers(secret: string) {
           : null,
         seatLimitStop: run.status === "failed" &&
           await readSeatLimitStop(transaction, organizationId, run.id),
+        workflowStop: run.status === "canceled"
+          ? await readWorkflowStop(transaction, organizationId, run.id)
+          : null,
         ...await readCurrentPhase(transaction, {
           organizationId,
           runId: run.id,

@@ -1255,6 +1255,7 @@ export type ContractInputName =
   | "RunStepNoteCreate"
   | "RunStepRevertWrites"
   | "RunStepTakeOver"
+  | "RunWorkflowStop"
   | "SandboxProviderCreate"
   | "SandboxProviderListQuery"
   | "SandboxProviderTest"

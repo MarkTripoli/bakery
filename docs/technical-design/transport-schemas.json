@@ -10001,6 +10001,27 @@
         }
       ]
     },
+    "RunWorkflowStop": {
+      "description": "A run a workflow.stop step ended on purpose without completing it: which step, and the reason it gave.",
+      "fields": [
+        {
+          "name": "stepId",
+          "type": "uuid",
+          "required": true,
+          "description": "Run step that stopped the run."
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "description": "Why the run was stopped, as the stop step stated it."
+        }
+      ]
+    },
     "RunLimitStop": {
       "description": "Where a failed run stopped at a repeat's ask-a-person limit: the repeat, the rounds it ran, the rounds it may run without a decision, and its most. Read live from the run's last plan failure.",
       "fields": [
@@ -25208,10 +25229,12 @@
         "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
-        "currentPhase"
+        "currentPhase",
+        "workflowStop"
       ],
       "fieldTypes": {
         "currentPhase": "DocumentPhase",
+        "workflowStop": "RunWorkflowStop|null",
         "id": "uuid",
         "kind": "enum(workflow|skill_import)",
         "taskId": "uuid|null",
@@ -25263,7 +25286,8 @@
         "blockedReason",
         "limitStop",
         "agentWaitReason",
-        "agentWaitAgentKey"
+        "agentWaitAgentKey",
+        "workflowStop"
       ],
       "optionalFields": [
         "kind",
@@ -25278,9 +25302,11 @@
         "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
-        "currentPhase"
+        "currentPhase",
+        "workflowStop"
       ],
       "computedFields": {
+        "workflowStop": "The stop ledger entry of a canceled run that a workflow.stop step ended: that step's id and the stop's reason; null otherwise. Served on the run read.",
         "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
         "budgetSummary": "Join budget_accounts + outstanding reservations for this run and the applicable installation period under one consistent read snapshot.",
@@ -25292,6 +25318,7 @@
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read."
       },
       "fieldDescriptions": {
+        "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
         "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",

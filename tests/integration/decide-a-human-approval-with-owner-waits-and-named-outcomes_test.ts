@@ -464,6 +464,7 @@ Deno.test("AC4: workflow.stop writes its own named outcome with a reason", async
       taskId: run.taskId,
       outcome: "cancelled_by_customer",
       reason: "The customer withdrew the request.",
+      runStepId: run.job.runStepId,
       decidedBy: fixture.principalId,
       applicationId: run.applicationId,
       repositoryId: run.repositoryId,

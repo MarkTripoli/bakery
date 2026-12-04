@@ -45446,6 +45446,38 @@ export const clientManifest = {
                   "title"
                 ],
                 "additionalProperties": false
+              },
+              "workflowStop": {
+                "description": "Run.workflowStop may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stepId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Run step that stopped the run."
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                      }
+                    },
+                    "required": [
+                      "stepId",
+                      "reason"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -68835,6 +68867,38 @@ export const clientManifest = {
             "title"
           ],
           "additionalProperties": false
+        },
+        "workflowStop": {
+          "description": "Run.workflowStop may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "stepId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Run step that stopped the run."
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                }
+              },
+              "required": [
+                "stepId",
+                "reason"
+              ],
+              "additionalProperties": false,
+              "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [

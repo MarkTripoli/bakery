@@ -108,7 +108,7 @@ Deno.test("a step's output carries the phases the server read, and drops any the
   assertEquals(output(planRow({})), { versionId: "v" });
   assertEquals(output(planRow({ documentPhases: ["read"] })), {
     versionId: "v",
-    facts: { phases: ["read"] },
+    facts: { phaseCount: 1, phases: ["read"] },
   });
 });
 
@@ -124,6 +124,32 @@ Deno.test("a run whose plan step listed no phases fails instead of skipping the 
     PlanStateError,
   );
   assertEquals(error.code, "plan_phases_missing");
+});
+
+Deno.test("a small-change run stops before the build when its plan has more than one phase (#429)", async () => {
+  const runtime = await snapshot();
+  const next = (count: number) =>
+    JSON.stringify(nextPlanStep(runtime, {
+      inputs: { gates: "none", repositoryId: crypto.randomUUID(), brief: {} },
+      task: {},
+      rows: [
+        planRow({
+          stepKey: "brief",
+          output: { artifact: { versionId: "brief" } },
+        }),
+        planRow({
+          documentPhases: Array.from({ length: count }, (_, at) => ({
+            number: at + 1,
+            total: count,
+            title: `Step ${at + 1}`,
+          })),
+        }),
+      ],
+    }));
+  assert(next(2).includes('"key":"plan_size.stop_before_building"'), next(2));
+  assert(next(2).includes('"outcome":"needs_human"'), next(2));
+  assert(next(1).includes('"key":"phases@1.build_the_phase"'), next(1));
+  assert(!next(1).includes("stop_before_building"), next(1));
 });
 
 Deno.test("the coding prompt names the one phase to build (#429)", () => {

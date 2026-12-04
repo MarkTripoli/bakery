@@ -9179,5 +9179,8 @@
   "tasks.run.phase": "⟪Phase {number, number} of {total, number}: {title}⟫",
   "tasks.run.step.phase": "⟪{step} · phase {number, number} of {total, number}⟫",
   "library.editor.group.eachPhase": "⟪For each phase of the plan⟫",
-  "library.editor.group.fixRounds": "⟪Up to {max, plural, one {# round} other {# rounds}}⟫"
+  "library.editor.group.fixRounds": "⟪Up to {max, plural, one {# round} other {# rounds}}⟫",
+  "tasks.run.stopped.badge": "⟪Stopped⟫",
+  "tasks.run.stopped.title": "⟪Run stopped⟫",
+  "tasks.run.stopped.step": "⟪Stopped the run⟫"
 }
