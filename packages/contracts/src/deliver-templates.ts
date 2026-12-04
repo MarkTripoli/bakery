@@ -1,3 +1,4 @@
+import { MAX_DOCUMENT_PHASES } from "./artifact-kinds.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
 type Json = Readonly<Record<string, unknown>>;
@@ -22,17 +23,11 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
       "the document is held to its kind; no fact is read from it, so nothing branches on its contents",
   },
   {
-    construct: "forEach over the validated phase list of a plan",
-    design: "A3",
-    stand_in:
-      "one build loop covers the whole plan; the plan lists its phases in prose",
-  },
-  {
     construct:
       "engine-enforced review isolation and per-phase review checkpoints",
     design: "A4/A6",
     stand_in:
-      "the reviewer is a separate step with the reviewer role and its own inputs; rounds are not counted per checkpoint",
+      "the reviewer is a separate step with the reviewer role and its own inputs; repair rounds are counted per phase and the repair clock runs across the whole run",
   },
   {
     construct: "run-level decisions record read by later steps",
@@ -45,10 +40,10 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
     stand_in: "repeat.max is the one bound",
   },
   {
-    construct: "active-time limit over 24 hours",
+    construct: "active-time limit that leaves human waits out",
     design: "A9",
     stand_in:
-      "no wall-clock limit is declared; each step carries its own timeout",
+      "the template declares a four day worst case; each step carries its own timeout",
   },
   {
     construct: "a stop outcome chosen from the review decision",
@@ -68,6 +63,9 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
     stand_in: "the shared build and finish steps are inlined into each variant",
   },
 ]);
+
+const PHASE_HEADINGS =
+  'Start each phase with a heading written "## Phase 1: Title", numbered from 1 with no gaps, at most twelve phases.';
 
 const READ_ONLY_TOOLS = Object.freeze(["read", "grep", "glob"]);
 
@@ -169,7 +167,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["brief"],
-            "Turn the brief's acceptance criteria into an implementation plan with exactly one phase. If the change needs more than one phase, say so plainly at the top and stop.",
+            `Turn the brief's acceptance criteria into an implementation plan with exactly one phase. If the change needs more than one phase, say so plainly at the top and stop. ${PHASE_HEADINGS}`,
             [["brief", BRIEF_REF]],
             "plan",
             PLAN_BUDGET,
@@ -190,7 +188,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "outline",
             ["research"],
-            "Write a phased structure outline for the change from the brief and the research.",
+            `Write a phased structure outline for the change from the brief and the research. ${PHASE_HEADINGS}`,
             [["brief", BRIEF_REF], ["research", artifactOf("research")]],
             "outline",
             PLAN_BUDGET,
@@ -233,7 +231,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "outline",
             ["design_signoff"],
-            "Write the phased structure outline from the approved design.",
+            `Write the phased structure outline from the approved design. ${PHASE_HEADINGS}`,
             [["brief", BRIEF_REF], ["design", artifactOf("design")]],
             "outline",
             PLAN_BUDGET,
@@ -241,7 +239,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["outline"],
-            "Write the phased implementation plan with the files and checks of each phase.",
+            `Write the phased implementation plan with the files and checks of each phase. ${PHASE_HEADINGS}`,
             [["brief", BRIEF_REF], ["outline", artifactOf("outline")], [
               "design",
               artifactOf("design"),
@@ -306,7 +304,7 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan",
             ["tdd_signoff"],
-            "Write the phased implementation plan from the technical design.",
+            `Write the phased implementation plan from the technical design. ${PHASE_HEADINGS}`,
             [["prd", artifactOf("prd")], ["tdd", artifactOf("tdd")]],
             "plan",
             RESEARCH_BUDGET,
@@ -330,65 +328,107 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
   }
 }
 
-function tail(planStep: string, afterSignoff: string): Json[] {
+const PHASE_STEP = "$step.phases";
+const FIX_STEP = "$step.phases.fix";
+
+function candidate(
+  head: string,
+  check: string,
+  review: string,
+): Json {
+  return Object.freeze({
+    headSha: `${head}.headSha`,
+    baseSha: `${check}.baseSha`,
+    policyDigest: `${check}.policyDigest`,
+    checksPassed: `${check}.allRequired`,
+    blockingFindings: `${review}.blockingFindings`,
+    reviewId: `${review}.reviewId`,
+    findings: `${review}.findings`,
+    checkRunIds: `${check}.checkRunIds`,
+    failedCheckIds: `${check}.failedCheckIds`,
+  });
+}
+
+function checked(
+  id: string,
+  name: string,
+  built: string,
+  head: string,
+): Json {
+  return Object.freeze({
+    id,
+    name,
+    needs: Object.freeze([built]),
+    uses: "quality.check",
+    with: Object.freeze({
+      repositoryId: "$input.repositoryId",
+      revision: `${head}.headSha`,
+      checks: "$delivery.checkIds",
+    }),
+  });
+}
+
+function reviewed(
+  id: string,
+  name: string,
+  check: string,
+  head: string,
+  evidence: string,
+): Json {
+  return Object.freeze({
+    id,
+    name,
+    needs: Object.freeze([check]),
+    uses: "review.independent",
+    with: Object.freeze({
+      repositoryId: "$input.repositoryId",
+      revision: `${head}.headSha`,
+      evidence: `${evidence}.checkRunIds`,
+    }),
+  });
+}
+
+function buildPhase(planStep: string): Json[] {
+  const built = `${PHASE_STEP}.build_the_phase`;
+  const repaired = `${FIX_STEP}.fix_the_review_findings`;
   return [
     Object.freeze({
-      id: "build",
-      needs: Object.freeze([afterSignoff]),
-      steps: Object.freeze([
-        Object.freeze({
-          id: "implement",
-          uses: "harness.implement",
-          with: Object.freeze({
-            repositoryId: "$input.repositoryId",
-            planArtifact: `${artifactOf(planStep)}.versionId`,
-          }),
-        }),
-        Object.freeze({
-          id: "check",
-          needs: Object.freeze(["implement"]),
-          uses: "quality.check",
-          with: Object.freeze({
-            repositoryId: "$input.repositoryId",
-            revision: "$step.build.implement.headSha",
-            checks: "$delivery.checkIds",
-          }),
-        }),
-        Object.freeze({
-          id: "review",
-          needs: Object.freeze(["check"]),
-          uses: "review.independent",
-          with: Object.freeze({
-            repositoryId: "$input.repositoryId",
-            revision: "$step.build.implement.headSha",
-            evidence: "$step.build.check.checkRunIds",
-          }),
-        }),
-      ]),
+      id: "build_the_phase",
+      name: "Build the phase",
+      uses: "harness.implement",
+      with: Object.freeze({
+        repositoryId: "$input.repositoryId",
+        planArtifact: `${artifactOf(planStep)}.versionId`,
+        phase: "$each.phase",
+      }),
     }),
+    checked("check_the_phase", "Check the phase", "build_the_phase", built),
+    reviewed(
+      "review_the_phase",
+      "Review the phase",
+      "check_the_phase",
+      built,
+      `${PHASE_STEP}.check_the_phase`,
+    ),
     Object.freeze({
-      id: "repair",
-      needs: Object.freeze(["build"]),
+      id: "fix",
+      name: "Fix the review findings",
+      needs: Object.freeze(["review_the_phase"]),
       repeat: Object.freeze({
         max: 3,
         seed: Object.freeze({
-          currentCandidate: Object.freeze({
-            headSha: "$step.build.implement.headSha",
-            baseSha: "$step.build.check.baseSha",
-            policyDigest: "$step.build.check.policyDigest",
-            checksPassed: "$step.build.check.allRequired",
-            blockingFindings: "$step.build.review.blockingFindings",
-            reviewId: "$step.build.review.reviewId",
-            findings: "$step.build.review.findings",
-            checkRunIds: "$step.build.check.checkRunIds",
-            failedCheckIds: "$step.build.check.failedCheckIds",
-          }),
+          currentCandidate: candidate(
+            built,
+            `${PHASE_STEP}.check_the_phase`,
+            `${PHASE_STEP}.review_the_phase`,
+          ),
         }),
         until:
           "$repeat.currentCandidate.blockingFindings == 0 && $repeat.currentCandidate.checksPassed == true",
         steps: Object.freeze([
           Object.freeze({
-            id: "repair_implement",
+            id: "fix_the_review_findings",
+            name: "Fix the review findings",
             uses: "harness.repair",
             with: Object.freeze({
               repositoryId: "$input.repositoryId",
@@ -397,45 +437,48 @@ function tail(planStep: string, afterSignoff: string): Json[] {
               failedChecks: "$delivery.failedChecks",
             }),
           }),
-          Object.freeze({
-            id: "repair_check",
-            needs: Object.freeze(["repair_implement"]),
-            uses: "quality.check",
-            with: Object.freeze({
-              repositoryId: "$input.repositoryId",
-              revision: "$step.repair.repair_implement.headSha",
-              checks: "$delivery.checkIds",
-            }),
-          }),
-          Object.freeze({
-            id: "repair_review",
-            needs: Object.freeze(["repair_check"]),
-            uses: "review.independent",
-            with: Object.freeze({
-              repositoryId: "$input.repositoryId",
-              revision: "$step.repair.repair_implement.headSha",
-              evidence: "$step.repair.repair_check.checkRunIds",
-            }),
-          }),
+          checked(
+            "check_the_fix",
+            "Check the fix",
+            "fix_the_review_findings",
+            repaired,
+          ),
+          reviewed(
+            "review_the_fix",
+            "Review the fix",
+            "check_the_fix",
+            repaired,
+            `${FIX_STEP}.check_the_fix`,
+          ),
         ]),
         outputs: Object.freeze({
-          currentCandidate: Object.freeze({
-            headSha: "$step.repair.repair_implement.headSha",
-            baseSha: "$step.repair.repair_check.baseSha",
-            policyDigest: "$step.repair.repair_check.policyDigest",
-            checksPassed: "$step.repair.repair_check.allRequired",
-            blockingFindings: "$step.repair.repair_review.blockingFindings",
-            reviewId: "$step.repair.repair_review.reviewId",
-            findings: "$step.repair.repair_review.findings",
-            checkRunIds: "$step.repair.repair_check.checkRunIds",
-            failedCheckIds: "$step.repair.repair_check.failedCheckIds",
-          }),
+          currentCandidate: candidate(
+            repaired,
+            `${FIX_STEP}.check_the_fix`,
+            `${FIX_STEP}.review_the_fix`,
+          ),
         }),
+      }),
+    }),
+  ];
+}
+
+function tail(planStep: string, afterSignoff: string): Json[] {
+  return [
+    Object.freeze({
+      id: "phases",
+      name: "Build each phase",
+      needs: Object.freeze([afterSignoff]),
+      forEach: Object.freeze({
+        items: `${artifactOf(planStep)}.facts.phases`,
+        max: MAX_DOCUMENT_PHASES,
+        as: "phase",
+        steps: Object.freeze(buildPhase(planStep)),
       }),
     }),
     writer(
       "verification",
-      ["repair"],
+      ["phases"],
       "Re-run every check and acceptance item from the brief against the candidate and record the observed output next to each expected result.",
       [["brief", BRIEF_REF], ["plan", artifactOf(planStep)]],
       "verification",
@@ -455,13 +498,13 @@ export const DELIVER_TEMPLATE_DESCRIPTIONS: Readonly<
   Record<DeliverTemplateId, string>
 > = Object.freeze({
   "deliver-oneshot":
-    "Plan the change as one phase, then build, check and review it, fixing it a limited number of times, and verify the result.",
+    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, and verify the result.",
   "deliver-lean":
-    "Research and outline the change, then build, check and review it, fixing it a limited number of times, and verify the result.",
+    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, and verify the result.",
   "deliver-full":
-    "Research, design and plan the change, then build, check and review it, fixing it a limited number of times, and verify the result.",
+    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, and verify the result.",
   "deliver-prd":
-    "Write requirements, a technical design and a plan, then build, check and review the change, fixing it a limited number of times, and verify the result.",
+    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, and verify the result.",
 });
 
 const STEP_WORDS: Readonly<Record<string, readonly [string, string]>> = Object
@@ -582,6 +625,7 @@ export function deliverTemplateDefinition(
     kind: "workflow" as const,
     name: id,
     description: DELIVER_TEMPLATE_DESCRIPTIONS[id],
+    limits: Object.freeze({ wallClock: "4d" }),
     inputs: Object.freeze({
       repositoryId: Object.freeze({ type: "uuid", required: true }),
       brief: Object.freeze({ type: "TaskBrief", required: true }),

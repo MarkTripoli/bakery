@@ -10,10 +10,8 @@
   padding: var(--space-10) var(--space-6);
   text-align: center;
 }
-.ui-status-page__scene {
-  block-size: auto;
+.ui-status-page .ui-scene {
   inline-size: calc(var(--layout-inspector) + var(--space-10));
-  max-inline-size: 100%;
 }
 .ui-status-page__title {
   color: var(--color-fg);
@@ -51,7 +49,7 @@
   .bakery-app-shell[data-main-inset="padded"] .ui-status-page {
     padding-inline: var(--space-0);
   }
-  .ui-status-page__scene {
+  .ui-status-page .ui-scene {
     inline-size: calc(var(--layout-field-label) + var(--space-10));
   }
   .ui-status-page__action {

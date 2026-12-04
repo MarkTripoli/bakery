@@ -303,17 +303,20 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     upload.folderId === folder?.id &&
     !(upload.state.step === "saved" && shownIds.has(upload.state.fileId))
   );
-  const newVersion =
-    addable === null || selected === null || selected.artifactId !== null
-      ? undefined
-      : () =>
-        chooseFiles({ multiple: false }, (files) =>
-          addable.uploads.add(files, {
-            kind: "nextVersion",
-            folderId: addable.folder.id,
-            path: selected.path,
-            replacing: selected.version,
-          }));
+  const replaceable = selected === null || selected.artifactId !== null ||
+      selected.version === undefined
+    ? null
+    : { path: selected.path, version: selected.version };
+  const newVersion = addable === null || replaceable === null
+    ? undefined
+    : () =>
+      chooseFiles({ multiple: false }, (files) =>
+        addable.uploads.add(files, {
+          kind: "nextVersion",
+          folderId: addable.folder.id,
+          path: replaceable.path,
+          replacing: replaceable.version,
+        }));
   const detailsPanel = selected === null ? null : (
     <FileDetails
       file={selected}
@@ -509,6 +512,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             : loading
             ? (
               <LoadingArea
+                page
                 offlineMessage={translate("shell.states.areaOfflineFiles")}
               >
                 <UI.Stack

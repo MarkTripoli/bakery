@@ -11,6 +11,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { shot } from "./helpers/real-api.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 const expect = baseExpect.configure({ timeout: 15_000 });
 test.describe.configure({ timeout: laneBudgetMs(60_000) });
@@ -296,6 +297,12 @@ test("a page that cannot be shown says why in place of the frame", async ({ page
     await open(page);
     await expect(page.getByText(words)).toBeVisible();
     await expect(page.locator("iframe.ui-sealed-frame")).toHaveCount(0);
+    if (words === "You do not have access to this page") {
+      await expectScene(
+        page.locator('[data-ui-component="errorState"]'),
+        "forbidden",
+      );
+    }
     // A state that replaces the frame brings its own button: the strip has none.
     await expect(page.getByRole("button", { name: "Reload" })).toHaveCount(0);
     if (words !== "You do not have access to this page") {
@@ -450,6 +457,10 @@ test("a page that failed to load says so and tries again", async ({ page }) => {
   await open(page);
   await expect(page.getByText("This plugin page could not be shown"))
     .toBeVisible();
+  await expectScene(
+    page.locator('[data-ui-component="errorState"]'),
+    "server-error",
+  );
   await expect(
     page.getByText(
       "Bakery could not load it. The rest of Bakery is not affected.",

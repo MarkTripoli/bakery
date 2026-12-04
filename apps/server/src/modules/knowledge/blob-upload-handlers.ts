@@ -35,6 +35,7 @@ import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { sha256Bytes } from "./bytes.ts";
 import { enqueueProbeSubject } from "./probe-runner.ts";
 import { readStorageLimits } from "./storage-working-areas.ts";
+import { withWholeFileSlot } from "./whole-file-slot.ts";
 
 export type StartInput = Readonly<{
   sha256: string;
@@ -52,33 +53,6 @@ export type PartInput = Readonly<{
 type CompleteInput = Readonly<{
   id: string;
 }>;
-
-/**
- * How many completions may hold a whole file in memory at once.
- *
- * Completion materialises the file to hand it to the object store, so the peak
- * is the declared size times this number, and the declared size may be 5 GiB.
- * One is the only bound that keeps a single large upload from taking the host
- * with it; the streaming port that removes the materialisation is its own
- * change.
- */
-const MAX_CONCURRENT_COMPLETIONS = 1;
-
-let completionsInFlight = 0;
-const completionWaiters: Array<() => void> = [];
-
-async function withCompletionSlot<T>(work: () => Promise<T>): Promise<T> {
-  while (completionsInFlight >= MAX_CONCURRENT_COMPLETIONS) {
-    await new Promise<void>((resolve) => completionWaiters.push(resolve));
-  }
-  completionsInFlight += 1;
-  try {
-    return await work();
-  } finally {
-    completionsInFlight -= 1;
-    completionWaiters.shift()?.();
-  }
-}
 
 const DEFAULT_UPLOAD_MAX_BYTES = 512 * 1_048_576;
 const UPLOAD_PART_BYTES = 3 * 1_048_576;
@@ -214,7 +188,7 @@ export function createBlobUploadHandlers(
       // happened before verification would put unverified bytes at the address
       // every later honest upload of that digest resolves to. Verify, then
       // write, then record.
-      const blob = await withCompletionSlot(async () => {
+      const blob = await withWholeFileSlot(async () => {
         const bytes = await assembleVerifiedBytes(
           streamUploadParts(transaction, {
             organizationId,

@@ -27,7 +27,10 @@ import {
   resolveArtifactKindBinding,
 } from "../artifact-kinds/publication-gate.ts";
 import { declaredDocumentKind } from "../artifact-kinds/step-document-kind.ts";
-import { hasProbeBackedRules } from "@bakery/contracts/artifact-kinds";
+import {
+  hasProbeBackedRules,
+  withDocumentPhases,
+} from "@bakery/contracts/artifact-kinds";
 import { assertActiveLease, lockAttempt } from "../execution/events.ts";
 import {
   assertAttemptMutationSession,
@@ -75,7 +78,7 @@ export async function commitArtifactVersion(
     scope: {
       organizationId: string;
       taskId: string;
-      applicationId: string;
+      applicationId: string | null;
       repositoryId: string | null;
       conversationId: string | null;
     };
@@ -186,6 +189,11 @@ export async function commitArtifactVersion(
       );
     }
   }
+  const metadata = withDocumentPhases(
+    version.metadata,
+    binding?.definition,
+    version.content,
+  );
   let blobId: string | null = null;
   if (args.blobStore) {
     await args.blobStore.putIfAbsent(
@@ -238,7 +246,7 @@ export async function commitArtifactVersion(
       version.subjectHeadSha,
       version.subjectBaseSha,
       version.stepKey,
-      version.metadata,
+      metadata,
       blobId === null ? version.content : null,
       blobId,
       version.sha256,
@@ -287,7 +295,7 @@ export async function commitArtifactVersion(
     sha256: version.sha256,
     subjectHeadSha: version.subjectHeadSha ?? null,
     subjectBaseSha: version.subjectBaseSha ?? null,
-    metadata: version.metadata,
+    metadata,
     createdAt,
     updatedAt: createdAt,
     version: 1,

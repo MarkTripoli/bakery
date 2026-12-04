@@ -172,6 +172,7 @@ export function SkillsTab(
     const offline = asyncKindForError(skills.error) === "offline";
     body = (
       <UI.ErrorState
+        scene={offline ? "offline" : "server-error"}
         title={translate(
           offline ? "library.offlineTitle" : "library.skills.error",
         )}
@@ -190,7 +191,7 @@ export function SkillsTab(
     );
   } else if (skills.isPending) {
     body = (
-      <LoadingArea>
+      <LoadingArea page>
         <UI.Stack gap="standard" aria-busy="true">
           <UI.Text variant="muted" role="status">
             {translate("library.skills.loading")}
@@ -207,6 +208,7 @@ export function SkillsTab(
       access.data !== undefined && !mayStart;
     body = (
       <UI.EmptyState
+        scene={q === undefined ? undefined : "empty-search"}
         title={words(empty.title)}
         description={readOnly
           ? translate("library.skills.empty.organization.readOnly")

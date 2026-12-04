@@ -1059,6 +1059,7 @@ export type ContractInputName =
   | "DesktopSignInExchange"
   | "DesktopSignInStart"
   | "DesktopUpdateQuery"
+  | "DocumentPhase"
   | "DraftCheckpointPath"
   | "DraftCommentCreate"
   | "DraftCommentPublication"

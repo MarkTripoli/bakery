@@ -9,6 +9,7 @@ import {
   revealShellNavigation,
 } from "./helpers/shell-navigation.ts";
 import { shot } from "./helpers/real-api.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 registerPageHealth(test);
 
@@ -287,6 +288,7 @@ for (
       await expect(error.getByRole("link", { name: "Sign out" })).toBeVisible();
       // The shell stays: the page title bar is still there.
       await expect(page.getByRole("banner")).toBeVisible();
+      await expectScene(error, "server-error");
       await expect(page.getByLabel("Display name")).toHaveCount(0);
       await shot(page, "startup-organization-error");
       lookup.failing = false;

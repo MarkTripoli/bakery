@@ -7,7 +7,13 @@ import { planReviewRepeatKey } from "../review-loop/limits.ts";
 import { reopenFailedRun } from "../work/run-reopen.ts";
 import { planRuntimeFromSnapshot } from "../workflow-adapter/plan-state.ts";
 import { PLAN_DELIVERY_STOPPED_CODE } from "./plan-host.ts";
-import { isPlanRunSnapshot, loopSnapshotOf } from "./plan-run-view.ts";
+import {
+  isInLoopItem,
+  isPlanRunSnapshot,
+  loopItemOf,
+  loopSnapshotOf,
+  repeatKeyInLoopItem,
+} from "./plan-run-view.ts";
 import {
   loadRepairAllowances,
   recordRepairAllowance,
@@ -133,14 +139,27 @@ export async function allowMoreRepairTries(
     failure.rows[0]?.code !== PLAN_DELIVERY_STOPPED_CODE
   ) conflict("run_not_stopped_by_loop");
 
-  const limits = withAllowances(frozen, allowances)!;
+  const reviewed = await transaction.query<{ step_key: string }>(
+    `select step.step_key from bakery.review_cycles cycle
+       join bakery.run_steps step
+         on step.organization_id = cycle.organization_id
+        and step.id = cycle.run_step_id
+      where cycle.organization_id = $1 and cycle.id = $2`,
+    [organizationId, latest.review_cycle_id],
+  );
+  const item = loopItemOf(row.snapshot, reviewed.rows[0]?.step_key ?? null);
+  const limits = withAllowances(
+    frozen,
+    allowances.filter(({ repeatKey }) => isInLoopItem(item, repeatKey)),
+  )!;
   if (
     limits.maxRepairCycles + input.tries >
       REVIEW_LOOP_LIMITS.maxRepairCyclesCeiling
   ) conflict("allowance_exceeds_workflow_maximum");
   const runtime = await planRuntimeFromSnapshot(row.snapshot);
-  const repeatKey = planReviewRepeatKey(runtime.document);
-  if (repeatKey === null) conflict("no_repair_loop");
+  const declaredRepeat = planReviewRepeatKey(runtime.document);
+  if (declaredRepeat === null) conflict("no_repair_loop");
+  const repeatKey = repeatKeyInLoopItem(item, declaredRepeat);
   const maxRepairCycles = limits.maxRepairCycles + input.tries;
 
   const allowance = await recordRepairAllowance(transaction, {

@@ -201,6 +201,11 @@ for (
       await expect(
         section(page, "library-built-in").locator("[data-library-id]").first(),
       ).toBeVisible();
+      await expect(
+        section(page, "library-organization").locator(
+          '[data-ui-component="scene"]',
+        ),
+      ).toHaveCount(0);
       await page.mouse.move(700, 700);
       await shot(page, "library-error");
       seen.failing = null;

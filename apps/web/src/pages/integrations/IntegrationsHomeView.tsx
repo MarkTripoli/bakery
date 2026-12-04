@@ -4,7 +4,7 @@ import type { MessageKey } from "@bakery/i18n";
 import { NoAccess } from "../../app/no-access.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { LoadingArea } from "../../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 import type { Health } from "./model.ts";
 import type { ConnectionOutcome } from "./outcomes.ts";
@@ -234,7 +234,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
         : null}
       {state === "loading"
         ? (
-          <LoadingArea>
+          <LoadingArea page>
             <UI.Stack
               aria-label={translate("settings.connections.loading")}
               gap="compact"
@@ -247,7 +247,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
         )
         : state === "error"
         ? (
-          <UI.ErrorState
+          <LoadFailed
             action={
               <UI.Button
                 onClick={props.onReload}

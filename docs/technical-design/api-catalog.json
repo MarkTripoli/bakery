@@ -7854,6 +7854,7 @@
       "action": "artifacts.create",
       "access": "Developer",
       "permission": "artifact:write",
+      "organizationContext": "required_authenticated_context",
       "input": "ArtifactCreate",
       "output": "Artifact",
       "event": "artifact.created",
@@ -7866,7 +7867,12 @@
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
-        "IDEMPOTENCY_PAYLOAD_MISMATCH"
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING"
       ]
     },
     {
@@ -7898,6 +7904,7 @@
       "action": "artifactVersions.create",
       "access": "Developer",
       "permission": "artifactVersion:write",
+      "organizationContext": "required_authenticated_context",
       "input": "ArtifactVersionCreate",
       "output": "ArtifactVersionMetadata",
       "event": "artifact.version_created",
@@ -7910,7 +7917,15 @@
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
-        "IDEMPOTENCY_PAYLOAD_MISMATCH"
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH",
+        "DEPENDENCY_UNAVAILABLE"
       ]
     },
     {

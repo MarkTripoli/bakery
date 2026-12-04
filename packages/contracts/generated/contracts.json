@@ -8186,10 +8186,15 @@
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
-        "IDEMPOTENCY_PAYLOAD_MISMATCH"
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING"
       ],
-      "organizationContext": "none",
-      "implemented": false
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
     },
     {
       "group": "Artifacts",
@@ -8233,10 +8238,18 @@
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
-        "IDEMPOTENCY_PAYLOAD_MISMATCH"
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH",
+        "DEPENDENCY_UNAVAILABLE"
       ],
-      "organizationContext": "none",
-      "implemented": false
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
     },
     {
       "group": "Artifacts",
@@ -16719,6 +16732,8 @@
     "artifacts.update",
     "artifactStorage.get",
     "artifactVersions.list",
+    "artifacts.create",
+    "artifactVersions.create",
     "artifactVersions.import",
     "artifactVersions.extract",
     "artifactVersions.content",
@@ -39380,7 +39395,7 @@
               "in": "query",
               "required": false,
               "schema": {
-                "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, or other); omit to return every type the caller can see.",
+                "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see.",
                 "type": "string",
                 "enum": [
                   "research",
@@ -39391,6 +39406,7 @@
                   "log",
                   "image",
                   "patch",
+                  "attachment",
                   "other"
                 ]
               }
@@ -39460,7 +39476,20 @@
         },
         "post": {
           "operationId": "artifacts.create",
-          "parameters": [],
+          "parameters": [
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
           "responses": {
             "200": {
               "description": "Successful response",
@@ -39473,19 +39502,19 @@
               }
             },
             "400": {
-              "description": "Malformed request."
+              "description": "Malformed request (MALFORMED_REQUEST)."
             },
             "401": {
               "description": "Authentication required (AUTH_REQUIRED)."
             },
             "403": {
-              "description": "Forbidden (AUTH_FORBIDDEN)."
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
             },
             "404": {
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
             },
             "409": {
-              "description": "Conflict (STATE_CONFLICT)."
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT)."
             },
             "412": {
               "description": "Precondition failed (PRECONDITION_FAILED)."
@@ -39495,6 +39524,9 @@
             },
             "500": {
               "description": "Internal server error."
+            },
+            "503": {
+              "description": "Service unavailable (INSTALLATION_QUIESCED, INSTALLATION_RESTORING)."
             }
           },
           "requestBody": {
@@ -40309,6 +40341,18 @@
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
               }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
             }
           ],
           "responses": {
@@ -40323,19 +40367,19 @@
               }
             },
             "400": {
-              "description": "Malformed request."
+              "description": "Malformed request (MALFORMED_REQUEST)."
             },
             "401": {
               "description": "Authentication required (AUTH_REQUIRED)."
             },
             "403": {
-              "description": "Forbidden (AUTH_FORBIDDEN)."
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
             },
             "404": {
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
             },
             "409": {
-              "description": "Conflict (STATE_CONFLICT)."
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT, ARTIFACT_CONTENT_MISMATCH)."
             },
             "412": {
               "description": "Precondition failed (PRECONDITION_FAILED)."
@@ -40343,8 +40387,14 @@
             "422": {
               "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
             },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
             "500": {
               "description": "Internal server error."
+            },
+            "503": {
+              "description": "Service unavailable (INSTALLATION_QUIESCED, INSTALLATION_RESTORING, DEPENDENCY_UNAVAILABLE)."
             }
           },
           "requestBody": {
@@ -65016,7 +65066,7 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             },
             "artifactType": {
-              "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, or other); omit to return every type the caller can see.",
+              "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see.",
               "type": "string",
               "enum": [
                 "research",
@@ -65027,6 +65077,7 @@
                 "log",
                 "image",
                 "patch",
+                "attachment",
                 "other"
               ]
             },
@@ -65356,9 +65407,10 @@
                 "log",
                 "image",
                 "patch",
+                "attachment",
                 "other"
               ],
-              "description": "Classifies the kind of work product this artifact represents: research notes, a plan, a design, an automated check, a review, a log, an image, a patch/diff, or another bounded output type."
+              "description": "Classifies the kind of work product this artifact represents: research notes, a plan, a design, an automated check, a review, a log, an image, a patch/diff, a file a person attached to the task, or another bounded output type."
             },
             "name": {
               "type": "string",
@@ -65407,57 +65459,14 @@
               "pattern": "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*;[ \\t]*[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*=[ \\t]*(?:\"(?:[\\t\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e]|\\\\[\\t\\x20-\\x7e])*\"|[!#$%&'*+\\-.^_`|~0-9A-Za-z]+))?)*$",
               "description": "IANA media type of the uploaded bytes; validated against an allowlist and safe content sniffing rather than trusted as given, since an unknown or active type is served as a download instead of rendered inline. ArtifactVersionCreate.contentType must contain at most 255 characters."
             },
-            "content": {
-              "description": "Multipart streamed bytes; MCP may provide base64 only up to 1 MiB, normalized to bytes before this operation. ArtifactVersionCreate.content must contain at most 10485760 UTF-8 bytes.",
+            "blobId": {
               "type": "string",
-              "format": "binary",
-              "x-utf8-max-bytes": 10485760
-            },
-            "runStepId": {
-              "description": "ArtifactVersionCreate.runStepId may be null in this transport value.",
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid",
-                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                  "description": "Workflow step that produced this version, when it was generated by an automated run rather than a direct upload; omitted or null for versions created outside a workflow."
-                },
-                {
-                  "type": "null",
-                  "description": "Null indicates that the value is unavailable."
-                }
-              ]
-            },
-            "subjectHeadSha": {
-              "description": "ArtifactVersionCreate.subjectHeadSha may be null in this transport value.",
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
-                  "description": "Head commit SHA of the source revision this version's content describes, for artifacts such as patches or check evidence that are tied to a specific diff."
-                },
-                {
-                  "type": "null",
-                  "description": "Null indicates that the value is unavailable."
-                }
-              ]
-            },
-            "subjectBaseSha": {
-              "description": "ArtifactVersionCreate.subjectBaseSha may be null in this transport value.",
-              "anyOf": [
-                {
-                  "type": "string",
-                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
-                  "description": "Base commit SHA this version's content is compared against, paired with subjectHeadSha to identify the exact diff range the artifact represents."
-                },
-                {
-                  "type": "null",
-                  "description": "Null indicates that the value is unavailable."
-                }
-              ]
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "A blob the caller's own completed upload stored in this organization (blobUploads.complete); its bytes become this version."
             },
             "metadata": {
-              "description": "Structured, bounded metadata for this version. The reserved sourceRepositoryId, path, and commitSha keys assert repository provenance only when Bakery has verified them through a trusted repository read; caller-supplied values alone cannot claim that provenance. ArtifactVersionCreate.metadata must contain at most 32000 UTF-8 bytes.",
+              "description": "Structured, bounded metadata for this version; the keys Bakery records itself are refused. ArtifactVersionCreate.metadata must contain at most 32000 UTF-8 bytes.",
               "anyOf": [
                 {
                   "type": "string",
@@ -65495,20 +65504,15 @@
                 }
               ],
               "x-utf8-max-bytes": 32000
-            },
-            "sourceRevision": {
-              "description": "Free-form label for the external source revision this version came from when the producer is not git, such as a design-tool export ID or provider snapshot marker. Stored under metadata.sourceRevision without verification; it never replaces the verified sourceRepositoryId/path/commitSha provenance. ArtifactVersionCreate.sourceRevision must contain at most 200 characters.",
-              "type": "string",
-              "maxLength": 200
             }
           },
           "required": [
             "contentType",
-            "content",
+            "blobId",
             "metadata"
           ],
           "additionalProperties": false,
-          "description": "Publishes a new immutable version of the parent artifact and advances its current pointer; requires the parent artifact's current If-Match. Repository-provenance metadata (sourceRepositoryId, path, commitSha) must be supplied together or not at all, and is independently verified before being trusted."
+          "description": "Publishes an uploaded file as the next immutable version of the parent artifact and advances its current pointer; requires the artifact's current If-Match."
         },
         "ArtifactVersionCreate____schema0": {
           "description": "JSON value node.",
@@ -89024,6 +89028,36 @@
               "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 4000 characters.",
               "type": "string",
               "maxLength": 4000
+            },
+            "phase": {
+              "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                }
+              },
+              "required": [
+                "number",
+                "total",
+                "title"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -89032,6 +89066,37 @@
           ],
           "additionalProperties": false,
           "description": "Input to the harness.implement workflow action: the repository to write changes into and the plan artifact version produced by the preceding step that the implementation step follows."
+        },
+        "DocumentPhase": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false,
+          "description": "One numbered phase of a plan or structure outline, read from its headings when the document was published."
         },
         "RepairInput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -105406,6 +105471,36 @@
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
                     "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                  },
+                  "phase": {
+                    "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                      }
+                    },
+                    "required": [
+                      "number",
+                      "total",
+                      "title"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -127971,6 +128066,7 @@
                 "log",
                 "image",
                 "patch",
+                "attachment",
                 "other"
               ],
               "description": "Classification of artifact content."
@@ -128054,6 +128150,7 @@
                 "log",
                 "image",
                 "patch",
+                "attachment",
                 "other"
               ],
               "description": "Classification of artifact content."
@@ -128151,6 +128248,7 @@
                 "log",
                 "image",
                 "patch",
+                "attachment",
                 "other"
               ],
               "description": "Classification of artifact content."
@@ -163831,6 +163929,7 @@
                       "log",
                       "image",
                       "patch",
+                      "attachment",
                       "other"
                     ],
                     "description": "Classification of artifact content."
@@ -165783,6 +165882,36 @@
                       "additionalProperties": false,
                       "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
                     }
+                  },
+                  "currentPhase": {
+                    "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                      }
+                    },
+                    "required": [
+                      "number",
+                      "total",
+                      "title"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -166390,6 +166519,36 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                        },
+                        "phase": {
+                          "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 12,
+                              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                            },
+                            "total": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 12,
+                              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200,
+                              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                            }
+                          },
+                          "required": [
+                            "number",
+                            "total",
+                            "title"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -185864,6 +186023,36 @@
               "minimum": -9007199254740991,
               "maximum": 9007199254740991,
               "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+            },
+            "phase": {
+              "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                }
+              },
+              "required": [
+                "number",
+                "total",
+                "title"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -191877,6 +192066,36 @@
                 "additionalProperties": false,
                 "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
               }
+            },
+            "currentPhase": {
+              "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                }
+              },
+              "required": [
+                "number",
+                "total",
+                "title"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -219964,6 +220183,36 @@
                       "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 4000 characters.",
                       "type": "string",
                       "maxLength": 4000
+                    },
+                    "phase": {
+                      "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
                     },
                     "repositoryProfile": {
                       "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
@@ -297556,6 +297805,36 @@
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
                     "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                  },
+                  "phase": {
+                    "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                      }
+                    },
+                    "required": [
+                      "number",
+                      "total",
+                      "title"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -297953,6 +298232,36 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
                           "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                        },
+                        "phase": {
+                          "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 12,
+                              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                            },
+                            "total": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 12,
+                              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200,
+                              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                            }
+                          },
+                          "required": [
+                            "number",
+                            "total",
+                            "title"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -298664,6 +298973,10 @@
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "description": "When the entry or its current version last changed."
+            },
+            "canAddFiles": {
+              "type": "boolean",
+              "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
             }
           },
           "required": [
@@ -298680,7 +298993,8 @@
             "artifactId",
             "pinned",
             "contentRemoved",
-            "updatedAt"
+            "updatedAt",
+            "canAddFiles"
           ],
           "additionalProperties": false,
           "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document."
@@ -298837,6 +299151,10 @@
                     "format": "date-time",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                     "description": "When the entry or its current version last changed."
+                  },
+                  "canAddFiles": {
+                    "type": "boolean",
+                    "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
                   }
                 },
                 "required": [
@@ -298853,7 +299171,8 @@
                   "artifactId",
                   "pinned",
                   "contentRemoved",
-                  "updatedAt"
+                  "updatedAt",
+                  "canAddFiles"
                 ],
                 "additionalProperties": false,
                 "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document."
@@ -299649,6 +299968,10 @@
                   "format": "date-time",
                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                   "description": "When the entry or its current version last changed."
+                },
+                "canAddFiles": {
+                  "type": "boolean",
+                  "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
                 }
               },
               "required": [
@@ -299665,7 +299988,8 @@
                 "artifactId",
                 "pinned",
                 "contentRemoved",
-                "updatedAt"
+                "updatedAt",
+                "canAddFiles"
               ],
               "additionalProperties": false,
               "description": "The file as the files browser lists it, at its current path; open its history with storageFileVersions.list."
@@ -321455,7 +321779,7 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "artifactType": {
-          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, or other); omit to return every type the caller can see.",
+          "description": "Restricts the listing to one artifact type (research, plan, design, check, review, log, image, patch, attachment, or other); omit to return every type the caller can see.",
           "type": "string",
           "enum": [
             "research",
@@ -321466,6 +321790,7 @@
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ]
         },
@@ -321795,9 +322120,10 @@
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ],
-          "description": "Classifies the kind of work product this artifact represents: research notes, a plan, a design, an automated check, a review, a log, an image, a patch/diff, or another bounded output type."
+          "description": "Classifies the kind of work product this artifact represents: research notes, a plan, a design, an automated check, a review, a log, an image, a patch/diff, a file a person attached to the task, or another bounded output type."
         },
         "name": {
           "type": "string",
@@ -321846,57 +322172,14 @@
           "pattern": "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*;[ \\t]*[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(?:[ \\t]*=[ \\t]*(?:\"(?:[\\t\\x20-\\x21\\x23-\\x5b\\x5d-\\x7e]|\\\\[\\t\\x20-\\x7e])*\"|[!#$%&'*+\\-.^_`|~0-9A-Za-z]+))?)*$",
           "description": "IANA media type of the uploaded bytes; validated against an allowlist and safe content sniffing rather than trusted as given, since an unknown or active type is served as a download instead of rendered inline. ArtifactVersionCreate.contentType must contain at most 255 characters."
         },
-        "content": {
-          "description": "Multipart streamed bytes; MCP may provide base64 only up to 1 MiB, normalized to bytes before this operation. ArtifactVersionCreate.content must contain at most 10485760 UTF-8 bytes.",
+        "blobId": {
           "type": "string",
-          "format": "binary",
-          "x-utf8-max-bytes": 10485760
-        },
-        "runStepId": {
-          "description": "ArtifactVersionCreate.runStepId may be null in this transport value.",
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "Workflow step that produced this version, when it was generated by an automated run rather than a direct upload; omitted or null for versions created outside a workflow."
-            },
-            {
-              "type": "null",
-              "description": "Null indicates that the value is unavailable."
-            }
-          ]
-        },
-        "subjectHeadSha": {
-          "description": "ArtifactVersionCreate.subjectHeadSha may be null in this transport value.",
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
-              "description": "Head commit SHA of the source revision this version's content describes, for artifacts such as patches or check evidence that are tied to a specific diff."
-            },
-            {
-              "type": "null",
-              "description": "Null indicates that the value is unavailable."
-            }
-          ]
-        },
-        "subjectBaseSha": {
-          "description": "ArtifactVersionCreate.subjectBaseSha may be null in this transport value.",
-          "anyOf": [
-            {
-              "type": "string",
-              "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
-              "description": "Base commit SHA this version's content is compared against, paired with subjectHeadSha to identify the exact diff range the artifact represents."
-            },
-            {
-              "type": "null",
-              "description": "Null indicates that the value is unavailable."
-            }
-          ]
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "A blob the caller's own completed upload stored in this organization (blobUploads.complete); its bytes become this version."
         },
         "metadata": {
-          "description": "Structured, bounded metadata for this version. The reserved sourceRepositoryId, path, and commitSha keys assert repository provenance only when Bakery has verified them through a trusted repository read; caller-supplied values alone cannot claim that provenance. ArtifactVersionCreate.metadata must contain at most 32000 UTF-8 bytes.",
+          "description": "Structured, bounded metadata for this version; the keys Bakery records itself are refused. ArtifactVersionCreate.metadata must contain at most 32000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
@@ -321934,20 +322217,15 @@
             }
           ],
           "x-utf8-max-bytes": 32000
-        },
-        "sourceRevision": {
-          "description": "Free-form label for the external source revision this version came from when the producer is not git, such as a design-tool export ID or provider snapshot marker. Stored under metadata.sourceRevision without verification; it never replaces the verified sourceRepositoryId/path/commitSha provenance. ArtifactVersionCreate.sourceRevision must contain at most 200 characters.",
-          "type": "string",
-          "maxLength": 200
         }
       },
       "required": [
         "contentType",
-        "content",
+        "blobId",
         "metadata"
       ],
       "additionalProperties": false,
-      "description": "Publishes a new immutable version of the parent artifact and advances its current pointer; requires the parent artifact's current If-Match. Repository-provenance metadata (sourceRepositoryId, path, commitSha) must be supplied together or not at all, and is independently verified before being trusted.",
+      "description": "Publishes an uploaded file as the next immutable version of the parent artifact and advances its current pointer; requires the artifact's current If-Match.",
       "$defs": {
         "__schema0": {
           "description": "JSON value node.",
@@ -345557,6 +345835,36 @@
           "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 4000 characters.",
           "type": "string",
           "maxLength": 4000
+        },
+        "phase": {
+          "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -345565,6 +345873,37 @@
       ],
       "additionalProperties": false,
       "description": "Input to the harness.implement workflow action: the repository to write changes into and the plan artifact version produced by the preceding step that the implementation step follows."
+    },
+    "DocumentPhase": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+        }
+      },
+      "required": [
+        "number",
+        "total",
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "One numbered phase of a plan or structure outline, read from its headings when the document was published."
     },
     "RepairInput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -361983,6 +362322,36 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              },
+              "phase": {
+                "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -384626,6 +384995,7 @@
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ],
           "description": "Classification of artifact content."
@@ -384709,6 +385079,7 @@
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ],
           "description": "Classification of artifact content."
@@ -384806,6 +385177,7 @@
             "log",
             "image",
             "patch",
+            "attachment",
             "other"
           ],
           "description": "Classification of artifact content."
@@ -420608,6 +420980,7 @@
                   "log",
                   "image",
                   "patch",
+                  "attachment",
                   "other"
                 ],
                 "description": "Classification of artifact content."
@@ -422562,6 +422935,36 @@
                   "additionalProperties": false,
                   "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
                 }
+              },
+              "currentPhase": {
+                "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -423169,6 +423572,36 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    },
+                    "phase": {
+                      "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -442695,6 +443128,36 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+        },
+        "phase": {
+          "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -448708,6 +449171,36 @@
             "additionalProperties": false,
             "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
           }
+        },
+        "currentPhase": {
+          "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -476841,6 +477334,36 @@
                   "description": "Bounded task instructions rendered by the server from the task brief and the approved plan; the harness appends them to its prompt when present. ImplementInput.instructions must contain at most 4000 characters.",
                   "type": "string",
                   "maxLength": 4000
+                },
+                "phase": {
+                  "description": "The one phase of the plan this step builds; absent when the step builds the whole plan.",
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12,
+                      "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12,
+                      "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "total",
+                    "title"
+                  ],
+                  "additionalProperties": false
                 },
                 "repositoryProfile": {
                   "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
@@ -554519,6 +555042,36 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              },
+              "phase": {
+                "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -554916,6 +555469,36 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    },
+                    "phase": {
+                      "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -555627,6 +556210,10 @@
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
           "description": "When the entry or its current version last changed."
+        },
+        "canAddFiles": {
+          "type": "boolean",
+          "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
         }
       },
       "required": [
@@ -555643,7 +556230,8 @@
         "artifactId",
         "pinned",
         "contentRemoved",
-        "updatedAt"
+        "updatedAt",
+        "canAddFiles"
       ],
       "additionalProperties": false,
       "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document."
@@ -555800,6 +556388,10 @@
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                 "description": "When the entry or its current version last changed."
+              },
+              "canAddFiles": {
+                "type": "boolean",
+                "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
               }
             },
             "required": [
@@ -555816,7 +556408,8 @@
               "artifactId",
               "pinned",
               "contentRemoved",
-              "updatedAt"
+              "updatedAt",
+              "canAddFiles"
             ],
             "additionalProperties": false,
             "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document."
@@ -556612,6 +557205,10 @@
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "description": "When the entry or its current version last changed."
+            },
+            "canAddFiles": {
+              "type": "boolean",
+              "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
             }
           },
           "required": [
@@ -556628,7 +557225,8 @@
             "artifactId",
             "pinned",
             "contentRemoved",
-            "updatedAt"
+            "updatedAt",
+            "canAddFiles"
           ],
           "additionalProperties": false,
           "description": "The file as the files browser lists it, at its current path; open its history with storageFileVersions.list."

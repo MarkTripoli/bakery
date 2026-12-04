@@ -45,7 +45,7 @@ export type NameTaken = {
   readonly kind: "file";
   readonly replacing: number;
   readonly nextRevision: number;
-} | { readonly kind: "folder" };
+} | { readonly kind: "unreplaceable" };
 
 export type UploadStep =
   | { readonly step: "sending" }
@@ -472,7 +472,7 @@ export class Uploads {
         return void this.#forget(job, result);
       }
       const current = await this.#entry(job, target.folderId, name, signal);
-      if (current?.kind !== "file") break;
+      if (current?.kind !== "file" || current.version === undefined) break;
       replacing = current.version;
       job.target = { ...target, replacing };
     }
@@ -550,7 +550,9 @@ export class Uploads {
   ): Promise<NameTaken> {
     const entry = await this.#entry(job, folderId, name, signal);
     if (entry === undefined) throw new Failed({ reason: "stopped" });
-    if (entry.kind === "folder") return { kind: "folder" };
+    if (entry.kind === "folder" || entry.version === undefined) {
+      return { kind: "unreplaceable" };
+    }
     const history = this.#need(
       job,
       await this.#reach(job, signal, (attempt) =>

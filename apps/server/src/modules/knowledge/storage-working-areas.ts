@@ -29,6 +29,7 @@ import {
   storageAuditActor,
 } from "./agent-file-scope.ts";
 import { agentFileWriteFor, refuseAgentPath } from "./agent-file-guard.ts";
+import { findOwnCompletedBlob } from "./blobs.ts";
 import { sha256Bytes } from "./bytes.ts";
 import { enqueueProbeSubject } from "./probe-runner.ts";
 import {
@@ -535,23 +536,12 @@ async function putBytes(
     unprocessable("content", "exactly_one_of_content_or_blob");
   }
   if (input.blobId !== undefined) {
-    // Only the caller's own completed upload. Blobs are deduplicated across
-    // the organization, so a bare blob id could name bytes the caller cannot
-    // read; anything else is 404, never a sign that the blob exists.
     if (!UUID.test(input.blobId)) notFound();
-    const found = await tx.query<
-      { id: string; sha256: string; size_bytes: string }
-    >(
-      "select blob.id, blob.sha256, blob.size_bytes::text" +
-        " from bakery.blobs blob" +
-        " where blob.organization_id = $1 and blob.id = $2" +
-        " and exists (select 1 from bakery.blob_upload_sessions upload" +
-        " where upload.organization_id = $1" +
-        " and upload.completed_blob_id = blob.id" +
-        " and upload.state = 'completed' and upload.created_by_id = $3)",
-      [organizationId, input.blobId, principalId],
-    );
-    const blob = found.rows[0];
+    const blob = await findOwnCompletedBlob(tx, {
+      organizationId,
+      principalId,
+      blobId: input.blobId,
+    });
     if (!blob) notFound();
     return {
       blobId: blob.id,

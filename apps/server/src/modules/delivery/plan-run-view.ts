@@ -15,7 +15,11 @@
  *
  * The functions here only read. They never name a template or a preset.
  */
-import { buildWorkflowPlan } from "@bakery/contracts/workflow-compiler";
+import { DocumentPhaseSchema } from "@bakery/contracts/artifact-kinds";
+import {
+  buildWorkflowPlan,
+  parseStepKey,
+} from "@bakery/contracts/workflow-compiler";
 import type { WorkflowSemanticDocument } from "@bakery/contracts/workflow-compiler";
 import { deliveryFactsFrom } from "@bakery/persistence/repository-admission";
 import type { PgTransactionClient } from "../../platform/database.ts";
@@ -103,6 +107,51 @@ export async function loopSnapshotOf(
     input.snapshot,
     await loadPlanRunSteps(transaction, input),
   );
+}
+
+export function loopItemOf(
+  snapshot: unknown,
+  stepKey: string | null,
+): string {
+  const document = recordOf(recordOf(snapshot)?.runtime)?.document;
+  if (document === undefined || stepKey === null) return "";
+  const { qualifiedId } = parseStepKey(stepKey);
+  const forEach = buildWorkflowPlan(document as WorkflowSemanticDocument)
+    .steps.find((step) => step.qualifiedId === qualifiedId)
+    ?.loops.findLast((loop) => loop.kind === "forEach");
+  if (forEach === undefined) return "";
+  return stepKey.split(".").slice(0, forEach.repeat.split(".").length)
+    .join(".");
+}
+
+export function isInLoopItem(item: string, key: string): boolean {
+  return item === "" || key.startsWith(`${item}.`);
+}
+
+export function repeatKeyInLoopItem(item: string, repeatKey: string): string {
+  if (item === "") return repeatKey;
+  const inside = repeatKey.split(".").slice(item.split(".").length);
+  return [item, ...inside].join(".");
+}
+
+export async function laterPhasesRemain(
+  transaction: PgTransactionClient,
+  input: { readonly organizationId: string; readonly runId: string },
+): Promise<boolean> {
+  const built = await transaction.query<{ phase: unknown }>(
+    `select job.input -> 'phase' as phase
+       from bakery.run_steps step
+       join bakery.jobs job
+         on job.organization_id = step.organization_id
+        and job.run_step_id = step.id
+      where step.organization_id = $1 and step.run_id = $2
+        and step.status = 'completed' and job.action = 'harness.implement'
+      order by step.position desc, step.id desc
+      limit 1`,
+    [input.organizationId, input.runId],
+  );
+  const phase = DocumentPhaseSchema.safeParse(built.rows[0]?.phase);
+  return phase.success && phase.data.number < phase.data.total;
 }
 
 /**

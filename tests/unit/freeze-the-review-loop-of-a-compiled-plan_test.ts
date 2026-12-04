@@ -171,14 +171,16 @@ Deno.test("a plan that names a shorter clock freezes that clock", async () => {
   );
 });
 
-Deno.test("a plan that names the ceiling keeps it, and longer is refused", async () => {
-  assertEquals(
-    planReviewLoopLimits(await declared("24h"))?.maxLoopDurationMs,
-    REVIEW_LOOP_LIMITS.maxLoopDurationMs,
-  );
+Deno.test("a plan clock past the review ceiling freezes the ceiling, and one past seven days is refused", async () => {
+  for (const wallClock of ["24h", "7d"]) {
+    assertEquals(
+      planReviewLoopLimits(await declared(wallClock))?.maxLoopDurationMs,
+      REVIEW_LOOP_LIMITS.maxLoopDurationMs,
+    );
+  }
   const refused = await compileWorkflowDocument({
     ...workflow([implement, test, review], INPUTS),
-    limits: { wallClock: "25h" },
+    limits: { wallClock: "169h" },
   });
   assertEquals(refused.ok, false);
   assertEquals(

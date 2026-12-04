@@ -27,6 +27,7 @@ export type GlobalSkillIdentity = Readonly<{
   name: string;
   /** The bundled package this skill was installed from, e.g. `bakery-authoring`. */
   packageSlug: string;
+  listRank: number;
 }>;
 
 /** The source locator of a bundled package, the same in every organization. */
@@ -52,6 +53,7 @@ type IdentityRow = Readonly<{
   copiedFrom: LocalSkillIdentity["copiedFrom"];
   sourceLocator: string;
   publisher: string | null;
+  listRank?: number;
 }>;
 
 /**
@@ -81,8 +83,9 @@ async function insertSkillIdentity<Row extends QueryResultRow>(
     `insert into bakery.skills (
        id, organization_id, source_id, slug, name, active_version_id,
        enabled, scope, owner_principal_id,
-       copied_from_skill_id, copied_from_version_id
-     ) values ($1, $2, $3, $4, $5, null, true, $6, $7, $8, $9)
+       copied_from_skill_id, copied_from_version_id, created_at
+     ) values ($1, $2, $3, $4, $5, null, true, $6, $7, $8, $9,
+       now() - $10 * interval '1 microsecond')
      returning ${returningColumns}`,
     [
       identity.skillId,
@@ -94,6 +97,7 @@ async function insertSkillIdentity<Row extends QueryResultRow>(
       identity.ownerPrincipalId,
       identity.copiedFrom?.skillId ?? null,
       identity.copiedFrom?.versionId ?? null,
+      identity.listRank ?? 0,
     ],
   );
   return inserted.rows[0];
@@ -134,5 +138,6 @@ export function insertGlobalSkillIdentity<Row extends QueryResultRow>(
     copiedFrom: null,
     sourceLocator: bundledSkillSourceLocator(identity.packageSlug),
     publisher: "Bakery",
+    listRank: identity.listRank,
   }, returningColumns);
 }

@@ -55,7 +55,7 @@ import { leftoverDraftOf, rewriteDraft } from "./library/leftover-draft.ts";
 import { startCardOf } from "./library/start-card.ts";
 import { startsOfVersion } from "./library/start-list.ts";
 import { DiagramViewSwitch, useDiagramView } from "./library/diagram-view.tsx";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** How many versions the Versions card lists before "Show all". */
 const CARD_VERSIONS = 5;
@@ -520,7 +520,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
             flush
             title={translate("library.workflow.breadcrumb" as never)}
           />
-          <LoadingArea>
+          <LoadingArea page>
             <UI.Stack gap="standard" aria-busy="true">
               <UI.Text variant="muted" role="status">
                 {translate("library.workflow.loading" as never)}
@@ -565,7 +565,8 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
             : forbidden
             ? <NoAccess page={translate("library.title" as never)} />
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={loadFailure}
                 title={translate(
                   (asyncKindForError(loadFailure) === "offline"
                     ? "library.offlineTitle"

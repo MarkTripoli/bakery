@@ -14,6 +14,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { PERSON_ORIGIN } from "./helpers/library-fixture.ts";
 import { still } from "./helpers/stills.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 const applicationId = "00000000-0000-4000-8000-000000000004";
 const apiRepositoryId = "00000000-0000-4000-8000-000000000005";
@@ -745,6 +746,10 @@ test("a failed read shows an error with retry", async ({ page }) => {
   await open(page, state);
   await expect(page.getByText("The split could not be loaded."))
     .toBeVisible();
+  await expectScene(
+    page.locator('[data-ui-component="errorState"]'),
+    "server-error",
+  );
   state.plansStatus = 200;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(laneRow(page, "api")).toBeVisible();
@@ -756,6 +761,10 @@ test("a forbidden read shows no plan data", async ({ page }) => {
     page.getByText("You do not have access to this split."),
   )
     .toBeVisible();
+  await expectScene(
+    page.locator('[data-ui-component="errorState"]'),
+    "forbidden",
+  );
   await expect(page.locator("[data-lane-key]")).toHaveCount(0);
 });
 

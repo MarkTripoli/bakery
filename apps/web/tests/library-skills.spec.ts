@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import {
   IDS,
@@ -204,6 +205,10 @@ for (
           entry.path === "/v1/skills" && entry.search.includes("q=zebra")
         ),
       ).toBe(true);
+      await expectScene(
+        page.locator('[data-ui-component="emptyState"]'),
+        "empty-search",
+      );
       await page.mouse.move(700, 700);
       await still(page, "library-skills-search-empty");
       await page.getByRole("button", { name: "Clear search" }).click();
@@ -220,6 +225,10 @@ for (
       await expect(page.getByText("The skills did not load.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Try again" }))
         .toBeVisible();
+      await expectScene(
+        page.locator('[data-ui-component="errorState"]'),
+        "server-error",
+      );
       await page.mouse.move(700, 700);
       await still(page, "library-skills-error");
     });

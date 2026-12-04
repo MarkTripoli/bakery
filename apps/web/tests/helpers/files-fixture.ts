@@ -92,6 +92,7 @@ export type Entry = {
   artifactId?: number | null;
   contentRemoved?: boolean;
   pinned?: boolean;
+  canAddFiles?: boolean;
 };
 
 export type Version = {
@@ -315,6 +316,7 @@ export type FilesOptions = {
   entriesFail?: boolean;
   /** Every folder read after the first page fails. */
   failAfterFirstPage?: boolean;
+  holdAfterFirstPage?: boolean;
   /** More people than one page of 100, to show the Made by filter reads every page. */
   principalCount?: number;
   /** An account that was switched off, whose files are still there. */
@@ -358,6 +360,7 @@ const item = (entry: Entry) => ({
     : uuid(entry.artifactId),
   pinned: entry.pinned ?? false,
   contentRemoved: entry.contentRemoved ?? false,
+  canAddFiles: entry.canAddFiles ?? false,
   updatedAt: entry.updatedAt ?? STAMP,
 });
 
@@ -395,6 +398,9 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
       const url = new URL(route.request().url());
       const id = url.pathname.split("/")[4]!;
       seen.entries.push(id);
+      if (options.holdAfterFirstPage && url.searchParams.has("cursor")) {
+        return;
+      }
       if (
         options.entriesFail ||
         (options.failAfterFirstPage && url.searchParams.has("cursor"))

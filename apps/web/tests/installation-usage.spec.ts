@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import { usageFixture } from "./helpers/usage-fixture.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 registerPageHealth(test);
 
@@ -164,6 +165,10 @@ for (
         .toBeVisible();
       await expect(page.locator('[data-ui-component="errorState"]'))
         .toBeVisible();
+      await expectScene(
+        page.locator('[data-ui-component="errorState"]'),
+        "server-error",
+      );
       await page.mouse.move(700, 700);
       await still(page, "usage-error");
       await expect(page.getByRole("heading", { name: "By provider" }))

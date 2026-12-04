@@ -41,6 +41,12 @@ export function grantRefusal(
   return undefined;
 }
 
+export function inReadOnlyTree(chain: readonly FolderNode[]): boolean {
+  return chain.some((node) =>
+    node.systemKey === "trash" || node.systemKey === "connections"
+  );
+}
+
 export function folderAccess(
   chain: readonly FolderNode[],
   grants: readonly FolderGrant[],

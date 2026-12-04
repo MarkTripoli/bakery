@@ -9,6 +9,7 @@ import {
   startPresetRun,
 } from "../helpers/fixed-coding-preset.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { answer, claimAt, TWO_PHASE_PLAN } from "../helpers/claim-plan-step.ts";
 import { onboardObserved } from "../helpers/review-repair/preset-integration-cases.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { presetBudgetPolicy } from "../helpers/fixed-coding-preset.ts";
@@ -139,41 +140,11 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
         await startPresetRun(fixture, fixture, task, repository, { extra }),
         201,
       );
-      const owner = await engine.acquireEngineOwner(
-        run.id,
-        crypto.randomUUID(),
-        60_000,
-      );
-      assert(owner);
-      const complete = async (stepKey: string, output: unknown) => {
-        await database.query(
-          `update bakery.run_steps
-              set status = 'completed', output = $3::jsonb, finished_at = now()
-            where organization_id = $1 and run_id = $2 and step_key = $4`,
-          [fixture.organizationId, run.id, JSON.stringify(output), stepKey],
-        );
-      };
-      const brief = await engine.findNext(run.id, owner);
-      assertEquals(brief?.stepKey, "brief");
-      await complete("brief", {
-        artifact: {
-          artifactId: crypto.randomUUID(),
-          versionId: crypto.randomUUID(),
-          sha256: "d".repeat(64),
-        },
-      });
-      const plan = await engine.findNext(run.id, owner);
-      assertEquals(plan?.stepKey, "plan");
-      await complete("plan", {
-        sessionId: crypto.randomUUID(),
-        status: "completed",
-        artifacts: [{
-          artifactId: crypto.randomUUID(),
-          versionId: crypto.randomUUID(),
-          sha256: "e".repeat(64),
-        }],
-      });
-      return { task, run, owner };
+      const plan = await claimAt(fixture, run.id, "plan");
+      const published = await answer(plan, TWO_PHASE_PLAN);
+      assert(published.status === "completed", JSON.stringify(published));
+      await plan.complete(published);
+      return { task, run, owner: plan.owner };
     };
 
     const gated = await startedAtThePlan({ presetId: "deliver-oneshot" });
@@ -235,7 +206,7 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
       const next = await engine.findNext(gated.run.id, gated.owner);
       assertEquals(
         next?.stepKey,
-        "build.implement",
+        "phases@1.build_the_phase",
         await failureOf(gated.run.id),
       );
     } finally {
@@ -250,7 +221,7 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
       const next = await engine.findNext(ungated.run.id, ungated.owner);
       assertEquals(
         next?.stepKey,
-        "build.implement",
+        "phases@1.build_the_phase",
         await failureOf(ungated.run.id),
       );
       const asked = await database.query<{ n: string }>(
@@ -290,5 +261,41 @@ Deno.test("a task starts with no workflow chosen, and no server path assigns one
         200,
       )).items,
       [],
+    );
+  }));
+
+Deno.test("an organization that ran the first revision of a Deliver template can start the current one (#429)", () =>
+  withFixture(async (fixture) => {
+    const agent = await seedFundedCodingAgent(fixture, fixture, "revision");
+    const repository = await onboardObserved(
+      fixture,
+      Object.fromEntries(MODEL_ACTIONS.map((action) => [action, agent])),
+    );
+    const earlier = await fixture.pgDatabase.query<{ id: string }>(
+      `with definition as (
+         insert into bakery.workflow_definitions
+           (organization_id, slug, name, description, enabled,
+            origin_kind, origin_catalog_key, origin_catalog_version)
+         values ($1, 'preset:deliver-lean', 'deliver-lean', 'Earlier release.',
+                 true, 'catalog', 'deliver-lean', 1)
+         returning id
+       )
+       insert into bakery.workflow_versions
+         (organization_id, workflow_id, revision, source_yaml, normalized_spec,
+          digest, status, created_by)
+       select $1, id, 1, '{}', '{}'::jsonb, $3, 'published', $2
+         from definition
+       returning id`,
+      [fixture.organizationId, fixture.principalId, "0".repeat(64)],
+    );
+    assertEquals(earlier.rows.length, 1);
+    const task = await createPresetTask(fixture, fixture, repository, {
+      title: "Start after an upgrade",
+    });
+    await expectJson<{ id: string }>(
+      await startPresetRun(fixture, fixture, task, repository, {
+        extra: { presetId: "deliver-lean" },
+      }),
+      201,
     );
   }));
