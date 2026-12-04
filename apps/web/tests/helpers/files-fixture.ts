@@ -93,6 +93,7 @@ export type Entry = {
   contentRemoved?: boolean;
   pinned?: boolean;
   canAddFiles?: boolean;
+  version?: number;
 };
 
 export type Version = {
@@ -136,12 +137,11 @@ export const TREE: Entry[] = [
   },
   {
     id: 12,
-    parent: null,
+    parent: 9,
     path: "/users/me",
     name: "me",
     kind: "folder",
     policy: "personal",
-    displayName: "Your files",
   },
   {
     id: 13,
@@ -361,6 +361,7 @@ const item = (entry: Entry) => ({
   pinned: entry.pinned ?? false,
   contentRemoved: entry.contentRemoved ?? false,
   canAddFiles: entry.canAddFiles ?? false,
+  version: entry.version ?? 1,
   updatedAt: entry.updatedAt ?? STAMP,
 });
 
@@ -389,7 +390,11 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
     (route) =>
       json(
         route,
-        page_(tree.filter((entry) => entry.parent === null).map(item)),
+        page_(
+          tree.filter((entry) =>
+            entry.parent === null || entry.path === "/users/me"
+          ).map(item),
+        ),
       ),
   );
   await page.route(
@@ -663,6 +668,7 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
             entryId: null,
             itemId: uuid(id as number),
             path: `/library/${section}/${slug}`,
+            folderNames: [],
             name: name!,
             kind: kind!,
             mediaType: null,
@@ -709,8 +715,14 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           entryId: uuid(entry.id),
           itemId: null,
           path: entry.path,
+          folderNames: entry.path.split("/").slice(1, -1).map(
+            (segment, at, all) =>
+              tree.find((folder) =>
+                folder.path === `/${all.slice(0, at + 1).join("/")}`
+              )?.displayName ?? segment,
+          ),
           name: entry.name,
-          kind: entry.kindName ?? "File",
+          kind: entry.kindName ?? "file",
           mediaType: entry.mediaType ?? null,
           mediaGroup: groupOf(entry.mediaType),
           sizeBytes: entry.sizeBytes ?? null,

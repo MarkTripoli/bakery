@@ -884,10 +884,19 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "8afce57340be5283683a7c4ebe717dfe644ca918",
+    "effe788bf245f6c7c500784823849cf362813ca4",
   ];
-  const uploadInputBase = "e50e229b1b2bdd64d55b0e4d89a07629f5d78243";
-  const uploadInputDigest =
+  const taskTargetsBase = "8afce57340be5283683a7c4ebe717dfe644ca918";
+  const taskTargetsDigest =
+    "sha256:25becf40397c44c4ff591313892afff85623328648c627f89396c1a349d80aa8";
+  const requestLimitBase = "1d2b8ae5229d253f7a424b9b8fd8903c39fb3d8b";
+  const requestLimitDigest =
+    "sha256:25becf40397c44c4ff591313892afff85623328648c627f89396c1a349d80aa8";
+  const searchWhereBase = "7b8d59fcc5cb50cf8d12f4f8c5a4eea7dc7a93ee";
+  const searchWhereDigest =
+    "sha256:6282901cc07276cea3e338ff21ee93cab6234e0651537414e2836e5fec04430f";
+  const uploadPublishBase = "e50e229b1b2bdd64d55b0e4d89a07629f5d78243";
+  const uploadPublishDigest =
     "sha256:cd46b6c91ad588e07942ed6f5e6dd338ede57fde542d2fa5b2aa1b9dbe2655e1";
   const folderInputBase = "dea90361efabf5e38e9e71a16710a31a104ceca9";
   const folderInputDigest =
@@ -995,7 +1004,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:7f69d1019cea3366ae126b33e2d198bf1f3c0bdc8288fe4f6e206070a0709c02";
+    "sha256:58359ae6baf77f349278ae466ebb010fbeb1935d2bb0651ca088889192dde3eb";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1443,7 +1452,10 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
-    uploadInput,
+    taskTargets,
+    requestLimit,
+    searchWhere,
+    uploadPublish,
     folderInput,
     catalogKeyRebind,
     catalogKey,
@@ -1484,7 +1496,10 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
-      uploadInput,
+      taskTargets,
+      requestLimit,
+      searchWhere,
+      uploadPublish,
       folderInput,
       catalogKeyRebind,
       catalogKey,
@@ -1528,7 +1543,10 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
-      [[uploadInputBase], uploadInputDigest],
+      [[taskTargetsBase], taskTargetsDigest],
+      [[requestLimitBase], requestLimitDigest],
+      [[searchWhereBase], searchWhereDigest],
+      [[uploadPublishBase], uploadPublishDigest],
       [[folderInputBase], folderInputDigest],
       [[catalogKeyRebindBase], catalogKeyRebindDigest],
       [[catalogKeyBase], catalogKeyDigest],

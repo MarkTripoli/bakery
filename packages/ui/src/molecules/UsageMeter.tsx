@@ -22,6 +22,7 @@ export type UsageMeterProps =
     state: "ok" | "warning" | "paused";
     /** Ticks on the track where the state changes; the page explains them in words. */
     marks?: readonly UsageMeterMark[];
+    reading?: "usage" | "progress";
   };
 
 /**
@@ -34,8 +35,16 @@ export type UsageMeterProps =
  * only cue.
  */
 export function UsageMeter(
-  { label, value, limit, valueText, state, marks = [], ...props }:
-    UsageMeterProps,
+  {
+    label,
+    value,
+    limit,
+    valueText,
+    state,
+    marks = [],
+    reading = "usage",
+    ...props
+  }: UsageMeterProps,
 ) {
   const share = limit > 0 ? Math.min(Math.max(value / limit, 0), 1) : 0;
   return (
@@ -53,7 +62,7 @@ export function UsageMeter(
         aria-valuenow={Math.min(Math.max(value, 0), limit)}
         aria-valuetext={valueText}
         className="ui-usage-meter__track"
-        role="meter"
+        role={reading === "progress" ? "progressbar" : "meter"}
       >
         <div className="ui-usage-meter__bar">
           <span

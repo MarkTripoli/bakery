@@ -262,6 +262,7 @@ function fakeServer(options: { digest?: string; problem?: number } = {}) {
             entryId: PLAN,
             itemId: null,
             path: "/projects/web/plan.md",
+            folderNames: ["projects", "web"],
             name: "plan.md",
             kind: "document",
             mediaType: "text/markdown",

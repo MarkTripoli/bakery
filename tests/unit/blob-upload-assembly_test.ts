@@ -83,11 +83,26 @@ Deno.test("a duplicate ordinal is refused", async () => {
   );
 });
 
-Deno.test("an empty session is refused rather than yielding zero bytes", async () => {
-  const error = await assertRejects(() =>
-    assembleVerifiedBytes(stream([]), { sha256: digestOf(""), sizeBytes: 0 })
+Deno.test("a session with no parts completes only for a file declared and hashed as empty (#446)", async () => {
+  const missing = await assertRejects(() =>
+    assembleVerifiedBytes(stream([]), {
+      sha256: digestOf("hello"),
+      sizeBytes: 5,
+    })
   );
-  assertEquals(refusal(error), "upload_parts_incomplete");
+  assertEquals(refusal(missing), "upload_parts_incomplete");
+  const wrongDigest = await assertRejects(() =>
+    assembleVerifiedBytes(stream([]), {
+      sha256: digestOf("hello"),
+      sizeBytes: 0,
+    })
+  );
+  assertEquals(refusal(wrongDigest), "upload_digest_mismatch");
+  const empty = await assembleVerifiedBytes(stream([]), {
+    sha256: digestOf(""),
+    sizeBytes: 0,
+  });
+  assertEquals(empty.byteLength, 0);
 });
 
 Deno.test("a size that differs from the declaration is refused before storage", async () => {
