@@ -110,7 +110,9 @@ import {
 } from "./artifact-uploads.ts";
 import { createArtifactReadHandlers } from "./reads.ts";
 import {
+  BLOB_PART_REQUEST_BYTES,
   createBlobUploadHandlers,
+  LARGE_FILE_DEADLINE_MS,
   type PartInput,
   type StartInput,
 } from "./blob-upload-handlers.ts";
@@ -169,6 +171,8 @@ export type ArtifactResourceRouteOptions = {
   blobStore?: OrganizationBlobStore;
   uploadMaxBytes?: number;
 };
+
+const INLINE_FILE_REQUEST_BYTES = 2 * 1_048_576;
 
 const readPolicy = {
   type: ActionKind.Query,
@@ -639,6 +643,7 @@ export function createArtifactActions(
       input: contractSchemas.ArtifactVersionCreate,
       output: contractSchemas.ArtifactVersionMetadata,
       explicitIdempotency: "key-and-if-match",
+      requestDeadlineMs: LARGE_FILE_DEADLINE_MS,
       policy: artifactWritePolicy(
         "artifactVersion:write",
         ArtifactImplementedAction.ArtifactVersionsCreate,
@@ -896,6 +901,8 @@ export function createArtifactActions(
       input: contractSchemas.BlobUploadPart,
       output: contractSchemas.BlobUploadSession,
       policy: blobWritePolicy,
+      requestMaxBytes: BLOB_PART_REQUEST_BYTES,
+      requestDeadlineMs: LARGE_FILE_DEADLINE_MS,
       handler: (context, input) =>
         blobUploads.putPart(context, {
           ...(input as PartInput),
@@ -910,6 +917,7 @@ export function createArtifactActions(
       input: contractSchemas.BlobUploadComplete,
       output: contractSchemas.Blob,
       policy: blobWritePolicy,
+      requestDeadlineMs: LARGE_FILE_DEADLINE_MS,
       handler: (context) =>
         blobUploads.completeUpload(context, { id: context.params.id }),
     });
@@ -1244,6 +1252,7 @@ function registerStorageActions(
       input: contractSchemas.StorageFilePut,
       output: contractSchemas.StorageEntry,
       explicitIdempotency: "key",
+      requestMaxBytes: INLINE_FILE_REQUEST_BYTES,
       policy: storageWritePolicy(A.StorageFilesPut),
       handler: async (context, input) =>
         contractSchemas.StorageEntry.parse(

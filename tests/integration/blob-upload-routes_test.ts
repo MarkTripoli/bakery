@@ -646,6 +646,37 @@ Deno.test("a completion racing a reaper never corrupts a legitimate upload", () 
     }
   }));
 
+Deno.test("a part of the advertised size is accepted and completes (#446)", () => {
+  const store = memoryStore();
+  return withWorkerFixture(async (fixture) => {
+    const limits = await (await call(fixture, "/v1/blobs/upload-limits", {
+      method: "GET",
+    })).json();
+    const bytes = new Uint8Array(limits.partBytes).fill(97);
+    const digest = await sha256Bytes(bytes);
+    const opened = await call(fixture, "/v1/blobs/uploads", {
+      method: "POST",
+      body: {
+        sha256: digest,
+        sizeBytes: bytes.length,
+        mediaType: "text/plain",
+      },
+    });
+    assertEquals(opened.status, 201, await opened.clone().text());
+    const { id } = await opened.json();
+    const part = await call(fixture, `/v1/blobs/uploads/${id}/parts/1`, {
+      method: "PUT",
+      body: { sha256: digest, content: base64(bytes) },
+    });
+    assertEquals(part.status, 200, await part.text());
+    const completed = await call(fixture, `/v1/blobs/uploads/${id}/complete`, {
+      method: "POST",
+      body: {},
+    });
+    assertEquals(completed.status, 201, await completed.text());
+  }, { skillFileStore: store });
+});
+
 Deno.test("the upload limit is read before sending bytes, and a larger declaration is refused (#446)", () => {
   const store = memoryStore();
   return withWorkerFixture(async (fixture) => {

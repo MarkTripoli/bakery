@@ -56,6 +56,8 @@ type CompleteInput = Readonly<{
 
 const DEFAULT_UPLOAD_MAX_BYTES = 512 * 1_048_576;
 const UPLOAD_PART_BYTES = 3 * 1_048_576;
+export const BLOB_PART_REQUEST_BYTES = 5 * 1_048_576 + 4_096;
+export const LARGE_FILE_DEADLINE_MS = 120_000;
 
 export function createBlobUploadHandlers(
   blobStore?: OrganizationBlobStore,
