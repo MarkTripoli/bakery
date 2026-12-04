@@ -425,6 +425,8 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
     },
     createDependency: () => null as never,
     deleteDependency: () => null as never,
+    targetGet: () => null as never,
+    targetSave: () => null as never,
     runsCreate: () => null as never,
     runsList: () => null as never,
     runsGet: () => null as never,

@@ -465,6 +465,8 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           agentName: version.agentName ?? null,
           actingForPrincipalId: null,
           actingForName: null,
+          sourceTaskId: null,
+          sourceTaskTitle: null,
         }))),
       );
     },

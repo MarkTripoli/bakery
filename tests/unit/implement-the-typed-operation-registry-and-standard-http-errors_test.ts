@@ -115,6 +115,8 @@ function taskActionRegistry(): ActionRegistry {
     update: () => null as never,
     createDependency: () => null as never,
     deleteDependency: () => null as never,
+    targetGet: () => null as never,
+    targetSave: () => null as never,
     runsCreate: () => null as never,
     runsList: () => null as never,
     runsGet: () => null as never,

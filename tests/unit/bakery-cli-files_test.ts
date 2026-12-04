@@ -176,6 +176,8 @@ function fakeServer(options: { digest?: string; problem?: number } = {}) {
           attemptId: null,
           actingForPrincipalId: null,
           actingForName: null,
+          sourceTaskId: null,
+          sourceTaskTitle: null,
         });
         return Promise.resolve(json({
           items: [version(PLAN_V1, 1, false), version(PLAN_V2, 2, true)],
