@@ -27,6 +27,10 @@ function recordingStore(): {
       calls.push({ op: "read", key, digest });
       return Promise.resolve(BYTES);
     },
+    readRange(key, _expectedSize, offset, length) {
+      calls.push({ op: "readRange", key, digest: "" });
+      return Promise.resolve(BYTES.slice(offset, offset + length));
+    },
     recover(key, digest) {
       calls.push({ op: "recover", key, digest });
       return Promise.resolve();

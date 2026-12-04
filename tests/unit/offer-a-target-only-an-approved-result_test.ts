@@ -93,3 +93,75 @@ Deno.test("an approval that can be skipped covers nothing for a target (#446)", 
     false,
   );
 });
+
+const onlyPlan = { if: '$input.brief.title == "plan"' };
+
+const write = (
+  id: string,
+  needs: readonly string[],
+  extra: Step = {},
+): Step => ({
+  id,
+  needs,
+  uses: "task.brief",
+  with: { brief: "$input.brief" },
+  ...extra,
+});
+
+const ask = (id: string, needs: readonly string[]): Step => ({
+  ...approve,
+  id,
+  needs,
+});
+
+Deno.test("an approval that needs a step that may not run covers nothing for a target (#446)", async () => {
+  const start = write("brief", []);
+  assertEquals(
+    await offers(
+      start,
+      ask("approve", ["brief"]),
+      write("later", ["approve"]),
+      write("extra", ["approve"], onlyPlan),
+      ask("approve2", ["extra"]),
+      publishAfter("later", "$step.later.artifact"),
+    ),
+    false,
+  );
+  assertEquals(
+    await offers(
+      start,
+      write("extra", ["brief"], onlyPlan),
+      ask("approve", ["extra"]),
+      publishAfter("brief", "$step.brief.artifact"),
+    ),
+    false,
+  );
+  assertEquals(
+    await offers(
+      start,
+      write("extra", ["brief"], onlyPlan),
+      { id: "gate", needs: ["extra"], steps: [ask("approve", [])] },
+      publishAfter("brief", "$step.brief.artifact"),
+    ),
+    false,
+  );
+  assertEquals(
+    await offers(
+      start,
+      write("extra", ["brief"], onlyPlan),
+      write("between", ["extra"]),
+      ask("approve", ["between"]),
+      publishAfter("brief", "$step.brief.artifact"),
+    ),
+    false,
+  );
+  assertEquals(
+    await offers(
+      start,
+      write("extra", ["brief"], onlyPlan),
+      ask("approve", ["brief"]),
+      publishAfter("approve", "$step.brief.artifact"),
+    ),
+    true,
+  );
+});

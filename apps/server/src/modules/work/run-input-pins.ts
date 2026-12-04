@@ -14,7 +14,6 @@ import {
 import {
   type FolderRefusal,
   type FolderSnapshot,
-  MAX_FOLDER_INPUT_FILE_BYTES,
   recordInputFolder,
   runExceedsInputBounds,
   snapshotInputFolder,
@@ -464,8 +463,7 @@ export async function attachmentByteLimit(
   transaction: PgTransactionClient,
   organizationId: string,
 ): Promise<number> {
-  const limits = await readStorageLimits(transaction, organizationId);
-  return Math.min(MAX_FOLDER_INPUT_FILE_BYTES, limits.maxFileBytes);
+  return (await readStorageLimits(transaction, organizationId)).maxFileBytes;
 }
 
 export async function resolveRunAttachments(

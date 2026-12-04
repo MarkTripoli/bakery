@@ -114944,7 +114944,7 @@ export const clientManifest = {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
+          "description": "Most the pinned inputs a run reads whole (8 MiB or less each, attached files and given folders together) may add up to; larger files are read by range and do not count. Past it a run start is refused with 422 attachments_too_large."
         }
       },
       "required": [
@@ -140143,13 +140143,27 @@ export const clientManifest = {
           "description": "The file the task is asked to change."
         },
         "fileName": {
-          "type": "string",
-          "maxLength": 65536,
-          "description": "The target file's current name."
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The target file's current name; null once the file has been permanently removed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.fileName may be null in this transport value."
         },
-        "fileTrashed": {
-          "type": "boolean",
-          "description": "True while the target file is in the trash; nothing can be saved to it until someone restores it, and saving answers 409 target_trashed."
+        "fileState": {
+          "type": "string",
+          "enum": [
+            "present",
+            "trashed",
+            "removed"
+          ],
+          "description": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed."
         },
         "baseVersionId": {
           "type": "string",
@@ -140178,7 +140192,7 @@ export const clientManifest = {
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "The version the file shows now; null when it has none."
+              "description": "The version the file shows now; null when it has none or the file has been removed."
             },
             {
               "type": "null",
@@ -140289,7 +140303,7 @@ export const clientManifest = {
       "required": [
         "fileId",
         "fileName",
-        "fileTrashed",
+        "fileState",
         "baseVersionId",
         "baseRevision",
         "currentVersionId",

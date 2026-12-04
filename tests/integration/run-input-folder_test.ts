@@ -1,8 +1,15 @@
 import { assert, assertEquals } from "@std/assert";
+import { open } from "node:fs/promises";
 import { join } from "node:path";
+import { blobObjectKey } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts";
+import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
+import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
-import { WorkerApiClient } from "../../apps/worker/src/client.ts";
+import {
+  attemptProofOf,
+  WorkerApiClient,
+} from "../../apps/worker/src/client.ts";
 import {
   apiCall,
   expectJson,
@@ -10,6 +17,7 @@ import {
   presetBudgetPolicy,
   seedPresetRepository,
 } from "../helpers/fixed-coding-preset.ts";
+import { uploadBlob } from "../helpers/blob-upload.ts";
 import { publishWorkflow } from "../helpers/pinned-rules.ts";
 import { addMember } from "../helpers/run-requests.ts";
 import {
@@ -76,6 +84,39 @@ async function putFile(
     }),
     200,
   );
+}
+
+async function uploadFile(
+  fixture: WorkerFixture,
+  path: string,
+  bytes: Uint8Array,
+) {
+  return await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "PUT", "/v1/storage/files", {
+      body: {
+        path,
+        mediaType: "text/plain",
+        blobId: await uploadBlob(fixture, bytes),
+      },
+    }),
+    200,
+  );
+}
+
+async function withUploads(
+  work: (fixture: WorkerFixture, storeRoot: string) => Promise<void>,
+) {
+  const root = await Deno.makeTempDir();
+  const store = new SkillFileStore(root);
+  await store.initialize();
+  try {
+    await withWorkerFixture((fixture) => work(fixture, root), {
+      env: presetBudgetEnv,
+      skillFileStore: store,
+    });
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
 }
 
 async function desk(fixture: WorkerFixture) {
@@ -406,6 +447,154 @@ Deno.test("a folder larger than one response is delivered to the step through th
     }
   }, { env: presetBudgetEnv }));
 
+Deno.test("uploaded files in a folder start a run, and a large one is read by range, on demand or whole (#446)", () =>
+  withUploads(async (fixture) => {
+    const { startRun } = await desk(fixture);
+    await putFile(fixture, `${folder}/notes.txt`, "notes");
+    const letters = (length: number) =>
+      new Uint8Array(length).map((_, i) => 97 + i % 26);
+    const middle = letters(2 * 1024 * 1024 + 7);
+    await uploadFile(fixture, `${folder}/middle.txt`, middle);
+    const bytes = letters(9 * 1024 * 1024 + 11);
+    const big = await uploadFile(fixture, `${folder}/big.txt`, bytes);
+    const sha256 = await sha256Bytes(bytes);
+    const run = await expectJson<{ id: string }>(await startRun(folder), 201);
+    await admitFirstStep(fixture, run.id);
+    const { assignment, client } = await claimStep(fixture);
+    const seed = async (onDemand: boolean) => {
+      const root = await Deno.makeTempDir();
+      try {
+        const context = await prepareHarnessContext({
+          assignment,
+          attemptRoot: root,
+          goal: "Read the reference files.",
+          workDir: join(root, "work"),
+          readAttemptContext: async (attemptId, proof) =>
+            (await client.attemptContext(attemptId, proof)).value,
+          readsLargeInputsOnDemand: onDemand,
+        });
+        assert(context.ok, JSON.stringify(context));
+        const written = await Deno.readFile(
+          join(root, "context", "docs", "big.txt"),
+        ).catch(() => null);
+        assertEquals(
+          await sha256Bytes(
+            await Deno.readFile(join(root, "context", "docs", "middle.txt")),
+          ),
+          await sha256Bytes(middle),
+        );
+        return { document: context.document!, written };
+      } finally {
+        await Deno.remove(root, { recursive: true });
+      }
+    };
+    const recorded = async () =>
+      (await fixture.pgDatabase.query<
+        { entry_id: string; version_id: string; sha256: string }
+      >(
+        `select entry_id, version_id, sha256 from bakery.step_read_set
+          where organization_id = $1 and attempt_id = $2 and pinned`,
+        [fixture.organizationId, assignment.attemptId],
+      )).rows;
+
+    const onDemand = await seed(true);
+    assertEquals(onDemand.written, null);
+    const listed = onDemand.document.lazyInputs!;
+    assertEquals(listed.map((input) => input.path), ["docs/big.txt"]);
+    assertEquals(await recorded(), []);
+
+    const proof = attemptProofOf(assignment)!;
+    const slice = (await client.attemptContextRange(
+      assignment.attemptId,
+      proof,
+      { versionId: listed[0].versionId, offset: 26, length: 5 },
+    )).value;
+    assertEquals(atob(slice.contentBase64), "abcde");
+    assertEquals(slice.digest, sha256);
+    assertEquals(await recorded(), [{
+      entry_id: big.id,
+      version_id: listed[0].versionId,
+      sha256,
+    }]);
+
+    const whole = await seed(false);
+    assertEquals(whole.document.lazyInputs, undefined);
+    assertEquals(await sha256Bytes(whole.written!), sha256);
+    assertEquals((await recorded()).length, 3);
+  }));
+
+async function growPinnedUploadSparsely(
+  fixture: WorkerFixture,
+  storeRoot: string,
+  uploaded: Readonly<{ entryId: string; runId: string; sha256: string }>,
+  tail: Readonly<{ offset: number; text: string }>,
+) {
+  const bytes = new TextEncoder().encode(tail.text);
+  const sizeBytes = tail.offset + bytes.length;
+  const object = await open(
+    join(storeRoot, blobObjectKey(fixture.organizationId, uploaded.sha256)),
+    "r+",
+  );
+  try {
+    await object.write(bytes, 0, bytes.length, tail.offset);
+  } finally {
+    await object.close();
+  }
+  for (
+    const statement of [
+      "update bakery.blobs set size_bytes = $2 where organization_id = $1 and sha256 = $3",
+      "update bakery.storage_file_versions set size_bytes = $2 where organization_id = $1 and sha256 = $3",
+    ]
+  ) {
+    await fixture.pgDatabase.query(statement, [
+      fixture.organizationId,
+      sizeBytes,
+      uploaded.sha256,
+    ]);
+  }
+  await fixture.pgDatabase.query(
+    `update bakery.run_input_folders
+        set files = (
+          select jsonb_agg(
+            case when file->>'entryId' = $3
+              then jsonb_set(file, '{sizeBytes}', to_jsonb($4::bigint))
+              else file end)
+            from jsonb_array_elements(files) file)
+      where organization_id = $1 and run_id = $2`,
+    [fixture.organizationId, uploaded.runId, uploaded.entryId, sizeBytes],
+  );
+  return sizeBytes;
+}
+
+Deno.test("a read past the first 2 GiB of a large uploaded file returns its bytes (#446)", () =>
+  withUploads(async (fixture, storeRoot) => {
+    const { startRun } = await desk(fixture);
+    const bytes = new Uint8Array(9 * 1024 * 1024).fill(97);
+    const big = await uploadFile(fixture, `${folder}/big.txt`, bytes);
+    const sha256 = await sha256Bytes(bytes);
+    const run = await expectJson<{ id: string }>(await startRun(folder), 201);
+    await admitFirstStep(fixture, run.id);
+    const { assignment, client } = await claimStep(fixture);
+    const tail = { offset: 2 ** 31 + 26, text: "tail!" };
+    const sizeBytes = await growPinnedUploadSparsely(fixture, storeRoot, {
+      entryId: big.id,
+      runId: run.id,
+      sha256,
+    }, tail);
+    const proof = attemptProofOf(assignment)!;
+    const context = (await client.attemptContext(assignment.attemptId, proof))
+      .value;
+    const listed = context.files!.find((file) => file.lazy)!;
+    assertEquals(listed.sizeBytes, sizeBytes);
+    const slice = (await client.attemptContextRange(
+      assignment.attemptId,
+      proof,
+      { versionId: listed.fileVersionId, offset: tail.offset, length: 5 },
+    )).value;
+    assertEquals(atob(slice.contentBase64), tail.text);
+    assertEquals(slice.sizeBytes, sizeBytes);
+  }));
+
 Deno.test("a folder past the file, size, depth or readiness bounds is refused with its reason and records nothing (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { startRun } = await desk(fixture);
@@ -431,8 +620,6 @@ Deno.test("a folder past the file, size, depth or readiness bounds is refused wi
     const heavy = `${folder}/heavy`;
     await makeFolder(fixture, heavy);
     const one = await putFile(fixture, `${heavy}/one.txt`, "x");
-    await resize(one.id, 8 * 1024 * 1024 + 1);
-    await refusedAs(heavy, "input_storage_folder_too_large");
     for (const name of ["two", "three", "four", "five"]) {
       const file = await putFile(fixture, `${heavy}/${name}.txt`, "x");
       await resize(file.id, 8 * 1024 * 1024);

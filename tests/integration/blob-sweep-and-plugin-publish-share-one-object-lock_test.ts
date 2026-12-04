@@ -347,6 +347,7 @@ Deno.test("a blob sweep that arrives while a publish holds the object lock waits
       const heldStore = {
         putIfAbsent: real.putIfAbsent.bind(real),
         read: real.read.bind(real),
+        readRange: real.readRange.bind(real),
         recover: real.recover.bind(real),
         stat: async (organizationId: string, sha256: string) => {
           statReached();

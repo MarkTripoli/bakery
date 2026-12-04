@@ -577,7 +577,8 @@ type Target = {
   savedFileName: string | null;
   savedVersionId: string | null;
   savedRevision: number | null;
-  fileTrashed: boolean;
+  fileName: string | null;
+  fileState: "present" | "trashed" | "removed";
   resultVersionId: string | null;
 };
 const publishedText = "Upload retry is automatic.";
@@ -1089,8 +1090,8 @@ Deno.test("a trashed target says so, keeps the result readable and takes it afte
     });
     const trashed = await readTarget(fixture, task);
     assertEquals(
-      [trashed.state, trashed.fileTrashed, trashed.savedFileId],
-      ["needs_choice", true, null],
+      [trashed.state, trashed.fileState, trashed.savedFileId],
+      ["needs_choice", "trashed", null],
     );
     assert(trashed.resultVersionId !== null);
     assertEquals(
@@ -1116,8 +1117,57 @@ Deno.test("a trashed target says so, keeps the result readable and takes it afte
       ),
       200,
     );
-    assertEquals((await readTarget(fixture, task)).fileTrashed, false);
+    assertEquals((await readTarget(fixture, task)).fileState, "present");
     assertEquals((await expectJson<Target>(await save(), 200)).state, "saved");
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a permanently removed target says so and keeps the result readable (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const task = await targetedTask(fixture, plan);
+    await runToPublish(fixture, task, async () => {
+      const trashed = await expectJson<Entry>(
+        await apiCall(
+          fixture,
+          fixture,
+          "DELETE",
+          `/v1/storage/entries/${plan.id}`,
+          { headers: { "if-match": `"${plan.version}"` } },
+        ),
+        200,
+      );
+      await expectJson(
+        await apiCall(
+          fixture,
+          fixture,
+          "POST",
+          `/v1/storage/entries/${plan.id}/purge`,
+          { body: {}, headers: { "if-match": `"${trashed.version}"` } },
+        ),
+        200,
+      );
+    });
+    const gone = await readTarget(fixture, task);
+    assertEquals(
+      [gone.fileId, gone.fileState, gone.fileName, gone.state],
+      [plan.id, "removed", null, "needs_choice"],
+    );
+    assert(gone.resultVersionId !== null);
+    assertEquals(
+      (await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        `/v1/storage/file-versions/${gone.resultVersionId}`,
+      )).status,
+      200,
+    );
+    const refused = await refusal(
+      await saveTarget(fixture, task, "new_file", plan.currentVersionId),
+      409,
+    );
+    assert(refused.includes("target_removed"), refused);
   }, { env: presetBudgetEnv }));
 
 Deno.test("a reader of a file who cannot read the task is not told which task wrote a version (#446)", () =>

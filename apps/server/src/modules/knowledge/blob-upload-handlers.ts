@@ -36,10 +36,7 @@ import { sha256Bytes } from "./bytes.ts";
 import { enqueueProbeSubject } from "./probe-runner.ts";
 import { readStorageLimits } from "./storage-working-areas.ts";
 import { withWholeFileSlot } from "./whole-file-slot.ts";
-import {
-  MAX_FOLDER_INPUT_FILE_BYTES,
-  MAX_FOLDER_INPUT_TOTAL_BYTES,
-} from "../work/run-input-folders.ts";
+import { MAX_RUN_INPUT_WHOLE_BYTES } from "../work/run-input-folders.ts";
 
 export type StartInput = Readonly<{
   sha256: string;
@@ -75,8 +72,8 @@ export function createBlobUploadHandlers(
       return {
         maxFileBytes,
         partBytes: UPLOAD_PART_BYTES,
-        maxAttachmentBytes: Math.min(MAX_FOLDER_INPUT_FILE_BYTES, maxFileBytes),
-        maxAttachmentsTotalBytes: MAX_FOLDER_INPUT_TOTAL_BYTES,
+        maxAttachmentBytes: maxFileBytes,
+        maxAttachmentsTotalBytes: MAX_RUN_INPUT_WHOLE_BYTES,
       };
     },
 

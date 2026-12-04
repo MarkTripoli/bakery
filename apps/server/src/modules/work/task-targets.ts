@@ -508,9 +508,12 @@ export function publishesAfterApproval(
     within: readonly string[],
     always: boolean,
   ) => {
+    const skippable = new Set<string>();
     for (const node of nodes) {
       const path = [...within, node.id];
-      const certain = always && node.if === undefined;
+      const certain = always && node.if === undefined &&
+        !node.needs.some((id) => skippable.has(id));
+      if (!certain) skippable.add(node.id);
       switch (node.kind) {
         case "action":
           if (node.action === HUMAN_APPROVAL_STEP_KEY && certain) {
@@ -922,16 +925,41 @@ async function readableTask(
   return task;
 }
 
+async function wasRemoved(caller: Caller, fileId: string): Promise<boolean> {
+  const kept = await caller.transaction.query(
+    `select 1 from bakery.storage_entries
+      where organization_id = $1 and id = $2 and purged_at is null`,
+    [caller.organizationId, fileId],
+  );
+  return kept.rows.length === 0;
+}
+
+async function visibleTarget(
+  caller: Caller,
+  fileId: string,
+): Promise<TargetFile | null> {
+  const file = await fileEvenTrashed(caller, fileId, "view");
+  if (file || await wasRemoved(caller, fileId)) return file;
+  throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+}
+
+function fileState(file: TargetFile | null): "present" | "trashed" | "removed" {
+  if (!file) return "removed";
+  return file.trashed ? "trashed" : "present";
+}
+
 async function targetView(
   caller: Caller,
   target: TargetRow,
 ): Promise<z.infer<typeof contractSchemas.TaskTarget>> {
-  const file = await fileEvenTrashed(caller, target.file_id, "view");
-  if (!file) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  const base = await fileVersion(caller, file, target.base_version_id);
-  const current = file.currentVersionId === null
-    ? null
-    : await fileVersion(caller, file, file.currentVersionId);
+  const file = await visibleTarget(caller, target.file_id);
+  const base = file
+    ? await fileVersion(caller, file, target.base_version_id)
+    : null;
+  const currentVersionId = file?.currentVersionId ?? null;
+  const current = file && currentVersionId !== null
+    ? await fileVersion(caller, file, currentVersionId)
+    : null;
   const savedFile = target.saved_file_id === null
     ? null
     : await targetFile(caller, target.saved_file_id, "view");
@@ -939,12 +967,12 @@ async function targetView(
     ? await fileVersion(caller, savedFile, target.saved_version_id)
     : null;
   return contractSchemas.TaskTarget.parse({
-    fileId: file.fileId,
-    fileName: file.name,
-    fileTrashed: file.trashed,
+    fileId: target.file_id,
+    fileName: file?.name ?? null,
+    fileState: fileState(file),
     baseVersionId: target.base_version_id,
     baseRevision: base?.revision ?? null,
-    currentVersionId: file.currentVersionId,
+    currentVersionId,
     currentRevision: current?.revision ?? null,
     state: target.state,
     resultVersionId: target.result_version_id,
@@ -995,12 +1023,11 @@ export async function saveTaskTarget(
       params: { reason: "target_not_waiting" },
     });
   }
-  const seen = await fileEvenTrashed(caller, target.file_id, "view");
-  if (!seen) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  if (seen.trashed) {
+  const seen = await visibleTarget(caller, target.file_id);
+  if (!seen || seen.trashed) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "target_trashed" },
+      params: { reason: seen ? "target_trashed" : "target_removed" },
     });
   }
   const file = await targetFile(caller, target.file_id, "edit");

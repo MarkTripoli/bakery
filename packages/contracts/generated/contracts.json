@@ -249990,6 +249990,10 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                           "description": "The immutable artifact version or working file version the bytes came from."
+                        },
+                        "lazy": {
+                          "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -250002,6 +250006,16 @@
                       "additionalProperties": false,
                       "description": "Every file of a folder slot's snapshot. Absent for a file slot. Each array item follows this format."
                     }
+                  },
+                  "lazy": {
+                    "description": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
+                    "type": "boolean"
+                  },
+                  "versionId": {
+                    "description": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
@@ -259426,6 +259440,10 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
               "description": "The immutable artifact version or working file version the bytes came from."
+            },
+            "lazy": {
+              "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -259526,6 +259544,10 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "description": "The immutable artifact version or working file version the bytes came from."
+                  },
+                  "lazy": {
+                    "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -259538,6 +259560,16 @@
                 "additionalProperties": false,
                 "description": "Every file of a folder slot's snapshot. Absent for a file slot. Each array item follows this format."
               }
+            },
+            "lazy": {
+              "description": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
+              "type": "boolean"
+            },
+            "versionId": {
+              "description": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           "required": [
@@ -259549,7 +259581,7 @@
             "mediaType"
           ],
           "additionalProperties": false,
-          "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker materializes from these pins and never re-reads the artifact or folder, so it sees exactly what admission pinned."
+          "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned."
         },
         "McpToolFailure": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -284229,7 +284261,7 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991,
-              "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
+              "description": "Most the pinned inputs a run reads whole (8 MiB or less each, attached files and given folders together) may add up to; larger files are read by range and do not count. Past it a run start is refused with 422 attachments_too_large."
             }
           },
           "required": [
@@ -317918,13 +317950,27 @@
               "description": "The file the task is asked to change."
             },
             "fileName": {
-              "type": "string",
-              "maxLength": 65536,
-              "description": "The target file's current name."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The target file's current name; null once the file has been permanently removed."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "TaskTarget.fileName may be null in this transport value."
             },
-            "fileTrashed": {
-              "type": "boolean",
-              "description": "True while the target file is in the trash; nothing can be saved to it until someone restores it, and saving answers 409 target_trashed."
+            "fileState": {
+              "type": "string",
+              "enum": [
+                "present",
+                "trashed",
+                "removed"
+              ],
+              "description": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed."
             },
             "baseVersionId": {
               "type": "string",
@@ -317953,7 +317999,7 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                  "description": "The version the file shows now; null when it has none."
+                  "description": "The version the file shows now; null when it has none or the file has been removed."
                 },
                 {
                   "type": "null",
@@ -318064,7 +318110,7 @@
           "required": [
             "fileId",
             "fileName",
-            "fileTrashed",
+            "fileState",
             "baseVersionId",
             "baseRevision",
             "currentVersionId",
@@ -507760,6 +507806,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                       "description": "The immutable artifact version or working file version the bytes came from."
+                    },
+                    "lazy": {
+                      "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -507772,6 +507822,16 @@
                   "additionalProperties": false,
                   "description": "Every file of a folder slot's snapshot. Absent for a file slot. Each array item follows this format."
                 }
+              },
+              "lazy": {
+                "description": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
+                "type": "boolean"
+              },
+              "versionId": {
+                "description": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true.",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               }
             },
             "required": [
@@ -517210,6 +517270,10 @@
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "description": "The immutable artifact version or working file version the bytes came from."
+        },
+        "lazy": {
+          "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -517310,6 +517374,10 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "The immutable artifact version or working file version the bytes came from."
+              },
+              "lazy": {
+                "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -517322,6 +517390,16 @@
             "additionalProperties": false,
             "description": "Every file of a folder slot's snapshot. Absent for a file slot. Each array item follows this format."
           }
+        },
+        "lazy": {
+          "description": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
+          "type": "boolean"
+        },
+        "versionId": {
+          "description": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [
@@ -517333,7 +517411,7 @@
         "mediaType"
       ],
       "additionalProperties": false,
-      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker materializes from these pins and never re-reads the artifact or folder, so it sees exactly what admission pinned."
+      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned."
     },
     "McpToolFailure": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -542069,7 +542147,7 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
+          "description": "Most the pinned inputs a run reads whole (8 MiB or less each, attached files and given folders together) may add up to; larger files are read by range and do not count. Past it a run start is refused with 422 attachments_too_large."
         }
       },
       "required": [
@@ -575810,13 +575888,27 @@
           "description": "The file the task is asked to change."
         },
         "fileName": {
-          "type": "string",
-          "maxLength": 65536,
-          "description": "The target file's current name."
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The target file's current name; null once the file has been permanently removed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.fileName may be null in this transport value."
         },
-        "fileTrashed": {
-          "type": "boolean",
-          "description": "True while the target file is in the trash; nothing can be saved to it until someone restores it, and saving answers 409 target_trashed."
+        "fileState": {
+          "type": "string",
+          "enum": [
+            "present",
+            "trashed",
+            "removed"
+          ],
+          "description": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed."
         },
         "baseVersionId": {
           "type": "string",
@@ -575845,7 +575937,7 @@
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "The version the file shows now; null when it has none."
+              "description": "The version the file shows now; null when it has none or the file has been removed."
             },
             {
               "type": "null",
@@ -575956,7 +576048,7 @@
       "required": [
         "fileId",
         "fileName",
-        "fileTrashed",
+        "fileState",
         "baseVersionId",
         "baseRevision",
         "currentVersionId",

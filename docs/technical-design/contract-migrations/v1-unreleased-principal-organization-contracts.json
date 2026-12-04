@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "7b8d59fcc5cb50cf8d12f4f8c5a4eea7dc7a93ee"
+    "1d2b8ae5229d253f7a424b9b8fd8903c39fb3d8b"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:602647864385a63bcfc74ed04007e52237073a12689d868c5fa39a1fc0868fa2",
-  "reason": "Task file targets (#446): TaskCreate takes an optional target, taskTargets.get and taskTargets.save are added, StorageFileVersion gains sourceTaskId and sourceTaskTitle and Problem gains currentVersion, together with the uploaded-file artifact version changes this builds on, onto main 7b8d59fc. The earlier approval for e50e229b is displaced.",
+  "targetCompatibilityDigest": "sha256:7f69d1019cea3366ae126b33e2d198bf1f3c0bdc8288fe4f6e206070a0709c02",
+  "reason": "Task file targets (#446): TaskCreate takes an optional target, taskTargets.get and taskTargets.save are added, StorageFileVersion gains sourceTaskId and sourceTaskTitle and Problem gains currentVersion, together with the uploaded-file artifact version changes this builds on, onto main 1d2b8ae5. The earlier approval for e50e229b is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",

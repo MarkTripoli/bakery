@@ -30789,14 +30789,19 @@ const transportSchemas = {
         "digest",
         "sizeBytes",
         "mediaType",
-        "versionId"
+        "versionId",
+        "lazy"
+      ],
+      "optionalFields": [
+        "lazy"
       ],
       "fieldTypes": {
         "path": "safeRelativePath",
         "digest": "sha256",
         "sizeBytes": "nonnegativeInteger",
         "mediaType": "string",
-        "versionId": "uuid"
+        "versionId": "uuid",
+        "lazy": "boolean"
       },
       "bounds": {
         "sizeBytesMax": 1073741824
@@ -30807,7 +30812,8 @@ const transportSchemas = {
         "digest": "Digest of the pinned bytes of this file.",
         "sizeBytes": "Size of the pinned bytes in bytes.",
         "mediaType": "Media type recorded for this version.",
-        "versionId": "The immutable artifact version or working file version the bytes came from."
+        "versionId": "The immutable artifact version or working file version the bytes came from.",
+        "lazy": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise."
       }
     },
     "StepContextInput": {
@@ -30819,11 +30825,15 @@ const transportSchemas = {
         "sizeBytes",
         "mediaType",
         "kind",
-        "files"
+        "files",
+        "lazy",
+        "versionId"
       ],
       "optionalFields": [
         "kind",
-        "files"
+        "files",
+        "lazy",
+        "versionId"
       ],
       "fieldTypes": {
         "entryKind": "enum(file|folder)",
@@ -30833,13 +30843,15 @@ const transportSchemas = {
         "sizeBytes": "nonnegativeInteger",
         "mediaType": "string",
         "kind": "string|null",
-        "files": "StepContextFile[]"
+        "files": "StepContextFile[]",
+        "lazy": "boolean",
+        "versionId": "uuid"
       },
       "bounds": {
         "sizeBytesMax": 1073741824,
         "filesMaxItems": 200
       },
-      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker materializes from these pins and never re-reads the artifact or folder, so it sees exactly what admission pinned.",
+      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned.",
       "fieldDescriptions": {
         "entryKind": "file when the slot pins one file's bytes; folder when it pins a snapshot of a folder, listed in files.",
         "slot": "The name the workflow declared for this input, such as `brief`. It is also the file stem the worker writes under the context directory.",
@@ -30848,7 +30860,9 @@ const transportSchemas = {
         "sizeBytes": "Size of the pinned bytes in bytes; for a folder, the sum over its files.",
         "mediaType": "Media type of the pinned bytes, shown to the step so it knows how to read the file without guessing.",
         "kind": "Artifact kind the workflow declared for this slot, or null when it declared none.",
-        "files": "Every file of a folder slot's snapshot. Absent for a file slot."
+        "files": "Every file of a folder slot's snapshot. Absent for a file slot.",
+        "lazy": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
+        "versionId": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true."
       }
     },
     "McpToolFailure": {
@@ -35625,7 +35639,7 @@ const transportSchemas = {
         "maxFileBytes": "Largest file one upload may declare: the server's upload ceiling or the organization's maxFileBytes, whichever is lower.",
         "partBytes": "Bytes to put in each part before base64; every part but the last is this size.",
         "maxAttachmentBytes": "Largest file a run start accepts in attachmentVersionIds; a bigger one is refused with 422 attachment_too_large.",
-        "maxAttachmentsTotalBytes": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
+        "maxAttachmentsTotalBytes": "Most the pinned inputs a run reads whole (8 MiB or less each, attached files and given folders together) may add up to; larger files are read by range and do not count. Past it a run start is refused with 422 attachments_too_large."
       }
     },
     "BlobUploadSession": {
@@ -42429,7 +42443,7 @@ const transportSchemas = {
       "fields": [
         "fileId",
         "fileName",
-        "fileTrashed",
+        "fileState",
         "baseVersionId",
         "baseRevision",
         "currentVersionId",
@@ -42443,8 +42457,8 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "fileId": "uuid",
-        "fileName": "string",
-        "fileTrashed": "boolean",
+        "fileName": "string|null",
+        "fileState": "enum(present|trashed|removed)",
         "baseVersionId": "uuid",
         "baseRevision": "integer|null",
         "currentVersionId": "uuid|null",
@@ -42457,6 +42471,7 @@ const transportSchemas = {
         "savedRevision": "integer|null"
       },
       "nullableFields": [
+        "fileName",
         "baseRevision",
         "currentVersionId",
         "currentRevision",
@@ -42469,11 +42484,11 @@ const transportSchemas = {
       "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved.",
       "fieldDescriptions": {
         "fileId": "The file the task is asked to change.",
-        "fileName": "The target file's current name.",
-        "fileTrashed": "True while the target file is in the trash; nothing can be saved to it until someone restores it, and saving answers 409 target_trashed.",
+        "fileName": "The target file's current name; null once the file has been permanently removed.",
+        "fileState": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed.",
         "baseVersionId": "The version of the file the work started from.",
         "baseRevision": "Revision number of the base version; null when that version is no longer listed.",
-        "currentVersionId": "The version the file shows now; null when it has none.",
+        "currentVersionId": "The version the file shows now; null when it has none or the file has been removed.",
         "currentRevision": "Revision number of the current version; null with currentVersionId.",
         "state": "awaiting_result until an approved result is published; needs_choice when the file moved or could not be written, so a person decides; saved once the result is in a file.",
         "resultVersionId": "The published version this task offers for the target, readable as one of the task's documents; null until a result is published.",
