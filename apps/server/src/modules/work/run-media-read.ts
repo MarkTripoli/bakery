@@ -193,12 +193,9 @@ export function stoppedAtCap(
 
 export function plainReason(message: string): string | null {
   const plain = message
-    .replace(/^[A-Z][A-Z0-9_]+:\s*/, "")
-    .replace(/\s*\([a-z0-9]+(?:_[a-z0-9]+)+\)/g, "")
-    .replace(/\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b:?\s*/g, "")
-    .replace(/\b[a-z0-9]+(?:_[a-z0-9]+)+\b/g, "")
-    .replace(/\s{2,}/g, " ")
-    .replace(/\s+([.,;:])/g, "$1")
+    .replace(/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*:\s*/, "")
+    .replace(/\s*\([A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\)(?=[.!?]?\s*$)/, "")
+    .replace(/^[a-z0-9]+(?:_[a-z0-9]+)+$/, "")
     .trim();
   return plain.length === 0 ? null : plain.slice(0, 2000);
 }
