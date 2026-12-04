@@ -376,7 +376,7 @@ export function presetNeedsRepository(
   return deriveRunWorkspaceRequirement(preset.spec).required;
 }
 
-async function defaultAgentSites(
+export async function defaultAgentSites(
   source: WorkflowPresetSource,
   profileAgentBindings: Readonly<Record<string, string>> | undefined,
 ): Promise<ReadonlyMap<string, DefaultAgentSite>> {
@@ -777,6 +777,20 @@ type RepositoryRead = {
   config: z.output<typeof RepositoryVersionedProfileConfigSchema> | null;
   activeProfile: { revision: number; digest: string } | null;
 };
+
+export async function repositoryAgentBindings(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string | null,
+): Promise<Readonly<Record<string, string>> | undefined> {
+  if (repositoryId === null) return undefined;
+  const { config } = await readRepository(
+    transaction,
+    organizationId,
+    repositoryId,
+  );
+  return config?.agentBindings;
+}
 
 async function readRepository(
   transaction: PgTransactionClient,

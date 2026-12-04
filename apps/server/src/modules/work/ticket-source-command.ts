@@ -49,6 +49,44 @@ import {
   SYNC_OPERATION_LIMIT,
 } from "./ticket-sync.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
+import { readDefaultAgents, resolveDefaultAgent } from "./default-agents.ts";
+import { workflowPresetById } from "@bakery/contracts/workflow-presets";
+import {
+  defaultAgentSites,
+  presetNeedsRepository,
+  repositoryAgentBindings,
+} from "./workflow-presets.ts";
+
+export const DEFAULT_AGENTS_REQUIRED = "default_agents_required";
+
+async function requireDefaultAgentsForPreset(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  policy: TicketSourcePolicy,
+  repositoryId: string | null,
+): Promise<void> {
+  const preset = policy.preset === undefined
+    ? undefined
+    : workflowPresetById(policy.preset);
+  if (preset === undefined || presetNeedsRepository(preset)) return;
+  const sites = await defaultAgentSites(
+    preset.spec,
+    await repositoryAgentBindings(transaction, organizationId, repositoryId),
+  );
+  if (sites.size === 0) return;
+  const stored = await readDefaultAgents(transaction, organizationId);
+  for (const site of sites.values()) {
+    const resolved = await resolveDefaultAgent(
+      transaction,
+      organizationId,
+      stored,
+      site,
+    );
+    if ("reason" in resolved) {
+      throw unprocessable(["policy", "preset"], DEFAULT_AGENTS_REQUIRED);
+    }
+  }
+}
 
 /**
  * Ticket source commands: create, update, preview and sync. Each commits its
@@ -67,6 +105,19 @@ type PreviewResult = z.output<typeof contractSchemas.TicketPreviewResult>;
 type SourceOutput = z.output<typeof contractSchemas.TicketSource>;
 type RulesReplace = z.output<typeof contractSchemas.TicketRoutingRulesReplace>;
 type RuleSetOutput = z.output<typeof contractSchemas.TicketRoutingRuleSet>;
+
+async function sourceRepositoryId(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  id: string,
+): Promise<string | null> {
+  const found = await transaction.query<{ repository_id: string | null }>(
+    `select repository_id from bakery.ticket_sources
+      where organization_id = $1 and id = $2`,
+    [organizationId, id],
+  );
+  return found.rows[0]?.repository_id ?? null;
+}
 
 /** The delegation principal must be a member of the organization; its permissions are checked live on every admission. */
 async function requireDelegationPrincipal(
@@ -224,6 +275,12 @@ export async function createTicketSource(
     throw unprocessable(["repositoryId"], "repository_not_in_application");
   }
   await requireDelegationPrincipal(transaction, organizationId, policy);
+  await requireDefaultAgentsForPreset(
+    transaction,
+    organizationId,
+    policy,
+    input.repositoryId ?? null,
+  );
 
   const id = crypto.randomUUID();
   const inserted = await transaction.query(
@@ -317,6 +374,12 @@ export async function updateTicketSource(
       policy,
     );
     await requireDelegationPrincipal(transaction, organizationId, policy);
+    await requireDefaultAgentsForPreset(
+      transaction,
+      organizationId,
+      policy,
+      await sourceRepositoryId(transaction, organizationId, id),
+    );
   }
   await transaction.query(
     `update bakery.ticket_sources

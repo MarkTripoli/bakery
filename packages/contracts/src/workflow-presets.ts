@@ -31,7 +31,7 @@ export const WORKFLOW_PRESET_IDS = Object.freeze(
 export type WorkflowPresetId = typeof WORKFLOW_PRESET_IDS[number];
 
 export const TICKET_PRESET_IDS = Object.freeze(
-  ["fixed-coding", "fixed-coding-reviewed"] as const,
+  ["fixed-coding", "fixed-coding-reviewed", "content-factory"] as const,
 );
 
 /** A preset written as the flat fixed workflow the retired executor ran. */
