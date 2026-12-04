@@ -1320,7 +1320,7 @@ function nowCard(
       max: input.limitStop.max,
       room: input.limitStop.max - input.limitStop.allowed,
       blocking: blocking.length,
-      phase: input.phase,
+      ...(input.phase ? { phase: input.phase } : {}),
       merged,
     };
   }
@@ -1339,7 +1339,7 @@ function nowCard(
           blocking.length,
         unavailableChecks: checks.unavailable,
         findingTitle: blocking[0] ? findingTitle(blocking[0].body) : null,
-        phase: input.phase,
+        ...(input.phase ? { phase: input.phase } : {}),
         merged,
       };
     }
