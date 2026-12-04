@@ -3976,6 +3976,15 @@ const transportSchemas = {
           "description": "Storage paths that fill declared run inputs, as an object from input name to absolute storage path. Admission resolves each path in the caller's organization to the file's current version, puts that version id in the named input (which the workflow must declare as a uuid and which `inputs` must not also supply), pins the version and its digest, and records the path only as a label: the run keeps the pin, so a later move or new version never changes it. A path that does not resolve to a file with a current version is refused with the same error whether it is missing or belongs to another organization. A preset run rejects inputPaths with 422."
         },
         {
+          "name": "attachmentVersionIds",
+          "type": "uuid[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 10
+          },
+          "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed."
+        },
+        {
           "name": "approvalId",
           "type": "uuid",
           "required": false,
@@ -8622,9 +8631,10 @@ const transportSchemas = {
           "required": false,
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ],
-          "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding or fixed-coding-reviewed. Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own."
+          "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding, fixed-coding-reviewed or content-factory (a document from the issue, run on the organization's default writer and reviewer agents with no repository checkout). Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own."
         },
         {
           "name": "requirePlanApproval",
@@ -10165,7 +10175,17 @@ const transportSchemas = {
           "name": "deciding",
           "type": "boolean",
           "required": false,
-          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit."
+          "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit."
+        },
+        {
+          "name": "pingPongWith",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 0,
+            "maxLength": 64
+          },
+          "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to."
         },
         {
           "name": "fromSeat",
@@ -13936,9 +13956,10 @@ const transportSchemas = {
           "required": true,
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ],
-          "description": "The built-in workflow every issue in this batch runs: fixed-coding or fixed-coding-reviewed. Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
+          "description": "The built-in workflow every issue in this batch runs: fixed-coding, fixed-coding-reviewed or content-factory (a document from each issue on the organization's default writer and reviewer agents, with no repository checkout). Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
         },
         {
           "name": "maxIssues",
@@ -23648,15 +23669,18 @@ const transportSchemas = {
         "loop",
         "pass",
         "max",
+        "deciding",
         "phase"
       ],
       "fieldTypes": {
         "loop": "enum(repeat|forEach|route)",
         "pass": "integer",
         "max": "integer",
+        "deciding": "boolean",
         "phase": "DocumentPhase"
       },
       "optionalFields": [
+        "deciding",
         "phase"
       ],
       "nullableFields": [],
@@ -23664,7 +23688,8 @@ const transportSchemas = {
       "fieldDescriptions": {
         "loop": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats.",
         "pass": "Which round, item or turn this is, counted from 1.",
-        "max": "The most this loop can run; in a team the turn equal to it is the deciding one.",
+        "max": "The most turns, rounds or items this loop can run.",
+        "deciding": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
         "phase": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop."
       }
     },
@@ -32216,7 +32241,7 @@ const transportSchemas = {
         "workflowRunId": "uuid|null",
         "stoppedByPrincipalId": "uuid|null",
         "stoppedByName": "string|null",
-        "presetId": "enum(fixed-coding|fixed-coding-reviewed)",
+        "presetId": "enum(fixed-coding|fixed-coding-reviewed|content-factory)",
         "presetRevision": "integer",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
@@ -35540,17 +35565,23 @@ const transportSchemas = {
     "BlobUploadLimits": {
       "fields": [
         "maxFileBytes",
-        "partBytes"
+        "partBytes",
+        "maxAttachmentBytes",
+        "maxAttachmentsTotalBytes"
       ],
       "fieldTypes": {
         "maxFileBytes": "integer",
-        "partBytes": "integer"
+        "partBytes": "integer",
+        "maxAttachmentBytes": "integer",
+        "maxAttachmentsTotalBytes": "integer"
       },
       "nullableFields": [],
       "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client.",
       "fieldDescriptions": {
         "maxFileBytes": "Largest file one upload may declare: the server's upload ceiling or the organization's maxFileBytes, whichever is lower.",
-        "partBytes": "Bytes to put in each part before base64; every part but the last is this size."
+        "partBytes": "Bytes to put in each part before base64; every part but the last is this size.",
+        "maxAttachmentBytes": "Largest file a run start accepts in attachmentVersionIds; a bigger one is refused with 422 attachment_too_large.",
+        "maxAttachmentsTotalBytes": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
       }
     },
     "BlobUploadSession": {
@@ -37698,7 +37729,7 @@ const transportSchemas = {
       "fieldTypes": {
         "id": "uuid",
         "repositoryId": "uuid",
-        "presetId": "enum(fixed-coding|fixed-coding-reviewed)",
+        "presetId": "enum(fixed-coding|fixed-coding-reviewed|content-factory)",
         "startedBy": "uuid",
         "maxIssues": "integer",
         "maxHours": "integer",

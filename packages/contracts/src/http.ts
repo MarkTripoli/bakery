@@ -967,7 +967,11 @@ export function createApiRouter(
       const abort = () => controller.abort(request.signal.reason);
       if (request.signal.aborted) abort();
       else request.signal.addEventListener("abort", abort, { once: true });
-      const timer = setTimeout(() => controller.abort("deadline"), deadlineMs);
+      const timer = setTimeout(
+        () => controller.abort("deadline"),
+        action.requestDeadlineMs ?? deadlineMs,
+      );
+      const bodyLimit = action.requestMaxBytes ?? maxBodyBytes;
       let extra: ActionContextSeed | undefined;
       try {
         extra = options.createContext?.(context);
@@ -994,7 +998,7 @@ export function createApiRouter(
             mediaType,
           );
         if (!["GET", "HEAD"].includes(action.method) && request.body) {
-          bodyBytes = await readBody(context, maxBodyBytes, controller.signal);
+          bodyBytes = await readBody(context, bodyLimit, controller.signal);
         }
         const hasBody = bodyBytes
           ? bodyBytes.length > 0
@@ -1074,7 +1078,7 @@ export function createApiRouter(
               }
             }
           } else {
-            body = await readJson(context, maxBodyBytes, controller.signal);
+            body = await readJson(context, bodyLimit, controller.signal);
           }
           if (!body || typeof body !== "object" || Array.isArray(body)) {
             throw new StandardError({ code: "MALFORMED_REQUEST" });

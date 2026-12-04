@@ -60,7 +60,10 @@ import {
   settleToolCallCost,
   type ToolCallCostReservation,
 } from "../work/budget.ts";
-import { pinStepContextInputs } from "./step-context-inputs.ts";
+import {
+  pinStepContextInputs,
+  withRunAttachmentSlots,
+} from "./step-context-inputs.ts";
 import {
   type AdmissionRecord,
   assertLogicalKey,
@@ -2627,7 +2630,13 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const stepInputs = await pinStepContextInputs(transaction, {
           organizationId: row.organizationId,
           runId: row.runId,
-          slots: planDispatch?.inputs ?? [],
+          slots: await withRunAttachmentSlots(transaction, {
+            organizationId: row.organizationId,
+            runId: row.runId,
+            runStepId: row.runStepId,
+            versionIds: jsonRecord(row.runSnapshot)?.attachmentVersionIds,
+            declared: planDispatch?.inputs ?? [],
+          }),
         });
         if (!stepInputs.ok) {
           await projectFailure(

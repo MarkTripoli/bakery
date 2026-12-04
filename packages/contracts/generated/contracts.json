@@ -73229,6 +73229,17 @@
               ],
               "x-utf8-max-bytes": 20000
             },
+            "attachmentVersionIds": {
+              "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. RunCreate.attachmentVersionIds must contain at most 10 items.",
+              "maxItems": 10,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Each array item follows this format."
+              }
+            },
             "approvalId": {
               "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run.",
               "type": "string",
@@ -73623,7 +73634,7 @@
             "value": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 65536,
+              "maxLength": 100000,
               "description": "New plaintext credential value for this rotation; encrypted at rest and stored as the secret's next version. SecretRotation.value must contain at most 100000 characters."
             },
             "expiresAt": {
@@ -82282,7 +82293,7 @@
             "sourceYaml": {
               "description": "Optional author-written source text for the draft; when omitted the server stores the canonical JSON text of `definition`, which is valid YAML 1.2. WorkflowVersionCreate.sourceYaml must contain at most 100000 characters.",
               "type": "string",
-              "maxLength": 65536
+              "maxLength": 100000
             },
             "confirmPersonalSkillUse": {
               "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. WorkflowVersionCreate.confirmPersonalSkillUse must contain at most 32 items.",
@@ -82635,7 +82646,7 @@
             "sourceYaml": {
               "description": "Optional author-written source text; when omitted the server stores the canonical JSON text of `definition`. WorkflowDraftUpdate.sourceYaml must contain at most 100000 characters.",
               "type": "string",
-              "maxLength": 65536
+              "maxLength": 100000
             },
             "confirmPersonalSkillUse": {
               "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. WorkflowDraftUpdate.confirmPersonalSkillUse must contain at most 32 items.",
@@ -86537,11 +86548,12 @@
               "description": "Digest of the ticket's requirements (title, body, acceptance criteria) as observed by the caller; admission is rejected if it no longer matches the ticket's current requirements, so a stale request can't admit work against since-changed criteria. TicketRequestCreate.requirementsDigest must contain at most 200 characters."
             },
             "preset": {
-              "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding or fixed-coding-reviewed. Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own.",
+              "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding, fixed-coding-reviewed or content-factory (a document from the issue, run on the organization's default writer and reviewer agents with no repository checkout). Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own.",
               "type": "string",
               "enum": [
                 "fixed-coding",
-                "fixed-coding-reviewed"
+                "fixed-coding-reviewed",
+                "content-factory"
               ]
             },
             "requirePlanApproval": {
@@ -89552,8 +89564,14 @@
                   "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
                 },
                 "deciding": {
-                  "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                  "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
                   "type": "boolean"
+                },
+                "pingPongWith": {
+                  "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 64
                 },
                 "fromSeat": {
                   "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -89605,8 +89623,14 @@
               "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
             },
             "deciding": {
-              "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+              "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
               "type": "boolean"
+            },
+            "pingPongWith": {
+              "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 64
             },
             "fromSeat": {
               "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -92588,7 +92612,7 @@
             "content": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 65536,
+              "maxLength": 5242880,
               "description": "Raw bytes of this part, base64 in JSON and raw in a binary request. A part is bounded at 5 MiB so one request cannot exhaust the server's memory. BlobUploadPart.content must contain at least 1 characters. BlobUploadPart.content must contain at most 5242880 characters."
             },
             "sha256": {
@@ -94496,9 +94520,10 @@
               "type": "string",
               "enum": [
                 "fixed-coding",
-                "fixed-coding-reviewed"
+                "fixed-coding-reviewed",
+                "content-factory"
               ],
-              "description": "The built-in workflow every issue in this batch runs: fixed-coding or fixed-coding-reviewed. Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
+              "description": "The built-in workflow every issue in this batch runs: fixed-coding, fixed-coding-reviewed or content-factory (a document from each issue on the organization's default writer and reviewer agents, with no repository checkout). Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
             },
             "maxIssues": {
               "type": "integer",
@@ -94837,7 +94862,7 @@
             "content": {
               "description": "The file's bytes, base64, for a small file of at most 1 MiB. Send exactly one of content or blobId. StorageFilePut.content must contain at most 1398104 characters.",
               "type": "string",
-              "maxLength": 65536
+              "maxLength": 1398104
             },
             "blobId": {
               "description": "A blob a completed resumable upload stored in this organization (blobUploads.complete). This is how a large file is uploaded: upload the bytes, then put the blob at a path. Send exactly one of content or blobId.",
@@ -105470,7 +105495,11 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    "description": "The most turns, rounds or items this loop can run."
+                  },
+                  "deciding": {
+                    "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                    "type": "boolean"
                   },
                   "phase": {
                     "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -166518,7 +166547,11 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                          "description": "The most turns, rounds or items this loop can run."
+                        },
+                        "deciding": {
+                          "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                          "type": "boolean"
                         },
                         "phase": {
                           "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -186022,7 +186055,11 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991,
-              "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              "description": "The most turns, rounds or items this loop can run."
+            },
+            "deciding": {
+              "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+              "type": "boolean"
             },
             "phase": {
               "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -229224,8 +229261,14 @@
                           "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
                         },
                         "deciding": {
-                          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                          "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
                           "type": "boolean"
+                        },
+                        "pingPongWith": {
+                          "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 64
                         },
                         "fromSeat": {
                           "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -266693,7 +266736,8 @@
               "type": "string",
               "enum": [
                 "fixed-coding",
-                "fixed-coding-reviewed"
+                "fixed-coding-reviewed",
+                "content-factory"
               ]
             },
             "presetRevision": {
@@ -267058,7 +267102,8 @@
                     "type": "string",
                     "enum": [
                       "fixed-coding",
-                      "fixed-coding-reviewed"
+                      "fixed-coding-reviewed",
+                      "content-factory"
                     ]
                   },
                   "presetRevision": {
@@ -283810,11 +283855,25 @@
               "minimum": -9007199254740991,
               "maximum": 9007199254740991,
               "description": "Bytes to put in each part before base64; every part but the last is this size."
+            },
+            "maxAttachmentBytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Largest file a run start accepts in attachmentVersionIds; a bigger one is refused with 422 attachment_too_large."
+            },
+            "maxAttachmentsTotalBytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
             }
           },
           "required": [
             "maxFileBytes",
-            "partBytes"
+            "partBytes",
+            "maxAttachmentBytes",
+            "maxAttachmentsTotalBytes"
           ],
           "additionalProperties": false,
           "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client."
@@ -293685,7 +293744,8 @@
                   "type": "string",
                   "enum": [
                     "fixed-coding",
-                    "fixed-coding-reviewed"
+                    "fixed-coding-reviewed",
+                    "content-factory"
                   ],
                   "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
                 },
@@ -294251,7 +294311,8 @@
                         "type": "string",
                         "enum": [
                           "fixed-coding",
-                          "fixed-coding-reviewed"
+                          "fixed-coding-reviewed",
+                          "content-factory"
                         ],
                         "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
                       },
@@ -297959,7 +298020,11 @@
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    "description": "The most turns, rounds or items this loop can run."
+                  },
+                  "deciding": {
+                    "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                    "type": "boolean"
                   },
                   "phase": {
                     "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -298386,7 +298451,11 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991,
-                          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                          "description": "The most turns, rounds or items this loop can run."
+                        },
+                        "deciding": {
+                          "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                          "type": "boolean"
                         },
                         "phase": {
                           "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -330131,6 +330200,17 @@
           ],
           "x-utf8-max-bytes": 20000
         },
+        "attachmentVersionIds": {
+          "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. RunCreate.attachmentVersionIds must contain at most 10 items.",
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Versions of files attached to this task that the run's first step is given, up to 10. Each must be a published version of an `attachment` artifact of this task that the caller can read; the run pins it, so a later version never changes what the step reads. Otherwise 422 `attachment_unavailable`. A file over 8 MiB is refused with 422 `attachment_too_large`, and attachments that take the run's pinned inputs past 32 MiB with 422 `attachments_too_large`: that is the most a step can be handed. Each array item follows this format."
+          }
+        },
         "approvalId": {
           "description": "Approval that authorizes this run when the task's stage policy requires human approval of the plan. It is consumed once, inside the admission transaction, only when it is approved, unexpired, unrevoked and bound to this task, the current approved plan revision digest, the plan stage and the task's policy digest; otherwise admission fails with STATE_CONFLICT approval_unavailable and creates no run.",
           "type": "string",
@@ -330527,7 +330607,7 @@
         "value": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 65536,
+          "maxLength": 100000,
           "description": "New plaintext credential value for this rotation; encrypted at rest and stored as the secret's next version. SecretRotation.value must contain at most 100000 characters."
         },
         "expiresAt": {
@@ -339210,7 +339290,7 @@
         "sourceYaml": {
           "description": "Optional author-written source text for the draft; when omitted the server stores the canonical JSON text of `definition`, which is valid YAML 1.2. WorkflowVersionCreate.sourceYaml must contain at most 100000 characters.",
           "type": "string",
-          "maxLength": 65536
+          "maxLength": 100000
         },
         "confirmPersonalSkillUse": {
           "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. WorkflowVersionCreate.confirmPersonalSkillUse must contain at most 32 items.",
@@ -339565,7 +339645,7 @@
         "sourceYaml": {
           "description": "Optional author-written source text; when omitted the server stores the canonical JSON text of `definition`. WorkflowDraftUpdate.sourceYaml must contain at most 100000 characters.",
           "type": "string",
-          "maxLength": 65536
+          "maxLength": 100000
         },
         "confirmPersonalSkillUse": {
           "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. WorkflowDraftUpdate.confirmPersonalSkillUse must contain at most 32 items.",
@@ -343487,11 +343567,12 @@
           "description": "Digest of the ticket's requirements (title, body, acceptance criteria) as observed by the caller; admission is rejected if it no longer matches the ticket's current requirements, so a stale request can't admit work against since-changed criteria. TicketRequestCreate.requirementsDigest must contain at most 200 characters."
         },
         "preset": {
-          "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding or fixed-coding-reviewed. Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own.",
+          "description": "Built-in workflow to run for this issue only, instead of the source policy's preset (#61): fixed-coding, fixed-coding-reviewed or content-factory (a document from the issue, run on the organization's default writer and reviewer agents with no repository checkout). Omitted, the policy's preset runs. A new request pins it with its revision and digest for its whole life; when the ticket already has an open request, that request is answered unchanged and keeps its own workflow. A workflow the repository cannot run waits with preset_setup_required like the policy's own.",
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ]
         },
         "requirePlanApproval": {
@@ -346514,8 +346595,14 @@
               "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
             },
             "deciding": {
-              "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+              "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
               "type": "boolean"
+            },
+            "pingPongWith": {
+              "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 64
             },
             "fromSeat": {
               "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -346567,8 +346654,14 @@
           "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
         },
         "deciding": {
-          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+          "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
           "type": "boolean"
+        },
+        "pingPongWith": {
+          "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
         },
         "fromSeat": {
           "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -349556,7 +349649,7 @@
         "content": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 65536,
+          "maxLength": 5242880,
           "description": "Raw bytes of this part, base64 in JSON and raw in a binary request. A part is bounded at 5 MiB so one request cannot exhaust the server's memory. BlobUploadPart.content must contain at least 1 characters. BlobUploadPart.content must contain at most 5242880 characters."
         },
         "sha256": {
@@ -351468,9 +351561,10 @@
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ],
-          "description": "The built-in workflow every issue in this batch runs: fixed-coding or fixed-coding-reviewed. Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
+          "description": "The built-in workflow every issue in this batch runs: fixed-coding, fixed-coding-reviewed or content-factory (a document from each issue on the organization's default writer and reviewer agents, with no repository checkout). Required: a batch is never started without a workflow chosen, so no one is given a workflow they did not choose. Each issue is admitted with it; a workflow the repository cannot run stops the batch with the pause reason workflow_cannot_start."
         },
         "maxIssues": {
           "type": "integer",
@@ -351809,7 +351903,7 @@
         "content": {
           "description": "The file's bytes, base64, for a small file of at most 1 MiB. Send exactly one of content or blobId. StorageFilePut.content must contain at most 1398104 characters.",
           "type": "string",
-          "maxLength": 65536
+          "maxLength": 1398104
         },
         "blobId": {
           "description": "A blob a completed resumable upload stored in this organization (blobUploads.complete). This is how a large file is uploaded: upload the bytes, then put the blob at a path. Send exactly one of content or blobId.",
@@ -362476,7 +362570,11 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                "description": "The most turns, rounds or items this loop can run."
+              },
+              "deciding": {
+                "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
               },
               "phase": {
                 "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -423726,7 +423824,11 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
                     },
                     "phase": {
                       "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -443282,7 +443384,11 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+          "description": "The most turns, rounds or items this loop can run."
+        },
+        "deciding": {
+          "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+          "type": "boolean"
         },
         "phase": {
           "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -486530,8 +486636,14 @@
                       "description": "Every name this visit may hand the work to: seats, exits and escalate, or only the exits on a deciding visit; a handoff naming anything else is refused. RouteVisit.handsTo must contain at least 1 items. RouteVisit.handsTo must contain at most 33 items."
                     },
                     "deciding": {
-                      "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit.",
+                      "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit.",
                       "type": "boolean"
+                    },
+                    "pingPongWith": {
+                      "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 64
                     },
                     "fromSeat": {
                       "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
@@ -524033,7 +524145,8 @@
           "type": "string",
           "enum": [
             "fixed-coding",
-            "fixed-coding-reviewed"
+            "fixed-coding-reviewed",
+            "content-factory"
           ]
         },
         "presetRevision": {
@@ -524398,7 +524511,8 @@
                 "type": "string",
                 "enum": [
                   "fixed-coding",
-                  "fixed-coding-reviewed"
+                  "fixed-coding-reviewed",
+                  "content-factory"
                 ]
               },
               "presetRevision": {
@@ -541186,11 +541300,25 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Bytes to put in each part before base64; every part but the last is this size."
+        },
+        "maxAttachmentBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Largest file a run start accepts in attachmentVersionIds; a bigger one is refused with 422 attachment_too_large."
+        },
+        "maxAttachmentsTotalBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
         }
       },
       "required": [
         "maxFileBytes",
-        "partBytes"
+        "partBytes",
+        "maxAttachmentBytes",
+        "maxAttachmentsTotalBytes"
       ],
       "additionalProperties": false,
       "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client."
@@ -551071,7 +551199,8 @@
               "type": "string",
               "enum": [
                 "fixed-coding",
-                "fixed-coding-reviewed"
+                "fixed-coding-reviewed",
+                "content-factory"
               ],
               "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
             },
@@ -551637,7 +551766,8 @@
                     "type": "string",
                     "enum": [
                       "fixed-coding",
-                      "fixed-coding-reviewed"
+                      "fixed-coding-reviewed",
+                      "content-factory"
                     ],
                     "description": "The built-in workflow each of its issues runs; null for a batch started before the workflow was stored."
                   },
@@ -555351,7 +555481,11 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
-                "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                "description": "The most turns, rounds or items this loop can run."
+              },
+              "deciding": {
+                "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
               },
               "phase": {
                 "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -555778,7 +555912,11 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
-                      "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
                     },
                     "phase": {
                       "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",

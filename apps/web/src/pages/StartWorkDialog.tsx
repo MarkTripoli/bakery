@@ -1,15 +1,52 @@
 import { useEffect, useId, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
+import {
+  effectiveAccessQueryOptions,
+  workflowPresetsQueryOptions,
+} from "../api/query.ts";
 import type { TicketPresetId, TicketRequestIntent } from "../api/client.ts";
 import { failureStatus } from "../app/async-state.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { issueNumber, type IssueRow, issueSnapshot } from "./issue-state.ts";
-import { TICKET_PRESETS } from "./issue-sources.ts";
+import { SOURCE_PRESETS } from "./issue-sources.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { WorkflowChoice } from "./WorkflowChoice.tsx";
+import { LINK_SLOT, withLink } from "./with-link.tsx";
+
+const DEFAULT_AGENT_REASONS = new Set([
+  "default_writer_agent_unset",
+  "default_writer_agent_unusable",
+  "default_reviewer_agent_unset",
+  "default_reviewer_agent_unusable",
+]);
+
+function agentsMissing(
+  availability:
+    | { status: string; reasons: readonly string[] }
+    | null
+    | undefined,
+): boolean {
+  return availability?.status === "setup_required" &&
+    availability.reasons.some((reason) => DEFAULT_AGENT_REASONS.has(reason));
+}
+
+function presetSetupRefusal(error: unknown): boolean {
+  if (failureStatus(error) !== 409) return false;
+  const problem = (error as {
+    problem?: {
+      issueCodes?: readonly string[];
+      issues?: readonly { code?: string }[];
+    };
+  }).problem;
+  const codes = [
+    ...(problem?.issueCodes ?? []),
+    ...(problem?.issues ?? []).map((issue) => issue.code),
+  ];
+  return codes.includes("preset_setup_required");
+}
 
 /** What a refused start says, from the server's answer. */
 export type StartRefusal =
@@ -39,13 +76,23 @@ export function startRefusal(error: unknown): StartRefusal {
  * already under way and is shown that, not an error.
  */
 export function StartWorkDialog(
-  { intent, onClose, onDone, onRefused, policyRevision, row, sourcePreset }: {
+  {
+    intent,
+    onClose,
+    onDone,
+    onRefused,
+    policyRevision,
+    repositoryId,
+    row,
+    sourcePreset,
+  }: {
     readonly intent: TicketRequestIntent;
     readonly onClose: () => void;
     /** The request was made, or the issue was already being worked on. */
     readonly onDone: () => void;
     readonly onRefused: (refusal: StartRefusal) => void;
     readonly policyRevision: number | null;
+    readonly repositoryId: string | null;
     readonly row: IssueRow;
     readonly sourcePreset: TicketPresetId | null;
   },
@@ -58,7 +105,19 @@ export function StartWorkDialog(
   const { repository } = issueSnapshot(row);
   const [preset, setPreset] = useState<TicketPresetId | null>(sourcePreset);
   const [attempts, setAttempts] = useState(0);
+  const [agentsTried, setAgentsTried] = useState(false);
   const tried = attempts > 0;
+  const presets = useQuery(
+    workflowPresetsQueryOptions(api, scope, repositoryId),
+  );
+  const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const isAdmin = access.data?.role === "admin";
+  const chosenAvailability = presets.data?.items.find((item) =>
+    item.id === preset
+  )?.availability;
+  const needsDefaultAgents = preset === "content-factory" &&
+    agentsMissing(chosenAvailability);
+  const presetsLoading = preset === "content-factory" && presets.isPending;
   const fieldId = useId();
   useEffect(() => {
     if (attempts === 0) return;
@@ -85,10 +144,19 @@ export function StartWorkDialog(
       void queryClient.invalidateQueries({ queryKey: ["protected"] });
       onDone();
     },
-    onError: (error) => {
-      // Refused: read the issue again, so the page shows what is true now (a
-      // second press finds the work already under way).
+    onError: async (error) => {
       void queryClient.invalidateQueries({ queryKey: ["protected"] });
+      if (preset === "content-factory" && presetSetupRefusal(error)) {
+        const reread = await presets.refetch();
+        const missing = !reread.isError && agentsMissing(
+          reread.data?.items.find((item) => item.id === preset)?.availability,
+        );
+        if (missing) {
+          setAgentsTried(true);
+          setAttempts((count) => count + 1);
+          return;
+        }
+      }
       onRefused(startRefusal(error));
     },
   });
@@ -111,10 +179,23 @@ export function StartWorkDialog(
       confirmAction={
         <UI.Button
           variant="primary"
-          disabled={start.isPending || policyRevision === null}
-          aria-busy={start.isPending || undefined}
-          onClick={() => {
+          disabled={start.isPending || presetsLoading ||
+            policyRevision === null}
+          aria-busy={start.isPending || presetsLoading || undefined}
+          onClick={async () => {
             if (preset === null) {
+              setAttempts((count) => count + 1);
+              return;
+            }
+            const missing = preset === "content-factory" && presets.isError
+              ? agentsMissing(
+                (await presets.refetch()).data?.items.find((item) =>
+                  item.id === preset
+                )?.availability,
+              )
+              : needsDefaultAgents;
+            if (missing) {
+              setAgentsTried(true);
               setAttempts((count) => count + 1);
               return;
             }
@@ -141,21 +222,42 @@ export function StartWorkDialog(
             disabled={start.isPending}
             error={tried && preset === null
               ? translate("issues.start.workflowRequired" as never)
+              : agentsTried && needsDefaultAgents
+              ? isAdmin
+                ? withLink(
+                  translate("issues.settings.workflow.needsDefaultAgents", {
+                    defaultAgents: LINK_SLOT,
+                  }),
+                  <UI.Link
+                    variant="sentence"
+                    href="/settings/organization/default-agents"
+                  >
+                    {translate("issues.settings.workflow.defaultAgentsPage")}
+                  </UI.Link>,
+                )
+                : translate("issues.next.askAdminDefaultAgents" as never)
               : undefined}
             id={fieldId}
-            items={TICKET_PRESETS.map((id) => ({
+            items={SOURCE_PRESETS.map((id) => ({
               id,
               title: presetCopy(translate, id).title,
               description: presetCopy(translate, id).description,
             }))}
             label={translate("issues.start.workflow" as never)}
-            onChange={(id) =>
-              setPreset(TICKET_PRESETS.find((one) => one === id) ?? null)}
+            onChange={(id) => {
+              setAgentsTried(false);
+              setPreset(SOURCE_PRESETS.find((one) => one === id) ?? null);
+            }}
             placeholder={translate("issues.start.workflowPlaceholder" as never)}
             value={preset ?? ""}
           />
           <UI.Text variant="caption">
-            {sourcePreset === null
+            {preset === "content-factory"
+              ? translate("issues.start.workflowContentFactory" as never, {
+                number: number ?? "",
+                repository,
+              })
+              : sourcePreset === null
               ? translate("issues.start.workflowUnsetHelp" as never, {
                 repository,
               })

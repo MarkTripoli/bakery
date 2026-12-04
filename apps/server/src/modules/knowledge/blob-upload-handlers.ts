@@ -36,6 +36,10 @@ import { sha256Bytes } from "./bytes.ts";
 import { enqueueProbeSubject } from "./probe-runner.ts";
 import { readStorageLimits } from "./storage-working-areas.ts";
 import { withWholeFileSlot } from "./whole-file-slot.ts";
+import {
+  MAX_FOLDER_INPUT_FILE_BYTES,
+  MAX_FOLDER_INPUT_TOTAL_BYTES,
+} from "../work/run-input-folders.ts";
 
 export type StartInput = Readonly<{
   sha256: string;
@@ -56,6 +60,8 @@ type CompleteInput = Readonly<{
 
 const DEFAULT_UPLOAD_MAX_BYTES = 512 * 1_048_576;
 const UPLOAD_PART_BYTES = 3 * 1_048_576;
+export const BLOB_PART_REQUEST_BYTES = 5 * 1_048_576 + 4_096;
+export const LARGE_FILE_DEADLINE_MS = 120_000;
 
 export function createBlobUploadHandlers(
   blobStore?: OrganizationBlobStore,
@@ -65,9 +71,12 @@ export function createBlobUploadHandlers(
     async readLimits(context: ActionContext) {
       const { transaction, organizationId } = requireWorkTransaction(context);
       const storage = await readStorageLimits(transaction, organizationId);
+      const maxFileBytes = Math.min(uploadMaxBytes, storage.maxFileBytes);
       return {
-        maxFileBytes: Math.min(uploadMaxBytes, storage.maxFileBytes),
+        maxFileBytes,
         partBytes: UPLOAD_PART_BYTES,
+        maxAttachmentBytes: Math.min(MAX_FOLDER_INPUT_FILE_BYTES, maxFileBytes),
+        maxAttachmentsTotalBytes: MAX_FOLDER_INPUT_TOTAL_BYTES,
       };
     },
 

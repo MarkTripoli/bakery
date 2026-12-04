@@ -5113,6 +5113,7 @@ Deno.test("every closed diagnostic code is exercised by this suite", () => {
     const code of [
       "route_shape_invalid",
       "route_max_hops_invalid",
+      "route_ping_pong_invalid",
       "route_seats_invalid",
       "route_exits_invalid",
       "route_name_conflict",

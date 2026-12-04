@@ -122,7 +122,11 @@ import {
   resolveTicketRoutes,
   type TicketRouteResolution,
 } from "./ticket-routing.ts";
-import { presetAvailability, repositoryFacts } from "./workflow-presets.ts";
+import {
+  presetAvailability,
+  presetNeedsRepository,
+  repositoryFacts,
+} from "./workflow-presets.ts";
 
 /**
  * Admission: the one function that turns a GitHub issue into at most one
@@ -416,6 +420,27 @@ async function sourceFacts(
     repositoryFullName: frame.authority.repositoryFullName,
     blockerRule: frame.authority.blockerRule,
   };
+  if (
+    source.repositoryId === null && preset !== null &&
+    !presetNeedsRepository(preset)
+  ) {
+    const availability = await presetAvailability(
+      frame.transaction,
+      source.organizationId,
+      undefined,
+      preset,
+      preset.defaultBudgetLimitUsd,
+      frame.deps.budget,
+    );
+    return {
+      ...base,
+      repositoryBound: false,
+      repositoryArchived: false,
+      repositoryHasActiveProfile: false,
+      presetReady: availability.status === "ready",
+      presetReasons: availability.reasons,
+    };
+  }
   if (source.repositoryId === null) {
     return {
       ...base,
@@ -453,6 +478,7 @@ async function sourceFacts(
       "no_active_profile",
     ),
     presetReady: availability.status === "ready",
+    presetReasons: availability.reasons,
   };
 }
 
@@ -1434,11 +1460,14 @@ async function startRun(
   /** A child task of the request's plan: its own idempotency key. */
   childTaskId?: string,
 ): Promise<string> {
+  const mountsRepository = presetNeedsRepository(
+    presetDefinition(request.pinnedPreset.id),
+  );
   const input = contractSchemas.RunCreate.safeParse({
     // The request's pinned workflow, for every run it starts (#61).
     presetId: request.pinnedPreset.id,
-    executionMode: "repository",
-    ...(task.repositoryProfileId === null
+    executionMode: mountsRepository ? "repository" : "cloud_only",
+    ...(task.repositoryProfileId === null || !mountsRepository
       ? {}
       : { repositoryProfileId: task.repositoryProfileId }),
     ...(approvalId === undefined ? {} : { approvalId }),
