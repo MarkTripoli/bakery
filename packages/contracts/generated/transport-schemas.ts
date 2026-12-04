@@ -842,7 +842,7 @@ const transportSchemas = {
           "description": "Complete definition of the new kind version: its key, name, description, whether it is text, the facts the engine may read and the platform rule types it composes. It contains declarations only; there is no field that accepts code, a script or a URL, which is what keeps customer logic out of the publication path."
         }
       ],
-      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
+      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, readableBy?: any|writers (writers documents are never given to a reviewer step), facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
       "rules": [
         "Idempotency-Key required. Admin only. The server assigns revision = expectedRevision + 1 and never accepts a client revision. The path organization and kind key must be the caller's own, otherwise the answer is RESOURCE_NOT_FOUND; a key that does not exist yet is created by the first publication at revision 1. A stale expectedRevision is PRECONDITION_FAILED and writes nothing. Publication is audited as artifactKindVersions.create and announced as artifactKinds.published. A definition must stay within 65,536 canonical bytes so every publisher reports the same digest for the same definition."
       ],
@@ -10228,6 +10228,27 @@ const transportSchemas = {
         }
       ]
     },
+    "RepairDispute": {
+      "description": "One blocking finding a repair disputes instead of fixing, with its reason.",
+      "fields": [
+        {
+          "name": "fingerprint",
+          "type": "sha256",
+          "required": true,
+          "description": "Fingerprint of a finding the repair was given; the server refuses any other value."
+        },
+        {
+          "name": "evidence",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": "Why the repair says the finding is not a real problem, in plain words."
+        }
+      ]
+    },
     "Finding": {
       "description": "One structured review finding shared by review and repair steps: a stable fingerprint recognizing the same issue across repair cycles, its severity, the file and line it concerns, whether it blocks delivery, and a bounded human-readable explanation shown to the repair step and to reviewers.",
       "fields": [
@@ -16519,7 +16540,7 @@ const transportSchemas = {
         },
         {
           "name": "stopReason",
-          "type": "enum(policy_missing|stale_evidence|checks_unavailable|repeated_blocker|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)|null",
+          "type": "enum(policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)|null",
           "required": true,
           "description": "Why Bakery stopped, when state is stopped: the reason of the run's newest delivery decision when that decision stopped it, the same reason the task's Delivery headline names. Null for every other state, and when the run failed, was canceled or blocked, or the request ended, without a stop decision; the line then says Bakery stopped and points to the task."
         },
@@ -24208,6 +24229,33 @@ const transportSchemas = {
         "maxFindings": "Most findings one review report may carry; the server rejects a longer report."
       }
     },
+    "DeliveryDispute": {
+      "fields": [
+        "findingBody",
+        "reviewArtifactId",
+        "fixReportArtifactId"
+      ],
+      "fieldTypes": {
+        "findingBody": "string",
+        "reviewArtifactId": "uuid|null",
+        "fixReportArtifactId": "uuid|null"
+      },
+      "fieldBounds": {
+        "findingBody": {
+          "maxLength": 500
+        }
+      },
+      "nullableFields": [
+        "reviewArtifactId",
+        "fixReportArtifactId"
+      ],
+      "description": "The disagreement that stopped a review and repair loop: a finding the repair disputed and the next review still blocks on.",
+      "fieldDescriptions": {
+        "findingBody": "The reviewer's explanation of the disputed finding, as the latest review recorded it.",
+        "reviewArtifactId": "Artifact holding the latest review document, or null when the review step writes none.",
+        "fixReportArtifactId": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+      }
+    },
     "DeliveryDecision": {
       "projection": "delivery_decisions",
       "fields": [
@@ -24223,6 +24271,7 @@ const transportSchemas = {
         "failedChecks",
         "blockingFingerprints",
         "limits",
+        "dispute",
         "createdAt",
         "updatedAt",
         "version"
@@ -24233,13 +24282,14 @@ const transportSchemas = {
         "ordinal": "integer",
         "reviewCycleId": "uuid|null",
         "decision": "enum(proceed|repair|stop)",
-        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
+        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
         "headSha": "string",
         "baseSha": "string|null",
         "policyDigest": "string|null",
         "failedChecks": "FailedCheck[]",
         "blockingFingerprints": "sha256[]",
         "limits": "DeliveryLoopLimits",
+        "dispute": "DeliveryDispute",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer"
@@ -24263,6 +24313,9 @@ const transportSchemas = {
         "baseSha",
         "policyDigest"
       ],
+      "optionalFields": [
+        "dispute"
+      ],
       "description": "One immutable decision the review and repair loop took for a run: proceed, repair or stop, with the reason, the candidate it was taken for, the failed checks and blocking fingerprints it acted on, and the limits it was bound by. A stop ends the run with this record as its durable explanation and never approves a candidate; proceed is not an approval either, because a merge still requires the candidate evidence to be current. Rows are never updated, so updatedAt equals createdAt and version is always 1.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the delivery decision record.",
@@ -24277,6 +24330,7 @@ const transportSchemas = {
         "failedChecks": "Required checks that did not pass on the candidate when the decision was taken, with their check run ids; the evidence a repair acts on.",
         "blockingFingerprints": "Fingerprints of the blocking findings of the reviewed cycle, which the loop compares across cycles to recognize an unchanged blocker.",
         "limits": "Loop bounds the decision was taken under, frozen when the run was admitted.",
+        "dispute": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated; equals createdAt because rows are immutable.",
         "version": "Always 1 because delivery decision rows are immutable."
@@ -24339,7 +24393,7 @@ const transportSchemas = {
         "runId": "uuid",
         "number": "integer",
         "decision": "enum(proceed|repair|stop)",
-        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
+        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
         "fixedFindings": "integer",
         "cameBackFindings": "integer",
         "newFindings": "integer",

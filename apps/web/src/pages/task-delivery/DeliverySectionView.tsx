@@ -37,6 +37,7 @@ import type { MergePhase } from "./merge-refusal.ts";
 export type DeliveryViewState = "loading" | "error" | "forbidden" | "ready";
 
 export type DeliverySectionViewProps = Readonly<{
+  taskId: string;
   state: DeliveryViewState;
   model: DeliveryModel | null;
   offline: boolean;
@@ -96,6 +97,7 @@ type NowCopy = Readonly<{
     | "chooseNext"
     | "tellAndMoreTries"
     | "moreTries"
+    | "readDispute"
     | null;
 }>;
 
@@ -331,6 +333,18 @@ function stoppedCopy(
             title: now.findingTitle,
           }),
       );
+    case "dispute_upheld":
+      return {
+        title: t("tasks.delivery.now.stopped.dispute.title"),
+        body: `${
+          now.findingTitle === null
+            ? t("tasks.delivery.now.stopped.dispute.bodyUnnamed")
+            : t("tasks.delivery.now.stopped.dispute.body", {
+              title: now.findingTitle,
+            })
+        } ${t("tasks.delivery.now.stopped.dispute.next")}`,
+        action: "readDispute",
+      };
     case "checks_unavailable":
       return tell(
         t("tasks.delivery.now.stopped.checks.title"),
@@ -422,6 +436,7 @@ export function DeliverySectionView(
     onRetryApprovals,
     onTellBakery,
     state,
+    taskId,
   }: DeliverySectionViewProps,
 ) {
   const { translate: t } = useI18n();
@@ -458,6 +473,7 @@ export function DeliverySectionView(
         {state === "forbidden" && <OutputsNoAccess />}
         {state === "ready" && model !== null && (
           <ReadyView
+            taskId={taskId}
             decisionPhase={decisionPhase}
             lastUpdated={lastUpdated}
             mayGiveMoreTries={mayGiveMoreTries}
@@ -533,7 +549,9 @@ function ReadyView(
     onRetryApprovals,
     onTellBakery,
     trace,
+    taskId,
   }: Readonly<{
+    taskId: string;
     model: DeliveryModel;
     trace: DeliveryTrace | null;
     offline: boolean;
@@ -863,6 +881,31 @@ function ReadyView(
       {t("tasks.delivery.chooseNext.button")}
     </RouterLink>
   );
+  const dispute = model.now.kind === "stopped" ? model.now.dispute : undefined;
+  const disputeLinks = [
+    {
+      key: "review",
+      artifactId: dispute?.reviewArtifactId,
+      label: "tasks.delivery.now.stopped.dispute.openReview",
+    } as const,
+    {
+      key: "fixReport",
+      artifactId: dispute?.fixReportArtifactId,
+      label: "tasks.delivery.now.stopped.dispute.openFixReport",
+    } as const,
+  ].flatMap(({ key, artifactId, label }) =>
+    artifactId
+      ? [
+        <RouterLink
+          key={key}
+          params={{ taskId, artifactId }}
+          to="/tasks/$taskId/artifacts/$artifactId"
+        >
+          {t(label)}
+        </RouterLink>,
+      ]
+      : []
+  );
   const phoneActions = !phone
     ? null
     : copyAction === "goBack"
@@ -873,6 +916,8 @@ function ReadyView(
     ? [tellOutlineButton, moreTriesButton]
     : copyAction === "moreTries"
     ? [moreTriesButton]
+    : copyAction === "readDispute"
+    ? disputeLinks
     : copyAction === "merge"
     ? [mergeButton("primary")]
     : copyAction === "mergeAgain"
@@ -908,6 +953,8 @@ function ReadyView(
     ? <UI.Inline>{tellOutlineButton}{moreTriesButton}</UI.Inline>
     : copyAction === "moreTries"
     ? moreTriesButton
+    : copyAction === "readDispute"
+    ? <UI.Inline>{disputeLinks}</UI.Inline>
     : copyAction === "merge"
     ? mergeButton("primary")
     : copyAction === "mergeAgain"

@@ -232,6 +232,7 @@ export type RunLoopFacts = {
   readonly decisionCount: number;
   /** Decisions already recorded, with the output digest of each failed check. */
   readonly priorDecisions: readonly PriorDecision[];
+  readonly disputedFingerprints: readonly string[];
   /** Every session of every implementing step, all iterations. */
   readonly implementing: readonly ImplementingSession[];
 };
@@ -304,6 +305,37 @@ export async function loadStepOutputs(
   return Object.fromEntries(
     result.rows.map((row) => [row.step_key, row.output]),
   );
+}
+
+async function loadDisputedFingerprints(
+  transaction: PgTransactionClient,
+  input: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly snapshot: unknown;
+    readonly item: ReturnType<typeof loopItemOf>;
+  },
+): Promise<string[]> {
+  const result = await transaction.query<
+    { step_key: string; fingerprint: string }
+  >(
+    `select step.step_key, dispute ->> 'fingerprint' as fingerprint
+       from bakery.run_steps step
+       join bakery.jobs job
+         on job.organization_id = step.organization_id
+        and job.run_step_id = step.id
+       cross join lateral jsonb_array_elements(
+         coalesce(step.output -> 'disputes', '[]'::jsonb)
+       ) as dispute
+      where step.organization_id = $1 and step.run_id = $2
+        and step.status = 'completed' and job.action = 'harness.repair'`,
+    [input.organizationId, input.runId],
+  );
+  return result.rows
+    .filter(({ step_key }) =>
+      loopItemOf(input.snapshot, step_key) === input.item
+    )
+    .map(({ fingerprint }) => fingerprint);
 }
 
 /**
@@ -447,6 +479,12 @@ export async function loadRunLoopFacts(
   return {
     snapshot,
     stepOutputs,
+    disputedFingerprints: await loadDisputedFingerprints(transaction, {
+      organizationId,
+      runId,
+      snapshot,
+      item,
+    }),
     reviewLoop,
     cycleCount: Number(cycles.rows[0]?.count ?? 0),
     decisionCount: decisions.rows.length,

@@ -9210,5 +9210,11 @@
   "tasks.delivery.now.stopped.limitPhaseTitle": "⟦Ɓàķëŕÿ šŧôþþëð ŧô àšķ ÿôû àƀôûŧ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "tasks.delivery.now.stopped.cycles.phaseTitle": "⟦Ɓàķëŕÿ çôûļð ñôŧ ƒïẋ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.timeline.step.onePhaseCheck": "⟦Çĥëçķ ŧĥë þļàñ ĥàš ôñë þĥàšë ŧëšŧ çô⟧",
-  "tasks.conversation.plan.noneToApprove": "⟦Ñô þļàñ ŧô àþþŕôṽë ŧëšŧ⟧"
+  "tasks.conversation.plan.noneToApprove": "⟦Ñô þļàñ ŧô àþþŕôṽë ŧëšŧ⟧",
+  "tasks.delivery.now.stopped.dispute.title": "⟦Ŧĥë ƒïẋ àñð ŧĥë ŕëṽïëŵ ðïšàĝŕëë ŧëšŧ çôþ⟧",
+  "tasks.delivery.now.stopped.dispute.body": "⟦Ŧĥë ƒïẋ šàÿš \"{title}\" ïšñ'ŧ à ŕëàļ þŕôƀļëɱ, àñð ŧĥë ñëẋŧ ŕëṽïëŵ šŧïļļ ƀļôçķš ôñ ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "tasks.delivery.now.stopped.dispute.bodyUnnamed": "⟦Ŧĥë ƒïẋ ðïšþûŧëð à ƀļôçķïñĝ ƒïñðïñĝ, àñð ŧĥë ñëẋŧ ŕëṽïëŵ šŧïļļ ƀļôçķš ôñ ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "tasks.delivery.now.stopped.dispute.next": "⟦Ŕëàð ƀôŧĥ, ŧĥëñ šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.delivery.now.stopped.dispute.openReview": "⟦Ôþëñ ŧĥë ŕëṽïëŵ ŧëš⟧",
+  "tasks.delivery.now.stopped.dispute.openFixReport": "⟦Ôþëñ ŧĥë ƒïẋ ŕëþôŕŧ ŧëšŧ⟧"
 }

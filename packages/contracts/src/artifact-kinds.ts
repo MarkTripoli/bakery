@@ -385,6 +385,11 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
       "What a reviewer found missing, wrong or risky in a document.",
     ),
     markdownDocumentKind(
+      "repair-receipt",
+      "Fix report",
+      "Each blocking finding of a review, answered fixed or disputed with the evidence for the dispute.",
+    ),
+    markdownDocumentKind(
       "verification",
       "Verification",
       "The checks run against the built change and what each one showed.",

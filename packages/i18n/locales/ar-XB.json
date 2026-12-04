@@ -9210,5 +9210,11 @@
   "tasks.delivery.now.stopped.limitPhaseTitle": "⟪Bakery stopped to ask you about phase {number, number}: {title}⟫",
   "tasks.delivery.now.stopped.cycles.phaseTitle": "⟪Bakery could not fix phase {number, number}: {title}⟫",
   "tasks.timeline.step.onePhaseCheck": "⟪Check the plan has one phase⟫",
-  "tasks.conversation.plan.noneToApprove": "⟪No plan to approve⟫"
+  "tasks.conversation.plan.noneToApprove": "⟪No plan to approve⟫",
+  "tasks.delivery.now.stopped.dispute.title": "⟪The fix and the review disagree⟫",
+  "tasks.delivery.now.stopped.dispute.body": "⟪The fix says \"{title}\" isn't a real problem, and the next review still blocks on it.⟫",
+  "tasks.delivery.now.stopped.dispute.bodyUnnamed": "⟪The fix disputed a blocking finding, and the next review still blocks on it.⟫",
+  "tasks.delivery.now.stopped.dispute.next": "⟪Read both, then send a message with Ask agent to start a new run.⟫",
+  "tasks.delivery.now.stopped.dispute.openReview": "⟪Open the review⟫",
+  "tasks.delivery.now.stopped.dispute.openFixReport": "⟪Open the fix report⟫"
 }

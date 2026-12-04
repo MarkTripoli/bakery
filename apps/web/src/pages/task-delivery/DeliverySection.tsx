@@ -363,6 +363,7 @@ export function DeliverySection(
   );
   return (
     <DeliverySectionView
+      taskId={taskId}
       lastUpdated={updatedAt > 0
         ? formatDate(new Date(updatedAt), locale, {
           timeZone,

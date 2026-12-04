@@ -101,13 +101,21 @@ export type StopReason =
   | "stale_evidence"
   | "checks_unavailable"
   | "repeated_blocker"
+  | "dispute_upheld"
   | "repair_cycles_exhausted"
   | "repair_time_exhausted"
   | "repair_budget_exhausted"
   | "reviewer_unavailable"
   | "review_failed";
 
+export type DeliveryDispute = Readonly<{
+  findingBody: string;
+  reviewArtifactId: string | null;
+  fixReportArtifactId: string | null;
+}>;
+
 export type DeliveryDecision = Readonly<{
+  dispute?: DeliveryDispute;
   id: string;
   ordinal: number;
   decision: "proceed" | "repair" | "stop";
@@ -535,6 +543,7 @@ export type NowCard =
       blocking: number;
       unavailableChecks: number;
       findingTitle: string | null;
+      dispute?: DeliveryDispute;
       phase?: DeliveryPhase;
       /** A merge attempt on this pull request merged, so "Nothing was merged." would be false. */
       merged: boolean;
@@ -642,6 +651,7 @@ const STOP_REASONS: ReadonlySet<string> = new Set<StopReason>([
   "stale_evidence",
   "checks_unavailable",
   "repeated_blocker",
+  "dispute_upheld",
   "repair_cycles_exhausted",
   "repair_time_exhausted",
   "repair_budget_exhausted",
@@ -659,6 +669,7 @@ const SEVERITY_ORDER: Readonly<Record<FindingSeverity, number>> = {
 /** The stops that are about findings a person can accept anyway. */
 const FINDING_STOPS: ReadonlySet<string> = new Set<StopReason>([
   "repeated_blocker",
+  "dispute_upheld",
   "repair_cycles_exhausted",
   "repair_time_exhausted",
   "repair_budget_exhausted",
@@ -667,6 +678,22 @@ const FINDING_STOPS: ReadonlySet<string> = new Set<StopReason>([
 const DEFAULT_MAX_REPAIRS = 2;
 
 export const shortSha = (sha: string): string => sha.slice(0, 7);
+
+function namedFinding(
+  decision: DeliveryDecision,
+  firstBlockingBody: string | undefined,
+): Readonly<{ findingTitle: string | null; dispute?: DeliveryDispute }> {
+  const dispute = decision.reason === "dispute_upheld"
+    ? decision.dispute
+    : undefined;
+  const body = decision.reason === "dispute_upheld"
+    ? dispute?.findingBody
+    : firstBlockingBody;
+  return {
+    findingTitle: body === undefined ? null : findingTitle(body),
+    ...(dispute ? { dispute } : {}),
+  };
+}
 
 const byCreatedAt = <T extends { createdAt: string }>(
   left: T,
@@ -1338,7 +1365,7 @@ function nowCard(
         blocking: latestDecision.blockingFingerprints.length ||
           blocking.length,
         unavailableChecks: checks.unavailable,
-        findingTitle: blocking[0] ? findingTitle(blocking[0].body) : null,
+        ...namedFinding(latestDecision, blocking[0]?.body),
         ...(input.phase ? { phase: input.phase } : {}),
         merged,
       };
