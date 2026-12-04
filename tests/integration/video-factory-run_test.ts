@@ -1069,6 +1069,7 @@ Deno.test("the video read shows spend against the cap, the six stages, each scen
           shows: string | null;
           state: string;
           startedAt: string | null;
+          durationMs: number | null;
           costUsd: string | null;
         }[];
         cuts: {
@@ -1108,8 +1109,36 @@ Deno.test("the video read shows spend against the cap, the six stages, each scen
       for (const scene of read.scenes) {
         assertEquals(scene.state, "ready", shown);
         assert(scene.startedAt !== null, shown);
-        assert(Number(scene.costUsd) > 0, shown);
+        assertEquals(scene.costUsd, "0.400000", shown);
+        assertEquals(scene.durationMs, 1000, shown);
       }
+      const settled = (await fixture.pgDatabase.query<
+        { settled: string; reserved: string; scope: string }
+      >(
+        "select r.settled_usd::text as settled, r.reserved_usd::text as reserved, a.scope from bakery.budget_reservations r join bakery.budget_accounts a on a.id = r.budget_account_id join bakery.run_steps s on s.organization_id = r.organization_id and s.id = r.run_step_id where s.run_id = $1 and s.step_key ~ 'clip$' order by a.scope",
+        [run.id],
+      )).rows;
+      assertEquals(
+        settled.map((row) => [row.scope, row.reserved, row.settled]),
+        [
+          ["installation", "0.500000", "0.400000"],
+          ["installation", "0.500000", "0.400000"],
+          ["run", "0.500000", "0.400000"],
+          ["run", "0.500000", "0.400000"],
+        ],
+        shown,
+      );
+      const account = (await fixture.pgDatabase.query<
+        { settled: string; reserved: string }
+      >(
+        "select settled_usd::text as settled, reserved_usd::text as reserved from bakery.budget_accounts where scope = 'run' and run_id = $1",
+        [run.id],
+      )).rows[0]!;
+      assertEquals(
+        Number(read.spentUsd),
+        Number(account.settled) + Number(account.reserved),
+        shown,
+      );
       assertEquals(
         read.cuts.map((cut) => [cut.number, cut.publicationStatus]),
         [[2, "current"], [1, "current"]],

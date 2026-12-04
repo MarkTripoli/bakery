@@ -4,7 +4,9 @@ import {
   workflowPresetById,
   type WorkflowPresetDefinition,
 } from "../../packages/contracts/src/workflow-presets.ts";
+import { reportedToolCostMicroUsd } from "../../apps/server/src/modules/work/budget.ts";
 import {
+  clipDurationMs,
   mediaReadFor,
   mediaStages,
   repeatedItems,
@@ -153,4 +155,30 @@ Deno.test("a run is stopped at the cap only when it ended on a cap refusal (#442
     stoppedAtCap(true, [{ error: { code: "TOOL_CALL_EFFECT_FAILED" } }]),
     false,
   );
+});
+
+Deno.test("a scene's clip length is the probed video's when the clip step saved one, else what the provider reported (#442)", () => {
+  const reported = { result: { clip: "clip-1", durationMs: 4000 } };
+  assertEquals(
+    clipDurationMs({ output: reported, clip_duration_ms: "6000" }),
+    6000,
+  );
+  assertEquals(
+    clipDurationMs({ output: reported, clip_duration_ms: null }),
+    4000,
+  );
+  assertEquals(clipDurationMs({ output: {}, clip_duration_ms: null }), null);
+});
+
+Deno.test("a tool's settled cost is the cost the provider reported in its answer (#442)", () => {
+  assertEquals(
+    reportedToolCostMicroUsd({
+      result: { state: "succeeded", result: { costUsd: 0.4 } },
+    }),
+    400000n,
+  );
+  assertEquals(reportedToolCostMicroUsd({ costUsd: 0 }), 0n);
+  assertEquals(reportedToolCostMicroUsd({ costUsd: -1 }), null);
+  assertEquals(reportedToolCostMicroUsd({ costUsd: "0.4" }), null);
+  assertEquals(reportedToolCostMicroUsd({ result: { clip: "clip-1" } }), null);
 });

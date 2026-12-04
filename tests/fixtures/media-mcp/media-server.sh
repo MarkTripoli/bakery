@@ -39,7 +39,7 @@ const tools = [
 const clips = new Map();
 const answer = (name, args) => {
   if (name === "generate_clip") {
-    clips.set(args.requestKey, { clip: "clip-" + (clips.size + 1), costUsd: COST.generate_clip });
+    clips.set(args.requestKey, { clip: "clip-" + (clips.size + 1), durationMs: 1000, costUsd: COST.generate_clip });
     return { accepted: true, requestKey: args.requestKey };
   }
   if (name === "clip_status") {

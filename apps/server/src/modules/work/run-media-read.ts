@@ -26,6 +26,7 @@ type StepRow = Readonly<{
   error: unknown;
   started_at: Date | null;
   cost_usd: string | null;
+  clip_duration_ms: string | null;
 }>;
 
 type StepStatus = Readonly<{ step_key: string; status: string }>;
@@ -170,6 +171,14 @@ export function sceneRows<Step extends StepStatus>(
   }));
 }
 
+export function clipDurationMs(
+  step: Readonly<{ output: unknown; clip_duration_ms: string | null }>,
+): number | null {
+  return step.clip_duration_ms === null
+    ? findNumber(step.output, "durationMs")
+    : Number(step.clip_duration_ms);
+}
+
 export function stoppedAtCap(
   runFinished: boolean,
   steps: readonly Readonly<{ error: unknown }>[],
@@ -217,10 +226,27 @@ export async function readRunMedia(
             step.error, step.started_at,
             (select sum(coalesce(r.settled_usd, r.reserved_usd))::text
                from bakery.budget_reservations r
+               join bakery.budget_accounts account
+                 on account.id = r.budget_account_id
+                and account.scope = 'run'
               where r.organization_id = step.organization_id
                 and r.run_step_id = step.id
                 and (r.settled_usd is not null or r.status = 'held'))
-              as cost_usd
+              as cost_usd,
+            (select probe.duration_ms::text
+               from bakery.artifact_versions version
+               join bakery.artifacts artifact
+                 on artifact.organization_id = version.organization_id
+                and artifact.id = version.artifact_id
+                and artifact.artifact_type = 'video'
+               join bakery.blob_probes probe
+                 on probe.organization_id = version.organization_id
+                and probe.artifact_version_id = version.id
+              where version.organization_id = step.organization_id
+                and version.run_step_id = step.id
+                and probe.duration_ms is not null
+              order by version.created_at desc, version.id desc
+              limit 1) as clip_duration_ms
        from bakery.run_steps step
       where step.organization_id = $1 and step.run_id = $2
       order by step.step_key, step.iteration desc, step.created_at desc`,
@@ -312,9 +338,7 @@ export async function readRunMedia(
         state,
         startedAt: step.started_at?.toISOString() ?? null,
         reason: state === "failed" ? failureReason(step.error) : null,
-        durationMs: state === "ready"
-          ? findNumber(step.output, "durationMs")
-          : null,
+        durationMs: state === "ready" ? clipDurationMs(step) : null,
         costUsd: step.cost_usd,
       };
     }),

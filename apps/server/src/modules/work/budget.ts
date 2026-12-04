@@ -1090,9 +1090,26 @@ export async function reserveToolCallCost(
   };
 }
 
+export function reportedToolCostMicroUsd(
+  output: unknown,
+  depth = 0,
+): bigint | null {
+  if (typeof output !== "object" || output === null || depth > 5) return null;
+  const own = (output as Record<string, unknown>).costUsd;
+  if (typeof own === "number" && Number.isFinite(own) && own >= 0) {
+    return parseMicroUsd(own.toFixed(6), "reported_tool_cost");
+  }
+  for (const child of Object.values(output)) {
+    const found = reportedToolCostMicroUsd(child, depth + 1);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
 async function settleToolCallCostIntent(
   transaction: PgTransactionClient,
   intent: ToolCallCostIntentRow,
+  reportedMicros: bigint | null = null,
 ): Promise<void> {
   if (intent.status === "settled") return;
   if (intent.status !== "held") conflict("budget_reservation_not_held");
@@ -1126,6 +1143,11 @@ async function settleToolCallCostIntent(
     "stored_reserved_usd",
   );
   const amount = formatMicroUsd(amountMicros);
+  const charged = formatMicroUsd(
+    reportedMicros !== null && reportedMicros < amountMicros
+      ? reportedMicros
+      : amountMicros,
+  );
   for (const reservation of reservations) {
     if (
       reservation.status !== "held" ||
@@ -1137,20 +1159,20 @@ async function settleToolCallCostIntent(
     const updated = await transaction.query(
       `update bakery.budget_accounts
           set reserved_usd = reserved_usd - $2::numeric,
-              settled_usd = settled_usd + $2::numeric,
+              settled_usd = settled_usd + $3::numeric,
               updated_at = now(), version = version + 1
         where id = $1 and reserved_usd >= $2::numeric
         returning id`,
-      [reservation.budgetAccountId, amount],
+      [reservation.budgetAccountId, amount, charged],
     );
     if (!updated.rows[0]) conflict("budget_reservation_balance_invalid");
     const settled = await transaction.query(
       `update bakery.budget_reservations
-          set settled_usd = reserved_usd, status = 'settled',
+          set settled_usd = $3::numeric, status = 'settled',
               updated_at = now(), version = version + 1
         where organization_id = $1 and id = $2 and status = 'held'
         returning id`,
-      [intent.organizationId, reservation.id],
+      [intent.organizationId, reservation.id, charged],
     );
     if (!settled.rows[0]) conflict("budget_reservation_not_held");
   }
@@ -1166,7 +1188,11 @@ async function settleToolCallCostIntent(
 
 export async function settleToolCallCost(
   transaction: PgTransactionClient,
-  options: Readonly<{ organizationId: string; intentId: string }>,
+  options: Readonly<{
+    organizationId: string;
+    intentId: string;
+    reportedMicros?: bigint | null;
+  }>,
 ): Promise<void> {
   const result = await transaction.query<ToolCallCostIntentRow>(
     `select id, organization_id as "organizationId", run_id as "runId",
@@ -1182,7 +1208,11 @@ export async function settleToolCallCost(
   );
   const intent = result.rows[0];
   if (!intent) conflict("budget_intent_missing");
-  await settleToolCallCostIntent(transaction, intent);
+  await settleToolCallCostIntent(
+    transaction,
+    intent,
+    options.reportedMicros ?? null,
+  );
 }
 
 export async function settleExistingToolCallCost(
