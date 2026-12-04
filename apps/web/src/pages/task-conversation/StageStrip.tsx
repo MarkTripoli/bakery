@@ -37,6 +37,8 @@ export function planningOnlyHintKey(on: boolean, runCurrent: boolean) {
     : "tasks.conversation.stage.planningOnlyHint.off";
 }
 
+const SUMMARY_VARIANT = { danger: "error", muted: "caption" } as const;
+
 export function StageStrip(
   {
     compact = false,
@@ -64,7 +66,7 @@ export function StageStrip(
         summary={compact
           ? (
             <>
-              <UI.Text variant="captionInk">
+              <UI.Text variant={tone ? SUMMARY_VARIANT[tone] : "captionInk"}>
                 {`${t(`tasks.conversation.stage.${current}`)} · ${
                   ended ??
                     (wait(current) === "human_approval"

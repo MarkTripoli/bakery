@@ -2205,6 +2205,7 @@ for (
       "color",
       ink,
     );
+    await expect(strip.getByText(words)).toHaveCSS("color", ink);
   });
 }
 
