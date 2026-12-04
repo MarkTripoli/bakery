@@ -757,24 +757,40 @@ export function createFileSearchHandler(
       });
       if (readRow !== null) await recordStepRead(transaction, readRow);
     }
-    const paths = new Map<string, string>();
+    const places = new Map<string, { path: string; folders: string[] }>();
     if (treeIds.length > 0) {
-      const found = await transaction.query<{ leaf: string; path: string }>(
+      const found = await transaction.query<
+        { leaf: string; path: string; shown: string[] }
+      >(
         `with recursive up as (
-           select e.id as leaf, e.id, e.parent_id, e.name, 0 as depth
+           select e.id as leaf, e.id, e.parent_id, e.name, e.system_key,
+                  0 as depth
              from bakery.storage_entries e
             where e.organization_id = $1 and e.id = any($2::uuid[])
            union all
-           select up.leaf, e.id, e.parent_id, e.name, up.depth + 1
+           select up.leaf, e.id, e.parent_id, e.name, e.system_key,
+                  up.depth + 1
              from bakery.storage_entries e
              join up on e.id = up.parent_id
             where e.organization_id = $1
          )
-         select leaf, '/' || string_agg(name, '/' order by depth desc) as path
-           from up group by leaf`,
+         select up.leaf,
+                '/' || string_agg(up.name, '/' order by up.depth desc) as path,
+                array_agg(coalesce(task.title, up.name)
+                  order by up.depth desc) as shown
+           from up
+           left join bakery.tasks task
+             on task.organization_id = $1
+            and up.system_key = 'task:' || task.id::text
+          group by up.leaf`,
         [organizationId, treeIds],
       );
-      for (const row of found.rows) paths.set(row.leaf, row.path);
+      for (const row of found.rows) {
+        places.set(row.leaf, {
+          path: row.path,
+          folders: row.shown.slice(0, -1),
+        });
+      }
     }
 
     return {
@@ -785,8 +801,9 @@ export function createFileSearchHandler(
           entryId: row.entry_id,
           itemId: row.item_id,
           path: row.source === "files"
-            ? paths.get(row.sort_id) ?? `/${row.name}`
+            ? places.get(row.sort_id)?.path ?? `/${row.name}`
             : row.library_path!,
+          folderNames: places.get(row.sort_id)?.folders ?? [],
           name: row.name,
           kind: row.kind,
           mediaType: row.media_type,

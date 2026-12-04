@@ -42,8 +42,14 @@ export function FileDetails(
     opened,
     onOpenView,
     onCloseView,
+    onNewVersion,
+    uploadRows,
+    location,
   }: {
+    readonly onNewVersion?: () => void;
+    readonly uploadRows?: ReactNode;
     readonly file: StorageFolderItem;
+    readonly location: string;
     /** On a phone the file is a page of its own, with a back link. */
     readonly phone: boolean;
     readonly backLabel: string;
@@ -149,6 +155,9 @@ export function FileDetails(
     mismatch: bytesMismatch,
     contentRemoved: shown?.contentRemoved ?? file.contentRemoved,
   });
+
+  const moreShown = onNewVersion !== undefined ||
+    (phone && !downloadWithheld);
 
   const day = (value: string) =>
     formatDate(new Date(value), locale, { dateStyle: "medium", timeZone });
@@ -286,6 +295,10 @@ export function FileDetails(
         )
         : null}
       <UI.DescriptionList>
+        <UI.DescriptionItem
+          title={translate("files.detail.location")}
+          description={location}
+        />
         <UI.DescriptionItem
           title={translate("files.detail.kind")}
           description={file.kindName ?? "—"}
@@ -474,12 +487,9 @@ export function FileDetails(
         )
         : null}
       <UI.Inline variant="between" gap="compact" data-header="named">
-        <UI.Stack gap="none">
-          <UI.Heading level="section">
-            {file.displayName ?? file.name}
-          </UI.Heading>
-          <UI.Text variant="caption">{file.path}</UI.Text>
-        </UI.Stack>
+        <UI.Heading level="section">
+          {file.displayName ?? file.name}
+        </UI.Heading>
         {phone ? null : (
           <UI.Button variant="secondary" onClick={onClose}>
             {translate("files.details.close")}
@@ -560,7 +570,7 @@ export function FileDetails(
                 : translate("files.action.downloadVersion")}
             </UI.Button>
           )}
-        {phone && !downloadWithheld
+        {moreShown
           ? (
             <UI.Button
               variant="secondary"
@@ -571,31 +581,53 @@ export function FileDetails(
             </UI.Button>
           )
           : (
-            <UI.Button
-              variant="secondary"
-              aria-label={translate("files.action.copyPathLabel", {
-                name: file.name,
-              })}
-              onClick={() => void copyPath()}
+            <UI.Tooltip
+              variant="description"
+              align="end"
+              content={translate("files.action.copyPathHelp")}
             >
-              {copy === "copied"
-                ? translate("files.action.copied")
-                : translate("files.action.copyPath")}
-            </UI.Button>
+              <UI.Button
+                variant="secondary"
+                aria-label={translate("files.action.copyPathLabel", {
+                  name: file.name,
+                })}
+                onClick={() => void copyPath()}
+              >
+                {copy === "copied"
+                  ? translate("files.action.copied")
+                  : translate("files.action.copyPath")}
+              </UI.Button>
+            </UI.Tooltip>
           )}
       </UI.Inline>
-      {phone && moreOpen && !downloadWithheld
+      {moreShown && moreOpen
         ? (
-          <UI.Menu
-            aria-label={translate("files.action.moreLabel")}
-            items={[{
-              id: "copy",
-              label: translate("files.action.copyPath"),
-            }]}
-            onSelect={() => void copyPath()}
-          />
+          <UI.Stack gap="compact">
+            <UI.Menu
+              aria-label={translate("files.action.moreLabel")}
+              items={[
+                { id: "copy", label: translate("files.action.copyPath") },
+                ...(onNewVersion === undefined ? [] : [{
+                  id: "newVersion",
+                  label: translate("files.upload.newVersion"),
+                }]),
+              ]}
+              onSelect={(id) => {
+                if (id !== "newVersion") {
+                  void copyPath();
+                  return;
+                }
+                setMoreOpen(false);
+                onNewVersion?.();
+              }}
+            />
+            <UI.Text variant="caption">
+              {translate("files.action.copyPathHelp")}
+            </UI.Text>
+          </UI.Stack>
         )
         : null}
+      {uploadRows}
       {copy === "failed"
         ? (
           <UI.Text variant="muted" role="status">
@@ -603,7 +635,7 @@ export function FileDetails(
           </UI.Text>
         )
         : null}
-      {copy === "copied" && phone
+      {copy === "copied" && moreShown
         ? (
           <UI.Text variant="muted" role="status">
             {translate("files.action.copied")}

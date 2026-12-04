@@ -13,6 +13,7 @@ import {
   createWorkerScope,
 } from "../helpers/worker-execution.ts";
 import { signSessionCookie } from "../helpers/auth.ts";
+import { ensureWorkItemFolder } from "../../apps/server/src/modules/knowledge/storage-tree.ts";
 
 /**
  * Another active developer in the fixture's organization, with a live
@@ -390,5 +391,64 @@ Deno.test("nothing crosses organizations", () =>
       );
     } finally {
       await closeWorkerOrganization(fixture.pgDatabase, foreign.organizationId);
+    }
+  }));
+
+Deno.test("a hit in a work item folder names the folder by its task's title (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const own = await createWorkerScope(fixture, "search-446", fixture);
+    const { organizationId, principalId } = own;
+    try {
+      const applicationId = crypto.randomUUID();
+      const conversationId = crypto.randomUUID();
+      const taskId = crypto.randomUUID();
+      await fixture.pgDatabase.query(
+        `insert into bakery.applications (id, organization_id, slug, name)
+         values ($1, $2, 'web', 'Web')`,
+        [applicationId, organizationId],
+      );
+      await fixture.pgDatabase.query(
+        `insert into bakery.conversations
+           (id, organization_id, application_id, title, created_by)
+         values ($1, $2, $3, 'Login', $4)`,
+        [conversationId, organizationId, applicationId, principalId],
+      );
+      await fixture.pgDatabase.query(
+        `insert into bakery.tasks
+           (id, organization_id, application_id, conversation_id, title,
+            task_type, status, priority, created_by)
+         values ($1, $2, $3, $4, 'Fix the login redirect', 'feature',
+                 'active', 50, $5)`,
+        [taskId, organizationId, applicationId, conversationId, principalId],
+      );
+      const folderId = await ensureWorkItemFolder({
+        query: async <Row>(sql: string, params: unknown[] = []) => ({
+          rows: (await fixture.pgDatabase.query(sql, params))
+            .rows as unknown as Row[],
+        }),
+      }, { organizationId, taskId });
+      const folder = (await fixture.pgDatabase.query<{ name: string }>(
+        "select name from bakery.storage_entries where id = $1",
+        [folderId],
+      )).rows[0].name;
+      const path = `/projects/web/artifacts/${folder}/attachments/redirect.txt`;
+      await ok(await put(fixture, path, "notes", { organizationId }));
+
+      const page = await ok(
+        await call(fixture, "GET", "/v1/files/search?query=redirect", {
+          organizationId,
+        }),
+      );
+      const hit = (page.items as Json[]).find((item) => item.path === path);
+      assert(hit, JSON.stringify(page.items));
+      assertEquals(hit.folderNames, [
+        "projects",
+        "web",
+        "artifacts",
+        "Fix the login redirect",
+        "attachments",
+      ]);
+    } finally {
+      await closeWorkerOrganization(fixture.pgDatabase, organizationId);
     }
   }));
