@@ -12,7 +12,12 @@ import {
 } from "@bakery/persistence/repository-admission";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { activeLoopElapsedMs } from "../work/human-approval-store.ts";
-import { loopSnapshotOf, planNextCycleUsd } from "./plan-run-view.ts";
+import {
+  isInLoopItem,
+  loopItemOf,
+  loopSnapshotOf,
+  planNextCycleUsd,
+} from "./plan-run-view.ts";
 import type {
   DecisionBudget,
   DecisionReviewStatus,
@@ -249,6 +254,7 @@ type DecisionRow = {
   decision: DeliveryDecisionKind;
   blocking_fingerprints: unknown;
   failed_checks: unknown;
+  review_step_key: string | null;
 };
 
 function stringArray(value: unknown, what: string): string[] {
@@ -308,7 +314,11 @@ export async function loadStepOutputs(
  */
 export async function loadRunLoopFacts(
   transaction: PgTransactionClient,
-  input: { readonly organizationId: string; readonly runId: string },
+  input: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly reviewStepKey?: string;
+  },
 ): Promise<RunLoopFacts> {
   const { organizationId, runId } = input;
   const run = await transaction.query<RunRow>(
@@ -324,11 +334,6 @@ export async function loadRunLoopFacts(
     runId,
     snapshot: runRow.snapshot,
   });
-  // The policy frozen at admission, raised by what a person allowed since.
-  const reviewLoop = withAllowances(
-    reviewLoopFromSnapshot(snapshot),
-    await loadRepairAllowances(transaction, input),
-  );
   const stepOutputs = await loadStepOutputs(transaction, input);
 
   const cycles = await transaction.query<{ count: string }>(
@@ -337,10 +342,18 @@ export async function loadRunLoopFacts(
     [organizationId, runId],
   );
   const decisions = await transaction.query<DecisionRow>(
-    `select ordinal, decision, blocking_fingerprints, failed_checks
-       from bakery.delivery_decisions
-      where organization_id = $1 and run_id = $2
-      order by ordinal`,
+    `select decision.ordinal, decision.decision,
+            decision.blocking_fingerprints, decision.failed_checks,
+            step.step_key as review_step_key
+       from bakery.delivery_decisions decision
+       left join bakery.review_cycles cycle
+         on cycle.organization_id = decision.organization_id
+        and cycle.id = decision.review_cycle_id
+       left join bakery.run_steps step
+         on step.organization_id = cycle.organization_id
+        and step.id = cycle.run_step_id
+      where decision.organization_id = $1 and decision.run_id = $2
+      order by decision.ordinal`,
     [organizationId, runId],
   );
 
@@ -364,7 +377,20 @@ export async function loadRunLoopFacts(
     );
     for (const row of rows.rows) digests.set(row.id, row.output_digest);
   }
-  const priorDecisions: PriorDecision[] = refs.map(({ row, checks }) => ({
+  const item = loopItemOf(
+    snapshot,
+    input.reviewStepKey ?? decisions.rows.at(-1)?.review_step_key ?? null,
+  );
+  const reviewLoop = withAllowances(
+    reviewLoopFromSnapshot(snapshot),
+    (await loadRepairAllowances(transaction, input)).filter(({ repeatKey }) =>
+      isInLoopItem(item, repeatKey)
+    ),
+  );
+  const inItem = refs.filter(({ row }) =>
+    loopItemOf(snapshot, row.review_step_key) === item
+  );
+  const priorDecisions: PriorDecision[] = inItem.map(({ row, checks }) => ({
     ordinal: row.ordinal,
     decision: row.decision,
     blockingFingerprints: stringArray(

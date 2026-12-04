@@ -293,7 +293,7 @@ export function PluginPage({ installId }: { readonly installId: string }) {
       <UI.SettingsContent data-testid="plugin">
         {loading
           ? (
-            <LoadingArea>
+            <LoadingArea page>
               <UI.Skeleton shape="row" />
             </LoadingArea>
           )

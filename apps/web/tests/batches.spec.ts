@@ -13,6 +13,7 @@ import {
 import { MOCK_PRINCIPAL_ID } from "./helpers/mock-session.ts";
 import { uuid } from "./helpers/issues-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
@@ -111,6 +112,10 @@ for (
       await failing.goto("/issues/batches");
       await expect(failing.getByText("Batches could not be loaded."))
         .toBeVisible();
+      await expectScene(
+        failing.locator('[data-ui-component="errorState"]'),
+        "server-error",
+      );
       await expect(failing.getByRole("button", { name: "Try again" }))
         .toBeVisible();
       await failing.close();

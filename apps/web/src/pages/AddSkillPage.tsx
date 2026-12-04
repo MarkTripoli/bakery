@@ -405,7 +405,7 @@ export function AddSkillPage() {
         {header}
         {access.isPending
           ? (
-            <LoadingArea>
+            <LoadingArea page>
               <UI.Skeleton shape="row" />
             </LoadingArea>
           )

@@ -1,5 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
+import { Scene } from "../atoms/Scene.tsx";
+import type { SceneId } from "../brand/scene-assets.ts";
 import "../feedback.css";
 
 export type ErrorStateProps =
@@ -9,6 +11,7 @@ export type ErrorStateProps =
     description?: ReactNode;
     /** The title's heading level. Defaults to 1 for a `page` and 2 for a `region`; a boxed error that is the page's only content passes 1. */
     headingLevel?: 1 | 2;
+    scene?: SceneId;
     state?: "default" | "retrying";
     title: ReactNode;
     variant?: "region" | "page";
@@ -20,6 +23,7 @@ export function ErrorState(
     action,
     description,
     headingLevel,
+    scene,
     state = "default",
     title,
     variant = "region",
@@ -41,6 +45,7 @@ export function ErrorState(
       data-state={state}
       data-variant={variant}
     >
+      {scene ? <Scene scene={scene} /> : null}
       <Title className="ui-feedback-title">{title}</Title>
       {description
         ? <div className="ui-feedback-description">{description}</div>

@@ -15,6 +15,7 @@ import {
 import type { JobAssignment, JsonValue } from "./types.ts";
 import { registeredWorkerActionInputSchema } from "../../../packages/contracts/src/contracts.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
+import { DocumentPhaseSchema } from "../../../packages/contracts/src/artifact-kinds.ts";
 
 const POLL_INTERVAL_MS = 50;
 /** Git's empty tree id: the base when a strict profile pins no source commit. */
@@ -63,15 +64,19 @@ function sleep(milliseconds: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** Deterministic patch derived only from the plan artifact version it follows. */
-export function scriptedPatch(planArtifact: string): Uint8Array {
+export function scriptedPatch(
+  planArtifact: string,
+  phase?: unknown,
+): Uint8Array {
+  const parsed = DocumentPhaseSchema.safeParse(phase);
+  const scope = parsed.success ? `, phase ${parsed.data.number}` : "";
   return encoder.encode([
     "diff --git a/BAKERY_SCRIPTED_HARNESS.md b/BAKERY_SCRIPTED_HARNESS.md",
     "new file mode 100644",
     "--- /dev/null",
     "+++ b/BAKERY_SCRIPTED_HARNESS.md",
     "@@ -0,0 +1 @@",
-    `+Scripted harness patch following plan artifact ${planArtifact}.`,
+    `+Scripted harness patch following plan artifact ${planArtifact}${scope}.`,
     "",
   ].join("\n"));
 }
@@ -157,7 +162,7 @@ async function executeScripted(
   if (!await waitForRelease(dir, assignment, signal)) {
     return provenCanceledOutcome();
   }
-  const patch = scriptedPatch(planArtifact);
+  const patch = scriptedPatch(planArtifact, input?.phase);
   const patchDigest = await digestHex("SHA-256", patch);
   const headSha = await digestHex("SHA-1", patch);
   const baseSha = profile.data.baseSha ?? EMPTY_TREE_SHA;

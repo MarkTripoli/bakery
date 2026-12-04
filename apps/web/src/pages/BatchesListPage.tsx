@@ -24,7 +24,7 @@ import { issueNumber, type IssueRow } from "./issue-state.ts";
 import { say } from "./batches/say.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 /** Batches are read 25 at a time. */
 const PAGE_SIZE = 25;
@@ -194,7 +194,8 @@ export function BatchesListPage() {
     body = <NoAccess page={translate("batches.title" as never)} />;
   } else if (list.isError) {
     body = (
-      <UI.ErrorState
+      <LoadFailed
+        error={list.error}
         variant="region"
         title={translate("batches.error.title" as never)}
         action={
@@ -209,7 +210,7 @@ export function BatchesListPage() {
     );
   } else if (list.isPending) {
     body = (
-      <LoadingArea>
+      <LoadingArea page>
         <UI.Stack
           gap="standard"
           role="list"

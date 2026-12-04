@@ -76,7 +76,11 @@ import {
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
-import { LoadingArea, OfflineRead } from "../shell/offline-read.tsx";
+import {
+  LoadFailed,
+  LoadingArea,
+  OfflineRead,
+} from "../shell/offline-read.tsx";
 
 /** Restore the same authenticated organization used by the existing composer. */
 export function TasksPage(
@@ -359,6 +363,7 @@ function InboxResults(
   const emptyBlock = noFilters
     ? (
       <UI.EmptyState
+        scene="empty-tasks"
         title={t("tasks.queue.empty.none.title")}
         description={t("tasks.queue.empty.none.body")}
         action={
@@ -374,6 +379,7 @@ function InboxResults(
     )
     : (
       <UI.EmptyState
+        scene="empty-search"
         title={t("tasks.queue.empty.match.title")}
         description={t("tasks.queue.empty.match.body")}
         action={clearFilters}
@@ -392,6 +398,7 @@ function InboxResults(
   const stateBlock = failed
     ? (
       <UI.ErrorState
+        scene="server-error"
         title={t("tasks.error.title")}
         description={t("tasks.error.description")}
         action={
@@ -416,7 +423,7 @@ function InboxResults(
         ? outOfDate
         : <UI.Stack gap="standard">{outOfDate}{emptyBlock}</UI.Stack>
       : state === "offline"
-      ? <OfflineRead message={t("shell.states.areaOfflineWork")} />
+      ? <OfflineRead message={t("shell.states.areaOfflineWork")} page />
       : skeleton
     : state === "loading"
     ? (hasRows ? undefined : skeleton)
@@ -766,10 +773,11 @@ function Detail(
           />
         )
         : !online
-        ? <OfflineRead message={t("shell.states.areaOfflineTask")} />
+        ? <OfflineRead message={t("shell.states.areaOfflineTask")} page />
         : query.isError || scopeFailure !== null
         ? (
-          <UI.ErrorState
+          <LoadFailed
+            error={query.error}
             title={t("tasks.detail.failed.title")}
             description={t("tasks.error.description")}
             action={

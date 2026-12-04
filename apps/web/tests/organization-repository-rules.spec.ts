@@ -11,6 +11,7 @@ import {
   ruleRow,
   rulesRegion,
 } from "./helpers/repository-rules-fixtures.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 const PAGE_PATH = "/settings/organization/repository-rules";
 const AUTHOR_ID = "00000000-0000-4000-8000-0000000000a1";
@@ -273,6 +274,10 @@ test.describe("organization repository rules", () => {
         hasText: "The repository rules could not be loaded.",
       }),
     ).toBeVisible();
+    await expectScene(
+      page.locator('[data-ui-component="errorState"]'),
+      "server-error",
+    );
     await shot(page, "rules-load-error");
     state.readStatus = 200;
     await page.getByRole("button", { name: "Try again" }).click();

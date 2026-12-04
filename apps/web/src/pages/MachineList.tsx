@@ -162,6 +162,7 @@ export function MachineList(
   if (loading && rows.length === 0) {
     return (
       <LoadingArea
+        page
         offlineMessage={translate("shell.states.areaOfflineMachines" as never)}
       >
         <UI.Text variant="muted" role="status">

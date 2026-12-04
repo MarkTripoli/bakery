@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { followInApp, goOffline } from "./helpers/go-offline.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
@@ -380,6 +381,9 @@ for (
         );
         await sandboxFixture(page, { providers: [provider()] });
         await page.goto("/settings/appearance");
+        await expect(
+          page.getByRole("heading", { level: 1, name: "Appearance" }),
+        ).toBeVisible();
         await page.waitForLoadState("networkidle");
         await goOffline(page);
         await followInApp(page, target.path);
@@ -390,6 +394,7 @@ for (
         );
         await expect(main.locator("[data-ui-component=skeleton]"))
           .toHaveCount(0);
+        await expectScene(main, "offline");
         if (viewport.name === "desktop") {
           await expect(
             page.getByRole("navigation", { name: "Breadcrumb" })

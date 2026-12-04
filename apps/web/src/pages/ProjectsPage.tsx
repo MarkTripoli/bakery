@@ -281,6 +281,7 @@ export function ProjectsPage() {
           : loading
           ? (
             <LoadingArea
+              page
               offlineMessage={translate(
                 "shell.states.areaOfflineProjects" as never,
               )}
@@ -298,6 +299,7 @@ export function ProjectsPage() {
           : loadFailed
           ? (
             <UI.ErrorState
+              scene={loadOffline ? "offline" : "server-error"}
               title={translate(
                 (loadOffline
                   ? "projects.list.offlineTitle"

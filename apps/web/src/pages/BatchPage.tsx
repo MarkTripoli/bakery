@@ -48,7 +48,7 @@ import { say } from "./batches/say.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/issues/batches";
 const NEW_BATCH_PATH = "/issues/batches/new";
@@ -163,7 +163,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
     return (
       <>
         <ShellActiveNavigation id="issues" />
-        <LoadingArea>
+        <LoadingArea page>
           <UI.Stack
             gap="spacious"
             aria-busy="true"
@@ -194,7 +194,8 @@ export function BatchPage({ batchId }: { batchId: string }) {
             </UI.AlertBanner>
           )
           : (
-            <UI.ErrorState
+            <LoadFailed
+              error={query.error}
               headingLevel={1}
               title={translate("batches.page.error" as never)}
               action={

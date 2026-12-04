@@ -298,7 +298,7 @@ export function NotificationsPage(
         : null}
       {list.isPending
         ? (
-          <LoadingArea>
+          <LoadingArea page>
             <UI.Stack gap="compact">
               {Array.from({ length: 6 }).map((_, index) => (
                 <UI.Skeleton key={index} shape="text" />

@@ -45418,6 +45418,36 @@ export const clientManifest = {
                   "additionalProperties": false,
                   "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
                 }
+              },
+              "currentPhase": {
+                "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -46025,6 +46055,36 @@ export const clientManifest = {
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    },
+                    "phase": {
+                      "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -64844,6 +64904,36 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              },
+              "phase": {
+                "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -68717,6 +68807,36 @@ export const clientManifest = {
             "additionalProperties": false,
             "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
           }
+        },
+        "currentPhase": {
+          "description": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -125033,6 +125153,36 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+              },
+              "phase": {
+                "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                  }
+                },
+                "required": [
+                  "number",
+                  "total",
+                  "title"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -125430,6 +125580,36 @@ export const clientManifest = {
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
                       "description": "The most this loop can run; in a team the turn equal to it is the deciding one."
+                    },
+                    "phase": {
+                      "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [

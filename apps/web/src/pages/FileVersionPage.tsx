@@ -65,7 +65,7 @@ export function FileVersionPage({ versionId }: { readonly versionId: string }) {
             />
           )
           : (
-            <LoadingArea>
+            <LoadingArea page>
               <UI.Text role="status">
                 {translate("files.version.finding")}
               </UI.Text>
