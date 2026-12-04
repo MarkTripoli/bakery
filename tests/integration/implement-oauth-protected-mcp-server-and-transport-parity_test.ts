@@ -5,6 +5,7 @@ import {
   type Json,
   seed,
 } from "../helpers/account-settings.ts";
+import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import {
   authRequest,
   authTestOrigin,
@@ -160,6 +161,7 @@ Deno.test("a pre-registered client uses PKCE, calls tools, is listed, and revoke
       "bakery_runs_create",
       "bakery_runs_get",
       "bakery_runs_list",
+      "bakery_taskAttachments_upload",
       "bakery_taskDependencies_create",
       "bakery_taskDependencies_delete",
       "bakery_tasks_create",
@@ -1403,4 +1405,181 @@ Deno.test("conversation tools run the REST operation: an MCP-created conversatio
     await cleanupOAuth(fixture, seeded.emails, clientIds);
     await fixture.close();
   }
+});
+
+async function withUploadClient(
+  work: (client: {
+    fixture: Fixture;
+    token: string;
+    run: (name: string, args: Record<string, unknown>) => Promise<ToolCall>;
+  }) => Promise<void>,
+) {
+  const root = await Deno.makeTempDir();
+  const store = new SkillFileStore(root);
+  await store.initialize();
+  const fixture = await openAuthFixture({ skillFileStore: store });
+  const seeded = await seed(fixture, crypto.randomUUID(), false);
+  const clientIds: string[] = [];
+  try {
+    const scope = "bakery:read bakery:operate bakery:admin";
+    const clientId = await registerTestClient(fixture, {
+      scopes: scope.split(" "),
+    });
+    clientIds.push(clientId);
+    const { accessToken } = await connectClient(fixture, {
+      cookie: seeded.adminCookie,
+      clientId,
+      scope,
+    });
+    await work({
+      fixture,
+      token: accessToken,
+      run: (name, args) =>
+        tool(fixture, accessToken, name, {
+          idempotencyKey: crypto.randomUUID(),
+          ...args,
+        }),
+    });
+  } finally {
+    await cleanupOAuth(fixture, seeded.emails, clientIds);
+    await fixture.close();
+    await Deno.remove(root, { recursive: true });
+  }
+}
+
+function written(call: ToolCall): Record<string, unknown> {
+  assertEquals(call.isError, undefined, JSON.stringify(call));
+  return call.structuredContent!.body!;
+}
+
+async function textFile(label: string, lines: number) {
+  const text = `${label} line of an attached file\n`.repeat(lines);
+  const bytes = new TextEncoder().encode(text);
+  const sha256 = Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    (byte) => byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return { content: btoa(text), sizeBytes: bytes.byteLength, sha256 };
+}
+
+Deno.test("an agent attaches a file to a task with the upload tool", async () => {
+  await withUploadClient(async ({ fixture, token, run }) => {
+    const application = written(
+      await run("bakery_applications_create", {
+        slug: "upload-desk",
+        name: "Upload desk",
+        description: "",
+      }),
+    );
+    const task = written(
+      await run("bakery_tasks_create", {
+        applicationId: application.id,
+        taskType: "maintenance",
+        title: "Read the notes",
+        description: "Read the attached notes.",
+      }),
+    );
+    const small = await textFile("small", 8_000);
+    assert(small.content.length > 256 * 1024);
+    const key = crypto.randomUUID();
+    const upload = {
+      id: task.id,
+      name: "notes.txt",
+      mediaType: "text/plain",
+      content: small.content,
+      idempotencyKey: key,
+    };
+    const first = await run("bakery_taskAttachments_upload", upload);
+    const attached = written(first);
+    assertEquals(first.structuredContent?.status, 201);
+    assertEquals(attached.name, "notes.txt");
+    assertEquals(attached.sha256, small.sha256);
+    assertEquals(attached.sizeBytes, small.sizeBytes);
+    assertEquals(
+      written(await run("bakery_taskAttachments_upload", upload)),
+      attached,
+    );
+    const window = written(
+      await run("bakery_artifactVersions_extract", { id: attached.versionId }),
+    );
+    assertEquals(window.sha256, small.sha256);
+
+    const taken = await run("bakery_taskAttachments_upload", {
+      ...upload,
+      idempotencyKey: crypto.randomUUID(),
+    });
+    assertEquals(taken.structuredContent?.problem?.status, 409);
+
+    const parts = await textFile("parts", 4_000);
+    const session = written(
+      await run("bakery_blobUploads_start", {
+        sha256: parts.sha256,
+        sizeBytes: parts.sizeBytes,
+        mediaType: "text/plain",
+      }),
+    );
+    written(
+      await run("bakery_blobUploads_part", {
+        id: session.id,
+        partNumber: "1",
+        sha256: parts.sha256,
+        content: parts.content,
+      }),
+    );
+    const blob = written(
+      await run("bakery_blobUploads_complete", { id: session.id }),
+    );
+    const fromBlob = written(
+      await run("bakery_taskAttachments_upload", {
+        id: task.id,
+        name: "parts.txt",
+        mediaType: "text/plain",
+        blobId: blob.id,
+      }),
+    );
+    assertEquals(fromBlob.sha256, parts.sha256);
+
+    for (
+      const source of [{}, { content: btoa("both"), blobId: blob.id }]
+    ) {
+      const refused = await run("bakery_taskAttachments_upload", {
+        id: task.id,
+        name: "refused.txt",
+        mediaType: "text/plain",
+        ...source,
+      });
+      assertEquals(refused.structuredContent?.problem?.code, "UNPROCESSABLE");
+    }
+    const wrongKind = await run("bakery_taskAttachments_upload", {
+      id: task.id,
+      name: "refused.txt",
+      mediaType: "image/png",
+      content: btoa("not an image"),
+    });
+    assertEquals(
+      wrongKind.structuredContent?.problem?.code,
+      "UNPROCESSABLE",
+    );
+    written(
+      await run("bakery_taskAttachments_upload", {
+        id: task.id,
+        name: "refused.txt",
+        mediaType: "text/plain",
+        content: btoa("accepted once the call is right"),
+      }),
+    );
+
+    const oversized = await fixture.app.fetch(
+      mcpRequest("tools/call", {
+        name: "bakery_tasks_create",
+        arguments: {
+          applicationId: application.id,
+          taskType: "maintenance",
+          title: "Too large",
+          description: "x".repeat(70 * 1024),
+        },
+      }, { token }),
+    );
+    assertEquals(oversized.status, 413, await oversized.text());
+  });
 });

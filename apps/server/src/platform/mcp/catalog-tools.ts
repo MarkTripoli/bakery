@@ -74,6 +74,7 @@ export type McpCatalogTool = Readonly<{
   path: string;
   permission: CatalogPermissionKey;
   pathNames: readonly string[];
+  requestMaxBytes?: number;
   inputSchema: z.ZodObject;
   discoverySchema: McpDiscoverySchema;
   description: string;
@@ -209,6 +210,7 @@ export function createMcpCatalogTools(options: {
         path: action.path,
         permission: catalog.permission,
         pathNames,
+        requestMaxBytes: action.requestMaxBytes,
         inputSchema: schema,
         discoverySchema: discoverySchema(schema),
         description: action.input.description ??
