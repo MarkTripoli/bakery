@@ -9,6 +9,7 @@ import type { z } from "zod";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { enqueueWorkerControlCommand } from "../execution/coordination.ts";
+import { wakeSeatWaiters } from "../workflow-adapter/seat-capacity.ts";
 import { formatMicroUsd, parseMicroUsd } from "./budget.ts";
 import {
   AD_HOC_ORIGIN,
@@ -1142,6 +1143,10 @@ async function cancelChildTask(
       runId,
       runVersion,
       taskVersion: taskUpdate.rows[0]?.version,
+    });
+    await wakeSeatWaiters(transaction, {
+      organizationId: facts.organizationId,
+      runId,
     });
     return;
   }

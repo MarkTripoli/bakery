@@ -199,6 +199,58 @@ async function claudeWorker(fixture: WorkerFixture) {
 const handoff = (to: string, summary: string) =>
   `Work done.\n\n\`\`\`handoff\n${JSON.stringify({ to, summary })}\n\`\`\``;
 
+async function seatRace(fixture: WorkerFixture) {
+  const team = await publishTeam(fixture, 1);
+  const first = await startRun(fixture, team, "First note");
+  const second = await startRun(fixture, team, "Second note");
+  const engine = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 3,
+    budgetPolicy: presetBudgetPolicy,
+  });
+  const ownerOf = async (runId: string) => {
+    const owner = await engine.acquireEngineOwner(
+      runId,
+      crypto.randomUUID(),
+      300_000,
+    );
+    assert(owner !== undefined);
+    return owner;
+  };
+  const owners = new Map([
+    [first, await ownerOf(first)],
+    [second, await ownerOf(second)],
+  ]);
+  const statusOf = async (runId: string) =>
+    await expectJson<
+      {
+        status: string;
+        seatWait?: { seat: string; capacity: number; inUse: number } | null;
+      }
+    >(await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`), 200);
+  const answers = await Promise.all(
+    [first, second].map(async (runId) =>
+      [runId, await engine.findNext(runId, owners.get(runId)!)] as const
+    ),
+  );
+  const starters = answers.filter(([, key]) => key !== undefined);
+  const waiters = answers.filter(([, key]) => key === undefined);
+  assertEquals(starters.length, 1, JSON.stringify(answers));
+  assertEquals(waiters.length, 1, JSON.stringify(answers));
+  const [startedRun, startedKey] = starters[0]!;
+  const [waitingRun] = waiters[0]!;
+  assertEquals(startedKey?.stepKey, "team@1.writer");
+  return {
+    engine,
+    owners,
+    ownerOf,
+    statusOf,
+    startedRun,
+    startedKey: startedKey!,
+    waitingRun,
+  };
+}
+
 Deno.test({
   name:
     "two runs racing for the last place at a seat: one visit starts, the other waits and is woken when the place frees",
@@ -206,48 +258,10 @@ Deno.test({
   sanitizeOps: false,
   fn: () =>
     withWorkerFixture(async (fixture) => {
-      const team = await publishTeam(fixture, 1);
-      const first = await startRun(fixture, team, "First note");
-      const second = await startRun(fixture, team, "Second note");
-      const engine = createBakeryPostgresWorkflowRepository({
-        database: fixture.pgDatabase,
-        maxAttempts: 3,
-        budgetPolicy: presetBudgetPolicy,
-      });
-      const ownerOf = async (runId: string) => {
-        const owner = await engine.acquireEngineOwner(
-          runId,
-          crypto.randomUUID(),
-          300_000,
-        );
-        assert(owner !== undefined);
-        return owner;
-      };
-      const owners = new Map([
-        [first, await ownerOf(first)],
-        [second, await ownerOf(second)],
-      ]);
-      const statusOf = async (runId: string) => (await expectJson<
-        {
-          status: string;
-          seatWait?: { seat: string; capacity: number; inUse: number } | null;
-        }
-      >(await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`), 200));
+      const race = await seatRace(fixture);
+      const { engine, owners, statusOf, startedRun, waitingRun } = race;
       const worker = await claudeWorker(fixture);
       try {
-        const answers = await Promise.all(
-          [first, second].map(async (runId) =>
-            [runId, await engine.findNext(runId, owners.get(runId)!)] as const
-          ),
-        );
-        const starters = answers.filter(([, key]) => key !== undefined);
-        const waiters = answers.filter(([, key]) => key === undefined);
-        assertEquals(starters.length, 1, JSON.stringify(answers));
-        assertEquals(waiters.length, 1, JSON.stringify(answers));
-        const [startedRun, startedKey] = starters[0]!;
-        const [waitingRun] = waiters[0]!;
-        assertEquals(startedKey?.stepKey, "team@1.writer");
-
         const parked = await statusOf(waitingRun);
         assertEquals(parked.status, "waiting_capacity");
         assertEquals(parked.seatWait, {
@@ -258,7 +272,7 @@ Deno.test({
         assertEquals((await statusOf(startedRun)).seatWait ?? null, null);
 
         const admission = await engine.admit(
-          startedKey!,
+          race.startedKey,
           owners.get(startedRun)!,
         );
         assert(admission.jobId !== undefined, JSON.stringify(admission));
@@ -282,7 +296,7 @@ Deno.test({
         );
         assertEquals(requested.rows.length, 2);
 
-        const resumed = await ownerOf(waitingRun);
+        const resumed = await race.ownerOf(waitingRun);
         assertEquals(
           (await engine.findNext(waitingRun, resumed))?.stepKey,
           "team@1.writer",
@@ -290,6 +304,42 @@ Deno.test({
       } finally {
         await worker.close();
       }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name: "cancelling the run that holds the last place wakes the waiting run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const race = await seatRace(fixture);
+      const { engine, owners, statusOf, startedRun, waitingRun } = race;
+      const admission = await engine.admit(
+        race.startedKey,
+        owners.get(startedRun)!,
+      );
+      assert(admission.jobId !== undefined, JSON.stringify(admission));
+      assertEquals(
+        await engine.releaseEngineOwner(owners.get(waitingRun)!),
+        true,
+      );
+      assertEquals((await statusOf(waitingRun)).status, "waiting_capacity");
+
+      await expectJson(
+        await apiCall(
+          fixture,
+          fixture,
+          "POST",
+          `/v1/runs/${startedRun}/controls`,
+          { body: { action: "cancel" } },
+        ),
+        201,
+      );
+
+      assertEquals((await statusOf(startedRun)).status, "canceled");
+      const woken = await statusOf(waitingRun);
+      assertEquals([woken.status, woken.seatWait ?? null], ["queued", null]);
     }, { env: presetBudgetEnv }),
 });
 

@@ -225,10 +225,6 @@ function collectSeatCapacities(
   }
 }
 
-/**
- * The capacity each limited route seat declares, keyed by the seat step's
- * qualified id (the id of a plan step). A seat with no capacity is absent.
- */
 export function routeSeatCapacities(
   document: WorkflowSemanticDocument,
 ): ReadonlyMap<string, number> {

@@ -26,6 +26,7 @@ import {
 import { reclaimExpiredAttempts } from "@bakery/persistence/attempts";
 import { releaseReconciledHandoffs } from "./handoff-release.ts";
 import { reconcileFailedLifecycleTasks } from "../work/coordination-projection.ts";
+import { wakeSeatWaiters } from "../workflow-adapter/seat-capacity.ts";
 
 type DenoSignalApi = {
   addSignalListener(signal: "SIGINT" | "SIGTERM", handler: () => void): void;
@@ -393,6 +394,10 @@ async function cancelRunLifecycle(
     organizationId: input.organizationId,
     taskId: lifecycle.taskId,
     traceId: input.traceId,
+  });
+  await wakeSeatWaiters(transaction, {
+    organizationId: input.organizationId,
+    runId: lifecycle.runId,
   });
 }
 

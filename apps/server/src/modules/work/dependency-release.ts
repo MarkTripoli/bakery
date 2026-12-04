@@ -6,6 +6,7 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 import { resolveDependencyReadiness } from "./dependency-readiness.ts";
 import { requestRunStart } from "./run-start.ts";
 import { appendTaskProjectionEvent } from "./postgres.ts";
+import { wakeSeatWaiters } from "../workflow-adapter/seat-capacity.ts";
 
 /** Run reason admission records when a prerequisite task is not completed. */
 export const DEPENDENCY_INCOMPLETE = "dependency_incomplete";
@@ -370,6 +371,7 @@ async function cancelRun(
     taskVersion,
     traceId,
   );
+  await wakeSeatWaiters(transaction, { organizationId, runId: run.run_id });
 }
 
 async function setTaskStatus(
