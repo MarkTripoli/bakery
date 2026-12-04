@@ -504,7 +504,7 @@ async function assertStepWriteLimit(
   });
 }
 
-type FileBytes = {
+export type FileBytes = {
   blobId: string | null;
   content: Uint8Array | null;
   sha256: string;
@@ -854,8 +854,7 @@ async function agentLeaves(
   });
 }
 
-/** The parent folder of a new entry at a path, checked writable, and its name. */
-async function writableParent(
+export async function writableParent(
   tx: PgTransactionClient,
   organizationId: string,
   principalId: string,
@@ -940,22 +939,36 @@ export type PutInput = Readonly<{
 export async function putStorageFile(context: ActionContext, input: PutInput) {
   const { transaction: tx, organizationId, principalId } =
     requireWorkTransaction(context);
-  refuseAgentPath(context, input.path);
+  return await writeWorkingFile(
+    context,
+    input.path,
+    () => putBytes(tx, organizationId, principalId, input),
+  );
+}
+
+export async function writeWorkingFile(
+  context: ActionContext,
+  path: string,
+  bytesFor: () => Promise<FileBytes>,
+) {
+  const { transaction: tx, organizationId, principalId } =
+    requireWorkTransaction(context);
+  refuseAgentPath(context, path);
   await prepareTree(tx, organizationId, principalId);
   const { parent, name, nameKey } = await writableParent(
     tx,
     organizationId,
     principalId,
-    input.path,
+    path,
   );
   const agent = await agentFileWriteFor(tx, context, {
     organizationId,
     principalId,
     target: parent,
-    rawPath: input.path,
+    rawPath: path,
   });
   const limits = await readStorageLimits(tx, organizationId);
-  const bytes = await putBytes(tx, organizationId, principalId, input);
+  const bytes = await bytesFor();
   if (bytes.sizeBytes > limits.maxFileBytes) {
     throw new StandardError({ code: "STORAGE_FILE_TOO_LARGE" });
   }

@@ -80,6 +80,7 @@ export type Problem = {
    * draft edit was refused (PRECONDITION_FAILED, AUTH_FORBIDDEN).
    */
   reason?: string;
+  currentVersion?: string;
   /** Minimal access-token scope bundles that would allow the refused action. */
   requiredScopes?: readonly string[];
   /** Whole seconds to wait before asking again, for the codes that say so. */
@@ -363,6 +364,18 @@ function safeExistingResourceId(
     ? value
     : undefined;
 }
+const MOVED_VERSION_REASON = "target_version_moved";
+function safeCurrentVersion(
+  reason: string | undefined,
+  value: unknown,
+): string | undefined {
+  return reason === MOVED_VERSION_REASON && typeof value === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+        value,
+      )
+    ? value
+    : undefined;
+}
 function problemKey(
   code: ProblemCode,
   part: "title" | "description",
@@ -565,6 +578,9 @@ export function toProblem(
   const existingResourceId = standard?.code === "STATE_CONFLICT"
     ? safeExistingResourceId(reason, rawParams?.existingResourceId)
     : undefined;
+  const currentVersion = standard?.code === "STATE_CONFLICT"
+    ? safeCurrentVersion(reason, rawParams?.currentVersion)
+    : undefined;
   const requiredScopes = code === "INSUFFICIENT_SCOPE" &&
       Array.isArray(rawParams?.requiredScopes)
     ? rawParams.requiredScopes.filter((scope): scope is string =>
@@ -606,6 +622,7 @@ export function toProblem(
     ...(resetMetadata ?? {}),
     ...(reason === undefined ? {} : { reason }),
     ...(existingResourceId === undefined ? {} : { existingResourceId }),
+    ...(currentVersion === undefined ? {} : { currentVersion }),
     ...(requiredScopes === undefined ? {} : { requiredScopes }),
     ...((code === "DEPENDENCY_UNAVAILABLE" ||
         code === "INSTALLATION_QUIESCED" ||
