@@ -1313,13 +1313,6 @@ export function readDraftIsolationLauncher(
   return value;
 }
 
-/**
- * `BAKERY_DRAFT_WORKER_POOL_SIZE`: how many isolated draft workers may run at
- * once, process-wide (#243, #297). Unset means the built-in default. Each
- * organization always gets half of it (rounded up, at least 1), and more
- * while one slot stays free. Read once by readRuntimeConfig; the app never
- * reads the environment itself.
- */
 function readUploadMaxBytes(raw: string): number | undefined {
   const bytes = /^[1-9][0-9]{0,9}$/.test(raw.trim()) ? Number(raw) : undefined;
   return bytes !== undefined && bytes <= 5 * 1024 * 1024 * 1024
@@ -1327,6 +1320,13 @@ function readUploadMaxBytes(raw: string): number | undefined {
     : undefined;
 }
 
+/**
+ * `BAKERY_DRAFT_WORKER_POOL_SIZE`: how many isolated draft workers may run at
+ * once, process-wide (#243, #297). Unset means the built-in default. Each
+ * organization always gets half of it (rounded up, at least 1), and more
+ * while one slot stays free. Read once by readRuntimeConfig; the app never
+ * reads the environment itself.
+ */
 export function readDraftWorkerPoolSize(
   env: Record<string, string | undefined>,
 ): number | undefined {

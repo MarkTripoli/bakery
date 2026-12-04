@@ -163,16 +163,6 @@ function artifactReference(
   };
 }
 
-/**
- * Pins what each declared input slot of a step resolved to.
- *
- * The slot's value must name an artifact version, by id or by full reference.
- * The version is read for the organization; a reference that also names an
- * artifact or a digest must match the stored version, so a reference whose bytes
- * moved is refused, never followed. Each version is pinned for the run, so the route that
- * serves an attempt's inputs checks the same digest, and the returned list is
- * what the job carries to the worker. A step with no slots pins nothing.
- */
 export type StepSlot = Readonly<
   { slot: string; value: unknown; fileName?: string }
 >;
@@ -225,6 +215,16 @@ export async function withRunAttachmentSlots(
   return slots;
 }
 
+/**
+ * Pins what each declared input slot of a step resolved to.
+ *
+ * The slot's value must name an artifact version, by id or by full reference.
+ * The version is read for the organization; a reference that also names an
+ * artifact or a digest must match the stored version, so a reference whose bytes
+ * moved is refused, never followed. Each version is pinned for the run, so the route that
+ * serves an attempt's inputs checks the same digest, and the returned list is
+ * what the job carries to the worker. A step with no slots pins nothing.
+ */
 export async function pinStepContextInputs(
   transaction: PgTransactionClient,
   options: {
