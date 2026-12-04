@@ -920,6 +920,54 @@ test("a stopped run names the reason once, lists what remains, and its one butto
   await expect(page.locator("#task-message-field")).toBeFocused();
 });
 
+const DISPUTED_FINDING =
+  "Refund amount is not validated against the original charge.";
+const disputeStop = decisionRow(1, "stop", "dispute_upheld", NEW, [sha("2")]);
+const disputed = (
+  stop: ReturnType<typeof decisionRow> & { dispute?: object },
+): Scenario => ({
+  ...STOPPED,
+  decisions: [decisionRow(0, "repair", "repair_selected", OLD), stop],
+});
+
+test("a disputed finding says the fix and the review disagree and links both documents (#429)", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(
+    page,
+    disputed({
+      ...disputeStop,
+      dispute: {
+        findingBody: DISPUTED_FINDING,
+        reviewArtifactId: uuid(701),
+        fixReportArtifactId: uuid(702),
+      },
+    }),
+  );
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
+  await expect(now).toContainText("The fix and the review disagree");
+  await expect(now).toContainText(
+    `The fix says "${DISPUTED_FINDING}" isn't a real problem, and the next review still blocks on it. Read both, then send a message with Ask agent to start a new run.`,
+  );
+  await expect(now).toHaveAttribute("data-variant", "warning");
+  await expect(now.getByRole("button")).toHaveCount(0);
+  await expect(now.getByRole("link", { name: "Open the review" }))
+    .toHaveAttribute("href", `/tasks/${id}/artifacts/${uuid(701)}`);
+  await expect(now.getByRole("link", { name: "Open the fix report" }))
+    .toHaveAttribute("href", `/tasks/${id}/artifacts/${uuid(702)}`);
+});
+
+test("a disputed stop with no documents to open says what happened and offers no dead link (#429)", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, disputed(disputeStop));
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
+  await expect(now).toContainText(
+    "The fix disputed a blocking finding, and the next review still blocks on it. Read both, then send a message with Ask agent to start a new run.",
+  );
+  await expect(now.getByRole("link")).toHaveCount(0);
+});
+
 const allowanceAnswer = () => ({
   runId,
   kind: "repair_loop",
