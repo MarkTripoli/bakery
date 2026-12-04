@@ -137,15 +137,17 @@ function UploadRow(
               {failureText(state.failure)}
             </UI.Text>
             <UI.Inline gap="compact">
-              <UI.Button
-                variant="secondary"
-                aria-label={translate("files.upload.retryNamed", {
-                  name: item.name,
-                })}
-                onClick={() => uploads.retry(item.key)}
-              >
-                {translate("files.upload.retry")}
-              </UI.Button>
+              {state.failure.reason === "tooLarge" ? null : (
+                <UI.Button
+                  variant="secondary"
+                  aria-label={translate("files.upload.retryNamed", {
+                    name: item.name,
+                  })}
+                  onClick={() => uploads.retry(item.key)}
+                >
+                  {translate("files.upload.retry")}
+                </UI.Button>
+              )}
               {dismiss("remove")}
             </UI.Inline>
           </>

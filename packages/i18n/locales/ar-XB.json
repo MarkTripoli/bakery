@@ -1189,7 +1189,6 @@
   "tasks.run.outcome.historical": "⟪Recorded try: {state}⟫",
   "tasks.run.artifact.title": "⟪Artifacts⟫",
   "tasks.run.artifact.revision": "⟪Version {revision}⟫",
-  "tasks.run.artifact.size": "⟪{size} KiB⟫",
   "tasks.run.artifact.detail": "⟪A saved version never changes.⟫",
   "tasks.run.artifact.open": "⟪Open artifact⟫",
   "tasks.run.artifact.download": "⟪Download⟫",
@@ -9209,9 +9208,7 @@
   "tasks.composer.attach.full": "⟪A task takes up to {count, number} files. The others weren't added.⟫",
   "tasks.composer.attach.wait": "⟪Wait until every file is attached.⟫",
   "tasks.composer.attach.unfinished": "⟪Remove or retry {name}.⟫",
-  "tasks.composer.attach.saved": "⟪Saved in Files > Attachments. The first step gets these versions, even if the files change later.⟫",
   "tasks.startRun.attachmentsUnread": "⟪Bakery couldn't read this task's attached files, so the run didn't start. Try again.⟫",
-  "tasks.startRun.refused.attachmentsFailed": "⟪Bakery couldn't attach every file, so the task wasn't started. Start run gives the first step the files that were attached.⟫",
   "issues.reason.default_agents_required": "⟪Written content needs default agents before work can start.⟫",
   "issues.next.askAdminDefaultAgents": "⟪Ask an administrator to set default agents.⟫",
   "issues.next.setDefaultAgents": "⟪Set default agents⟫",
@@ -9232,5 +9229,9 @@
   "tasks.startRun.refused.attachmentsTooLarge": "⟪The attached files and folders are more than one run takes, so the run didn't start. Create a new task with fewer or smaller files.⟫",
   "files.upload.overTotal": "⟪{name} would take the attached files past {limit} together. Remove a file, then try again.⟫",
   "tasks.composer.attach.help": "⟪Up to {count, number} files, {limit} each and {total} together.⟫",
-  "tasks.composer.attach.tooLarge": "⟪{name} is larger than {limit}, the most one attached file can be. It wasn't uploaded.⟫"
+  "tasks.composer.attach.tooLarge": "⟪{name} is larger than {limit}, the most one attached file can be. It wasn't uploaded.⟫",
+  "tasks.composer.attach.saved": "⟪Saved in Files, in this task's attachments folder. The first step gets these versions, even if the files change later.⟫",
+  "tasks.composer.attach.remove": "⟪Remove {name}.⟫",
+  "tasks.startRun.refused.attachmentsFailed": "⟪Bakery couldn't attach every file, so the run didn't start. Start run goes on with the files that were attached.⟫",
+  "tasks.startRun.refused.attachmentsFailedCounted": "⟪Bakery couldn't attach every file, so the run didn't start. {count, plural, =0 {No files were attached, so Start run goes on without them.} one {Start run goes on with the # file that was attached.} other {Start run goes on with the # files that were attached.}}⟫"
 }

@@ -246,7 +246,7 @@ test("a file over the limit is refused on its row before anything is sent (#446)
   await upload(page, text("notes.txt"));
   await expect(page.getByText(/notes\.txt is larger than 10/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again with notes.txt" }))
-    .toBeVisible();
+    .toHaveCount(0);
   await still(page, "files-upload-too-large");
   await page.getByRole("button", { name: "Remove notes.txt" }).click();
   await expect(page.getByRole("list", { name: "Uploads" })).toHaveCount(0);

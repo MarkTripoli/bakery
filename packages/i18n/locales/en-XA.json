@@ -1187,7 +1187,6 @@
   "tasks.run.outcome.historical": "⟦Ŕëçôŕðëð ŧŕÿ: {state} ŧëšŧŧ⟧",
   "tasks.run.artifact.title": "⟦Àŕŧïƒàçŧš ŧ⟧",
   "tasks.run.artifact.revision": "⟦Ṽëŕšïôñ {revision} ŧëšŧ⟧",
-  "tasks.run.artifact.size": "⟦{size} ĶïƁ ŧ⟧",
   "tasks.run.artifact.detail": "⟦À šàṽëð ṽëŕšïôñ ñëṽëŕ çĥàñĝëš. ŧëšŧ çôþ⟧",
   "tasks.run.artifact.open": "⟦Ôþëñ àŕŧïƒàçŧ ŧë⟧",
   "tasks.run.artifact.download": "⟦Ðôŵñļôàð…⟧",
@@ -9209,9 +9208,7 @@
   "tasks.composer.attach.full": "⟦À ŧàšķ ŧàķëš ûþ ŧô {count, number} ƒïļëš. Ŧĥë ôŧĥëŕš ŵëŕëñ'ŧ àððëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "tasks.composer.attach.wait": "⟦Ŵàïŧ ûñŧïļ ëṽëŕÿ ƒïļë ïš àŧŧàçĥëð. ŧëšŧ çôþÿ⟧",
   "tasks.composer.attach.unfinished": "⟦Ŕëɱôṽë ôŕ ŕëŧŕÿ {name}. ŧëšŧ ç⟧",
-  "tasks.composer.attach.saved": "⟦Šàṽëð ïñ Ƒïļëš > Àŧŧàçĥɱëñŧš. Ŧĥë ƒïŕšŧ šŧëþ ĝëŧš ŧĥëšë ṽëŕšïôñš, ëṽëñ ïƒ ŧĥë ƒïļëš çĥàñĝë ļàŧëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "tasks.startRun.attachmentsUnread": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŕëàð ŧĥïš ŧàšķ'š àŧŧàçĥëð ƒïļëš, šô ŧĥë ŕûñ ðïðñ'ŧ šŧàŕŧ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "tasks.startRun.refused.attachmentsFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ àŧŧàçĥ ëṽëŕÿ ƒïļë, šô ŧĥë ŧàšķ ŵàšñ'ŧ šŧàŕŧëð. Šŧàŕŧ ŕûñ ĝïṽëš ŧĥë ƒïŕšŧ šŧëþ ŧĥë ƒïļëš ŧĥàŧ ŵëŕë àŧŧàçĥëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "issues.reason.default_agents_required": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš ƀëƒôŕë ŵôŕķ çàñ šŧàŕŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "issues.next.askAdminDefaultAgents": "⟦Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô šëŧ ðëƒàûļŧ àĝëñŧš. ŧëšŧ çôþÿ ŧëš⟧",
   "issues.next.setDefaultAgents": "⟦Šëŧ ðëƒàûļŧ àĝëñŧš ŧëšŧ⟧",
@@ -9232,5 +9229,9 @@
   "tasks.startRun.refused.attachmentsTooLarge": "⟦Ŧĥë àŧŧàçĥëð ƒïļëš àñð ƒôļðëŕš àŕë ɱôŕë ŧĥàñ ôñë ŕûñ ŧàķëš, šô ŧĥë ŕûñ ðïðñ'ŧ šŧàŕŧ. Çŕëàŧë à ñëŵ ŧàšķ ŵïŧĥ ƒëŵëŕ ôŕ šɱàļļëŕ ƒïļëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "files.upload.overTotal": "⟦{name} ŵôûļð ŧàķë ŧĥë àŧŧàçĥëð ƒïļëš þàšŧ {limit} ŧôĝëŧĥëŕ. Ŕëɱôṽë à ƒïļë, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.composer.attach.help": "⟦Ûþ ŧô {count, number} ƒïļëš, {limit} ëàçĥ àñð {total} ŧôĝëŧĥëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "tasks.composer.attach.tooLarge": "⟦{name} ïš ļàŕĝëŕ ŧĥàñ {limit}, ŧĥë ɱôšŧ ôñë àŧŧàçĥëð ƒïļë çàñ ƀë. Ïŧ ŵàšñ'ŧ ûþļôàðëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧"
+  "tasks.composer.attach.tooLarge": "⟦{name} ïš ļàŕĝëŕ ŧĥàñ {limit}, ŧĥë ɱôšŧ ôñë àŧŧàçĥëð ƒïļë çàñ ƀë. Ïŧ ŵàšñ'ŧ ûþļôàðëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "tasks.composer.attach.saved": "⟦Šàṽëð ïñ Ƒïļëš, ïñ ŧĥïš ŧàšķ'š àŧŧàçĥɱëñŧš ƒôļðëŕ. Ŧĥë ƒïŕšŧ šŧëþ ĝëŧš ŧĥëšë ṽëŕšïôñš, ëṽëñ ïƒ ŧĥë ƒïļëš çĥàñĝë ļàŧëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.composer.attach.remove": "⟦Ŕëɱôṽë {name}. ŧë⟧",
+  "tasks.startRun.refused.attachmentsFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ àŧŧàçĥ ëṽëŕÿ ƒïļë, šô ŧĥë ŕûñ ðïðñ'ŧ šŧàŕŧ. Šŧàŕŧ ŕûñ ĝôëš ôñ ŵïŧĥ ŧĥë ƒïļëš ŧĥàŧ ŵëŕë àŧŧàçĥëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "tasks.startRun.refused.attachmentsFailedCounted": "⟦Ɓàķëŕÿ çôûļðñ'ŧ àŧŧàçĥ ëṽëŕÿ ƒïļë, šô ŧĥë ŕûñ ðïðñ'ŧ šŧàŕŧ. {count, plural, =0 {No files were attached, so Start run goes on without them.} one {Start run goes on with the # file that was attached.} other {Start run goes on with the # files that were attached.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
 }

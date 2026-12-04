@@ -1854,7 +1854,7 @@ const attachedList = (page: Page) =>
   page.getByRole("list", { name: "Attached files" });
 
 const SAVED_NOTE =
-  "Saved in Files > Attachments. The first step gets these versions, even if the files change later.";
+  "Saved in Files, in this task's attachments folder. The first step gets these versions, even if the files change later.";
 
 test("an attached file is uploaded, saved on the task and given to the run (#446)", async ({ page }) => {
   const seen = await mockComposer(page);
@@ -1909,8 +1909,10 @@ test("a file over the limit is refused before upload and blocks Start until remo
   ).toBeVisible();
   await field.start(page).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "Remove or retry big.txt." }),
+    page.getByRole("alert").filter({ hasText: "Remove big.txt." }),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again with big.txt" }))
+    .toHaveCount(0);
   await still(page, "new-task-attach-too-large");
   expect(seen.tasks).toHaveLength(0);
   expect(server.seen.parts).toBe(0);
@@ -2027,6 +2029,18 @@ test("files dropped on the form attach, up to ten, and an offline upload waits (
 test("a refused attachment leaves the task unstarted and says so on its page (#446)", async ({ page }) => {
   const seen = await mockComposer(page);
   await mockAttaching(page, { refuseVersion: true });
+  await page.route(
+    (url) =>
+      url.pathname === "/v1/artifacts" &&
+      url.searchParams.get("artifactType") === "attachment",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [{ ...attachment("notes.txt"), currentVersionId: null }],
+          nextCursor: null,
+        },
+      }),
+  );
   await page.goto("/tasks/new");
   await fill(page);
   await attach(page, textFile("notes.txt"));
@@ -2036,7 +2050,7 @@ test("a refused attachment leaves the task unstarted and says so on its page (#4
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   await expect(
     page.locator('[data-ui-region="start-run"]').getByText(
-      "Bakery couldn't attach every file, so the task wasn't started. Start run gives the first step the files that were attached.",
+      "Bakery couldn't attach every file, so the run didn't start. No files were attached, so Start run goes on without them.",
     ),
   ).toBeVisible();
   await still(page, "task-attach-refused");

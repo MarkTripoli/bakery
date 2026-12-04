@@ -5,6 +5,7 @@ import type { RunCreate, TaskResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   approvalsQueryOptions,
+  artifactsListQueryOptions,
   planRevisionsQueryOptions,
   workflowPresetsQueryOptions,
 } from "../api/query.ts";
@@ -91,6 +92,18 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
   const record = useRef<IntentRecord<RunSubmission> | null>(
     key === null ? null : loadIntent<RunSubmission>(store, key),
   );
+  const partlyAttached = useQuery({
+    ...artifactsListQueryOptions(api, scope, {
+      taskId: task.id,
+      artifactType: "attachment",
+      limit: MAX_ATTACHMENTS,
+    }),
+    enabled: organizationId !== null &&
+      refusal?.reason === "attachments_failed",
+  });
+  const attachedCount = partlyAttached.data?.items.filter((item) =>
+    item.currentVersionId !== null
+  ).length;
   const [phase, setPhase] = useState<Phase>(() =>
     record.current?.submission ? "unknown" : "idle"
   );
@@ -359,7 +372,14 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
         {shown !== null && explained && (
           <UI.InlineNotice role="none" tone="warning">
             <UI.Stack gap="compact">
-              <UI.Text>{t(EXPLAINED_REFUSALS[explained])}</UI.Text>
+              <UI.Text>
+                {explained === "attachments_failed" &&
+                    attachedCount !== undefined
+                  ? t("tasks.startRun.refused.attachmentsFailedCounted", {
+                    count: attachedCount,
+                  })
+                  : t(EXPLAINED_REFUSALS[explained])}
+              </UI.Text>
               {explained === "source_policy_changed" &&
                 task.repositoryId !== null && (
                 <RouterLink

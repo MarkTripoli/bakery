@@ -8,6 +8,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { protectedQueryKey } from "../app/query-scope.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { FingerprintRow } from "./FingerprintRow.tsx";
+import { formatFileSize } from "./file-size.ts";
 
 const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
 
@@ -95,10 +96,14 @@ export function TaskRunArtifactCard(
           ? t("tasks.run.artifact.revision", { revision: version.revision })
           : t("tasks.run.unknown")}
         size={version
-          ? t("tasks.run.artifact.size", {
-            size: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
-              .format(version.sizeBytes / 1024),
-          })
+          ? formatFileSize(
+            version.sizeBytes,
+            locale,
+            t as (
+              key: string,
+              values?: Readonly<Record<string, string | number>>,
+            ) => string,
+          )
           : t("tasks.run.unknown")}
         detail={version
           ? t("tasks.run.artifact.detail")

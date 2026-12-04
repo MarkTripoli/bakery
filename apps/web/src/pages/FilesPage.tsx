@@ -30,6 +30,7 @@ import {
 } from "./files/FileSearch.tsx";
 import {
   filesHref,
+  isOwnFolder,
   rootNameKey,
   rootNoteKey,
   sizeParts,
@@ -169,7 +170,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const goTop = () => void navigate(leaveDeadEnd({ to: "/files" }));
 
   const nameOf = (item: StorageFolderItem) => {
-    if (item.policy === "personal" && item.parentId === null) {
+    if (isOwnFolder(item)) {
       return translate("files.root.yoursName");
     }
     const designed = item.parentId === null ? rootNameKey(item) : null;

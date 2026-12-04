@@ -526,9 +526,14 @@ export function NewTaskComposer(
         item.state.step === "sending" || item.state.step === "paused"
       )
     ? t("tasks.composer.attach.wait")
-    : unfinished === undefined
+    : unfinished?.state.step !== "failed"
     ? undefined
-    : t("tasks.composer.attach.unfinished", { name: unfinished.name });
+    : t(
+      unfinished.state.failure.reason === "tooLarge"
+        ? "tasks.composer.attach.remove"
+        : "tasks.composer.attach.unfinished",
+      { name: unfinished.name },
+    );
 
   const discard = () => {
     uploads.close();

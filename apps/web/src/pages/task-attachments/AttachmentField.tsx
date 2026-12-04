@@ -174,7 +174,7 @@ function AttachmentRow(
         )
         : null}
       <UI.Inline gap="compact">
-        {state.step === "failed"
+        {state.step === "failed" && state.failure.reason !== "tooLarge"
           ? (
             <UI.Button
               variant="secondary"

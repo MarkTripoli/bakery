@@ -13,6 +13,13 @@ export function folderPathOf(splat: string | undefined): string {
   return trimmed === "" ? "" : `/${trimmed}`;
 }
 
+export function isOwnFolder(
+  item: Pick<StorageFolderItem, "kind" | "path" | "policy">,
+): boolean {
+  return item.kind === "folder" && item.policy === "personal" &&
+    /^\/users\/[^/]+$/.test(item.path);
+}
+
 /** The message that says what one top-level folder holds, by where it sits. */
 export function rootNoteKey(item: StorageFolderItem) {
   if (item.policy === "personal") return "files.root.yours" as const;
