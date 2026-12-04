@@ -1,10 +1,12 @@
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { type PgDatabase, withPgTransaction } from "../../platform/database.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import type {
   EngineStepRequest,
   EngineStepResult,
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
+import { settleTaskTarget } from "./task-targets.ts";
 
 export const ARTIFACT_PUBLISH_ACTION = "artifact.publish";
 
@@ -63,7 +65,7 @@ export function judgePublication(
 }
 
 export function createArtifactPublishStepRunner(
-  deps: Readonly<{ database: PgDatabase }>,
+  deps: Readonly<{ database: PgDatabase; blobStore?: OrganizationBlobStore }>,
 ): EngineStepRunner {
   async function run(request: EngineStepRequest): Promise<EngineStepResult> {
     const parsed = contractSchemas.ArtifactPublishInput.safeParse(
@@ -85,7 +87,19 @@ export function createArtifactPublishStepRunner(
       );
       return found.rows[0];
     });
-    return judgePublication(request.taskId, reference, stored);
+    const judged = judgePublication(request.taskId, reference, stored);
+    if (judged.kind === "completed") {
+      await withPgTransaction(deps.database, (tx) =>
+        settleTaskTarget(tx, {
+          organizationId: request.organizationId,
+          taskId: request.taskId,
+          runId: request.runId,
+          traceId: request.traceId,
+          resultVersionId: reference.versionId,
+          blobStore: deps.blobStore,
+        }));
+    }
+    return judged;
   }
 
   return {

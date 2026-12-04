@@ -9,6 +9,7 @@ import { requireWorkTransaction } from "./work-transaction.ts";
 import { auditAgentSessionId } from "../auth/application/agent-power-grants.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
 import { resolveExecutableBinding } from "../projects/binding.ts";
+import { recordTaskTarget } from "./task-targets.ts";
 import {
   parseApprovalPolicy,
   type TaskApprovalPolicy,
@@ -118,6 +119,7 @@ type TaskCreateInput = {
   parentId?: string | null;
   approvalPolicy?: unknown;
   planningOnly?: boolean;
+  target?: Readonly<{ fileId: string; baseVersionId: string }>;
 };
 
 type TaskUpdateInput = {
@@ -472,6 +474,9 @@ export const createTaskCommand = async (
     requestId: context.requestId,
     traceId: context.traceId,
   });
+  if (value.target !== undefined) {
+    await recordTaskTarget(context, taskId, value.target);
+  }
   return toTask(row);
 };
 

@@ -22,12 +22,15 @@ import { createSyncQueryHandler } from "./sync-query.ts";
 import { createUsageQueryHandlers } from "./usage.ts";
 import { createWorkflowPresetHandlers } from "./workflow-presets.ts";
 import type { AgentSpawnConfig, BudgetRuntimeConfig } from "@bakery/config";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { readTaskTarget, saveTaskTarget } from "./task-targets.ts";
 export function createWorkTaskHandlers(
   secret: string,
   options: {
     budget?: BudgetRuntimeConfig;
     agentSpawn?: AgentSpawnConfig;
     storageLocalRoot?: string;
+    blobStore?: OrganizationBlobStore;
   } = {},
 ) {
   return {
@@ -48,9 +51,15 @@ export function createWorkTaskHandlers(
           storageConnections: defaultStorageConnections({
             storageLocalRoot: options.storageLocalRoot,
           }),
+          blobStore: options.blobStore,
         }),
       options.agentSpawn ?? DEFAULT_AGENT_SPAWN,
     ),
+    targetGet: readTaskTarget,
+    targetSave: (
+      context: Parameters<typeof saveTaskTarget>[0],
+      input: Parameters<typeof saveTaskTarget>[1],
+    ) => saveTaskTarget(context, input, options.blobStore),
     sync: createSyncQueryHandler(secret),
   };
 }
