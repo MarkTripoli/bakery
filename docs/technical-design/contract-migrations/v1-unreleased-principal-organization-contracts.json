@@ -5,8 +5,8 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:cd46b6c91ad588e07942ed6f5e6dd338ede57fde542d2fa5b2aa1b9dbe2655e1",
-  "reason": "Publishing an uploaded file as an artifact version (#446): ArtifactVersionCreate takes blobId in place of inline content and drops the run provenance fields a person cannot assert, RunCreate takes attachmentVersionIds, BlobUploadLimits gains required maxAttachmentBytes and maxAttachmentsTotalBytes, text fields declared longer than 64 KiB accept their declared length, and artifactVersions.create gains STORAGE_FILE_TOO_LARGE, onto main e50e229b. The earlier approval for dea90361 is displaced.",
+  "targetCompatibilityDigest": "sha256:781d67ebaeb7fc0e2abd2b7a126149c455da7c30ee2f97925ef72bc97670e85e",
+  "reason": "Task file targets (#446): TaskCreate takes an optional target, taskTargets.get and taskTargets.save are added, StorageFileVersion gains sourceTaskId and sourceTaskTitle and Problem gains currentVersion, together with the uploaded-file artifact version changes this builds on, onto main e50e229b. The earlier approval for dea90361 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",

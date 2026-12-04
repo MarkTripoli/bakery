@@ -663,6 +663,63 @@
     },
     {
       "group": "Work",
+      "method": "GET",
+      "path": "/v1/tasks/{id}/target",
+      "action": "taskTargets.get",
+      "access": "Developer",
+      "permission": "task:read",
+      "input": "IdPath",
+      "output": "TaskTarget",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/target/save",
+      "action": "taskTargets.save",
+      "access": "Developer",
+      "permission": "artifactVersion:write",
+      "input": "TaskTargetSave",
+      "output": "TaskTarget",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "INSTALLATION_QUIESCED",
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_EXPIRED",
+        "DEPENDENCY_UNAVAILABLE",
+        "STORAGE_FILE_TOO_LARGE",
+        "STORAGE_QUOTA_EXCEEDED",
+        "STORAGE_AREA_REFUSED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
       "method": "POST",
       "path": "/v1/tasks",
       "action": "tasks.create",
@@ -16405,6 +16462,8 @@
     "tasks.update",
     "taskDependencies.create",
     "taskDependencies.delete",
+    "taskTargets.get",
+    "taskTargets.save",
     "runs.create",
     "runs.list",
     "runs.get",
@@ -18905,6 +18964,148 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TaskUpdate"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/tasks/{id}/target": {
+        "get": {
+          "operationId": "taskTargets.get",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TaskTarget"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          }
+        }
+      },
+      "/v1/tasks/{id}/target/save": {
+        "post": {
+          "operationId": "taskTargets.save",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/TaskTarget"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT, STORAGE_QUOTA_EXCEEDED, STORAGE_AREA_REFUSED)."
+            },
+            "410": {
+              "description": "Gone (ARTIFACT_CONTENT_EXPIRED)."
+            },
+            "412": {
+              "description": "Precondition failed (PRECONDITION_FAILED)."
+            },
+            "422": {
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH, STORAGE_FILE_TOO_LARGE)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            },
+            "503": {
+              "description": "Service unavailable (INSTALLATION_QUIESCED, INSTALLATION_RESTORING, DEPENDENCY_UNAVAILABLE)."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskTargetSave"
                 }
               }
             }
@@ -69975,6 +70176,8 @@
                 "repositoryObservations.get",
                 "tasks.list",
                 "tasks.get",
+                "taskTargets.get",
+                "taskTargets.save",
                 "tasks.create",
                 "tasks.update",
                 "taskDependencies.create",
@@ -74103,6 +74306,56 @@
           "additionalProperties": false,
           "description": "Bounded authenticated task-inbox filters with cursor pagination; invalid statuses, identifiers, bounds, and cross-filter cursors are rejected."
         },
+        "TaskTargetRequest": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "fileId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Id of the file the task is asked to change, as storage listings give it."
+            },
+            "baseVersionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Id of the file version the work starts from, as the file's version list gives it."
+            }
+          },
+          "required": [
+            "fileId",
+            "baseVersionId"
+          ],
+          "additionalProperties": false,
+          "description": "The file a new task is asked to change, with the version the work starts from. The result is saved back to that file after an approved publish."
+        },
+        "TaskTargetSave": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "saveAs": {
+              "type": "string",
+              "enum": [
+                "new_file",
+                "next_version_anyway"
+              ],
+              "description": "new_file saves the approved result as a new file beside the target; next_version_anyway saves it as the target's next version although the file moved."
+            },
+            "currentVersionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The target file's current version as the caller last read it; the save is refused when the file has moved again."
+            }
+          },
+          "required": [
+            "saveAs",
+            "currentVersionId"
+          ],
+          "additionalProperties": false,
+          "description": "A person's choice of where to save an approved result whose target file changed while the work ran."
+        },
         "TaskCreate": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -74217,6 +74470,29 @@
             "planningOnly": {
               "description": "When true the task is discussion and planning only: runs.create is refused with STATE_CONFLICT planning_only until the flag is cleared. Defaults to false.",
               "type": "boolean"
+            },
+            "target": {
+              "description": "A file this task is asked to change. The caller must be able to edit it; a run then starts from the chosen version and needs a workflow that publishes after an approval.",
+              "type": "object",
+              "properties": {
+                "fileId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Id of the file the task is asked to change, as storage listings give it."
+                },
+                "baseVersionId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Id of the file version the work starts from, as the file's version list gives it."
+                }
+              },
+              "required": [
+                "fileId",
+                "baseVersionId"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -80980,6 +81256,12 @@
                     },
                     "existingResourceId": {
                       "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "currentVersion": {
+                      "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -125338,6 +125620,8 @@
                 "repositoryObservations.get",
                 "tasks.list",
                 "tasks.get",
+                "taskTargets.get",
+                "taskTargets.save",
                 "tasks.create",
                 "tasks.update",
                 "taskDependencies.create",
@@ -126095,6 +126379,8 @@
                 "repositoryObservations.get",
                 "tasks.list",
                 "tasks.get",
+                "taskTargets.get",
+                "taskTargets.save",
                 "tasks.create",
                 "tasks.update",
                 "taskDependencies.create",
@@ -126852,6 +127138,8 @@
                 "repositoryObservations.get",
                 "tasks.list",
                 "tasks.get",
+                "taskTargets.get",
+                "taskTargets.save",
                 "tasks.create",
                 "tasks.update",
                 "taskDependencies.create",
@@ -144279,6 +144567,12 @@
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "currentVersion": {
+                      "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
                   },
                   "required": [
@@ -144681,6 +144975,12 @@
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "currentVersion": {
+                      "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
                   },
                   "required": [
@@ -145080,6 +145380,12 @@
                     },
                     "existingResourceId": {
                       "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "currentVersion": {
+                      "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -175646,6 +175952,8 @@
                       "repositoryObservations.get",
                       "tasks.list",
                       "tasks.get",
+                      "taskTargets.get",
+                      "taskTargets.save",
                       "tasks.create",
                       "tasks.update",
                       "taskDependencies.create",
@@ -205109,6 +205417,12 @@
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "currentVersion": {
+                      "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
                   },
                   "required": [
@@ -205544,6 +205858,12 @@
                     },
                     "existingResourceId": {
                       "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "currentVersion": {
+                      "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -252081,6 +252401,12 @@
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "currentVersion": {
+                        "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       }
                     },
                     "required": [
@@ -253580,6 +253906,12 @@
                     },
                     "existingResourceId": {
                       "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "currentVersion": {
+                      "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -255503,6 +255835,12 @@
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "currentVersion": {
+                        "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                       }
                     },
                     "required": [
@@ -257267,6 +257605,12 @@
                       "type": "string",
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "currentVersion": {
+                      "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
                   },
                   "required": [
@@ -258757,6 +259101,12 @@
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "currentVersion": {
+              "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           "required": [
@@ -259360,6 +259710,12 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 }
               },
               "required": [
@@ -259730,6 +260086,12 @@
                           },
                           "existingResourceId": {
                             "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "currentVersion": {
+                            "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                             "type": "string",
                             "format": "uuid",
                             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -261522,6 +261884,7 @@
                   "repositoryOnboarding:read",
                   "repositoryObservation:read",
                   "task:read",
+                  "artifactVersion:write",
                   "task:write",
                   "taskDependency:write",
                   "run:write",
@@ -261625,7 +261988,6 @@
                   "artifact:share",
                   "artifact:write",
                   "artifactVersion:read",
-                  "artifactVersion:write",
                   "artifactComment:read",
                   "artifactComment:write",
                   "memory:read",
@@ -299691,6 +300053,35 @@
                 }
               ],
               "description": "StorageFileVersion.actingForName may be null in this transport value."
+            },
+            "sourceTaskId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "The task whose approved result was saved as this version; null for any other version, or when the reader cannot read that task."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "StorageFileVersion.sourceTaskId may be null in this transport value."
+            },
+            "sourceTaskTitle": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "That task's title; null with sourceTaskId."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "StorageFileVersion.sourceTaskTitle may be null in this transport value."
             }
           },
           "required": [
@@ -299715,7 +300106,9 @@
             "attemptId",
             "agentName",
             "actingForPrincipalId",
-            "actingForName"
+            "actingForName",
+            "sourceTaskId",
+            "sourceTaskTitle"
           ],
           "additionalProperties": false,
           "description": "One version of a storage-tree file: its number, when and by whom it was saved (a person, or the run, step, attempt and agent session that produced it, with the person the run acts for), its size, and whether its contents are still there."
@@ -299961,6 +300354,35 @@
                       }
                     ],
                     "description": "StorageFileVersion.actingForName may be null in this transport value."
+                  },
+                  "sourceTaskId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "The task whose approved result was saved as this version; null for any other version, or when the reader cannot read that task."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "StorageFileVersion.sourceTaskId may be null in this transport value."
+                  },
+                  "sourceTaskTitle": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "That task's title; null with sourceTaskId."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "StorageFileVersion.sourceTaskTitle may be null in this transport value."
                   }
                 },
                 "required": [
@@ -299985,7 +300407,9 @@
                   "attemptId",
                   "agentName",
                   "actingForPrincipalId",
-                  "actingForName"
+                  "actingForName",
+                  "sourceTaskId",
+                  "sourceTaskTitle"
                 ],
                 "additionalProperties": false,
                 "description": "One version of a storage-tree file: its number, when and by whom it was saved (a person, or the run, step, attempt and agent session that produced it, with the person the run acts for), its size, and whether its contents are still there."
@@ -317483,6 +317907,157 @@
           "additionalProperties": false,
           "description": "What happened when Bakery started and destroyed one tiny sandbox with the provider."
         },
+        "TaskTarget": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "fileId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The file the task is asked to change."
+            },
+            "fileName": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The target file's current name."
+            },
+            "baseVersionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The version of the file the work started from."
+            },
+            "baseRevision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Revision number of the base version; null when that version is no longer listed."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "TaskTarget.baseRevision may be null in this transport value."
+            },
+            "currentVersionId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "The version the file shows now; null when it has none."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "TaskTarget.currentVersionId may be null in this transport value."
+            },
+            "currentRevision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Revision number of the current version; null with currentVersionId."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "TaskTarget.currentRevision may be null in this transport value."
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "awaiting_result",
+                "needs_choice",
+                "saved"
+              ],
+              "description": "awaiting_result until an approved result is published; needs_choice when the file moved or could not be written, so a person decides; saved once the result is in a file."
+            },
+            "savedFileId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "The file the result was saved to; null until saved, or when the reader cannot view it."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "TaskTarget.savedFileId may be null in this transport value."
+            },
+            "savedFileName": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Name of the file the result was saved to; null with savedFileId."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "TaskTarget.savedFileName may be null in this transport value."
+            },
+            "savedVersionId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "The version that holds the saved result; null with savedFileId."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "TaskTarget.savedVersionId may be null in this transport value."
+            },
+            "savedRevision": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Revision number of the saved version; null with savedVersionId."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "TaskTarget.savedRevision may be null in this transport value."
+            }
+          },
+          "required": [
+            "fileId",
+            "fileName",
+            "baseVersionId",
+            "baseRevision",
+            "currentVersionId",
+            "currentRevision",
+            "state",
+            "savedFileId",
+            "savedFileName",
+            "savedVersionId",
+            "savedRevision"
+          ],
+          "additionalProperties": false,
+          "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved."
+        },
         "ArtifactOutput": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -326942,6 +327517,8 @@
             "repositoryObservations.get",
             "tasks.list",
             "tasks.get",
+            "taskTargets.get",
+            "taskTargets.save",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -331076,6 +331653,56 @@
       "additionalProperties": false,
       "description": "Bounded authenticated task-inbox filters with cursor pagination; invalid statuses, identifiers, bounds, and cross-filter cursors are rejected."
     },
+    "TaskTargetRequest": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "fileId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the file the task is asked to change, as storage listings give it."
+        },
+        "baseVersionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Id of the file version the work starts from, as the file's version list gives it."
+        }
+      },
+      "required": [
+        "fileId",
+        "baseVersionId"
+      ],
+      "additionalProperties": false,
+      "description": "The file a new task is asked to change, with the version the work starts from. The result is saved back to that file after an approved publish."
+    },
+    "TaskTargetSave": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "saveAs": {
+          "type": "string",
+          "enum": [
+            "new_file",
+            "next_version_anyway"
+          ],
+          "description": "new_file saves the approved result as a new file beside the target; next_version_anyway saves it as the target's next version although the file moved."
+        },
+        "currentVersionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The target file's current version as the caller last read it; the save is refused when the file has moved again."
+        }
+      },
+      "required": [
+        "saveAs",
+        "currentVersionId"
+      ],
+      "additionalProperties": false,
+      "description": "A person's choice of where to save an approved result whose target file changed while the work ran."
+    },
     "TaskCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -331190,6 +331817,29 @@
         "planningOnly": {
           "description": "When true the task is discussion and planning only: runs.create is refused with STATE_CONFLICT planning_only until the flag is cleared. Defaults to false.",
           "type": "boolean"
+        },
+        "target": {
+          "description": "A file this task is asked to change. The caller must be able to edit it; a run then starts from the chosen version and needs a workflow that publishes after an approval.",
+          "type": "object",
+          "properties": {
+            "fileId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Id of the file the task is asked to change, as storage listings give it."
+            },
+            "baseVersionId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Id of the file version the work starts from, as the file's version list gives it."
+            }
+          },
+          "required": [
+            "fileId",
+            "baseVersionId"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -337971,6 +338621,12 @@
                 },
                 "existingResourceId": {
                   "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -382491,6 +383147,8 @@
             "repositoryObservations.get",
             "tasks.list",
             "tasks.get",
+            "taskTargets.get",
+            "taskTargets.save",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -383248,6 +383906,8 @@
             "repositoryObservations.get",
             "tasks.list",
             "tasks.get",
+            "taskTargets.get",
+            "taskTargets.save",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -384005,6 +384665,8 @@
             "repositoryObservations.get",
             "tasks.list",
             "tasks.get",
+            "taskTargets.get",
+            "taskTargets.save",
             "tasks.create",
             "tasks.update",
             "taskDependencies.create",
@@ -401486,6 +402148,12 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 }
               },
               "required": [
@@ -401890,6 +402558,12 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 }
               },
               "required": [
@@ -402291,6 +402965,12 @@
                 },
                 "existingResourceId": {
                   "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -432949,6 +433629,8 @@
                   "repositoryObservations.get",
                   "tasks.list",
                   "tasks.get",
+                  "taskTargets.get",
+                  "taskTargets.save",
                   "tasks.create",
                   "tasks.update",
                   "taskDependencies.create",
@@ -462464,6 +463146,12 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 }
               },
               "required": [
@@ -462901,6 +463589,12 @@
                 },
                 "existingResourceId": {
                   "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -509460,6 +510154,12 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "currentVersion": {
+                    "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
@@ -510961,6 +511661,12 @@
                 },
                 "existingResourceId": {
                   "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -512886,6 +513592,12 @@
                     "type": "string",
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "currentVersion": {
+                    "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   }
                 },
                 "required": [
@@ -514652,6 +515364,12 @@
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "currentVersion": {
+                  "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                 }
               },
               "required": [
@@ -516144,6 +516862,12 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "currentVersion": {
+          "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "required": [
@@ -516749,6 +517473,12 @@
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "currentVersion": {
+              "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           "required": [
@@ -517121,6 +517851,12 @@
                       },
                       "existingResourceId": {
                         "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "currentVersion": {
+                        "description": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem.",
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -518919,6 +519655,7 @@
               "repositoryOnboarding:read",
               "repositoryObservation:read",
               "task:read",
+              "artifactVersion:write",
               "task:write",
               "taskDependency:write",
               "run:write",
@@ -519022,7 +519759,6 @@
               "artifact:share",
               "artifact:write",
               "artifactVersion:read",
-              "artifactVersion:write",
               "artifactComment:read",
               "artifactComment:write",
               "memory:read",
@@ -557152,6 +557888,35 @@
             }
           ],
           "description": "StorageFileVersion.actingForName may be null in this transport value."
+        },
+        "sourceTaskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The task whose approved result was saved as this version; null for any other version, or when the reader cannot read that task."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "StorageFileVersion.sourceTaskId may be null in this transport value."
+        },
+        "sourceTaskTitle": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "That task's title; null with sourceTaskId."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "StorageFileVersion.sourceTaskTitle may be null in this transport value."
         }
       },
       "required": [
@@ -557176,7 +557941,9 @@
         "attemptId",
         "agentName",
         "actingForPrincipalId",
-        "actingForName"
+        "actingForName",
+        "sourceTaskId",
+        "sourceTaskTitle"
       ],
       "additionalProperties": false,
       "description": "One version of a storage-tree file: its number, when and by whom it was saved (a person, or the run, step, attempt and agent session that produced it, with the person the run acts for), its size, and whether its contents are still there."
@@ -557422,6 +558189,35 @@
                   }
                 ],
                 "description": "StorageFileVersion.actingForName may be null in this transport value."
+              },
+              "sourceTaskId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task whose approved result was saved as this version; null for any other version, or when the reader cannot read that task."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "StorageFileVersion.sourceTaskId may be null in this transport value."
+              },
+              "sourceTaskTitle": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "That task's title; null with sourceTaskId."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "StorageFileVersion.sourceTaskTitle may be null in this transport value."
               }
             },
             "required": [
@@ -557446,7 +558242,9 @@
               "attemptId",
               "agentName",
               "actingForPrincipalId",
-              "actingForName"
+              "actingForName",
+              "sourceTaskId",
+              "sourceTaskTitle"
             ],
             "additionalProperties": false,
             "description": "One version of a storage-tree file: its number, when and by whom it was saved (a person, or the run, step, attempt and agent session that produced it, with the person the run acts for), its size, and whether its contents are still there."
@@ -574979,6 +575777,157 @@
       ],
       "additionalProperties": false,
       "description": "What happened when Bakery started and destroyed one tiny sandbox with the provider."
+    },
+    "TaskTarget": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "fileId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The file the task is asked to change."
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The target file's current name."
+        },
+        "baseVersionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The version of the file the work started from."
+        },
+        "baseRevision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Revision number of the base version; null when that version is no longer listed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.baseRevision may be null in this transport value."
+        },
+        "currentVersionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The version the file shows now; null when it has none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.currentVersionId may be null in this transport value."
+        },
+        "currentRevision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Revision number of the current version; null with currentVersionId."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.currentRevision may be null in this transport value."
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "awaiting_result",
+            "needs_choice",
+            "saved"
+          ],
+          "description": "awaiting_result until an approved result is published; needs_choice when the file moved or could not be written, so a person decides; saved once the result is in a file."
+        },
+        "savedFileId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The file the result was saved to; null until saved, or when the reader cannot view it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.savedFileId may be null in this transport value."
+        },
+        "savedFileName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Name of the file the result was saved to; null with savedFileId."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.savedFileName may be null in this transport value."
+        },
+        "savedVersionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The version that holds the saved result; null with savedFileId."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.savedVersionId may be null in this transport value."
+        },
+        "savedRevision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Revision number of the saved version; null with savedVersionId."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "TaskTarget.savedRevision may be null in this transport value."
+        }
+      },
+      "required": [
+        "fileId",
+        "fileName",
+        "baseVersionId",
+        "baseRevision",
+        "currentVersionId",
+        "currentRevision",
+        "state",
+        "savedFileId",
+        "savedFileName",
+        "savedVersionId",
+        "savedRevision"
+      ],
+      "additionalProperties": false,
+      "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved."
     },
     "ArtifactOutput": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

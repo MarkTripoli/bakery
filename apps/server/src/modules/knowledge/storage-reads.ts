@@ -22,6 +22,7 @@ import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { taskTargetSources } from "../work/task-target-sources.ts";
 import {
   type CursorBinding,
   decodeCursor,
@@ -844,6 +845,12 @@ export function createFileVersionLister(secret: string) {
       page.map((row) => row.id),
     );
     const rows = page.filter((row) => !hidden.has(row.id));
+    const sourceOf = await taskTargetSources(
+      tx,
+      requireWorkTransaction(context).actor,
+      organizationId,
+      rows.map((row) => row.id),
+    );
     const last = page.at(-1);
     return {
       items: rows.map((row) => ({
@@ -861,6 +868,7 @@ export function createFileVersionLister(secret: string) {
           ? iso(file.purged_at)
           : null,
         ...versionMaker(row),
+        ...sourceOf(row.id),
       })),
       nextCursor: found.rows.length > limit && last
         ? await encodeCursor(secret, binding, {

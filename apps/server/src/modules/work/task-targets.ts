@@ -945,7 +945,10 @@ export async function saveTaskTarget(
   if (file.currentVersionId !== input.currentVersionId) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "target_version_moved" },
+      params: {
+        reason: "target_version_moved",
+        currentVersion: file.currentVersionId,
+      },
     });
   }
   const result = await resultVersion(

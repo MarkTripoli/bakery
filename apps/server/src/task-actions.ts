@@ -216,6 +216,7 @@ export function createTaskActionRegistry(
     path: "/v1/tasks/:id/target/save",
     input: contractSchemas.TaskTargetSave,
     output: contractSchemas.TaskTarget,
+    successStatus: 200,
     policy: commandPolicy,
     handler: handlers.targetSave,
   });

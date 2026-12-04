@@ -4617,6 +4617,40 @@ const transportSchemas = {
       ],
       "description": "Bounded authenticated task-inbox filters with cursor pagination; invalid statuses, identifiers, bounds, and cross-filter cursors are rejected."
     },
+    "TaskTargetRequest": {
+      "fields": [
+        {
+          "name": "fileId",
+          "type": "uuid",
+          "required": true,
+          "description": "Id of the file the task is asked to change, as storage listings give it."
+        },
+        {
+          "name": "baseVersionId",
+          "type": "uuid",
+          "required": true,
+          "description": "Id of the file version the work starts from, as the file's version list gives it."
+        }
+      ],
+      "description": "The file a new task is asked to change, with the version the work starts from. The result is saved back to that file after an approved publish."
+    },
+    "TaskTargetSave": {
+      "fields": [
+        {
+          "name": "saveAs",
+          "type": "enum(new_file|next_version_anyway)",
+          "required": true,
+          "description": "new_file saves the approved result as a new file beside the target; next_version_anyway saves it as the target's next version although the file moved."
+        },
+        {
+          "name": "currentVersionId",
+          "type": "uuid",
+          "required": true,
+          "description": "The target file's current version as the caller last read it; the save is refused when the file has moved again."
+        }
+      ],
+      "description": "A person's choice of where to save an approved result whose target file changed while the work ran."
+    },
     "TaskCreate": {
       "fields": [
         {
@@ -4700,6 +4734,12 @@ const transportSchemas = {
           "type": "boolean",
           "required": false,
           "description": "When true the task is discussion and planning only: runs.create is refused with STATE_CONFLICT planning_only until the flag is cleared. Defaults to false."
+        },
+        {
+          "name": "target",
+          "type": "TaskTargetRequest",
+          "required": false,
+          "description": "A file this task is asked to change. The caller must be able to edit it; a run then starts from the chosen version and needs a workflow that publishes after an approval."
         }
       ],
       "description": "Creates a new task, the top-level unit of user-visible work and optionally a parent epic, under a Bakery application."
@@ -30589,7 +30629,8 @@ const transportSchemas = {
         "retainedFrom",
         "retryWithoutAfter",
         "reason",
-        "existingResourceId"
+        "existingResourceId",
+        "currentVersion"
       ],
       "fieldTypes": {
         "type": "uri",
@@ -30609,7 +30650,8 @@ const transportSchemas = {
         "retainedFrom": "decimalString",
         "retryWithoutAfter": "boolean",
         "reason": "string",
-        "existingResourceId": "uuid"
+        "existingResourceId": "uuid",
+        "currentVersion": "uuid"
       },
       "bounds": {
         "issuesMaxItems": 50,
@@ -30627,7 +30669,8 @@ const transportSchemas = {
         "retainedFrom",
         "retryWithoutAfter",
         "reason",
-        "existingResourceId"
+        "existingResourceId",
+        "currentVersion"
       ],
       "additionalProperties": "bounded JSON extension members; server allowlists by problem type, client ignores unknown members",
       "rules": [
@@ -30657,7 +30700,8 @@ const transportSchemas = {
         "retainedFrom": "Earliest retained event sequence that can be used to establish a fresh sync position.",
         "retryWithoutAfter": "Whether the client should retry the sync request without its after cursor.",
         "reason": "Stable lowercase snake_case slug naming the state rule a 409 STATE_CONFLICT refused on, such as approval_required or approval_unavailable; for a refused draft edit, why: text_changed or draft_moved_on on a 412, or for a refused draft comment anchor comment_quote_mismatch, comment_anchor_stale or comment_anchor_splits_character on a 412, or for a refused ticket operation source_policy_changed or requirements_changed on a 412; agent_edit_requires_suggestion, suggestion_decision_requires_person, rollover_requires_person, definition_proposal_decision_requires_person or workflow_listing_requires_person on a 403. Absent when the problem has no named rule.",
-        "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem."
+        "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
+        "currentVersion": "The version a file shows now, on a 409 STATE_CONFLICT with reason target_version_moved. Absent for every other problem."
       }
     },
     "ProviderUsageSummary": {
@@ -38882,7 +38926,9 @@ const transportSchemas = {
         "attemptId",
         "agentName",
         "actingForPrincipalId",
-        "actingForName"
+        "actingForName",
+        "sourceTaskId",
+        "sourceTaskTitle"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -38906,7 +38952,9 @@ const transportSchemas = {
         "attemptId": "uuid|null",
         "agentName": "string|null",
         "actingForPrincipalId": "uuid|null",
-        "actingForName": "string|null"
+        "actingForName": "string|null",
+        "sourceTaskId": "uuid|null",
+        "sourceTaskTitle": "string|null"
       },
       "nullableFields": [
         "removedAt",
@@ -38920,7 +38968,9 @@ const transportSchemas = {
         "attemptId",
         "agentName",
         "actingForPrincipalId",
-        "actingForName"
+        "actingForName",
+        "sourceTaskId",
+        "sourceTaskTitle"
       ],
       "description": "One version of a storage-tree file: its number, when and by whom it was saved (a person, or the run, step, attempt and agent session that produced it, with the person the run acts for), its size, and whether its contents are still there.",
       "fieldDescriptions": {
@@ -38945,7 +38995,9 @@ const transportSchemas = {
         "attemptId": "The job attempt the version recorded when it was written, for a step's or an agent's version; null for a person's version or for a version written before Bakery recorded it.",
         "agentName": "Name of the agent that sessionId ran; null without a session, or when the agent is not recorded.",
         "actingForPrincipalId": "The person the producing run acts for, recorded when the version was written: the principal of the attempt's session credential, else the run's requester; null for a person's version or one written before Bakery recorded it.",
-        "actingForName": "Display name of actingForPrincipalId; null with it."
+        "actingForName": "Display name of actingForPrincipalId; null with it.",
+        "sourceTaskId": "The task whose approved result was saved as this version; null for any other version, or when the reader cannot read that task.",
+        "sourceTaskTitle": "That task's title; null with sourceTaskId."
       }
     },
     "Page<StorageFileVersion>": {
@@ -42371,6 +42423,57 @@ const transportSchemas = {
         "seconds": "Whole seconds the test took, rounded up.",
         "reason": "The provider's reason and the fix in plain words when it did not work, or null.",
         "status": "The provider's status after the test."
+      }
+    },
+    "TaskTarget": {
+      "fields": [
+        "fileId",
+        "fileName",
+        "baseVersionId",
+        "baseRevision",
+        "currentVersionId",
+        "currentRevision",
+        "state",
+        "savedFileId",
+        "savedFileName",
+        "savedVersionId",
+        "savedRevision"
+      ],
+      "fieldTypes": {
+        "fileId": "uuid",
+        "fileName": "string",
+        "baseVersionId": "uuid",
+        "baseRevision": "integer|null",
+        "currentVersionId": "uuid|null",
+        "currentRevision": "integer|null",
+        "state": "enum(awaiting_result|needs_choice|saved)",
+        "savedFileId": "uuid|null",
+        "savedFileName": "string|null",
+        "savedVersionId": "uuid|null",
+        "savedRevision": "integer|null"
+      },
+      "nullableFields": [
+        "baseRevision",
+        "currentVersionId",
+        "currentRevision",
+        "savedFileId",
+        "savedFileName",
+        "savedVersionId",
+        "savedRevision"
+      ],
+      "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved.",
+      "fieldDescriptions": {
+        "fileId": "The file the task is asked to change.",
+        "fileName": "The target file's current name.",
+        "baseVersionId": "The version of the file the work started from.",
+        "baseRevision": "Revision number of the base version; null when that version is no longer listed.",
+        "currentVersionId": "The version the file shows now; null when it has none.",
+        "currentRevision": "Revision number of the current version; null with currentVersionId.",
+        "state": "awaiting_result until an approved result is published; needs_choice when the file moved or could not be written, so a person decides; saved once the result is in a file.",
+        "savedFileId": "The file the result was saved to; null until saved, or when the reader cannot view it.",
+        "savedFileName": "Name of the file the result was saved to; null with savedFileId.",
+        "savedVersionId": "The version that holds the saved result; null with savedFileId.",
+        "savedRevision": "Revision number of the saved version; null with savedVersionId."
       }
     }
   },
