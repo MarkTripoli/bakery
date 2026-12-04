@@ -1033,7 +1033,7 @@ function TaskArtifacts(
     query.data?.items.filter((artifact) =>
       artifact.artifactType !== ATTACHMENT_TYPE
     ) ?? [];
-  const empty = query.data !== undefined && !attached.isPending &&
+  const empty = query.data !== undefined && !attached.isPending && !failed &&
     outputs.length === 0 && !query.data.nextCursor &&
     attached.items.length === 0 && !attached.hasMore;
   if (hideEmpty && empty) return null;

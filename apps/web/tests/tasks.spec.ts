@@ -3170,6 +3170,32 @@ test(
   },
 );
 
+test("a task with no run still says so when attached files can't be read (#446)", async ({ page }) => {
+  await mockArtifacts(page, []);
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) =>
+      new URL(route.request().url()).searchParams.get("artifactType") ===
+          "attachment"
+        ? route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: { type: "about:blank", title: "boom", status: 500 },
+        })
+        : route.fallback(),
+  );
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) => route.fulfill({ json: { ...task, currentRunId: null } }),
+  );
+  await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByLabel("Task artifacts", { exact: true }).getByRole("button", {
+      name: "Try again",
+    }),
+  ).toBeVisible({ timeout: 20_000 });
+});
+
 test("a transcript log owned by this run never becomes the aside card", async ({ page }) => {
   const log = {
     ...artifact,
