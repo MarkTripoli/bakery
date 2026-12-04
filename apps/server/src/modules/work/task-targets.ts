@@ -33,8 +33,11 @@ import { withWholeFileSlot } from "../knowledge/whole-file-slot.ts";
 import { internalContext } from "../workflows/automations/start.ts";
 import { HUMAN_APPROVAL_STEP_KEY } from "./human-approval.ts";
 import { readableTaskClause } from "./run-activity.ts";
-import { MAX_FOLDER_INPUT_FILE_BYTES } from "./run-input-folders.ts";
-import { assertPinnableVersion, type RunAttachment } from "./run-input-pins.ts";
+import {
+  assertPinnableVersion,
+  attachmentByteLimit,
+  type RunAttachment,
+} from "./run-input-pins.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
 const ARTIFACT_PUBLISH_ACTION = "artifact.publish";
@@ -584,7 +587,11 @@ export async function resolveRunTarget(
     ? await fileVersion(caller, file, target.base_version_id)
     : null;
   if (!file || !base) throw unprocessable(["target"], "target_unavailable");
-  if (base.sizeBytes > MAX_FOLDER_INPUT_FILE_BYTES) {
+  const limit = await attachmentByteLimit(
+    caller.transaction,
+    caller.organizationId,
+  );
+  if (base.sizeBytes > limit) {
     throw unprocessable(["target"], "attachment_too_large");
   }
   if (file.record === null) {

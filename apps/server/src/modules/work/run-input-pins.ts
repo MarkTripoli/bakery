@@ -460,6 +460,14 @@ export type RunAttachment = Readonly<{
   sizeBytes: number;
 }>;
 
+export async function attachmentByteLimit(
+  transaction: PgTransactionClient,
+  organizationId: string,
+): Promise<number> {
+  const limits = await readStorageLimits(transaction, organizationId);
+  return Math.min(MAX_FOLDER_INPUT_FILE_BYTES, limits.maxFileBytes);
+}
+
 export async function resolveRunAttachments(
   transaction: PgTransactionClient,
   options: Parameters<typeof readableByCaller>[1] & {
@@ -468,10 +476,9 @@ export async function resolveRunAttachments(
   },
 ): Promise<readonly RunAttachment[]> {
   const attachments: RunAttachment[] = [];
-  const limits = await readStorageLimits(transaction, options.organizationId);
-  const maxFileBytes = Math.min(
-    MAX_FOLDER_INPUT_FILE_BYTES,
-    limits.maxFileBytes,
+  const maxFileBytes = await attachmentByteLimit(
+    transaction,
+    options.organizationId,
   );
   for (const [index, versionId] of new Set(options.versionIds).entries()) {
     const path = ["attachmentVersionIds", Number(index)];

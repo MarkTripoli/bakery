@@ -938,6 +938,24 @@ Deno.test("a target is refused unless the person can edit the file and the workf
       }),
       "target_needs_approved_publish",
     );
+    await expectJson(
+      await apiCall(fixture, fixture, "PUT", "/v1/storage/settings", {
+        body: {
+          workingVersionsKept: 20,
+          trashRetentionDays: 30,
+          scratchRetentionDays: 30,
+          maxFileBytes: 4,
+          organizationQuotaBytes: 1_073_741_824,
+          projectQuotaBytes: 1_073_741_824,
+          personalQuotaBytes: 1_073_741_824,
+        },
+      }),
+      200,
+    );
+    await refusedAs(
+      await startContentRun(fixture, task.id),
+      "attachment_too_large",
+    );
     assertEquals(
       (await fixture.pgDatabase.query<{ n: string }>(
         "select count(*)::text as n from bakery.workflow_runs where task_id = $1",
