@@ -14,6 +14,7 @@ export type StepPass = {
   pass: number;
   max: number;
   deciding?: true;
+  gatedFor?: string;
   phase?: DocumentPhase;
 };
 
@@ -33,10 +34,13 @@ type Keyed = Readonly<{ stepKey: string | null }>;
 const inLoop = (stepKey: string | null): stepKey is string =>
   stepKey?.includes("@") ?? false;
 
-function asDeciding(passes: StepPass[]): StepPass[] {
+function onLastRoutePass(
+  passes: StepPass[],
+  mark: Partial<StepPass>,
+): StepPass[] {
   return passes.map((pass, index) =>
     pass.loop === "route" && index === passes.length - 1
-      ? { ...pass, deciding: true }
+      ? { ...pass, ...mark }
       : pass
   );
 }
@@ -45,6 +49,7 @@ export function stepPassesOf(
   snapshot: unknown,
   marks: Readonly<{
     deciding?: ReadonlySet<string>;
+    gatedFor?: ReadonlyMap<string, string>;
     builtPhases?: PhasesByStep;
   }> = {},
 ): (stepKey: string | null) => StepPass[] {
@@ -86,7 +91,13 @@ export function stepPassesOf(
         ...(phase === undefined ? {} : { phase }),
       };
     }).filter((pass) => pass.pass > 0);
-    return marks.deciding?.has(stepKey) ? asDeciding(passes) : passes;
+    const gatedFor = marks.gatedFor?.get(stepKey);
+    const marked = marks.deciding?.has(stepKey)
+      ? onLastRoutePass(passes, { deciding: true })
+      : passes;
+    return gatedFor === undefined
+      ? marked
+      : onLastRoutePass(marked, { gatedFor });
   };
 }
 
@@ -143,8 +154,17 @@ export async function withStepPasses<Item extends Keyed>(
         and input->'route'->'deciding' = 'true'::jsonb`,
     [input.organizationId, input.runId],
   );
+  const gated = await transaction.query<{ stepKey: string; gatedFor: string }>(
+    `select distinct step_key as "stepKey",
+            input->'route'->>'gatedFor' as "gatedFor"
+       from bakery.run_steps
+      where organization_id = $1 and run_id = $2
+        and input->'route'->>'gatedFor' is not null`,
+    [input.organizationId, input.runId],
+  );
   const passesOf = stepPassesOf(row?.snapshot, {
     deciding: new Set(decided.rows.map((step) => step.stepKey)),
+    gatedFor: new Map(gated.rows.map((step) => [step.stepKey, step.gatedFor])),
     builtPhases: await readBuiltPhases(transaction, input),
   });
   return items.map((item) => {

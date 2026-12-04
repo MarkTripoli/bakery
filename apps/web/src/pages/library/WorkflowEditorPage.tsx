@@ -1613,8 +1613,8 @@ export function WorkflowEditorPage(
         return {
           kind: "team",
           name: teamTitle(group.route, say),
-          seats: teamSeatRows(group.route, say),
-          exits: teamExitRows(group.route, say),
+          seats: teamSeatRows(group.route, say, locale),
+          exits: teamExitRows(group.route, say, locale),
           limits: teamLimitLines(group.route, say),
         };
       }
@@ -1888,6 +1888,7 @@ export function WorkflowEditorPage(
     steps,
     editable,
     translate,
+    locale,
     stepPaths,
     skillsRead.data,
     skillsRead.status,

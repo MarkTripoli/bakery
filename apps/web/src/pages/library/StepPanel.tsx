@@ -931,6 +931,11 @@ export function TeamPanelBody(
               header: say("library.editor.team.panel.handsTo"),
               cell: (row) => row.handsTo,
             },
+            {
+              id: "onlyAfter",
+              header: say("library.editor.team.panel.onlyAfter"),
+              cell: (row) => row.onlyAfter,
+            },
           ]}
           getRowAttributes={(row) => ({ "data-seat": row.id })}
           getRowKey={(row) => row.id}
@@ -954,6 +959,11 @@ export function TeamPanelBody(
               id: "reachedFrom",
               header: say("library.editor.team.panel.reachedFrom"),
               cell: (row) => row.reachedFrom,
+            },
+            {
+              id: "onlyAfter",
+              header: say("library.editor.team.panel.onlyAfter"),
+              cell: (row) => row.onlyAfter,
             },
           ]}
           getRowKey={(row) => row.exit}

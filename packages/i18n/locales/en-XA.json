@@ -9234,5 +9234,14 @@
   "tasks.timeline.step.onePhaseCheck": "⟦Çĥëçķ ŧĥë þļàñ ĥàš ôñë þĥàšë ŧëšŧ çô⟧",
   "tasks.conversation.plan.noneToApprove": "⟦Ñô þļàñ ŧô àþþŕôṽë ŧëšŧ⟧",
   "tasks.delivery.now.stopped.limitPhaseTitle": "⟦Ɓàķëŕÿ šŧôþþëð ŧô àšķ ÿôû àƀôûŧ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "tasks.delivery.now.stopped.cycles.phaseTitle": "⟦Ɓàķëŕÿ çôûļð ñôŧ ƒïẋ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ ç⟧"
+  "tasks.delivery.now.stopped.cycles.phaseTitle": "⟦Ɓàķëŕÿ çôûļð ñôŧ ƒïẋ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.run.step.sentFirst": "⟦Šëñŧ ŧô {seat} ƒïŕšŧ: {to} ñëëðš {seat}'š ŧûŕñ. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "library.editor.team.onlyAfter": "⟦ôñļÿ àƒŧëŕ {seats} ŧëšŧ⟧",
+  "library.editor.team.anyTime": "⟦àñÿ ŧïɱë…⟧",
+  "library.editor.team.seatGated": "⟦Ĝëŧš ŵôŕķ ôñļÿ àƒŧëŕ {seats}. ŧëšŧ çôþ⟧",
+  "library.editor.team.panel.onlyAfter": "⟦Ôñļÿ àƒŧëŕ ŧ⟧",
+  "library.editor.team.panel.noGate": "⟦—⟧",
+  "library.editor.team.panel.gateNote": "⟦Ïƒ à šëàŧ ĥàñðš ŵôŕķ ôñ ŧôô ëàŕļÿ, Ɓàķëŕÿ šëñðš ïŧ ŧô ŧĥë ƒïŕšŧ šëàŧ šŧïļļ ôŵëð à ŧûŕñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "library.editor.publish.teamExitGate": "⟦{name}: {to} {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ⟧",
+  "library.editor.publish.teamSeatGate": "⟦{name}: {to} ĝëŧš ŵôŕķ {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧"
 }

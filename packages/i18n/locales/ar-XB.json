@@ -9234,5 +9234,14 @@
   "tasks.timeline.step.onePhaseCheck": "⟪Check the plan has one phase⟫",
   "tasks.conversation.plan.noneToApprove": "⟪No plan to approve⟫",
   "tasks.delivery.now.stopped.limitPhaseTitle": "⟪Bakery stopped to ask you about phase {number, number}: {title}⟫",
-  "tasks.delivery.now.stopped.cycles.phaseTitle": "⟪Bakery could not fix phase {number, number}: {title}⟫"
+  "tasks.delivery.now.stopped.cycles.phaseTitle": "⟪Bakery could not fix phase {number, number}: {title}⟫",
+  "tasks.run.step.sentFirst": "⟪Sent to {seat} first: {to} needs {seat}'s turn.⟫",
+  "library.editor.team.onlyAfter": "⟪only after {seats}⟫",
+  "library.editor.team.anyTime": "⟪any time⟫",
+  "library.editor.team.seatGated": "⟪Gets work only after {seats}.⟫",
+  "library.editor.team.panel.onlyAfter": "⟪Only after⟫",
+  "library.editor.team.panel.noGate": "⟪—⟫",
+  "library.editor.team.panel.gateNote": "⟪If a seat hands work on too early, Bakery sends it to the first seat still owed a turn.⟫",
+  "library.editor.publish.teamExitGate": "⟪{name}: {to} {now}. Before: {was}.⟫",
+  "library.editor.publish.teamSeatGate": "⟪{name}: {to} gets work {now}. Before: {was}.⟫"
 }

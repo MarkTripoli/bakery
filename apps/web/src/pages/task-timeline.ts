@@ -13,6 +13,7 @@ type RunStep = RunStepListResponse["items"][number];
 export type TimelineRow = {
   description?: string;
   phaseTitle?: string;
+  gateNote?: string;
   id: string;
   status?:
     | "queued"
@@ -125,6 +126,19 @@ export function stepTitle(
   return looped.pass === 0
     ? title
     : t("tasks.run.step.numbered", { step: title, number: looped.pass });
+}
+
+function gateNoteOf(
+  t: Translator,
+  step: Pick<RunStep, "stepKey" | "passes">,
+): string | undefined {
+  const gatedFor = step.passes?.find((pass) => pass.gatedFor !== undefined)
+    ?.gatedFor;
+  const looped = loopedStep(step.stepKey);
+  return gatedFor === undefined || looped === null ? undefined : t(
+    "tasks.run.step.sentFirst",
+    { seat: unplacedStepTitle(t, looped.leaf), to: gatedFor },
+  );
 }
 
 function phaseOf(step: Pick<RunStep, "passes">) {
@@ -279,6 +293,9 @@ export function stepTimelineEvents(
       ...(phaseOf(step) === undefined
         ? {}
         : { phaseTitle: phaseOf(step)!.title }),
+      ...(gateNoteOf(t, step) === undefined
+        ? {}
+        : { gateNote: gateNoteOf(t, step)! }),
       reason: step.status !== "failed"
         ? undefined
         : hasHarnessFault(step)
