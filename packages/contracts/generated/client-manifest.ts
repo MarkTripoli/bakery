@@ -121102,6 +121102,15 @@ export const clientManifest = {
                 "maxLength": 65536,
                 "description": "Absolute path of the hit in the tree, for example /projects/<project>/artifacts/<work item>/plan.md or /library/skills/<slug>."
               },
+              "folderNames": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Names of the folders above a file hit, top first, as the folder listing shows them, so a work item folder reads as its title; empty for a library item. Each array item follows this format."
+                },
+                "description": "Names of the folders above a file hit, top first, as the folder listing shows them, so a work item folder reads as its title; empty for a library item."
+              },
               "name": {
                 "type": "string",
                 "maxLength": 65536,
@@ -121399,6 +121408,7 @@ export const clientManifest = {
               "entryId",
               "itemId",
               "path",
+              "folderNames",
               "name",
               "kind",
               "mediaType",

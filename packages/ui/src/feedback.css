@@ -365,6 +365,10 @@
   inset-inline-start: 0;
   transform: none;
 }
+.ui-tooltip__content[data-align="end"] {
+  inset-inline: auto 0;
+  transform: none;
+}
 
 .ui-help-tip {
   display: inline-flex;
