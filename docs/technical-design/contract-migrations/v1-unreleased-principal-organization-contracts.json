@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "0ea5d5318c91e64cd1f6534dbc3716f3e4d3d19a"
+    "46dcc4928dcad3592a9c44de22a0ed5dc6cdd18b"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:e9912471ef17d11a1fc2227625b67f5327830aeab0dc7842ee43a815fb2e913a",
-  "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 0ea5d531. The earlier approval for 8afce573 is displaced.",
+  "targetCompatibilityDigest": "sha256:ce48cbb7dbcd070ff568003d3c636f69d358d0cf1d0029f989ccb39edc1bf7fc",
+  "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 46dcc492. The earlier approval for 0ea5d531 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "0ea5d5318c91e64cd1f6534dbc3716f3e4d3d19a"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:ba844ec2d3d3761bff383829b5aa8090d81109e09340dd288b8f8a5198e084e4",
+      "reason": "Task attachment upload (#446): taskAttachments.upload is added as an MCP tool with its input and output, onto main 0ea5d531. The earlier approval for 8afce573 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
