@@ -1,5 +1,6 @@
-import type { TreeRoute, TreeSeat } from "./workflow-tree.ts";
+import type { TreeGate, TreeRoute, TreeSeat } from "./workflow-tree.ts";
 import { stepName } from "./workflow-state.ts";
+import { formatList, type SupportedLocale } from "@bakery/i18n";
 
 export type Say = (
   key: never,
@@ -13,12 +14,14 @@ export type TeamSeatRow = {
   readonly seat: string;
   readonly filledBy: string;
   readonly handsTo: string;
+  readonly onlyAfter: string;
   readonly entry: boolean;
 };
 
 export type TeamExitRow = {
   readonly exit: string;
   readonly reachedFrom: string;
+  readonly onlyAfter: string;
 };
 
 const say = (
@@ -35,6 +38,51 @@ export function seatName(seat: TreeSeat, translate: Say): string {
 function targetName(route: TreeRoute, target: string, translate: Say): string {
   const seat = route.seats.find((one) => one.id === target);
   return seat === undefined ? target : seatName(seat, translate);
+}
+
+function gateOf(route: TreeRoute, target: string): TreeGate | undefined {
+  return route.gates.find((gate) => gate.to === target);
+}
+
+function gateSeats(
+  route: TreeRoute,
+  gate: TreeGate,
+  translate: Say,
+  locale: SupportedLocale,
+): string {
+  return formatList(
+    gate.after.map((seat) => targetName(route, seat, translate)),
+    locale,
+    { type: "conjunction" },
+  );
+}
+
+export function onlyAfter(
+  route: TreeRoute,
+  target: string,
+  translate: Say,
+  locale: SupportedLocale,
+): string | undefined {
+  const gate = gateOf(route, target);
+  return gate === undefined ? undefined : say(
+    translate,
+    "library.editor.team.onlyAfter",
+    { seats: gateSeats(route, gate, translate, locale) },
+  );
+}
+
+export function seatGateLine(
+  route: TreeRoute,
+  seat: TreeSeat,
+  translate: Say,
+  locale: SupportedLocale,
+): string | undefined {
+  const gate = gateOf(route, seat.id);
+  return gate === undefined ? undefined : say(
+    translate,
+    "library.editor.team.seatGated",
+    { seats: gateSeats(route, gate, translate, locale) },
+  );
 }
 
 export function teamTitle(route: TreeRoute, translate: Say): string {
@@ -113,17 +161,22 @@ export function handsToLine(
 export function exitsLine(
   route: TreeRoute,
   translate: Say,
+  locale: SupportedLocale,
 ): string | undefined {
   return route.exits.length === 0
     ? undefined
     : say(translate, "library.editor.team.exits", {
-      exits: route.exits.join(", "),
+      exits: route.exits.map((exit) => {
+        const after = onlyAfter(route, exit, translate, locale);
+        return after === undefined ? exit : `${exit} (${after})`;
+      }).join(", "),
     });
 }
 
 export function teamSeatRows(
   route: TreeRoute,
   translate: Say,
+  locale: SupportedLocale,
   agentName?: AgentName,
 ): readonly TeamSeatRow[] {
   return route.seats.map((seat) => ({
@@ -134,13 +187,27 @@ export function teamSeatRows(
       ? say(translate, "library.editor.team.handsToNone")
       : seat.handsTo.map((target) => targetName(route, target, translate))
         .join(", "),
+    onlyAfter: gateCell(route, seat.id, translate, locale),
     entry: seat.id === route.entry,
   }));
+}
+
+function gateCell(
+  route: TreeRoute,
+  target: string,
+  translate: Say,
+  locale: SupportedLocale,
+): string {
+  const gate = gateOf(route, target);
+  return gate === undefined
+    ? say(translate, "library.editor.team.panel.noGate")
+    : gateSeats(route, gate, translate, locale);
 }
 
 export function teamExitRows(
   route: TreeRoute,
   translate: Say,
+  locale: SupportedLocale,
 ): readonly TeamExitRow[] {
   return route.exits.map((exit) => {
     const from = route.seats.filter((seat) => seat.handsTo.includes(exit));
@@ -149,6 +216,7 @@ export function teamExitRows(
       reachedFrom: from.length === 0
         ? say(translate, "library.editor.team.panel.noSeat")
         : from.map((seat) => seatName(seat, translate)).join(", "),
+      onlyAfter: gateCell(route, exit, translate, locale),
     };
   });
 }
@@ -171,5 +239,8 @@ export function teamLimitLines(
       }),
     ]),
     then,
+    ...(route.gates.length === 0 ? [] : [
+      say(translate, "library.editor.team.panel.gateNote"),
+    ]),
   ];
 }

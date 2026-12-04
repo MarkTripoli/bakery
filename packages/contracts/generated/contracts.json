@@ -90033,6 +90033,12 @@
                   "minLength": 0,
                   "maxLength": 64
                 },
+                "gatedFor": {
+                  "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 64
+                },
                 "fromSeat": {
                   "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
                   "type": "string",
@@ -90088,6 +90094,12 @@
             },
             "pingPongWith": {
               "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 64
+            },
+            "gatedFor": {
+              "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
               "type": "string",
               "minLength": 0,
               "maxLength": 64
@@ -105959,6 +105971,15 @@
                   },
                   "deciding": {
                     "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                    "type": "boolean"
+                  },
+                  "gatedFor": {
+                    "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                    "type": "string",
+                    "maxLength": 65536
+                  },
+                  "gatedForExit": {
+                    "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
                     "type": "boolean"
                   },
                   "phase": {
@@ -167123,6 +167144,15 @@
                           "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
                           "type": "boolean"
                         },
+                        "gatedFor": {
+                          "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                          "type": "string",
+                          "maxLength": 65536
+                        },
+                        "gatedForExit": {
+                          "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                          "type": "boolean"
+                        },
                         "phase": {
                           "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
                           "type": "object",
@@ -186829,6 +186859,15 @@
             },
             "deciding": {
               "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+              "type": "boolean"
+            },
+            "gatedFor": {
+              "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+              "type": "string",
+              "maxLength": 65536
+            },
+            "gatedForExit": {
+              "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
               "type": "boolean"
             },
             "phase": {
@@ -230080,6 +230119,12 @@
                         },
                         "pingPongWith": {
                           "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 64
+                        },
+                        "gatedFor": {
+                          "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
                           "type": "string",
                           "minLength": 0,
                           "maxLength": 64
@@ -298944,6 +298989,15 @@
                     "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
                     "type": "boolean"
                   },
+                  "gatedFor": {
+                    "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                    "type": "string",
+                    "maxLength": 65536
+                  },
+                  "gatedForExit": {
+                    "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                    "type": "boolean"
+                  },
                   "phase": {
                     "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
                     "type": "object",
@@ -299373,6 +299427,15 @@
                         },
                         "deciding": {
                           "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                          "type": "boolean"
+                        },
+                        "gatedFor": {
+                          "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                          "type": "string",
+                          "maxLength": 65536
+                        },
+                        "gatedForExit": {
+                          "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
                           "type": "boolean"
                         },
                         "phase": {
@@ -348288,6 +348351,12 @@
               "minLength": 0,
               "maxLength": 64
             },
+            "gatedFor": {
+              "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 64
+            },
             "fromSeat": {
               "description": "Seat that handed the work to this visit; absent on the first visit of the route. RouteVisit.fromSeat must contain at most 64 characters.",
               "type": "string",
@@ -348343,6 +348412,12 @@
         },
         "pingPongWith": {
           "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "gatedFor": {
+          "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
           "type": "string",
           "minLength": 0,
           "maxLength": 64
@@ -364258,6 +364333,15 @@
               },
               "deciding": {
                 "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                "type": "boolean"
+              },
+              "gatedFor": {
+                "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "gatedForExit": {
+                "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
                 "type": "boolean"
               },
               "phase": {
@@ -425624,6 +425708,15 @@
                       "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
                       "type": "boolean"
                     },
+                    "gatedFor": {
+                      "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "gatedForExit": {
+                      "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                      "type": "boolean"
+                    },
                     "phase": {
                       "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
                       "type": "object",
@@ -445382,6 +445475,15 @@
         },
         "deciding": {
           "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+          "type": "boolean"
+        },
+        "gatedFor": {
+          "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+          "type": "string",
+          "maxLength": 65536
+        },
+        "gatedForExit": {
+          "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
           "type": "boolean"
         },
         "phase": {
@@ -488679,6 +488781,12 @@
                     },
                     "pingPongWith": {
                       "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to. RouteVisit.pingPongWith must contain at least 0 characters. RouteVisit.pingPongWith must contain at most 64 characters.",
+                      "type": "string",
+                      "minLength": 0,
+                      "maxLength": 64
+                    },
+                    "gatedFor": {
+                      "description": "On a visit the route's gates sent the work to because this seat was still owed a turn, the seat or exit the previous seat tried to hand it to. RouteVisit.gatedFor must contain at least 0 characters. RouteVisit.gatedFor must contain at most 64 characters.",
                       "type": "string",
                       "minLength": 0,
                       "maxLength": 64
@@ -557629,6 +557737,15 @@
                 "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
                 "type": "boolean"
               },
+              "gatedFor": {
+                "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "gatedForExit": {
+                "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                "type": "boolean"
+              },
               "phase": {
                 "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
                 "type": "object",
@@ -558058,6 +558175,15 @@
                     },
                     "deciding": {
                       "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "gatedFor": {
+                      "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "gatedForExit": {
+                      "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
                       "type": "boolean"
                     },
                     "phase": {

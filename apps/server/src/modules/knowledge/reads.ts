@@ -336,7 +336,7 @@ async function loadContentMetadata(
   if (
     !Number.isSafeInteger(size) ||
     size < 0 ||
-    size > MAX_ARTIFACT_BYTES ||
+    (row.blob_id === null && size > MAX_ARTIFACT_BYTES) ||
     mediaSafety === null ||
     !/^[0-9a-f]{64}$/.test(row.sha256)
   ) {

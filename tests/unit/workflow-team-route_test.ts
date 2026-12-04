@@ -5,7 +5,9 @@ import {
   filledBy,
   handsToLine,
   holdsSeatRunsCannotStart,
+  onlyAfter,
   type Say,
+  seatGateLine,
   teamExitRows,
   teamLimitLines,
   teamSeatRows,
@@ -76,7 +78,7 @@ Deno.test("the team box says its name, its limit and who decides", () => {
     teamSubtitle(route, say),
     "Up to 4 handoffs, then Lead decides.",
   );
-  assertEquals(exitsLine(route, say), "Ends when: done, dropped");
+  assertEquals(exitsLine(route, say, "en"), "Ends when: done, dropped");
 });
 
 Deno.test("only a team with a seat that is not an agent session cannot be started", () => {
@@ -146,12 +148,13 @@ Deno.test("a seat that calls a workflow is filled by that workflow", () => {
 
 Deno.test("the side panel lists seats, exits and limits", () => {
   const route = routeOf(authored);
-  assertEquals(teamSeatRows(route, say, () => "Ada"), [
+  assertEquals(teamSeatRows(route, say, "en", () => "Ada"), [
     {
       id: "writer",
       seat: "Writer",
       filledBy: "Agent: Ada",
       handsTo: "Reviewer",
+      onlyAfter: "—",
       entry: true,
     },
     {
@@ -159,6 +162,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       seat: "Reviewer",
       filledBy: "Agent: Reviewer",
       handsTo: "Writer, done",
+      onlyAfter: "—",
       entry: false,
     },
     {
@@ -166,6 +170,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       seat: "Lead",
       filledBy: "Person: Editor",
       handsTo: "dropped",
+      onlyAfter: "—",
       entry: false,
     },
     {
@@ -173,12 +178,13 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       seat: "Spare",
       filledBy: "Agent: Helper",
       handsTo: "Doesn't hand on",
+      onlyAfter: "—",
       entry: false,
     },
   ]);
-  assertEquals(teamExitRows(route, say), [
-    { exit: "done", reachedFrom: "Reviewer" },
-    { exit: "dropped", reachedFrom: "Lead" },
+  assertEquals(teamExitRows(route, say, "en"), [
+    { exit: "done", reachedFrom: "Reviewer", onlyAfter: "—" },
+    { exit: "dropped", reachedFrom: "Lead", onlyAfter: "—" },
   ]);
   assertEquals(teamLimitLines(route, say), [
     "Up to 4 handoffs.",
@@ -226,8 +232,55 @@ Deno.test("a seat with no name is named by its id, never by its action", () => {
     teamSubtitle(route, say),
     "Up to 2 handoffs, then writer decides.",
   );
-  assertEquals(teamSeatRows(route, say).map((row) => row.seat), [
+  assertEquals(teamSeatRows(route, say, "en").map((row) => row.seat), [
     "writer",
     "reviewer",
   ]);
+});
+
+const gated = {
+  ...authored,
+  gates: [
+    { to: "done", after: ["writer", "reviewer", "lead"] },
+    { to: "dropped", after: ["lead", "writer"] },
+    { to: "reviewer", after: ["writer"] },
+  ],
+};
+
+Deno.test('a gate reads "only after" on the exit or seat it guards', () => {
+  const route = routeOf(gated);
+  assertEquals(
+    exitsLine(route, say, "en"),
+    "Ends when: done (only after Writer, Reviewer, and Lead), dropped (only after Lead and Writer)",
+  );
+  const [writer, reviewer] = route.seats;
+  assertEquals(seatGateLine(route, writer, say, "en"), undefined);
+  assertEquals(
+    seatGateLine(route, reviewer, say, "en"),
+    "Gets work only after Writer.",
+  );
+  assertEquals(onlyAfter(route, "reviewer", say, "en"), "only after Writer");
+  assertEquals(onlyAfter(route, "lead", say, "en"), undefined);
+});
+
+Deno.test("the side panel adds an Only after column and says what a gate does", () => {
+  const route = routeOf(gated);
+  assertEquals(
+    teamSeatRows(route, say, "en").map((row) => [row.id, row.onlyAfter]),
+    [
+      ["writer", "—"],
+      ["reviewer", "Writer"],
+      ["lead", "—"],
+      ["spare", "—"],
+    ],
+  );
+  assertEquals(
+    teamExitRows(route, say, "en").map((row) => row.onlyAfter),
+    ["Writer, Reviewer, and Lead", "Lead and Writer"],
+  );
+  assertEquals(
+    teamLimitLines(route, say).at(-1),
+    "If a seat hands work on too early, Bakery sends it to the first seat still owed a turn.",
+  );
+  assertEquals(teamLimitLines(routeOf(authored), say).length, 3);
 });

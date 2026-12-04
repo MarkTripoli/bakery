@@ -909,16 +909,27 @@ export function TeamPanelBody(
               id: "seat",
               header: say("library.editor.team.panel.seat"),
               cell: (row) => (
-                <UI.Inline gap="compact">
-                  {row.seat}
-                  {row.entry
-                    ? (
-                      <UI.Badge tone="neutral">
-                        {say("library.editor.team.startsHere")}
-                      </UI.Badge>
-                    )
-                    : null}
-                </UI.Inline>
+                <UI.Stack gap="none">
+                  <UI.Inline gap="compact">
+                    {row.seat}
+                    {row.entry
+                      ? (
+                        <UI.Badge tone="neutral">
+                          {say("library.editor.team.startsHere")}
+                        </UI.Badge>
+                      )
+                      : null}
+                  </UI.Inline>
+                  {row.onlyAfter === say("library.editor.team.panel.noGate")
+                    ? null
+                    : (
+                      <UI.Text variant="muted">
+                        {translate("library.editor.team.seatGated" as never, {
+                          seats: row.onlyAfter,
+                        } as never)}
+                      </UI.Text>
+                    )}
+                </UI.Stack>
               ),
             },
             {
@@ -954,6 +965,11 @@ export function TeamPanelBody(
               id: "reachedFrom",
               header: say("library.editor.team.panel.reachedFrom"),
               cell: (row) => row.reachedFrom,
+            },
+            {
+              id: "onlyAfter",
+              header: say("library.editor.team.panel.onlyAfter"),
+              cell: (row) => row.onlyAfter,
             },
           ]}
           getRowKey={(row) => row.exit}

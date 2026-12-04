@@ -50,7 +50,7 @@ export type SafeProblem = Readonly<{
 
 export type ApiFailure =
   | { readonly kind: "problem"; readonly problem: SafeProblem }
-  | { readonly kind: "network" }
+  | { readonly kind: "network"; readonly digestMismatch?: true }
   | { readonly kind: "invalid-response"; readonly status: number };
 
 export const ACCOUNT_NOT_YOURS_REASON = "account_not_yours";
@@ -3582,9 +3582,17 @@ export function toApiFailure(error: unknown): ApiFailure {
     if (error.kind === "protocol") {
       return { kind: "invalid-response", status: error.status ?? 0 };
     }
-    return { kind: "network" };
+    return error.kind === "digest-mismatch"
+      ? { kind: "network", digestMismatch: true }
+      : { kind: "network" };
   }
   return { kind: "network" };
+}
+
+export function isUnverifiedAnswer(failure: ApiFailure): boolean {
+  if (failure.kind === "network") return failure.digestMismatch === true;
+  return failure.kind === "invalid-response" && failure.status >= 200 &&
+    failure.status < 300;
 }
 
 export type AuthProblemCode =

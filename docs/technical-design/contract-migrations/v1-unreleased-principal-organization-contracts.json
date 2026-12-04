@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "43fc001c5d8cf897e24599bf9c9baa491d9509ab"
+    "3d188d7d2ecee7b1a608a2eb275834e2240d8443"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:b6859c65e44f63c725df4a861ecf2d751a254dc0fac1c4c38d0bb14937eda319",
-  "reason": "Preset target flag (#446): WorkflowPreset gains acceptsTarget, true when the preset publishes once, after an approval, onto main 43fc001c. The earlier approval for 775421a6 is displaced.",
+  "targetCompatibilityDigest": "sha256:dd99b641c5f4ce4fedbda1049c00ae6aec7102d14cbda3819b38b007cd924700",
+  "reason": "Preset target flag (#446): WorkflowPreset gains acceptsTarget, true when the preset publishes once, after an approval, onto main 3d188d7d. The earlier approval for 775421a6 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
