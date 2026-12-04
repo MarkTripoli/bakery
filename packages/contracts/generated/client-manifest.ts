@@ -114808,7 +114808,7 @@ export const clientManifest = {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
+          "description": "Most the pinned inputs a run reads whole (8 MiB or less each, attached files and given folders together) may add up to; larger files are read by range and do not count. Past it a run start is refused with 422 attachments_too_large."
         }
       },
       "required": [

@@ -941,6 +941,11 @@ function memoryObjectStore(): SkillFileStoreOperations {
     recover() {
       return Promise.resolve();
     },
+    readRange(key, _expectedSize, offset, length) {
+      const found = objects.get(key);
+      if (!found) return Promise.reject(new Error("SKILL_FILE_NOT_FOUND"));
+      return Promise.resolve(found.slice(offset, offset + length));
+    },
     stat(key) {
       const found = objects.get(key);
       return Promise.resolve(found ? { sizeBytes: found.byteLength } : null);

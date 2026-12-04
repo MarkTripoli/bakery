@@ -91,7 +91,8 @@ export async function listFolderInputFiles(
             coalesce(published.size_bytes, working.size_bytes) as size_bytes,
             coalesce(published.media_type, working.media_type) as media_type,
             published.publication_status,
-            coalesce(published.content, working.content) is not null as held
+            coalesce(published.content, working.content) is not null
+              or coalesce(published.blob_id, working.blob_id) is not null as held
        from tree
        left join bakery.artifacts artifact
          on artifact.organization_id = $1 and artifact.id = tree.artifact_id

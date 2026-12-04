@@ -76,6 +76,7 @@ export async function prepareHarnessContext(options: {
   /** Where the harness edits files, shown as the index's output directory. */
   workDir: string;
   readAttemptContext?: ReadAttemptContext;
+  readsLargeInputsOnDemand?: boolean;
 }): Promise<HarnessContext> {
   const pins = options.assignment.contextInputs ?? [];
   if (pins.length === 0) return { ok: true, promptSection: "" };
@@ -122,6 +123,7 @@ export async function prepareHarnessContext(options: {
       },
       pins,
       fetch,
+      { readsLargeInputsOnDemand: options.readsLargeInputsOnDemand },
     );
     if (!seeding.ok) {
       return {

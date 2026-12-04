@@ -201,6 +201,7 @@ Deno.test("the gateway factory lists Bakery Files tools with the assignment's se
   const factory = createToolGatewayFactory(
     {
       effectiveTools: () => Promise.resolve({ value: { tools: [] } }),
+      attemptContextRange: () => Promise.reject(new Error("unused")),
       invokeTool: () => Promise.reject(new Error("unused")),
       openLocalToolCall: () => Promise.reject(new Error("unused")),
       settleLocalToolCall: () => Promise.reject(new Error("unused")),

@@ -54,6 +54,7 @@ import {
   withHarnessRestore,
 } from "./harness-common.ts";
 import { executeClaudeCoordinatorTurn } from "./claude-coordinator.ts";
+import { offersLargeInputRead } from "./large-inputs.ts";
 import {
   gatewayOffersTools,
   TOOL_GATEWAY_SERVER_NAME,
@@ -1822,6 +1823,7 @@ async function runClaudeFreeform(
         "Answer the prompt below; the step's inputs are the files listed here.",
       workDir,
       readAttemptContext: options.readAttemptContext,
+      readsLargeInputsOnDemand: offersLargeInputRead(gateway),
     });
     if (!context.ok) {
       return claudeHarnessFault(

@@ -6,7 +6,12 @@
  * one that recomputes a digest or renames a path and still looks correct.
  */
 
-import { assert, assertEquals } from "@std/assert";
+import { Buffer } from "node:buffer";
+import { assert, assertEquals, assertRejects } from "@std/assert";
+import {
+  filesWorkspaceRevision,
+  WORKSPACE_REVISION_PREFIX,
+} from "@bakery/contracts/workspace-contract";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
 import {
@@ -14,6 +19,7 @@ import {
   describeSeedingFault,
   fetcherForAttempt,
   seedContext,
+  servedBytes,
 } from "../../apps/worker/src/context-seed.ts";
 import type { WorkerContextInput } from "../../apps/worker/src/client.ts";
 
@@ -196,7 +202,9 @@ Deno.test("the served list is keyed by digest, the only value both sides share",
     mediaType: "text/plain",
     contentBase64: btoa(text),
   }];
-  const fetch = await fetcherForAttempt(() => Promise.resolve(served));
+  const fetch = await fetcherForAttempt(() =>
+    Promise.resolve(servedBytes({ inputs: served, facts: null }))
+  );
   const bytes = await fetch({
     entryKind: "file",
     slot: "brief",
@@ -241,7 +249,9 @@ Deno.test("a served input's bytes survive the round trip through base64", async 
     mediaType: "application/octet-stream",
     contentBase64: btoa(String.fromCharCode(...binary)),
   };
-  const fetch = await fetcherForAttempt(() => Promise.resolve([served]));
+  const fetch = await fetcherForAttempt(() =>
+    Promise.resolve(servedBytes({ inputs: [served], facts: null }))
+  );
   const bytes = await fetch({
     entryKind: "file",
     slot: "blob",
@@ -251,4 +261,248 @@ Deno.test("a served input's bytes survive the round trip through base64", async 
     mediaType: "application/octet-stream",
   });
   assertEquals([...bytes], [...binary]);
+});
+
+Deno.test("a lazy pin is listed in the context but its bytes are never fetched or written", async () => {
+  const dir = await scratch();
+  try {
+    const brief = await pin("brief", "brief", "the brief");
+    const big: Pin = {
+      entryKind: "file",
+      slot: "dataset",
+      path: "dataset.bin",
+      digest: "c".repeat(64),
+      sizeBytes: 64 * 1024 * 1024,
+      mediaType: "application/octet-stream",
+      lazy: true,
+      versionId: "33333333-3333-4333-8333-333333333333",
+    };
+    const fetched: string[] = [];
+    const result = await seedContext(facts(dir), [brief, big], (input) => {
+      fetched.push(input.slot);
+      return Promise.resolve(encoder.encode("the brief"));
+    }, { readsLargeInputsOnDemand: true });
+    assert(result.ok);
+    assertEquals(fetched, ["brief"]);
+    let written = true;
+    try {
+      await Deno.stat(`${dir}/dataset.bin`);
+    } catch (error) {
+      if (!(error instanceof Deno.errors.NotFound)) throw error;
+      written = false;
+    }
+    assertEquals(written, false);
+    assertEquals(
+      result.document.inputs.map((input) => input.slot),
+      ["brief"],
+    );
+    assertEquals(
+      result.document.lazyInputs?.map((input) => [
+        input.slot,
+        input.versionId,
+      ]),
+      [["dataset", "33333333-3333-4333-8333-333333333333"]],
+    );
+    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    assert(index.includes("## Large inputs, read by range"));
+    assert(
+      index.includes(
+        "| `dataset` | `33333333-3333-4333-8333-333333333333` | `" +
+          "c".repeat(64) + "` | 67108864 bytes | `application/octet-stream` |",
+      ),
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("a large item served without bytes or a range reader is refused", async () => {
+  const fetch = await fetcherForAttempt(() =>
+    Promise.resolve(servedBytes({
+      inputs: [{
+        artifactVersionId: "33333333-3333-4333-8333-333333333333",
+        artifactId: "44444444-4444-4444-8444-444444444444",
+        digest: "c".repeat(64),
+        sizeBytes: 64 * 1024 * 1024,
+        mediaType: "application/octet-stream",
+        lazy: true,
+      }],
+      facts: null,
+    }))
+  );
+  await assertRejects(
+    () =>
+      fetch({
+        entryKind: "file",
+        slot: "dataset",
+        path: "dataset.bin",
+        digest: "c".repeat(64),
+        sizeBytes: 64 * 1024 * 1024,
+        mediaType: "application/octet-stream",
+      }),
+    Error,
+    "without bytes or a range reader",
+  );
+});
+
+Deno.test("a large item served without bytes is read whole by range", async () => {
+  const whole = new Uint8Array(20 * 1024 * 1024 + 7).map((_, i) => i % 251);
+  const digest = await sha256Hex(whole);
+  const asked: [number, number][] = [];
+  const versionId = "33333333-3333-4333-8333-333333333333";
+  const fetch = await fetcherForAttempt(() =>
+    Promise.resolve(servedBytes({
+      inputs: [{
+        artifactVersionId: versionId,
+        artifactId: "44444444-4444-4444-8444-444444444444",
+        digest,
+        sizeBytes: whole.length,
+        mediaType: "application/octet-stream",
+        lazy: true,
+      }],
+      facts: null,
+      readRange: (range) => {
+        asked.push([range.offset, range.length]);
+        return Promise.resolve({
+          attemptId: versionId,
+          runId: versionId,
+          versionId: range.versionId,
+          digest,
+          sizeBytes: whole.length,
+          offset: range.offset,
+          length: range.length,
+          contentBase64: Buffer.from(
+            whole.subarray(range.offset, range.offset + range.length),
+          ).toString("base64"),
+        });
+      },
+    }))
+  );
+  const bytes = await fetch({
+    entryKind: "file",
+    slot: "dataset",
+    path: "dataset.bin",
+    digest,
+    sizeBytes: whole.length,
+    mediaType: "application/octet-stream",
+  });
+  assertEquals(await sha256Hex(bytes), digest);
+  const step = 8 * 1024 * 1024;
+  assertEquals(asked, [[0, step], [step, step], [
+    2 * step,
+    4 * 1024 * 1024 + 7,
+  ]]);
+});
+
+Deno.test("a step that cannot read on demand gets a large pin written whole", async () => {
+  const dir = await scratch();
+  try {
+    const big: Pin = {
+      ...await pin("dataset", "dataset.bin", "pretend this is large"),
+      lazy: true,
+      versionId: "33333333-3333-4333-8333-333333333333",
+    };
+    const result = await seedContext(
+      facts(dir),
+      [big],
+      () => Promise.resolve(encoder.encode("pretend this is large")),
+    );
+    assert(result.ok);
+    assertEquals(result.document.lazyInputs, undefined);
+    assertEquals(
+      await Deno.readTextFile(`${dir}/dataset.bin`),
+      "pretend this is large",
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("large pins past what a step can be handed fail before they are fetched", async () => {
+  const dir = await scratch();
+  try {
+    const fetched: string[] = [];
+    const result = await seedContext(
+      facts(dir),
+      [{
+        entryKind: "file",
+        slot: "dataset",
+        path: "dataset.bin",
+        digest: "c".repeat(64),
+        sizeBytes: 64 * 1024 * 1024 + 1,
+        mediaType: "application/octet-stream",
+        lazy: true,
+        versionId: "33333333-3333-4333-8333-333333333333",
+      }],
+      (input) => {
+        fetched.push(input.slot);
+        return Promise.resolve(new Uint8Array());
+      },
+    );
+    assert(!result.ok);
+    assertEquals(fetched, []);
+    assertEquals(result.faults.map((fault) => fault.reason), [
+      "context_input_too_large",
+    ]);
+    assert(describeSeedingFault(result.faults[0]).includes("dataset"));
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("a large file inside a folder is listed by range and still counts in the folder's manifest", async () => {
+  const dir = await scratch();
+  try {
+    const small = await sha256Hex(encoder.encode("small"));
+    const members = [
+      {
+        path: "data/small.txt",
+        digest: small,
+        sizeBytes: 5,
+        mediaType: "text/plain",
+        versionId: "55555555-5555-4555-8555-555555555555",
+      },
+      {
+        path: "data/large.bin",
+        digest: "d".repeat(64),
+        sizeBytes: 9 * 1024 * 1024,
+        mediaType: "application/octet-stream",
+        versionId: "66666666-6666-4666-8666-666666666666",
+        lazy: true,
+      },
+    ];
+    const revision = await filesWorkspaceRevision({
+      entries: members.map((file) => ({
+        path: file.path.slice("data/".length),
+        fileVersionId: file.versionId,
+        sha256: file.digest,
+      })),
+    });
+    const result = await seedContext(
+      facts(dir),
+      [{
+        entryKind: "folder",
+        slot: "data",
+        path: "data",
+        digest: revision.slice(WORKSPACE_REVISION_PREFIX.length),
+        sizeBytes: 5 + 9 * 1024 * 1024,
+        mediaType: "inode/directory",
+        files: members,
+      }],
+      () => Promise.resolve(encoder.encode("small")),
+      { readsLargeInputsOnDemand: true },
+    );
+    assert(result.ok, JSON.stringify(result));
+    assertEquals(
+      result.document.inputs.map((input) => input.path),
+      ["data/small.txt"],
+    );
+    assertEquals(
+      result.document.lazyInputs?.map((input) => [input.path, input.versionId]),
+      [["data/large.bin", "66666666-6666-4666-8666-666666666666"]],
+    );
+    assertEquals(await Deno.readTextFile(`${dir}/data/small.txt`), "small");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
 });
