@@ -2255,6 +2255,7 @@ test("a missing description in a file task asks what to change and sends nothing
   await field.start(page).click();
   await expect(page.getByText("Say what to change.")).toBeVisible();
   expect(seen.tasks).toHaveLength(0);
+  await still(page, "task-composer-target-missing");
 });
 
 test("Remove drops the file: every workflow is offered again and the task is ordinary", async ({ page }) => {
@@ -2281,6 +2282,7 @@ test("a file that can't be found says so and can be removed; nothing is sent wit
   await expect(page.getByText(
     "It may have been removed, or you may not have access to it.",
   )).toBeVisible();
+  await still(page, "task-composer-target-gone");
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByText("This version was not found.")).toHaveCount(0);
   expect(seen.tasks).toHaveLength(0);
@@ -2295,6 +2297,7 @@ test("when no workflow can change a file, the page says so instead of offering o
       "No workflow here can change a file yet. Remove the file to start an ordinary task.",
     ),
   ).toBeVisible();
+  await still(page, "task-composer-target-no-workflow");
 });
 
 test("a server refusal because the person can't change the file keeps the draft and names the file", async ({ page }) => {
@@ -2327,4 +2330,5 @@ test("a server refusal because the person can't change the file keeps the draft 
   await expect(field.title(page)).toHaveValue("Tighten the summary");
   await expect(field.start(page)).toBeEnabled();
   expect(seen.tasks).toHaveLength(1);
+  await still(page, "task-composer-target-refused");
 });
