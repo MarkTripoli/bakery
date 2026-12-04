@@ -114,10 +114,30 @@ Deno.test("the tool refuses what the step was not given", async () => {
 });
 
 Deno.test("a slice that would swell as escaped text is answered as base64", async () => {
-  const zeros = new Uint8Array(24 * 1024);
-  const answered = await read(zeros, { versionId: VERSION, offset: 0 });
-  const parsed = JSON.parse(answered.text);
-  assertEquals(parsed.text, undefined);
-  assertEquals(parsed.base64, Buffer.from(zeros).toString("base64"));
-  assertEquals(parsed.readBytes, zeros.length);
+  for (const byte of [0, 1]) {
+    const controls = new Uint8Array(24 * 1024).fill(byte);
+    const answered = await read(controls, { versionId: VERSION, offset: 0 });
+    const parsed = JSON.parse(answered.text);
+    assertEquals(parsed.text, undefined);
+    assertEquals(parsed.base64, Buffer.from(controls).toString("base64"));
+    assertEquals(parsed.readBytes, controls.length);
+  }
+});
+
+Deno.test("dense text full of quotes, tabs and line ends stays text", async () => {
+  for (
+    const line of [
+      "1\t2\t3\r\n",
+      '"a","b","10"\r\n',
+      '["ui","db","qa"],',
+      '{"id":"en","on":"ok"},',
+      "\u001b[31mred\u001b[0m then a line of plain log words\n",
+    ]
+  ) {
+    const whole = new TextEncoder().encode(line.repeat(200));
+    const answered = JSON.parse(
+      (await read(whole, { versionId: VERSION, offset: 0 })).text,
+    );
+    assertEquals(answered.text, new TextDecoder().decode(whole), line);
+  }
 });

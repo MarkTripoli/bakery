@@ -101,12 +101,29 @@ function asText(bytes: Uint8Array) {
   return undefined;
 }
 
+const SHORT_ESCAPE_CONTROLS: ReadonlySet<string> = new Set([
+  "\b",
+  "\t",
+  "\n",
+  "\f",
+  "\r",
+]);
+const LONG_ESCAPE_EXTRA = 5;
+
+function lengthWithLongEscapes(text: string): number {
+  let length = text.length;
+  for (const char of text) {
+    if (char < " " && !SHORT_ESCAPE_CONTROLS.has(char)) {
+      length += LONG_ESCAPE_EXTRA;
+    }
+  }
+  return length;
+}
+
 function decoded(bytes: Uint8Array) {
   const base64 = Buffer.from(bytes).toString("base64");
   const read = asText(bytes);
-  if (read && JSON.stringify(read.text).length <= base64.length + 2) {
-    return read;
-  }
+  if (read && lengthWithLongEscapes(read.text) <= base64.length) return read;
   return { readBytes: bytes.byteLength, base64 };
 }
 
