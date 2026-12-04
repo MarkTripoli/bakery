@@ -108,16 +108,16 @@ export const DocumentPhaseSchema = z.object({
 export type DocumentPhase = Readonly<z.infer<typeof DocumentPhaseSchema>>;
 
 const PHASE_HEADING =
-  /^##[ \t]+Phase[ \t]+(\d+)[ \t]*:[ \t]*(\S.*?)[ \t]*#*[ \t]*$/;
-const CODE_FENCE = /^[ \t]{0,3}(`{3,}|~{3,})/;
+  /^##[ \t]+Phase[ \t]+(\d+)[ \t]*:[ \t]*(\S.*?)(?:[ \t]+#+)?[ \t]*$/;
+const CODE_FENCE = /^[ \t]{0,3}(`{3,}|~{3,})(.*)$/;
 
 export function documentPhases(text: string): readonly DocumentPhase[] | null {
   const headings: { number: number; title: string }[] = [];
   let fence: string | undefined;
   for (const line of text.split(/\r?\n/)) {
-    const marker = CODE_FENCE.exec(line)?.[1];
+    const [, marker, info] = CODE_FENCE.exec(line) ?? [];
     if (fence !== undefined) {
-      if (marker?.startsWith(fence)) fence = undefined;
+      if (marker?.startsWith(fence) && info!.trim() === "") fence = undefined;
       continue;
     }
     if (marker !== undefined) {
