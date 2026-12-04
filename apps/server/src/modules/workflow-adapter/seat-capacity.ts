@@ -24,6 +24,7 @@ const ENDED_RUN_STATUSES = [
   "blocked",
   "needs_human",
 ] as const;
+const IN_LINE_STATUSES = ["queued", "running", "waiting_capacity"] as const;
 
 const REGEX_META = /[.*+?^${}()|[\]\\]/g;
 
@@ -92,6 +93,82 @@ export async function countLiveSeatVisits(
   return counted.rows[0]?.live ?? 0;
 }
 
+async function countAheadInLine(
+  transaction: PgTransactionClient,
+  input: Readonly<{
+    organizationId: string;
+    workflowId: string;
+    stepKey: string;
+    runId: string;
+    turn: string | null;
+  }>,
+): Promise<number> {
+  const counted = await transaction.query<{ ahead: number }>(
+    `select count(*)::integer as ahead
+       from bakery.workflow_runs run
+       join bakery.workflow_versions version
+         on version.organization_id = run.organization_id
+        and version.id = run.workflow_version_id
+      where run.organization_id = $1 and version.workflow_id = $2
+        and run.seat_turn is not null
+        and run.seat_wait ->> 'stepKey' ~ $3
+        and run.status = any($4::text[])
+        and run.id <> $5
+        and ($6::bigint is null or run.seat_turn < $6::bigint)`,
+    [
+      input.organizationId,
+      input.workflowId,
+      seatKeyPattern(input.stepKey),
+      [...IN_LINE_STATUSES],
+      input.runId,
+      input.turn,
+    ],
+  );
+  return counted.rows[0]?.ahead ?? 0;
+}
+
+async function turnAt(
+  transaction: PgTransactionClient,
+  input: Readonly<{ organizationId: string; runId: string; stepKey: string }>,
+): Promise<string | null> {
+  const found = await transaction.query<{ turn: string }>(
+    `select seat_turn::text as turn from bakery.workflow_runs
+      where organization_id = $1 and id = $2
+        and seat_turn is not null and seat_wait ->> 'stepKey' ~ $3`,
+    [input.organizationId, input.runId, seatKeyPattern(input.stepKey)],
+  );
+  return found.rows[0]?.turn ?? null;
+}
+
+async function countPlacesSpokenFor(
+  transaction: PgTransactionClient,
+  input: Readonly<{
+    organizationId: string;
+    workflowId: string;
+    stepKey: string;
+    runId: string;
+  }>,
+): Promise<number> {
+  const live = await countLiveSeatVisits(transaction, input);
+  const ahead = await countAheadInLine(transaction, {
+    ...input,
+    turn: await turnAt(transaction, input),
+  });
+  return live + ahead;
+}
+
+async function leaveSeatLine(
+  transaction: PgTransactionClient,
+  run: Readonly<{ organizationId: string; runId: string }>,
+): Promise<void> {
+  await transaction.query(
+    `update bakery.workflow_runs
+        set seat_wait = null, seat_turn = null
+      where organization_id = $1 and id = $2 and seat_turn is not null`,
+    [run.organizationId, run.runId],
+  );
+}
+
 async function lockSeat(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -149,16 +226,20 @@ export async function admitSeatVisits<Planned extends { key: string }>(
       admitted.push(step);
       continue;
     }
-    const inUse = await countLiveSeatVisits(transaction, {
+    const spokenFor = await countPlacesSpokenFor(transaction, {
       organizationId: run.organizationId,
       workflowId,
       stepKey: place.stepKey,
+      runId: run.runId,
     });
-    if (inUse >= place.capacity) {
+    if (spokenFor >= place.capacity) {
       waiting ??= place;
       continue;
     }
     admitted.push(step);
+  }
+  if (waiting === undefined || admitted.length > 0) {
+    await leaveSeatLine(transaction, run);
   }
   return waiting === undefined ? { admitted } : { admitted, waiting };
 }
@@ -180,15 +261,16 @@ export async function readSeatWait(
   );
   const row = found.rows[0];
   if (!row?.seatWait) return null;
-  const inUse = await countLiveSeatVisits(transaction, {
+  const spokenFor = await countPlacesSpokenFor(transaction, {
     organizationId: input.organizationId,
     workflowId: row.workflowId,
     stepKey: row.seatWait.stepKey,
+    runId: input.runId,
   });
   return {
     seat: row.seatWait.seat,
     capacity: row.seatWait.capacity,
-    inUse,
+    inUse: Math.min(spokenFor, row.seatWait.capacity),
   };
 }
 
@@ -200,6 +282,11 @@ export async function parkRunForSeat(
   const parked = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
         set status = 'waiting_capacity', seat_wait = $3::jsonb,
+            seat_turn = case
+              when seat_turn is not null and seat_wait ->> 'stepKey' ~ $4
+                then seat_turn
+              else nextval('bakery.run_seat_turn')
+            end,
             updated_at = clock_timestamp(), version = version + 1
       where organization_id = $1 and id = $2
         and status in ('queued', 'running')
@@ -212,6 +299,7 @@ export async function parkRunForSeat(
         seat: place.seat,
         capacity: place.capacity,
       }),
+      seatKeyPattern(place.stepKey),
     ],
   );
   return parked.rows[0]?.version;
@@ -240,7 +328,7 @@ export async function listSeatWaitingWorkflows(
          on version.organization_id = run.organization_id
         and version.id = run.workflow_version_id
       where run.status = 'waiting_capacity' and run.seat_wait is not null
-      order by run.organization_id, version.workflow_id, run.updated_at`,
+      order by run.organization_id, version.workflow_id, run.seat_turn`,
   );
   return found.rows;
 }
@@ -294,32 +382,26 @@ export async function wakeSeatWaiters(
         and run.status = 'waiting_capacity' and run.seat_wait is not null
         and (run.engine_owner_token is null
              or run.engine_owner_lease_expires_at <= clock_timestamp())
-      order by run.updated_at asc, run.id asc
+      order by run.seat_turn asc
         for update of run skip locked`,
     [input.organizationId, input.runId],
   );
-  const room = new Map<string, number>();
   let woken = 0;
   for (const row of waiting.rows) {
     if (row.traceId === null) continue;
-    const pattern = seatKeyPattern(row.seatWait.stepKey);
     await lockSeat(
       transaction,
       input.organizationId,
       row.workflowId,
       row.seatWait.stepKey,
     );
-    if (!room.has(pattern)) {
-      const inUse = await countLiveSeatVisits(transaction, {
-        organizationId: input.organizationId,
-        workflowId: row.workflowId,
-        stepKey: row.seatWait.stepKey,
-      });
-      room.set(pattern, row.seatWait.capacity - inUse);
-    }
-    const left = room.get(pattern)!;
-    if (left <= 0) continue;
-    room.set(pattern, left - 1);
+    const spokenFor = await countPlacesSpokenFor(transaction, {
+      organizationId: input.organizationId,
+      workflowId: row.workflowId,
+      stepKey: row.seatWait.stepKey,
+      runId: row.runId,
+    });
+    if (spokenFor >= row.seatWait.capacity) continue;
     await wakeRun(transaction, input.organizationId, {
       runId: row.runId,
       taskId: row.taskId,
@@ -341,7 +423,7 @@ async function wakeRun(
 ): Promise<void> {
   const woken = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
-        set status = 'queued', seat_wait = null,
+        set status = 'queued',
             updated_at = clock_timestamp(), version = version + 1
       where organization_id = $1 and id = $2
         and status = 'waiting_capacity'

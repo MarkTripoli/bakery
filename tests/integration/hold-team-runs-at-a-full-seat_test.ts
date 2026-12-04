@@ -245,6 +245,7 @@ async function seatRace(fixture: WorkerFixture) {
   const [waitingRun] = waiters[0]!;
   assertEquals(startedKey?.stepKey, "team@1.writer");
   return {
+    team,
     engine,
     owners,
     ownerOf,
@@ -513,5 +514,248 @@ Deno.test({
         }),
       );
       assertEquals(keys, ["team@1.writer", "team@1.writer"]);
+    }, { env: presetBudgetEnv }),
+});
+async function joinLine(
+  fixture: WorkerFixture,
+  race: Race,
+  title: string,
+) {
+  const runId = await startRun(fixture, race.team, title);
+  const owner = await race.ownerOf(runId);
+  assertEquals(await race.engine.findNext(runId, owner), undefined);
+  assertEquals((await race.statusOf(runId)).status, "waiting_capacity");
+  return { runId, owner };
+}
+
+const statusesOf = (race: Race, runIds: readonly string[]) =>
+  Promise.all(runIds.map(async (id) => (await race.statusOf(id)).status));
+
+const completeHolder = (race: Race) =>
+  race.engine.finishPlanRun(
+    race.startedRun,
+    "completed",
+    race.owners.get(race.startedRun)!,
+  );
+
+async function nextStepOf(race: Race, runId: string) {
+  const owner = await race.ownerOf(runId);
+  return (await race.engine.findNext(runId, owner))?.stepKey;
+}
+
+async function turnOf(fixture: WorkerFixture, runId: string) {
+  const found = await fixture.pgDatabase.query<{ turn: string | null }>(
+    "select seat_turn::text as turn from bakery.workflow_runs where id = $1",
+    [runId],
+  );
+  return found.rows[0]!.turn;
+}
+
+Deno.test({
+  name:
+    "a new run does not take a freed place ahead of a run that is already waiting",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const held = await holdTheSeat(fixture);
+      const worker = await claudeWorker(fixture);
+      try {
+        await held.engine.releaseEngineOwner(
+          held.owners.get(held.waitingRun)!,
+        );
+        await fixture.pgDatabase.query(
+          `update bakery.jobs
+              set billing = billing || jsonb_build_object('model', 'other-model')
+            where id = $1`,
+          [held.jobId],
+        );
+        assertEquals(await worker.claim(), null);
+        assertEquals(
+          (await held.statusOf(held.waitingRun)).status,
+          "waiting_capacity",
+        );
+
+        const newcomer = await joinLine(fixture, held, "Newcomer note");
+
+        assertEquals((await held.statusOf(newcomer.runId)).seatWait, {
+          seat: "writer",
+          capacity: 1,
+          inUse: 1,
+        });
+        assertEquals((await held.statusOf(held.waitingRun)).status, "queued");
+        assertEquals(
+          await nextStepOf(held, held.waitingRun),
+          "team@1.writer",
+        );
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name: "a coordinator pass before a woken run starts leaves its place for it",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const held = await holdTheSeat(fixture);
+      const later = await joinLine(fixture, held, "Later note");
+      await held.engine.releaseEngineOwner(held.owners.get(held.waitingRun)!);
+      await held.engine.releaseEngineOwner(later.owner);
+      await completeHolder(held);
+      const line = [held.waitingRun, later.runId];
+      assertEquals(await statusesOf(held, line), [
+        "queued",
+        "waiting_capacity",
+      ]);
+
+      await coordinateExecutionOnce(fixture.runtimePgDatabase);
+
+      assertEquals(await statusesOf(held, line), [
+        "queued",
+        "waiting_capacity",
+      ]);
+      assertEquals(await nextStepOf(held, held.waitingRun), "team@1.writer");
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "the run that has waited longest goes first when a later waiter's engine lets go first",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const held = await holdTheSeat(fixture);
+      const later = await joinLine(fixture, held, "Later note");
+      const line = [held.waitingRun, later.runId];
+      await held.engine.releaseEngineOwner(later.owner);
+
+      await completeHolder(held);
+      await coordinateExecutionOnce(fixture.runtimePgDatabase);
+
+      assertEquals(await statusesOf(held, line), [
+        "waiting_capacity",
+        "waiting_capacity",
+      ]);
+      await held.engine.releaseEngineOwner(held.owners.get(held.waitingRun)!);
+      assertEquals(await statusesOf(held, line), [
+        "queued",
+        "waiting_capacity",
+      ]);
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "the order of the line is the order the waits began, not the last write to the run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const held = await holdTheSeat(fixture);
+      const later = await joinLine(fixture, held, "Later note");
+      await held.engine.releaseEngineOwner(later.owner);
+      await held.engine.releaseEngineOwner(held.owners.get(held.waitingRun)!);
+
+      await completeHolder(held);
+
+      assertEquals(await statusesOf(held, [held.waitingRun, later.runId]), [
+        "queued",
+        "waiting_capacity",
+      ]);
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a run that has to wait again after its wake keeps the turn it first got",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const held = await holdTheSeat(fixture);
+      const later = await joinLine(fixture, held, "Later note");
+      await held.engine.releaseEngineOwner(held.owners.get(held.waitingRun)!);
+      await held.engine.releaseEngineOwner(later.owner);
+      const first = await turnOf(fixture, held.waitingRun);
+      await completeHolder(held);
+      const setHolder = (status: string) =>
+        fixture.pgDatabase.query(
+          "update bakery.workflow_runs set status = $2 where id = $1",
+          [held.startedRun, status],
+        );
+      await setHolder("running");
+
+      const owner = await held.ownerOf(held.waitingRun);
+      assertEquals(
+        await held.engine.findNext(held.waitingRun, owner),
+        undefined,
+      );
+
+      assertEquals(await turnOf(fixture, held.waitingRun), first);
+      await held.engine.releaseEngineOwner(owner);
+      await setHolder("completed");
+      await coordinateExecutionOnce(fixture.runtimePgDatabase);
+      assertEquals(await statusesOf(held, [held.waitingRun, later.runId]), [
+        "queued",
+        "waiting_capacity",
+      ]);
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name: "a run that took its place after waiting is counted once",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await publishTeam(fixture, 2);
+      const engine = createBakeryPostgresWorkflowRepository({
+        database: fixture.pgDatabase,
+        maxAttempts: 3,
+        budgetPolicy: presetBudgetPolicy,
+      });
+      const ownerOf = async (runId: string) => {
+        const owner = await engine.acquireEngineOwner(
+          runId,
+          crypto.randomUUID(),
+          300_000,
+        );
+        assert(owner !== undefined);
+        return owner;
+      };
+      const ask = async (title: string) => {
+        const runId = await startRun(fixture, team, title);
+        const owner = await ownerOf(runId);
+        const key = (await engine.findNext(runId, owner))?.stepKey;
+        if (key === undefined) await engine.releaseEngineOwner(owner);
+        return { runId, owner, key };
+      };
+      const holders = [await ask("First note"), await ask("Second note")];
+      const waiters = [await ask("Third note"), await ask("Fourth note")];
+      assertEquals(
+        [...holders, ...waiters].map((run) => run.key),
+        ["team@1.writer", "team@1.writer", undefined, undefined],
+      );
+      const finish = (holder: (typeof holders)[number]) =>
+        engine.finishPlanRun(holder.runId, "completed", holder.owner);
+
+      await finish(holders[0]!);
+      const third = await ownerOf(waiters[0]!.runId);
+      assertEquals(
+        (await engine.findNext(waiters[0]!.runId, third))?.stepKey,
+        "team@1.writer",
+      );
+      assertEquals(await turnOf(fixture, waiters[0]!.runId), null);
+      await finish(holders[1]!);
+
+      const fourth = await ownerOf(waiters[1]!.runId);
+      assertEquals(
+        (await engine.findNext(waiters[1]!.runId, fourth))?.stepKey,
+        "team@1.writer",
+      );
     }, { env: presetBudgetEnv }),
 });
