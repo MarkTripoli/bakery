@@ -127,7 +127,9 @@ Deno.test("every sign-off is a branch on gates: plan, so the steps after it run 
       string,
       unknown
     >[];
-    const branches = steps.filter((step) => step.branch !== undefined);
+    const branches = steps.filter((step) =>
+      step.branch !== undefined && String(step.id).endsWith("_signoff")
+    );
     assert(branches.length >= 1, id);
     for (const node of branches) {
       const branch = node.branch as {

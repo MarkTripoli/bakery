@@ -105,23 +105,32 @@ function at(value: unknown, segments: readonly (string | number)[]): unknown {
   return node;
 }
 
-/** The role and action of one step of a published definition, by its key. */
-export async function stepRoleOf(
+type StepRole = { role: string | null; action: string | null };
+
+export async function stepRolesOf(
   definition: unknown,
-  stepKey: string,
-): Promise<{ role: string | null; action: string | null }> {
+): Promise<(stepKey: string) => StepRole> {
   const { actionSites } = await compileWorkflowDocumentDetailed(definition, {
     catalog: defaultWorkflowCompilerCatalog(),
   });
-  const site = actionSites.find((candidate) =>
-    candidate.qualifiedId === stepKey
-  );
-  if (site === undefined) return { role: null, action: null };
-  const role = at(definition, [...site.path, "role"]);
-  return {
-    role: typeof role === "string" && role.length > 0 ? role : null,
-    action: site.action,
+  return (stepKey) => {
+    const site = actionSites.find((candidate) =>
+      candidate.qualifiedId === stepKey
+    );
+    if (site === undefined) return { role: null, action: null };
+    const role = at(definition, [...site.path, "role"]);
+    return {
+      role: typeof role === "string" && role.length > 0 ? role : null,
+      action: site.action,
+    };
   };
+}
+
+export async function stepRoleOf(
+  definition: unknown,
+  stepKey: string,
+): Promise<StepRole> {
+  return (await stepRolesOf(definition))(stepKey);
 }
 
 /** Whether an action is a reviewer's: its registry entry needs the reviewer capability. */

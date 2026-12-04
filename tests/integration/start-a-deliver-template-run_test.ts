@@ -9,7 +9,12 @@ import {
   startPresetRun,
 } from "../helpers/fixed-coding-preset.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
-import { answer, claimAt, TWO_PHASE_PLAN } from "../helpers/claim-plan-step.ts";
+import {
+  answer,
+  claimAt,
+  ONE_PHASE_PLAN,
+  TWO_PHASE_PLAN,
+} from "../helpers/claim-plan-step.ts";
 import { onboardObserved } from "../helpers/review-repair/preset-integration-cases.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { presetBudgetPolicy } from "../helpers/fixed-coding-preset.ts";
@@ -133,7 +138,10 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
           where resource_id = $1 and operation = 'workflow.plan_failed'`,
         [runId],
       )).rows.map((row) => row.code).join(",") || "no failure recorded";
-    const startedAtThePlan = async (extra: Record<string, unknown>) => {
+    const startedAtThePlan = async (
+      extra: Record<string, unknown>,
+      document = ONE_PHASE_PLAN,
+    ) => {
       const task = await createPresetTask(fixture, fixture, repository, {
         title: `signoff ${crypto.randomUUID().slice(0, 8)}`,
       });
@@ -142,11 +150,34 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
         201,
       );
       const plan = await claimAt(fixture, run.id, "plan");
-      const published = await answer(plan, TWO_PHASE_PLAN);
+      const published = await answer(plan, document);
       assert(published.status === "completed", JSON.stringify(published));
       await plan.complete(published);
       return { task, run, owner: plan.owner };
     };
+
+    const tooBig = await startedAtThePlan(
+      { presetId: "deliver-oneshot" },
+      TWO_PHASE_PLAN,
+    );
+    try {
+      const stop = await engine.findNext(tooBig.run.id, tooBig.owner);
+      assertEquals(stop?.stepKey, "plan_size.stop_before_building");
+      await engine.admit(stop!, tooBig.owner);
+      const read = await expectJson<
+        { status: string; workflowStop: { reason: string } | null }
+      >(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${tooBig.run.id}`),
+        200,
+      );
+      assertEquals(read.status, "canceled");
+      assertEquals(
+        read.workflowStop?.reason,
+        "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.",
+      );
+    } finally {
+      await engine.releaseEngineOwner(tooBig.owner);
+    }
 
     const gated = await startedAtThePlan({ presetId: "deliver-oneshot" });
     try {

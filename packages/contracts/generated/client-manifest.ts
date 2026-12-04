@@ -45796,6 +45796,38 @@ export const clientManifest = {
                   "title"
                 ],
                 "additionalProperties": false
+              },
+              "workflowStop": {
+                "description": "Run.workflowStop may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "stepId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Run step that stopped the run."
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                      }
+                    },
+                    "required": [
+                      "stepId",
+                      "reason"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -46447,6 +46479,57 @@ export const clientManifest = {
                   "additionalProperties": false,
                   "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
                 }
+              },
+              "review": {
+                "description": "Present when the step ran in a reviewer's session; absent for any other step.",
+                "type": "object",
+                "properties": {
+                  "phaseRound": {
+                    "description": "For the code review of one plan phase, its round and how it ended; absent for any other reviewer step.",
+                    "type": "object",
+                    "properties": {
+                      "round": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Which review of the phase this is, counted from 1; each repair adds one."
+                      },
+                      "maxRounds": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The most reviews the phase may have: the first and one after each allowed repair."
+                      },
+                      "startedAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "UTC timestamp when the first step of the phase started, or null before any started."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "StepPhaseRound.startedAt may be null in this transport value."
+                      },
+                      "passed": {
+                        "type": "boolean",
+                        "description": "Whether the delivery decision on this review let the phase proceed."
+                      }
+                    },
+                    "required": [
+                      "round",
+                      "maxRounds",
+                      "startedAt",
+                      "passed"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [
@@ -65304,6 +65387,57 @@ export const clientManifest = {
             "additionalProperties": false,
             "description": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say. Each array item follows this format."
           }
+        },
+        "review": {
+          "description": "Present when the step ran in a reviewer's session; absent for any other step.",
+          "type": "object",
+          "properties": {
+            "phaseRound": {
+              "description": "For the code review of one plan phase, its round and how it ended; absent for any other reviewer step.",
+              "type": "object",
+              "properties": {
+                "round": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Which review of the phase this is, counted from 1; each repair adds one."
+                },
+                "maxRounds": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "The most reviews the phase may have: the first and one after each allowed repair."
+                },
+                "startedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                      "description": "UTC timestamp when the first step of the phase started, or null before any started."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "StepPhaseRound.startedAt may be null in this transport value."
+                },
+                "passed": {
+                  "type": "boolean",
+                  "description": "Whether the delivery decision on this review let the phase proceed."
+                }
+              },
+              "required": [
+                "round",
+                "maxRounds",
+                "startedAt",
+                "passed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         }
       },
       "required": [
@@ -69197,6 +69331,38 @@ export const clientManifest = {
             "title"
           ],
           "additionalProperties": false
+        },
+        "workflowStop": {
+          "description": "Run.workflowStop may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "stepId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Run step that stopped the run."
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                }
+              },
+              "required": [
+                "stepId",
+                "reason"
+              ],
+              "additionalProperties": false,
+              "description": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -138879,6 +139045,44 @@ export const clientManifest = {
                 "minimum": 0,
                 "maximum": 9007199254740991,
                 "description": "The pinned byte size, always shown so a count stays truthful. GivenDocument.sizeBytes must be at least 0."
+              },
+              "facts": {
+                "description": "The typed facts the version published that its kind declares; absent when there are none or the reader may not see the document. GivenDocument.facts must contain at most 50 items.",
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 64,
+                      "description": "The fact name the document's kind declares. GivenDocumentFact.name must contain at most 64 characters."
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "string",
+                        "integer",
+                        "number",
+                        "boolean",
+                        "timestamp"
+                      ],
+                      "description": "The value shape the kind declares, which says how to show the value."
+                    },
+                    "value": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The published value written as text: digits for a number, true or false for a yes or no, a UTC instant for a timestamp."
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type",
+                    "value"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The typed facts the version published that its kind declares; absent when there are none or the reader may not see the document. Each array item follows this format."
+                }
               }
             },
             "required": [

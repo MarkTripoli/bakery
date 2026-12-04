@@ -264,7 +264,9 @@ function nowCopy(
           : null,
       ].filter((part) => part !== null).join(" ");
       return {
-        title: t("tasks.delivery.now.stopped.limitTitle"),
+        title: now.phase === undefined
+          ? t("tasks.delivery.now.stopped.limitTitle")
+          : t("tasks.delivery.now.stopped.limitPhaseTitle", now.phase),
         body,
         action: context.moreTries === "offer" ? "moreTries" : null,
       };
@@ -290,7 +292,9 @@ function stoppedCopy(
   switch (now.reason) {
     case "repair_cycles_exhausted": {
       const told = tell(
-        t("tasks.delivery.now.stopped.cycles.title"),
+        now.phase === undefined
+          ? t("tasks.delivery.now.stopped.cycles.title")
+          : t("tasks.delivery.now.stopped.cycles.phaseTitle", now.phase),
         t("tasks.delivery.now.stopped.cycles.body", {
           max: now.max,
           count: now.blocking,

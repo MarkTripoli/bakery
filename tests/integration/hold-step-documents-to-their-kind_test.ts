@@ -204,11 +204,27 @@ async function deliverPlanStep(fixture: WorkerFixture) {
   });
   const run = await expectJson<{ id: string }>(
     await startPresetRun(fixture, fixture, task, repository, {
-      extra: { presetId: "deliver-oneshot", gates: "none" },
+      extra: { presetId: "deliver-lean", gates: "none" },
     }),
     201,
   );
-  return await claimAt(fixture, run.id, "plan");
+  const questions = await claimAt(fixture, run.id, "questions");
+  const publish = async (
+    step: Parameters<typeof answer>[0] & {
+      complete: (outcome: object) => Promise<unknown>;
+    },
+    text: string,
+  ) => {
+    const outcome = await answer(step, text);
+    assert(outcome.status === "completed", JSON.stringify(outcome));
+    await step.complete(outcome);
+  };
+  await publish(questions, "# Questions\n\n1. How are uploads retried?\n");
+  await publish(
+    await questions.claimNext("research"),
+    "# Research\n\nUploads are not retried.\n",
+  );
+  return { ...questions, ...await questions.claimNext("outline") };
 }
 
 Deno.test("a Deliver build takes one phase of the published plan at a time (#429)", () =>
@@ -217,7 +233,7 @@ Deno.test("a Deliver build takes one phase of the published plan at a time (#429
     const { engine, owner, runId } = plan;
     refusedForGood(
       await answer(plan, "# Plan\n\nDo it all at once."),
-      'The document kind "bakery-plan" refused it under its numberedPhases rule.',
+      'The document kind "bakery-structure-outline" refused it under its numberedPhases rule.',
     );
     const published = await answer(
       plan,
@@ -233,6 +249,9 @@ Deno.test("a Deliver build takes one phase of the published plan at a time (#429
           where organization_id = $1 and run_id = $2 and step_key = $4`,
         [fixture.organizationId, runId, JSON.stringify(output), stepKey],
       );
+    const outlineReview = await engine.findNext(runId, owner);
+    assertEquals(outlineReview?.stepKey, "outline_review");
+    await complete("outline_review", {});
     const buildNext = async () => {
       const build = await engine.findNext(runId, owner);
       assert(build, "a build step is next");

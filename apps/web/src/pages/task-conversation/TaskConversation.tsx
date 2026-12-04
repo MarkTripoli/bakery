@@ -698,6 +698,8 @@ export function TaskConversation(
           ? t(`tasks.conversation.plan.status.${revision.status}`)
           : shownQuestions[0]
           ? t("tasks.conversation.question.status.open")
+          : runEnded
+          ? t("tasks.conversation.plan.noneToApprove")
           : t("tasks.conversation.plan.none")}
         tone={revision || shownQuestions[0] ? "warning" : "neutral"}
         onClick={() => setPlanOpen(true)}
