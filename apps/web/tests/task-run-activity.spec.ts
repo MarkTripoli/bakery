@@ -270,7 +270,13 @@ test.describe("what agents did, in the run record", () => {
         },
         {
           ...step(22, "team@2.reviewer", "running"),
-          passes: [{ loop: "route", pass: 2, max: 5, gatedFor: "done" }],
+          passes: [{
+            loop: "route",
+            pass: 2,
+            max: 5,
+            gatedFor: "done",
+            gatedForExit: true,
+          }],
         },
       ],
       activity: [],

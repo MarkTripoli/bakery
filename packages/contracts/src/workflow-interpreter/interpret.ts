@@ -914,14 +914,18 @@ class Run {
       }
       visited.add(seat.step.id);
       gatedFor = undefined;
-      let next = handoff.to === ROUTE_ESCALATE ? node.escalation : handoff.to;
-      const owed = deciding
-        ? undefined
-        : (gateOf.get(next) ?? []).find((owing) => !visited.has(owing));
-      if (owed !== undefined) {
-        gatedFor = next;
+      const wanted = handoff.to === ROUTE_ESCALATE
+        ? node.escalation
+        : handoff.to;
+      let next = wanted;
+      for (;;) {
+        const owed = deciding
+          ? undefined
+          : (gateOf.get(next) ?? []).find((owing) => !visited.has(owing));
+        if (owed === undefined) break;
         next = owed;
       }
+      if (next !== wanted) gatedFor = wanted;
       if (exits.has(next)) {
         this.routeResults.set(key, {
           exit: next,

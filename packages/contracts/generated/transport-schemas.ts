@@ -23858,6 +23858,7 @@ const transportSchemas = {
         "max",
         "deciding",
         "gatedFor",
+        "gatedForExit",
         "phase"
       ],
       "fieldTypes": {
@@ -23866,11 +23867,13 @@ const transportSchemas = {
         "max": "integer",
         "deciding": "boolean",
         "gatedFor": "string",
+        "gatedForExit": "boolean",
         "phase": "DocumentPhase"
       },
       "optionalFields": [
         "deciding",
         "gatedFor",
+        "gatedForExit",
         "phase"
       ],
       "nullableFields": [],
@@ -23881,6 +23884,7 @@ const transportSchemas = {
         "max": "The most turns, rounds or items this loop can run.",
         "deciding": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
         "gatedFor": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+        "gatedForExit": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
         "phase": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop."
       }
     },

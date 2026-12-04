@@ -197,3 +197,39 @@ Deno.test("revision 7 ignores gates", async () => {
   assertEquals(seatsOf(run.trace), ["writer", "reviewer"]);
   assertEquals(run.next, { kind: "finished" });
 });
+
+Deno.test("revision 8 follows a chain of gates to the first seat whose own gate is open", async () => {
+  const document = await compiled([
+    team({
+      seats: [
+        seat("writer", ["done", "reviewer", "tester"]),
+        seat("reviewer", ["done"]),
+        seat("tester", ["done"]),
+        seat("lead", ["done"]),
+      ],
+      ...gates(["done", ["reviewer"]], ["reviewer", ["tester"]]),
+    }),
+    noop("after"),
+  ]);
+  const run = drive(
+    document,
+    scripted(["done", "done", "done"]),
+    {},
+    revisionEight,
+  );
+  assertEquals(seatsOf(run.trace.slice(0, -1)), [
+    "writer",
+    "tester",
+    "reviewer",
+  ]);
+  assertEquals(inputOf(run.dispatched[1]!), {
+    route: {
+      seat: "tester",
+      handsTo: ["done", "escalate"],
+      gatedFor: "done",
+      fromSeat: "writer",
+      fromSummary: "to done",
+    },
+  });
+  assertEquals(run.trace.slice(-1), ["after"]);
+});

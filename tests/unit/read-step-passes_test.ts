@@ -29,6 +29,7 @@ const frozen = {
           kind: "route",
           id: "team",
           maxHops: 2,
+          exits: ["done"],
           seats: [{ step: action("writer") }],
         },
         action("publish"),
@@ -69,11 +70,24 @@ Deno.test("a turn the gates sent the work to names what it was heading for", () 
     gatedFor: new Map([["team@2.writer", "done"], ["team@3.writer", "done"]]),
   });
   assertEquals(passes("team@2.writer"), [
-    { loop: "route", pass: 2, max: 3, gatedFor: "done" },
+    { loop: "route", pass: 2, max: 3, gatedFor: "done", gatedForExit: true },
   ]);
   assertEquals(passes("team@3.writer"), [
-    { loop: "route", pass: 3, max: 3, deciding: true, gatedFor: "done" },
+    {
+      loop: "route",
+      pass: 3,
+      max: 3,
+      deciding: true,
+      gatedFor: "done",
+      gatedForExit: true,
+    },
   ]);
+  assertEquals(
+    stepPassesOf(frozen, {
+      gatedFor: new Map([["team@2.writer", "reviewer"]]),
+    })("team@2.writer"),
+    [{ loop: "route", pass: 2, max: 3, gatedFor: "reviewer" }],
+  );
   assertEquals(passes("team@1.writer"), [{ loop: "route", pass: 1, max: 3 }]);
 });
 

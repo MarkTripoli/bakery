@@ -132,12 +132,16 @@ function gateNoteOf(
   t: Translator,
   step: Pick<RunStep, "stepKey" | "passes">,
 ): string | undefined {
-  const gatedFor = step.passes?.find((pass) => pass.gatedFor !== undefined)
-    ?.gatedFor;
+  const gated = step.passes?.find((pass) => pass.gatedFor !== undefined);
   const looped = loopedStep(step.stepKey);
-  return gatedFor === undefined || looped === null ? undefined : t(
+  return gated?.gatedFor === undefined || looped === null ? undefined : t(
     "tasks.run.step.sentFirst",
-    { seat: unplacedStepTitle(t, looped.leaf), to: gatedFor },
+    {
+      seat: unplacedStepTitle(t, looped.leaf),
+      to: gated.gatedForExit === true
+        ? gated.gatedFor
+        : unplacedStepTitle(t, gated.gatedFor),
+    },
   );
 }
 

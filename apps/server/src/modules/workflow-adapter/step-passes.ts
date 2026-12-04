@@ -5,6 +5,7 @@ import {
 import {
   buildWorkflowPlan,
   parseStepKey,
+  routeExits,
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
 import type { PgTransactionClient } from "../../platform/database.ts";
@@ -15,6 +16,7 @@ export type StepPass = {
   max: number;
   deciding?: true;
   gatedFor?: string;
+  gatedForExit?: true;
   phase?: DocumentPhase;
 };
 
@@ -57,6 +59,12 @@ export function stepPassesOf(
     ?.runtime?.document;
   if (typeof document !== "object" || document === null) return () => [];
   const plan = buildWorkflowPlan(document as WorkflowSemanticDocument);
+  const exitsOf = routeExits(document as WorkflowSemanticDocument);
+  const heads = (stepKey: string, target: string) => {
+    const route = parseStepKey(stepKey).qualifiedId.split(".").slice(0, -1)
+      .join(".");
+    return exitsOf.get(route)?.has(target) ?? false;
+  };
   const loops = new Map(
     plan.steps.map((step) => [step.qualifiedId, step.loops]),
   );
@@ -95,9 +103,12 @@ export function stepPassesOf(
     const marked = marks.deciding?.has(stepKey)
       ? onLastRoutePass(passes, { deciding: true })
       : passes;
-    return gatedFor === undefined
-      ? marked
-      : onLastRoutePass(marked, { gatedFor });
+    return gatedFor === undefined ? marked : onLastRoutePass(
+      marked,
+      heads(stepKey, gatedFor)
+        ? { gatedFor, gatedForExit: true }
+        : { gatedFor },
+    );
   };
 }
 

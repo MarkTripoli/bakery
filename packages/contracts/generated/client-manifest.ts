@@ -46591,6 +46591,10 @@ export const clientManifest = {
                       "type": "string",
                       "maxLength": 65536
                     },
+                    "gatedForExit": {
+                      "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                      "type": "boolean"
+                    },
                     "phase": {
                       "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
                       "type": "object",
@@ -65553,6 +65557,10 @@ export const clientManifest = {
                 "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
                 "type": "string",
                 "maxLength": 65536
+              },
+              "gatedForExit": {
+                "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                "type": "boolean"
               },
               "phase": {
                 "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
@@ -125971,6 +125979,10 @@ export const clientManifest = {
                 "type": "string",
                 "maxLength": 65536
               },
+              "gatedForExit": {
+                "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                "type": "boolean"
+              },
               "phase": {
                 "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
                 "type": "object",
@@ -126406,6 +126418,10 @@ export const clientManifest = {
                       "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
                       "type": "string",
                       "maxLength": 65536
+                    },
+                    "gatedForExit": {
+                      "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                      "type": "boolean"
                     },
                     "phase": {
                       "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
