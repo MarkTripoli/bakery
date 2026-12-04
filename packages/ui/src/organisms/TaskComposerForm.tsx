@@ -147,6 +147,7 @@ export type TaskComposerFormProps = {
   descriptionHint?: ReactNode;
   descriptionRefusals?: number;
   mediaConnection?: ReactNode;
+  attachments?: ReactNode;
   onChange: <Name extends TaskComposerField>(
     field: Name,
     value: TaskComposerValues[Name],
@@ -184,6 +185,7 @@ export function TaskComposerForm(
     descriptionHint,
     descriptionRefusals = 0,
     mediaConnection,
+    attachments,
     values,
     view = "ready",
     waitingLine,
@@ -485,6 +487,7 @@ export function TaskComposerForm(
       {repositoryFree && mediaConnection
         ? <div data-ui-region="media-connection">{mediaConnection}</div>
         : null}
+      {attachments}
       <div className="ui-task-composer__actions">
         {submitState === "unknown" || submitState === "conflict" ||
             submitState === "error" || submitState === "forbidden"

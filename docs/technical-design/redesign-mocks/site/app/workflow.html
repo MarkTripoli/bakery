@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Workflow editor</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb"><span class="desktop-only"><a href="library.html">Library</a> / </span><a href="library.html">Workflows</a> / <span id="wfName">Plan, build, review, ship</span></div>
+      <div class="header-right" data-state-hide>
+        <button type="button" class="btn btn-quiet" id="assistBtn" aria-pressed="false"><span data-icon="message"></span> <span class="desktop-only">Assistant</span></button>
+        <button type="button" class="btn btn-primary" id="publish">Save version 8</button>
+      </div>
+    </header>
+    <div class="page-body" data-state-region>
+      <div class="wf-main">
+        <div class="wf-bar desktop-only">
+          <div class="wf-addwrap"><button type="button" class="btn btn-secondary" id="addBtn" aria-expanded="false"><span data-icon="plus"></span> Add step</button>
+            <div class="wf-picker" id="picker" hidden role="menu">
+              <button type="button" role="menuitem" data-kind="agent" data-title="QA check" data-who="QA · Claude Sonnet 5.5"><span data-icon="check"></span><span><b>Agent step</b><small>An agent does work, like QA or a second review</small></span></button>
+              <button type="button" role="menuitem" data-kind="checks" data-title="Run checks" data-who="Runs on any Linux machine"><span data-icon="running"></span><span><b>Run checks</b><small>Run the repository's tests and linters</small></span></button>
+              <button type="button" role="menuitem" data-kind="approval" data-title="Ask for approval" data-who="Owner or admin"><span data-icon="wait"></span><span><b>Ask a person</b><small>Wait for an approval or an answer</small></span></button>
+              <button type="button" role="menuitem" data-kind="branch" data-title="If checks fail" data-who="Sends work back"><span data-icon="branch"></span><span><b>Condition</b><small>Choose a path based on a result</small></span></button>
+            </div>
+          </div>
+          <span class="help" id="hint">Drag steps to move them. Drag the background to pan. Drag from a port to another step to link them.</span>
+          <button type="button" class="btn btn-quiet" id="fitBtn">Reset view</button>
+        </div>
+        <div class="wf-canvas desktop-only" id="canvas" tabindex="0" aria-label="Workflow canvas">
+          <div class="wf-world" id="world"><svg class="wf-links" id="links" width="2400" height="1400"></svg></div>
+        </div>
+        <div class="wf-valid desktop-only" id="valid" role="status"></div>
+        <div class="mobile-only wf-phone">
+          <h1 class="page-title">Plan, build, review, ship</h1>
+          <p class="page-sub">Steps run in this order. Open a step to change it. Edit links between steps on a larger screen.</p>
+          <ol class="list wf-steps" id="phoneList"></ol>
+          <div id="phoneValid"></div>
+        </div>
+      </div>
+      <aside class="wf-side desktop-only" id="props" aria-label="Step properties"></aside>
+      <aside class="wf-side wf-assist" id="assist" hidden aria-label="Workflow assistant">
+        <div class="wf-side-head"><b>Assistant</b><button type="button" class="btn btn-quiet" id="assistClose" aria-label="Close assistant"><span data-icon="close"></span></button></div>
+        <p class="help">Describe a change in a sentence. You see the change on the canvas before anything is saved.</p>
+        <div class="field"><label class="label" for="assistIn">Change</label><textarea class="textarea" id="assistIn" rows="3" placeholder="Add a QA check after review that runs on mac-mini-qa"></textarea><span class="error-text" id="assistErr" hidden>Write what you want changed.</span></div>
+        <button type="button" class="btn btn-secondary" id="propose">Propose change</button>
+        <div id="proposal" hidden>
+          <div class="notice"><span data-icon="info"></span><span id="proposalText"></span></div>
+          <div class="card-actions"><button type="button" class="btn btn-primary" id="accept">Accept</button><button type="button" class="btn btn-quiet" id="discard">Discard</button></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<aside class="sheet" id="stepSheet" aria-label="Step">
+  <div class="sheet-head"><span id="sheetTitle">Step</span><button type="button" class="btn btn-quiet" data-sheet-close aria-label="Close"><span data-icon="close"></span></button></div>
+  <div class="sheet-body" id="sheetBody"></div>
+</aside>
+<style>
+.page-body { position: relative; }
+.wf-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wf-bar { display: flex; align-items: center; gap: 12px; padding: 0 28px 10px; }
+.wf-bar .help { flex: 1; }
+.wf-addwrap { position: relative; }
+.wf-picker { position: absolute; top: 40px; left: 0; z-index: 20; width: 300px; padding: 6px; border-radius: var(--radius-lg); background: var(--bg-elevated); border: 1px solid var(--border-hairline); box-shadow: var(--shadow-popover); }
+.wf-picker button { width: 100%; display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: var(--radius-md); text-align: left; color: var(--ink-secondary); }
+.wf-picker button:hover, .wf-picker button:focus-visible { background: var(--bg-hover); }
+.wf-picker b { display: block; font-weight: 500; color: var(--ink-primary); }
+.wf-picker small { font-size: 11.5px; color: var(--ink-muted); }
+.wf-canvas { flex: 1; min-height: 0; position: relative; overflow: hidden; cursor: grab; border-top: 1px solid var(--border-hairline); background-color: var(--bg-workspace); background-image: radial-gradient(var(--border-control) 1px, transparent 1px); background-size: 20px 20px; }
+.wf-canvas.panning { cursor: grabbing; }
+.wf-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.wf-links { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.wf-links path { fill: none; stroke: var(--border-strong); stroke-width: 1.5; }
+.wf-links path.sel { stroke: var(--accent); }
+.wf-links path.proposed { stroke: var(--accent); stroke-dasharray: 5 4; }
+.wf-links text { font-size: 10.5px; fill: var(--ink-muted); font-family: var(--font-sans); }
+.wf-node { position: absolute; width: 172px; border-radius: var(--radius-lg); background: var(--bg-card); border: 1px solid var(--border-hairline); cursor: pointer; user-select: none; }
+.wf-node.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.wf-node.proposed { border-style: dashed; border-color: var(--accent); }
+.wf-node.invalid { border-color: var(--status-amber); }
+.wf-node-head { display: flex; align-items: center; gap: 7px; padding: 8px 10px 2px; font-size: 12.5px; font-weight: 500; color: var(--ink-primary); cursor: move; }
+.wf-node-head span { display: flex; }
+.wf-node-who { padding: 0 10px 6px 31px; font-size: 11px; line-height: 15px; color: var(--ink-muted); }
+.wf-ports { display: flex; justify-content: space-between; padding: 0 0 6px; font-size: 10.5px; color: var(--ink-muted); }
+.wf-ports > div { display: flex; flex-direction: column; gap: 2px; }
+.wf-port { position: relative; display: flex; align-items: center; gap: 5px; height: 16px; padding: 0 10px; }
+.wf-out .wf-port { justify-content: flex-end; }
+.wf-port i { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--bg-workspace); border: 1.5px solid var(--border-strong); top: 3.5px; cursor: crosshair; }
+.wf-in .wf-port i { left: -5px; }
+.wf-out .wf-port i { right: -5px; }
+.wf-port i:hover { border-color: var(--accent); }
+.wf-valid { padding: 8px 28px; border-top: 1px solid var(--border-hairline); font-size: 12px; color: var(--ink-secondary); display: flex; flex-direction: column; gap: 4px; }
+.wf-valid div { display: flex; align-items: center; gap: 6px; }
+.wf-valid span { display: flex; }
+.wf-side { width: var(--details-w); flex-shrink: 0; border-left: 1px solid var(--border-hairline); background: var(--bg-panel); overflow-y: auto; padding: 16px; }
+.wf-side-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+.wf-side .help { display: block; margin-bottom: 14px; }
+.wf-phone { display: none; padding: 20px 16px 150px; overflow-y: auto; }
+.wf-steps { margin: 0; padding: 0; list-style: none; }
+.wf-steps .row { min-height: 52px; }
+.wf-num { width: 22px; height: 22px; border-radius: 50%; background: var(--bg-subtle); color: var(--ink-secondary); font-size: 11.5px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+@media (max-width: 1100px) { .wf-side#props { display: none; } }
+@media (max-width: 760px) {
+  .wf-main { overflow-y: auto; }
+  .wf-phone { display: block; }
+  .wf-assist { position: fixed; inset: 0 0 58px 0; width: 100%; z-index: 40; }
+  .page-header { height: auto; min-height: 52px; flex-wrap: wrap; padding: 8px 14px; }
+  .page-header .breadcrumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+}
+</style>
+<script src="assets/shell.js"></script>
+<script>
+(function () {
+  BK.mount({ active: 'library', states: {
+    empty: { title: 'This workflow has no steps', body: 'Add a first step, or make a copy of the built-in “Plan and build” workflow.', action: 'Back to workflows', href: 'library.html' },
+    error: { title: 'This workflow didn’t load', body: 'The server did not answer. Tasks using it keep running. Nothing was changed.' },
+    denied: { title: 'You can’t edit this workflow', body: 'Editing workflows needs the “Agents and workflows” permission. Ask an organization owner.' }
+  }, commands: [
+    { label: 'Add a step', run: function () { var b = document.getElementById('addBtn'); if (b) b.click(); } },
+    { label: 'Open the assistant', run: function () { var b = document.getElementById('assistBtn'); if (b) b.click(); } },
+    { label: 'Back to the library', href: 'library.html' }
+  ] });
+  if (BK.state) return;
+  var params = new URLSearchParams(location.search);
+  if (params.get('copy')) { document.getElementById('wfName').textContent = 'Plan and build (copy)'; document.getElementById('publish').textContent = 'Save workflow'; }
+  var icons = { agent: 'check', checks: 'running', approval: 'wait', branch: 'branch', start: 'send', end: 'tick' };
+  var nodes = [
+    { id: 'start', kind: 'start', title: 'Task starts', who: 'From a task or an issue', x: 28, y: 150, ins: [], outs: ['task'] },
+    { id: 'plan', kind: 'agent', title: 'Plan', who: 'Planner · GPT-6.2 Sol', x: 232, y: 150, ins: ['task'], outs: ['plan'] },
+    { id: 'build', kind: 'agent', title: 'Build', who: 'Developer · Claude Opus 5.5', x: 436, y: 150, ins: ['plan', 'fixes'], outs: ['changes'] },
+    { id: 'checks', kind: 'checks', title: 'Run checks', who: 'Any Linux machine', x: 640, y: 60, ins: ['changes'], outs: ['passed', 'failed'] },
+    { id: 'review', kind: 'agent', title: 'Independent review', who: 'Reviewer · Claude Opus 5.5', x: 640, y: 250, ins: ['changes'], outs: ['approved', 'findings'] },
+    { id: 'approve', kind: 'approval', title: 'Ask for approval', who: 'Require approval before merge', x: 844, y: 150, ins: ['checks', 'review'], outs: ['approved'] },
+    { id: 'merge', kind: 'end', title: 'Merge pull requests', who: 'Into main', x: 1048, y: 150, ins: ['approved'], outs: [] }  ];
+  var links = [
+    ['start', 'task', 'plan', 'task'], ['plan', 'plan', 'build', 'plan'], ['build', 'changes', 'checks', 'changes'], ['build', 'changes', 'review', 'changes'],
+    ['checks', 'passed', 'approve', 'checks'], ['review', 'approved', 'approve', 'review'], ['review', 'findings', 'build', 'fixes'], ['checks', 'failed', 'build', 'fixes'], ['approve', 'approved', 'merge', 'approved']
+  ];
+  var sel = null, pan = { x: 0, y: 0 }, proposal = null;
+  var world = document.getElementById('world'), svg = document.getElementById('links'), canvas = document.getElementById('canvas');
+  function byId(id) { return nodes.filter(function (n) { return n.id === id; })[0]; }
+  function portEl(id, port, side) { return world.querySelector('[data-node="' + id + '"] .wf-' + side + ' [data-port="' + port + '"] i'); }
+  function center(i) { var r = i.getBoundingClientRect(), w = world.getBoundingClientRect(); return { x: r.left - w.left + r.width / 2, y: r.top - w.top + r.height / 2 }; }
+  function problems() {
+    var out = [];
+    nodes.forEach(function (n) {
+      if (n.proposed) return;
+      n.ins.forEach(function (p) { if (!links.some(function (l) { return l[2] === n.id && l[3] === p && !l.proposed; }) && !(n.id === 'build' && p === 'fixes')) out.push({ id: n.id, text: '“' + n.title + '” has nothing connected to its “' + p + '” input, so it never runs.' }); });
+      n.outs.forEach(function (p) { if (!links.some(function (l) { return l[0] === n.id && l[1] === p && !l.proposed; })) out.push({ id: n.id, warn: true, text: '“' + n.title + '” output “' + p + '” goes nowhere. Its result is kept on the task but nothing uses it.' }); });
+    });
+    if (!links.some(function (l) { return l[0] === 'checks' && l[1] === 'failed'; })) out.push({ id: 'checks', warn: true, text: 'When checks fail, the run stops. Link “failed” back to Build to let the developer fix it.' });
+    return out;
+  }
+  function render() {
+    world.querySelectorAll('.wf-node').forEach(function (n) { n.remove(); });
+    var bad = problems();
+    nodes.forEach(function (n) {
+      var el = document.createElement('div');
+      el.className = 'wf-node' + (n.id === sel ? ' selected' : '') + (n.proposed ? ' proposed' : '') + (bad.some(function (p) { return p.id === n.id && !p.warn; }) ? ' invalid' : '');
+      el.dataset.node = n.id; el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; el.tabIndex = 0;
+      el.innerHTML = '<div class="wf-node-head"><span data-icon="' + icons[n.kind] + '"></span><span class="t"></span></div><div class="wf-node-who"></div><div class="wf-ports"><div class="wf-in">' + n.ins.map(function (p) { return '<div class="wf-port" data-port="' + p + '"><i></i>' + p + '</div>'; }).join('') + '</div><div class="wf-out">' + n.outs.map(function (p) { return '<div class="wf-port" data-port="' + p + '">' + p + '<i></i></div>'; }).join('') + '</div></div>';
+      el.querySelector('.t').textContent = n.title; el.querySelector('.wf-node-who').textContent = n.who;
+      world.appendChild(el);
+    });
+    BK.hydrate(world); drawLinks(); renderProps(); renderValid(bad); renderPhone(bad);
+  }
+  function curve(a, b) { var dx = Math.max(40, Math.abs(b.x - a.x) / 2); return 'M' + a.x + ',' + a.y + ' C' + (a.x + dx) + ',' + a.y + ' ' + (b.x - dx) + ',' + b.y + ' ' + b.x + ',' + b.y; }
+  function drawLinks(temp) {
+    var h = '';
+    links.forEach(function (l) {
+      var a = portEl(l[0], l[1], 'out'), b = portEl(l[2], l[3], 'in'); if (!a || !b) return;
+      var cls = l.proposed ? 'proposed' : (l[0] === sel || l[2] === sel ? 'sel' : '');
+      h += '<path class="' + cls + '" d="' + curve(center(a), center(b)) + '"/>';
+    });
+    if (temp) h += '<path class="proposed" d="' + curve(temp.a, temp.b) + '"/>';
+    svg.innerHTML = h;
+  }
+  function renderValid(bad) {
+    var v = document.getElementById('valid');
+    v.hidden = !bad.length;
+    v.innerHTML = bad.length ? bad.map(function (p) { return '<div><span class="' + (p.warn ? 'ico-amber' : 'ico-red') + '" data-icon="warn"></span>' + BK.esc(p.text) + '</div>'; }).join('') : '<div><span class="ico-green" data-icon="tick"></span>No problems. Every step can run.</div>';
+    BK.hydrate(v);
+    var pub = document.getElementById('publish'), blocking = bad.some(function (p) { return !p.warn; });
+    pub.disabled = blocking; pub.title = blocking ? 'Fix the steps that never run before saving' : '';
+  }
+  function order() {
+    var seen = [], q = ['start'];
+    while (q.length) { var id = q.shift(); if (seen.indexOf(id) > -1) continue; seen.push(id); links.forEach(function (l) { if (l[0] === id && !(l[2] === 'build' && l[3] === 'fixes')) q.push(l[2]); }); }
+    nodes.forEach(function (n) { if (seen.indexOf(n.id) < 0) seen.push(n.id); });
+    return seen.map(byId).filter(Boolean);
+  }
+  function renderPhone(bad) {
+    var ol = document.getElementById('phoneList');
+    ol.innerHTML = order().map(function (n, i) { var b = bad.some(function (p) { return p.id === n.id && !p.warn; }); return '<li><button type="button" class="row" data-open="' + n.id + '"><span class="wf-num">' + (i + 1) + '</span><div class="row-main"><div class="row-title">' + BK.esc(n.title) + '</div><div class="row-sub">' + BK.esc(b ? 'Not connected, never runs' : n.who) + '</div></div><span class="row-meta' + (b ? ' ico-amber' : '') + '" data-icon="' + (b ? 'warn' : 'chevron') + '"></span></button></li>'; }).join('');
+    var pv = document.getElementById('phoneValid'), n = bad.length;
+    pv.innerHTML = n ? '<div class="notice">' + n + (n === 1 ? ' problem' : ' problems') + ': ' + BK.esc(bad[0].text) + '</div>' : '';
+    BK.hydrate(ol);
+  }
+  function fields(n) {
+    if (n.kind === 'start' || n.kind === 'end') return '<p class="card-text">' + (n.kind === 'start' ? 'Every run begins here, from a new task or a linked issue.' : 'Merges the task’s pull requests into main once approved. Bakery never deploys.') + '</p>';
+    var agentSel = n.kind === 'agent' ? '<div class="field"><label class="label" for="pAgent">Agent</label><select class="select" id="pAgent">' + ['Planner · GPT-6.2 Sol', 'Developer · Claude Opus 5.5', 'Reviewer · Claude Opus 5.5', 'QA · Claude Sonnet 5.5'].map(function (o) { return '<option' + (o === n.who ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></div>' : '';
+    var extra = n.kind === 'approval' ? '<div class="field"><label class="label" for="pRule">Rule</label><select class="select" id="pRule"><option>Require approval before merge</option><option>Require independent review</option></select><span class="help">Owners and admins can approve.</span></div>' : n.kind === 'checks' ? '<div class="field"><label class="label" for="pMach">Machine</label><select class="select" id="pMach"><option>Any Linux machine</option><option>atlas-01</option><option>atlas-02</option><option disabled>mac-mini-qa (offline)</option></select></div>' : '<div class="field"><label class="label" for="pBudget">Budget per run</label><input class="input" id="pBudget" value="$4.00"><span class="error-text" id="budgetErr" hidden>Enter an amount like $4.00.</span></div>';
+    return '<div class="field"><label class="label" for="pTitle">Name</label><input class="input" id="pTitle"><span class="error-text" id="titleErr" hidden>Give the step a name.</span></div>' + agentSel + extra +
+      '<div class="field"><span class="label">Inputs</span><span class="help">' + (n.ins.join(', ') || 'none') + '</span></div><div class="field"><span class="label">Outputs</span><span class="help">' + (n.outs.join(', ') || 'none') + '</span></div>' +
+      '<div class="card-actions"><button type="button" class="btn btn-secondary" data-p="apply">Apply</button><button type="button" class="btn btn-quiet" data-p="remove">Remove step</button></div>';
+  }
+  function bindFields(root, n) {
+    var t = root.querySelector('#pTitle'); if (t) t.value = n.title;
+    root.querySelectorAll('[data-p]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.dataset.p === 'remove') {
+          BK.confirm({ title: 'Remove “' + n.title + '”?', body: 'Its ' + links.filter(function (l) { return l[0] === n.id || l[2] === n.id; }).length + ' links are removed too. Running tasks are not affected until you save.', ok: 'Remove step' }).then(function (y) {
+            if (!y) return; nodes = nodes.filter(function (x) { return x !== n; }); links = links.filter(function (l) { return l[0] !== n.id && l[2] !== n.id; }); sel = null; BK.closeSheet(); render(); BK.toast('Step removed');
+          });
+          return;
+        }
+        var ok = !!t.value.trim(); t.setAttribute('aria-invalid', !ok); root.querySelector('#titleErr').hidden = ok; if (!ok) return;
+        var bud = root.querySelector('#pBudget'); if (bud) { var bok = /^\$?\d+(\.\d{1,2})?$/.test(bud.value.trim()); bud.setAttribute('aria-invalid', !bok); root.querySelector('#budgetErr').hidden = bok; if (!bok) return; }
+        n.title = t.value.trim(); var ag = root.querySelector('#pAgent'); if (ag) n.who = ag.value; var ru = root.querySelector('#pRule'); if (ru) n.who = ru.value; var ma = root.querySelector('#pMach'); if (ma) n.who = ma.value;
+        BK.closeSheet(); render(); BK.toast('Step updated. Save the workflow to keep it.');
+      });
+    });
+  }
+  function renderProps() {
+    var p = document.getElementById('props'), n = byId(sel);
+    p.hidden = !n || !document.getElementById('assist').hidden;
+    if (!n) { p.innerHTML = ''; return; }
+    p.innerHTML = '<div class="wf-side-head"><b></b><button type="button" class="btn btn-quiet" id="propsClose" aria-label="Close step settings">' + BK.icon('close') + '</button></div>' + fields(n); p.querySelector('b').textContent = n.title; bindFields(p, n);
+    p.querySelector('#propsClose').addEventListener('click', function () { sel = null; render(); });
+  }
+  function openSheet(n) { document.getElementById('sheetTitle').textContent = n.title; var b = document.getElementById('sheetBody'); b.innerHTML = fields(n); bindFields(b, n); BK.sheet('stepSheet'); }
+  document.getElementById('phoneList').addEventListener('click', function (e) { var b = e.target.closest('[data-open]'); if (b) openSheet(byId(b.dataset.open)); });
+
+  function apply() { world.style.transform = 'translate(' + pan.x + 'px,' + pan.y + 'px)'; }
+  var drag = null;
+  canvas.addEventListener('pointerdown', function (e) {
+    var port = e.target.closest('.wf-out .wf-port i'), node = e.target.closest('.wf-node');
+    if (port) { var pe = port.closest('.wf-port'); drag = { mode: 'link', from: pe.closest('.wf-node').dataset.node, port: pe.dataset.port, a: center(port) }; }
+    else if (node) { var n = byId(node.dataset.node); if (sel !== n.id) { sel = n.id; render(); } drag = { mode: 'node', n: n, sx: e.clientX, sy: e.clientY, ox: n.x, oy: n.y, moved: false }; }
+    else { drag = { mode: 'pan', sx: e.clientX, sy: e.clientY, ox: pan.x, oy: pan.y }; canvas.classList.add('panning'); }
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    if (drag.mode === 'pan') { pan.x = drag.ox + e.clientX - drag.sx; pan.y = drag.oy + e.clientY - drag.sy; apply(); }
+    else if (drag.mode === 'node') { drag.n.x = Math.max(0, drag.ox + e.clientX - drag.sx); drag.n.y = Math.max(0, drag.oy + e.clientY - drag.sy); var el = world.querySelector('[data-node="' + drag.n.id + '"]'); el.style.left = drag.n.x + 'px'; el.style.top = drag.n.y + 'px'; drawLinks(); }
+    else { var w = world.getBoundingClientRect(); drawLinks({ a: drag.a, b: { x: e.clientX - w.left, y: e.clientY - w.top } }); }
+  });
+  canvas.addEventListener('pointerup', function (e) {
+    if (drag && drag.mode === 'link') {
+      var hit = document.elementFromPoint(e.clientX, e.clientY), tp = hit && hit.closest('.wf-in .wf-port'), d = drag;
+      if (tp) {
+        var to = tp.closest('.wf-node').dataset.node;
+        if (to === d.from) BK.toast('A step can’t link to itself');
+        else if (links.some(function (l) { return l[0] === d.from && l[1] === d.port && l[2] === to && l[3] === tp.dataset.port; })) BK.toast('Those ports are already linked');
+        else { links.push([d.from, d.port, to, tp.dataset.port]); BK.toast('Linked “' + d.port + '” to “' + byId(to).title + '”', 'Undo', function () { links.pop(); render(); }); }
+      }
+      render();
+    }
+    drag = null; canvas.classList.remove('panning');
+  });
+  canvas.addEventListener('keydown', function (e) { if ((e.key === 'Delete' || e.key === 'Backspace') && sel && document.activeElement.closest('.wf-node')) { var b = document.querySelector('#props [data-p="remove"]'); if (b) b.click(); } });
+  document.getElementById('fitBtn').addEventListener('click', function () { pan = { x: 0, y: 0 }; apply(); });
+
+  var picker = document.getElementById('picker'), addBtn = document.getElementById('addBtn');
+  addBtn.addEventListener('click', function () { picker.hidden = !picker.hidden; addBtn.setAttribute('aria-expanded', !picker.hidden); });
+  document.addEventListener('click', function (e) { if (!e.target.closest('.wf-addwrap')) { picker.hidden = true; addBtn.setAttribute('aria-expanded', false); } });
+  picker.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-kind]'); if (!b) return;
+    var k = b.dataset.kind, id = k + Date.now();
+    var io = { agent: [['changes'], ['result']], checks: [['changes'], ['passed', 'failed']], approval: [['ready'], ['approved']], branch: [['result'], ['yes', 'no']] }[k];
+    nodes.push({ id: id, kind: k, title: b.dataset.title, who: b.dataset.who, x: 300 - pan.x, y: 420 - pan.y, ins: io[0], outs: io[1] });
+    sel = id; picker.hidden = true; render(); BK.toast('Step added. Link its ports to place it in the run.');
+  });
+
+  document.getElementById('publish').addEventListener('click', function () {
+    BK.confirm({ title: 'Save version 8?', body: 'New tasks use version 8. The 6 running tasks finish on version 7.', ok: 'Save' }).then(function (y) { if (y) BK.toast('Saved as version 8'); });
+  });
+
+  var assist = document.getElementById('assist'), assistBtn = document.getElementById('assistBtn');
+  function setAssist(open) { setTimeout(renderProps, 0); assist.hidden = !open; assistBtn.setAttribute('aria-pressed', open); if (open) document.getElementById('assistIn').focus(); }
+  assistBtn.addEventListener('click', function () { setAssist(assist.hidden); });
+  document.getElementById('assistClose').addEventListener('click', function () { if (proposal) discard(); setAssist(false); });
+  function discard() { if (!proposal) return; nodes = nodes.filter(function (n) { return !n.proposed; }); links = links.filter(function (l) { return !l.proposed; }); proposal.removed.forEach(function (l) { links.push(l); }); proposal = null; document.getElementById('proposal').hidden = true; render(); }
+  document.getElementById('propose').addEventListener('click', function () {
+    var inp = document.getElementById('assistIn'), txt = inp.value.trim(); document.getElementById('assistErr').hidden = !!txt; inp.setAttribute('aria-invalid', !txt); if (!txt) return;
+    discard();
+    var qa = { id: 'qa', kind: 'agent', title: 'QA check', who: 'QA · Claude Sonnet 5.5', x: 980, y: 330, ins: ['changes'], outs: ['passed'], proposed: true };
+    var removed = links.filter(function (l) { return l[0] === 'review' && l[1] === 'approved'; });
+    links = links.filter(function (l) { return removed.indexOf(l) < 0; });
+    nodes.push(qa); qa.ins = ['review']; approve();
+    function approve() { var a = ['review', 'approved', 'qa', 'review'], b = ['qa', 'passed', 'approve', 'review']; a.proposed = b.proposed = true; links.push(a, b); }
+    proposal = { removed: removed };
+    document.getElementById('proposalText').textContent = 'Add “QA check” (QA, Claude Sonnet 5.5) between Independent review and Ask for approval. Approval then waits for QA to pass. Dashed lines show the change.';
+    document.getElementById('proposal').hidden = false; sel = 'qa'; render();
+  });
+  document.getElementById('discard').addEventListener('click', function () { discard(); BK.toast('Change discarded'); });
+  document.getElementById('accept').addEventListener('click', function () {
+    nodes.forEach(function (n) { delete n.proposed; }); links.forEach(function (l) { delete l.proposed; }); proposal = null;
+    document.getElementById('proposal').hidden = true; document.getElementById('assistIn').value = ''; render(); BK.toast('Change added. Save the workflow to keep it.');
+  });
+
+  render();
+  window.addEventListener('resize', function () { drawLinks(); });
+})();
+</script>
+</body>
+</html>

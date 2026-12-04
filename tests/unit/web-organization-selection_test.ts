@@ -79,6 +79,8 @@ function fakeApi(
       uploadLimits: rejecting,
       startUpload: rejecting,
       uploadPart: rejecting,
+      createArtifact: rejecting,
+      publishUpload: rejecting,
       completeUpload: rejecting,
       save: rejecting,
     },

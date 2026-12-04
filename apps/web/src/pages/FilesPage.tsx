@@ -31,6 +31,7 @@ import {
 import {
   filesHref,
   isOwnFolder,
+  kindText,
   rootNameKey,
   rootNoteKey,
   sizeParts,
@@ -606,7 +607,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                                 : [
                                   row.kind === "folder"
                                     ? translate("files.kind.folder")
-                                    : row.kindName ?? "",
+                                    : row.kindName
+                                    ? kindText(row.kindName, translate)
+                                    : "",
                                   row.durationMs === null ||
                                     row.durationMs === undefined
                                     ? ""
@@ -686,7 +689,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                             cell: (row) =>
                               row.kind === "folder"
                                 ? translate("files.kind.folder")
-                                : row.kindName ?? translate("files.kind.none"),
+                                : row.kindName
+                                ? kindText(row.kindName, translate)
+                                : translate("files.kind.none"),
                           },
                           ...(rows.some(isVideo)
                             ? [

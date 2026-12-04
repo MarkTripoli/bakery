@@ -36,7 +36,7 @@ import {
   ifNoneMatchMatches,
   ifRangeMatches,
   parseRange,
-  readBlobBytes,
+  readBlobBody,
   readBlobRange,
   resolveRange,
 } from "./reads.ts";
@@ -1424,16 +1424,16 @@ export function createFileContentReader(blobStore?: OrganizationBlobStore) {
         headers,
       });
     }
-    let bytes: Uint8Array;
+    let body: Uint8Array | ReadableStream<Uint8Array>;
     if (row.blob_id === null) {
       await assertStoredBytes(stored, row.content!, {
         mismatch: "content-mismatch",
       });
-      bytes = row.content!;
+      body = row.content!;
     } else {
-      bytes = await readBlobBytes(blobStore, organizationId, stored);
+      body = await readBlobBody(blobStore, organizationId, stored);
     }
-    return new Response(bytes as unknown as BodyInit, { status: 200, headers });
+    return new Response(body as unknown as BodyInit, { status: 200, headers });
   };
 }
 

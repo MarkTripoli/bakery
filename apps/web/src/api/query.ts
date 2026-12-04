@@ -42,6 +42,7 @@ import type {
   BatchListResponse,
   BatchResponse,
   BatchStartableResponse,
+  BlobUploadLimits,
   BrowserSessionList,
   CheckRunListResponse,
   ConnectedClientList,
@@ -2055,6 +2056,24 @@ export function artifactsListQueryOptions(
           organizationId: scope.organizationId,
           signal,
         }),
+      );
+    },
+    retry: retryNetworkOnce,
+  });
+}
+
+export function uploadLimitsQueryOptions(
+  client: Pick<BakeryApiClient, "files">,
+  scope: ApiScope,
+) {
+  return queryOptions<BlobUploadLimits, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "blobUploads.limits", {}),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.files.uploadLimits(scope.organizationId, signal),
       );
     },
     retry: retryNetworkOnce,
