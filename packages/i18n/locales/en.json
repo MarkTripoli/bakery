@@ -1855,6 +1855,7 @@
   "tasks.startRun.refused.attachmentUnavailable": "An attached file can't be read, so the run didn't start. Check your access to it in Files, then try again.",
   "tasks.startRun.refused.attachmentTooLarge": "An attached file is too large for a run, so the run didn't start. Create a new task with a smaller file.",
   "tasks.startRun.refused.attachmentsTooLarge": "The attached files and folders are more than one run takes, so the run didn't start. Create a new task with fewer files.",
+  "tasks.startRun.refused.targetDamaged": "The file this task changes does not match its record, so the run didn't start. Ask an organization Admin to check it.",
   "tasks.startRun.refused.targetUnavailable": "You can't change this task's file from here, so the run didn't start. Check your access to it in Files, then try again.",
   "tasks.startRun.refused.requirementsChanged": "What this task needs changed before the run could start. Review the task, then start the run again.",
   "tasks.startRun.forbidden": "You are not allowed to start runs for this task.",

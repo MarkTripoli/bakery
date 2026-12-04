@@ -856,7 +856,8 @@
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "IDEMPOTENCY_IN_FLIGHT",
         "INSTALLATION_QUIESCED",
-        "INSTALLATION_RESTORING"
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -8360,7 +8361,8 @@
         "RESOURCE_NOT_FOUND",
         "SCOPE_REQUIRED",
         "MALFORMED_REQUEST",
-        "ARTIFACT_CONTENT_EXPIRED"
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -8438,7 +8440,8 @@
         "SCOPE_REQUIRED",
         "UNPROCESSABLE",
         "MALFORMED_REQUEST",
-        "ARTIFACT_CONTENT_EXPIRED"
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -12936,6 +12939,7 @@
         "RESOURCE_NOT_FOUND",
         "UNPROCESSABLE",
         "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH",
         "RANGE_NOT_SATISFIABLE"
       ],
       "organizationContext": "required_authenticated_context",
@@ -19357,7 +19361,7 @@
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
             },
             "409": {
-              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT)."
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT, ARTIFACT_CONTENT_MISMATCH)."
             },
             "412": {
               "description": "Precondition failed (PRECONDITION_FAILED)."
@@ -40813,6 +40817,9 @@
             "404": {
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
             },
+            "409": {
+              "description": "Conflict (ARTIFACT_CONTENT_MISMATCH)."
+            },
             "410": {
               "description": "Gone (ARTIFACT_CONTENT_EXPIRED)."
             },
@@ -41060,6 +41067,9 @@
             },
             "404": {
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (ARTIFACT_CONTENT_MISMATCH)."
             },
             "410": {
               "description": "Gone (ARTIFACT_CONTENT_EXPIRED)."
@@ -52662,6 +52672,9 @@
             },
             "404": {
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (ARTIFACT_CONTENT_MISMATCH)."
             },
             "410": {
               "description": "Gone (ARTIFACT_CONTENT_EXPIRED)."

@@ -47,7 +47,11 @@ import { ArtifactStorageStatus } from "./ArtifactStorageStatus.tsx";
 import { ArtifactPinControl } from "./ArtifactPinControl.tsx";
 import { ArtifactPreviewHandoff } from "./ArtifactPreviewHandoff.tsx";
 import { ArtifactComments } from "./ArtifactComments.tsx";
-import { ArtifactContentPreview } from "./ArtifactContentPreview.tsx";
+import {
+  ArtifactContentPreview,
+  ArtifactMismatchNotice,
+} from "./ArtifactContentPreview.tsx";
+import { isArtifactContentMismatch } from "./artifact-mismatch.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { ArtifactEditor } from "./ArtifactEditor.tsx";
 import { isExtractableMediaType } from "./artifact-media.ts";
@@ -209,6 +213,7 @@ export function ArtifactRetrievalPage(
   // The bytes and the record disagree: the page must not offer to save them
   // either, so the preview tells this controller and the button goes away.
   const [digestMismatch, setDigestMismatch] = useState(false);
+  const [refusedVersionId, setRefusedVersionId] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<
     false | "unverified" | "failed"
   >(false);
@@ -503,6 +508,12 @@ export function ArtifactRetrievalPage(
   const extractionIsValid = selectedVersion !== null && extractionResult !==
       undefined &&
     validExtraction(extractionResult, selectedVersion);
+  const recordRefused = isArtifactContentMismatch(extraction.error) ||
+    (selectedVersion !== null && refusedVersionId === selectedVersion.id);
+  const downloadable = selectedVersion !== null && offersDownload({
+    mismatch: digestMismatch || recordRefused,
+    contentRemoved: false,
+  });
 
   const rememberAuthDestination = () => {
     rememberDestination(locationRef.current);
@@ -672,7 +683,8 @@ export function ArtifactRetrievalPage(
         signal: controller.signal,
       });
       if (!result.ok) {
-        throw isUnverifiedAnswer(result.error)
+        throw !isArtifactContentMismatch(result.error) &&
+            isUnverifiedAnswer(result.error)
           ? new UnverifiedDownload()
           : result.error;
       }
@@ -705,6 +717,10 @@ export function ArtifactRetrievalPage(
     } catch (error) {
       if (request !== downloadRequest.current) return;
       setDownloadState("idle");
+      if (isArtifactContentMismatch(error)) {
+        setRefusedVersionId(selectedVersion.id);
+        return;
+      }
       setDownloadError(
         error instanceof UnverifiedDownload ? "unverified" : "failed",
       );
@@ -1099,10 +1115,7 @@ export function ArtifactRetrievalPage(
               search: { version },
             });
           }}
-          download={selectedVersion && offersDownload({
-              mismatch: digestMismatch,
-              contentRemoved: false,
-            })
+          download={downloadable
             ? {
               label: downloadState === "loading"
                 ? translate("artifact.retrieval.downloading")
@@ -1143,10 +1156,7 @@ export function ArtifactRetrievalPage(
           // A damaged file's page must not offer to open a preview of it: the
           // Banner below says Bakery will not show it, and a handoff beside it
           // would say the opposite (#437).
-          previewHandoff={selectedVersion && offersDownload({
-              mismatch: digestMismatch,
-              contentRemoved: false,
-            })
+          previewHandoff={selectedVersion && downloadable
             ? (
               <ArtifactPreviewHandoff
                 key={`handoff:${scope.sessionGeneration}:${selectedVersion.id}`}
@@ -1166,6 +1176,9 @@ export function ArtifactRetrievalPage(
                 key={`storage:${scope.sessionGeneration}:${scope.organizationId}`}
               />
               {downloadFeedback}
+              {recordRefused && editing && canEdit && (
+                <ArtifactMismatchNotice />
+              )}
             </>
           }
           evidence={{
@@ -1238,6 +1251,7 @@ export function ArtifactRetrievalPage(
                 onDownload={() => void download()}
                 onViewDetails={() => setDetailsOpen(true)}
                 onMismatch={setDigestMismatch}
+                refused={recordRefused}
               />
             )
             : areaOffline && versionPending && !versionPages.moreError

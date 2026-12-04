@@ -14,7 +14,10 @@ import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { readBlobProbe } from "./blob-probes.ts";
 import { storedMediaSafety } from "./media.ts";
 import { assertStoredBytes } from "./stored-bytes.ts";
-import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import {
+  type OrganizationBlobStore,
+  SkillFileStoreError,
+} from "../catalog/storage-port.ts";
 import {
   hiddenArtifactIds,
   hiddenFromReviewer,
@@ -413,13 +416,44 @@ export async function readBlobBytes(
     // whoever reads it looking for a retention problem that does not exist.
     throw new StandardError({ code: "INTERNAL" });
   }
-  const bytes = await store.read(
+  const size = Number(stored.size_bytes);
+  const bytes = await readingStored(
+    store,
     organizationId,
-    stored.sha256,
-    Number(stored.size_bytes),
+    stored,
+    () => store.read(organizationId, stored.sha256, size),
   );
   await assertStoredBytes(stored, bytes, { mismatch: "content-mismatch" });
   return bytes;
+}
+
+async function readingStored<T>(
+  store: OrganizationBlobStore,
+  organizationId: string,
+  stored: StoredVersion,
+  read: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (await showsDamage(error, store, organizationId, stored)) {
+      throw new StandardError({ code: "ARTIFACT_CONTENT_MISMATCH" });
+    }
+    throw error;
+  }
+}
+
+async function showsDamage(
+  error: unknown,
+  store: OrganizationBlobStore,
+  organizationId: string,
+  stored: StoredVersion,
+): Promise<boolean> {
+  if (!(error instanceof SkillFileStoreError)) return false;
+  if (error.code === "SKILL_CONTENT_INTEGRITY_FAILED") return true;
+  if (error.code !== "SKILL_FILE_OBJECT_UNSAFE") return false;
+  const held = await store.stat(organizationId, stored.sha256);
+  return held !== null && held.sizeBytes !== Number(stored.size_bytes);
 }
 
 export async function readBlobBody(
@@ -432,36 +466,47 @@ export async function readBlobBody(
     return await readBlobBytes(store, organizationId, stored);
   }
   if (!store) throw new StandardError({ code: "INTERNAL" });
-  const digest = createHash("sha256");
-  let offset = 0;
-  const readChunk = async () => {
-    const length = Math.min(BLOB_CHUNK_BYTES, size - offset);
-    const chunk = await store.readRange(
-      organizationId,
-      stored.sha256,
-      size,
-      offset,
-      length,
-    );
-    if (chunk.byteLength !== length) {
-      throw new StandardError({ code: "INTERNAL" });
-    }
-    digest.update(chunk);
-    offset += length;
-    if (offset === size && digest.digest("hex") !== stored.sha256) {
-      throw new StandardError({ code: "ARTIFACT_CONTENT_MISMATCH" });
-    }
-    return chunk;
-  };
-  let opening: Uint8Array | null = await readChunk();
+  const checked = verifiedChunks(store, organizationId, stored);
+  while (!checked.done()) await checked.next();
+  const served = verifiedChunks(store, organizationId, stored);
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
-      const chunk = opening ?? await readChunk();
-      opening = null;
-      controller.enqueue(chunk);
-      if (offset === size) controller.close();
+      controller.enqueue(await served.next());
+      if (served.done()) controller.close();
     },
   });
+}
+
+function verifiedChunks(
+  store: OrganizationBlobStore,
+  organizationId: string,
+  stored: StoredVersion,
+) {
+  const size = Number(stored.size_bytes);
+  const digest = createHash("sha256");
+  let offset = 0;
+  return {
+    done: () => offset === size,
+    next: async () => {
+      const length = Math.min(BLOB_CHUNK_BYTES, size - offset);
+      const chunk = await readingStored(
+        store,
+        organizationId,
+        stored,
+        () =>
+          store.readRange(organizationId, stored.sha256, size, offset, length),
+      );
+      if (chunk.byteLength !== length) {
+        throw new StandardError({ code: "INTERNAL" });
+      }
+      digest.update(chunk);
+      offset += length;
+      if (offset === size && digest.digest("hex") !== stored.sha256) {
+        throw new StandardError({ code: "ARTIFACT_CONTENT_MISMATCH" });
+      }
+      return chunk;
+    },
+  };
 }
 
 export async function readBlobRange(
@@ -475,12 +520,18 @@ export async function readBlobRange(
     throw new StandardError({ code: "RANGE_NOT_SATISFIABLE" });
   }
   if (!store) throw new StandardError({ code: "INTERNAL" });
-  return await store.readRange(
+  return await readingStored(
+    store,
     organizationId,
-    stored.sha256,
-    Number(stored.size_bytes),
-    resolved.start,
-    length,
+    stored,
+    () =>
+      store.readRange(
+        organizationId,
+        stored.sha256,
+        Number(stored.size_bytes),
+        resolved.start,
+        length,
+      ),
   );
 }
 

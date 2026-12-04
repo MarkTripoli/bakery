@@ -9298,5 +9298,6 @@
   "files.version.lineFromTask": "⟪{when} · {who} · {size} · from task {task}⟫",
   "files.madeBy.fromTask": "⟪From task {task}⟫",
   "files.action.changeThis": "⟪Change this⟫",
-  "tasks.startRun.refused.targetUnavailable": "⟪You can't change this task's file from here, so the run didn't start. Check your access to it in Files, then try again.⟫"
+  "tasks.startRun.refused.targetUnavailable": "⟪You can't change this task's file from here, so the run didn't start. Check your access to it in Files, then try again.⟫",
+  "tasks.startRun.refused.targetDamaged": "⟪The file this task changes does not match its record, so the run didn't start. Upload a good copy in Files, then create a new task.⟫"
 }

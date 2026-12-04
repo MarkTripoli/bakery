@@ -2768,6 +2768,38 @@ test("a truncated extract says so", async ({ page }) => {
     .toBeVisible();
 });
 
+test("a brief the server refuses as not matching its record says so in the pane (#446)", async ({ page }) => {
+  await mockArtifact(page);
+  await page.route(
+    /\/v1\/artifact-versions\/[^/]+\/(content|extract)(\?|$)/,
+    (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          type: "https://bakery.example/problems/artifact-content-mismatch",
+          title: "ARTIFACT_CONTENT_MISMATCH",
+          detail: "Stubbed ARTIFACT_CONTENT_MISMATCH.",
+          status: 409,
+          code: "ARTIFACT_CONTENT_MISMATCH",
+          requestId: id,
+          traceId: artifactId,
+          retryable: false,
+        },
+      }),
+  );
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await expect(pane.getByText("This file does not match its record"))
+    .toBeVisible();
+  await expect(pane.getByRole("link", { name: "Open", exact: true }))
+    .toBeVisible();
+  await still(page, "task-artifact-pane-refused", pane);
+});
+
 test("an unsupported media type says no preview and never asks for the bytes", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (request) => {

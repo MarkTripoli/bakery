@@ -857,7 +857,8 @@ export const clientManifest = {
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "IDEMPOTENCY_IN_FLIGHT",
         "INSTALLATION_QUIESCED",
-        "INSTALLATION_RESTORING"
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -7848,7 +7849,8 @@ export const clientManifest = {
         "RESOURCE_NOT_FOUND",
         "SCOPE_REQUIRED",
         "MALFORMED_REQUEST",
-        "ARTIFACT_CONTENT_EXPIRED"
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -7926,7 +7928,8 @@ export const clientManifest = {
         "SCOPE_REQUIRED",
         "UNPROCESSABLE",
         "MALFORMED_REQUEST",
-        "ARTIFACT_CONTENT_EXPIRED"
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -12147,6 +12150,7 @@ export const clientManifest = {
         "RESOURCE_NOT_FOUND",
         "UNPROCESSABLE",
         "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH",
         "RANGE_NOT_SATISFIABLE"
       ],
       "organizationContext": "required_authenticated_context",

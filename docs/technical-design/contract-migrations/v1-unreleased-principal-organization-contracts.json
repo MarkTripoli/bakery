@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "3d188d7d2ecee7b1a608a2eb275834e2240d8443"
+    "2441f797a8ad917db36f69b26395dd644a6cc711"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:dd99b641c5f4ce4fedbda1049c00ae6aec7102d14cbda3819b38b007cd924700",
-  "reason": "Preset target flag (#446): WorkflowPreset gains acceptsTarget, true when the preset publishes once, after an approval, onto main 3d188d7d. The earlier approval for 775421a6 is displaced.",
+  "targetCompatibilityDigest": "sha256:d026c4603b1b4be29cf2b68e2395a47591bcb3b46fd16dec0c8dc7beec615355",
+  "reason": "Workflow presets now say whether they accept a file to change (acceptsTarget, required), and the artifact content, extract, storage content and run start reads declare ARTIFACT_CONTENT_MISMATCH (#446).",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",

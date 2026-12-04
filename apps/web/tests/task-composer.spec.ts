@@ -2345,15 +2345,27 @@ test("when no workflow can change a file, the page says so instead of offering o
   await still(page, "task-composer-target-no-workflow");
 });
 
+const targetRefusal = (code: string) => ({
+  ...problem(422, "UNPROCESSABLE"),
+  issues: [{ path: ["target"], code, message: "target refused" }],
+});
+
 for (
-  const [code, said] of [
+  const [code, refusal, said] of [
     [
       "target_unavailable",
+      targetRefusal("target_unavailable"),
       "You can't change this task's file from here, so the run didn't start. Check your access to it in Files, then try again.",
     ],
     [
       "target_needs_approved_publish",
+      targetRefusal("target_needs_approved_publish"),
       "This workflow can't save a result to a file. Pick one that asks for your approval first.",
+    ],
+    [
+      "ARTIFACT_CONTENT_MISMATCH",
+      problem(409, "ARTIFACT_CONTENT_MISMATCH"),
+      "The file this task changes does not match its record, so the run didn't start. Ask an organization Admin to check it.",
     ],
   ] as const
 ) {
@@ -2363,12 +2375,9 @@ for (
       taskAfterRun: () => task,
       runReply: (route) =>
         route.fulfill({
-          status: 422,
+          status: refusal.status,
           contentType: "application/problem+json",
-          json: {
-            ...problem(422, "UNPROCESSABLE"),
-            issues: [{ path: ["target"], code, message: "target refused" }],
-          },
+          json: refusal,
         }),
     });
     await mockTargetFile(page);
@@ -2383,7 +2392,10 @@ for (
     await expect(
       page.locator('[data-ui-region="start-run"]').getByText(said),
     ).toBeVisible();
-    await still(page, `task-target-run-refused-${code.replaceAll("_", "-")}`);
+    await still(
+      page,
+      `task-target-run-refused-${code.toLowerCase().replaceAll("_", "-")}`,
+    );
     expect(seen.runs).toHaveLength(1);
   });
 }
