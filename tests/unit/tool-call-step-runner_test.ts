@@ -70,6 +70,7 @@ Deno.test("a step input that is not the contract fails before any lookup", async
       kind: "failed",
       code: "TOOL_CALL_INPUT_INVALID",
       message: "The step input does not match the tool call contract.",
+      freesHold: true,
     });
   }
 });
