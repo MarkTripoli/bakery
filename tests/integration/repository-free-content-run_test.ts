@@ -759,6 +759,13 @@ Deno.test("an approved result is saved as the target file's next version when th
     assertEquals(await textOf(fixture, plan.id), publishedText);
     assertEquals(await sourcesOf(fixture, plan.id), [[2, task.id], [1, null]]);
 
+    const again = await expectJson<{ reason: string }>(
+      await startContentRun(fixture, task.id),
+      409,
+    );
+    assertEquals(again.reason, "task_not_startable");
+    assertEquals(await readTarget(fixture, task.id), saved);
+
     const record = await expectJson<{ file: { id: string } }>(
       await apiCall(
         fixture,
