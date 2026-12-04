@@ -18,6 +18,7 @@ import { classifyArtifactMedia } from "./media.ts";
 import { commitArtifactVersion } from "./persistence.ts";
 import { readBlobBytes } from "./reads.ts";
 import { projectArtifactEntry, storageQueryOf } from "./storage-tree.ts";
+import { readStorageLimits } from "./storage-working-areas.ts";
 import { withWholeFileSlot } from "./whole-file-slot.ts";
 
 const RECORDED_METADATA_KEYS: readonly string[] = [
@@ -191,6 +192,10 @@ export async function publishUploadedVersion(
     blobId: input.blobId,
   });
   if (!blob) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  const limits = await readStorageLimits(transaction, organizationId);
+  if (Number(blob.size_bytes) > limits.maxFileBytes) {
+    throw new StandardError({ code: "STORAGE_FILE_TOO_LARGE" });
+  }
   const traceId = writer.traceId ?? crypto.randomUUID();
   const response = await withWholeFileSlot(async () => {
     const content = await readBlobBytes(blobStore, organizationId, {

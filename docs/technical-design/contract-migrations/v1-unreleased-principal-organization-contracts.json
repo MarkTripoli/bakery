@@ -5,8 +5,8 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:3390617e9b719f49366734e290b3fd718de90cab4311642f9ec0fedeeb7e3d9a",
-  "reason": "Publishing an uploaded file as an artifact version (#446): ArtifactVersionCreate takes blobId in place of inline content and drops the run provenance fields a person cannot assert, RunCreate takes attachmentVersionIds, BlobUploadLimits gains required maxAttachmentBytes and maxAttachmentsTotalBytes, and text fields declared longer than 64 KiB accept their declared length, onto main 5bcb4e50. The earlier approval for dea90361 is displaced.",
+  "targetCompatibilityDigest": "sha256:cd46b6c91ad588e07942ed6f5e6dd338ede57fde542d2fa5b2aa1b9dbe2655e1",
+  "reason": "Publishing an uploaded file as an artifact version (#446): ArtifactVersionCreate takes blobId in place of inline content and drops the run provenance fields a person cannot assert, RunCreate takes attachmentVersionIds, BlobUploadLimits gains required maxAttachmentBytes and maxAttachmentsTotalBytes, text fields declared longer than 64 KiB accept their declared length, and artifactVersions.create gains STORAGE_FILE_TOO_LARGE, onto main 5bcb4e50. The earlier approval for dea90361 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",

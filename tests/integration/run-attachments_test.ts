@@ -345,3 +345,84 @@ Deno.test("a run start refuses attachments it cannot hand to a step and records 
     assertEquals(String(stored.rows[0]!.n), "0");
     assertEquals((await startRun(taskId, heavy.slice(0, 4))).status, 201);
   }));
+
+Deno.test("an attached file whose name is longer than a host allows still reaches the step (#446)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const long = "漢".repeat(100) + ".txt";
+    const artifact = await createArtifact(fixture, taskId, long);
+    const versionId = await publish(
+      fixture,
+      artifact.id,
+      await upload(fixture, new TextEncoder().encode("note")),
+    );
+    const run = await expectJson<{ id: string }>(
+      await startRun(taskId, [versionId]),
+      201,
+    );
+    const { assignment, client } = await admitAndClaim(fixture, run.id);
+    const path = assignment.contextInputs![0]!.path;
+    const name = path.slice("attachment-1/".length);
+    assert(Buffer.byteLength(name) <= 255, path);
+    assert(name.startsWith("漢漢") && name.endsWith(".txt"), path);
+    const root = await Deno.makeTempDir();
+    try {
+      const context = await prepareHarnessContext({
+        assignment,
+        attemptRoot: root,
+        goal: "Read what was attached.",
+        workDir: join(root, "work"),
+        readAttemptContext: async (attemptId, proof) =>
+          (await client.attemptContext(attemptId, proof)).value,
+      });
+      assert(context.ok, JSON.stringify(context));
+      assertEquals(
+        await Deno.readTextFile(join(root, "context", path)),
+        "note",
+      );
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
+  }));
+
+Deno.test("attachments follow the organization's file size limit (#446)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const large = await upload(fixture, new Uint8Array(2 * 1_048_576).fill(99));
+    const earlier = await createArtifact(fixture, taskId, "earlier.txt");
+    const earlierVersion = await publish(fixture, earlier.id, large);
+    await expectJson(
+      await apiCall(fixture, fixture, "PUT", "/v1/storage/settings", {
+        body: {
+          workingVersionsKept: 20,
+          trashRetentionDays: 30,
+          scratchRetentionDays: 30,
+          maxFileBytes: 1_048_576,
+          organizationQuotaBytes: 1_073_741_824,
+          projectQuotaBytes: 1_073_741_824,
+          personalQuotaBytes: 1_073_741_824,
+        },
+      }),
+      200,
+    );
+    const later = await createArtifact(fixture, taskId, "later.txt");
+    const refused = await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/artifacts/${later.id}/versions`,
+      {
+        body: { contentType: "text/plain", blobId: large, metadata: {} },
+        headers: { "if-match": '"1"' },
+      },
+    );
+    const refusal = await refused.text();
+    assertEquals(refused.status, 422, refusal);
+    assert(refusal.includes("storage-file-too-large"), refusal);
+    const started = await startRun(taskId, [earlierVersion]);
+    const text = await started.text();
+    assertEquals(started.status, 422, text);
+    assert(text.includes("attachment_too_large"), text);
+  }));
