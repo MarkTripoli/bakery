@@ -82,6 +82,7 @@ import {
   planInputsFromSnapshot,
   planRuntimeFromSnapshot,
   PlanStateError,
+  type PlanStepRow,
   planTaskFromSnapshot,
 } from "./plan-state.ts";
 const terminalStatuses: Record<string, true> = {
@@ -970,13 +971,16 @@ async function askPlan(
   repeatExtra?: Readonly<Record<string, number>>,
 ) {
   const runtime = await planRuntimeFromSnapshot(run.runSnapshot);
-  const rows = await transaction.query<
-    { stepKey: string; iteration: number; status: string; output: unknown }
-  >(
-    `select step_key as "stepKey", iteration, status, output
-       from bakery.run_steps
-      where organization_id = $1 and run_id = $2
-      order by position, id`,
+  const rows = await transaction.query<PlanStepRow>(
+    `select step.step_key as "stepKey", step.iteration, step.status, step.output,
+            version.metadata -> 'documentPhases' as "documentPhases"
+       from bakery.run_steps step
+       left join bakery.artifact_versions version
+         on version.organization_id = step.organization_id
+        and version.run_step_id = step.id
+        and version.id::text = step.output #>> '{artifacts,0,versionId}'
+      where step.organization_id = $1 and step.run_id = $2
+      order by step.position, step.id`,
     [run.organizationId, run.runId],
   );
   return nextPlanStep(runtime, {

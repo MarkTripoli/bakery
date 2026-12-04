@@ -56,7 +56,7 @@ import {
   admissionRefusal,
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
-import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
+import { LoadFailed, OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 type Values = UI.TaskComposerValues;
 
@@ -487,7 +487,9 @@ export function NewTaskComposer(
     return (
       <>
         {actionsSlot}
-        <UI.ErrorState
+        <LoadFailed
+          error={repositories.error ?? presets.error}
+          page={layout === "sheet"}
           title={t("tasks.live.error")}
           variant={layout === "sheet" ? "page" : "region"}
           action={

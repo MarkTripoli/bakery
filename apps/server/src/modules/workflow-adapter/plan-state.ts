@@ -31,6 +31,8 @@ export const PLAN_STATE_ERRORS = {
     "The run snapshot's runtime section does not have the shape of a pinned plan.",
   plan_row_invalid:
     "A stored step row cannot be read as a record of a compiled plan.",
+  plan_phases_missing:
+    "A step whose document the plan builds phase by phase listed no phases.",
 } as const;
 
 export type PlanStateErrorCode = keyof typeof PLAN_STATE_ERRORS;
@@ -139,6 +141,7 @@ export type PlanStepRow = Readonly<{
   iteration: number;
   status: string;
   output: unknown;
+  documentPhases?: unknown;
 }>;
 
 export function documentSlotsOf(
@@ -210,11 +213,45 @@ export function documentOutputSlotsOf(
   return slots;
 }
 
+function phaseSources(
+  document: WorkflowSemanticDocument,
+): ReadonlySet<string> {
+  const sources = new Set<string>();
+  const visit = (value: unknown) => {
+    if (Array.isArray(value)) return value.forEach(visit);
+    if (!isRecord(value)) return;
+    const { kind, items } = value;
+    if (kind === "forEach" && isRecord(items) && Array.isArray(items.path)) {
+      const [outputs, , facts, phases] = items.path.slice(-4);
+      if (outputs === "outputs" && facts === "facts" && phases === "phases") {
+        sources.add(items.path.slice(0, -4).join("."));
+      }
+    }
+    Object.values(value).forEach(visit);
+  };
+  visit(document.steps);
+  return sources;
+}
+
+function requireListedPhases(
+  document: WorkflowSemanticDocument,
+  rows: readonly PlanStepRow[],
+): void {
+  const sources = phaseSources(document);
+  const unlisted = rows.some((row) =>
+    row.status === "completed" &&
+    sources.has(parseStepKey(row.stepKey).qualifiedId) &&
+    !Array.isArray(row.documentPhases)
+  );
+  if (unlisted) throw new PlanStateError("plan_phases_missing");
+}
+
 function withDocumentSlot(
-  stepKey: string,
-  output: JsonValue,
+  row: PlanStepRow,
   slots: ReadonlyMap<string, string>,
 ): JsonValue {
+  const { stepKey } = row;
+  const output = (row.output ?? null) as JsonValue;
   if (slots.size === 0 || !isRecord(output)) return output;
   let qualifiedId: string;
   try {
@@ -229,8 +266,12 @@ function withDocumentSlot(
   ) {
     return output;
   }
-  const document = artifacts[0];
-  if (!isRecord(document)) return output;
+  const published = artifacts[0];
+  if (!isRecord(published)) return output;
+  const { facts: _claimed, ...reference } = published;
+  const document = Array.isArray(row.documentPhases)
+    ? { ...reference, facts: { phases: row.documentPhases } }
+    : reference;
   return { ...output, outputs: { [slot]: document } } as JsonValue;
 }
 
@@ -259,11 +300,7 @@ export function recordsFromRows(
       case "completed":
         records.set(row.stepKey, {
           status: "completed",
-          output: withDocumentSlot(
-            row.stepKey,
-            (row.output ?? null) as JsonValue,
-            slots,
-          ),
+          output: withDocumentSlot(row, slots),
         });
         break;
       case "failed":
@@ -319,6 +356,7 @@ export function nextPlanStep(
   runtime: PlanRuntime,
   input: PlanStateInput,
 ): NextStep {
+  requireListedPhases(runtime.document, input.rows);
   return runtime.interpreter(runtime.document, {
     inputs: input.inputs,
     task: input.task,

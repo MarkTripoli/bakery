@@ -283,7 +283,7 @@ export function SsoPage() {
       )
       : undefined;
   const noticeNode = offline && organizationId !== null && overview.isPending
-    ? <OfflineRead />
+    ? <OfflineRead page />
     : banner(pageNotice);
 
   return (

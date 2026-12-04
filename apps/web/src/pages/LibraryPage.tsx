@@ -398,7 +398,7 @@ export function LibraryPage() {
     ? <NoAccess page={translate("library.title" as never)} />
     : loading
     ? (
-      <LoadingArea>
+      <LoadingArea page>
         <UI.Stack gap="standard" aria-busy="true">
           <UI.Text variant="muted" role="status">
             {translate("library.loading" as never)}
@@ -412,6 +412,7 @@ export function LibraryPage() {
     : failure !== undefined && !regionsLoadAlone
     ? (
       <UI.ErrorState
+        scene={offline ? "offline" : "server-error"}
         title={translate(
           (offline ? "library.offlineTitle" : "library.error.title") as never,
         )}
@@ -484,6 +485,7 @@ export function LibraryPage() {
           ? (
             <OfflineRead
               message={translate("shell.states.areaOfflineLibrary" as never)}
+              page
             />
           )
           : tab === "workflows"

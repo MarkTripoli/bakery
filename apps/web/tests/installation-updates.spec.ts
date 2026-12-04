@@ -8,6 +8,7 @@ import {
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 registerPageHealth(test);
 
@@ -870,6 +871,10 @@ for (
       await page.goto("/installation/updates");
       await expect(page.getByText("Updates could not be loaded."))
         .toBeVisible();
+      await expectScene(
+        page.locator('[data-ui-component="errorState"]'),
+        "server-error",
+      );
       const titleX = (await page.getByRole("heading", {
         name: "Updates",
         level: 1,

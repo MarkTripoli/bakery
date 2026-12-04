@@ -49,7 +49,7 @@ import {
   troubleOf,
   unreadableOf,
 } from "./issue-state.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const BADGE_TONE = {
   canStart: "success",
@@ -295,7 +295,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
             {translate("issues.title" as never)}
           </UI.Heading>
           {back}
-          <LoadingArea>
+          <LoadingArea page>
             <UI.Stack gap="standard" aria-busy="true">
               <UI.Text variant="muted" role="status">
                 {translate("issues.loading" as never)}
@@ -339,7 +339,8 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
               </UI.AlertBanner>
             )
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={ticket.error}
                 title={translate("issues.error.title" as never)}
                 description={translate("issues.error.description" as never)}
                 action={

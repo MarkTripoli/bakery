@@ -28,7 +28,7 @@ import {
   summarize,
 } from "./repository-rules/presentation.ts";
 import { useRulesScope } from "./repository-rules/use-rules-scope.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const LIST_PAGE = "/settings/organization/repository-rules";
 const MODES = ["guide", "warn", "require"] as const;
@@ -330,7 +330,7 @@ export function OrganizationRepositoryRuleEditorPage() {
           : null}
         {waiting && rules.isPending
           ? (
-            <LoadingArea>
+            <LoadingArea page>
               <div
                 aria-busy="true"
                 aria-label={translate("settings.repositoryRules.loading")}
@@ -350,7 +350,8 @@ export function OrganizationRepositoryRuleEditorPage() {
           : null}
         {waiting && rules.isError && !refused
           ? (
-            <UI.ErrorState
+            <LoadFailed
+              error={rules.error}
               action={
                 <UI.Button
                   loading={rules.isFetching}

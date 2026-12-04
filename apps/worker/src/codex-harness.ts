@@ -59,6 +59,7 @@ import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment } from "./types.ts";
 import type { JudgeCallUsage, JudgeTransport } from "./bounded-judge.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
+import { implementGoal, implementPrompt } from "./implement-prompt.ts";
 import {
   type AccountHomeFor,
   accountSourceDir,
@@ -316,27 +317,9 @@ async function executeCodexHarness(
     harnessWorktreeGuard(options)?.stateDir,
   );
 
-  const basePrompt = [
-    "Implement the task pinned by plan artifact",
-    planArtifact,
-    "inside the current repository working tree.",
-    "Edit files in place. Do not push, publish, or contact external services",
-    "other than the model provider itself.",
-  ].join(" ");
-  // Optional bounded task instructions come from the admitted job input; the
-  // adapter never derives executable argv or environment from assignment data.
-  const instructions = typeof input?.instructions === "string" &&
-      input.instructions.length > 0 && input.instructions.length <= 4_000
-    ? input.instructions
-    : undefined;
   const prompt = repair !== undefined
     ? buildRepairPrompt(repair)
-    : withStepNotes(
-      instructions === undefined
-        ? basePrompt
-        : `${basePrompt}\n\nTask instructions:\n${instructions}`,
-      input,
-    );
+    : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `bakery: plan artifact ${planArtifact}`;
@@ -349,7 +332,7 @@ async function executeCodexHarness(
       attemptRoot: dirs.root,
       goal: repair !== undefined
         ? "Repair the blocking findings named in the prompt."
-        : basePrompt,
+        : implementGoal(planArtifact, input),
       workDir: worktree,
       readAttemptContext: options.readAttemptContext,
     });

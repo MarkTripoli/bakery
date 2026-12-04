@@ -454,7 +454,7 @@ export function FileSearchResults(
   }
   if (search.isPending) {
     return (
-      <LoadingArea>
+      <LoadingArea page>
         <UI.Text aria-busy="true" role="status">
           {translate("files.loading")}
         </UI.Text>
@@ -471,6 +471,7 @@ export function FileSearchResults(
     const where = !state.everywhere && folderPath !== "" ? "folder" : "all";
     return (
       <UI.EmptyState
+        scene="empty-search"
         title={translate("files.search.none.title")}
         description={translate(`files.search.none.${set}.${where}` as never)}
       />

@@ -9,7 +9,7 @@ import { NoAccess, useAccessRefusal } from "../../app/no-access.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { LoadingArea } from "../../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { useBuiltInNames } from "./built-in-names.ts";
 import { gateLine, pinTitle, runBadge } from "./evaluations-state.ts";
 
@@ -51,7 +51,8 @@ export function EvaluationsTab() {
   if (runs.isError) {
     const offline = asyncKindForError(runs.error) === "offline";
     return (
-      <UI.ErrorState
+      <LoadFailed
+        error={runs.error}
         title={translate(
           offline ? "library.offlineTitle" : "library.error.title",
         )}
@@ -71,7 +72,7 @@ export function EvaluationsTab() {
   }
   if (runs.isPending) {
     return (
-      <LoadingArea>
+      <LoadingArea page>
         <UI.Stack gap="standard" aria-busy="true">
           <UI.Text variant="muted" role="status">
             {translate("library.loading")}

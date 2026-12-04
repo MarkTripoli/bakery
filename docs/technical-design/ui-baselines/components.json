@@ -1,5 +1,5 @@
 {
-  "revision": "b9b235a3ff667450e5d54923e2d7333bf9461f0f2bd3f3126776954a3c4e8996",
+  "revision": "1cd3eab09f3a31689d722ae0a2d9f5968f8685cb9744fd2b16ca9826da3626c6",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -6984,6 +6984,117 @@
           "desktop-light-fine"
         ]
       }
+    },
+    {
+      "id": "ui.scene",
+      "name": "Scene",
+      "description": "One brand illustration in the page's theme, sized for a whole page or for an area inside it.",
+      "level": "atom",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Atoms/Scene",
+      "usage": {
+        "whenToUse": "Sit above the words of a state that is a page's main content: not found, could not load, offline, no results or nothing here yet.",
+        "whenNotToUse": "Do not use it in banners, dialogs, table rows, side panes or sections, or in place of the words and the next step.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "accessibleName": "none",
+        "keyboard": [],
+        "notes": "Decorative beside visible words. With decorative false the manifest's alt text names it."
+      },
+      "tokens": [
+        "--layout-inspector",
+        "--space-16"
+      ],
+      "variants": [
+        "area",
+        "page"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Draws a scene at area and page size.",
+          "variants": [
+            "area",
+            "page"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.scene.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.scene.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.scene.contract.desktop-light-fine"
+          ]
+        },
+        "notApplicable": {
+          "pointer:coarse": "Scene renders no interactive target, so coarse-pointer hit-area behavior does not apply."
+        },
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #81 UX design comment; no Paper frame names it."
     },
     {
       "id": "ui.statusPage",

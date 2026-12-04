@@ -2,7 +2,7 @@ import * as UI from "@bakery/ui";
 import { SESSION_REVOKE_PATH } from "../app/auth-paths.ts";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 export type OtherSession = {
   readonly id: string;
@@ -46,7 +46,7 @@ export function SessionsSettingsScreen(
         : null}
       {state === "loading"
         ? (
-          <LoadingArea>
+          <LoadingArea page>
             <UI.Stack data-testid="sessions-loading" gap="compact">
               <UI.Skeleton shape="row" />
               <UI.Skeleton shape="row" />
@@ -55,7 +55,7 @@ export function SessionsSettingsScreen(
         )
         : state === "error"
         ? (
-          <UI.ErrorState
+          <LoadFailed
             action={
               <UI.Button onClick={onRetry}>
                 {translate("core.actions.retry")}

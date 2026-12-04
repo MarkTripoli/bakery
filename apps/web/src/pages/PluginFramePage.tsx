@@ -17,7 +17,7 @@ import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { pluginPageDocumentUrl } from "./plugins/page-url.ts";
-import { LoadingArea, useOffline } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea, useOffline } from "../shell/offline-read.tsx";
 
 const PLUGINS_PATH = "/settings/organization/plugins";
 
@@ -111,7 +111,7 @@ export function PluginFramePage(
 
   const body = loading
     ? (
-      <LoadingArea>
+      <LoadingArea page>
         <UI.Stack gap="standard">
           <UI.Text role="status" variant="muted">
             {translate("settings.plugins.frame.loading", { title })}
@@ -122,7 +122,8 @@ export function PluginFramePage(
     )
     : read.isError
     ? (
-      <UI.ErrorState
+      <LoadFailed
+        error={read.error}
         action={
           <UI.Button
             onClick={() => void read.refetch()}
@@ -164,6 +165,7 @@ export function PluginFramePage(
     : reason === "no_access" || reason === "not_granted"
     ? (
       <UI.ErrorState
+        scene="forbidden"
         title={translate("settings.plugins.frame.noAccess.title")}
       />
     )

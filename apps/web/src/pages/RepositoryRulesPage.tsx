@@ -22,7 +22,7 @@ import {
   summarize,
 } from "./repository-rules/presentation.ts";
 import { useRulesScope } from "./repository-rules/use-rules-scope.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 type Effective = RepositoryEffectiveRulesResponse;
 type EffectiveEntry = Effective["entries"][number];
@@ -312,7 +312,7 @@ export function RepositoryRulesPage(
           : null}
         {waiting && !refused && rules.isPending
           ? (
-            <LoadingArea>
+            <LoadingArea page>
               <div
                 aria-busy="true"
                 aria-label={translate("repository.rules.loading")}
@@ -330,7 +330,8 @@ export function RepositoryRulesPage(
           : null}
         {waiting && rules.isError && !refused
           ? (
-            <UI.ErrorState
+            <LoadFailed
+              error={rules.error}
               action={
                 <UI.Button
                   loading={rules.isFetching}

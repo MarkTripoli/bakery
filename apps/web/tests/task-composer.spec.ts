@@ -12,6 +12,7 @@ import {
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
 import { still } from "./helpers/stills.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 const organizationId = "00000000-0000-4000-8000-000000000003";
 const principalId = "00000000-0000-4000-8000-000000000001";
@@ -419,6 +420,12 @@ test(
     await page.goto("/tasks/new");
     const error = "Tasks could not be loaded. Try again.";
     await expect(page.getByText(error)).toBeVisible();
+    const block = page.locator('[data-ui-component="errorState"]');
+    if (testInfo.project.name === "mobile") {
+      await expectScene(block, "server-error");
+    } else {
+      await expect(block.locator('[data-ui-component="scene"]')).toHaveCount(0);
+    }
     await expect(page.getByRole("button", { name: "Try again", exact: true }))
       .toBeVisible();
     if (testInfo.project.name === "mobile") {

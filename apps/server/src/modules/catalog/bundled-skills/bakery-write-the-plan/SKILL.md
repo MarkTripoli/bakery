@@ -1,0 +1,37 @@
+---
+name: bakery-write-the-plan
+description: Splits the change into phases, each with the checks that prove it is done. Use it when a change is about to be built.
+---
+
+# Write the plan
+
+Splits the change into phases, each with the checks that prove it is done.
+
+## Inputs
+
+Read `CONTEXT.md` in your step's context directory first. It lists every input
+you were given and where each one is. You need:
+
+- the task brief;
+- the outline, design or requirements you were given.
+
+## Steps
+
+1. Read every input before writing.
+2. Split the change into phases that can each be built, checked and reviewed on
+   their own.
+3. Give each phase its own heading, exactly `## Phase 1: Title`,
+   `## Phase 2: Title` and so on, numbered from 1 with no gaps, at most twelve.
+4. Under each phase, write its goal, the edits by file, and the checks that
+   prove it is done, each as a command or an observable result.
+5. Make the checks cover every acceptance criterion in the brief.
+
+## Done
+
+Your final answer is the document itself, in Markdown, with nothing before or
+after it. Start with the end state the plan reaches; the phases follow.
+
+## Stop and say so
+
+- An acceptance criterion cannot be checked.
+- The change does not fit in twelve phases.

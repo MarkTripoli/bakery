@@ -5,8 +5,14 @@ import type {
   WorkflowSemanticDocument,
 } from "../schema.ts";
 import { documentOutputSlot } from "../document-slots.ts";
+import {
+  BUILT_IN_ARTIFACT_KINDS,
+  MAX_DOCUMENT_PHASE_TITLE,
+  MAX_DOCUMENT_PHASES,
+  yieldsDocumentPhases,
+} from "../../artifact-kinds.ts";
 import { isSecretName } from "../secrets.ts";
-import type { ObjectField, ValueType } from "../types.ts";
+import type { ObjectField, ObjectValueType, ValueType } from "../types.ts";
 import {
   eachContext,
   type FlowIndex,
@@ -76,6 +82,43 @@ const ARTIFACT_REFERENCE: ValueType = {
     ["sha256", field({ kind: "string" } as ValueType)],
   ]),
 };
+
+const DOCUMENT_PHASE: ValueType = {
+  kind: "object",
+  fields: new Map<string, ObjectField>([
+    ["number", field({ kind: "number", integer: true })],
+    ["total", field({ kind: "number", integer: true })],
+    [
+      "title",
+      field({
+        kind: "string",
+        constraints: { maxLength: MAX_DOCUMENT_PHASE_TITLE },
+      }),
+    ],
+  ]),
+};
+
+function documentReference(kind: string | undefined): ValueType {
+  const definition = BUILT_IN_ARTIFACT_KINDS.get(kind ?? "");
+  if (!definition || !yieldsDocumentPhases(definition)) {
+    return ARTIFACT_REFERENCE;
+  }
+  const phases = field({
+    kind: "list",
+    item: DOCUMENT_PHASE,
+    constraints: { maxItems: MAX_DOCUMENT_PHASES },
+  });
+  return {
+    kind: "object",
+    fields: new Map<string, ObjectField>([
+      ...(ARTIFACT_REFERENCE as ObjectValueType).fields,
+      [
+        "facts",
+        field({ kind: "object", fields: new Map([["phases", phases]]) }),
+      ],
+    ]),
+  };
+}
 
 /** Type of `$step.<wait>`: its outcome and, for event waits, the payload. */
 export function waitOutputType(
@@ -334,7 +377,10 @@ function resolveStep(
           if (slot === undefined || path[position + 1] !== slot) {
             return fieldUnknown;
           }
-          return finishWalk(ARTIFACT_REFERENCE, path.slice(position + 2));
+          return finishWalk(
+            documentReference(authored.outputs![0]!.kind),
+            path.slice(position + 2),
+          );
         }
         const output = authored.kind === "wait"
           ? waitOutputType(authored, env.catalog)

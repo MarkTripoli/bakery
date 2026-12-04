@@ -44,7 +44,7 @@ function OfflineRoute({ head }: { readonly head: PageSkeletonHead | null }) {
       {head === null
         ? null
         : <UI.Heading level="page">{translate(head.title)}</UI.Heading>}
-      <OfflineRead />
+      <OfflineRead page />
     </UI.Stack>
   );
 }

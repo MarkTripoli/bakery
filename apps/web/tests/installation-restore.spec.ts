@@ -7,6 +7,7 @@ import {
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { still } from "./helpers/stills.ts";
+import { expectScene } from "./helpers/scene.ts";
 
 const expect = baseExpect.configure({ timeout: 15_000 });
 test.describe.configure({ timeout: laneBudgetMs(60_000) });
@@ -399,6 +400,11 @@ test("a read that failed says so and can be tried again", async ({ page }) => {
   await open(page);
   await expect(page.getByText("The restore could not be loaded."))
     .toBeVisible();
+  await expectScene(
+    page.locator('[data-ui-component="errorState"]'),
+    "server-error",
+  );
+  await still(page, "restore-load-failed");
   state.readStatus = 200;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByTestId("restore-record")).toBeVisible();

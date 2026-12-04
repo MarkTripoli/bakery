@@ -2251,6 +2251,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.scene.contract.desktop-light-fine",
+      "catalogId": "ui.scene",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-atoms-scene--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.statusPage.contract.desktop-light-fine",
       "catalogId": "ui.statusPage",
       "requiredCaseId": "contract",

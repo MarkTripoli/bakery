@@ -81,6 +81,10 @@ import { LoadingArea } from "../shell/offline-read.tsx";
  * is still on this page, else the running step, else the latest step that has
  * started, else the first. Never an unstarted step that cannot have output.
  */
+type DescribedRow = Omit<TimelineRow, "description" | "phaseTitle"> & {
+  description?: UI.RunTimelineEvent["description"];
+};
+
 function resolveOutputStepId(
   items:
     | readonly { readonly id: string; readonly status: string }[]
@@ -651,7 +655,17 @@ export function TaskRunSection(
       document.querySelector<HTMLElement>(`[data-given-step="${id}"]`)
     );
   };
-  const withGiven = (row: TimelineRow): UI.RunTimelineEvent => {
+  const withPhaseTitle = ({ phaseTitle, ...row }: TimelineRow): DescribedRow =>
+    phaseTitle === undefined ? row : {
+      ...row,
+      description: (
+        <UI.Stack gap="none">
+          <UI.Text variant="muted">{phaseTitle}</UI.Text>
+          <span>{row.description}</span>
+        </UI.Stack>
+      ),
+    };
+  const withGiven = (row: DescribedRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
     return {
@@ -703,7 +717,7 @@ export function TaskRunSection(
               ],
             ),
             formatRowTime,
-          ).map(withGiven).map(withSteered),
+          ).map(withPhaseTitle).map(withGiven).map(withSteered),
           [...handoverEvents, ...activityEvents],
         ),
         ...(receipts.authority === authority ? receipts.events : []),
@@ -715,6 +729,10 @@ export function TaskRunSection(
     ) &&
     stepEvents.length > 3;
   const liveRefused = guest && connectivity === "unknown";
+  const phase = activeRun && run.data !== undefined &&
+      !["completed", "canceled"].includes(run.data.status)
+    ? run.data.currentPhase
+    : undefined;
   const timelineProps = {
     label: t("tasks.run.timeline"),
     connectivity: connectivity === "online" || liveRefused
@@ -784,6 +802,15 @@ export function TaskRunSection(
               )
               : null}
           </UI.Inline>
+          {phase === undefined ? null : (
+            <UI.Text variant="muted">
+              {t("tasks.run.phase", {
+                number: phase.number,
+                total: phase.total,
+                title: phase.title,
+              })}
+            </UI.Text>
+          )}
           {activeRun && run.data !== undefined &&
               !["completed", "canceled"].includes(run.data.status)
             ? (

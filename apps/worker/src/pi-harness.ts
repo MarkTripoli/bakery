@@ -68,6 +68,7 @@ import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment, JsonValue } from "./types.ts";
 import { WORKER_RESULT_MAX_BYTES } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
+import { implementGoal, implementPrompt } from "./implement-prompt.ts";
 import {
   type AccountHomeFor,
   accountSourceDir,
@@ -1597,25 +1598,9 @@ async function executePiHarness(
     baseSha,
     harnessWorktreeGuard(options)?.stateDir,
   );
-  const instructions = typeof input.instructions === "string" &&
-      input.instructions.length > 0 && input.instructions.length <= 4_000
-    ? input.instructions
-    : undefined;
-  const basePrompt = [
-    "Implement the task pinned by plan artifact",
-    planArtifact,
-    "inside the current repository working tree.",
-    "Edit files in place. Do not push, publish, or contact external services",
-    "other than the model provider itself.",
-  ].join(" ");
   const prompt = repair !== undefined
     ? buildRepairPrompt(repair)
-    : withStepNotes(
-      instructions === undefined
-        ? basePrompt
-        : `${basePrompt}\n\nTask instructions:\n${instructions}`,
-      input,
-    );
+    : withStepNotes(implementPrompt(planArtifact, input), input);
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `bakery: plan artifact ${planArtifact}`;
@@ -1634,7 +1619,7 @@ async function executePiHarness(
       attemptRoot: config.root,
       goal: repair !== undefined
         ? "Repair the blocking findings named in the prompt."
-        : basePrompt,
+        : implementGoal(planArtifact, input),
       workDir: worktree,
       readAttemptContext: options.readAttemptContext,
     });

@@ -1638,7 +1638,7 @@ export function WorkflowEditorPage(
       }
       return {
         kind: "codeOnly",
-        name: translate(GROUP_LABEL[group.label] as never),
+        name: group.named ?? translate(GROUP_LABEL[group.label] as never),
         problem: undefined,
         ...(group.label === "each"
           ? { help: translate("library.editor.group.eachHelp" as never) }
@@ -2014,13 +2014,14 @@ export function WorkflowEditorPage(
     : offline
     ? (
       <UI.ErrorState
+        scene="offline"
         title={translate("library.editor.offline.title" as never)}
         description={translate("library.editor.offline.description" as never)}
       />
     )
     : loading
     ? (
-      <LoadingArea>
+      <LoadingArea page>
         <UI.Text aria-busy="true" role="status">
           {translate("library.workflow.loading" as never)}
         </UI.Text>
