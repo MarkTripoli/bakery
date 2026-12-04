@@ -102,7 +102,7 @@ export function AgentSignInsPage() {
     )
     : list.isPending
     ? (
-      <LoadingArea>
+      <LoadingArea page>
         <UI.Stack gap="compact">
           <UI.Skeleton shape="text" />
           <UI.Skeleton shape="text" />
@@ -191,7 +191,7 @@ export function AgentSignInsPage() {
         >
           {checking
             ? (
-              <LoadingArea>
+              <LoadingArea page>
                 <UI.AlertBanner tone="information">
                   {say("settings.signIns.loading")}
                 </UI.AlertBanner>

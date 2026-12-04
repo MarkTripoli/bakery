@@ -36,6 +36,7 @@ import {
   describeSeedingFault,
   fetcherForAttempt,
   seedContext,
+  servedBytes,
 } from "./context-seed.ts";
 import type { ContextDocument } from "./context-document.ts";
 import { contextChangeDetail } from "./harness-context.ts";
@@ -758,7 +759,7 @@ async function executeCheck(
       const read = options.readAttemptContext;
       const slice = await read(assignment.attemptId, proof);
       const fetch = await fetcherForAttempt(() =>
-        Promise.resolve(slice.inputs)
+        Promise.resolve(servedBytes(slice))
       );
       seeding = await seedContext(
         {

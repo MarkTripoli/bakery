@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "31b20eda50f0311cbc195a9eb19f8a79cdd66c19",
+    "dea90361efabf5e38e9e71a16710a31a104ceca9",
   ];
+  const catalogKeyRebindBase = "31b20eda50f0311cbc195a9eb19f8a79cdd66c19";
+  const catalogKeyRebindDigest =
+    "sha256:d9a02800f2609d67448ee5dd81832a763810cc9ca133e34982e2f003a3d5e66c";
   const catalogKeyBase = "efbed25ed2f437d46a36c88a7cd1a09338bc854e";
   const catalogKeyDigest =
     "sha256:2df77c2ee36a0b719eaba8abc6199d70395182a3e7cc5ed425cdf3969a02a4dd";
@@ -986,7 +989,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:d9a02800f2609d67448ee5dd81832a763810cc9ca133e34982e2f003a3d5e66c";
+    "sha256:4556b061642ae8e8304e35aa7cf193c9627e1ddb4de0f25bff531683ffa989cc";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1434,6 +1437,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    catalogKeyRebind,
     catalogKey,
     signingSecret,
     scopeApproval,
@@ -1472,6 +1476,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      catalogKeyRebind,
       catalogKey,
       signingSecret,
       scopeApproval,
@@ -1513,6 +1518,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[catalogKeyRebindBase], catalogKeyRebindDigest],
       [[catalogKeyBase], catalogKeyDigest],
       [[signingSecretBase], signingSecretDigest],
       [[scopeApprovalBase], scopeApprovalDigest],

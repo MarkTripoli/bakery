@@ -12,6 +12,7 @@
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { attemptOrigin } from "../auth/application/agent-power-grants.ts";
+import { workingFolderPinFor } from "../work/run-input-folders.ts";
 import { sha256Bytes } from "./bytes.ts";
 
 /** The session a read came from, or null for a person's own request. */
@@ -21,12 +22,11 @@ export type StepReader = Readonly<{
   runId: string;
 }>;
 
-/** The run's admission pin of one artifact. */
-export type InputPin = Readonly<{ artifactVersionId: string; sha256: string }>;
+export type InputPin = Readonly<{ versionId: string; sha256: string }>;
 
 /** Which version a file read serves. */
 export type ReadChoice =
-  | Readonly<{ kind: "pinned"; artifactVersionId: string }>
+  | Readonly<{ kind: "pinned"; versionId: string }>
   | Readonly<{ kind: "latest" }>;
 
 /**
@@ -43,7 +43,7 @@ export function chooseRead(
 ): ReadChoice {
   if (input.reader === null || input.pin === null) return { kind: "latest" };
   if (input.revision !== null) return { kind: "latest" };
-  return { kind: "pinned", artifactVersionId: input.pin.artifactVersionId };
+  return { kind: "pinned", versionId: input.pin.versionId };
 }
 
 export type StepReadSetRow = Readonly<{
@@ -124,13 +124,21 @@ export async function stepReaderOf(
   };
 }
 
-/** The run's admission pin of an artifact, if the run declared it as an input. */
 export async function inputPinFor(
   tx: PgTransactionClient,
   organizationId: string,
   runId: string,
-  artifactId: string,
+  entry: Readonly<{ id: string; artifactId: string | null }>,
 ): Promise<InputPin | null> {
+  const { artifactId } = entry;
+  if (artifactId === null) {
+    const file = await workingFolderPinFor(tx, {
+      organizationId,
+      runId,
+      entryId: entry.id,
+    });
+    return file ? { versionId: file.versionId, sha256: file.sha256 } : null;
+  }
   const found = await tx.query<{ artifact_version_id: string; sha256: string }>(
     "select artifact_version_id, sha256 from bakery.run_input_pins" +
       " where organization_id = $1 and run_id = $2 and artifact_id = $3" +
@@ -139,7 +147,7 @@ export async function inputPinFor(
   );
   const row = found.rows[0];
   return row
-    ? { artifactVersionId: row.artifact_version_id, sha256: row.sha256 }
+    ? { versionId: row.artifact_version_id, sha256: row.sha256 }
     : null;
 }
 

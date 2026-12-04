@@ -1,5 +1,7 @@
 import type { HTMLAttributes, ReactNode, Ref } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
+import { Scene } from "../atoms/Scene.tsx";
+import type { SceneId } from "../brand/scene-assets.ts";
 import "../feedback.css";
 
 export type EmptyStateProps =
@@ -9,6 +11,7 @@ export type EmptyStateProps =
     description?: ReactNode;
     /** Glyph above the title; used by the centered layout. */
     icon?: ReactNode;
+    scene?: SceneId;
     /** `page` insets a block layout by the 32px page inset (p-18-0). */
     inset?: "none" | "page";
     /** `start` lines a centered layout up with the start edge of its column. */
@@ -35,6 +38,7 @@ export function EmptyState(
     icon,
     inset = "none",
     layout = "block",
+    scene,
     span = "content",
     title,
     titleRef,
@@ -52,7 +56,7 @@ export function EmptyState(
         layout === "centered" ? "ui-empty-state--centered" : "",
       ].filter(Boolean).join(" ")}
       {...props}
-      data-align={align === "start" ? "start" : undefined}
+      data-align={align === "start" || scene ? "start" : undefined}
       data-inset={inset === "page" ? "page" : undefined}
       data-span={span === "column" ? "column" : undefined}
       data-state="default"
@@ -61,6 +65,7 @@ export function EmptyState(
       data-variant={variant}
     >
       {icon ? <div className="ui-empty-state__icon">{icon}</div> : null}
+      {scene ? <Scene scene={scene} /> : null}
       <Title
         className="ui-feedback-title"
         ref={titleRef}

@@ -6,6 +6,7 @@ import {
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 import { still } from "./helpers/stills.ts";
 import { usageFixture } from "./helpers/usage-fixture.ts";
@@ -131,6 +132,7 @@ test.describe("desktop: the bell popover first opened offline", () => {
     await expect(line).toHaveText(OFFLINE_LINE);
     await expect(popover.locator("[data-ui-component=skeleton]"))
       .toHaveCount(0);
+    await expect(popover.locator("[data-ui-component=scene]")).toHaveCount(0);
     await page.mouse.move(40, 800);
     await still(page, "offline-bell-popover");
     await context.setOffline(false);
@@ -251,6 +253,13 @@ test.describe("desktop: a sidebar area never read, opened offline", () => {
       await expect(line).toHaveText(
         `You’re offline. ${area.said} when the connection is back.`,
       );
+      await expectScene(main, "offline");
+      const art = (await main.locator('[data-ui-component="scene"]')
+        .boundingBox())!;
+      const words = (await line.boundingBox())!;
+      expect(Math.round(art.width)).toBe(160);
+      expect(Math.abs(art.x - words.x)).toBeLessThanOrEqual(1);
+      expect(art.y + art.height).toBeLessThanOrEqual(words.y);
       await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
       await expect(page.getByTestId("status-offline")).toHaveCount(0);
       await expect(main.locator("[data-ui-component=skeleton]"))
@@ -338,6 +347,13 @@ for (
         const main = page.locator("main");
         const line = main.getByTestId("offline-read");
         await expect(line.filter({ hasText: target.said })).toBeVisible();
+        await expectScene(main, "offline");
+        expect(
+          Math.round(
+            (await main.locator('[data-ui-component="scene"]').boundingBox())!
+              .width,
+          ),
+        ).toBe(viewport.name === "phone" ? 128 : 160);
         await expect(page.getByTestId("status-offline")).toHaveCount(0);
         await expect(main.locator("[data-ui-component=emptyState]"))
           .toHaveCount(0);

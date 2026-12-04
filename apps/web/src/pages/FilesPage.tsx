@@ -441,6 +441,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           : loading
           ? (
             <LoadingArea
+              page
               offlineMessage={translate("shell.states.areaOfflineFiles")}
             >
               <UI.Stack

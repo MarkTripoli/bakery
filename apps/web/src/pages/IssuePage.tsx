@@ -35,6 +35,7 @@ import { type StartRefusal, StartWorkDialog } from "./StartWorkDialog.tsx";
 import { StartWorkNotices } from "./StartWorkNotices.tsx";
 import {
   ageOf,
+  checkReason,
   issueBody,
   issueCheckedAt,
   issueChecks,
@@ -49,7 +50,7 @@ import {
   troubleOf,
   unreadableOf,
 } from "./issue-state.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const BADGE_TONE = {
   canStart: "success",
@@ -159,6 +160,22 @@ function ReasonNext(
       : (
         <UI.Text variant="muted">
           {translate("issues.next.askAdmin" as never)}
+        </UI.Text>
+      );
+  }
+  if (action.kind === "defaultAgents") {
+    return isAdmin
+      ? (
+        <ReasonButton
+          onClick={() =>
+            void navigate({ to: "/settings/organization/default-agents" })}
+        >
+          {translate("issues.next.setDefaultAgents" as never)}
+        </ReasonButton>
+      )
+      : (
+        <UI.Text variant="muted">
+          {translate("issues.next.askAdminDefaultAgents" as never)}
         </UI.Text>
       );
   }
@@ -295,7 +312,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
             {translate("issues.title" as never)}
           </UI.Heading>
           {back}
-          <LoadingArea>
+          <LoadingArea page>
             <UI.Stack gap="standard" aria-busy="true">
               <UI.Text variant="muted" role="status">
                 {translate("issues.loading" as never)}
@@ -339,7 +356,8 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
               </UI.AlertBanner>
             )
             : (
-              <UI.ErrorState
+              <LoadFailed
+                error={ticket.error}
                 title={translate("issues.error.title" as never)}
                 description={translate("issues.error.description" as never)}
                 action={
@@ -378,7 +396,10 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   const checks = issueChecks(row);
   const failing = verdictHidden
     ? []
-    : checks.filter((entry) => entry.status !== "pass");
+    : checks.filter((entry) => entry.status !== "pass").map((entry) => ({
+      ...entry,
+      reason: checkReason(entry) ?? entry.reason,
+    }));
   const passing = verdictHidden ? 0 : checks.length - failing.length;
   // The reason line the card shows when no check names one itself.
   const cardReasonLine = failing.length === 0 && status !== "canStart" &&
@@ -883,6 +904,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
             intent={dialog}
             row={row}
             policyRevision={policyRevision}
+            repositoryId={source?.repositoryId ?? null}
             sourcePreset={sourcePreset}
             onClose={() => {
               setDialog(null);

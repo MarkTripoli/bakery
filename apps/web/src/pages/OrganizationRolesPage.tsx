@@ -61,7 +61,7 @@ export function OrganizationRolesPage() {
         )}
         {loading
           ? (
-            <LoadingArea>
+            <LoadingArea page>
               <UI.AlertBanner
                 aria-busy="true"
                 tone="information"

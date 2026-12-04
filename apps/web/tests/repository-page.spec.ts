@@ -8,6 +8,7 @@ import {
   repositoryFixture,
 } from "./helpers/repository-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { shot } from "./helpers/real-api.ts";
 
 registerPageHealth(test);
@@ -477,6 +478,10 @@ test.describe("who may change it, and what the page cannot know", () => {
     await open(page, { repositoryStatus: 500 });
     await expect(page.getByText("The repository could not be loaded."))
       .toBeVisible();
+    await expectScene(
+      page.locator('[data-ui-component="errorState"]'),
+      "server-error",
+    );
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 });

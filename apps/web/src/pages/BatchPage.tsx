@@ -9,7 +9,11 @@ import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type { BatchIssueResponse, BatchResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
-import { batchQueryOptions, externalTicketQueryOptions } from "../api/query.ts";
+import {
+  batchQueryOptions,
+  effectiveAccessQueryOptions,
+  externalTicketQueryOptions,
+} from "../api/query.ts";
 import { failureStatus } from "../app/async-state.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -44,7 +48,7 @@ import { say } from "./batches/say.ts";
 import { presetCopy } from "./task-composer-labels.ts";
 import { BatchBreadcrumbs } from "./batches/BatchBreadcrumbs.tsx";
 import { useBatchLookups } from "./batches/use-batch-lookups.ts";
-import { LoadingArea } from "../shell/offline-read.tsx";
+import { LoadFailed, LoadingArea } from "../shell/offline-read.tsx";
 
 const BATCHES_PATH = "/issues/batches";
 const NEW_BATCH_PATH = "/issues/batches/new";
@@ -92,6 +96,8 @@ export function BatchPage({ batchId }: { batchId: string }) {
   const [stopOpen, setStopOpen] = useState(false);
   const [stopChoice, setStopChoice] = useState<"after" | "cancel">("after");
   const [cancelNowOpen, setCancelNowOpen] = useState(false);
+  const [resumedWithoutAgents, setResumedWithoutAgents] = useState(false);
+  const access = useQuery(effectiveAccessQueryOptions(api, scope));
 
   const settle = (next: BatchResponse) => {
     queryClient.setQueryData(options.queryKey, next);
@@ -157,7 +163,7 @@ export function BatchPage({ batchId }: { batchId: string }) {
     return (
       <>
         <ShellActiveNavigation id="issues" />
-        <LoadingArea>
+        <LoadingArea page>
           <UI.Stack
             gap="spacious"
             aria-busy="true"
@@ -188,7 +194,8 @@ export function BatchPage({ batchId }: { batchId: string }) {
             </UI.AlertBanner>
           )
           : (
-            <UI.ErrorState
+            <LoadFailed
+              error={query.error}
               headingLevel={1}
               title={translate("batches.page.error" as never)}
               action={
@@ -249,6 +256,8 @@ export function BatchPage({ batchId }: { batchId: string }) {
     spent: lookups.money(dollars(batch.spentUsd)),
     limit: lookups.money(dollars(batch.maxSpendUsd)),
     waiting,
+    isAdmin: access.data?.role === "admin",
+    resumedWithoutAgents,
   };
   const banner = bannerFor(batch, facts);
   const reading = meters(batch);
@@ -310,12 +319,28 @@ export function BatchPage({ batchId }: { batchId: string }) {
               key={action}
               variant="primary"
               disabled={busy}
-              onClick={() => control.mutate("resume")}
+              onClick={() => {
+                const waitedForAgents =
+                  batch.pauseReason === "default_agents_required";
+                control.mutate("resume", {
+                  onSuccess: () => setResumedWithoutAgents(waitedForAgents),
+                });
+              }}
             >
               {translate("batches.action.resume" as never)}
             </UI.Button>
           )
           : null;
+      case "setDefaultAgents":
+        return (
+          <UI.Link
+            key={action}
+            variant="quiet"
+            href="/settings/organization/default-agents"
+          >
+            {translate("batches.action.setDefaultAgents" as never)}
+          </UI.Link>
+        );
       case "startAnother":
         return lookups.canControl
           ? (

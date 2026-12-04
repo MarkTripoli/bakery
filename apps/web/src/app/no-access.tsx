@@ -37,6 +37,7 @@ export function NoAccess({ page }: { readonly page: string }) {
   return (
     <UI.EmptyState
       data-testid="no-access"
+      scene="forbidden"
       title={translate("shell.states.noAccessTitle", { page })}
       description={translate("shell.states.noAccessDescription")}
       variant="firstUse"

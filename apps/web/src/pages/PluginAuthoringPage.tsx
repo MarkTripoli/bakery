@@ -255,7 +255,7 @@ export function PluginAuthoringPage(
           ? <BuildingStatus />
           : loading
           ? (
-            <LoadingArea>
+            <LoadingArea page>
               <UI.Skeleton shape="row" />
             </LoadingArea>
           )

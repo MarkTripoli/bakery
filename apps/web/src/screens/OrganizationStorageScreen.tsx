@@ -128,7 +128,7 @@ export function OrganizationStorageScreen(
       >
         {settings === null
           ? (
-            <LoadingArea>
+            <LoadingArea page>
               <UI.Skeleton shape="row" />
             </LoadingArea>
           )

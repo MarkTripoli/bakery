@@ -319,7 +319,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
           )
           : list.isPending
           ? (
-            <LoadingArea>
+            <LoadingArea page>
               <UI.Text aria-busy="true" role="status">
                 {translate("files.loading")}
               </UI.Text>

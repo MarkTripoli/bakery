@@ -13,6 +13,7 @@ import {
 import { MOCK_PRINCIPAL_ID } from "./helpers/mock-session.ts";
 import { uuid } from "./helpers/issues-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { expectScene } from "./helpers/scene.ts";
 import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
@@ -111,6 +112,10 @@ for (
       await failing.goto("/issues/batches");
       await expect(failing.getByText("Batches could not be loaded."))
         .toBeVisible();
+      await expectScene(
+        failing.locator('[data-ui-component="errorState"]'),
+        "server-error",
+      );
       await expect(failing.getByRole("button", { name: "Try again" }))
         .toBeVisible();
       await failing.close();
@@ -507,6 +512,30 @@ for (
       ]);
     });
 
+    test("a batch can run Written content, which says it changes no code and is sent as chosen", async ({ page }) => {
+      const { seen } = await batchesFixture(page, {
+        workflows: { [STOREFRONT.id]: "fixed-coding-reviewed" },
+      });
+      await page.goto(`/issues/batches/new?repository=${STOREFRONT.id}`);
+      const field = page.getByLabel("Workflow for every issue in this batch");
+      await expect(field.getByRole("option", { name: "Written content" }))
+        .toHaveCount(1);
+      await field.selectOption("content-factory");
+      const section = page.getByTestId("batch-workflow-choice");
+      await expect(section).toContainText(
+        "Bakery writes a document from each issue in this batch. It doesn't change code in acme/storefront.",
+      );
+      await expect(section).not.toContainText("set to this workflow");
+      await still(page, "batch-new-written-content");
+      await page.getByLabel("Spend").fill("40");
+      await page.getByRole("radio", { name: "Carry on by itself" }).check();
+      await page.getByRole("button", { name: "Start batch" }).click();
+      await expect(page).toHaveURL(/\/issues\/batches\/[0-9a-f-]{36}$/);
+      expect(seen.created.map((body) => body.presetId)).toEqual([
+        "content-factory",
+      ]);
+    });
+
     test("Start batch with nothing chosen asks for a workflow under its field, focuses it and sends nothing", async ({ page }) => {
       const { seen } = await batchesFixture(page);
       await page.goto(`/issues/batches/new?repository=${WEB.id}`);
@@ -584,6 +613,94 @@ for (
       );
       await still(page, "batch-paused-workflow");
     });
+
+    for (const role of ["admin", "developer"] as const) {
+      test(`a Written content batch paused for default agents names them and offers Resume${role === "admin" ? " and Set default agents" : ""}`, async ({ page }) => {
+        await batchesFixture(page, {
+          role,
+          batches: [
+            batch({
+              id: batchId(1),
+              repositoryId: STOREFRONT.id,
+              presetId: "content-factory",
+              state: "paused",
+              pauseReason: "default_agents_required",
+            }),
+          ],
+        });
+        await page.goto(`/issues/batches/${batchId(1)}`);
+        await expect(banner(page)).toContainText(
+          "Paused: Written content needs default agents.",
+        );
+        await expect(banner(page)).not.toContainText("can no longer start");
+        await expect(banner(page).getByRole("button", { name: "Resume" }))
+          .toBeVisible();
+        if (role === "admin") {
+          await expect(banner(page)).toContainText(
+            "Set default agents, then resume this batch.",
+          );
+          await expect(
+            banner(page).getByRole("link", { name: "Set default agents" }),
+          ).toHaveAttribute("href", "/settings/organization/default-agents");
+          await still(page, "batch-paused-default-agents");
+        } else {
+          await expect(banner(page)).toContainText(
+            "Ask an administrator to set default agents, then resume this batch.",
+          );
+          await expect(
+            banner(page).getByRole("link", { name: "Set default agents" }),
+          ).toHaveCount(0);
+        }
+      });
+    }
+
+    for (const answer of ["500", "409", "offline"] as const) {
+      test(`a refused Resume (${answer}) of a batch paused for default agents does not say they are still unset`, async ({ page }) => {
+        await batchesFixture(page, {
+          role: "admin",
+          batches: [
+            batch({
+              id: batchId(1),
+              repositoryId: STOREFRONT.id,
+              presetId: "content-factory",
+              state: "paused",
+              pauseReason: "default_agents_required",
+            }),
+          ],
+          ...(answer === "409" ? { conflictOnce: true } : {}),
+        });
+        let hits = 0;
+        await page.route(
+          (url) => /^\/v1\/batches\/[^/]+\/resume$/.test(url.pathname),
+          (route) => {
+            hits += 1;
+            if (answer === "409") return route.fallback();
+            return answer === "offline"
+              ? route.abort("internetdisconnected")
+              : route.fulfill({
+                status: 500,
+                contentType: "application/problem+json",
+                body: JSON.stringify({
+                  type: "about:blank",
+                  title: "Internal",
+                  status: 500,
+                  code: "INTERNAL",
+                  requestId: "spec",
+                  traceId: "spec",
+                  retryable: true,
+                }),
+              });
+          },
+        );
+        await page.goto(`/issues/batches/${batchId(1)}`);
+        await banner(page).getByRole("button", { name: "Resume" }).click();
+        await expect.poll(() => hits).toBe(1);
+        await expect(banner(page).getByRole("button", { name: "Resume" }))
+          .toBeEnabled();
+        await expect(page.getByText("Default agents still aren't set."))
+          .toHaveCount(0);
+      });
+    }
 
     test("a repository with a batch already running says so and opens it", async ({ page }) => {
       await batchesFixture(page, {

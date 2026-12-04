@@ -436,6 +436,7 @@ export function IssuesPage() {
           : issues.isError && rows.length === 0
           ? (
             <UI.ErrorState
+              scene={loadOffline ? "offline" : "server-error"}
               title={translate(
                 (loadOffline
                   ? "issues.offline.title"
@@ -535,6 +536,9 @@ export function IssuesPage() {
                 : visible.length === 0 && !loading
                 ? (
                   <UI.EmptyState
+                    scene={filter !== "canStart" || sourceId !== ""
+                      ? "empty-search"
+                      : undefined}
                     title={translate(`issues.empty.${filter}.title` as never)}
                     description={emptyDescription}
                     action={filter === "canStart"
@@ -610,6 +614,7 @@ export function IssuesPage() {
             intent="start"
             row={startFor}
             policyRevision={sourceFor(startFor)?.policyRevision ?? null}
+            repositoryId={sourceFor(startFor)?.repositoryId ?? null}
             sourcePreset={presetOfPolicy(sourceFor(startFor)?.policy)}
             onClose={() => {
               setStartFor(null);
