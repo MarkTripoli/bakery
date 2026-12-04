@@ -5,8 +5,14 @@ import {
   factValueMatchesType,
 } from "@bakery/contracts/artifact-kinds";
 import { toIso } from "../work/postgres.ts";
+import { readDirectInputVersionIds } from "../work/run-input-pins.ts";
 import { resolveMemorySources } from "./memory-source-state.ts";
 import type { StepFact } from "./step-facts.ts";
+import {
+  type GivenFolder,
+  type GivenReader,
+  readGivenFolders,
+} from "./step-given-folders.ts";
 
 export type GivenFactState = "given" | "corrected_since" | "stopped_since";
 
@@ -89,6 +95,7 @@ export type StepGiven = Readonly<{
   facts: readonly GivenFact[];
   factsOmitted: number;
   documents: readonly GivenDocument[];
+  folders: readonly GivenFolder[];
   documentsHidden: number;
   documentsGone: number;
   documentsUnchecked: number;
@@ -101,13 +108,14 @@ type StepFactsRecord = Readonly<{
 
 export async function readStepGiven(
   transaction: PgTransactionClient,
-  input: Readonly<{
-    organizationId: string;
-    runId: string;
-    stepKey: string;
-    runStepId?: string;
-    readerMayRead: boolean;
-  }>,
+  input: Readonly<
+    {
+      organizationId: string;
+      runId: string;
+      stepKey: string;
+      runStepId?: string;
+    } & GivenReader
+  >,
 ): Promise<StepGiven | null> {
   const step = (await transaction.query<{
     id: string;
@@ -166,20 +174,19 @@ export async function readStepGiven(
 
 async function readGivenDocuments(
   transaction: PgTransactionClient,
-  input: Readonly<{
-    organizationId: string;
-    runId: string;
-    readerMayRead: boolean;
-  }>,
+  input: Readonly<{ organizationId: string; runId: string } & GivenReader>,
 ): Promise<
   Readonly<{
     documents: readonly GivenDocument[];
+    folders: readonly GivenFolder[];
     documentsHidden: number;
     documentsGone: number;
     documentsUnchecked: number;
   }>
 > {
-  const pins = (await transaction.query<{
+  const folders = await readGivenFolders(transaction, input);
+  const direct = await readDirectInputVersionIds(transaction, input);
+  const recorded = (await transaction.query<{
     artifactVersionId: string;
     name: string;
     kind: string;
@@ -209,6 +216,10 @@ async function readGivenDocuments(
       order by pin.created_at, pin.id`,
     [input.organizationId, input.runId],
   )).rows;
+  const pins = recorded.filter((pin) =>
+    !folders.recordVersionIds.has(pin.artifactVersionId) ||
+    direct.has(pin.artifactVersionId)
+  );
 
   const sources = await resolveMemorySources(transaction, {
     organizationId: input.organizationId,
@@ -217,9 +228,9 @@ async function readGivenDocuments(
   });
 
   const documents: GivenDocument[] = [];
-  let documentsHidden = 0;
-  let documentsGone = 0;
-  let documentsUnchecked = 0;
+  let documentsHidden = folders.hidden;
+  let documentsGone = folders.gone;
+  let documentsUnchecked = folders.unchecked;
   for (const pin of pins) {
     const source = sources.get(pin.artifactVersionId);
     const state: GivenDocumentState = source?.state === "available"
@@ -247,6 +258,7 @@ async function readGivenDocuments(
   }
   return {
     documents,
+    folders: folders.folders,
     documentsHidden,
     documentsGone,
     documentsUnchecked,

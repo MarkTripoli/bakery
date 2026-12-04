@@ -4530,7 +4530,6 @@
   "files.versions.empty": "⟦Ŧĥïš ƒïļë ĥàš ñô šàṽëð ṽëŕšïôñš. ŧëšŧ çôþÿ⟧",
   "files.use.line": "⟦{input} · ûšëð ṽëŕšïôñ {number} · {when} ŧëšŧ çôþÿ ŧ⟧",
   "files.use.lineNoInput": "⟦Ûšëð ṽëŕšïôñ {number} · {when} ŧëšŧ çôþ⟧",
-  "files.uses.note": "⟦Ŕûñš ŧĥàŧ ŕëàð ŧĥïš ƒïļë. Ëàçĥ ôñë ķëëþš ŧĥë ṽëŕšïôñ ïŧ ûšëð, ëṽëñ ïƒ ŧĥë ƒïļë çĥàñĝëš ôŕ ïš ðëļëŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "files.uses.empty.title": "⟦Ñôŧĥïñĝ ĥàš ûšëð ŧĥïš ƒïļë ÿëŧ ŧëšŧ çôþ⟧",
   "files.uses.empty.description": "⟦Ŵĥëñ à ŕûñ ŕëàðš ŧĥïš ƒïļë, ïŧ ïš ļïšŧëð ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "files.panel.error": "⟦Ŧĥë ðëŧàïļš ðïð ñôŧ ļôàð. ŧëšŧ ç⟧",
@@ -9234,5 +9233,12 @@
   "tasks.timeline.step.onePhaseCheck": "⟦Çĥëçķ ŧĥë þļàñ ĥàš ôñë þĥàšë ŧëšŧ çô⟧",
   "tasks.conversation.plan.noneToApprove": "⟦Ñô þļàñ ŧô àþþŕôṽë ŧëšŧ⟧",
   "tasks.delivery.now.stopped.limitPhaseTitle": "⟦Ɓàķëŕÿ šŧôþþëð ŧô àšķ ÿôû àƀôûŧ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "tasks.delivery.now.stopped.cycles.phaseTitle": "⟦Ɓàķëŕÿ çôûļð ñôŧ ƒïẋ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ ç⟧"
+  "tasks.delivery.now.stopped.cycles.phaseTitle": "⟦Ɓàķëŕÿ çôûļð ñôŧ ƒïẋ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.run.given.files": "⟦Ƒïļëš · {count} ŧëš⟧",
+  "tasks.run.given.folderFiles": "⟦{count, plural, one {# file} other {# files}}, àš ôƒ {when} ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.run.given.fileVersion": "⟦ṽëŕšïôñ {version} ŧëš⟧",
+  "tasks.run.given.changed": "⟦çĥàñĝëð šïñçë ŧë⟧",
+  "tasks.run.given.deleted": "⟦ðëļëŧëð šïñçë ŧë⟧",
+  "files.uses.note": "⟦Ŕûñš ŧĥàŧ ŕëàð ŧĥïš ƒïļë, ðïŕëçŧļÿ ôŕ ŧĥŕôûĝĥ à ƒôļðëŕ. Ëàçĥ ôñë ķëëþš ŧĥë ṽëŕšïôñ ïŧ ûšëð, ëṽëñ ïƒ ŧĥë ƒïļë çĥàñĝëš ôŕ ïš ðëļëŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "files.use.throughFolder": "⟦Ŧĥŕôûĝĥ ŧĥë ƒôļðëŕ {path} ŧëšŧ ç⟧"
 }
