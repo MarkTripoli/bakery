@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { still } from "./helpers/stills.ts";
 import { expect, test } from "@playwright/test";
 import "./helpers/artifact-page-pins.ts";
 import "./helpers/artifact-page-storage.ts";
@@ -370,6 +371,23 @@ test("a download whose bytes do not hash to the file's digest says it could not 
   ).toBeVisible();
   await expect(page.getByText("The download did not start. Try again."))
     .toHaveCount(0);
+});
+
+test("a verified download the browser cannot save says it did not start (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.goto(PATH);
+  const download = page.getByTestId("artifact-retrieval-download");
+  await expect(download).toBeEnabled();
+  await page.evaluate(() => {
+    URL.createObjectURL = () => {
+      throw new Error("out of memory");
+    };
+  });
+  await download.click();
+  await expect(page.getByText("The download did not start. Try again."))
+    .toBeVisible();
+  await expect(page.getByText(/could not be verified/)).toHaveCount(0);
+  await still(page, "artifact-download-not-saved");
 });
 
 test("a download a gateway refuses with an HTML page says it did not start (#446)", async ({ page }) => {

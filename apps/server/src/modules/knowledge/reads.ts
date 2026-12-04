@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { MAX_ARTIFACT_BYTES } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import type { ActionContext } from "@bakery/contracts/action-registry";
@@ -68,6 +69,7 @@ const VERSION_ORDERING = "createdAt:desc,id:desc";
 const MAX_PAGE_SIZE = 100;
 const MAX_RANGE_HEADER_BYTES = 100;
 const MAX_BLOB_RANGE_BYTES = 8 * 1024 * 1024;
+export const BLOB_CHUNK_BYTES = MAX_ARTIFACT_BYTES;
 
 type ArtifactRow = {
   id: string;
@@ -418,6 +420,48 @@ export async function readBlobBytes(
   );
   await assertStoredBytes(stored, bytes, { mismatch: "content-mismatch" });
   return bytes;
+}
+
+export async function readBlobBody(
+  store: OrganizationBlobStore | undefined,
+  organizationId: string,
+  stored: StoredVersion,
+): Promise<Uint8Array | ReadableStream<Uint8Array>> {
+  const size = Number(stored.size_bytes);
+  if (size <= BLOB_CHUNK_BYTES) {
+    return await readBlobBytes(store, organizationId, stored);
+  }
+  if (!store) throw new StandardError({ code: "INTERNAL" });
+  const digest = createHash("sha256");
+  let offset = 0;
+  const readChunk = async () => {
+    const length = Math.min(BLOB_CHUNK_BYTES, size - offset);
+    const chunk = await store.readRange(
+      organizationId,
+      stored.sha256,
+      size,
+      offset,
+      length,
+    );
+    if (chunk.byteLength !== length) {
+      throw new StandardError({ code: "INTERNAL" });
+    }
+    digest.update(chunk);
+    offset += length;
+    if (offset === size && digest.digest("hex") !== stored.sha256) {
+      throw new StandardError({ code: "ARTIFACT_CONTENT_MISMATCH" });
+    }
+    return chunk;
+  };
+  let opening: Uint8Array | null = await readChunk();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const chunk = opening ?? await readChunk();
+      opening = null;
+      controller.enqueue(chunk);
+      if (offset === size) controller.close();
+    },
+  });
 }
 
 export async function readBlobRange(
@@ -840,10 +884,10 @@ export function createArtifactReadHandlers(
       if (Number(stored.size_bytes) !== size || stored.sha256 !== row.sha256) {
         throw new StandardError({ code: "INTERNAL" });
       }
-      const bytes = stored.blob_id === null
+      const body = stored.blob_id === null
         ? await readInlineBytes(stored)
-        : await readBlobBytes(blobStore, organizationId, stored);
-      return new Response(bytes as unknown as BodyInit, {
+        : await readBlobBody(blobStore, organizationId, stored);
+      return new Response(body as unknown as BodyInit, {
         status: 200,
         headers,
       });
