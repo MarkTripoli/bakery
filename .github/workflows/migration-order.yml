@@ -1,0 +1,27 @@
+name: Migration order
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  migration_order:
+    name: fast / migration order on main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - name: Validate every recent migration landed above main
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: deno run --allow-run=git scripts/ci/check-migration-order.ts --push "$BEFORE_SHA" "$HEAD_SHA"

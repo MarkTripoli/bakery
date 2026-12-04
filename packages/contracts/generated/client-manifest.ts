@@ -7734,7 +7734,8 @@ export const clientManifest = {
         "INSTALLATION_QUIESCED",
         "INSTALLATION_RESTORING",
         "ARTIFACT_CONTENT_MISMATCH",
-        "DEPENDENCY_UNAVAILABLE"
+        "DEPENDENCY_UNAVAILABLE",
+        "STORAGE_FILE_TOO_LARGE"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true

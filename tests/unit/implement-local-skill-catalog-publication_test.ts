@@ -32,6 +32,7 @@ import {
 import {
   assertMigrationAppendOrder,
   bakeryPlatformMigrationSource,
+  LATE_LANDED_MIGRATIONS,
 } from "../../apps/server/src/platform/migrate.ts";
 import { agentsBakeryMigrationSource } from "../../apps/server/src/modules/agents/migrations.ts";
 import { repositoryRulesBakeryMigrationSource } from "../../apps/server/src/modules/repository-rules/migrations.ts";
@@ -383,6 +384,21 @@ Deno.test("a ledger at migration 0055 rejects a newly introduced 0052", () => {
   assertMigrationAppendOrder(
     "0055_skill_catalog",
     "0054_shared_conversation_turns",
+  );
+});
+
+Deno.test("only the reviewed late-landed migrations may apply below the ledger head", () => {
+  for (const version of LATE_LANDED_MIGRATIONS) {
+    assertMigrationAppendOrder(version, "0420_artifact_kind_binding_grant");
+  }
+  assertThrows(
+    () =>
+      assertMigrationAppendOrder(
+        "0395_another_late_change",
+        "0396_workflow_edit_proposals",
+      ),
+    Error,
+    "MIGRATION_ORDER_VIOLATION:0395_another_late_change",
   );
 });
 

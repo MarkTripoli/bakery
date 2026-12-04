@@ -1,4 +1,10 @@
+import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 import type { PgTransactionClient } from "@bakery/persistence";
+import {
+  folderInputDigest,
+  folderInputRevision,
+} from "../knowledge/storage-folder-input.ts";
 import {
   readRunInputFolder,
   type RunInputFolder,
@@ -30,19 +36,52 @@ export type PinnedStepInput = Readonly<
 
 export const FOLDER_MEDIA_TYPE = "inode/directory";
 
-function folderStepInput(
+const MAX_PATH_SEGMENT_BYTES = 255;
+const MAX_KEPT_EXTENSION_BYTES = 32;
+
+export function contextFileName(name: string): string {
+  if (Buffer.byteLength(name) <= MAX_PATH_SEGMENT_BYTES) return name;
+  const dot = name.lastIndexOf(".");
+  const extension = dot > 0 &&
+      Buffer.byteLength(name.slice(dot)) <= MAX_KEPT_EXTENSION_BYTES
+    ? name.slice(dot)
+    : "";
+  const tag = `~${createHash("sha256").update(name).digest("hex").slice(0, 8)}`;
+  const room = MAX_PATH_SEGMENT_BYTES - Buffer.byteLength(tag + extension);
+  let stem = "";
+  for (const character of name.slice(0, name.length - extension.length)) {
+    if (Buffer.byteLength(stem + character) > room) break;
+    stem += character;
+  }
+  return stem + tag + extension;
+}
+
+function contextFolderPath(path: string): string {
+  return path.split("/").map(contextFileName).join("/");
+}
+
+async function folderStepInput(
   slot: string,
   folder: RunInputFolder,
-): PinnedStepInput {
+): Promise<PinnedStepInput> {
+  const files = folder.files.map((file) => ({
+    ...file,
+    path: contextFolderPath(file.path),
+  }));
+  const renamed = files.some((file, index) =>
+    file.path !== folder.files[index]!.path
+  );
   return {
     entryKind: "folder",
     slot,
     path: slot,
-    digest: folder.digest,
-    sizeBytes: folder.files.reduce((sum, file) => sum + file.sizeBytes, 0),
+    digest: renamed
+      ? folderInputDigest(await folderInputRevision(files))
+      : folder.digest,
+    sizeBytes: files.reduce((sum, file) => sum + file.sizeBytes, 0),
     mediaType: FOLDER_MEDIA_TYPE,
     kind: null,
-    files: folder.files.map((file) => ({
+    files: files.map((file) => ({
       path: `${slot}/${file.path}`,
       digest: file.sha256,
       sizeBytes: file.sizeBytes,
@@ -124,16 +163,6 @@ function artifactReference(
   };
 }
 
-/**
- * Pins what each declared input slot of a step resolved to.
- *
- * The slot's value must name an artifact version, by id or by full reference.
- * The version is read for the organization; a reference that also names an
- * artifact or a digest must match the stored version, so a reference whose bytes
- * moved is refused, never followed. Each version is pinned for the run, so the route that
- * serves an attempt's inputs checks the same digest, and the returned list is
- * what the job carries to the worker. A step with no slots pins nothing.
- */
 export type StepSlot = Readonly<
   { slot: string; value: unknown; fileName?: string }
 >;
@@ -186,6 +215,16 @@ export async function withRunAttachmentSlots(
   return slots;
 }
 
+/**
+ * Pins what each declared input slot of a step resolved to.
+ *
+ * The slot's value must name an artifact version, by id or by full reference.
+ * The version is read for the organization; a reference that also names an
+ * artifact or a digest must match the stored version, so a reference whose bytes
+ * moved is refused, never followed. Each version is pinned for the run, so the route that
+ * serves an attempt's inputs checks the same digest, and the returned list is
+ * what the job carries to the worker. A step with no slots pins nothing.
+ */
 export async function pinStepContextInputs(
   transaction: PgTransactionClient,
   options: {
@@ -215,7 +254,7 @@ export async function pinStepContextInputs(
         id: value,
       });
       if (folder) {
-        pinned.push(folderStepInput(slot, folder));
+        pinned.push(await folderStepInput(slot, folder));
         continue;
       }
     }
@@ -265,7 +304,7 @@ export async function pinStepContextInputs(
       slot,
       path: fileName === undefined
         ? stepInputPath(slot, version.media_type)
-        : `${slot}/${fileName.replaceAll("\\", "-")}`,
+        : `${slot}/${contextFileName(fileName.replaceAll("\\", "-"))}`,
       digest: version.sha256,
       sizeBytes,
       mediaType: version.media_type,
