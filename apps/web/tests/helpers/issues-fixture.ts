@@ -240,7 +240,6 @@ export type Options = {
   /** The person's role in the organization; an administrator by default. */
   role?: "admin" | "developer" | "viewer";
   sourcePreset?: "fixed-coding" | "fixed-coding-reviewed" | null;
-  /** The reasons content-factory needs setup for; none means it is ready. */
   contentFactoryReasons?: readonly string[];
   /** What starting work answers: ok (default), or a refusal. */
   start?:
