@@ -10138,6 +10138,39 @@ const transportSchemas = {
         }
       ]
     },
+    "RunSeatWait": {
+      "description": "The team seat a run waits at because every place is taken: the seat, its capacity, and the visits that hold a place across every run of the workflow now.",
+      "fields": [
+        {
+          "name": "seat",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1
+          },
+          "description": "Identifier of the seat the run waits at."
+        },
+        {
+          "name": "capacity",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1,
+            "max": 8
+          },
+          "description": "Most visits to the seat that may be live at once."
+        },
+        {
+          "name": "inUse",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 0
+          },
+          "description": "Visits that hold a place at the seat now."
+        }
+      ]
+    },
     "ReviewInput": {
       "description": "Input to the review.independent workflow action: the repository and exact candidate revision a fresh reviewer session must judge, and the recorded check runs of that same candidate the reviewer may cite as evidence.",
       "fields": [
@@ -25406,6 +25439,7 @@ const transportSchemas = {
         "agentWaitReason",
         "releaseStep",
         "limitStop",
+        "seatWait",
         "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
@@ -25443,6 +25477,7 @@ const transportSchemas = {
         "waitingOnModel": "boolean",
         "releaseStep": "enum(yes|no|unknown)",
         "limitStop": "RunLimitStop|null",
+        "seatWait": "RunSeatWait|null",
         "seatLimitStop": "boolean",
         "agentWaitReason": "enum(agent_not_enabled)",
         "agentWaitAgentKey": "string|null",
@@ -25465,6 +25500,7 @@ const transportSchemas = {
         "finishedAt",
         "blockedReason",
         "limitStop",
+        "seatWait",
         "agentWaitReason",
         "agentWaitAgentKey",
         "workflowStop"
@@ -25479,6 +25515,7 @@ const transportSchemas = {
         "agentWaitReason",
         "releaseStep",
         "limitStop",
+        "seatWait",
         "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
@@ -25495,7 +25532,8 @@ const transportSchemas = {
         "blockingTasks": "task_dependencies of the run's task joined to tasks of the same organization whose status is not completed, only while blockedReason is dependency_incomplete.",
         "waitingOnModel": "True when a live job of a non-terminal run is pinned to an active provider route with an open incident that the step has not been continued past; the same rule as routeContinuations.list.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step (delivery.deploy) after its merge step (delivery.merge): yes when one follows, no when none follows or the plan has no merge step, unknown when the plan cannot be read. Served on the run read.",
-        "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read."
+        "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read.",
+        "seatWait": "The team seat a waiting_capacity run waits for, with its capacity and the visits in use now; null otherwise. Served on the run read."
       },
       "fieldDescriptions": {
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
@@ -25529,6 +25567,7 @@ const transportSchemas = {
         "waitingOnModel": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
         "limitStop": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses.",
+        "seatWait": "The seat a run in waiting_capacity waits for a place at, with the seat's capacity and how many visits hold a place now; null in every other status. Served by runs.get; omitted by other run responses.",
         "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
         "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
         "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null."

@@ -158,8 +158,13 @@ const pageOf = <T>(items: T[]) => ({ items, nextCursor: null });
 
 async function open(
   page: Page,
-  over: Readonly<{ steps?: unknown[]; activity?: "failing" | unknown[] }> = {},
+  over: Readonly<{
+    steps?: unknown[];
+    activity?: "failing" | unknown[];
+    run?: Record<string, unknown>;
+  }> = {},
 ) {
+  const shown = { ...run, ...over.run };
   await mockAuthenticatedSession(page);
   const empty = (route: Route) => route.fulfill({ json: pageOf([]) });
   for (
@@ -188,11 +193,11 @@ async function open(
   );
   await page.route(
     `**/v1/tasks/${taskId}/runs*`,
-    (r) => r.fulfill({ json: pageOf([run]) }),
+    (r) => r.fulfill({ json: pageOf([shown]) }),
   );
   await page.route(`**/v1/tasks/${taskId}`, (r) => r.fulfill({ json: task }));
-  await page.route(`**/v1/runs/${runId}`, (r) => r.fulfill({ json: run }));
-  await page.route("**/v1/runs?*", (r) => r.fulfill({ json: pageOf([run]) }));
+  await page.route(`**/v1/runs/${runId}`, (r) => r.fulfill({ json: shown }));
+  await page.route("**/v1/runs?*", (r) => r.fulfill({ json: pageOf([shown]) }));
   await page.route(`**/v1/runs/${runId}/steps*`, (r) =>
     r.fulfill({
       json: pageOf(
@@ -286,6 +291,36 @@ test.describe("what agents did, in the run record", () => {
     );
     await expect(row(page, "Writer · turn 1")).not.toContainText("Sent to");
     await still(page, "run-gated-turn");
+  });
+
+  test("a run waiting for a full seat says which seat and how full it is", async ({ page }) => {
+    await open(page, {
+      steps: [{
+        ...step(21, "team@1.writer", "completed"),
+        passes: [{ loop: "route", pass: 1, max: 5 }],
+      }],
+      activity: [],
+      run: {
+        status: "waiting_capacity",
+        seatWait: { seat: "writer", capacity: 3, inUse: 3 },
+      },
+    });
+    await expect(
+      page.getByText(
+        "Waiting for a place at Writer: 3 of 3 in use. It starts when one frees up.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("Waiting for capacity").first()).toBeVisible();
+    await still(page, "run-waiting-for-seat");
+  });
+
+  test("a run waiting for capacity with no seat named still says when it started", async ({ page }) => {
+    await open(page, {
+      activity: [],
+      run: { status: "waiting_capacity", seatWait: null },
+    });
+    await expect(page.getByText(/^Started /).first()).toBeVisible();
+    await expect(page.getByText(/Waiting for a place/)).toHaveCount(0);
   });
 
   test("steers, started tasks and refusals are rows with the actor's name", async ({ page }) => {

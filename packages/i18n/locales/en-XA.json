@@ -9249,5 +9249,13 @@
   "library.editor.team.panel.noGate": "⟦—⟧",
   "library.editor.team.panel.gateNote": "⟦Ïƒ à šëàŧ ĥàñðš ŵôŕķ ôñ ŧôô ëàŕļÿ, Ɓàķëŕÿ šëñðš ïŧ ŧô ŧĥë ƒïŕšŧ šëàŧ šŧïļļ ôŵëð à ŧûŕñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "library.editor.publish.teamExitGate": "⟦{name}: {to} {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ⟧",
-  "library.editor.publish.teamSeatGate": "⟦{name}: {to} ĝëŧš ŵôŕķ {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧"
+  "library.editor.publish.teamSeatGate": "⟦{name}: {to} ĝëŧš ŵôŕķ {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧",
+  "tasks.run.line.seatWait": "⟦Ŵàïŧïñĝ ƒôŕ à þļàçë àŧ {seat}: {inUse, number} ôƒ {capacity, number} ïñ ûšë. Ïŧ šŧàŕŧš ŵĥëñ ôñë ƒŕëëš ûþ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "library.editor.team.capacityLine": "⟦Ûþ ŧô {max, number} àŧ ôñçë ŧëšŧ çô⟧",
+  "library.editor.team.capacityInline": "⟦ûþ ŧô {max, number} àŧ ôñçë ŧëšŧ çô⟧",
+  "library.editor.team.noLimit": "⟦ñô ļïɱïŧ…⟧",
+  "library.editor.team.panel.capacityHelpLabel": "⟦Àƀôûŧ šëàŧ ļïɱïŧš ŧëš⟧",
+  "library.editor.team.panel.capacityHelp": "⟦Àçŕôšš ëṽëŕÿ ŕûñ ôƒ ŧĥïš ŧëàɱ. Ŕûñš ŵàïŧ ƒôŕ à ƒŕëë þļàçë. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "library.editor.publish.teamSeatCapacity": "⟦{name}: {seat} ŧàķëš ûþ ŧô {max, number} àŧ ôñçë. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "library.editor.publish.teamSeatNoCapacity": "⟦{name}: {seat} ĥàš ñô ļïɱïŧ. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧"
 }

@@ -1256,6 +1256,7 @@ export type ContractInputName =
   | "RunLimitStop"
   | "RunRequestCreate"
   | "RunRetry"
+  | "RunSeatWait"
   | "RunStepNoteCreate"
   | "RunStepRevertWrites"
   | "RunStepTakeOver"

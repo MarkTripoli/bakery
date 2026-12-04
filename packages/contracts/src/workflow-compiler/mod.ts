@@ -125,6 +125,7 @@ export {
   expandStepKeys,
   parseStepKey,
   routeExits,
+  routeSeatCapacities,
   WorkflowStepKeyError,
 } from "./plan.ts";
 export type { PlanStep, WorkflowPlan } from "./plan.ts";

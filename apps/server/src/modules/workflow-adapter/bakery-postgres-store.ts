@@ -43,6 +43,11 @@ import {
   WorkflowInterpreterError,
 } from "@bakery/contracts/workflow-interpreter";
 import { canonicalJson } from "../../platform/canonical-json.ts";
+import {
+  admitSeatVisits,
+  parkRunForSeat,
+  wakeSeatWaiters,
+} from "./seat-capacity.ts";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
 import { workspaceHeads } from "../work/workspace-revisions.ts";
 import {
@@ -1010,6 +1015,10 @@ async function findNextPlanKeys(
     return undefined;
   }
   const activeOwner = requireOwnerValue(owner);
+  await wakeSeatWaiters(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+  });
   // The host may end the run (a recorded stop) or hand over `$delivery`; the
   // engine acts on either without knowing what produced it.
   const host: PlanHostFacts = planHost === undefined
@@ -1067,7 +1076,19 @@ async function findNextPlanKeys(
     );
     return undefined;
   }
-  const steps = answer.kind === "dispatch" ? [answer.step] : answer.steps;
+  const asked = answer.kind === "dispatch" ? [answer.step] : answer.steps;
+  const { admitted: steps, waiting } = await admitSeatVisits(
+    transaction,
+    context,
+    asked,
+  );
+  if (waiting !== undefined && steps.length === 0) {
+    const parkedVersion = await parkRunForSeat(transaction, context, waiting);
+    if (parkedVersion !== undefined) {
+      await appendRunUpdated(transaction, context, parkedVersion);
+    }
+    return undefined;
+  }
   const keys: LogicalInvocationKey[] = [];
   for (const planned of steps) {
     const key = await appendPlanStep(
@@ -1681,11 +1702,14 @@ async function projectRunEnd(
     },
     traceId: originalTraceId(row),
   });
-  // Keep the persisted coordination plan/lane projection in step with the child.
   await reconcileCoordinationForTerminalTask(transaction, {
     organizationId: row.organizationId,
     taskId: row.taskId,
     traceId: originalTraceId(row),
+  });
+  await wakeSeatWaiters(transaction, {
+    organizationId: row.organizationId,
+    runId: row.runId,
   });
 }
 
@@ -2042,10 +2066,16 @@ export function createBakeryPostgresWorkflowRepository(options: {
               and engine_owner_generation = $3
               and engine_owner_lease_expires_at > clock_timestamp()
               and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
-            returning id`,
+            returning id, organization_id as "organizationId"`,
           [owner.runId, owner.token, owner.generation],
         );
-        return result.rows.length > 0;
+        const released = result.rows[0];
+        if (released === undefined) return false;
+        await wakeSeatWaiters(transaction, {
+          organizationId: released.organizationId,
+          runId: owner.runId,
+        });
+        return true;
       });
     },
     async handoffEngineOwner(owner) {

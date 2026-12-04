@@ -49,6 +49,7 @@ import {
   stepTitle,
   stepTitleAmong,
   type TimelineRow,
+  unplacedStepTitle,
 } from "./task-timeline.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { GivenPanel } from "./task-given/GivenPanel.tsx";
@@ -506,9 +507,27 @@ export function TaskRunSection(
         return (
           <UI.Text data-placement="line">{t("tasks.run.line.queued")}</UI.Text>
         );
+      case "waiting_capacity":
+        if (current.seatWait !== null && current.seatWait !== undefined) {
+          return (
+            <UI.Text data-placement="line">
+              {t("tasks.run.line.seatWait", {
+                seat: unplacedStepTitle(t, current.seatWait.seat),
+                inUse: current.seatWait.inUse,
+                capacity: current.seatWait.capacity,
+              })}
+            </UI.Text>
+          );
+        }
+        return (
+          <UI.Text data-placement="line">
+            {t("tasks.run.line.started", {
+              time: timeOf(current.startedAt ?? current.createdAt),
+            })}
+          </UI.Text>
+        );
       case "running":
       case "waiting_input":
-      case "waiting_capacity":
         return (
           <UI.Text data-placement="line">
             {t("tasks.run.line.started", {

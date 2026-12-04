@@ -1,0 +1,323 @@
+import { assert, assertEquals } from "@std/assert";
+import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
+import { WorkerApiClient } from "../../apps/worker/src/client.ts";
+import { outcomeResult } from "../../apps/worker/src/supervisor-support.ts";
+import type {
+  JobAssignment,
+  WorkerResultRequest,
+} from "../../apps/worker/src/types.ts";
+import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
+import {
+  apiCall,
+  expectJson,
+  presetBudgetEnv,
+  presetBudgetPolicy,
+  seedFundedCodingAgent,
+  seedPresetRepository,
+} from "../helpers/fixed-coding-preset.ts";
+import {
+  FAKE_CLAUDE_VERSION_PRELUDE,
+  SYNTHETIC_CLAUDE_CREDENTIALS,
+} from "../helpers/harness-auth.ts";
+import { prepareScratchRepository } from "../helpers/harness.ts";
+import { publishWorkflow } from "../helpers/pinned-rules.ts";
+import {
+  registeredWorker,
+  type WorkerFixture,
+  workerFixtureCapabilities,
+} from "../helpers/worker-execution.ts";
+import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+
+const SESSION_ID = "00000000-0000-4000-8000-000000000001";
+
+const seat = (
+  id: string,
+  agentVersionId: string,
+  handsTo: string[],
+  capacity?: number,
+) => ({
+  id,
+  uses: "agent.freeform",
+  agentVersionId,
+  handsTo,
+  ...(capacity === undefined ? {} : { capacity }),
+  with: {
+    prompt: `Do the ${id} part.`,
+    maxTurns: 3,
+    timeout: "5m",
+    maxCostUsd: 1,
+    allowedTools: [],
+  },
+});
+
+async function publishTeam(fixture: WorkerFixture, writerCapacity: number) {
+  const agent = await seedFundedCodingAgent(fixture, fixture, "seat");
+  const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
+    agentVersionId: agent,
+  });
+  const { versionId } = await publishWorkflow(fixture, fixture, "seat-team", {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    name: "seat-team",
+    description: "A writer with limited places and a reviewer.",
+    steps: [{
+      id: "team",
+      route: {
+        entry: "writer",
+        maxHops: 4,
+        exits: ["done"],
+        seats: [
+          seat("writer", agent, ["reviewer"], writerCapacity),
+          seat("reviewer", agent, ["writer", "done"]),
+        ],
+      },
+    }],
+  });
+  return { applicationId: repository.applicationId, versionId };
+}
+
+async function startRun(
+  fixture: WorkerFixture,
+  team: { applicationId: string; versionId: string },
+  title: string,
+) {
+  const task = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+      body: {
+        applicationId: team.applicationId,
+        taskType: "maintenance",
+        title,
+        description: "One note.",
+      },
+    }),
+    201,
+  );
+  const run = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+      body: {
+        workflowVersionId: team.versionId,
+        executionMode: "cloud_only",
+        budgetLimitUsd: "20.00",
+        inputs: {},
+      },
+    }),
+    201,
+  );
+  return run.id;
+}
+
+async function claudeWorker(fixture: WorkerFixture) {
+  const worker = await registeredWorker(fixture, { slots: 1 });
+  const client = new WorkerApiClient({
+    baseUrl: fixture.config.publicBaseUrl,
+    credential: worker.credential,
+    fetcher: async (input, init) =>
+      await fixture.app.fetch(new Request(input, init)),
+  });
+  const session = {
+    workerSessionId: worker.registration.workerSessionId,
+    workerSessionGeneration: worker.registration.workerSessionGeneration,
+  };
+  const scratch = await prepareScratchRepository("bakery-seat-capacity-");
+  const authSourceDir = `${scratch.dir}/auth-source`;
+  await Deno.mkdir(authSourceDir, { mode: 0o700 });
+  await Deno.writeTextFile(
+    `${authSourceDir}/.credentials.json`,
+    SYNTHETIC_CLAUDE_CREDENTIALS,
+  );
+  const executable = `${scratch.dir}/fake-claude`;
+
+  async function answerNext(answer: string) {
+    const lines = [
+      {
+        type: "system",
+        subtype: "init",
+        session_id: SESSION_ID,
+        claude_code_version: "2.1.0",
+        model: "m",
+        capabilities: [],
+      },
+      {
+        type: "result",
+        subtype: "success",
+        is_error: false,
+        session_id: SESSION_ID,
+        result: answer,
+      },
+    ].map((line) => `printf '%s\\n' '${JSON.stringify(line)}'`);
+    await Deno.writeTextFile(
+      executable,
+      `#!/bin/sh\n${FAKE_CLAUDE_VERSION_PRELUDE}\ncat > /dev/null\n${
+        lines.join("\n")
+      }\n`,
+    );
+    await Deno.chmod(executable, 0o755);
+    const claimed = (await client.claim({
+      claimKey: crypto.randomUUID(),
+      workerHostId: worker.registration.workerHostId,
+      capabilities: [...workerFixtureCapabilities],
+      ...session,
+    })).value;
+    assert(claimed);
+    const proof = {
+      leaseToken: claimed.leaseToken,
+      fence: String(claimed.fence),
+      workerSessionId: session.workerSessionId,
+      workerSessionGeneration: String(session.workerSessionGeneration),
+    };
+    const assignment = { ...claimed, ...session } as JobAssignment;
+    const outcome = await createClaudeHarnessExecutor({
+      publishFor: () => (request) =>
+        client.publishArtifact(assignment.attemptId, { ...proof, ...request }),
+      repositoryFor: () => scratch.dir,
+      claudeExecutable: executable,
+      stateDir: `${scratch.dir}/worker-state`,
+      authSourceDir,
+      readModelKey: () =>
+        Promise.resolve({
+          provider: "anthropic",
+          apiKey: "synthetic-model-key",
+        }),
+      timeLimitMs: 30_000,
+    }).execute(assignment, new AbortController().signal);
+    await client.postResult(
+      assignment.attemptId,
+      {
+        ...proof,
+        localSeq: "1",
+        ...outcomeResult(outcome),
+      } as unknown as WorkerResultRequest,
+      crypto.randomUUID(),
+    );
+  }
+  return {
+    answerNext,
+    close: () => Deno.remove(scratch.dir, { recursive: true }),
+  };
+}
+
+const handoff = (to: string, summary: string) =>
+  `Work done.\n\n\`\`\`handoff\n${JSON.stringify({ to, summary })}\n\`\`\``;
+
+Deno.test({
+  name:
+    "two runs racing for the last place at a seat: one visit starts, the other waits and is woken when the place frees",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await publishTeam(fixture, 1);
+      const first = await startRun(fixture, team, "First note");
+      const second = await startRun(fixture, team, "Second note");
+      const engine = createBakeryPostgresWorkflowRepository({
+        database: fixture.pgDatabase,
+        maxAttempts: 3,
+        budgetPolicy: presetBudgetPolicy,
+      });
+      const ownerOf = async (runId: string) => {
+        const owner = await engine.acquireEngineOwner(
+          runId,
+          crypto.randomUUID(),
+          300_000,
+        );
+        assert(owner !== undefined);
+        return owner;
+      };
+      const owners = new Map([
+        [first, await ownerOf(first)],
+        [second, await ownerOf(second)],
+      ]);
+      const statusOf = async (runId: string) => (await expectJson<
+        {
+          status: string;
+          seatWait?: { seat: string; capacity: number; inUse: number } | null;
+        }
+      >(await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`), 200));
+      const worker = await claudeWorker(fixture);
+      try {
+        const answers = await Promise.all(
+          [first, second].map(async (runId) =>
+            [runId, await engine.findNext(runId, owners.get(runId)!)] as const
+          ),
+        );
+        const starters = answers.filter(([, key]) => key !== undefined);
+        const waiters = answers.filter(([, key]) => key === undefined);
+        assertEquals(starters.length, 1, JSON.stringify(answers));
+        assertEquals(waiters.length, 1, JSON.stringify(answers));
+        const [startedRun, startedKey] = starters[0]!;
+        const [waitingRun] = waiters[0]!;
+        assertEquals(startedKey?.stepKey, "team@1.writer");
+
+        const parked = await statusOf(waitingRun);
+        assertEquals(parked.status, "waiting_capacity");
+        assertEquals(parked.seatWait, {
+          seat: "writer",
+          capacity: 1,
+          inUse: 1,
+        });
+        assertEquals((await statusOf(startedRun)).seatWait ?? null, null);
+
+        const admission = await engine.admit(
+          startedKey!,
+          owners.get(startedRun)!,
+        );
+        assert(admission.jobId !== undefined, JSON.stringify(admission));
+        assertEquals(
+          await engine.releaseEngineOwner(owners.get(waitingRun)!),
+          true,
+        );
+        assertEquals((await statusOf(waitingRun)).status, "waiting_capacity");
+
+        await worker.answerNext(handoff("reviewer", "Drafted the note."));
+        const next = await engine.findNext(startedRun, owners.get(startedRun)!);
+        assertEquals(next?.stepKey, "team@2.reviewer");
+
+        const woken = await statusOf(waitingRun);
+        assertEquals([woken.status, woken.seatWait ?? null], ["queued", null]);
+        const requested = await fixture.pgDatabase.query<{ version: number }>(
+          `select aggregate_version as version from bakery.domain_events
+            where aggregate_id = $1 and event_type = 'run.requested'
+            order by organization_sequence`,
+          [waitingRun],
+        );
+        assertEquals(requested.rows.length, 2);
+
+        const resumed = await ownerOf(waitingRun);
+        assertEquals(
+          (await engine.findNext(waitingRun, resumed))?.stepKey,
+          "team@1.writer",
+        );
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name: "a seat with room for both runs parks neither",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await publishTeam(fixture, 2);
+      const first = await startRun(fixture, team, "First note");
+      const second = await startRun(fixture, team, "Second note");
+      const engine = createBakeryPostgresWorkflowRepository({
+        database: fixture.pgDatabase,
+        maxAttempts: 3,
+        budgetPolicy: presetBudgetPolicy,
+      });
+      const keys = await Promise.all(
+        [first, second].map(async (runId) => {
+          const owner = await engine.acquireEngineOwner(
+            runId,
+            crypto.randomUUID(),
+            300_000,
+          );
+          assert(owner !== undefined);
+          return (await engine.findNext(runId, owner))?.stepKey;
+        }),
+      );
+      assertEquals(keys, ["team@1.writer", "team@1.writer"]);
+    }, { env: presetBudgetEnv }),
+});

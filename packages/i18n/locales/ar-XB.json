@@ -9249,5 +9249,13 @@
   "library.editor.team.panel.noGate": "⟪—⟫",
   "library.editor.team.panel.gateNote": "⟪If a seat hands work on too early, Bakery sends it to the first seat still owed a turn.⟫",
   "library.editor.publish.teamExitGate": "⟪{name}: {to} {now}. Before: {was}.⟫",
-  "library.editor.publish.teamSeatGate": "⟪{name}: {to} gets work {now}. Before: {was}.⟫"
+  "library.editor.publish.teamSeatGate": "⟪{name}: {to} gets work {now}. Before: {was}.⟫",
+  "tasks.run.line.seatWait": "⟪Waiting for a place at {seat}: {inUse, number} of {capacity, number} in use. It starts when one frees up.⟫",
+  "library.editor.team.capacityLine": "⟪Up to {max, number} at once⟫",
+  "library.editor.team.capacityInline": "⟪up to {max, number} at once⟫",
+  "library.editor.team.noLimit": "⟪no limit⟫",
+  "library.editor.team.panel.capacityHelpLabel": "⟪About seat limits⟫",
+  "library.editor.team.panel.capacityHelp": "⟪Across every run of this team. Runs wait for a free place.⟫",
+  "library.editor.publish.teamSeatCapacity": "⟪{name}: {seat} takes up to {max, number} at once. Before: {was}.⟫",
+  "library.editor.publish.teamSeatNoCapacity": "⟪{name}: {seat} has no limit. Before: {was}.⟫"
 }
