@@ -30714,37 +30714,72 @@ const transportSchemas = {
         "digest": "Content digest used to verify the record."
       }
     },
+    "StepContextFile": {
+      "fields": [
+        "path",
+        "digest",
+        "sizeBytes",
+        "mediaType",
+        "versionId"
+      ],
+      "fieldTypes": {
+        "path": "safeRelativePath",
+        "digest": "sha256",
+        "sizeBytes": "nonnegativeInteger",
+        "mediaType": "string",
+        "versionId": "uuid"
+      },
+      "bounds": {
+        "sizeBytesMax": 1073741824
+      },
+      "description": "One file of a folder slot's snapshot, as admission pinned it: where the worker writes it, the digest, size and media type of its bytes, and the immutable version they came from.",
+      "fieldDescriptions": {
+        "path": "Path of the file relative to the attempt context directory, beneath the slot's own path.",
+        "digest": "Digest of the pinned bytes of this file.",
+        "sizeBytes": "Size of the pinned bytes in bytes.",
+        "mediaType": "Media type recorded for this version.",
+        "versionId": "The immutable artifact version or working file version the bytes came from."
+      }
+    },
     "StepContextInput": {
       "fields": [
+        "entryKind",
         "slot",
         "path",
         "digest",
         "sizeBytes",
         "mediaType",
-        "kind"
+        "kind",
+        "files"
       ],
       "optionalFields": [
-        "kind"
+        "kind",
+        "files"
       ],
       "fieldTypes": {
+        "entryKind": "enum(file|folder)",
         "slot": "slug",
         "path": "safeRelativePath",
         "digest": "sha256",
         "sizeBytes": "nonnegativeInteger",
         "mediaType": "string",
-        "kind": "string|null"
+        "kind": "string|null",
+        "files": "StepContextFile[]"
       },
       "bounds": {
-        "sizeBytesMax": 1073741824
+        "sizeBytesMax": 1073741824,
+        "filesMaxItems": 200
       },
-      "description": "One input slot a step declared, as admission pinned it: the declared slot name, the relative path inside the attempt context directory where the worker writes the bytes, the digest of exactly those bytes, their size and media type, and the artifact kind when the workflow declared one. The worker materializes from these bytes and must not re-fetch the artifact, so the digest it sees is the one admission pinned.",
+      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker materializes from these pins and never re-reads the artifact or folder, so it sees exactly what admission pinned.",
       "fieldDescriptions": {
+        "entryKind": "file when the slot pins one file's bytes; folder when it pins a snapshot of a folder, listed in files.",
         "slot": "The name the workflow declared for this input, such as `brief`. It is also the file stem the worker writes under the context directory.",
-        "path": "Path of the input's bytes relative to the attempt context directory. It never starts with `/` and never climbs, so it cannot leave the directory.",
-        "digest": "Digest of the pinned bytes. The worker verifies the materialized file against it and refuses the attempt on a mismatch.",
-        "sizeBytes": "Size of the pinned bytes in bytes, so the worker can bound the read and report a truncated or replaced file.",
+        "path": "Path of the slot relative to the attempt context directory: the file itself, or the directory a folder's files are written under. It never starts with `/` and never climbs.",
+        "digest": "For a file, the digest of the pinned bytes. For a folder, the digest of the canonical manifest of its files. The worker verifies it and refuses the attempt on a mismatch.",
+        "sizeBytes": "Size of the pinned bytes in bytes; for a folder, the sum over its files.",
         "mediaType": "Media type of the pinned bytes, shown to the step so it knows how to read the file without guessing.",
-        "kind": "Artifact kind the workflow declared for this slot, or null when it declared none."
+        "kind": "Artifact kind the workflow declared for this slot, or null when it declared none.",
+        "files": "Every file of a folder slot's snapshot. Absent for a file slot."
       }
     },
     "McpToolFailure": {

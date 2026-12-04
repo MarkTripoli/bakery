@@ -331,3 +331,47 @@ Deno.test("AC4: a path under a restricted folder is pinned only for a member wit
     await fx.close();
   }
 });
+Deno.test("a folder path pins every record file beneath it for the run (#446)", async () => {
+  const fx = await openCoordinationFixture();
+  try {
+    const source = await fx.insertTask("folder source", { repo: "api" });
+    const brief = await publishOutput(fx, source, "brief.md", "plan");
+    await projectArtifactEntry(db(fx), {
+      organizationId: fx.organizationId,
+      artifactId: brief.artifactId,
+    });
+    const folder = (await pathOf(fx, fx.organizationId, source, "brief.md"))
+      .replace(/\/brief\.md$/, "");
+    const taskId = await fx.insertTask("folder reader", { repo: "api" });
+    const response = await runWith(fx, taskId, {
+      inputPaths: { taskId: folder },
+    });
+    assertEquals(response.status, 201, await response.clone().text());
+    const run = await response.json() as { id: string };
+    const [stored] = await fx.owner`
+      select folder.id, folder.files,
+             run.snapshot->'inputs'->>'taskId' as value
+        from bakery.run_input_folders folder
+        join bakery.workflow_runs run
+          on run.organization_id = folder.organization_id
+         and run.id = folder.run_id
+       where folder.organization_id = ${fx.organizationId}
+         and folder.run_id = ${run.id}`;
+    assertEquals(stored.value, stored.id);
+    assertEquals(
+      (stored.files as { path: string; versionId: string }[]).map(
+        (file) => [file.path, file.versionId],
+      ),
+      [["brief.md", brief.versionId]],
+    );
+    const pins = await fx.owner`
+      select artifact_version_id as "versionId", sha256 from bakery.run_input_pins
+       where organization_id = ${fx.organizationId} and run_id = ${run.id}`;
+    assertEquals(
+      pins.map((row) => [row.versionId, row.sha256]),
+      [[brief.versionId, brief.sha]],
+    );
+  } finally {
+    await fx.close();
+  }
+});

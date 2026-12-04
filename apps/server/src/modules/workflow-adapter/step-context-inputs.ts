@@ -1,19 +1,56 @@
 import type { PgTransactionClient } from "@bakery/persistence";
+import {
+  readRunInputFolder,
+  type RunInputFolder,
+} from "../work/run-input-folders.ts";
 import { insertRunInputPin } from "../work/run-input-pins.ts";
 
-/**
- * One input slot of a step as admission pinned it. The shape is the contract's
- * `StepContextInput`; `kind` is null because a workflow declares a kind on an
- * output slot, never on an input.
- */
-export type PinnedStepInput = Readonly<{
-  slot: string;
+export type StepContextFile = Readonly<{
   path: string;
   digest: string;
   sizeBytes: number;
   mediaType: string;
-  kind: string | null;
+  versionId: string;
 }>;
+
+export type PinnedStepInput = Readonly<
+  & {
+    slot: string;
+    path: string;
+    digest: string;
+    sizeBytes: number;
+    mediaType: string;
+    kind: string | null;
+  }
+  & (
+    | { entryKind: "file" }
+    | { entryKind: "folder"; files: readonly StepContextFile[] }
+  )
+>;
+
+export const FOLDER_MEDIA_TYPE = "inode/directory";
+
+function folderStepInput(
+  slot: string,
+  folder: RunInputFolder,
+): PinnedStepInput {
+  return {
+    entryKind: "folder",
+    slot,
+    path: slot,
+    digest: folder.digest,
+    sizeBytes: folder.files.reduce((sum, file) => sum + file.sizeBytes, 0),
+    mediaType: FOLDER_MEDIA_TYPE,
+    kind: null,
+    files: folder.files.map((file) => ({
+      path: `${slot}/${file.path}`,
+      digest: file.sha256,
+      sizeBytes: file.sizeBytes,
+      mediaType: file.mediaType,
+      versionId: file.versionId,
+    })),
+  };
+}
 
 /** The most slots one step may pin (the compiler caps them at the same number). */
 export const MAX_STEP_CONTEXT_INPUTS = 32;
@@ -119,6 +156,17 @@ export async function pinStepContextInputs(
     if (reference === null) {
       return refuse(slot, "its value does not name an artifact version");
     }
+    if (typeof value === "string") {
+      const folder = await readRunInputFolder(transaction, {
+        organizationId: options.organizationId,
+        runId: options.runId,
+        id: value,
+      });
+      if (folder) {
+        pinned.push(folderStepInput(slot, folder));
+        continue;
+      }
+    }
     const found = await transaction.query<{
       id: string;
       artifact_id: string;
@@ -161,6 +209,7 @@ export async function pinStepContextInputs(
       sizeBytes,
     });
     pinned.push({
+      entryKind: "file",
       slot,
       path: stepInputPath(slot, version.media_type),
       digest: version.sha256,

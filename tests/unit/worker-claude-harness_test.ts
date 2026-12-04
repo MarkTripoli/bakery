@@ -860,6 +860,7 @@ printf '%s\\n' '{"type":"result","subtype":"success","is_error":false,"session_i
     const value = {
       ...await assignment(scratch.dir),
       contextInputs: [{
+        entryKind: "file" as const,
         slot: "brief",
         path: "brief.md",
         digest,
@@ -1220,6 +1221,7 @@ ${[INIT, assistant("done"), resultLine()].join("\n")}`,
     const value = {
       ...freeformAssignment(),
       contextInputs: [{
+        entryKind: "file" as const,
         slot: "brief",
         path: "brief.md",
         digest,
