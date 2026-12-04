@@ -134,10 +134,14 @@ Deno.test("AC: an artifact published by a worker appears in the tree under its w
 
       // The path under the project and work item resolves to that entry.
       const names = (await fixture.pgDatabase.query<
-        { slug: string; folder: string }
+        { slug: string; folder: string; run_id: string; step_key: string }
       >(
-        `select application.slug, folder.name as folder
+        `select application.slug, folder.name as folder,
+                step.run_id, step.step_key
            from bakery.tasks task
+           join bakery.run_steps step
+             on step.organization_id = task.organization_id
+            and step.id = $3
            join bakery.applications application
              on application.organization_id = task.organization_id
             and application.id = task.application_id
@@ -145,7 +149,7 @@ Deno.test("AC: an artifact published by a worker appears in the tree under its w
              on folder.organization_id = task.organization_id
             and folder.system_key = 'task:' || task.id::text
           where task.organization_id = $1 and task.id = $2`,
-        [fixture.organizationId, job.taskId],
+        [fixture.organizationId, job.taskId, job.runStepId],
       )).rows[0];
       const db: StorageQuery = {
         query: async <Row>(sql: string, params: unknown[] = []) => ({
@@ -156,7 +160,7 @@ Deno.test("AC: an artifact published by a worker appears in the tree under its w
       const resolved = await resolveStoragePath(db, {
         organizationId: fixture.organizationId,
         path:
-          `/projects/${names.slug}/artifacts/${names.folder}/worker-output.txt`,
+          `/projects/${names.slug}/artifacts/${names.folder}/runs/${names.run_id}/${names.step_key}/worker-output.txt`,
       });
       assertEquals(resolved?.id, entry.id);
     } finally {

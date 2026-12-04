@@ -1,15 +1,18 @@
 import type { PgTransactionClient } from "@bakery/persistence";
-import { parseStepKey } from "@bakery/contracts/workflow-compiler";
+import {
+  parseStepKey,
+  type WorkflowOutputSlot,
+} from "@bakery/contracts/workflow-compiler";
 import {
   documentOutputSlotsOf,
   planRuntimeFromSnapshot,
 } from "../workflow-adapter/plan-state.ts";
 
-export async function declaredDocumentKind(
+export async function declaredDocumentSlot(
   transaction: PgTransactionClient,
   organizationId: string,
   runStepId: string,
-): Promise<string | undefined> {
+): Promise<WorkflowOutputSlot | undefined> {
   const row = (await transaction.query<
     { step_key: string; snapshot: Record<string, unknown> | null }
   >(
@@ -25,5 +28,5 @@ export async function declaredDocumentKind(
   }
   const runtime = await planRuntimeFromSnapshot(row.snapshot);
   const { qualifiedId } = parseStepKey(row.step_key);
-  return documentOutputSlotsOf(runtime.document).get(qualifiedId)?.kind;
+  return documentOutputSlotsOf(runtime.document).get(qualifiedId);
 }
