@@ -2042,6 +2042,8 @@ export type ContractOutputName =
   | "WorkflowOrigin"
   | "WorkflowPreset"
   | "WorkflowPresetAvailability"
+  | "WorkflowPresetMedia"
+  | "WorkflowPresetMediaConnection"
   | "WorkflowPresetStep"
   | "WorkflowProposalStepChange"
   | "WorkflowStepBinding"

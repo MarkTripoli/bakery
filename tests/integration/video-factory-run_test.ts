@@ -922,6 +922,51 @@ Deno.test("a video run names its media connection when two offer the tools and a
     assertEquals(bound.rows.map((row) => row.connection_id), [second]);
   }, { env: presetBudgetEnv }));
 
+Deno.test("the video preset read lists the connections that can make it, counts the short ones and names the tools (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const first = await registerMediaConnection(fixture);
+    const second = await registerMediaConnection(fixture);
+    const short = await registerMediaConnection(fixture);
+    await fixture.pgDatabase.query(
+      "update bakery.mcp_connections set label = 'Studio' where id = $1",
+      [second],
+    );
+    await fixture.pgDatabase.query(
+      'update bakery.mcp_connections set enabled_capabilities = \'["generate_clip","clip_status","voiceover"]\'::jsonb where id = $1',
+      [short],
+    );
+    await videoWorld(fixture);
+    const page = await expectJson<{
+      items: {
+        id: string;
+        availability: {
+          reasons: string[];
+          media?: {
+            connections: { id: string; name: string }[];
+            missingToolCount: number;
+            tools: string[];
+          };
+        } | null;
+      }[];
+    }>(await apiCall(fixture, fixture, "GET", "/v1/workflow-presets"), 200);
+    const video = page.items.find((item) => item.id === "video-factory");
+    assertEquals(video?.availability?.media, {
+      connections: [{ id: first, name: "Media" }, {
+        id: second,
+        name: "Studio",
+      }],
+      missingToolCount: 1,
+      tools: ["generate_clip", "render", "voiceover"],
+    });
+    assertEquals(
+      video?.availability?.reasons.includes("media_connection_ambiguous"),
+      true,
+    );
+    const content = page.items.find((item) => item.id === "content-factory");
+    assertEquals(content === undefined, false);
+    assertEquals(content?.availability?.media, undefined);
+  }, { env: presetBudgetEnv }));
+
 Deno.test("the video read shows spend against the cap, the six stages, each scene and every cut (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const media = mediaStandIn();

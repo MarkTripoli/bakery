@@ -33762,12 +33762,14 @@ const transportSchemas = {
       "fields": [
         "status",
         "reasons",
-        "minimumBudgetLimitUsd"
+        "minimumBudgetLimitUsd",
+        "media"
       ],
       "fieldTypes": {
         "status": "enum(ready|setup_required)",
         "reasons": "enum(no_active_profile|repository_archived|coding_agent_unbound|coding_agent_disabled|coding_agent_unbilled|coding_agent_capability_denied|coding_agent_unpriced|review_agent_unavailable|repair_agent_unavailable|profile_effect_denied|required_check_missing|budget_below_reservation|budget_policy_unavailable|application_archived|default_writer_agent_unset|default_writer_agent_unusable|default_reviewer_agent_unset|default_reviewer_agent_unusable|media_connection_missing|media_connection_ambiguous)[]",
-        "minimumBudgetLimitUsd": "decimal|null"
+        "minimumBudgetLimitUsd": "decimal|null",
+        "media": "WorkflowPresetMedia"
       },
       "bounds": {
         "reasonsMaxItems": 18
@@ -33779,11 +33781,55 @@ const transportSchemas = {
       "fieldDescriptions": {
         "status": "ready when admission would accept the preset, otherwise setup_required.",
         "reasons": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository.",
-        "minimumBudgetLimitUsd": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent."
+        "minimumBudgetLimitUsd": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent.",
+        "media": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media."
       },
       "optionalFields": [
-        "minimumBudgetLimitUsd"
+        "minimumBudgetLimitUsd",
+        "media"
       ]
+    },
+    "WorkflowPresetMedia": {
+      "fields": [
+        "connections",
+        "missingToolCount",
+        "tools"
+      ],
+      "fieldTypes": {
+        "connections": "WorkflowPresetMediaConnection[]",
+        "missingToolCount": "integer",
+        "tools": "string[]"
+      },
+      "bounds": {
+        "connectionsMaxItems": 50,
+        "toolsMaxItems": 32
+      },
+      "fieldBounds": {
+        "missingToolCount": {
+          "min": 0
+        }
+      },
+      "description": "The media connection choice for a preset that makes media: the enabled organization connections that offer every media tool it needs, the count of those that offer only some, and the tool names it needs.",
+      "fieldDescriptions": {
+        "connections": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one.",
+        "missingToolCount": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it.",
+        "tools": "Names of the media tools the preset calls, sorted."
+      }
+    },
+    "WorkflowPresetMediaConnection": {
+      "fields": [
+        "id",
+        "name"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "name": "string"
+      },
+      "description": "One integration connection that can serve every media tool of a preset.",
+      "fieldDescriptions": {
+        "id": "Integration connection id that runs.create mediaConnectionId accepts.",
+        "name": "The connection label an administrator gave it."
+      }
     },
     "WorkflowPreset": {
       "fields": [

@@ -9235,5 +9235,14 @@
   "tasks.stepApproval.video.changesField": "⟪What to change⟫",
   "tasks.stepApproval.video.changesRequired": "⟪Say what to change.⟫",
   "tasks.stepApproval.video.rejectTitle": "⟪Reject the video?⟫",
-  "tasks.stepApproval.video.rejected": "⟪{name} rejected the video.⟫"
+  "tasks.stepApproval.video.rejected": "⟪{name} rejected the video.⟫",
+  "tasks.composer.media.label": "⟪Media connection⟫",
+  "tasks.composer.media.help": "⟪The connection that makes the images, clips and voiceover.⟫",
+  "tasks.composer.media.placeholder": "⟪Choose a connection⟫",
+  "tasks.composer.media.chooseError": "⟪Choose a media connection.⟫",
+  "tasks.composer.media.only": "⟪Makes media with {connection}.⟫",
+  "tasks.composer.media.missingTool": "⟪{count, plural, one {# more connection is missing a tool this workflow needs.} other {# more connections are missing a tool this workflow needs.}}⟫",
+  "tasks.composer.media.none": "⟪No media connection can make videos yet. It needs {tools}.⟫",
+  "tasks.composer.media.add": "⟪Add a connection⟫",
+  "tasks.composer.media.unusable": "⟪{connection} can't make videos right now. It needs {tools}.⟫"
 }

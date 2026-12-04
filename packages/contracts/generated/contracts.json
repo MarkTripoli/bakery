@@ -274135,6 +274135,61 @@
                   "description": "Null indicates that the value is unavailable."
                 }
               ]
+            },
+            "media": {
+              "description": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media.",
+              "type": "object",
+              "properties": {
+                "connections": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Integration connection id that runs.create mediaConnectionId accepts."
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "The connection label an administrator gave it."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. Each array item follows this format."
+                  },
+                  "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. WorkflowPresetMedia.connections must contain at most 50 items."
+                },
+                "missingToolCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it. WorkflowPresetMedia.missingToolCount must be at least 0."
+                },
+                "tools": {
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Names of the media tools the preset calls, sorted. Each array item follows this format."
+                  },
+                  "description": "Names of the media tools the preset calls, sorted. WorkflowPresetMedia.tools must contain at most 32 items."
+                }
+              },
+              "required": [
+                "connections",
+                "missingToolCount",
+                "tools"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -274143,6 +274198,85 @@
           ],
           "additionalProperties": false,
           "description": "Whether a preset can be admitted right now. setup_required lists every admission rule that would reject the run, so the composer can name what is missing before submit."
+        },
+        "WorkflowPresetMedia": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "connections": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Integration connection id that runs.create mediaConnectionId accepts."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The connection label an administrator gave it."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. Each array item follows this format."
+              },
+              "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. WorkflowPresetMedia.connections must contain at most 50 items."
+            },
+            "missingToolCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it. WorkflowPresetMedia.missingToolCount must be at least 0."
+            },
+            "tools": {
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Names of the media tools the preset calls, sorted. Each array item follows this format."
+              },
+              "description": "Names of the media tools the preset calls, sorted. WorkflowPresetMedia.tools must contain at most 32 items."
+            }
+          },
+          "required": [
+            "connections",
+            "missingToolCount",
+            "tools"
+          ],
+          "additionalProperties": false,
+          "description": "The media connection choice for a preset that makes media: the enabled organization connections that offer every media tool it needs, the count of those that offer only some, and the tool names it needs."
+        },
+        "WorkflowPresetMediaConnection": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Integration connection id that runs.create mediaConnectionId accepts."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The connection label an administrator gave it."
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "additionalProperties": false,
+          "description": "One integration connection that can serve every media tool of a preset."
         },
         "WorkflowPreset": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -274277,6 +274411,61 @@
                           "description": "Null indicates that the value is unavailable."
                         }
                       ]
+                    },
+                    "media": {
+                      "description": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media.",
+                      "type": "object",
+                      "properties": {
+                        "connections": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                "description": "Integration connection id that runs.create mediaConnectionId accepts."
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 65536,
+                                "description": "The connection label an administrator gave it."
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. Each array item follows this format."
+                          },
+                          "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. WorkflowPresetMedia.connections must contain at most 50 items."
+                        },
+                        "missingToolCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it. WorkflowPresetMedia.missingToolCount must be at least 0."
+                        },
+                        "tools": {
+                          "maxItems": 32,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Names of the media tools the preset calls, sorted. Each array item follows this format."
+                          },
+                          "description": "Names of the media tools the preset calls, sorted. WorkflowPresetMedia.tools must contain at most 32 items."
+                        }
+                      },
+                      "required": [
+                        "connections",
+                        "missingToolCount",
+                        "tools"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -274596,6 +274785,61 @@
                                 "description": "Null indicates that the value is unavailable."
                               }
                             ]
+                          },
+                          "media": {
+                            "description": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media.",
+                            "type": "object",
+                            "properties": {
+                              "connections": {
+                                "maxItems": 50,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                      "description": "Integration connection id that runs.create mediaConnectionId accepts."
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "maxLength": 65536,
+                                      "description": "The connection label an administrator gave it."
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. Each array item follows this format."
+                                },
+                                "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. WorkflowPresetMedia.connections must contain at most 50 items."
+                              },
+                              "missingToolCount": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it. WorkflowPresetMedia.missingToolCount must be at least 0."
+                              },
+                              "tools": {
+                                "maxItems": 32,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 65536,
+                                  "description": "Names of the media tools the preset calls, sorted. Each array item follows this format."
+                                },
+                                "description": "Names of the media tools the preset calls, sorted. WorkflowPresetMedia.tools must contain at most 32 items."
+                              }
+                            },
+                            "required": [
+                              "connections",
+                              "missingToolCount",
+                              "tools"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -532161,6 +532405,61 @@
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "media": {
+          "description": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media.",
+          "type": "object",
+          "properties": {
+            "connections": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Integration connection id that runs.create mediaConnectionId accepts."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The connection label an administrator gave it."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. Each array item follows this format."
+              },
+              "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. WorkflowPresetMedia.connections must contain at most 50 items."
+            },
+            "missingToolCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it. WorkflowPresetMedia.missingToolCount must be at least 0."
+            },
+            "tools": {
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Names of the media tools the preset calls, sorted. Each array item follows this format."
+              },
+              "description": "Names of the media tools the preset calls, sorted. WorkflowPresetMedia.tools must contain at most 32 items."
+            }
+          },
+          "required": [
+            "connections",
+            "missingToolCount",
+            "tools"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -532169,6 +532468,85 @@
       ],
       "additionalProperties": false,
       "description": "Whether a preset can be admitted right now. setup_required lists every admission rule that would reject the run, so the composer can name what is missing before submit."
+    },
+    "WorkflowPresetMedia": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "connections": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Integration connection id that runs.create mediaConnectionId accepts."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The connection label an administrator gave it."
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. Each array item follows this format."
+          },
+          "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. WorkflowPresetMedia.connections must contain at most 50 items."
+        },
+        "missingToolCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it. WorkflowPresetMedia.missingToolCount must be at least 0."
+        },
+        "tools": {
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Names of the media tools the preset calls, sorted. Each array item follows this format."
+          },
+          "description": "Names of the media tools the preset calls, sorted. WorkflowPresetMedia.tools must contain at most 32 items."
+        }
+      },
+      "required": [
+        "connections",
+        "missingToolCount",
+        "tools"
+      ],
+      "additionalProperties": false,
+      "description": "The media connection choice for a preset that makes media: the enabled organization connections that offer every media tool it needs, the count of those that offer only some, and the tool names it needs."
+    },
+    "WorkflowPresetMediaConnection": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Integration connection id that runs.create mediaConnectionId accepts."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The connection label an administrator gave it."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "One integration connection that can serve every media tool of a preset."
     },
     "WorkflowPreset": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -532303,6 +532681,61 @@
                       "description": "Null indicates that the value is unavailable."
                     }
                   ]
+                },
+                "media": {
+                  "description": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media.",
+                  "type": "object",
+                  "properties": {
+                    "connections": {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Integration connection id that runs.create mediaConnectionId accepts."
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The connection label an administrator gave it."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. Each array item follows this format."
+                      },
+                      "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. WorkflowPresetMedia.connections must contain at most 50 items."
+                    },
+                    "missingToolCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it. WorkflowPresetMedia.missingToolCount must be at least 0."
+                    },
+                    "tools": {
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Names of the media tools the preset calls, sorted. Each array item follows this format."
+                      },
+                      "description": "Names of the media tools the preset calls, sorted. WorkflowPresetMedia.tools must contain at most 32 items."
+                    }
+                  },
+                  "required": [
+                    "connections",
+                    "missingToolCount",
+                    "tools"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -532624,6 +533057,61 @@
                             "description": "Null indicates that the value is unavailable."
                           }
                         ]
+                      },
+                      "media": {
+                        "description": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media.",
+                        "type": "object",
+                        "properties": {
+                          "connections": {
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "description": "Integration connection id that runs.create mediaConnectionId accepts."
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 65536,
+                                  "description": "The connection label an administrator gave it."
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. Each array item follows this format."
+                            },
+                            "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. WorkflowPresetMedia.connections must contain at most 50 items."
+                          },
+                          "missingToolCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it. WorkflowPresetMedia.missingToolCount must be at least 0."
+                          },
+                          "tools": {
+                            "maxItems": 32,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Names of the media tools the preset calls, sorted. Each array item follows this format."
+                            },
+                            "description": "Names of the media tools the preset calls, sorted. WorkflowPresetMedia.tools must contain at most 32 items."
+                          }
+                        },
+                        "required": [
+                          "connections",
+                          "missingToolCount",
+                          "tools"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [

@@ -19,7 +19,7 @@ import {
 import { compileWorkflowDocumentDetailed } from "@bakery/contracts/workflow-compiler";
 import { defaultWorkflowCompilerCatalog } from "@bakery/contracts/workflow-compiler/default-catalog";
 import { toolCostCeilingMicroUsd } from "./tool-cost-ceiling.ts";
-import { findMediaConnection, presetDeclaresMedia } from "./preset-media.ts";
+import { presetDeclaresMedia, readMediaChoice } from "./preset-media.ts";
 import type { BudgetRuntimeConfig } from "@bakery/config";
 import { selectStepAgentVersion } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
@@ -415,15 +415,11 @@ export async function presetAvailability(
   if (!budgetPolicyUsable(budgetPolicy)) {
     reasons.add("budget_policy_unavailable");
   }
-  if (presetDeclaresMedia(preset)) {
-    const media = await findMediaConnection(
-      transaction,
-      organizationId,
-      preset,
-    );
-    if ("problem" in media && media.problem !== "media_connection_unusable") {
-      reasons.add(media.problem);
-    }
+  const media = presetDeclaresMedia(preset)
+    ? await readMediaChoice(transaction, organizationId, preset)
+    : null;
+  if (media?.problem && media.problem !== "media_connection_unusable") {
+    reasons.add(media.problem);
   }
 
   if (needsRepository && config === null) {
@@ -573,6 +569,13 @@ export async function presetAvailability(
     status: ordered.length === 0 ? "ready" : "setup_required",
     reasons: ordered,
     minimumBudgetLimitUsd,
+    ...(media === null ? {} : {
+      media: {
+        connections: [...media.connections],
+        missingToolCount: media.missingToolCount,
+        tools: [...media.tools],
+      },
+    }),
   };
 }
 

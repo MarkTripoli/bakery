@@ -147,6 +147,56 @@ export async function findMediaConnection(
   return chooseMediaConnection(tools, offered.rows, chosenId);
 }
 
+export type MediaChoiceFacts = Readonly<{
+  connections: readonly Readonly<{ id: string; name: string }>[];
+  missingToolCount: number;
+  tools: readonly string[];
+  problem: MediaConnectionProblem | null;
+}>;
+
+const MEDIA_CONNECTIONS_LISTED = 50;
+
+export async function readMediaChoice(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  preset: WorkflowPresetDefinition,
+): Promise<MediaChoiceFacts> {
+  const tools = presetMediaTools(preset);
+  const found = await transaction.query<
+    { id: string; label: string; usable: boolean }
+  >(
+    `select c.id, c.label,
+            (c.enabled_capabilities @> $2::jsonb and offered.count = cardinality($3::text[])) as usable
+       from bakery.mcp_connections c
+       join lateral (
+         select manifest from bakery.mcp_capability_snapshots
+          where organization_id = c.organization_id and connection_id = c.id
+          order by observed_at desc, id desc limit 1
+       ) s on true
+       cross join lateral (
+         select count(distinct tool ->> 'name') as count
+           from jsonb_array_elements(coalesce(s.manifest -> 'tools', '[]'::jsonb)) tool
+          where tool ->> 'name' = any($3::text[])
+       ) offered
+      where c.organization_id = $1 and c.status = 'enabled'
+        and c.owner_principal_id is null
+        and (offered.count > 0 or c.enabled_capabilities ?| $3::text[])
+      order by c.label, c.id`,
+    [organizationId, JSON.stringify(tools), tools],
+  );
+  const usable = found.rows.filter((row) => row.usable);
+  const choice = chooseMediaConnection(tools, usable);
+  return {
+    connections: usable.slice(0, MEDIA_CONNECTIONS_LISTED).map((row) => ({
+      id: row.id,
+      name: row.label,
+    })),
+    missingToolCount: found.rows.length - usable.length,
+    tools,
+    problem: "problem" in choice ? choice.problem : null,
+  };
+}
+
 export async function bindPresetMedia(
   transaction: PgTransactionClient,
   facts: Readonly<{

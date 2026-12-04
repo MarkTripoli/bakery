@@ -9235,5 +9235,14 @@
   "tasks.stepApproval.video.changesField": "⟦Ŵĥàŧ ŧô çĥàñĝë ŧë⟧",
   "tasks.stepApproval.video.changesRequired": "⟦Šàÿ ŵĥàŧ ŧô çĥàñĝë. ŧëšŧ⟧",
   "tasks.stepApproval.video.rejectTitle": "⟦Ŕëĵëçŧ ŧĥë ṽïðëô? ŧëš⟧",
-  "tasks.stepApproval.video.rejected": "⟦{name} ŕëĵëçŧëð ŧĥë ṽïðëô. ŧëšŧ çô⟧"
+  "tasks.stepApproval.video.rejected": "⟦{name} ŕëĵëçŧëð ŧĥë ṽïðëô. ŧëšŧ çô⟧",
+  "tasks.composer.media.label": "⟦Ṁëðïà çôññëçŧïôñ ŧëš⟧",
+  "tasks.composer.media.help": "⟦Ŧĥë çôññëçŧïôñ ŧĥàŧ ɱàķëš ŧĥë ïɱàĝëš, çļïþš àñð ṽôïçëôṽëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.composer.media.placeholder": "⟦Çĥôôšë à çôññëçŧïôñ ŧëšŧ⟧",
+  "tasks.composer.media.chooseError": "⟦Çĥôôšë à ɱëðïà çôññëçŧïôñ. ŧëšŧ çô⟧",
+  "tasks.composer.media.only": "⟦Ṁàķëš ɱëðïà ŵïŧĥ {connection}. ŧëšŧ çôþ⟧",
+  "tasks.composer.media.missingTool": "⟦{count, plural, one {# more connection is missing a tool this workflow needs.} other {# more connections are missing a tool this workflow needs.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.composer.media.none": "⟦Ñô ɱëðïà çôññëçŧïôñ çàñ ɱàķë ṽïðëôš ÿëŧ. Ïŧ ñëëðš {tools}. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.composer.media.add": "⟦Àðð à çôññëçŧïôñ ŧëš⟧",
+  "tasks.composer.media.unusable": "⟦{connection} çàñ'ŧ ɱàķë ṽïðëôš ŕïĝĥŧ ñôŵ. Ïŧ ñëëðš {tools}. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }

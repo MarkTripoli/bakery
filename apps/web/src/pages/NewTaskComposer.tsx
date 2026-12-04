@@ -20,6 +20,7 @@ import * as UI from "@bakery/ui";
 import type { RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
+  effectiveAccessQueryOptions,
   repositoriesListQueryOptions,
   workflowPresetsQueryOptions,
 } from "../api/query.ts";
@@ -57,6 +58,12 @@ import {
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
 import { LoadFailed, OfflineRead, useOffline } from "../shell/offline-read.tsx";
+import {
+  MEDIA_SETUP_REASONS,
+  MediaConnectionField,
+  mediaRefusal,
+  mediaToolList,
+} from "./task-composer-media.tsx";
 
 type Values = UI.TaskComposerValues;
 
@@ -190,6 +197,10 @@ export function NewTaskComposer(
   const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
   const [descriptionRefusals, setDescriptionRefusals] = useState(0);
   const [briefMissing, setBriefMissing] = useState(false);
+  const [mediaConnectionId, setMediaConnectionId] = useState("");
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const refusedTaskId = useRef<string | null>(null);
+  const refusedConversationId = useRef<string | null>(null);
   const [approval, setApproval] = useState(
     () => kept?.approval ?? initial?.submission?.run?.gates !== "none",
   );
@@ -201,6 +212,11 @@ export function NewTaskComposer(
     };
   }, []);
 
+  const access = useQuery({
+    ...effectiveAccessQueryOptions(api, scope),
+    enabled: organizationId !== null,
+  });
+  const admin = !access.isError && access.data?.role === "admin";
   const repositories = useQuery({
     ...repositoriesListQueryOptions(api, scope, { limit: 100 }),
     enabled: organizationId !== null,
@@ -219,6 +235,8 @@ export function NewTaskComposer(
   const preset = presets.data?.items.find((item) =>
     item.id === values.presetId
   );
+  const media = preset?.availability?.media;
+  const mediaConnections = media?.connections ?? [];
   const declaresGates = preset !== undefined &&
     presetDeclaresGates(preset.definition);
   const repositoryFree = preset !== undefined &&
@@ -241,6 +259,8 @@ export function NewTaskComposer(
     if (field === "repositoryId") setBranchChangedFor(null);
     if (field === "presetId") {
       setBriefMissing(false);
+      setMediaError(null);
+      setMediaConnectionId("");
       if (isRepositoryFreePreset(value)) setBranchChangedFor(null);
     }
     setValues((current) => {
@@ -284,7 +304,9 @@ export function NewTaskComposer(
   const setupReasons = !planning && (repository || repositoryFree) &&
       preset?.availability
     ? composerSetupReasons(
-      preset.availability.reasons,
+      preset.availability.reasons.filter((reason) =>
+        media === undefined || !MEDIA_SETUP_REASONS.includes(reason)
+      ),
       values.budget,
       preset.availability.minimumBudgetLimitUsd ?? null,
     )
@@ -339,6 +361,17 @@ export function NewTaskComposer(
       );
     }
     const taskId = created.data.id;
+    return await start(current, taskId, created.data.conversationId);
+  };
+
+  const start = async (
+    current: IntentRecord<ComposerSubmission> & {
+      submission: ComposerSubmission;
+    },
+    taskId: string,
+    conversationId: string,
+  ) => {
+    if (organizationId === null) return;
     const { brief } = current.submission;
     const started = current.submission.run !== null
       ? await api.createRun({
@@ -351,7 +384,7 @@ export function NewTaskComposer(
       ? null
       : await api.createMessage({
         organizationId,
-        conversationId: created.data.conversationId,
+        conversationId,
         idempotencyKey: messageIdempotencyKey(current.intent),
         input: {
           body: brief,
@@ -364,6 +397,30 @@ export function NewTaskComposer(
       started && !started.ok && classifyFailure(started.error) === "unknown"
     ) {
       return setPhase("unknown");
+    }
+    const refusedTools = started && !started.ok && media !== undefined
+      ? mediaRefusal(started.error)
+      : null;
+    if (refusedTools !== null && media !== undefined) {
+      if (intentKey !== null) clearIntent(store, intentKey);
+      record.current = null;
+      refusedTaskId.current = taskId;
+      refusedConversationId.current = conversationId;
+      const chosen = mediaConnections.find((connection) =>
+        connection.id === current.submission.run?.mediaConnectionId
+      ) ?? (mediaConnections.length === 1 ? mediaConnections[0] : undefined);
+      const tools = refusedTools.length > 0 ? refusedTools : media.tools;
+      setMediaError(
+        chosen === undefined
+          ? t("tasks.composer.media.none", {
+            tools: mediaToolList(locale, tools),
+          })
+          : t("tasks.composer.media.unusable", {
+            connection: chosen.name,
+            tools: mediaToolList(locale, tools),
+          }),
+      );
+      return setPhase("idle");
     }
     // Keep the observed refusal on the draft detail, including after reload.
     if (started && !started.ok && principalId !== null) {
@@ -427,6 +484,7 @@ export function NewTaskComposer(
           presetId,
           executionMode: "cloud_only" as const,
           budgetLimitUsd: values.budget.trim(),
+          ...(mediaConnections.length > 1 ? { mediaConnectionId } : {}),
         },
       } satisfies ComposerSubmission
       : null;
@@ -448,6 +506,18 @@ export function NewTaskComposer(
       setDescriptionRefusals((count) => count + 1);
       return setBriefMissing(true);
     }
+    if (repositoryFree && media !== undefined) {
+      if (mediaConnections.length === 0) {
+        return setMediaError(
+          t("tasks.composer.media.none", {
+            tools: mediaToolList(locale, media.tools),
+          }),
+        );
+      }
+      if (mediaConnections.length > 1 && mediaConnectionId === "") {
+        return setMediaError(t("tasks.composer.media.chooseError"));
+      }
+    }
     const submission = repositoryFree
       ? writingTask(preset.id)
       : repositoryTask();
@@ -456,6 +526,13 @@ export function NewTaskComposer(
     const next = { intent: fresh.intent, submission };
     record.current = next;
     saveIntent(store, intentKey, next);
+    const taskId = refusedTaskId.current;
+    const conversationId = refusedConversationId.current;
+    if (taskId !== null && conversationId !== null && submission.run) {
+      setPhase("submitting");
+      void start(next, taskId, conversationId);
+      return;
+    }
     void send(next);
   };
 
@@ -610,6 +687,21 @@ export function NewTaskComposer(
           })
           : undefined}
         descriptionRefusals={descriptionRefusals}
+        mediaConnection={media === undefined ? undefined : (
+          <MediaConnectionField
+            admin={admin}
+            choice={media}
+            chosenId={mediaConnectionId}
+            disabled={phase !== "idle" || view !== "ready"}
+            error={mediaError}
+            locale={locale}
+            onChoose={(id) => {
+              setMediaConnectionId(id);
+              setMediaError(null);
+            }}
+            t={t}
+          />
+        )}
         titleError={titleCount === null
           ? undefined
           : t("tasks.composer.titleTooLong", { count: titleCount })}
