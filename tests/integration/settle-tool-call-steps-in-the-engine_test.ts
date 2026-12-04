@@ -247,7 +247,7 @@ Deno.test("a tool.call write the provider refuses fails the step with a fixed co
     assertEquals(effects.length, 1);
     assertEquals(effects[0].status, "failed");
     assertEquals(await reservationsOf(fixture, seeded.job.runId), [
-      { status: "settled", reserved: "0.100000", settled: "0.000000" },
-      { status: "settled", reserved: "0.100000", settled: "0.000000" },
+      { status: "settled", reserved: "0.100000", settled: "0.100000" },
+      { status: "settled", reserved: "0.100000", settled: "0.100000" },
     ]);
   }));

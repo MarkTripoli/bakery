@@ -213,6 +213,7 @@ export function createMcpEffectPort(
   deps: Readonly<{
     database: PgDatabase;
     mcp: McpInvokeDeps;
+    onSend?: (effect: ExternalEffectRow) => Promise<void>;
   }>,
 ): McpEffectPort {
   async function factsOf(effect: ExternalEffectRow): Promise<Facts | null> {
@@ -354,6 +355,9 @@ export function createMcpEffectPort(
       stepKey: facts.stepKey,
       startedByPrincipalId: effect.requestingPrincipalId,
       signal,
+      ...(deps.onSend === undefined
+        ? {}
+        : { onSend: () => deps.onSend!(effect) }),
     });
   }
 

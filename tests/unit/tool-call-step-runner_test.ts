@@ -3,6 +3,7 @@ import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   createToolCallStepRunner,
   toolCallEffectKey,
+  type ToolCallSendState,
 } from "../../apps/server/src/modules/tool-call/tool-call-step.ts";
 import { composeEngineStepRunners } from "../../apps/server/src/modules/workflow-adapter/engine-steps.ts";
 import type { EngineStepRequest } from "../../apps/server/src/modules/workflow-adapter/engine-steps.ts";
@@ -37,8 +38,18 @@ const validInput = {
 
 // A runner whose connection lookup is faked; the gate itself is exercised by the
 // integration lane. These cases never reach it: each is refused before a send.
-function runner(kind: "integration" | "mcp" | null) {
+function sendState(sent: boolean): ToolCallSendState {
+  return {
+    markStep: () => Promise.resolve(),
+    markStepId: () => Promise.resolve(),
+    wasSent: () => Promise.resolve(sent),
+    credentialRevoked: () => Promise.resolve(false),
+  };
+}
+
+function runner(kind: "integration" | "mcp" | null, sent = false) {
   return createToolCallStepRunner({
+    sendState: sendState(sent),
     database: {} as never,
     registry: { integrations: [] } as never,
     providerRequests: {} as never,
@@ -142,4 +153,33 @@ Deno.test("composed runners hand each action to its owner", async () => {
     orphan.kind === "failed" && orphan.code,
     "ENGINE_STEP_UNAVAILABLE",
   );
+});
+
+Deno.test("each refusal point frees the hold before a send and charges it after one", async () => {
+  const { toolVersion: _version, ...noVersion } = validInput;
+  const points: [string, "integration" | "mcp" | null, EngineStepRequest][] = [
+    [
+      "TOOL_CALL_ACTION_UNKNOWN",
+      "integration",
+      request(validInput, "delivery.deploy"),
+    ],
+    ["TOOL_CALL_INPUT_INVALID", "integration", request({})],
+    ["TOOL_CALL_CONNECTION_NOT_FOUND", null, request(validInput)],
+    ["TOOL_CALL_MCP_UNAVAILABLE", "mcp", request(validInput)],
+    ["TOOL_CALL_INPUT_INVALID", "integration", request(noVersion)],
+    ["TOOL_CALL_ARGUMENTS_REFUSED", "integration", request(validInput)],
+  ];
+  for (const [code, kind, step] of points) {
+    for (const sent of [false, true]) {
+      const result = await runner(kind, sent).run(step);
+      const expected = sent && code === "TOOL_CALL_ARGUMENTS_REFUSED"
+        ? "TOOL_CALL_PROVIDER_FAILED_UNPROCESSABLE"
+        : code;
+      assertEquals(
+        result.kind === "failed" && [result.code, result.freesHold],
+        [expected, !sent],
+        code + (sent ? " after send" : " before send"),
+      );
+    }
+  }
 });

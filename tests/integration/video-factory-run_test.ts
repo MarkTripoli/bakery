@@ -5,7 +5,11 @@ import { freeformOutcome } from "../../apps/worker/src/harness-freeform.ts";
 import type { WorkerResultRequest } from "../../apps/worker/src/types.ts";
 import { createArtifactPublishStepRunner } from "../../apps/server/src/modules/work/artifact-publish-step.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
-import { composeEngineStepRunners } from "../../apps/server/src/modules/workflow-adapter/engine-steps.ts";
+import {
+  composeEngineStepRunners,
+  type EngineStepRequest,
+  type EngineStepRunner,
+} from "../../apps/server/src/modules/workflow-adapter/engine-steps.ts";
 import { createToolCallStepRunner } from "../../apps/server/src/modules/tool-call/tool-call-step.ts";
 import { createPostgresMcpPinnedStatePort } from "../../apps/server/src/modules/mcp/postgres.ts";
 import { createRemoteMcpToolTransport } from "../../apps/server/src/modules/mcp/tool-transport.ts";
@@ -358,6 +362,62 @@ async function decide(
   );
 }
 
+function beforeEachCall(
+  before: ((request: EngineStepRequest) => Promise<void>) | undefined,
+  runner: EngineStepRunner,
+): EngineStepRunner {
+  return before === undefined ? runner : {
+    handles: runner.handles,
+    async run(request) {
+      await before(request);
+      return await runner.run(request);
+    },
+  };
+}
+
+async function revokeMediaCredential(
+  fixture: WorkerFixture,
+  connectionId: string,
+) {
+  const secretId = crypto.randomUUID();
+  await fixture.pgDatabase.query(
+    "insert into bakery.secrets (id, organization_id, name, revoked_at) values ($1, $2, 'Media credential', now())",
+    [secretId, fixture.organizationId],
+  );
+  await fixture.pgDatabase.query(
+    "update bakery.mcp_connections set secret_id = $2 where id = $1",
+    [connectionId, secretId],
+  );
+  return async () => {
+    await fixture.pgDatabase.query(
+      "update bakery.mcp_connections set secret_id = null where secret_id = $1",
+      [secretId],
+    );
+    await fixture.pgDatabase.query("delete from bakery.secrets where id = $1", [
+      secretId,
+    ]);
+  };
+}
+
+type SceneRead = {
+  spentUsd: string;
+  scenes: {
+    number: number;
+    state: string;
+    reason: string | null;
+    costUsd: string | null;
+  }[];
+};
+
+async function stepCharges(fixture: WorkerFixture, runId: string) {
+  return (await fixture.pgDatabase.query<
+    { step_key: string; status: string; settled: string | null }
+  >(
+    "select s.step_key, s.status, r.settled_usd::text as settled from bakery.run_steps s join bakery.budget_reservations r on r.organization_id = s.organization_id and r.run_step_id = s.id join bakery.budget_accounts a on a.id = r.budget_account_id and a.scope = 'run' where s.run_id = $1 and s.step_key ~ '(clip|voiceover|render)(@[0-9]+)?$' order by s.step_key",
+    [runId],
+  )).rows;
+}
+
 async function driveRun(
   fixture: WorkerFixture,
   media: ReturnType<typeof mediaStandIn>,
@@ -369,9 +429,10 @@ async function driveRun(
     returnedFile?: ReturnedFileLimits;
     fileFetch?: typeof fetch;
     storyboard?: string;
+    beforeToolCall?: (request: EngineStepRequest) => Promise<void>;
   }> = {},
 ) {
-  const { storyboard, ...toolCall } = options;
+  const { storyboard, beforeToolCall, ...toolCall } = options;
   const limits = toolCall.returnedFile ?? DEFAULT_RETURNED_FILE_LIMITS;
   const mcpDb = openDatabase(readTestDatabaseConfig().databaseUrl);
   try {
@@ -381,21 +442,24 @@ async function driveRun(
       budgetPolicy: presetBudgetPolicy,
       engineSteps: composeEngineStepRunners([
         createArtifactPublishStepRunner({ database: fixture.pgDatabase }),
-        createToolCallStepRunner({
-          database: fixture.pgDatabase,
-          registry: { integrations: [] } as never,
-          providerRequests: {} as never,
-          ...toolCall,
-          mcp: {
-            pinnedState: createPostgresMcpPinnedStatePort(mcpDb),
-            transport: createRemoteMcpToolTransport({
-              database: fixture.pgDatabase,
-              secretsKey: undefined,
-              transport: media.transport,
-              maxResultBytes: returnedFileAnswerMaxBytes(limits),
-            }),
-          },
-        }),
+        beforeEachCall(
+          beforeToolCall,
+          createToolCallStepRunner({
+            database: fixture.pgDatabase,
+            registry: { integrations: [] } as never,
+            providerRequests: {} as never,
+            ...toolCall,
+            mcp: {
+              pinnedState: createPostgresMcpPinnedStatePort(mcpDb),
+              transport: createRemoteMcpToolTransport({
+                database: fixture.pgDatabase,
+                secretsKey: undefined,
+                transport: media.transport,
+                maxResultBytes: returnedFileAnswerMaxBytes(limits),
+              }),
+            },
+          }),
+        ),
       ]),
     });
     const owner = await engine.acquireEngineOwner(
@@ -610,6 +674,136 @@ Deno.test("a clip refused before it was sent, on a stale classification, charges
       const failed = read.scenes.find((scene) => scene.state === "failed");
       assert(failed !== undefined, shown);
       assertEquals(Number(failed.costUsd ?? 0), 0, shown);
+      assertEquals(Number(read.spentUsd), 4, shown);
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a clip sent before its classification changed mid-render is still charged (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      let reclassified = false;
+      await driveRun(fixture, media, taskId, run.id, [], async () => {
+        if (reclassified) return;
+        reclassified = true;
+        await fixture.pgDatabase.query(
+          "update bakery.mcp_tool_classifications set snapshot_digest = repeat('d', 64) where tool_name = 'generate_clip'",
+        );
+      });
+      const read = await expectJson<SceneRead>(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${run.id}/media`),
+        200,
+      );
+      const charges = await stepCharges(fixture, run.id);
+      const shown = JSON.stringify({ read, charges, calls: media.calls });
+      const sent = media.calls.filter((call) => call.name === "generate_clip")
+        .length;
+      assert(reclassified && sent >= 1, shown);
+      const sentClips = charges.filter((row) =>
+        row.status === "failed" && Number(row.settled) > 0
+      );
+      assertEquals(sentClips.length, sent, shown);
+      for (const clip of sentClips) {
+        assertEquals(Number(clip.settled), 0.5, shown);
+      }
+      assertEquals(
+        read.scenes.filter((scene) => Number(scene.costUsd ?? 0) === 0.5)
+          .length,
+        sent,
+        shown,
+      );
+      assertEquals(Number(read.spentUsd), 4 + 0.5 * sent, shown);
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a voiceover reclassified as a read on a revoked credential is never sent and charges nothing (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      const connectionId = await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      let revoked = false;
+      let forget = async () => {};
+      await driveRun(fixture, media, taskId, run.id, [], undefined, {
+        beforeToolCall: async (request) => {
+          if (revoked || !/voiceover/.test(request.stepKey)) return;
+          revoked = true;
+          await fixture.pgDatabase.query(
+            "update bakery.mcp_tool_classifications set effect_class = 'read', effect_key_argument = null where tool_name = 'voiceover'",
+          );
+          forget = await revokeMediaCredential(fixture, connectionId);
+        },
+      }).finally(() => forget());
+      const charges = await stepCharges(fixture, run.id);
+      const error = (await fixture.pgDatabase.query<{ code: string | null }>(
+        "select error ->> 'code' as code from bakery.run_steps where run_id = $1 and step_key ~ 'voiceover$'",
+        [run.id],
+      )).rows;
+      const shown = JSON.stringify({ charges, error, calls: media.calls });
+      assert(revoked, shown);
+      assertEquals(
+        media.calls.filter((call) => call.name === "voiceover").length,
+        0,
+        shown,
+      );
+      const voiceover = charges.filter((row) =>
+        /voiceover$/.test(row.step_key)
+      );
+      assertEquals(
+        voiceover.map((row) => [row.status, Number(row.settled)]),
+        [["failed", 0]],
+        shown,
+      );
+      assertEquals(error.map((row) => row.code), [
+        "TOOL_CALL_MCP_CREDENTIAL_REVOKED",
+      ], shown);
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a credential revoked before the first clip sends nothing, charges nothing and says so (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn();
+    try {
+      const connectionId = await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      const forget = await revokeMediaCredential(fixture, connectionId);
+      await driveRun(fixture, media, taskId, run.id, []).finally(forget);
+      const read = await expectJson<SceneRead>(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${run.id}/media`),
+        200,
+      );
+      const shown = JSON.stringify({ read, calls: media.calls });
+      assertEquals(media.calls.length, 0, shown);
+      const failed = read.scenes.filter((scene) => scene.state === "failed");
+      assert(failed.length >= 1, shown);
+      for (const scene of failed) {
+        assertEquals(
+          scene.reason,
+          "The media connection's credential was revoked, so this scene was not sent.",
+          shown,
+        );
+        assertEquals(Number(scene.costUsd ?? 0), 0, shown);
+      }
       assertEquals(Number(read.spentUsd), 4, shown);
     } finally {
       await media.close();

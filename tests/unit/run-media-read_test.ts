@@ -4,15 +4,14 @@ import {
   workflowPresetById,
   type WorkflowPresetDefinition,
 } from "../../packages/contracts/src/workflow-presets.ts";
-import { EFFECT_FAILURE_CODES } from "../../apps/server/src/modules/effects/schema.ts";
 import {
   chargedToolCostMicroUsd,
-  effectFailureFreesHold,
   reportedToolCostMicroUsd,
   toolCallReportedMicroUsd,
 } from "../../apps/server/src/modules/work/budget.ts";
 import {
   clipDurationMs,
+  CREDENTIAL_REVOKED_SCENE_REASON,
   mediaReadFor,
   mediaStages,
   plainReason,
@@ -23,14 +22,13 @@ import {
   storyboardTitles,
 } from "../../apps/server/src/modules/work/run-media-read.ts";
 import {
-  MCP_CALL_FAILURE_PHASES,
   mcpCallFailed,
-  TOOL_CALL_FAILURE_PHASES,
+  settleToolCallFailure,
+  TOOL_CALL_FAILURES,
   toolCallEffectFailed,
   toolCallFailed,
-  type ToolCallFailure,
 } from "../../apps/server/src/modules/tool-call/tool-call-step.ts";
-import type { McpToolCallFailure } from "../../apps/server/src/modules/mcp/tool-transport.ts";
+import { MCP_TOOL_CALL_FAILURES } from "../../apps/server/src/modules/mcp/tool-transport.ts";
 
 const videoPreset = workflowPresetById("video-factory")!;
 
@@ -248,37 +246,6 @@ Deno.test("a reported cost under the hold is charged and the rest released", () 
   assertEquals(hold - charged, 600_000n);
 });
 
-Deno.test("only a refusal or a call that never reached the provider frees the hold", () => {
-  const charged: Record<string, bigint> = {};
-  for (const code of EFFECT_FAILURE_CODES) {
-    charged[code] = chargedToolCostMicroUsd(
-      hold,
-      toolCallReportedMicroUsd({
-        kind: "failed",
-        freesHold: effectFailureFreesHold(code),
-      }),
-    );
-  }
-  for (
-    const code of [
-      "retry_exhausted",
-      "async_poll_failed",
-      "async_poll_canceled",
-      "async_poll_invalid",
-    ]
-  ) assertEquals(charged[code], hold, code);
-  for (const code of EFFECT_FAILURE_CODES) {
-    if (!code.startsWith("async_poll") && code !== "retry_exhausted") {
-      assertEquals(charged[code], 0n, code);
-    }
-  }
-  assertEquals(effectFailureFreesHold(null), false);
-  assertEquals(
-    chargedToolCostMicroUsd(hold, toolCallReportedMicroUsd({ kind: "failed" })),
-    hold,
-  );
-});
-
 Deno.test("an absurd reported cost is clamped to the hold and never throws", () => {
   for (const costUsd of [250_000_000, 1e300, Number.MAX_VALUE]) {
     const reported = toolCallReportedMicroUsd({
@@ -336,46 +303,54 @@ Deno.test("a scene's reason carries no internal codes (#442)", () => {
     plainReason("PROVIDER_FAILED: The tool render_video timed out"),
     "The tool render_video timed out",
   );
+  assertEquals(
+    plainReason("Missing required field (aspect_ratio)."),
+    "Missing required field (aspect_ratio).",
+  );
+  assertEquals(
+    plainReason("The clip needs a value (clip_length)"),
+    "The clip needs a value (clip_length)",
+  );
+  assertEquals(
+    plainReason("The render stopped (TOOL_CALL_MCP_TIMEOUT)."),
+    "The render stopped.",
+  );
+  assertEquals(
+    plainReason("The service refused the call (SOME_UPSTREAM_CODE)."),
+    "The service refused the call.",
+  );
+  assertEquals(plainReason("aspect_ratio"), "aspect_ratio");
+  assertEquals(plainReason("provider_not_sent"), null);
 });
 
 const chargedFor = (result: Parameters<typeof toolCallReportedMicroUsd>[0]) =>
   chargedToolCostMicroUsd(hold, toolCallReportedMicroUsd(result));
 
-Deno.test("every tool call failure frees the hold before anything is sent and charges it after", () => {
-  const beforeSend: ToolCallFailure[] = [
-    "TOOL_CALL_ACTION_UNKNOWN",
-    "TOOL_CALL_INPUT_INVALID",
-    "TOOL_CALL_CONNECTION_NOT_FOUND",
-    "TOOL_CALL_MCP_UNAVAILABLE",
-    "TOOL_CALL_MCP_NOT_PINNED",
-    "TOOL_CALL_MCP_CLASSIFICATION_STALE",
-    "TOOL_CALL_MCP_OFFLINE",
-    "TOOL_CALL_MCP_STEP_UNKNOWN",
-    "TOOL_CALL_MCP_RECONCILE_UNPINNED",
-    "TOOL_CALL_MCP_ASYNC_UNPINNED",
-    "TOOL_CALL_MCP_REFUSED",
-    "TOOL_CALL_ARGUMENTS_REFUSED",
-    "TOOL_CALL_REFUSED",
-  ];
-  const afterSend: ToolCallFailure[] = [
-    "TOOL_CALL_PROVIDER_FAILED",
-    "TOOL_CALL_FILE_MISSING",
-    "TOOL_CALL_FILE_REFUSED_SHAPE",
-    "TOOL_CALL_FILE_PROBE_REFUSED",
-    "TOOL_CALL_FILE_REFUSED",
+Deno.test("every tool call failure frees the hold only when the step's send flag is unset", () => {
+  const failures = [
+    ...TOOL_CALL_FAILURES.flatMap((failure) => [
+      toolCallFailed(failure, "Refused."),
+      toolCallFailed(failure, "Refused.", "connection_revoked"),
+    ]),
+    ...MCP_TOOL_CALL_FAILURES.map((reason) => mcpCallFailed(reason)),
+    toolCallEffectFailed("Failed."),
   ];
   assertEquals(
-    [...beforeSend, ...afterSend].sort(),
-    Object.keys(TOOL_CALL_FAILURE_PHASES).sort(),
+    failures.length,
+    TOOL_CALL_FAILURES.length * 2 + MCP_TOOL_CALL_FAILURES.length + 1,
   );
-  for (const failure of beforeSend) {
-    const result = toolCallFailed(failure, "Refused.");
-    assertEquals(chargedFor(result), 0n, failure);
-    assertEquals(chargedFor(toolCallFailed(failure, "Refused.", "why")), 0n);
+  for (const failure of failures) {
+    const code = failure.kind === "failed" ? failure.code : "not failed";
+    assertEquals(chargedFor(failure), hold, code);
+    assertEquals(chargedFor(settleToolCallFailure(failure, false)), 0n, code);
+    assertEquals(chargedFor(settleToolCallFailure(failure, true)), hold, code);
   }
-  for (const failure of afterSend) {
-    assertEquals(chargedFor(toolCallFailed(failure, "Failed.")), hold, failure);
-    assertEquals(chargedFor(toolCallFailed(failure, "Failed.", "why")), hold);
+  for (const reason of MCP_TOOL_CALL_FAILURES) {
+    const result = mcpCallFailed(reason);
+    assertEquals(
+      result.kind === "failed" ? result.code : null,
+      "TOOL_CALL_MCP_" + reason.toUpperCase(),
+    );
   }
   assertEquals(
     toolCallFailed("TOOL_CALL_MCP_REFUSED", "Refused.", "connection_revoked"),
@@ -383,42 +358,17 @@ Deno.test("every tool call failure frees the hold before anything is sent and ch
       kind: "failed",
       code: "TOOL_CALL_MCP_REFUSED_CONNECTION_REVOKED",
       message: "Refused.",
-      freesHold: true,
     },
+  );
+  assertEquals(
+    settleToolCallFailure({ kind: "pending" }, false),
+    { kind: "pending" },
   );
 });
 
-Deno.test("an MCP call failure frees the hold only when the request never left", () => {
-  const unsent: McpToolCallFailure[] = [
-    "connection_unavailable",
-    "transport_unsupported",
-    "config_missing_placeholder",
-    "endpoint_invalid",
-    "refused_address",
-  ];
-  for (
-    const reason of Object.keys(MCP_CALL_FAILURE_PHASES) as McpToolCallFailure[]
-  ) {
-    const result = mcpCallFailed(reason);
-    assertEquals(
-      chargedFor(result),
-      unsent.includes(reason) ? 0n : hold,
-      reason,
-    );
-    assertEquals(
-      result.kind === "failed" ? result.code : null,
-      "TOOL_CALL_MCP_" + reason.toUpperCase(),
-    );
-  }
-});
-
-Deno.test("a ledger write that failed charges the hold unless the provider never got it", () => {
-  for (const code of EFFECT_FAILURE_CODES) {
-    assertEquals(
-      chargedFor(toolCallEffectFailed("Failed.", code)),
-      effectFailureFreesHold(code) ? 0n : hold,
-      code,
-    );
-  }
-  assertEquals(chargedFor(toolCallEffectFailed("Failed.", null)), hold);
+Deno.test("a revoked credential is named in plain words on the scene (#442)", () => {
+  assertEquals(
+    CREDENTIAL_REVOKED_SCENE_REASON,
+    "The media connection's credential was revoked, so this scene was not sent.",
+  );
 });

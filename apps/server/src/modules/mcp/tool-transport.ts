@@ -33,23 +33,26 @@ import { providerMessageFrom } from "../effects/schema.ts";
 export const MCP_CALL_MAX_RESULT_BYTES = 256 * 1024;
 
 /** Why a call failed, as a fixed vocabulary a person can act on. */
-export type McpToolCallFailure =
-  | "connection_unavailable"
-  | "transport_unsupported"
-  | "config_missing_placeholder"
-  | "endpoint_invalid"
-  | "refused_address"
-  | "timeout"
-  | "network_error"
-  | "response_too_large"
-  | "auth_rejected"
-  | "endpoint_not_found"
-  | "redirect_refused"
-  | "http_status"
-  | "invalid_response"
-  | "server_error"
-  | "tool_failed"
-  | "result_too_large";
+export const MCP_TOOL_CALL_FAILURES = [
+  "connection_unavailable",
+  "transport_unsupported",
+  "config_missing_placeholder",
+  "endpoint_invalid",
+  "refused_address",
+  "timeout",
+  "network_error",
+  "response_too_large",
+  "auth_rejected",
+  "endpoint_not_found",
+  "redirect_refused",
+  "http_status",
+  "invalid_response",
+  "server_error",
+  "tool_failed",
+  "result_too_large",
+] as const;
+
+export type McpToolCallFailure = typeof MCP_TOOL_CALL_FAILURES[number];
 
 export class McpToolCallError extends Error {
   constructor(
@@ -131,6 +134,7 @@ export function createRemoteMcpToolTransport(deps: {
           : { authorization: `Bearer ${prepared.token}` }),
       };
       let headers = base;
+      await input.onSend?.();
       const post = async (payload: Record<string, unknown>) => {
         const result = await deps.transport({
           endpoint: prepared.endpoint,

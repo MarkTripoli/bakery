@@ -12,6 +12,9 @@ import {
   parseMicroUsd,
   readRunBudgetSummary,
 } from "./budget.ts";
+import { EFFECT_FAILURE_CODES } from "../effects/schema.ts";
+import { MCP_TOOL_CALL_FAILURES } from "../mcp/tool-transport.ts";
+import { TOOL_CALL_FAILURES } from "../tool-call/tool-call-step.ts";
 
 type RunMedia = z.output<typeof contractSchemas.RunMedia>;
 type StageState = RunMedia["stages"][number]["state"];
@@ -194,13 +197,34 @@ export function stoppedAtCap(
 export function plainReason(message: string): string | null {
   const plain = message
     .replace(/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*:\s*/, "")
-    .replace(/\s*\([A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\)(?=[.!?]?\s*$)/, "")
-    .replace(/^[a-z0-9]+(?:_[a-z0-9]+)+$/, "")
+    .replace(
+      /\s*\(([A-Za-z0-9_]+)\)(?=[.!?]?\s*$)/,
+      (whole, code: string) => isOwnCode(code) ? "" : whole,
+    )
     .trim();
-  return plain.length === 0 ? null : plain.slice(0, 2000);
+  return plain.length === 0 || isOwnCode(plain) ? null : plain.slice(0, 2000);
 }
 
+const OWN_CODES: ReadonlySet<string> = new Set([
+  ...EFFECT_FAILURE_CODES,
+  ...MCP_TOOL_CALL_FAILURES,
+  ...TOOL_CALL_FAILURES.map((code) => code.toLowerCase()),
+  "tool_call_effect_failed",
+]);
+
+const OWN_CODE_SHAPE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
+
+function isOwnCode(text: string): boolean {
+  return OWN_CODE_SHAPE.test(text) || OWN_CODES.has(text);
+}
+
+export const CREDENTIAL_REVOKED_SCENE_REASON =
+  "The media connection's credential was revoked, so this scene was not sent.";
+
 function failureReason(error: unknown): string | null {
+  if (field(error, ["code"]) === "TOOL_CALL_MCP_CREDENTIAL_REVOKED") {
+    return CREDENTIAL_REVOKED_SCENE_REASON;
+  }
   const message = field(error, ["message"]);
   return typeof message === "string" ? plainReason(message) : null;
 }

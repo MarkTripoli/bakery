@@ -1092,17 +1092,6 @@ export async function reserveToolCallCost(
 
 const MICRO_USD_PER_USD = 1_000_000;
 
-const CHARGED_EFFECT_FAILURES: readonly string[] = [
-  "retry_exhausted",
-  "async_poll_failed",
-  "async_poll_canceled",
-  "async_poll_invalid",
-];
-
-export function effectFailureFreesHold(code: string | null): boolean {
-  return code !== null && !CHARGED_EFFECT_FAILURES.includes(code);
-}
-
 export function reportedToolCostMicroUsd(
   output: unknown,
   depth = 0,
