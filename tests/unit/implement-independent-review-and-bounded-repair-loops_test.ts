@@ -7,6 +7,7 @@ import { registerReportCases } from "../helpers/review-repair/report-cases.ts";
 import { registerWorkerCheckoutCases } from "../helpers/review-repair/worker-checkout-cases.ts";
 import { registerWorkerRepairCases } from "../helpers/review-repair/worker-repair-cases.ts";
 import { registerWorkerReportCases } from "../helpers/review-repair/worker-report-cases.ts";
+import { registerWorkerReviewerContextCases } from "../helpers/review-repair/worker-reviewer-context-cases.ts";
 import { registerWorkerReviewerCases } from "../helpers/review-repair/worker-reviewer-cases.ts";
 import { registerWorkerWiringCases } from "../helpers/review-repair/worker-wiring-cases.ts";
 
@@ -24,6 +25,7 @@ registerIndependenceCases();
 registerDecisionCases();
 registerPresetCases();
 registerWorkerReviewerCases();
+registerWorkerReviewerContextCases();
 registerWorkerRepairCases();
 registerWorkerReportCases();
 registerWorkerCheckoutCases();
