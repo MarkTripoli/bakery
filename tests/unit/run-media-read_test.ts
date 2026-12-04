@@ -236,7 +236,18 @@ Deno.test("a reported cost under the hold is charged and the rest released", () 
 });
 
 Deno.test("a provider refusal is charged nothing", () => {
-  const reported = toolCallReportedMicroUsd({ kind: "failed" });
+  const reported = toolCallReportedMicroUsd({
+    kind: "failed",
+    code: "TOOL_CALL_EFFECT_FAILED",
+  });
   assertEquals(reported, 0n);
   assertEquals(chargedToolCostMicroUsd(hold, reported), 0n);
+});
+
+Deno.test("a failure after the provider answered keeps the full hold", () => {
+  const reported = toolCallReportedMicroUsd({
+    kind: "failed",
+    code: "TOOL_CALL_FILE_PROBE_REFUSED",
+  });
+  assertEquals(chargedToolCostMicroUsd(hold, reported), hold);
 });

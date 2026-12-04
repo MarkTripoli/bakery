@@ -1106,10 +1106,14 @@ export function reportedToolCostMicroUsd(
   return null;
 }
 
+export const PROVIDER_REFUSED_CODE = "TOOL_CALL_EFFECT_FAILED";
+
 export function toolCallReportedMicroUsd(
-  result: Readonly<{ kind: string; output?: unknown }>,
+  result: Readonly<{ kind: string; output?: unknown; code?: string }>,
 ): bigint | null {
-  if (result.kind === "failed") return 0n;
+  if (result.kind === "failed") {
+    return result.code === PROVIDER_REFUSED_CODE ? 0n : null;
+  }
   if (result.kind === "completed") {
     return reportedToolCostMicroUsd(result.output);
   }
