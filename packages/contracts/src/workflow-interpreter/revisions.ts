@@ -8,6 +8,7 @@ import {
   nextStepWithGroups,
   nextStepWithLoopBounds,
   nextStepWithLoops,
+  nextStepWithRoutePingPong,
   nextStepWithRoutes,
   type RunState,
 } from "./interpret.ts";
@@ -27,9 +28,10 @@ export const INTERPRETER_REVISIONS: Readonly<
   "4": nextStepWithLoopBounds,
   "5": nextStepWithCollectedLoops,
   "6": nextStepWithRoutes,
+  "7": nextStepWithRoutePingPong,
 });
 
-export const CURRENT_INTERPRETER_REVISION = "6";
+export const CURRENT_INTERPRETER_REVISION = "7";
 
 /**
  * What a run freezes at admission so a later deploy cannot change how it runs:

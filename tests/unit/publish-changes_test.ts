@@ -286,6 +286,27 @@ Deno.test("a team's limit, exits, entry and escalation changes are said in words
   ]);
 });
 
+Deno.test("a team's ping-pong limit change is said in words, and naming the default is no change", () => {
+  const changes = publishChanges(
+    { steps: [team()] },
+    { steps: [team({ maxPingPong: 1 })] },
+    english,
+    "en",
+  );
+  assertEquals(changes.teams, [
+    "Team: up to 1 handoff between the same two seats. Before: 3.",
+  ]);
+  assertEquals(changes.changed, []);
+  const spelled = publishChanges(
+    { steps: [team()] },
+    { steps: [team({ maxPingPong: 3 })] },
+    english,
+    "en",
+  );
+  assertEquals(spelled.teams, []);
+  assertEquals(spelled.changed, []);
+});
+
 Deno.test("a team whose seats changed is a changed card, not loose steps", () => {
   const changes = publishChanges(
     { steps: [team()] },

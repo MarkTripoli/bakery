@@ -10175,7 +10175,17 @@ const transportSchemas = {
           "name": "deciding",
           "type": "boolean",
           "required": false,
-          "description": "True on the one visit the escalation seat gets after the route's handoffs are used up; it has to pick an exit."
+          "description": "True on the one visit the escalation seat gets after the route's handoffs or a pair's passes are used up; it has to pick an exit."
+        },
+        {
+          "name": "pingPongWith",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 0,
+            "maxLength": 64
+          },
+          "description": "On a deciding visit reached because two seats passed the work between them as often as the route allows, the seat the refused handoff would have gone to."
         },
         {
           "name": "fromSeat",
@@ -23659,15 +23669,18 @@ const transportSchemas = {
         "loop",
         "pass",
         "max",
+        "deciding",
         "phase"
       ],
       "fieldTypes": {
         "loop": "enum(repeat|forEach|route)",
         "pass": "integer",
         "max": "integer",
+        "deciding": "boolean",
         "phase": "DocumentPhase"
       },
       "optionalFields": [
+        "deciding",
         "phase"
       ],
       "nullableFields": [],
@@ -23675,7 +23688,8 @@ const transportSchemas = {
       "fieldDescriptions": {
         "loop": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats.",
         "pass": "Which round, item or turn this is, counted from 1.",
-        "max": "The most this loop can run; in a team the turn equal to it is the deciding one.",
+        "max": "The most turns, rounds or items this loop can run.",
+        "deciding": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
         "phase": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop."
       }
     },

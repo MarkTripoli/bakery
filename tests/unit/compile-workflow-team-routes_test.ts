@@ -115,6 +115,21 @@ Deno.test("a route checks its hop limit, seat count and exits", async () => {
   }
 });
 
+Deno.test("a route checks its ping-pong limit and keeps one it names", async () => {
+  for (const maxPingPong of [0, 51, 1.5, "2"]) {
+    assertEquals(await diagnose([team({ maxPingPong })]), [[
+      "route_ping_pong_invalid",
+      "/steps/0/route/maxPingPong",
+    ]]);
+  }
+  const [named] = (await compiled([team({ maxPingPong: 2 })])).steps;
+  assert(named?.kind === "route");
+  assertEquals(named.maxPingPong, 2);
+  const [absent] = (await compiled([team()])).steps;
+  assert(absent?.kind === "route");
+  assertEquals("maxPingPong" in absent, false);
+});
+
 Deno.test("a route reserves escalate and blocked as seat ids and keeps seat and exit ids apart", async () => {
   const reserved = await diagnose([
     team({ entry: "escalate", seats: [seat("escalate", ["done"])] }),

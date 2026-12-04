@@ -854,11 +854,12 @@ const teamStep = (
   stepKey: string,
   loop: "repeat" | "forEach" | "route",
   pass: number,
+  deciding?: true,
 ) => ({
   ...step,
   id: uuid(300 + n),
   stepKey,
-  passes: [{ loop, pass, max: 3 }],
+  passes: [{ loop, pass, max: 3, ...(deciding && { deciding }) }],
   status: "completed",
   startedAt: `2026-01-01T00:0${n}:00.000Z`,
   finishedAt: `2026-01-01T00:0${n}:30.000Z`,
@@ -870,7 +871,7 @@ test("a team run names each visit by seat and turn, the last as deciding, and lo
     steps: [
       teamStep(1, "team@1.writer", "route", 1),
       teamStep(2, "team@2.lead_reviewer", "route", 2),
-      teamStep(3, "team@3.writer", "route", 3),
+      teamStep(3, "team@3.writer", "route", 3, true),
       teamStep(4, "fixes@1.repair", "repeat", 1),
       teamStep(5, "files@2.summarize", "forEach", 2),
     ],

@@ -433,6 +433,7 @@ export type WorkflowRouteNode = {
   entry: string;
   escalation: string;
   maxHops: number;
+  maxPingPong?: number | undefined;
   exits: string[];
   seats: WorkflowRouteSeat[];
 };
@@ -704,6 +705,11 @@ const routeNodeSchema = z.object({
     .describe(
       "Most handoffs between seats in one run of the route; once they are used up the escalation seat makes one more visit that must pick an exit.",
     ),
+  maxPingPong: z.number().int().min(1).max(
+    WORKFLOW_COMPILER_LIMITS.routeMaxHops,
+  ).optional().describe(
+    "Most times the same two seats may pass the work between them in one run of the route; the next such handoff sends it to the escalation seat for the deciding visit instead. Absent means three.",
+  ),
   exits: z.array(
     described(z.string().regex(IDENTIFIER), "Exit identifier."),
   ).min(1).max(WORKFLOW_COMPILER_LIMITS.routeExits).describe(

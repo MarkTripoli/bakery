@@ -206,6 +206,7 @@ const ROUTE_BODY_KEYS: ReadonlySet<string> = new Set([
   "entry",
   "escalation",
   "maxHops",
+  "maxPingPong",
   "exits",
   "seats",
 ]);
@@ -1725,6 +1726,15 @@ function shapeRoute(
   } else {
     maxHops = body["maxHops"];
   }
+  let maxPingPong: number | undefined;
+  if (Object.hasOwn(body, "maxPingPong")) {
+    if (
+      !isInteger(body["maxPingPong"], 1, WORKFLOW_COMPILER_LIMITS.routeMaxHops)
+    ) {
+      report(context, [...bodyPath, "maxPingPong"], "route_ping_pong_invalid");
+      failed = true;
+    } else maxPingPong = body["maxPingPong"];
+  }
   let exits: string[] | undefined;
   if (!Object.hasOwn(body, "exits")) {
     report(context, [...bodyPath, "exits"], "field_missing");
@@ -1795,6 +1805,7 @@ function shapeRoute(
     exits,
     seats,
   };
+  if (maxPingPong !== undefined) node.maxPingPong = maxPingPong;
   if (
     !checkRouteGraph(
       context,
