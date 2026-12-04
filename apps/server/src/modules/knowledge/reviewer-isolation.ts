@@ -162,7 +162,6 @@ function writerOnlySql(a: string): string {
          and kind.definition->>'readableBy' = 'writers'))`;
 }
 
-/** SQL that is true when record-area version `v` of artifact `a` is another step's writer-only document. */
 function artifactHiddenSql(v: string, a: string, own: string): string {
   return `(${writerOnlySql(a)}
     and ${v}.run_step_id is distinct from ${own}::uuid)`;
@@ -235,7 +234,6 @@ export async function hiddenVersionIds(
   return new Set(found.rows.map((row) => row.id));
 }
 
-/** The artifacts among `artifactIds` the reviewer may not see: another step's writer-only ones. */
 export async function hiddenArtifactIds(
   tx: Query,
   isolation: ReviewerIsolation | null,
