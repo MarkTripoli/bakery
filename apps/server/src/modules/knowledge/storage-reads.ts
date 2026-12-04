@@ -37,7 +37,10 @@ import {
 import { isVisibleTo } from "./storage-areas.ts";
 import {
   agentDeclaredReadAreas,
+  agentEntriesAddedSincePin,
   agentFileReadFor,
+  type AgentFileTarget,
+  agentReadableFileIds,
   agentReadGrantedFolders,
 } from "./agent-file-guard.ts";
 import {
@@ -540,8 +543,13 @@ export function createFolderLister(secret: string) {
     const bound = granted === null || granted.folder ? null : new Set(
       boundConnectionsOf(context.sessionScopes).map(connectionMountKey),
     );
+    const later = await agentEntriesAddedSincePin(tx, context, {
+      organizationId,
+      entryIds: page.map((row) => row.id),
+    });
     const rows = page.filter((row) =>
       !hidden.has(row.id) &&
+      !later.has(row.id) &&
       (bound === null ||
         (row.system_key !== null && bound.has(row.system_key)) ||
         granted?.children.has(row.id) === true)
@@ -815,13 +823,6 @@ export function createFileVersionLister(secret: string) {
   };
 }
 
-/**
- * The runs that used a file, newest first. A use is a run's admission pin of
- * one of the file's versions (bakery.run_input_pins), so only a record-area
- * file, which is an artifact, can have uses; a working-area file is never
- * pinned and lists none. A use whose run or work item the caller cannot read
- * in this organization is left out, not counted.
- */
 export function createFileUseLister(secret: string) {
   return async (
     context: ActionContext,
@@ -1067,6 +1068,134 @@ function neverProbed(): StorageFileProbeAnswer {
   };
 }
 
+async function servedFileVersion(
+  context: ActionContext,
+  tx: PgTransactionClient,
+  organizationId: string,
+  file: EntryRow,
+  revision: number | null,
+) {
+  const stepReader = await stepReaderOf(tx, context, organizationId);
+  const choice = chooseRead({
+    reader: stepReader,
+    pin: stepReader !== null
+      ? await inputPinFor(tx, organizationId, stepReader.runId, {
+        id: file.id,
+        artifactId: file.artifact_id,
+      })
+      : null,
+    revision,
+  });
+  const pinnedId = choice.kind === "pinned" ? choice.versionId : null;
+  const found = file.artifact_id !== null
+    ? await tx.query<BytesRow>(
+      "select v.id, v.revision, v.blob_id, v.content, v.sha256," +
+        " v.size_bytes::text, v.media_type, (v.purged_at is not null) as removed" +
+        " from bakery.artifact_versions v" +
+        " join bakery.artifacts a" +
+        " on a.organization_id = v.organization_id and a.id = v.artifact_id" +
+        " where v.organization_id = $1 and v.artifact_id = $2" +
+        " and (case when $4::uuid is not null then v.id = $4::uuid" +
+        " when $3::int is null then v.id = a.current_version_id" +
+        " else v.revision = $3 and v.publication_status = 'current' end)",
+      [organizationId, file.artifact_id, revision, pinnedId],
+    )
+    : await tx.query<BytesRow>(
+      "select id, revision, blob_id, content, sha256, size_bytes::text," +
+        " media_type, false as removed from bakery.storage_file_versions" +
+        " where organization_id = $1 and entry_id = $2" +
+        " and (($3::int is null and id = $4) or revision = $3)",
+      [organizationId, file.id, revision, pinnedId ?? file.current_version_id],
+    );
+  const row = found.rows[0];
+  if (!row) return undefined;
+  const isolation = await reviewerIsolationOf(tx, context, organizationId);
+  if (
+    (await hiddenVersionIds(tx, isolation, organizationId, [row.id])).size
+  ) {
+    hiddenFromReviewer();
+  }
+  const joinReadSet = async () => {
+    const readRow = stepReadSetRow(stepReader, {
+      organizationId,
+      entryId: file.id,
+      served: file.artifact_id !== null
+        ? { kind: "artifact", versionId: row.id }
+        : { kind: "storage", versionId: row.id },
+      sha256: row.sha256,
+      pinned: choice.kind === "pinned",
+    });
+    if (readRow !== null) await recordStepRead(tx, readRow);
+  };
+  return { row, joinReadSet };
+}
+
+export async function readCopySource(
+  context: ActionContext,
+  reader: StorageReader,
+  id: string,
+) {
+  const { transaction: tx, organizationId, principalId } =
+    requireWorkTransaction(context);
+  const file = await readableEntry(
+    context,
+    tx,
+    organizationId,
+    principalId,
+    reader,
+    id,
+  );
+  const served = await servedFileVersion(
+    context,
+    tx,
+    organizationId,
+    file,
+    null,
+  );
+  if (!served) return null;
+  const { row } = served;
+  if (row.removed || (row.blob_id === null && row.content === null)) {
+    return null;
+  }
+  await served.joinReadSet();
+  return {
+    blobId: row.blob_id,
+    content: row.content,
+    sha256: row.sha256,
+    sizeBytes: Number(row.size_bytes),
+    mediaType: row.media_type,
+  };
+}
+
+export async function assertStepReadsMoved(
+  context: ActionContext,
+  reader: StorageReader,
+  id: string,
+): Promise<void> {
+  if (context.agentSession === undefined) return;
+  const { transaction: tx, organizationId, principalId } =
+    requireWorkTransaction(context);
+  await readableEntry(context, tx, organizationId, principalId, reader, id);
+  const below = await tx.query<AgentFileTarget>(
+    "with recursive down as (" +
+      " select id, kind, policy, owner_id, system_key" +
+      " from bakery.storage_entries" +
+      " where organization_id = $1 and parent_id = $2" +
+      " union all" +
+      " select e.id, e.kind, e.policy, e.owner_id, e.system_key" +
+      " from bakery.storage_entries e" +
+      " join down on e.organization_id = $1 and e.parent_id = down.id)" +
+      " select id, policy, owner_id, system_key from down where kind = 'file'",
+    [organizationId, id],
+  );
+  const readable = await agentReadableFileIds(tx, context, {
+    organizationId,
+    principalId,
+    targets: below.rows,
+  });
+  if (readable.size < below.rows.length) notFound();
+}
+
 /**
  * The bytes of a file's version (the current one unless a revision is named):
  * whole, or one byte range for a media player, always as a download that names
@@ -1092,68 +1221,19 @@ export function createFileContentReader(blobStore?: OrganizationBlobStore) {
     if (file.purged_at !== null) {
       throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
     }
-    // O46: an agent's read of a declared input serves the version the run
-    // pinned at admission; a named revision is the latest on request.
-    const stepReader = await stepReaderOf(tx, context, organizationId);
-    const choice = chooseRead({
-      reader: stepReader,
-      pin: stepReader !== null && file.artifact_id !== null
-        ? await inputPinFor(
-          tx,
-          organizationId,
-          stepReader.runId,
-          file.artifact_id,
-        )
-        : null,
-      revision: input.revision,
-    });
-    const pinnedId = choice.kind === "pinned" ? choice.artifactVersionId : null;
-    const found = file.artifact_id !== null
-      ? await tx.query<BytesRow>(
-        "select v.id, v.revision, v.blob_id, v.content, v.sha256," +
-          " v.size_bytes::text, v.media_type, (v.purged_at is not null) as removed" +
-          " from bakery.artifact_versions v" +
-          " join bakery.artifacts a" +
-          " on a.organization_id = v.organization_id and a.id = v.artifact_id" +
-          " where v.organization_id = $1 and v.artifact_id = $2" +
-          " and (case when $4::uuid is not null then v.id = $4::uuid" +
-          " when $3::int is null then v.id = a.current_version_id" +
-          // A revision names a published version; a staged or refused one is not.
-          " else v.revision = $3 and v.publication_status = 'current' end)",
-        [organizationId, file.artifact_id, input.revision, pinnedId],
-      )
-      : await tx.query<BytesRow>(
-        "select id, revision, blob_id, content, sha256, size_bytes::text," +
-          " media_type, false as removed from bakery.storage_file_versions" +
-          " where organization_id = $1 and entry_id = $2" +
-          " and (($3::int is null and id = $4) or revision = $3)",
-        [organizationId, file.id, input.revision, file.current_version_id],
-      );
-    const row = found.rows[0];
-    if (!row) notFound();
-    // A named revision is judged on its own: an earlier side-write stays
-    // hidden from a reviewer even when the current version is not (O47).
-    const isolation = await reviewerIsolationOf(tx, context, organizationId);
-    if (
-      (await hiddenVersionIds(tx, isolation, organizationId, [row.id])).size
-    ) {
-      hiddenFromReviewer();
-    }
+    const served = await servedFileVersion(
+      context,
+      tx,
+      organizationId,
+      file,
+      input.revision,
+    );
+    if (!served) notFound();
+    const { row } = served;
     if (row.removed || (row.blob_id === null && row.content === null)) {
       throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
     }
-    // The read joins the step's read set in this transaction, before any
-    // answer (a 304 or a range is still a read of this version).
-    const readRow = stepReadSetRow(stepReader, {
-      organizationId,
-      entryId: file.id,
-      served: file.artifact_id !== null
-        ? { kind: "artifact", versionId: row.id }
-        : { kind: "storage", versionId: row.id },
-      sha256: row.sha256,
-      pinned: choice.kind === "pinned",
-    });
-    if (readRow !== null) await recordStepRead(tx, readRow);
+    await served.joinReadSet();
     const size = Number(row.size_bytes);
     const safety = storedMediaSafety(row.media_type);
     const headers = new Headers({

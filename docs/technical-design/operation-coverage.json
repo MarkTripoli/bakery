@@ -866,6 +866,10 @@
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0247_run_access_grants.sql"
       },
+      "run_input_folders": {
+        "module": "work",
+        "migration": "apps/server/src/modules/work/migrations/bakery/0419_run_input_folders.sql"
+      },
       "run_input_paths": {
         "module": "knowledge",
         "migration": "apps/server/src/modules/knowledge/migrations/bakery/0232_storage_entries.sql"

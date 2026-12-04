@@ -14,8 +14,12 @@
  * can disagree with itself.
  */
 
+import {
+  filesWorkspaceRevision,
+  WORKSPACE_REVISION_PREFIX,
+} from "@bakery/contracts/workspace-contract";
 import type { JobAssignment } from "./types.ts";
-import type { WorkerContextInput } from "./client.ts";
+import type { AttemptContextSlice } from "./client.ts";
 import type {
   ContextDocument,
   ContextFactEntry,
@@ -26,6 +30,16 @@ import {
   materializeContext,
 } from "./context-materialize.ts";
 
+type ContextPin = NonNullable<JobAssignment["contextInputs"]>[number];
+
+export type ServedBytes = Readonly<{ digest: string; contentBase64: string }>;
+
+export function servedBytes(
+  slice: AttemptContextSlice,
+): readonly ServedBytes[] {
+  return [...slice.inputs, ...(slice.files ?? [])];
+}
+
 /**
  * Produces the bytes one pinned input describes.
  *
@@ -34,12 +48,10 @@ import {
  * still does: the route serves every pinned input of an attempt at once, keyed
  * by version, so a caller keyed by the pin can take either shape.
  */
-export type PinnedBytesFetcher = (
-  pin: NonNullable<JobAssignment["contextInputs"]>[number],
-) => Promise<Uint8Array>;
+export type PinnedBytesFetcher = (pin: ContextPin) => Promise<Uint8Array>;
 
 /** Decodes one served input into the bytes the adapter writes. */
-export function decodeContextInput(item: WorkerContextInput): Uint8Array {
+export function decodeContextInput(item: ServedBytes): Uint8Array {
   const binary = atob(item.contentBase64);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) {
@@ -65,13 +77,18 @@ export function decodeContextInput(item: WorkerContextInput): Uint8Array {
  * wrong side.
  */
 export async function fetcherForAttempt(
-  readAttemptContext: () => Promise<readonly WorkerContextInput[]>,
+  readAttemptContext: () => Promise<readonly ServedBytes[]>,
 ): Promise<PinnedBytesFetcher> {
-  const served = new Map<string, WorkerContextInput>();
+  const served = new Map<string, ServedBytes>();
   for (const item of await readAttemptContext()) {
     served.set(item.digest, item);
   }
   return (pin) => {
+    if (pin.entryKind === "folder") {
+      throw new Error(
+        `input ${pin.slot} is a folder; its files are read one at a time, never as one file`,
+      );
+    }
     const item = served.get(pin.digest);
     if (item === undefined) {
       throw new Error(
@@ -104,6 +121,63 @@ export type ContextSeeding =
   | { readonly ok: true; readonly document: ContextDocument }
   | { readonly ok: false; readonly faults: readonly ContextMaterializeFault[] };
 
+type SlotFiles = Readonly<
+  | { ok: true; files: readonly ContextPin[]; inFolder: boolean }
+  | { ok: false; fault: ContextMaterializeFault }
+>;
+
+async function filesOfSlot(pin: ContextPin): Promise<SlotFiles> {
+  if (pin.entryKind !== "folder") {
+    return { ok: true, files: [pin], inFolder: false };
+  }
+  const prefix = `${pin.path}/`;
+  const members = pin.files ?? [];
+  const outside = members.find((file) => !file.path.startsWith(prefix));
+  if (outside) {
+    return {
+      ok: false,
+      fault: {
+        reason: "context_input_path_unsafe",
+        slot: pin.slot,
+        path: outside.path,
+      },
+    };
+  }
+  const revision = await filesWorkspaceRevision({
+    entries: members.map((file) => ({
+      path: file.path.slice(prefix.length),
+      fileVersionId: file.versionId,
+      sha256: file.digest,
+    })),
+  });
+  const actual = revision.slice(WORKSPACE_REVISION_PREFIX.length);
+  if (actual !== pin.digest) {
+    return {
+      ok: false,
+      fault: {
+        reason: "context_input_folder_mismatch",
+        slot: pin.slot,
+        path: pin.path,
+        declared: pin.digest,
+        actual,
+      },
+    };
+  }
+  return {
+    ok: true,
+    inFolder: true,
+    files: members.map((file): ContextPin => ({
+      entryKind: "file",
+      slot: pin.slot,
+      path: file.path,
+      digest: file.digest,
+      sizeBytes: file.sizeBytes,
+      mediaType: file.mediaType,
+      kind: pin.kind,
+    })),
+  };
+}
+
 /**
  * Writes the assignment's pinned inputs into `facts.contextDir`.
  *
@@ -122,16 +196,21 @@ export async function seedContext(
   const entries: ContextInputEntry[] = [];
   const inputs: { entry: ContextInputEntry; bytes: Uint8Array }[] = [];
   for (const pin of pinned) {
-    const bytes = await fetchBytes(pin);
-    const entry: ContextInputEntry = {
-      slot: pin.slot,
-      path: pin.path,
-      digest: pin.digest,
-      sizeBytes: pin.sizeBytes,
-      mediaType: pin.mediaType,
-    };
-    entries.push(entry);
-    inputs.push({ entry, bytes });
+    const slot = await filesOfSlot(pin);
+    if (!slot.ok) return { ok: false, faults: [slot.fault] };
+    for (const file of slot.files) {
+      const bytes = await fetchBytes(file);
+      const entry: ContextInputEntry = {
+        slot: file.slot,
+        path: file.path,
+        digest: file.digest,
+        sizeBytes: file.sizeBytes,
+        mediaType: file.mediaType,
+        ...(slot.inFolder ? { inFolder: true } : {}),
+      };
+      entries.push(entry);
+      inputs.push({ entry, bytes });
+    }
   }
   const document: ContextDocument = {
     runId: facts.runId,
@@ -160,5 +239,7 @@ export function describeSeedingFault(
       return `input ${fault.slot} reuses the path ${fault.path}`;
     case "context_input_digest_mismatch":
       return `input ${fault.slot} at ${fault.path} hashes to ${fault.actual} but the pin declares ${fault.declared}`;
+    case "context_input_folder_mismatch":
+      return `input ${fault.slot} lists files whose manifest hashes to ${fault.actual} but the pin declares ${fault.declared}`;
   }
 }
