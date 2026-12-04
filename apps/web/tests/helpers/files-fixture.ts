@@ -94,6 +94,7 @@ export type Entry = {
   pinned?: boolean;
   durationMs?: number | null;
   madeByStepKey?: string | null;
+  canAddFiles?: boolean;
 };
 
 export type Version = {
@@ -361,6 +362,7 @@ const item = (entry: Entry) => ({
     : uuid(entry.artifactId),
   pinned: entry.pinned ?? false,
   contentRemoved: entry.contentRemoved ?? false,
+  canAddFiles: entry.canAddFiles ?? false,
   updatedAt: entry.updatedAt ?? STAMP,
   durationMs: entry.durationMs ?? null,
   madeByStepKey: entry.madeByStepKey ?? null,

@@ -1,16 +1,6 @@
 {
   "description": "Baseline rows the shared registry and the data model do not cover by themselves: operations served outside the registry or unbuilt, modeled tables that were not migrated under their modeled name, migrated tables the model does not list, and test files that may skip. The coverage rails fail when this file and the code disagree. Owners are existing open GitHub issues.",
   "operations": {
-    "artifactVersions.create": {
-      "state": "unbuilt",
-      "owner": "#437",
-      "reason": "Workers publish versions; direct create arrives with blob-backed artifacts."
-    },
-    "artifacts.create": {
-      "state": "unbuilt",
-      "owner": "#437",
-      "reason": "Workers publish artifacts; direct create arrives with blob-backed artifacts."
-    },
     "channelLinks.create": {
       "state": "unbuilt",
       "owner": "#27",

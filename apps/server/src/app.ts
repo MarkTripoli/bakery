@@ -571,6 +571,7 @@ export function createApp(options: {
     secret: options.config.auth.secret,
     artifactPreviewOrigin: previewOrigin,
     storageLocalRoot: options.config.storageLocalRoot?.root,
+    uploadMaxBytes: options.config.uploadMaxBytes,
     // Absent when no object store is configured; completion then fails closed
     // rather than recording a blob whose bytes exist nowhere.
     ...(skillFileStore

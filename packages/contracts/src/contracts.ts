@@ -826,11 +826,17 @@ function isBase64(value: string): boolean {
   return true;
 }
 
-function namedFormat(base: string): Schema | undefined {
+function namedFormat(
+  base: string,
+  declaredMaxLength?: unknown,
+): Schema | undefined {
+  const transportMaxLength = typeof declaredMaxLength === "number"
+    ? Math.max(65536, declaredMaxLength)
+    : 65536;
   switch (base) {
     case "string":
       return described(
-        z.string().max(65536),
+        z.string().max(transportMaxLength),
         "UTF-8 text value bounded for transport safety.",
       );
     case "auditExportContent":
@@ -923,7 +929,7 @@ function namedFormat(base: string): Schema | undefined {
       );
     case "secretString":
       return described(
-        z.string().min(1).max(65536),
+        z.string().min(1).max(transportMaxLength),
         "Non-empty secret string value.",
       );
     case "decimalString":
@@ -950,7 +956,7 @@ function namedFormat(base: string): Schema | undefined {
     case "relativePath":
     case "safeRelativePath":
       return described(
-        z.string().min(1).max(65536).refine((value) =>
+        z.string().min(1).max(transportMaxLength).refine((value) =>
           !value.startsWith("/") && !value.includes("\\") &&
           !value.includes("\0") && !value.split("/").some((part) =>
             part === "." || part === ".." || part === ""
@@ -1196,7 +1202,12 @@ function primitive(
     own(source.projections as object, base)
   ) {
     schema = resolveNamed(base, source, stack.concat(base));
-  } else schema = namedFormat(base);
+  } else {
+    schema = namedFormat(
+      base,
+      record(field.bounds) ? field.bounds.maxLength : undefined,
+    );
+  }
   // The worker action enum applies to every field named `action` EXCEPT the
   // integration action id, which names a registered integration action
   // (`github.issue.comment.create`) of which there are hundreds.

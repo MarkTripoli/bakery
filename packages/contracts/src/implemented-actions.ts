@@ -736,6 +736,8 @@ export const ArtifactImplementedAction = Object.freeze(
     ArtifactsUpdate: "artifacts.update",
     ArtifactStorageGet: "artifactStorage.get",
     ArtifactVersionsList: "artifactVersions.list",
+    ArtifactsCreate: "artifacts.create",
+    ArtifactVersionsCreate: "artifactVersions.create",
     ArtifactVersionsImport: "artifactVersions.import",
     ArtifactVersionsExtract: "artifactVersions.extract",
     ArtifactVersionsContent: "artifactVersions.content",
@@ -903,6 +905,7 @@ export const alertRuleImplementedActions = Object.freeze(
 
 export const BlobUploadImplementedAction = Object.freeze(
   {
+    BlobUploadLimits: "blobUploads.limits",
     BlobUploadStart: "blobUploads.start",
     BlobUploadPart: "blobUploads.part",
     BlobUploadComplete: "blobUploads.complete",

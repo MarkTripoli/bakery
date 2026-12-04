@@ -42,7 +42,9 @@ import type {
 import {
   pinDeclaredRunInputs,
   recordInputPaths,
+  recordRunAttachments,
   resolveInputPaths,
+  resolveRunAttachments,
 } from "./run-input-pins.ts";
 import { requestRunStart } from "./run-start.ts";
 import { resolveDependencyReadiness } from "./dependency-readiness.ts";
@@ -322,6 +324,7 @@ type RunSnapshot = {
   coordination?: LaneCoordinationSnapshot;
   filesWorkspaces?: FilesWorkspaces;
   filesWriters?: Readonly<Record<string, string>>;
+  attachmentVersionIds?: readonly string[];
   /**
    * The workspaces the run's steps declare, derived once at admission (O23).
    * `required: false` is a run that mounts no repository.
@@ -1137,6 +1140,13 @@ export async function createRunCommand(
     },
   );
   validateRunInputs(inputs);
+  const attachments = await resolveRunAttachments(transaction, {
+    organizationId,
+    principalId,
+    context,
+    taskId: task.id,
+    versionIds: input.attachmentVersionIds ?? [],
+  });
 
   let profile: ProfileRow | null = null;
   if (input.executionMode === "repository") {
@@ -1391,6 +1401,9 @@ export async function createRunCommand(
   };
   const snapshot: RunSnapshot = {
     ...laneSnapshot,
+    ...(attachments.length === 0 ? {} : {
+      attachmentVersionIds: attachments.map((item) => item.versionId),
+    }),
     ...(folders.size === 0 ? {} : {
       filesWorkspaces,
       filesWriters: filesWritersOf(
@@ -1466,6 +1479,12 @@ export async function createRunCommand(
   await recordInputPaths(transaction, {
     organizationId,
     runId: run.id,
+    resolved: resolvedInputPaths,
+  });
+  await recordRunAttachments(transaction, {
+    organizationId,
+    runId: run.id,
+    attachments,
     resolved: resolvedInputPaths,
   });
   await startFilesWorkspaces(transaction, {

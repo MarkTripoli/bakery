@@ -1,0 +1,428 @@
+import { assert, assertEquals } from "@std/assert";
+import { Buffer } from "node:buffer";
+import { join } from "node:path";
+import { prepareHarnessContext } from "../../apps/worker/src/harness-context.ts";
+import { WorkerApiClient } from "../../apps/worker/src/client.ts";
+import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
+import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
+import { withRunAttachmentSlots } from "../../apps/server/src/modules/workflow-adapter/step-context-inputs.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
+import {
+  apiCall,
+  expectJson,
+  presetBudgetEnv,
+  presetBudgetPolicy,
+  seedPresetRepository,
+} from "../helpers/fixed-coding-preset.ts";
+import { publishWorkflow } from "../helpers/pinned-rules.ts";
+import {
+  registeredWorker,
+  type WorkerFixture,
+  workerFixtureCapabilities,
+} from "../helpers/worker-execution.ts";
+import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
+
+const definition = {
+  apiVersion: "bakery.dev/v1",
+  kind: "workflow",
+  name: "attached-files",
+  description: "One step reads the files a person attached.",
+  inputs: { brief: { type: "TaskBrief", required: true } },
+  steps: [{
+    id: "flow",
+    steps: [
+      {
+        id: "first",
+        needs: [],
+        uses: "task.brief",
+        with: { brief: "$input.brief" },
+      },
+      {
+        id: "approve",
+        needs: ["first"],
+        uses: "human.approval",
+        with: { prompt: "Done?" },
+      },
+    ],
+  }],
+};
+
+const brief = {
+  title: "Read the notes",
+  description: "Read what I attached.",
+  taskType: "maintenance",
+};
+
+async function withBlobDesk(work: (fixture: WorkerFixture) => Promise<void>) {
+  const root = await Deno.makeTempDir();
+  const store = new SkillFileStore(root);
+  await store.initialize();
+  try {
+    await withWorkerFixture(work, {
+      env: presetBudgetEnv,
+      skillFileStore: store,
+    });
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+}
+
+async function desk(fixture: WorkerFixture) {
+  await seedPresetRepository(fixture.pgDatabase, fixture, {});
+  const { id: applicationId } = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", "/v1/applications", {
+      body: { slug: "notes-desk", name: "Notes desk", description: "Notes." },
+    }),
+    201,
+  );
+  const { versionId } = await publishWorkflow(
+    fixture,
+    fixture,
+    "attached-files",
+    definition,
+  );
+  const newTask = async () =>
+    (await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+        body: {
+          applicationId,
+          taskType: brief.taskType,
+          title: brief.title,
+          description: brief.description,
+        },
+      }),
+      201,
+    )).id;
+  const startRun = (taskId: string, attachmentVersionIds: string[]) =>
+    apiCall(fixture, fixture, "POST", `/v1/tasks/${taskId}/runs`, {
+      body: {
+        workflowVersionId: versionId,
+        executionMode: "cloud_only",
+        budgetLimitUsd: "5.00",
+        inputs: { brief },
+        attachmentVersionIds,
+      },
+    });
+  return { newTask, startRun };
+}
+
+async function upload(fixture: WorkerFixture, bytes: Uint8Array) {
+  const sha256 = await sha256Bytes(bytes);
+  const session = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", "/v1/blobs/uploads", {
+      body: { sha256, sizeBytes: bytes.length, mediaType: "text/plain" },
+    }),
+    201,
+  );
+  const partBytes = 3 * 1_048_576;
+  for (let offset = 0; offset < bytes.length; offset += partBytes) {
+    const part = bytes.subarray(offset, offset + partBytes);
+    await expectJson(
+      await apiCall(
+        fixture,
+        fixture,
+        "PUT",
+        `/v1/blobs/uploads/${session.id}/parts/${offset / partBytes + 1}`,
+        {
+          body: {
+            sha256: await sha256Bytes(part),
+            content: Buffer.from(part).toString("base64"),
+          },
+        },
+      ),
+      200,
+    );
+  }
+  return (await expectJson<{ id: string }>(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/blobs/uploads/${session.id}/complete`,
+      { body: {} },
+    ),
+    201,
+  )).id;
+}
+
+async function createArtifact(
+  fixture: WorkerFixture,
+  taskId: string,
+  name: string,
+  artifactType = "attachment",
+) {
+  return await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", "/v1/artifacts", {
+      body: { taskId, artifactType, name },
+    }),
+    201,
+  );
+}
+
+async function publish(
+  fixture: WorkerFixture,
+  artifactId: string,
+  blobId: string,
+  ifMatch = 1,
+) {
+  return (await expectJson<{ id: string }>(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/artifacts/${artifactId}/versions`,
+      {
+        body: { contentType: "text/plain", blobId, metadata: {} },
+        headers: { "if-match": `"${ifMatch}"` },
+      },
+    ),
+    201,
+  )).id;
+}
+
+async function admitAndClaim(fixture: WorkerFixture, runId: string) {
+  const engine = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 1,
+    budgetPolicy: presetBudgetPolicy,
+  });
+  const owner = await engine.acquireEngineOwner(
+    runId,
+    crypto.randomUUID(),
+    600_000,
+  );
+  assert(owner !== undefined);
+  const key = await engine.findNext(runId, owner);
+  assert(key);
+  assert((await engine.admit(key, owner)).jobId !== undefined);
+  const worker = await registeredWorker(fixture, { name: "note-reader" });
+  const client = new WorkerApiClient({
+    baseUrl: fixture.config.publicBaseUrl,
+    credential: worker.credential,
+    fetcher: async (input, init) =>
+      await fixture.app.fetch(new Request(input, init)),
+  });
+  const assignment = (await client.claim({
+    claimKey: crypto.randomUUID(),
+    workerHostId: worker.registration.workerHostId,
+    capabilities: [...workerFixtureCapabilities],
+    workerSessionId: worker.registration.workerSessionId,
+    workerSessionGeneration: worker.registration.workerSessionGeneration,
+  })).value;
+  assert(assignment);
+  return { assignment, client };
+}
+
+Deno.test("a run's first step is given the attached file versions it started with (#446)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const notes = new TextEncoder().encode("Ship the retry on Friday.");
+    const artifact = await createArtifact(fixture, taskId, "meeting notes.txt");
+    const versionId = await publish(
+      fixture,
+      artifact.id,
+      await upload(fixture, notes),
+    );
+    const run = await expectJson<{ id: string }>(
+      await startRun(taskId, [versionId]),
+      201,
+    );
+    await publish(
+      fixture,
+      artifact.id,
+      await upload(fixture, new TextEncoder().encode("Rewritten later.")),
+      2,
+    );
+
+    const { assignment, client } = await admitAndClaim(fixture, run.id);
+    assertEquals(
+      assignment.contextInputs?.map((pin) => [pin.slot, pin.path, pin.digest]),
+      [[
+        "attachment-1",
+        "attachment-1/meeting notes.txt",
+        await sha256Bytes(notes),
+      ]],
+    );
+    const root = await Deno.makeTempDir();
+    try {
+      const context = await prepareHarnessContext({
+        assignment,
+        attemptRoot: root,
+        goal: "Read what was attached.",
+        workDir: join(root, "work"),
+        readAttemptContext: async (attemptId, proof) =>
+          (await client.attemptContext(attemptId, proof)).value,
+      });
+      assert(context.ok, JSON.stringify(context));
+      assertEquals(
+        await Deno.readTextFile(
+          join(root, "context", "attachment-1", "meeting notes.txt"),
+        ),
+        "Ship the retry on Friday.",
+      );
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
+
+    const job = (await fixture.pgDatabase.query<{ stepId: string }>(
+      `select job.run_step_id as "stepId"
+         from bakery.jobs job
+        where job.id = $1`,
+      [assignment.jobId],
+    )).rows[0]!;
+    const slotsFor = (runStepId: string) =>
+      withPgTransaction(
+        fixture.pgDatabase,
+        async (transaction) =>
+          (await withRunAttachmentSlots(transaction, {
+            organizationId: fixture.organizationId,
+            runId: run.id,
+            runStepId,
+            versionIds: [versionId],
+            declared: [{ slot: "attachment-1", value: "declared" }],
+          })).map((item) => item.slot),
+      );
+    assertEquals(await slotsFor(job.stepId), ["attachment-1", "attachment-2"]);
+    assertEquals(await slotsFor(crypto.randomUUID()), ["attachment-1"]);
+  }));
+
+Deno.test("a run start refuses attachments it cannot hand to a step and records nothing (#446)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const refusedAs = async (versionIds: string[], reason: string) => {
+      const response = await startRun(taskId, versionIds);
+      const text = await response.text();
+      assertEquals(response.status, 422, text);
+      assert(text.includes(reason), text);
+    };
+    const small = await upload(fixture, new TextEncoder().encode("note"));
+
+    const elsewhere = await createArtifact(fixture, await newTask(), "a.txt");
+    await refusedAs(
+      [await publish(fixture, elsewhere.id, small)],
+      "attachment_unavailable",
+    );
+    const document = await createArtifact(fixture, taskId, "b.txt", "other");
+    await refusedAs(
+      [await publish(fixture, document.id, small)],
+      "attachment_unavailable",
+    );
+    await refusedAs([crypto.randomUUID()], "attachment_unavailable");
+    const eleven = await startRun(
+      taskId,
+      Array.from({ length: 11 }, () => crypto.randomUUID()),
+    );
+    assertEquals(eleven.status, 400, await eleven.text());
+
+    const over = await upload(
+      fixture,
+      new Uint8Array(8 * 1_048_576 + 1).fill(97),
+    );
+    const tooBig = await createArtifact(fixture, taskId, "big.txt");
+    await refusedAs(
+      [await publish(fixture, tooBig.id, over)],
+      "attachment_too_large",
+    );
+    const sevenMegabytes = await upload(
+      fixture,
+      new Uint8Array(7 * 1_048_576).fill(98),
+    );
+    const heavy: string[] = [];
+    for (let index = 0; index < 5; index++) {
+      const part = await createArtifact(fixture, taskId, `part-${index}.txt`);
+      heavy.push(await publish(fixture, part.id, sevenMegabytes));
+    }
+    await refusedAs(heavy, "attachments_too_large");
+
+    const stored = await fixture.pgDatabase.query<{ n: string }>(
+      `select count(*) as n from bakery.workflow_runs
+        where organization_id = $1`,
+      [fixture.organizationId],
+    );
+    assertEquals(String(stored.rows[0]!.n), "0");
+    assertEquals((await startRun(taskId, heavy.slice(0, 4))).status, 201);
+  }));
+
+Deno.test("an attached file whose name is longer than a host allows still reaches the step (#446)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const long = "漢".repeat(100) + ".txt";
+    const artifact = await createArtifact(fixture, taskId, long);
+    const versionId = await publish(
+      fixture,
+      artifact.id,
+      await upload(fixture, new TextEncoder().encode("note")),
+    );
+    const run = await expectJson<{ id: string }>(
+      await startRun(taskId, [versionId]),
+      201,
+    );
+    const { assignment, client } = await admitAndClaim(fixture, run.id);
+    const path = assignment.contextInputs![0]!.path;
+    const name = path.slice("attachment-1/".length);
+    assert(Buffer.byteLength(name) <= 255, path);
+    assert(name.startsWith("漢漢") && name.endsWith(".txt"), path);
+    const root = await Deno.makeTempDir();
+    try {
+      const context = await prepareHarnessContext({
+        assignment,
+        attemptRoot: root,
+        goal: "Read what was attached.",
+        workDir: join(root, "work"),
+        readAttemptContext: async (attemptId, proof) =>
+          (await client.attemptContext(attemptId, proof)).value,
+      });
+      assert(context.ok, JSON.stringify(context));
+      assertEquals(
+        await Deno.readTextFile(join(root, "context", path)),
+        "note",
+      );
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
+  }));
+
+Deno.test("attachments follow the organization's file size limit (#446)", () =>
+  withBlobDesk(async (fixture) => {
+    const { newTask, startRun } = await desk(fixture);
+    const taskId = await newTask();
+    const large = await upload(fixture, new Uint8Array(2 * 1_048_576).fill(99));
+    const earlier = await createArtifact(fixture, taskId, "earlier.txt");
+    const earlierVersion = await publish(fixture, earlier.id, large);
+    await expectJson(
+      await apiCall(fixture, fixture, "PUT", "/v1/storage/settings", {
+        body: {
+          workingVersionsKept: 20,
+          trashRetentionDays: 30,
+          scratchRetentionDays: 30,
+          maxFileBytes: 1_048_576,
+          organizationQuotaBytes: 1_073_741_824,
+          projectQuotaBytes: 1_073_741_824,
+          personalQuotaBytes: 1_073_741_824,
+        },
+      }),
+      200,
+    );
+    const later = await createArtifact(fixture, taskId, "later.txt");
+    const refused = await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/artifacts/${later.id}/versions`,
+      {
+        body: { contentType: "text/plain", blobId: large, metadata: {} },
+        headers: { "if-match": '"1"' },
+      },
+    );
+    const refusal = await refused.text();
+    assertEquals(refused.status, 422, refusal);
+    assert(refusal.includes("storage-file-too-large"), refusal);
+    const started = await startRun(taskId, [earlierVersion]);
+    const text = await started.text();
+    assertEquals(started.status, 422, text);
+    assert(text.includes("attachment_too_large"), text);
+  }));

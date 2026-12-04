@@ -11,7 +11,12 @@
  * is for organization Admins only.
  */
 
-import { mayViewAt } from "./folder-access-store.ts";
+import {
+  ancestorChain,
+  foldersTakingFiles,
+  mayViewAt,
+} from "./folder-access-store.ts";
+import type { FolderNode } from "./folder-access.ts";
 import { Buffer } from "node:buffer";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { StandardError } from "@bakery/contracts/http";
@@ -75,6 +80,10 @@ export type StorageReader = Readonly<{
   /** True when the caller is an organization Admin, who alone sees /system. */
   isAdmin: boolean;
 }>;
+
+export type StorageListingReader =
+  & StorageReader
+  & Readonly<{ mayCreateFiles: boolean }>;
 
 type PageInput = Readonly<{ cursor?: string; limit?: number }>;
 
@@ -249,6 +258,7 @@ type ListedRow = EntryRow & {
   version: string;
   duration_ms?: string | null;
   made_by_step_key?: string | null;
+  restricted: boolean;
 };
 
 /**
@@ -263,7 +273,8 @@ const LISTED_SELECT = "select " + ENTRY_COLUMNS + "," +
   " (e.purged_at is not null or av.purged_at is not null) as content_removed," +
   " (a.pinned_at is not null) as pinned, e.version::text as version," +
   " probe.duration_ms::text as duration_ms," +
-  " made.step_key as made_by_step_key" +
+  " made.step_key as made_by_step_key," +
+  " e.restricted" +
   " from bakery.storage_entries e" +
   " left join bakery.storage_file_versions wv" +
   " on wv.organization_id = e.organization_id and wv.id = e.current_version_id" +
@@ -280,7 +291,42 @@ const LISTED_SELECT = "select " + ENTRY_COLUMNS + "," +
   " left join bakery.run_steps made" +
   " on made.organization_id = av.organization_id and made.id = av.run_step_id";
 
-function listed(row: ListedRow, path: string) {
+async function foldersTakingUploads(
+  context: ActionContext,
+  tx: PgTransactionClient,
+  input: Readonly<{
+    organizationId: string;
+    principalId: string;
+    reader: StorageListingReader;
+    above: readonly FolderNode[];
+    rows: readonly ListedRow[];
+  }>,
+): Promise<ReadonlySet<string>> {
+  if (context.agentSession !== undefined || !input.reader.mayCreateFiles) {
+    return new Set();
+  }
+  return await foldersTakingFiles(tx, {
+    organizationId: input.organizationId,
+    principalId: input.principalId,
+    isAdmin: input.reader.isAdmin,
+    above: input.above,
+    folders: input.rows
+      .filter((row) => row.kind === "folder")
+      .map((row) => ({
+        id: row.id,
+        policy: row.policy,
+        ownerId: row.owner_id,
+        systemKey: row.system_key,
+        restricted: row.restricted,
+      })),
+  });
+}
+
+function listed(
+  row: ListedRow,
+  path: string,
+  takingFiles: ReadonlySet<string>,
+) {
   return {
     id: row.id,
     parentId: row.parent_id,
@@ -303,6 +349,7 @@ function listed(row: ListedRow, path: string) {
       ? Number(row.duration_ms)
       : null,
     madeByStepKey: row.kind === "file" ? row.made_by_step_key ?? null : null,
+    canAddFiles: takingFiles.has(row.id),
   };
 }
 
@@ -330,7 +377,7 @@ export async function readStorageFileByVersion(
     [organizationId, file.id],
   );
   return {
-    file: listed(listedRow.rows[0], file.path),
+    file: listed(listedRow.rows[0], file.path, new Set()),
     versionId,
     revision,
     isCurrent: current,
@@ -394,7 +441,7 @@ export async function readableVersionFile(
 
 export async function listStorageRoots(
   context: ActionContext,
-  reader: StorageReader,
+  reader: StorageListingReader,
 ) {
   const { transaction: tx, organizationId, principalId } =
     requireWorkTransaction(context);
@@ -428,6 +475,13 @@ export async function listStorageRoots(
     [organizationId, keys],
   );
   const byKey = new Map(found.rows.map((row) => [row.system_key, row]));
+  const takingFiles = await foldersTakingUploads(context, tx, {
+    organizationId,
+    principalId,
+    reader,
+    above: [],
+    rows: found.rows,
+  });
   const items = [];
   for (const key of keys) {
     const row = byKey.get(key);
@@ -443,7 +497,7 @@ export async function listStorageRoots(
     const path = key === "user:" + principalId
       ? "/users/" + row.name
       : "/" + row.name;
-    items.push(listed(row, path));
+    items.push(listed(row, path, takingFiles));
   }
   return { items, nextCursor: null };
 }
@@ -452,7 +506,7 @@ export async function listStorageRoots(
 export function createFolderLister(secret: string) {
   return async (
     context: ActionContext,
-    reader: StorageReader,
+    reader: StorageListingReader,
     input: PageInput,
   ) => {
     const { transaction: tx, organizationId, principalId } =
@@ -569,10 +623,19 @@ export function createFolderLister(secret: string) {
       pinned: false,
     });
     if (readRow !== null) await recordStepRead(tx, readRow);
+    const takingFiles = await foldersTakingUploads(context, tx, {
+      organizationId,
+      principalId,
+      reader,
+      above: await ancestorChain(tx, organizationId, folder.id),
+      rows,
+    });
     const prefix = folder.path === "/" ? "" : folder.path;
     const last = page.at(-1);
     return {
-      items: rows.map((row) => listed(row, prefix + "/" + row.name)),
+      items: rows.map((row) =>
+        listed(row, prefix + "/" + row.name, takingFiles)
+      ),
       nextCursor: found.rows.length > limit && last
         ? await encodeCursor(secret, binding, {
           position: folderOrderRank(last.kind),
