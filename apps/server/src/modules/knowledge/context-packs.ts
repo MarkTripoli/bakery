@@ -17,6 +17,7 @@ import {
   extractArtifactVersion,
   readArtifactVersionIdentity,
 } from "./extraction.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
@@ -151,6 +152,7 @@ function refusalCode(error: unknown): string | null {
 async function planCandidate(
   context: ActionContext,
   candidate: ContextPackCandidate,
+  blobStore: OrganizationBlobStore | undefined,
 ): Promise<Planned | ContextPackOmissionReason> {
   if (candidate.kind === "text") {
     const bytes = new TextEncoder().encode(candidate.text).byteLength;
@@ -220,6 +222,7 @@ async function planCandidate(
         params: { ...context.params, id: candidate.artifactVersionId },
       } as ActionContext,
       { startByte: candidate.startByte, maxBytes: candidate.maxBytes },
+      blobStore,
     );
     const projection = projectArtifactVersion(entry, {
       startByte: window.startByte,
@@ -304,6 +307,7 @@ export type ContextPack = Readonly<{
 export async function buildContextPack(
   context: ActionContext,
   raw: unknown,
+  blobStore?: OrganizationBlobStore,
 ): Promise<ContextPack> {
   // The door parses: defaults live in the schema, so a caller may omit priority
   // and required and still get the same pack as one that spells them out.
@@ -333,7 +337,7 @@ export async function buildContextPack(
   const planned: Planned[] = [];
   const refused: { itemId: string; reason: ContextPackOmissionReason }[] = [];
   for (const candidate of input.candidates) {
-    const result = await planCandidate(context, candidate);
+    const result = await planCandidate(context, candidate, blobStore);
     if (typeof result === "string") {
       refused.push({ itemId: candidate.itemId, reason: result });
     } else {
