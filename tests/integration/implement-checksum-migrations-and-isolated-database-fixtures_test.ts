@@ -9,6 +9,7 @@ import {
 import {
   bakeryPlatformMigrationSource,
   checksumSql,
+  LATE_LANDED_MIGRATIONS,
   loadMigrations,
   migrate,
   migrateProvider,
@@ -110,6 +111,54 @@ Deno.test("a database that ran the first 0049 backfill upgrades past the column 
       () => migrateData(db, bakeryDataMigrations),
       Error,
       `DATA_MIGRATION_CHECKSUM_MISMATCH:${version}`,
+    );
+  } finally {
+    await reset();
+    await closeDatabase(db);
+    await closePgDatabase(pg);
+  }
+});
+
+Deno.test("a database migrated while a late-landed migration was missing upgrades", async () => {
+  const db = openDatabase(url);
+  const pg = openPgDatabase(url);
+  const reset = () =>
+    resetTestDatabase(db, {
+      targetUrl: url,
+      ...readTestDatabaseResetOptions(),
+    });
+  try {
+    const migrations = await loadAllTestMigrations();
+    await reset();
+    await migrateProvider(pg, migrations.provider, {
+      beforeApply: preserveProviderInvitationState,
+    });
+    const lateLandingWindow = (migration: { version: string }) =>
+      migration.version < "0395_" ||
+      migration.version === "0396_workflow_edit_proposals";
+    await migrate(db, migrations.bakery.filter(lateLandingWindow));
+
+    await migrate(db, migrations.bakery);
+    const ledger = await db`
+      select version from bakery.schema_migrations
+      where version = any(${[...LATE_LANDED_MIGRATIONS]})
+      order by version`;
+    assertEquals(
+      ledger.map(({ version }) => version),
+      [...LATE_LANDED_MIGRATIONS],
+    );
+
+    const unlisted = "0100_unreviewed_late_change";
+    await assertRejects(
+      async () =>
+        migrate(db, [...migrations.bakery, {
+          owner: MigrationOwner.Bakery,
+          version: unlisted,
+          sql: "select 1",
+          checksum: await checksumSql("select 1"),
+        }]),
+      Error,
+      `MIGRATION_ORDER_VIOLATION:${unlisted}`,
     );
   } finally {
     await reset();

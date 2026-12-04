@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { declaredDataVersion } from "../../scripts/ci/check-migration-order.ts";
 
 /**
  * The migration runner sorts every module's migrations together and refuses a
@@ -84,4 +85,44 @@ Deno.test("the notifications migration sorts after every migration it follows", 
     versions[notifications] > "0171",
     "notifications must follow the artifact-kinds migration it merges after",
   );
+});
+
+async function declaredDataVersions(): Promise<
+  { version: string; path: string }[]
+> {
+  const found: { version: string; path: string }[] = [];
+  for await (const module of Deno.readDir(MODULES)) {
+    if (!module.isDirectory) continue;
+    const data = new URL(`${module.name}/migrations/data/`, MODULES);
+    const entries: Deno.DirEntry[] = [];
+    try {
+      for await (const entry of Deno.readDir(data)) entries.push(entry);
+    } catch (error) {
+      if (error instanceof Deno.errors.NotFound) continue;
+      throw error;
+    }
+    for (const entry of entries) {
+      if (!entry.isFile || !entry.name.endsWith(".ts")) continue;
+      const path = `${module.name}/${entry.name}`;
+      const source = await Deno.readTextFile(new URL(entry.name, data));
+      found.push({ version: declaredDataVersion(path, source), path });
+    }
+  }
+  return found;
+}
+
+Deno.test("no two data migrations declare the same version", async () => {
+  const versions = await declaredDataVersions();
+  assert(
+    versions.length > 10,
+    `expected the data migration set, found ${versions.length}`,
+  );
+  const owners = new Map<string, string>();
+  const collisions: string[] = [];
+  for (const { version, path } of versions) {
+    const owner = owners.get(version);
+    if (owner === undefined) owners.set(version, path);
+    else collisions.push(`${version}: ${owner} and ${path}`);
+  }
+  assertEquals(collisions, []);
 });
