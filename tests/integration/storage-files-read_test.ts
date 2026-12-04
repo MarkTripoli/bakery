@@ -313,7 +313,6 @@ Deno.test("a file's versions, and bytes by range and as a download of any versio
     );
     await status(await call(fixture, "GET", content + "?revision=9"), 404);
 
-    // A working-area file is never pinned by a run, so it has no uses.
     const uses = await ok(
       await call(fixture, "GET", "/v1/storage/files/" + file.id + "/uses"),
     );
