@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "e50e229b1b2bdd64d55b0e4d89a07629f5d78243",
+    "7b8d59fcc5cb50cf8d12f4f8c5a4eea7dc7a93ee",
   ];
+  const uploadInputBase = "e50e229b1b2bdd64d55b0e4d89a07629f5d78243";
+  const uploadInputDigest =
+    "sha256:cd46b6c91ad588e07942ed6f5e6dd338ede57fde542d2fa5b2aa1b9dbe2655e1";
   const folderInputBase = "dea90361efabf5e38e9e71a16710a31a104ceca9";
   const folderInputDigest =
     "sha256:4556b061642ae8e8304e35aa7cf193c9627e1ddb4de0f25bff531683ffa989cc";
@@ -1440,6 +1443,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    uploadInput,
     folderInput,
     catalogKeyRebind,
     catalogKey,
@@ -1480,6 +1484,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      uploadInput,
       folderInput,
       catalogKeyRebind,
       catalogKey,
@@ -1523,6 +1528,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[uploadInputBase], uploadInputDigest],
       [[folderInputBase], folderInputDigest],
       [[catalogKeyRebindBase], catalogKeyRebindDigest],
       [[catalogKeyBase], catalogKeyDigest],
