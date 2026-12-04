@@ -58,6 +58,8 @@ import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 
 const MAX_EXTRACTION_BYTES = 65_536;
+
+class UnverifiedDownload extends Error {}
 /** Session Problems meaning "authenticate again", not "this artifact failed". */
 const SESSION_FAILURE_CODES: Record<string, true> = {
   AUTH_REQUIRED: true,
@@ -671,7 +673,7 @@ export function ArtifactRetrievalPage(
       });
       if (!result.ok) {
         throw isUnverifiedAnswer(result.error)
-          ? new Error("ARTIFACT_DOWNLOAD_UNVERIFIED")
+          ? new UnverifiedDownload()
           : result.error;
       }
       if (request !== downloadRequest.current) return;
@@ -682,7 +684,7 @@ export function ArtifactRetrievalPage(
         content.contentLength !== selectedVersion.sizeBytes ||
         content.content.byteLength !== selectedVersion.sizeBytes
       ) {
-        throw new Error("ARTIFACT_DOWNLOAD_DIGEST_MISMATCH");
+        throw new UnverifiedDownload();
       }
       const blob = new Blob([content.content.buffer as ArrayBuffer], {
         type: content.contentType,
@@ -703,7 +705,9 @@ export function ArtifactRetrievalPage(
     } catch (error) {
       if (request !== downloadRequest.current) return;
       setDownloadState("idle");
-      setDownloadError(error instanceof Error ? "unverified" : "failed");
+      setDownloadError(
+        error instanceof UnverifiedDownload ? "unverified" : "failed",
+      );
     } finally {
       if (downloadAbort.current === controller) downloadAbort.current = null;
     }
