@@ -35,6 +35,10 @@ import {
   sizeParts,
 } from "./files/files-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
+import { chooseFiles } from "./files/choose-files.ts";
+import { DropArea } from "./files/DropArea.tsx";
+import { UploadList } from "./files/UploadList.tsx";
+import { useUploads } from "./files/use-uploads.ts";
 
 /** The files browser (#445): the top folders, one folder's entries, or the Library copy. */
 export function FilesPage({ path }: { readonly path: string }) {
@@ -174,6 +178,38 @@ function StorageFilesPage({ path }: { readonly path: string }) {
       : item.displayName ?? item.name;
   };
 
+  const { uploads, list: uploadList } = useUploads();
+  const addable = uploads !== null && folder?.canAddFiles === true
+    ? { uploads, folder }
+    : null;
+  const dropFiles = addable === null
+    ? null
+    : (files: readonly File[]) =>
+      addable.uploads.add(files, {
+        kind: "folder",
+        folderId: addable.folder.id,
+        folderPath: addable.folder.path,
+      });
+  const uploadButton = (testId: string) =>
+    dropFiles === null ? undefined : (
+      <UI.Button
+        variant="primary"
+        data-testid={testId}
+        onClick={() => chooseFiles({ multiple: true }, dropFiles)}
+      >
+        {translate("files.upload.action")}
+      </UI.Button>
+    );
+  const justSaved = new Set(
+    uploadList.flatMap((upload) =>
+      upload.state.step === "saved" ? [upload.state.fileId] : []
+    ),
+  );
+  const savedBadge = (item: StorageFolderItem) =>
+    justSaved.has(item.id)
+      ? <UI.Badge tone="success">{translate("files.upload.saved")}</UI.Badge>
+      : null;
+
   const name = (item: StorageFolderItem) =>
     item.kind === "folder"
       ? (
@@ -262,9 +298,36 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const fileFinding = wanted && !fileMissing && !searching && !loading &&
     !entries.isError;
   const filePage = selected !== null && ownPage && !searching;
+  const shownIds = new Set(searching ? [] : rows.map((row) => row.id));
+  const waiting = uploadList.filter((upload) =>
+    upload.folderId === folder?.id &&
+    !(upload.state.step === "saved" && shownIds.has(upload.state.fileId))
+  );
+  const newVersion =
+    addable === null || selected === null || selected.artifactId !== null
+      ? undefined
+      : () =>
+        chooseFiles({ multiple: false }, (files) =>
+          addable.uploads.add(files, {
+            kind: "nextVersion",
+            folderId: addable.folder.id,
+            path: selected.path,
+            replacing: selected.version,
+          }));
   const detailsPanel = selected === null ? null : (
     <FileDetails
       file={selected}
+      onNewVersion={newVersion}
+      uploadRows={filePage && uploads !== null
+        ? (
+          <UploadList
+            items={waiting.filter((upload) =>
+              upload.replaces === selected.path
+            )}
+            uploads={uploads}
+          />
+        )
+        : null}
       phone={ownPage}
       backLabel={translate("files.back", {
         name: (chain.data?.at(-1) ? nameOf(chain.data.at(-1)!) : "") ||
@@ -327,6 +390,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             flush
             title={translate("files.title")}
             subtitle={translate("files.description")}
+            actions={uploadButton("files-upload")}
           />
         )}
         {atTop || filePage ? null : phone
@@ -395,217 +459,237 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             </LoadingArea>
           )
           : null}
-        {searching
-          ? (
-            <FileSearchResults
-              state={searchState}
-              folderPath={path}
-              onOpen={(hit) => {
-                const target = libraryItemTarget(hit);
-                if (target !== null) {
-                  void navigate(target);
-                  return;
-                }
-                const parent = hit.path.slice(0, hit.path.lastIndexOf("/"));
-                void navigate({
-                  to: "/files/$",
-                  params: { _splat: parent.slice(1) },
-                  search: hit.entryId !== null && hit.source === "files"
-                    ? { file: hit.entryId }
-                    : {},
-                });
-              }}
-            />
-          )
-          : missing
-          ? (
-            <UI.EmptyState
-              title={translate("files.notFound.title")}
-              description={translate("files.notFound.description")}
-              action={
-                <UI.Button variant="secondary" onClick={goTop}>
-                  {translate("files.notFound.action")}
-                </UI.Button>
-              }
-            />
-          )
-          : failed
-          ? (
-            <UI.AlertBanner tone="error">
-              {translate("files.error")}{" "}
-              <UI.Button variant="secondary" onClick={retry}>
-                {translate("files.retry")}
-              </UI.Button>
-            </UI.AlertBanner>
-          )
-          : loading
-          ? (
-            <LoadingArea
-              offlineMessage={translate("shell.states.areaOfflineFiles")}
-            >
-              <UI.Stack
-                aria-busy="true"
-                aria-label={translate("files.loading")}
-                data-testid="files-loading"
-                gap="compact"
-                role="status"
-              >
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-                <UI.Skeleton shape="row" />
-              </UI.Stack>
-            </LoadingArea>
-          )
-          : detailsPanel !== null && ownPage
-          ? detailsPanel
-          : search.view === "open" && selected !== null
-          ? (
-            <FileOpened
-              file={selected}
-              revision={search.version}
-              onBack={() => setSearch({ view: undefined })}
-            />
-          )
-          : rows.length === 0
-          ? (
-            <UI.EmptyState
-              title={translate("files.empty.title")}
-              description={translate("files.empty.description")}
-            />
-          )
-          : (
-            <UI.Stack gap="standard">
-              {phone
-                ? (
-                  <UI.Stack
-                    gap="none"
-                    role="list"
-                    aria-label={translate("files.table.caption")}
-                  >
-                    {rows.map((row) => (
-                      <div
-                        key={row.id}
-                        role="listitem"
-                        data-entry-id={row.id}
-                      >
-                        <UI.StackedRow title={name(row)} titleLines="clamp">
-                          <UI.Text variant="caption">
-                            {atTop
-                              ? (() => {
-                                const key = rootNoteKey(row);
-                                return key === null ? "" : translate(key);
-                              })()
-                              : [
-                                row.kind === "folder"
-                                  ? translate("files.kind.folder")
-                                  : row.kindName ??
-                                    translate("files.kind.none"),
-                                row.kind === "file" ? size(row) : "",
-                                formatDate(new Date(row.updatedAt), locale, {
-                                  dateStyle: "medium",
-                                  timeZone,
-                                }),
-                              ].filter((part) => part !== "").join(" · ")}
-                          </UI.Text>
-                        </UI.StackedRow>
-                      </div>
-                    ))}
-                  </UI.Stack>
-                )
-                : (
-                  <UI.DataTable<StorageFolderItem>
-                    caption={translate("files.table.caption")}
-                    captionHidden
-                    variant="ruled"
-                    inset="edge"
-                    rows={[...rows]}
-                    state="ready"
-                    getRowKey={(row) => row.id}
-                    getRowAttributes={(row) => ({
-                      "data-entry-id": row.id,
-                      ...(row.id === selected?.id
-                        ? { "data-selected": "true" }
-                        : {}),
-                    })}
-                    columns={atTop
-                      ? [
-                        {
-                          id: "name",
-                          width: "34%",
-                          header: translate("files.table.name"),
-                          cell: name,
-                        },
-                        {
-                          id: "what",
-                          header: translate("files.table.whatIsHere"),
-                          cell: (row) => {
-                            const key = rootNoteKey(row);
-                            return key === null
-                              ? null
-                              : (
-                                <UI.Text variant="muted">
-                                  {translate(key)}
-                                </UI.Text>
-                              );
-                          },
-                        },
-                      ]
-                      : [
-                        {
-                          id: "name",
-                          width: "46%",
-                          header: translate("files.table.name"),
-                          cell: name,
-                        },
-                        {
-                          id: "kind",
-                          header: translate("files.table.kind"),
-                          cell: (row) => row.kind === "folder"
-                            ? translate("files.kind.folder")
-                            : row.kindName ?? translate("files.kind.none"),
-                        },
-                        {
-                          id: "size",
-                          align: "end",
-                          header: translate("files.table.size"),
-                          cell: size,
-                        },
-                        {
-                          id: "changed",
-                          header: translate("files.table.changed"),
-                          cell: (row) =>
-                            formatDate(new Date(row.updatedAt), locale, {
-                              dateStyle: "medium",
-                              timeZone,
-                            }),
-                        },
-                      ]}
-                  />
-                )}
-              {!atTop && entries.isFetchNextPageError
-                ? (
-                  <UI.AlertBanner tone="error">
-                    {translate("files.loadMoreError")}
-                  </UI.AlertBanner>
-                )
-                : null}
-              {!atTop && entries.hasNextPage
-                ? (
-                  <UI.Button
-                    variant="secondary"
-                    disabled={entries.isFetchingNextPage}
-                    onClick={() => void entries.fetchNextPage()}
-                  >
-                    {entries.isFetchingNextPage
-                      ? translate("files.loadingMore")
-                      : entries.isFetchNextPageError
-                      ? translate("files.retry")
-                      : translate("files.loadMore")}
+        <DropArea onFiles={filePage ? null : dropFiles}>
+          {filePage || uploads === null
+            ? null
+            : <UploadList items={waiting} uploads={uploads} />}
+          {searching
+            ? (
+              <FileSearchResults
+                state={searchState}
+                folderPath={path}
+                onOpen={(hit) => {
+                  const target = libraryItemTarget(hit);
+                  if (target !== null) {
+                    void navigate(target);
+                    return;
+                  }
+                  const parent = hit.path.slice(0, hit.path.lastIndexOf("/"));
+                  void navigate({
+                    to: "/files/$",
+                    params: { _splat: parent.slice(1) },
+                    search: hit.entryId !== null && hit.source === "files"
+                      ? { file: hit.entryId }
+                      : {},
+                  });
+                }}
+              />
+            )
+            : missing
+            ? (
+              <UI.EmptyState
+                title={translate("files.notFound.title")}
+                description={translate("files.notFound.description")}
+                action={
+                  <UI.Button variant="secondary" onClick={goTop}>
+                    {translate("files.notFound.action")}
                   </UI.Button>
-                )
-                : null}
-            </UI.Stack>
-          )}
+                }
+              />
+            )
+            : failed
+            ? (
+              <UI.AlertBanner tone="error">
+                {translate("files.error")}{" "}
+                <UI.Button variant="secondary" onClick={retry}>
+                  {translate("files.retry")}
+                </UI.Button>
+              </UI.AlertBanner>
+            )
+            : loading
+            ? (
+              <LoadingArea
+                offlineMessage={translate("shell.states.areaOfflineFiles")}
+              >
+                <UI.Stack
+                  aria-busy="true"
+                  aria-label={translate("files.loading")}
+                  data-testid="files-loading"
+                  gap="compact"
+                  role="status"
+                >
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                  <UI.Skeleton shape="row" />
+                </UI.Stack>
+              </LoadingArea>
+            )
+            : detailsPanel !== null && ownPage
+            ? detailsPanel
+            : search.view === "open" && selected !== null
+            ? (
+              <FileOpened
+                file={selected}
+                revision={search.version}
+                onBack={() => setSearch({ view: undefined })}
+              />
+            )
+            : rows.length === 0
+            ? waiting.length > 0 ? null : (
+              <UI.EmptyState
+                title={translate("files.empty.title")}
+                description={translate(
+                  dropFiles === null
+                    ? "files.empty.description"
+                    : "files.empty.uploadDescription",
+                )}
+                action={uploadButton("files-upload-empty")}
+              />
+            )
+            : (
+              <UI.Stack gap="standard">
+                {phone
+                  ? (
+                    <UI.Stack
+                      gap="none"
+                      role="list"
+                      aria-label={translate("files.table.caption")}
+                    >
+                      {rows.map((row) => (
+                        <div
+                          key={row.id}
+                          role="listitem"
+                          data-entry-id={row.id}
+                        >
+                          <UI.StackedRow
+                            title={name(row)}
+                            titleLines="clamp"
+                            status={savedBadge(row)}
+                          >
+                            <UI.Text variant="caption">
+                              {atTop
+                                ? (() => {
+                                  const key = rootNoteKey(row);
+                                  return key === null ? "" : translate(key);
+                                })()
+                                : [
+                                  row.kind === "folder"
+                                    ? translate("files.kind.folder")
+                                    : row.kindName ??
+                                      translate("files.kind.none"),
+                                  row.kind === "file" ? size(row) : "",
+                                  formatDate(new Date(row.updatedAt), locale, {
+                                    dateStyle: "medium",
+                                    timeZone,
+                                  }),
+                                ].filter((part) => part !== "").join(" · ")}
+                            </UI.Text>
+                          </UI.StackedRow>
+                        </div>
+                      ))}
+                    </UI.Stack>
+                  )
+                  : (
+                    <UI.DataTable<StorageFolderItem>
+                      caption={translate("files.table.caption")}
+                      captionHidden
+                      variant="ruled"
+                      inset="edge"
+                      rows={[...rows]}
+                      state="ready"
+                      getRowKey={(row) => row.id}
+                      getRowAttributes={(row) => ({
+                        "data-entry-id": row.id,
+                        ...(row.id === selected?.id
+                          ? { "data-selected": "true" }
+                          : {}),
+                      })}
+                      columns={atTop
+                        ? [
+                          {
+                            id: "name",
+                            width: "34%",
+                            header: translate("files.table.name"),
+                            cell: name,
+                          },
+                          {
+                            id: "what",
+                            header: translate("files.table.whatIsHere"),
+                            cell: (row) => {
+                              const key = rootNoteKey(row);
+                              return key === null
+                                ? null
+                                : (
+                                  <UI.Text variant="muted">
+                                    {translate(key)}
+                                  </UI.Text>
+                                );
+                            },
+                          },
+                        ]
+                        : [
+                          {
+                            id: "name",
+                            width: "46%",
+                            header: translate("files.table.name"),
+                            cell: (row) => (
+                              <UI.Inline gap="compact">
+                                {name(row)}
+                                {savedBadge(row)}
+                              </UI.Inline>
+                            ),
+                          },
+                          {
+                            id: "kind",
+                            header: translate("files.table.kind"),
+                            cell: (row) =>
+                              row.kind === "folder"
+                                ? translate("files.kind.folder")
+                                : row.kindName ?? translate("files.kind.none"),
+                          },
+                          {
+                            id: "size",
+                            align: "end",
+                            header: translate("files.table.size"),
+                            cell: size,
+                          },
+                          {
+                            id: "changed",
+                            header: translate("files.table.changed"),
+                            cell: (row) =>
+                              formatDate(new Date(row.updatedAt), locale, {
+                                dateStyle: "medium",
+                                timeZone,
+                              }),
+                          },
+                        ]}
+                    />
+                  )}
+                {!atTop && entries.isFetchNextPageError
+                  ? (
+                    <UI.AlertBanner tone="error">
+                      {translate("files.loadMoreError")}
+                    </UI.AlertBanner>
+                  )
+                  : null}
+                {!atTop && entries.hasNextPage
+                  ? (
+                    <UI.Button
+                      variant="secondary"
+                      disabled={entries.isFetchingNextPage}
+                      onClick={() => void entries.fetchNextPage()}
+                    >
+                      {entries.isFetchingNextPage
+                        ? translate("files.loadingMore")
+                        : entries.isFetchNextPageError
+                        ? translate("files.retry")
+                        : translate("files.loadMore")}
+                    </UI.Button>
+                  )
+                  : null}
+              </UI.Stack>
+            )}
+        </DropArea>
       </UI.Stack>
     </>
   );

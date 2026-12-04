@@ -42,7 +42,11 @@ export function FileDetails(
     opened,
     onOpenView,
     onCloseView,
+    onNewVersion,
+    uploadRows,
   }: {
+    readonly onNewVersion?: () => void;
+    readonly uploadRows?: ReactNode;
     readonly file: StorageFolderItem;
     /** On a phone the file is a page of its own, with a back link. */
     readonly phone: boolean;
@@ -149,6 +153,9 @@ export function FileDetails(
     mismatch: bytesMismatch,
     contentRemoved: shown?.contentRemoved ?? file.contentRemoved,
   });
+
+  const moreShown = onNewVersion !== undefined ||
+    (phone && !downloadWithheld);
 
   const day = (value: string) =>
     formatDate(new Date(value), locale, { dateStyle: "medium", timeZone });
@@ -560,7 +567,7 @@ export function FileDetails(
                 : translate("files.action.downloadVersion")}
             </UI.Button>
           )}
-        {phone && !downloadWithheld
+        {moreShown
           ? (
             <UI.Button
               variant="secondary"
@@ -584,18 +591,29 @@ export function FileDetails(
             </UI.Button>
           )}
       </UI.Inline>
-      {phone && moreOpen && !downloadWithheld
+      {moreShown && moreOpen
         ? (
           <UI.Menu
             aria-label={translate("files.action.moreLabel")}
-            items={[{
-              id: "copy",
-              label: translate("files.action.copyPath"),
-            }]}
-            onSelect={() => void copyPath()}
+            items={[
+              { id: "copy", label: translate("files.action.copyPath") },
+              ...(onNewVersion === undefined ? [] : [{
+                id: "newVersion",
+                label: translate("files.upload.newVersion"),
+              }]),
+            ]}
+            onSelect={(id) => {
+              if (id !== "newVersion") {
+                void copyPath();
+                return;
+              }
+              setMoreOpen(false);
+              onNewVersion?.();
+            }}
           />
         )
         : null}
+      {uploadRows}
       {copy === "failed"
         ? (
           <UI.Text variant="muted" role="status">
@@ -603,7 +621,7 @@ export function FileDetails(
           </UI.Text>
         )
         : null}
-      {copy === "copied" && phone
+      {copy === "copied" && moreShown
         ? (
           <UI.Text variant="muted" role="status">
             {translate("files.action.copied")}
