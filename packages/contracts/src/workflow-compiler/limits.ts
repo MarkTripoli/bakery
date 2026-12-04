@@ -31,6 +31,7 @@ export const WORKFLOW_COMPILER_LIMITS = Object.freeze({
   /** Maximum `forEach.max`: the most items one sequential forEach accepts. */
   forEachMax: 12,
   routeMaxHops: 50,
+  routePingPong: 3,
   routeSeats: 24,
   routeExits: 8,
   /**

@@ -352,6 +352,33 @@ Deno.test("a deciding visit is told that it has to pick how the team ends", () =
   assert(request.prompt.includes("one of: done, dropped."), request.prompt);
 });
 
+Deno.test("a deciding visit reached by two seats passing back and forth is told which handoff was refused", () => {
+  const request = requestOf({
+    ...sessionInput,
+    route: {
+      seat: "lead",
+      handsTo: ["done"],
+      deciding: true,
+      pingPongWith: "writer",
+      fromSeat: "reviewer",
+      fromSummary: "Still not agreed.",
+    },
+  });
+  assert(
+    request.prompt.includes(
+      '"reviewer" tried to hand this work to "writer":\nStill not agreed.',
+    ),
+    request.prompt,
+  );
+  assert(
+    request.prompt.includes(
+      "Those two seats have passed the work between them as often as the team allows, so you decide how this ends.",
+    ),
+    request.prompt,
+  );
+  assert(!request.prompt.includes("used all its handoffs"), request.prompt);
+});
+
 Deno.test("a session outside a team reports no handoff, whatever it wrote", async () => {
   assertEquals(handoffIn(await finish(named("done"), {})), undefined);
 });

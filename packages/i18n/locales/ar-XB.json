@@ -9185,6 +9185,8 @@
   "issues.reason.default_agents_required": "⟪Written content needs default agents before work can start.⟫",
   "issues.next.askAdminDefaultAgents": "⟪Ask an administrator to set default agents.⟫",
   "issues.next.setDefaultAgents": "⟪Set default agents⟫",
+  "library.editor.team.panel.pingPong": "⟪Up to {max, plural, one {# handoff} other {# handoffs}} between the same two seats.⟫",
+  "library.editor.publish.teamPingPong": "⟪{name}: up to {max, plural, one {# handoff} other {# handoffs}} between the same two seats. Before: {was}.⟫",
   "batches.banner.pausedAgents.title": "⟪Paused: Written content needs default agents.⟫",
   "batches.banner.pausedAgents.admin": "⟪Set default agents, then resume this batch.⟫",
   "batches.banner.pausedAgents.member": "⟪Ask an administrator to set default agents, then resume this batch.⟫",

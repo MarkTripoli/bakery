@@ -124,6 +124,7 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "parallel_lanes_workspace_write",
     "route_shape_invalid",
     "route_max_hops_invalid",
+    "route_ping_pong_invalid",
     "route_seats_invalid",
     "route_exits_invalid",
     "route_name_conflict",
@@ -309,6 +310,8 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "A route needs a route object with entry, maxHops, exits and seats, and each seat needs an id, handsTo and uses.",
   route_max_hops_invalid:
     "The route maxHops must be a whole number from 1 to 50.",
+  route_ping_pong_invalid:
+    "The route maxPingPong must be a whole number from 1 to 50.",
   route_seats_invalid: "A route has 1 to 24 seats.",
   route_exits_invalid:
     "The route exits must be 1 to 8 unique identifiers, and escalate and blocked are reserved.",

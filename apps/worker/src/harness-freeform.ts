@@ -40,25 +40,37 @@ export type FreeformRoute = Readonly<{
   seat: string;
   handsTo: readonly string[];
   deciding?: boolean;
+  pingPongWith?: string;
   fromSeat?: string;
   fromSummary?: string;
 }>;
+
+function receivedFrom(route: FreeformRoute): string {
+  if (route.fromSeat === undefined) return "";
+  const handed = route.pingPongWith === undefined
+    ? "handed this work to you"
+    : `tried to hand this work to "${route.pingPongWith}"`;
+  return `\n\n"${route.fromSeat}" ${handed}:\n${route.fromSummary}`;
+}
+
+function turnTaken(route: FreeformRoute): string {
+  if (!route.deciding) return "Hand the work on by ending";
+  const spent = route.pingPongWith === undefined
+    ? "The team has used all its handoffs"
+    : "Those two seats have passed the work between them as often as the team allows";
+  return `${spent}, so you decide how this ends. End`;
+}
 
 function withRoutePrompt(
   prompt: string,
   route: FreeformRoute | undefined,
 ): string {
   if (route === undefined) return prompt;
-  const received = route.fromSeat === undefined
-    ? ""
-    : `\n\n"${route.fromSeat}" handed this work to you:\n${route.fromSummary}`;
   return [
-    `${prompt}${received}`,
+    `${prompt}${receivedFrom(route)}`,
     "",
     `You are the "${route.seat}" seat of a team. ${
-      route.deciding
-        ? "The team has used all its handoffs, so you decide how this ends. End"
-        : "Hand the work on by ending"
+      turnTaken(route)
     } your answer with this block, filled in, and write nothing after it:`,
     "```handoff",
     '{"to": "<name>", "summary": "<what you did and what the next seat should know>"}',
