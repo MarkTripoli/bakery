@@ -4,6 +4,7 @@ import {
 } from "@bakery/contracts/workflow-compiler";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "@bakery/persistence";
+import { reviewStoppedOnDispute } from "../delivery/dispute-read.ts";
 import { readRepairReport } from "../delivery/repair-report.ts";
 import { parseReviewReport } from "../delivery/review-report.ts";
 import {
@@ -110,6 +111,25 @@ async function declaredSlot(step: RecordedStep) {
     .get(parseStepKey(step.step_key).qualifiedId)?.slot;
 }
 
+async function belongsToDispute(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  action: string,
+  step: RecordedStep,
+  resultPayload: unknown,
+): Promise<boolean> {
+  if (action === "review.independent") {
+    return await reviewStoppedOnDispute(
+      transaction,
+      organizationId,
+      step.run_step_id,
+    );
+  }
+  return readRepairReport(step.input, resultPayload).findings.some(
+    (finding) => finding.disputedBecause !== null,
+  );
+}
+
 export async function withServerWrittenDocument(
   transaction: PgTransactionClient,
   input: StepRecordInput,
@@ -117,10 +137,19 @@ export async function withServerWrittenDocument(
   const { attempt, identity, action, resultPayload } = input;
   if (!SERVER_WRITTEN_DOCUMENTS.has(action)) return resultPayload;
   const step = await loadRecordedStep(transaction, attempt);
-  const document = documentOf(action, step, resultPayload);
-  const slot = await declaredSlot(step);
-  if (slot === undefined) return resultPayload;
   const organizationId = attempt.organization_id;
+  const slot = await declaredSlot(step);
+  if (
+    slot === undefined &&
+    !await belongsToDispute(
+      transaction,
+      organizationId,
+      action,
+      step,
+      resultPayload,
+    )
+  ) return resultPayload;
+  const document = documentOf(action, step, resultPayload);
   const content = new TextEncoder().encode(document.markdown);
   const sha256 = await sha256Bytes(content);
   const parent = (await transaction.query<{
@@ -177,7 +206,7 @@ export async function withServerWrittenDocument(
           input.fence,
         ),
     },
-    documentKind: slot.kind,
+    documentKind: slot?.kind,
     provenance: await attemptVersionProvenance(
       transaction,
       organizationId,

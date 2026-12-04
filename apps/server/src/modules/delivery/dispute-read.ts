@@ -12,6 +12,25 @@ export type DeliveryDispute = Readonly<{
   fixReportArtifactId: string | null;
 }>;
 
+export async function reviewStoppedOnDispute(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runStepId: string,
+): Promise<boolean> {
+  const found = await transaction.query(
+    `select 1
+       from bakery.review_cycles cycle
+       join bakery.delivery_decisions decision
+         on decision.organization_id = cycle.organization_id
+        and decision.review_cycle_id = cycle.id
+      where cycle.organization_id = $1 and cycle.run_step_id = $2
+        and decision.reason = 'dispute_upheld'
+      limit 1`,
+    [organizationId, runStepId],
+  );
+  return found.rows.length > 0;
+}
+
 export async function loadDeliveryDispute(
   transaction: PgTransactionClient,
   organizationId: string,

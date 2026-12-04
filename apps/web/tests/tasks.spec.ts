@@ -2192,9 +2192,18 @@ for (
     const strip = page.locator('[data-ui-region="stage-strip"]');
     await expect(strip).toContainText(words);
     await expect(strip).not.toContainText("Current stage");
-    await expect(strip.locator(`[data-stage="${stage}"]`)).toHaveAttribute(
-      "data-tone",
-      tone,
+    const ended = strip.locator(`[data-stage="${stage}"]`);
+    await expect(ended).toHaveAttribute("data-tone", tone);
+    const ink = await ended.evaluate((element, token) => {
+      const probe = element.appendChild(document.createElement("span"));
+      probe.style.color = `var(${token})`;
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }, tone === "danger" ? "--color-destructive" : "--color-fg-muted");
+    await expect(ended.locator(".ui-stage-strip__title")).toHaveCSS(
+      "color",
+      ink,
     );
   });
 }
