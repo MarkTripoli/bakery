@@ -536,6 +536,50 @@ Deno.test("the endpoint lists only permitted tools, challenges before dispatch a
   assertEquals(ran, ["whoami"], "the refused tool never ran");
 });
 
+function unendingBody(): ReadableStream<Uint8Array> {
+  let chunks = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (chunks === 8) return new Promise<void>(() => {});
+      chunks += 1;
+      controller.enqueue(new Uint8Array(1_048_576).fill(32));
+    },
+  });
+}
+
+Deno.test("the endpoint reads a request only up to its limit", async () => {
+  const app = createMcpRoutes({
+    allowedOrigins: [ORIGIN],
+    guard: {
+      publicOrigin: ORIGIN,
+      verifyToken: () => Promise.resolve({ ...goodClaims }),
+      store: fakeStore([], {
+        findLiveConsent: () => Promise.resolve({ scopes: ["bakery:read"] }),
+      }),
+    },
+    tools: { run: () => Promise.reject(new Error("no tool should run")) },
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const response = await Promise.race([
+    app.fetch(
+      new Request(`${ORIGIN}/mcp`, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer abc.def.ghi",
+          "content-type": "application/json",
+        },
+        body: unendingBody(),
+      }),
+    ),
+    new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), 5_000);
+    }),
+  ]);
+  clearTimeout(timer);
+  assert(response, "the endpoint did not answer at its limit");
+  assertEquals(response.status, 413, await response.text());
+});
+
 Deno.test("a tool call over the endpoint continues the trace its request carries", async () => {
   const seen: (string | undefined)[] = [];
   const app = createMcpRoutes({
