@@ -9259,5 +9259,14 @@
   "tasks.stepApproval.video.changesField": "⟦Ŵĥàŧ ŧô çĥàñĝë ŧë⟧",
   "tasks.stepApproval.video.changesRequired": "⟦Šàÿ ŵĥàŧ ŧô çĥàñĝë. ŧëšŧ⟧",
   "tasks.stepApproval.video.rejectTitle": "⟦Ŕëĵëçŧ ŧĥë ṽïðëô? ŧëš⟧",
-  "tasks.stepApproval.video.rejected": "⟦{name} ŕëĵëçŧëð ŧĥë ṽïðëô. ŧëšŧ çô⟧"
+  "tasks.stepApproval.video.rejected": "⟦{name} ŕëĵëçŧëð ŧĥë ṽïðëô. ŧëšŧ çô⟧",
+  "issues.start.refused.agentOff": "⟦Ŵŕïŧŧëñ çôñŧëñŧ çàñ'ŧ šŧàŕŧ: ïŧš àĝëñŧ ïš ŧûŕñëð ôƒƒ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "issues.start.refused.agentOffAdmin": "⟦Ŧûŕñ ïŧ ôñ ôŕ çĥôôšë àñôŧĥëŕ ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "issues.start.refused.agentOffAsk": "⟦Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô ŧûŕñ ïŧ ôñ. ŧëšŧ çôþÿŧ⟧",
+  "issues.start.refused.budget": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ÛŠÐ {amount} ŧô šŧàŕŧ, àñð ŧĥë ƀûðĝëŧ ïš ļôŵëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "issues.start.refused.budgetLow": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ɱôŕë ƀûðĝëŧ ŧô šŧàŕŧ ŧĥàñ ïŧ ĥàš. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "issues.start.refused.budgetNext": "⟦Ŕàïšë ÿôûŕ ƀûðĝëŧ ôŕ àšķ àñ àðɱïñïšŧŕàŧôŕ. ŧëšŧ çôþÿ ŧë⟧",
+  "issues.start.refused.readFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŕëàð ŧĥë Ŵŕïŧŧëñ çôñŧëñŧ ŵôŕķƒļôŵ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "issues.start.refused.other": "⟦Ŵŕïŧŧëñ çôñŧëñŧ çàñ'ŧ šŧàŕŧ ŕïĝĥŧ ñôŵ. Ñôŧĥïñĝ ŵàš šŧàŕŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "issues.start.refused.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧"
 }

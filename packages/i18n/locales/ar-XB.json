@@ -9259,5 +9259,14 @@
   "tasks.stepApproval.video.changesField": "⟪What to change⟫",
   "tasks.stepApproval.video.changesRequired": "⟪Say what to change.⟫",
   "tasks.stepApproval.video.rejectTitle": "⟪Reject the video?⟫",
-  "tasks.stepApproval.video.rejected": "⟪{name} rejected the video.⟫"
+  "tasks.stepApproval.video.rejected": "⟪{name} rejected the video.⟫",
+  "issues.start.refused.agentOff": "⟪Written content can't start: its agent is turned off.⟫",
+  "issues.start.refused.agentOffAdmin": "⟪Turn it on or choose another in {defaultAgents}.⟫",
+  "issues.start.refused.agentOffAsk": "⟪Ask an administrator to turn it on.⟫",
+  "issues.start.refused.budget": "⟪Written content needs USD {amount} to start, and the budget is lower.⟫",
+  "issues.start.refused.budgetLow": "⟪Written content needs more budget to start than it has.⟫",
+  "issues.start.refused.budgetNext": "⟪Raise your budget or ask an administrator.⟫",
+  "issues.start.refused.readFailed": "⟪Bakery couldn't read the Written content workflow.⟫",
+  "issues.start.refused.other": "⟪Written content can't start right now. Nothing was started.⟫",
+  "issues.start.refused.tryAgain": "⟪Try again⟫"
 }

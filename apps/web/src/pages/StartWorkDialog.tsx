@@ -33,6 +33,41 @@ function agentsMissing(
     availability.reasons.some((reason) => DEFAULT_AGENT_REASONS.has(reason));
 }
 
+type PresetRefusal =
+  | { readonly kind: "agentOff" }
+  | { readonly kind: "budget"; readonly amount: string | null }
+  | { readonly kind: "readFailed" }
+  | { readonly kind: "other" };
+
+function presetRefusalFrom(
+  reread: {
+    readonly isError: boolean;
+    readonly data?: {
+      readonly items: readonly {
+        readonly id: string;
+        readonly availability?: {
+          readonly reasons: readonly string[];
+          readonly minimumBudgetLimitUsd?: string | null;
+        } | null;
+      }[];
+    };
+  },
+): PresetRefusal {
+  if (reread.isError) return { kind: "readFailed" };
+  const availability = reread.data?.items.find((item) =>
+    item.id === "content-factory"
+  )?.availability;
+  const reasons = availability?.reasons ?? [];
+  if (reasons.includes("coding_agent_disabled")) return { kind: "agentOff" };
+  if (reasons.includes("budget_below_reservation")) {
+    return {
+      kind: "budget",
+      amount: availability?.minimumBudgetLimitUsd ?? null,
+    };
+  }
+  return { kind: "other" };
+}
+
 function presetSetupRefusal(error: unknown): boolean {
   if (failureStatus(error) !== 409) return false;
   const problem = (error as {
@@ -106,6 +141,9 @@ export function StartWorkDialog(
   const [preset, setPreset] = useState<TicketPresetId | null>(sourcePreset);
   const [attempts, setAttempts] = useState(0);
   const [agentsTried, setAgentsTried] = useState(false);
+  const [presetRefusal, setPresetRefusal] = useState<PresetRefusal | null>(
+    null,
+  );
   const tried = attempts > 0;
   const presets = useQuery(
     workflowPresetsQueryOptions(api, scope, repositoryId),
@@ -156,11 +194,48 @@ export function StartWorkDialog(
           setAttempts((count) => count + 1);
           return;
         }
+        setPresetRefusal(presetRefusalFrom(reread));
+        setAttempts((count) => count + 1);
+        return;
       }
       onRefused(startRefusal(error));
     },
   });
   const plan = intent === "plan";
+  const refusalError = (refusal: PresetRefusal) => {
+    if (refusal.kind === "agentOff") {
+      return (
+        <>
+          {translate("issues.start.refused.agentOff" as never)} {isAdmin
+            ? withLink(
+              translate("issues.start.refused.agentOffAdmin" as never, {
+                defaultAgents: LINK_SLOT,
+              }),
+              <UI.Link
+                variant="sentence"
+                href="/settings/organization/default-agents"
+              >
+                {translate("issues.settings.workflow.defaultAgentsPage")}
+              </UI.Link>,
+            )
+            : translate("issues.start.refused.agentOffAsk" as never)}
+        </>
+      );
+    }
+    if (refusal.kind === "budget") {
+      return `${
+        refusal.amount === null
+          ? translate("issues.start.refused.budgetLow" as never)
+          : translate("issues.start.refused.budget" as never, {
+            amount: refusal.amount,
+          })
+      } ${translate("issues.start.refused.budgetNext" as never)}`;
+    }
+    if (refusal.kind === "readFailed") {
+      return translate("issues.start.refused.readFailed" as never);
+    }
+    return translate("issues.start.refused.other" as never);
+  };
   return (
     <UI.AlertDialog
       open
@@ -199,6 +274,7 @@ export function StartWorkDialog(
               setAttempts((count) => count + 1);
               return;
             }
+            setPresetRefusal(null);
             start.mutate();
           }}
         >
@@ -236,6 +312,8 @@ export function StartWorkDialog(
                   </UI.Link>,
                 )
                 : translate("issues.next.askAdminDefaultAgents" as never)
+              : presetRefusal !== null && preset === "content-factory"
+              ? refusalError(presetRefusal)
               : undefined}
             id={fieldId}
             items={SOURCE_PRESETS.map((id) => ({
@@ -246,11 +324,27 @@ export function StartWorkDialog(
             label={translate("issues.start.workflow" as never)}
             onChange={(id) => {
               setAgentsTried(false);
+              setPresetRefusal(null);
               setPreset(SOURCE_PRESETS.find((one) => one === id) ?? null);
             }}
             placeholder={translate("issues.start.workflowPlaceholder" as never)}
             value={preset ?? ""}
           />
+          {presetRefusal?.kind === "readFailed" &&
+              preset === "content-factory"
+            ? (
+              <UI.Button
+                variant="secondary"
+                disabled={start.isPending}
+                onClick={() => {
+                  setPresetRefusal(null);
+                  start.mutate();
+                }}
+              >
+                {translate("issues.start.refused.tryAgain" as never)}
+              </UI.Button>
+            )
+            : null}
           <UI.Text variant="caption">
             {preset === "content-factory"
               ? translate("issues.start.workflowContentFactory" as never, {
