@@ -170,6 +170,9 @@ export function mcpWriteFailure(error: unknown): McpWriteResult {
         ...(error.providerMessage === null
           ? {}
           : { providerMessage: error.providerMessage }),
+        ...(error.providerCostUsd === null
+          ? {}
+          : { providerCostUsd: error.providerCostUsd }),
       };
     }
   }

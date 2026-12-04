@@ -1112,9 +1112,18 @@ export function reportedToolCostMicroUsd(
 }
 
 export function toolCallReportedMicroUsd(
-  result: Readonly<{ kind: string; output?: unknown; freesHold?: boolean }>,
+  result: Readonly<{
+    kind: string;
+    output?: unknown;
+    freesHold?: boolean;
+    providerRefused?: Readonly<{ reported: unknown }>;
+  }>,
 ): bigint | null {
-  if (result.kind === "failed") return result.freesHold === true ? 0n : null;
+  if (result.kind === "failed") {
+    if (result.freesHold === true) return 0n;
+    if (result.providerRefused === undefined) return null;
+    return reportedToolCostMicroUsd(result.providerRefused.reported) ?? 0n;
+  }
   if (result.kind === "completed") {
     return reportedToolCostMicroUsd(result.output);
   }

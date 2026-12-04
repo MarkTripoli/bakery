@@ -13,7 +13,8 @@ import {
 } from "../effects/index.ts";
 import { providerMessageOf } from "../effects/schema.ts";
 import { type McpAsyncForm, parseMcpAsyncForm } from "../mcp/async-form.ts";
-import { createMcpEffectPort } from "../mcp/effect-port.ts";
+import { createMcpEffectPort, mcpWriteFailure } from "../mcp/effect-port.ts";
+import { providerFailureClass } from "../catalog/integration-provider-outcome.ts";
 import { invokeMcpTool, type McpInvokeDeps } from "../mcp/invoke.ts";
 import {
   McpToolCallError,
@@ -153,11 +154,39 @@ export function mcpCallFailed(reason: McpToolCallFailure): EngineStepResult {
 }
 
 function providerFailed(error: StandardError): EngineStepResult {
-  return toolCallFailed(
+  const failed = toolCallFailed(
     "TOOL_CALL_PROVIDER_FAILED",
     "The service did not finish the request.",
     refusalCode(error),
   );
+  return providerFailureClass(error)?.kind === "rejected"
+    ? refusedByProvider(failed, null)
+    : failed;
+}
+
+const DEFINITE_EFFECT_FAILURES: ReadonlySet<string> = new Set([
+  "provider_rejected",
+  "async_poll_failed",
+]);
+
+export function refusedByProvider(
+  result: EngineStepResult,
+  reported: unknown,
+): EngineStepResult {
+  return result.kind === "failed"
+    ? { ...result, providerRefused: { reported } }
+    : result;
+}
+
+function effectFailed(
+  effect: Readonly<{ failureCode: string | null; safeResult: unknown }>,
+  message: string,
+): EngineStepResult {
+  const failed = toolCallEffectFailed(message);
+  return effect.failureCode !== null &&
+      DEFINITE_EFFECT_FAILURES.has(effect.failureCode)
+    ? refusedByProvider(failed, effect.safeResult)
+    : failed;
 }
 
 export function toolCallEffectFailed(message: string): EngineStepResult {
@@ -485,7 +514,10 @@ export function createToolCallStepRunner(
       };
     } catch (error) {
       if (error instanceof McpToolCallError) {
-        return mcpCallFailed(error.reason);
+        const failed = mcpCallFailed(error.reason);
+        return mcpWriteFailure(error).kind === "rejected"
+          ? refusedByProvider(failed, { costUsd: error.providerCostUsd })
+          : failed;
       }
       if (!(error instanceof StandardError)) throw error;
       if (await sends.wasSent(request)) return providerFailed(error);
@@ -588,7 +620,8 @@ export function createToolCallStepRunner(
             }),
           };
         case "failed":
-          return toolCallEffectFailed(
+          return effectFailed(
+            ran.effect,
             providerMessageOf(ran.effect.safeResult) ??
               "The service did not finish the request.",
           );
@@ -644,10 +677,15 @@ export function createToolCallStepRunner(
       ? connection.snapshotsFor
       : () => deps.snapshots!;
     const providerRequests: ProviderRequestPort = {
-      request: async (...call) => {
-        await sends.markStep(request);
-        return await deps.providerRequests.request(...call);
-      },
+      request: (bound, ref, input, allowed, signal) =>
+        deps.providerRequests.request(
+          bound,
+          ref,
+          input,
+          allowed,
+          signal,
+          () => sends.markStep(request),
+        ),
     };
     try {
       const result = await invokeIntegration({
@@ -675,7 +713,8 @@ export function createToolCallStepRunner(
           case "confirmed":
             break;
           case "failed":
-            return toolCallEffectFailed(
+            return effectFailed(
+              result.run.effect,
               "The provider did not accept the write.",
             );
           default:

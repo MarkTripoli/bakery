@@ -23,6 +23,7 @@ import {
 } from "../../apps/server/src/modules/work/run-media-read.ts";
 import {
   mcpCallFailed,
+  refusedByProvider,
   settleToolCallFailure,
   TOOL_CALL_FAILURES,
   toolCallEffectFailed,
@@ -370,5 +371,54 @@ Deno.test("a revoked credential is named in plain words on the scene (#442)", ()
   assertEquals(
     CREDENTIAL_REVOKED_SCENE_REASON,
     "The media connection's credential was revoked, so this scene was not sent.",
+  );
+});
+
+Deno.test("after a send a definite refusal charges its reported cost or nothing, an uncertain end the hold", () => {
+  const refused = toolCallEffectFailed("Refused.");
+  const sent = (result: Parameters<typeof toolCallReportedMicroUsd>[0]) =>
+    chargedFor(settleToolCallFailure(result as never, true));
+  const unsent = (result: Parameters<typeof toolCallReportedMicroUsd>[0]) =>
+    chargedFor(settleToolCallFailure(result as never, false));
+  const rows: [
+    string,
+    Parameters<typeof toolCallReportedMicroUsd>[0],
+    bigint,
+  ][] = [
+    ["422 with no cost", refusedByProvider(refused, null), 0n],
+    ["422 with a cost", refusedByProvider(refused, { costUsd: 0.04 }), 40_000n],
+    [
+      "422 with a cost over the hold",
+      refusedByProvider(refused, { costUsd: 9 }),
+      hold,
+    ],
+    [
+      "422 with an invalid cost",
+      refusedByProvider(refused, { costUsd: -1 }),
+      0n,
+    ],
+    [
+      "tool error with a cost",
+      refusedByProvider(mcpCallFailed("tool_failed"), { costUsd: null }),
+      0n,
+    ],
+    ["timeout", mcpCallFailed("timeout"), hold],
+    ["5xx", mcpCallFailed("http_status"), hold],
+    ["dropped connection", mcpCallFailed("network_error"), hold],
+    ["poll lost", toolCallEffectFailed("Lost."), hold],
+  ];
+  for (const [name, result, charged] of rows) {
+    assertEquals(sent(result), charged, name);
+    assertEquals(unsent(result), 0n, name + " before send");
+  }
+  assertEquals(
+    chargedFor({ kind: "completed", output: { costUsd: 0.3 } }),
+    300_000n,
+  );
+  assertEquals(chargedFor({ kind: "completed", output: { costUsd: 2 } }), hold);
+  assertEquals(chargedFor({ kind: "completed", output: {} }), hold);
+  assertEquals(
+    chargedFor({ kind: "completed", output: { costUsd: "x" } }),
+    hold,
   );
 });

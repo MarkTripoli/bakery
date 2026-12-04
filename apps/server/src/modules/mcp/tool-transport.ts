@@ -58,10 +58,19 @@ export class McpToolCallError extends Error {
   constructor(
     readonly reason: McpToolCallFailure,
     readonly providerMessage: string | null = null,
+    readonly providerCostUsd: number | null = null,
   ) {
     super(reason);
     this.name = "McpToolCallError";
   }
+}
+
+function reportedCostOf(content: unknown): number | null {
+  if (!isRecord(content)) return null;
+  const cost = content.costUsd;
+  return typeof cost === "number" && Number.isFinite(cost) && cost >= 0
+    ? cost
+    : null;
 }
 
 type ConnectionRow = {
@@ -192,6 +201,7 @@ export function createRemoteMcpToolTransport(deps: {
         throw new McpToolCallError(
           "tool_failed",
           providerMessageFrom(textOf(called.result.content)),
+          reportedCostOf(called.result.structuredContent),
         );
       }
       const answer = isRecord(called.result.structuredContent)

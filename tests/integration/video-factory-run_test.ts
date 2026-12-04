@@ -639,6 +639,41 @@ Deno.test("a clip the provider refuses fails its scene with the provider's own w
         shown,
       );
       assertEquals(read.stoppedAtCap, false, shown);
+      const refused = (await stepCharges(fixture, run.id)).filter((row) =>
+        row.status === "failed"
+      );
+      assertEquals(
+        refused.map((row) => Number(row.settled)),
+        [0],
+        JSON.stringify(refused),
+      );
+    } finally {
+      await media.close();
+    }
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a clip the provider refuses with a reported cost is charged that cost (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const media = mediaStandIn({
+      MEDIA_FAIL_CLIP: "2",
+      MEDIA_FAIL_CLIP_COST: "0.15",
+    });
+    try {
+      await registerMediaConnection(fixture);
+      const taskId = await videoWorld(fixture);
+      const run = await expectJson<{ id: string }>(
+        await startVideo(fixture, taskId, "20"),
+        201,
+      );
+      await driveRun(fixture, media, taskId, run.id, []);
+      const refused = (await stepCharges(fixture, run.id)).filter((row) =>
+        row.status === "failed"
+      );
+      assertEquals(
+        refused.map((row) => Number(row.settled)),
+        [0.15],
+        JSON.stringify(refused),
+      );
     } finally {
       await media.close();
     }

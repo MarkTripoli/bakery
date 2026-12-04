@@ -356,10 +356,21 @@ export function providerMessageFrom(text: string | null): string | null {
     : trimmed.slice(0, MAX_PROVIDER_MESSAGE_CHARS);
 }
 
+export const ProviderCostSchema = z.number().finite().min(0).describe(
+  "The cost in US dollars the provider reported with its refusal.",
+);
+
 export function failedEffectResult(
   providerMessage: string | undefined,
-): Readonly<{ providerMessage: string }> | null {
-  return providerMessage === undefined ? null : { providerMessage };
+  providerCostUsd?: number,
+): Readonly<{ providerMessage?: string; costUsd?: number }> | null {
+  if (providerMessage === undefined && providerCostUsd === undefined) {
+    return null;
+  }
+  return {
+    ...(providerMessage === undefined ? {} : { providerMessage }),
+    ...(providerCostUsd === undefined ? {} : { costUsd: providerCostUsd }),
+  };
 }
 
 export function providerMessageOf(safeResult: unknown): string | null {
@@ -402,6 +413,9 @@ export const EffectOutcomeSchema = z.discriminatedUnion("kind", [
     failureCode: EffectFailureCodeSchema,
     providerMessage: ProviderMessageSchema.optional().describe(
       "The provider's own words for the refusal, when it gave any.",
+    ),
+    providerCostUsd: ProviderCostSchema.optional().describe(
+      "The cost the provider reported with its refusal, when it gave one.",
     ),
   }).describe("Outcome of a write that is proven not to have happened."),
 ]).describe("How one dispatch attempt ended, as recorded by the executor.");

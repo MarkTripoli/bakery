@@ -209,7 +209,10 @@ export async function recordOutcome(
       ? {
         kind: "failed" as const,
         failureCode: outcome.failureCode,
-        safeResult: failedEffectResult(outcome.providerMessage),
+        safeResult: failedEffectResult(
+          outcome.providerMessage,
+          outcome.providerCostUsd,
+        ),
       }
       : outcome;
     const written = await casOutcome(

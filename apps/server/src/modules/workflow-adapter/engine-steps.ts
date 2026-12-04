@@ -24,7 +24,13 @@ export type EngineStepRequest = Readonly<{
 export type EngineStepResult =
   | Readonly<{ kind: "completed"; output: unknown }>
   | Readonly<
-    { kind: "failed"; code: string; message: string; freesHold?: boolean }
+    {
+      kind: "failed";
+      code: string;
+      message: string;
+      freesHold?: boolean;
+      providerRefused?: Readonly<{ reported: unknown }>;
+    }
   >
   | Readonly<{ kind: "needs_human"; output: unknown }>
   | Readonly<{ kind: "pending" }>;

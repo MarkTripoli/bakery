@@ -53,6 +53,7 @@ export type McpWriteResult =
     retryable: boolean;
     retryAfterSeconds?: number;
     providerMessage?: string;
+    providerCostUsd?: number;
   }>
   /** Something may have reached the server (a timeout, a broken answer, a dropped line). */
   | Readonly<{ kind: "unknown" }>;
@@ -367,12 +368,20 @@ export async function dispatchMcpEffect(
       admitted.effectClass === "write_idempotent"
     ? retryOrExhaust(effect.dispatchGeneration, maxGenerations)
     : classified;
-  const providerMessage = sent.ok && sent.value.kind === "rejected"
-    ? sent.value.providerMessage
+  const rejected = sent.ok && sent.value.kind === "rejected"
+    ? sent.value
     : undefined;
   return {
-    outcome: outcome.kind === "failed" && providerMessage !== undefined
-      ? { ...outcome, providerMessage }
+    outcome: outcome.kind === "failed" && rejected !== undefined
+      ? {
+        ...outcome,
+        ...(rejected.providerMessage === undefined
+          ? {}
+          : { providerMessage: rejected.providerMessage }),
+        ...(rejected.providerCostUsd === undefined
+          ? {}
+          : { providerCostUsd: rejected.providerCostUsd }),
+      }
       : outcome,
     requests: [record],
   };

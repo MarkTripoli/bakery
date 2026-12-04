@@ -12,6 +12,7 @@ const box = (type, body) => {
 const PAD = Number(process.env.MEDIA_RENDER_PAD_BYTES || 0);
 const LINK = process.env.MEDIA_RENDER_LINK || "";
 const FAIL_CLIP = Number(process.env.MEDIA_FAIL_CLIP || 0);
+const FAIL_COST = process.env.MEDIA_FAIL_CLIP_COST || "";
 let lastCut = Buffer.alloc(0);
 const mp4 = (durationMs) => {
   const mvhd = Buffer.alloc(100);
@@ -63,7 +64,7 @@ rl.on("line", (line) => {
   if (m.method === "initialize") return send({ id: m.id, result: { protocolVersion: "2026-07-28", capabilities: { tools: {} }, serverInfo: { name: "media-stand-in", version: "1" } } });
   if (m.method === "media/cut") return send({ id: m.id, result: { contentBase64: lastCut.toString("base64") } });
   if (m.method === "tools/list") return send({ id: m.id, result: { tools } });
-  if (m.method === "tools/call" && m.params.name === "generate_clip" && clips.size + 1 === FAIL_CLIP) return send({ id: m.id, result: { isError: true, content: [{ type: "text", text: "The provider rejected the prompt." }] } });
+  if (m.method === "tools/call" && m.params.name === "generate_clip" && clips.size + 1 === FAIL_CLIP) return send({ id: m.id, result: { isError: true, ...(FAIL_COST ? { structuredContent: { costUsd: Number(FAIL_COST) } } : {}), content: [{ type: "text", text: "The provider rejected the prompt." }] } });
   if (m.method === "tools/call" && tools.some((tool) => tool.name === m.params.name)) {
     const result = answer(m.params.name, m.params.arguments ?? {});
     return send({ id: m.id, result: { structuredContent: result, content: [{ type: "text", text: JSON.stringify(result) }] } });
