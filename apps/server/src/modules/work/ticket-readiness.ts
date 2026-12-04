@@ -76,6 +76,7 @@ export type ReadinessSourceFacts = {
   repositoryHasActiveProfile: boolean;
   /** The fixed preset can start a run for this source (setup is complete). */
   presetReady: boolean;
+  presetReasons?: readonly string[];
   blockerRule: TicketBlockerRule;
 };
 
@@ -668,7 +669,12 @@ function presetReady(
   // The policy and the pin both name the one fixed preset by literal type, so
   // there is no identity to compare; only the repository's setup can fail.
   if (!source.presetReady) {
-    return waiting("preset_setup_required", evidenceRef(`preset:${preset.id}`));
+    return waiting(
+      "preset_setup_required",
+      evidenceRef(`preset:${preset.id}`),
+      ...(source.presetReasons ?? []).slice(0, TICKET_CHECK_MAX_EVIDENCE - 1)
+        .map((reason) => evidenceRef(`availability:${reason}`)),
+    );
   }
   // A routed target whose repository cannot run the preset waits too.
   const unready = route?.kind === "routed" ? route.unready?.preset ?? [] : [];

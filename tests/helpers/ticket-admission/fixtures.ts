@@ -1,3 +1,7 @@
+import {
+  canonicalJson,
+  sha256Hex,
+} from "../../../apps/server/src/platform/canonical-json.ts";
 import { issueNumberFromRef } from "../../../apps/server/src/modules/integrations/ticket-reads.ts";
 /**
  * Shared fixtures for the issue 82 lanes. This is not a test module: it only
@@ -988,6 +992,7 @@ export async function openTicketFixture(
           prefetch?: TicketPrefetch | null;
           requirementsDigest?: string | null;
           requirePlanApproval?: boolean;
+          preset?: AdmissionCall["preset"];
           deps?: AdmissionDeps;
         },
       ): Promise<AdmissionResult> {
@@ -1011,6 +1016,7 @@ export async function openTicketFixture(
           signal: new AbortController().signal,
           requirementsDigest: call.requirementsDigest ?? null,
           requirePlanApproval: call.requirePlanApproval,
+          ...(call.preset === undefined ? {} : { preset: call.preset }),
         };
         return await admitTicket(
           call.deps ?? fixture.automationDeps(),
@@ -1208,6 +1214,79 @@ export async function openTicketFixture(
     await f.finish();
     throw error;
   }
+}
+
+export async function seedDefaultAgents(
+  fx: Pick<TicketFixture, "f" | "owner" | "organizationId" | "adminId">,
+): Promise<{ writerVersionId: string; reviewerVersionId: string }> {
+  const scope = {
+    organizationId: fx.organizationId,
+    principalId: fx.adminId,
+    adminCookie: fx.f.adminCookie,
+  };
+  const versions = [
+    await seedFundedCodingAgent(fx.f, scope, "default-writer"),
+    await seedFundedCodingAgent(fx.f, scope, "default-reviewer"),
+  ];
+  const agentIds: string[] = [];
+  for (const versionId of versions) {
+    const found = await fx.owner.query<{ agent_id: string }>(
+      `update bakery.agent_definitions definition
+          set active_version_id = version.id, enabled = true
+         from bakery.agent_versions version
+        where version.id = $1 and definition.id = version.agent_id
+        returning definition.id as agent_id`,
+      [versionId],
+    );
+    agentIds.push(found.rows[0]!.agent_id);
+  }
+  await fx.owner.query(
+    `insert into bakery.organization_agent_defaults (
+       organization_id, writer_agent_id, reviewer_agent_id,
+       updated_by_principal_id
+     ) values ($1, $2, $3, $4)`,
+    [fx.organizationId, agentIds[0], agentIds[1], fx.adminId],
+  );
+  return { writerVersionId: versions[0]!, reviewerVersionId: versions[1]! };
+}
+
+export async function bindRepositoryWriter(
+  fx: Pick<
+    TicketFixture,
+    "f" | "owner" | "organizationId" | "adminId" | "repositoryId"
+  >,
+): Promise<string> {
+  const versionId = await seedFundedCodingAgent(fx.f, {
+    organizationId: fx.organizationId,
+    principalId: fx.adminId,
+    adminCookie: fx.f.adminCookie,
+  }, "repository-writer");
+  const bound = await fx.owner.query(
+    `update bakery.repository_profiles profile
+        set config = jsonb_set(
+          profile.config, '{agentBindings,agent.freeform}', to_jsonb($3::text)
+        )
+       from bakery.repositories repository
+      where repository.organization_id = $1 and repository.id = $2
+        and profile.id = repository.active_profile_id`,
+    [fx.organizationId, fx.repositoryId, versionId],
+  );
+  if (bound.rowCount !== 1) {
+    throw new Error("the repository has an active profile");
+  }
+  const profile = (await fx.owner.query<{ id: string; config: unknown }>(
+    `select profile.id, profile.config from bakery.repository_profiles profile
+       join bakery.repositories repository
+         on repository.organization_id = profile.organization_id
+        and repository.active_profile_id = profile.id
+      where repository.organization_id = $1 and repository.id = $2`,
+    [fx.organizationId, fx.repositoryId],
+  )).rows[0]!;
+  await fx.owner.query(
+    "update bakery.repository_profiles set digest = $2 where id = $1",
+    [profile.id, await sha256Hex(canonicalJson(profile.config))],
+  );
+  return versionId;
 }
 
 /** A delegated, automatic-admission source policy: the labeler may admit as the Developer. */

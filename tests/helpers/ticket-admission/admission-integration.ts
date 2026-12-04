@@ -38,6 +38,7 @@ import {
   LABELER_ID,
   LABELER_LOGIN,
   PLAN_LABEL,
+  seedDefaultAgents,
   seedLabeler,
   SINCE,
   type TicketFixture,
@@ -204,6 +205,177 @@ Deno.test("issue 409 S5: a source with no repository passes repository readiness
     assertEquals(counts.requests, 0);
     assertEquals(counts.tasks, 0);
     assertEquals(counts.links, 0);
+  }));
+
+Deno.test("issue 442: a source naming content-factory is admitted with no repository, on the default agents", () =>
+  withTicketFixture(async (fx) => {
+    const agents = await seedDefaultAgents(fx);
+    const sourceId = await fx.insertSource({
+      policy: automaticPolicy(fx, {}),
+      applicationId: null,
+      repositoryId: null,
+    });
+    await fx.owner.query(
+      `update bakery.ticket_sources
+          set policy = jsonb_set(policy, '{preset}', '"content-factory"')
+        where id = $1`,
+      [sourceId],
+    );
+    fx.reader.setIssue({ number: 12, labels: [EXECUTE_LABEL] });
+    fx.reader.setLabelApplied(12, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    seedLabeler(fx);
+
+    const result = await fx.admit(sourceId, {
+      number: 12,
+      origin: "webhook",
+      deps: fx.automationDeps(),
+    });
+    assertEquals(result.kind, "admitted", JSON.stringify(result.report));
+    const runId = (await requestRow(fx, result.request!.id)).workflow_run_id;
+    assert(runId !== null);
+    const run = (await fx.owner.query<{
+      repository_id: string | null;
+      snapshot: {
+        executionMode: string;
+        runtime: {
+          document: { steps: { id: string; agentVersionId?: string }[] };
+        };
+      };
+    }>(
+      `select task.repository_id, run.snapshot
+         from bakery.workflow_runs run
+         join bakery.tasks task on task.id = run.task_id
+        where run.id = $1`,
+      [runId],
+    )).rows[0]!;
+    assertEquals(run.repository_id, null);
+    assertEquals(run.snapshot.executionMode, "cloud_only");
+    assertEquals(
+      run.snapshot.runtime.document.steps.flatMap((step) =>
+        step.agentVersionId === undefined
+          ? []
+          : [[step.id, step.agentVersionId]]
+      ),
+      [["draft", agents.writerVersionId], [
+        "review",
+        agents.reviewerVersionId,
+      ]],
+    );
+  }));
+
+function profilePaths(value: unknown, path: string): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) =>
+      profilePaths(item, `${path}[${index}]`)
+    );
+  }
+  if (value === null || typeof value !== "object") return [];
+  return Object.entries(value).flatMap(([key, item]) =>
+    key === "repositoryProfileId" && typeof item === "string"
+      ? [`${path}.${key}`]
+      : profilePaths(item, `${path}.${key}`)
+  );
+}
+
+async function cloudRunOf(
+  fx: TicketFixture,
+  requestId: string,
+): Promise<{ executionMode: string; profilePaths: string[] }> {
+  const runId = (await requestRow(fx, requestId)).workflow_run_id;
+  assert(runId !== null, "the admission started a run");
+  const snapshot = (await fx.owner.query<{ snapshot: Record<string, unknown> }>(
+    "select snapshot from bakery.workflow_runs where id = $1",
+    [runId],
+  )).rows[0]!.snapshot;
+  return {
+    executionMode: String(snapshot.executionMode),
+    profilePaths: profilePaths(snapshot, "").filter((path) =>
+      !path.startsWith(".task.")
+    ),
+  };
+}
+
+Deno.test("issue 442: a repository-bound source set to content-factory is admitted cloud_only and names no repository profile", () =>
+  withTicketFixture(async (fx) => {
+    await seedDefaultAgents(fx);
+    const sourceId = await fx.insertSource({
+      policy: { ...automaticPolicy(fx), preset: "content-factory" },
+    });
+    fx.reader.setIssue({ number: 15, labels: [EXECUTE_LABEL] });
+    fx.reader.setLabelApplied(15, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    seedLabeler(fx);
+    const result = await fx.admit(sourceId, {
+      number: 15,
+      origin: "webhook",
+      deps: fx.automationDeps(),
+    });
+    assertEquals(result.kind, "admitted", JSON.stringify(result.report));
+    assertEquals(await cloudRunOf(fx, result.request!.id), {
+      executionMode: "cloud_only",
+      profilePaths: [],
+    });
+  }));
+
+Deno.test("issue 442: Start work choosing content-factory on a coding source starts a cloud_only run with no repository profile", () =>
+  withTicketFixture(async (fx) => {
+    await seedDefaultAgents(fx);
+    const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
+    fx.reader.setIssue({ number: 16, labels: [EXECUTE_LABEL] });
+    seedLabeler(fx);
+    const coding = await fx.admit(sourceId, { number: 16, intent: "start" });
+    assertEquals(coding.kind, "admitted", JSON.stringify(coding.report));
+    assertEquals(
+      (await cloudRunOf(fx, coding.request!.id)).executionMode,
+      "repository",
+    );
+    fx.reader.setIssue({ number: 17, labels: [EXECUTE_LABEL] });
+    const written = await fx.admit(sourceId, {
+      number: 17,
+      intent: "start",
+      preset: "content-factory",
+    });
+    assertEquals(written.kind, "admitted", JSON.stringify(written.report));
+    assertEquals(await cloudRunOf(fx, written.request!.id), {
+      executionMode: "cloud_only",
+      profilePaths: [],
+    });
+  }));
+
+Deno.test("issue 442: a content-factory source without default agents waits with their reason; a coding preset without a repository still waits", () =>
+  withTicketFixture(async (fx) => {
+    seedLabeler(fx);
+    const cases = [
+      ["content-factory", 13, [
+        "preset:content-factory",
+        "availability:default_writer_agent_unset",
+        "availability:default_reviewer_agent_unset",
+      ]],
+      ["fixed-coding", 14, ["preset:fixed-coding"]],
+    ] as const;
+    for (const [preset, number, evidence] of cases) {
+      const sourceId = await fx.insertSource({
+        policy: { ...automaticPolicy(fx), preset },
+        applicationId: null,
+        repositoryId: null,
+      });
+      fx.reader.setIssue({ number, labels: [EXECUTE_LABEL] });
+      fx.reader.setLabelApplied(number, EXECUTE_LABEL, {
+        appliedAt: AFTER_SINCE,
+      });
+      const result = await fx.admit(sourceId, {
+        number,
+        origin: "webhook",
+        deps: fx.automationDeps(),
+      });
+      assertEquals(result.kind, "unadmitted", preset);
+      const check = checkOf(result.report!, "preset_ready");
+      assertEquals([check.status, check.reason], [
+        "wait",
+        "preset_setup_required",
+      ]);
+      assertEquals(check.evidence.map((item) => item.ref), [...evidence]);
+      assertEquals((await fx.counts(sourceId)).requests, 0);
+    }
   }));
 
 Deno.test("issue 82 admission: no provider read happens while an admission transaction is open", () =>
