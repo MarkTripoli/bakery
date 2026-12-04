@@ -92,6 +92,7 @@ export type Entry = {
   artifactId?: number | null;
   contentRemoved?: boolean;
   pinned?: boolean;
+  canAddFiles?: boolean;
 };
 
 export type Version = {
@@ -359,6 +360,7 @@ const item = (entry: Entry) => ({
     : uuid(entry.artifactId),
   pinned: entry.pinned ?? false,
   contentRemoved: entry.contentRemoved ?? false,
+  canAddFiles: entry.canAddFiles ?? false,
   updatedAt: entry.updatedAt ?? STAMP,
 });
 

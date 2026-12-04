@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "dea90361efabf5e38e9e71a16710a31a104ceca9"
+    "e50e229b1b2bdd64d55b0e4d89a07629f5d78243"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:4556b061642ae8e8304e35aa7cf193c9627e1ddb4de0f25bff531683ffa989cc",
-  "reason": "A run input can name a folder (#446): StepContextInput gains a required entryKind and a files list for folder snapshots, and StepContextFile is new, onto main dea90361. The earlier approval for 31b20eda is displaced.",
+  "targetCompatibilityDigest": "sha256:cd46b6c91ad588e07942ed6f5e6dd338ede57fde542d2fa5b2aa1b9dbe2655e1",
+  "reason": "Publishing an uploaded file as an artifact version (#446): ArtifactVersionCreate takes blobId in place of inline content and drops the run provenance fields a person cannot assert, RunCreate takes attachmentVersionIds, BlobUploadLimits gains required maxAttachmentBytes and maxAttachmentsTotalBytes, text fields declared longer than 64 KiB accept their declared length, and artifactVersions.create gains STORAGE_FILE_TOO_LARGE, onto main e50e229b. The earlier approval for dea90361 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "dea90361efabf5e38e9e71a16710a31a104ceca9"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:4556b061642ae8e8304e35aa7cf193c9627e1ddb4de0f25bff531683ffa989cc",
+      "reason": "A run input can name a folder (#446): StepContextInput gains a required entryKind and a files list for folder snapshots, and StepContextFile is new, onto main dea90361. The earlier approval for 31b20eda is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

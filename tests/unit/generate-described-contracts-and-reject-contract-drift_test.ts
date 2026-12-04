@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "dea90361efabf5e38e9e71a16710a31a104ceca9",
+    "e50e229b1b2bdd64d55b0e4d89a07629f5d78243",
   ];
+  const folderInputBase = "dea90361efabf5e38e9e71a16710a31a104ceca9";
+  const folderInputDigest =
+    "sha256:4556b061642ae8e8304e35aa7cf193c9627e1ddb4de0f25bff531683ffa989cc";
   const catalogKeyRebindBase = "31b20eda50f0311cbc195a9eb19f8a79cdd66c19";
   const catalogKeyRebindDigest =
     "sha256:d9a02800f2609d67448ee5dd81832a763810cc9ca133e34982e2f003a3d5e66c";
@@ -989,7 +992,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:4556b061642ae8e8304e35aa7cf193c9627e1ddb4de0f25bff531683ffa989cc";
+    "sha256:cd46b6c91ad588e07942ed6f5e6dd338ede57fde542d2fa5b2aa1b9dbe2655e1";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1437,6 +1440,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    folderInput,
     catalogKeyRebind,
     catalogKey,
     signingSecret,
@@ -1476,6 +1480,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      folderInput,
       catalogKeyRebind,
       catalogKey,
       signingSecret,
@@ -1518,6 +1523,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[folderInputBase], folderInputDigest],
       [[catalogKeyRebindBase], catalogKeyRebindDigest],
       [[catalogKeyBase], catalogKeyDigest],
       [[signingSecretBase], signingSecretDigest],

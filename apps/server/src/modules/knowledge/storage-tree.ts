@@ -401,6 +401,21 @@ export async function insertFileEntry(
   return inserted.rows[0]?.id;
 }
 
+async function attachmentsFolderId(
+  db: StorageQuery,
+  organizationId: string,
+  taskId: string,
+): Promise<string> {
+  const found = await db.query<{ id: string }>(
+    `select id from bakery.storage_entries
+      where organization_id = $1 and system_key = $2`,
+    [organizationId, `task:${taskId}:attachments`],
+  );
+  const row = found.rows[0];
+  if (!row) throw new Error("STORAGE_ATTACHMENTS_FOLDER_MISSING");
+  return row.id;
+}
+
 /**
  * Projects one existing artifact as a file entry under its work item's folder,
  * without moving data. Idempotent: an artifact that already has an entry keeps
@@ -437,10 +452,12 @@ export async function projectArtifactEntry(
     taskId: row.task_id,
   });
 
-  // A path-like name: folders for the leading segments, the file for the last.
-  let parentId = workItemId;
+  const attached = row.artifact_type === "attachment";
+  let parentId = attached
+    ? await attachmentsFolderId(db, input.organizationId, row.task_id)
+    : workItemId;
   let leaf = flatName(row.name, input.artifactId);
-  const segments = row.name.split("/");
+  const segments = attached ? [] : row.name.split("/");
   if (segments.length > 1) {
     try {
       let current: string | undefined = workItemId;

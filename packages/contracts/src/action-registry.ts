@@ -196,6 +196,8 @@ export type ActionDefinition<
    * `If-Match` on PATCH.
    */
   explicitIdempotency?: "key" | "key-and-if-match";
+  requestMaxBytes?: number;
+  requestDeadlineMs?: number;
   /**
    * Validated input field to append to a natural idempotency target.
    * Omit for route-only natural keys.
