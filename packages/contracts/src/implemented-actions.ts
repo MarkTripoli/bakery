@@ -737,6 +737,7 @@ export const ArtifactImplementedAction = Object.freeze(
     ArtifactVersionsList: "artifactVersions.list",
     ArtifactsCreate: "artifacts.create",
     ArtifactVersionsCreate: "artifactVersions.create",
+    TaskAttachmentsUpload: "taskAttachments.upload",
     ArtifactVersionsImport: "artifactVersions.import",
     ArtifactVersionsExtract: "artifactVersions.extract",
     ArtifactVersionsContent: "artifactVersions.content",

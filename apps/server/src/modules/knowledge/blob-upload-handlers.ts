@@ -247,6 +247,27 @@ export function createBlobUploadHandlers(
   };
 }
 
+export async function storeWholeUpload(
+  uploads: ReturnType<typeof createBlobUploadHandlers>,
+  context: ActionContext,
+  input: Readonly<{ content: string; mediaType: string }>,
+): Promise<string> {
+  const bytes = decodeBase64(input.content);
+  const sha256 = await sha256Bytes(bytes);
+  const session = await uploads.startUpload(context, {
+    sha256,
+    sizeBytes: bytes.byteLength,
+    mediaType: input.mediaType,
+  });
+  await uploads.putPart(context, {
+    id: session.id,
+    partNumber: "1",
+    sha256,
+    content: input.content,
+  });
+  return (await uploads.completeUpload(context, { id: session.id })).id;
+}
+
 /**
  * Decodes a base64 part body, refusing anything that is not valid base64.
  *
