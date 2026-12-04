@@ -148,18 +148,19 @@ test("a gated exit and seat read only after, on the box and in the side panel", 
     ).toBeVisible();
   }
   await page.getByText("Team: Draft and review").first().click();
-  const panel = page.getByRole("complementary").last();
   await expect(
     page.getByText(
       "If a seat hands work on too early, Bakery sends it to the first seat still owed a turn.",
     ).locator("visible=true"),
   ).toBeVisible();
   await expect(
+    page.locator("tr[data-seat='reviewer']"),
+  ).toContainText("Gets work only after Writer.");
+  await expect(
     page.getByRole("columnheader", { name: "Only after" }).locator(
       "visible=true",
     ).first(),
   ).toBeVisible();
-  await expect(panel).toBeDefined();
   await still(page, "team-gates");
 });
 
