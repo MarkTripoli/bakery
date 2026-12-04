@@ -1080,6 +1080,7 @@
   "tasks.run.review.reviewing": "Reviewing",
   "tasks.run.review.round": "Round {round, number} of {max, number}",
   "tasks.run.step.phase": "{step} · phase {number, number} of {total, number}",
+  "tasks.run.step.review": "{step} · review {review, number}",
   "tasks.run.step.round": "{step} · round {round, number}",
   "tasks.run.step.turn": "{seat} · turn {turn, number}",
   "tasks.agentWait.badge": "Waiting on an agent",

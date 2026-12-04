@@ -9210,5 +9210,6 @@
   "tasks.delivery.now.stopped.limitPhaseTitle": "⟦Ɓàķëŕÿ šŧôþþëð ŧô àšķ ÿôû àƀôûŧ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "tasks.delivery.now.stopped.cycles.phaseTitle": "⟦Ɓàķëŕÿ çôûļð ñôŧ ƒïẋ þĥàšë {number, number}: {title} ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.timeline.step.onePhaseCheck": "⟦Çĥëçķ ŧĥë þļàñ ĥàš ôñë þĥàšë ŧëšŧ çô⟧",
-  "tasks.conversation.plan.noneToApprove": "⟦Ñô þļàñ ŧô àþþŕôṽë ŧëšŧ⟧"
+  "tasks.conversation.plan.noneToApprove": "⟦Ñô þļàñ ŧô àþþŕôṽë ŧëšŧ⟧",
+  "tasks.run.step.review": "⟦{step} · ŕëṽïëŵ {review, number} ŧëšŧ çôþÿ⟧"
 }
