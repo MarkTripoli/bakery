@@ -84,17 +84,9 @@ export function ArtifactPreviewBody(
       readonly version: PreviewVersion | null;
       readonly label: string;
       readonly factsLine?: string;
-      /** Absent when the surrounding surface already offers these. */
       readonly onDownload?: (() => void) | undefined;
       readonly onViewDetails?: (() => void) | undefined;
-      /**
-       * Show the first lines under a fade, at the panel's cap (#437).
-       *
-       * True in a side pane, where Download and the details must stay above the fold;
-       * false on the artifact page, which is where a person reads the whole file.
-       */
       readonly cutText?: boolean;
-      /** Told when the bytes on screen are not the bytes the record describes. */
       readonly onMismatch?: ((mismatch: boolean) => void) | undefined;
     },
 ): ReactNode {
