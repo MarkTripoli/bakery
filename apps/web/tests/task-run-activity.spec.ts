@@ -2,6 +2,7 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -258,6 +259,33 @@ test.describe("what agents did, in the run record", () => {
     });
     await expect(row(page, "Agent steered Lead reviewer · turn 2"))
       .toContainText("Look again.");
+  });
+
+  test("a turn the gates sent the work to says what it was heading for", async ({ page }) => {
+    await open(page, {
+      steps: [
+        {
+          ...step(21, "team@1.writer", "completed"),
+          passes: [{ loop: "route", pass: 1, max: 5 }],
+        },
+        {
+          ...step(22, "team@2.reviewer", "running"),
+          passes: [{
+            loop: "route",
+            pass: 2,
+            max: 5,
+            gatedFor: "done",
+            gatedForExit: true,
+          }],
+        },
+      ],
+      activity: [],
+    });
+    await expect(row(page, "Reviewer · turn 2")).toContainText(
+      "Sent to Reviewer first: done needs Reviewer's turn.",
+    );
+    await expect(row(page, "Writer · turn 1")).not.toContainText("Sent to");
+    await still(page, "run-gated-turn");
   });
 
   test("steers, started tasks and refusals are rows with the actor's name", async ({ page }) => {

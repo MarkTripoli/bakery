@@ -352,6 +352,25 @@ Deno.test("a deciding visit is told that it has to pick how the team ends", () =
   assert(request.prompt.includes("one of: done, dropped."), request.prompt);
 });
 
+Deno.test("a visit the gates sent the work to is told which handoff was held back", () => {
+  const request = requestOf({
+    ...sessionInput,
+    route: {
+      seat: "qa",
+      handsTo: ["done", "writer", "escalate"],
+      gatedFor: "done",
+      fromSeat: "writer",
+      fromSummary: "All finished.",
+    },
+  });
+  assert(
+    request.prompt.includes(
+      '"writer" tried to hand this work to "done", which only opens once you have had your turn:\nAll finished.',
+    ),
+    request.prompt,
+  );
+});
+
 Deno.test("a deciding visit reached by two seats passing back and forth is told which handoff was refused", () => {
   const request = requestOf({
     ...sessionInput,

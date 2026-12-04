@@ -127,6 +127,8 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "route_ping_pong_invalid",
     "route_seats_invalid",
     "route_exits_invalid",
+    "route_gate_invalid",
+    "route_gate_cycle",
     "route_name_conflict",
     "route_seat_unknown",
     "route_target_unknown",
@@ -315,6 +317,10 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
   route_seats_invalid: "A route has 1 to 24 seats.",
   route_exits_invalid:
     "The route exits must be 1 to 8 unique identifiers, and escalate and blocked are reserved.",
+  route_gate_invalid:
+    "A route gate names a seat or exit of the route as to, lists 1 or more other seats of the route in after without repeats, and each to has at most one gate.",
+  route_gate_cycle:
+    "Route gates make seats wait on each other, so no gate can need a seat whose own gate needs it, directly or through other gates.",
   route_name_conflict: "A seat and an exit of one route share an id.",
   route_seat_unknown: "The route entry or escalation is not one of its seats.",
   route_target_unknown:

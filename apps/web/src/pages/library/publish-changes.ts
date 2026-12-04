@@ -208,6 +208,7 @@ export function blockLabelOf(node: unknown): MessageKey | undefined {
 type Route = {
   readonly maxHops: unknown;
   readonly maxPingPong: unknown;
+  readonly gates: ReadonlyMap<string, readonly string[]>;
   readonly exits: readonly string[];
   readonly entry: string;
   readonly escalation: string;
@@ -224,12 +225,27 @@ function routeOf(node: Held): Route {
     exits,
     entry: _entry,
     escalation,
+    gates,
     ...rest
   } = route;
   const { route: _route, ...outside } = node;
   return {
     maxHops,
     maxPingPong,
+    gates: new Map(
+      (Array.isArray(gates) ? gates : []).filter(isObject).flatMap((gate) =>
+        typeof gate.to === "string" && Array.isArray(gate.after)
+          ? [
+            [
+              gate.to,
+              gate.after.filter((one): one is string =>
+                typeof one === "string"
+              ),
+            ] as const,
+          ]
+          : []
+      ),
+    ),
     exits: Array.isArray(exits)
       ? exits.filter((one) => typeof one === "string")
       : [],
@@ -238,6 +254,14 @@ function routeOf(node: Held): Route {
     seats: Array.isArray(route.seats) ? route.seats.filter(isObject) : [],
     rest: canonicalJson([rest, outside]),
   };
+}
+
+function gatedTargets(now: Route, was: Route): readonly string[] {
+  return [...new Set([...now.gates.keys(), ...was.gates.keys()])].filter(
+    (target) =>
+      (now.gates.get(target) ?? []).join() !==
+        (was.gates.get(target) ?? []).join(),
+  );
 }
 
 function seatNameOf(route: Route, id: string): string {
@@ -306,6 +330,38 @@ export function publishChanges(
           exits: anyOf(now.exits),
           was: anyOf(was.exits),
         }));
+      }
+      for (const target of gatedTargets(now, was)) {
+        const seat = now.seats.some((one) => one.id === target) ||
+          was.seats.some((one) => one.id === target);
+        const phrase = (route: Route) => {
+          const after = route.gates.get(target);
+          return after === undefined
+            ? translate("library.editor.team.anyTime")
+            : translate("library.editor.team.onlyAfter", {
+              seats: formatList(
+                after.map((one) => seatNameOf(route, one)),
+                locale,
+                { type: "conjunction" },
+              ),
+            });
+        };
+        teams.push(translate(
+          seat
+            ? "library.editor.publish.teamSeatGate"
+            : "library.editor.publish.teamExitGate",
+          {
+            name: team,
+            to: seat
+              ? seatNameOf(
+                now.seats.some((one) => one.id === target) ? now : was,
+                target,
+              )
+              : target,
+            now: phrase(now),
+            was: phrase(was),
+          },
+        ));
       }
       if (now.entry !== was.entry) {
         teams.push(translate("library.editor.publish.teamEntry", {
