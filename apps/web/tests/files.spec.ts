@@ -238,11 +238,13 @@ for (
       const plan = page.locator(`[data-entry-id="${uuid(40)}"]`);
       await expect(plan).toContainText("Plan");
       await expect(plan).toContainText("4.1 KB");
-      // A file with no kind shows a dash, not an empty cell.
-      await expect(page.locator(`[data-entry-id="${uuid(41)}"]`))
-        .toContainText("—");
-      await expect(page.locator(`[data-entry-id="${uuid(41)}"]`))
-        .toContainText("3.2 MB");
+      const noKind = page.locator(`[data-entry-id="${uuid(41)}"]`);
+      await expect(noKind).toContainText(
+        viewport.name === "phone" ? "3.2 MB · " : "3.2 MB",
+      );
+      await expect(noKind.getByText("—")).toHaveCount(
+        viewport.name === "phone" ? 0 : 1,
+      );
       if (viewport.name === "phone") {
         // A phone has a link back to the parent, not the whole trail.
         await expect(page.getByRole("link", { name: "Back to Projects" }))

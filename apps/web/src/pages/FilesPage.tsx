@@ -586,8 +586,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                                 : [
                                   row.kind === "folder"
                                     ? translate("files.kind.folder")
-                                    : row.kindName ??
-                                      translate("files.kind.none"),
+                                    : row.kindName ?? "",
                                   row.kind === "file" ? size(row) : "",
                                   formatDate(new Date(row.updatedAt), locale, {
                                     dateStyle: "medium",
