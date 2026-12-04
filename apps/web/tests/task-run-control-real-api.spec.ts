@@ -21,7 +21,7 @@ import {
  *   starting (no run is created and the gate copy stays on screen);
  * - cancel on a really admitted run with no worker attempt;
  * - a message sent during an active run is kept in the transcript across a
- *   reload and the missing live steering is stated (`steering-unsupported`);
+ *   reload, and the composer note says it is saved;
  * - pause, resume and cancel admission for a worker that advertises `steer`
  *   (admission only; no claim that a stage is held).
  *
@@ -308,8 +308,10 @@ test("a message during a run is kept and live steering is stated unsupported", a
   const runId = await started(page, task);
   deno("web-run-attempt-seed", [runId, JSON.stringify(["follow_up"])]);
   await page.reload();
-  const region = page.locator('[data-ui-region="steering-unsupported"]');
-  await expect(region).toContainText("Live steering is not supported");
+  const saved = page.getByText(
+    "Your message is saved and the agent reads it at its next step.",
+  );
+  await expect(saved).toHaveCount(1);
   expect(await reasonOf(page, runId, "pause")).toMatchObject({
     canRequest: false,
     reason: "unsupported",
@@ -337,8 +339,7 @@ test("a message during a run is kept and live steering is stated unsupported", a
   expect(await stored()).toContain(body);
   await page.reload();
   await expect(page.getByRole("log").getByText(body)).toBeVisible();
-  await expect(page.locator('[data-ui-region="steering-unsupported"]'))
-    .toContainText("Live steering is not supported");
+  await expect(saved).toHaveCount(1);
   expect(await stored()).toContain(body);
   // The run is untouched by the message: same run, still running.
   expect((await api<Task>(page, `/v1/tasks/${task.id}`)).currentRunId).toBe(

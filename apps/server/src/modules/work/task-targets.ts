@@ -834,18 +834,33 @@ async function markSaved(
   });
 }
 
-async function approverOf(
+type Approval = Readonly<{
+  name: string;
+  actor: OrganizationActor | null;
+}>;
+
+async function approvalOf(
   transaction: PgTransactionClient,
   organizationId: string,
   runId: string,
-): Promise<OrganizationActor | null> {
+): Promise<Approval | null> {
   const latest = await transaction.query<
-    { decided_by: string; kind: string; actor_kind: string | null }
+    {
+      decided_by: string;
+      kind: string;
+      actor_kind: string | null;
+      display_name: string | null;
+    }
   >(
-    `select decided_by, kind, detail ->> 'actorKind' as actor_kind
-       from bakery.decisions_ledger
-      where organization_id = $1 and run_id = $2 and subject_kind = 'approval'
-      order by decided_at desc, id desc
+    `select decision.decided_by, decision.kind,
+            decision.detail ->> 'actorKind' as actor_kind,
+            principal.display_name
+       from bakery.decisions_ledger decision
+       left join bakery.principals principal
+         on principal.id = decision.decided_by
+      where decision.organization_id = $1 and decision.run_id = $2
+        and decision.subject_kind = 'approval'
+      order by decision.decided_at desc, decision.id desc
       limit 1`,
     [organizationId, runId],
   );
@@ -853,7 +868,7 @@ async function approverOf(
   if (decision?.kind !== "approval" || decision.actor_kind !== "person") {
     return null;
   }
-  return await orNothing(async () => {
+  const actor = await orNothing(async () => {
     const actor = await resolveOrganizationActor(
       transaction,
       toPrincipalId(decision.decided_by),
@@ -862,6 +877,15 @@ async function approverOf(
     authorize(actor, "artifactVersion:write");
     return actor;
   });
+  return { name: decision.display_name ?? "", actor };
+}
+
+async function approverOf(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<OrganizationActor | null> {
+  return (await approvalOf(transaction, organizationId, runId))?.actor ?? null;
 }
 
 export type PublishedDocument = Readonly<{
@@ -869,6 +893,11 @@ export type PublishedDocument = Readonly<{
   versionId: string;
   sha256: string;
 }>;
+
+export type Publication =
+  | Readonly<{ kind: "published"; document: PublishedDocument }>
+  | Readonly<{ kind: "refused"; approver: string }>
+  | Readonly<{ kind: "settled" }>;
 
 type Settlement = Readonly<{
   organizationId: string;
@@ -879,8 +908,16 @@ type Settlement = Readonly<{
   blobStore: OrganizationBlobStore | undefined;
 }>;
 
-function documentName(title: string): string {
-  return numberedName(`${flatTitle(title)}.md`, "");
+const EXTENSION_BY_MEDIA_TYPE: Readonly<Record<string, string>> = {
+  "text/markdown": ".md",
+  "application/json": ".json",
+  "text/plain": ".txt",
+};
+
+export function documentName(title: string, mediaType: string): string {
+  const bare = mediaType.split(";")[0]!.trim().toLowerCase();
+  const extension = EXTENSION_BY_MEDIA_TYPE[bare] ?? "";
+  return numberedName(`${flatTitle(title)}${extension}`, "");
 }
 
 async function documentPublishedFrom(
@@ -907,50 +944,66 @@ async function documentPublishedFrom(
 async function publishDocument(
   transaction: PgTransactionClient,
   input: Settlement,
-): Promise<PublishedDocument | null> {
+): Promise<Publication> {
   const earlier = await documentPublishedFrom(transaction, input);
-  if (earlier) return earlier;
-  const actor = await approverOf(
+  if (earlier) return { kind: "published", document: earlier };
+  const approval = await approvalOf(
     transaction,
     input.organizationId,
     input.runId,
   );
-  if (!actor) return null;
+  if (!approval) return { kind: "settled" };
+  const refused = { kind: "refused", approver: approval.name } as const;
+  if (!approval.actor) return refused;
   const caller = callerOf(internalContext(
     transaction,
-    actor,
+    approval.actor,
     { requestId: input.runId, traceId: input.traceId },
     { id: input.taskId },
   ));
-  const task = await readableTask(caller, input.taskId);
-  const result = await resultVersion(caller, task.id, input.resultVersionId);
-  if (!result) return null;
-  const record = await createOwnedArtifact(caller, {
-    taskId: task.id,
-    artifactType: "other",
-    names: candidateNames(documentName(task.title), ""),
-  });
-  const versionId = await commitOntoArtifact(caller, {
-    record,
-    currentVersionId: null,
-    source: result,
-    metadata: {
-      sourceTaskId: task.id,
-      publishedFromVersionId: input.resultVersionId,
-    },
-    blobStore: input.blobStore,
-  });
-  return { artifactId: record.artifactId, versionId, sha256: result.sha256 };
+  await transaction.query("savepoint task_document_save");
+  try {
+    const task = await readableTask(caller, input.taskId);
+    const result = await resultVersion(caller, task.id, input.resultVersionId);
+    if (!result) return refused;
+    const record = await createOwnedArtifact(caller, {
+      taskId: task.id,
+      artifactType: "other",
+      names: candidateNames(documentName(task.title, result.mediaType), ""),
+    });
+    const versionId = await commitOntoArtifact(caller, {
+      record,
+      currentVersionId: null,
+      source: result,
+      metadata: {
+        sourceTaskId: task.id,
+        publishedFromVersionId: input.resultVersionId,
+      },
+      blobStore: input.blobStore,
+    });
+    return {
+      kind: "published",
+      document: {
+        artifactId: record.artifactId,
+        versionId,
+        sha256: result.sha256,
+      },
+    };
+  } catch (error) {
+    if (!(error instanceof StandardError)) throw error;
+    await transaction.query("rollback to savepoint task_document_save");
+    return refused;
+  }
 }
 
 export async function settleTaskTarget(
   transaction: PgTransactionClient,
   input: Settlement,
-): Promise<PublishedDocument | null> {
+): Promise<Publication> {
   const { organizationId, taskId } = input;
   const target = await lockTarget(transaction, organizationId, taskId);
   if (!target) return await publishDocument(transaction, input);
-  if (target.state === TargetState.Saved) return null;
+  if (target.state === TargetState.Saved) return { kind: "settled" };
   const actor = await approverOf(transaction, organizationId, input.runId);
   if (actor) {
     const context = internalContext(
@@ -972,7 +1025,7 @@ export async function settleTaskTarget(
           blobStore: input.blobStore,
         });
         await markSaved(caller, taskId, input.resultVersionId, saved);
-        return null;
+        return { kind: "settled" };
       }
     } catch (error) {
       if (!(error instanceof StandardError)) throw error;
@@ -985,7 +1038,7 @@ export async function settleTaskTarget(
       where organization_id = $1 and task_id = $2`,
     [organizationId, taskId, TargetState.NeedsChoice, input.resultVersionId],
   );
-  return null;
+  return { kind: "settled" };
 }
 
 async function readableTask(

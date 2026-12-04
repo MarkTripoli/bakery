@@ -6,9 +6,17 @@ import type {
   EngineStepResult,
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
+import { createTranslator } from "@bakery/i18n";
 import { settleTaskTarget } from "./task-targets.ts";
 
 export const ARTIFACT_PUBLISH_ACTION = "artifact.publish";
+export const APPROVER_CANNOT_SAVE = "ARTIFACT_PUBLISH_APPROVER_CANNOT_SAVE";
+
+const translate = createTranslator({ locale: "en", surface: "server" });
+
+export function approverCannotSave(approver: string): string {
+  return translate("tasks.publish.approverCannotSave", { approver });
+}
 
 type StoredVersion = Readonly<{
   artifact_id: string;
@@ -89,7 +97,7 @@ export function createArtifactPublishStepRunner(
     });
     const judged = judgePublication(request.taskId, reference, stored);
     if (judged.kind !== "completed") return judged;
-    const document = await withPgTransaction(
+    const publication = await withPgTransaction(
       deps.database,
       (tx) =>
         settleTaskTarget(tx, {
@@ -101,9 +109,15 @@ export function createArtifactPublishStepRunner(
           blobStore: deps.blobStore,
         }),
     );
-    return document === null
-      ? judged
-      : { kind: "completed", output: { artifact: document } };
+    if (publication.kind === "refused") {
+      return failed(
+        APPROVER_CANNOT_SAVE,
+        approverCannotSave(publication.approver),
+      );
+    }
+    return publication.kind === "published"
+      ? { kind: "completed", output: { artifact: publication.document } }
+      : judged;
   }
 
   return {

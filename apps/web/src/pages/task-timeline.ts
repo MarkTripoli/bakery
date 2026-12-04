@@ -264,6 +264,17 @@ export function mergeByTime<Step extends Dated, Extra extends Dated>(
   return [...merged, ...waiting];
 }
 
+function publishRefusal(step: Pick<RunStep, "error">): string | undefined {
+  const error = step.error as
+    | { code?: unknown; message?: unknown }
+    | null
+    | undefined;
+  return error?.code === "ARTIFACT_PUBLISH_APPROVER_CANNOT_SAVE" &&
+      typeof error.message === "string"
+    ? error.message
+    : undefined;
+}
+
 function reachedSeatLimit(step: Pick<RunStep, "error">): boolean {
   return (step.error as { code?: unknown } | null | undefined)?.code ===
     "FREEFORM_HANDOFF_CAPPED";
@@ -308,7 +319,7 @@ export function stepTimelineEvents(
         ? t("tasks.timeline.seatCapped")
         : budgetKey
         ? t(budgetKey)
-        : undefined,
+        : publishRefusal(step),
       time: step.finishedAt ?? step.startedAt ?? step.createdAt,
       timeLabel: formatTime(
         step.finishedAt ?? step.startedAt ?? step.createdAt,

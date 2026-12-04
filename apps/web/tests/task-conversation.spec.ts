@@ -1895,8 +1895,13 @@ test("unsupported steering is explicit in the run controls while a run is active
   );
   await page.goto(`/tasks/${taskId}`);
   await expect(page.getByText("A run is in progress.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Your message is saved and the agent reads it at its next step.",
+    ),
+  ).toHaveCount(1);
   await expect(page.locator('[data-ui-region="steering-unsupported"]'))
-    .toContainText("You cannot redirect this run while it works");
+    .toHaveCount(0);
   // The menu leaves out what the machine cannot do; the notice says why, once.
   await expect(page.getByText("This machine cannot pause a run.")).toHaveCount(
     0,
@@ -6053,8 +6058,11 @@ const REVISED_TEXT = textOf("revise");
 
 async function openContentRun(
   page: Page,
-  reached: readonly (readonly [key: string, status: string])[],
+  reached: readonly (
+    readonly [key: string, status: string, error?: unknown]
+  )[],
   overrides: Partial<World> = {},
+  runStatus: "running" | "failed" = "running",
 ) {
   const state = world({
     task: { ...contentTask, status: "active", currentRunId: runId },
@@ -6064,14 +6072,17 @@ async function openContentRun(
     ...overrides,
   });
   await mockWorld(page, state);
-  const steps = reached.map(([key, status], index) => ({
+  const steps = reached.map(([key, status, error], index) => ({
     ...stepFixture,
     id: contentUuid(10 + index),
     stepKey: key,
     iteration: 0,
     status,
     output: status === "completed" ? {} : null,
-    finishedAt: status === "completed" ? stepFixture.finishedAt : null,
+    finishedAt: status === "completed" || status === "failed"
+      ? stepFixture.finishedAt
+      : null,
+    ...(error === undefined ? {} : { error }),
   }));
   const pieces = contentPieces.filter((piece) =>
     steps.some((step) =>
@@ -6100,7 +6111,7 @@ async function openContentRun(
   });
   await page.route(
     `**/v1/runs/${runId}`,
-    (route) => route.fulfill({ json: runFixture("running") }),
+    (route) => route.fulfill({ json: runFixture(runStatus) }),
   );
   await page.route(
     `**/v1/runs/${runId}/steps*`,
@@ -6375,6 +6386,16 @@ test.describe("a written content task", () => {
         "The draft needs your approval before Bakery publishes it.",
       ),
     ).toBeVisible();
+    const preview = page.locator('[data-ui-component="markdownPreview"]')
+      .filter(
+        { hasText: REVISED_TEXT },
+      );
+    await expect(preview).not.toHaveAttribute("data-clipped", "true");
+    expect(
+      await preview.evaluate((element) => getComputedStyle(element).maskImage),
+    ).toBe("none");
+    await expect(page.getByText(/\d KiB$/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Review the draft" }).focus();
     await still(page, "content-task-approve");
     await page.getByRole("button", { name: "Review the draft" }).click();
     const pane = page.locator('[data-ui-region="step-approval"]');
@@ -6406,6 +6427,29 @@ test.describe("a written content task", () => {
     await expect(page.getByText("What you were asked did not load."))
       .toHaveCount(0);
     await still(page, "content-task-publish");
+  });
+
+  test("says why nothing was published when the approver's role can't save documents", async ({ page }) => {
+    const reason =
+      "Nothing was published: Dana Reed's role can't save documents. Ask an administrator to let that role save documents, then start a new run.";
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "completed"],
+        ["review", "completed"],
+        ["revise", "completed"],
+        ["approve", "completed"],
+        ["publish", "failed", {
+          code: "ARTIFACT_PUBLISH_APPROVER_CANNOT_SAVE",
+          message: reason,
+        }],
+      ],
+      {},
+      "failed",
+    );
+    await expect(page.getByText(reason).first()).toBeVisible();
+    await still(page, "content-task-publish-refused");
   });
 });
 

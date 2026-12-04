@@ -1187,7 +1187,6 @@
   "tasks.run.outcome.historical": "⟦Ŕëçôŕðëð ŧŕÿ: {state} ŧëšŧŧ⟧",
   "tasks.run.artifact.title": "⟦Àŕŧïƒàçŧš ŧ⟧",
   "tasks.run.artifact.revision": "⟦Ṽëŕšïôñ {revision} ŧëšŧ⟧",
-  "tasks.run.artifact.size": "⟦{size} ĶïƁ ŧ⟧",
   "tasks.run.artifact.detail": "⟦À šàṽëð ṽëŕšïôñ ñëṽëŕ çĥàñĝëš. ŧëšŧ çôþ⟧",
   "tasks.run.artifact.open": "⟦Ôþëñ àŕŧïƒàçŧ ŧë⟧",
   "tasks.run.artifact.download": "⟦Ðôŵñļôàð…⟧",
@@ -1701,7 +1700,6 @@
   "tasks.conversation.question.failed": "⟦Ÿôûŕ àñšŵëŕ ŵàš ñôŧ ŕëçôŕðëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧ⟧",
   "tasks.conversation.question.unknown": "⟦Ÿôûŕ àñšŵëŕ ɱàÿ ñôŧ ĥàṽë ƀëëñ ŕëçôŕðëð. Ŕëŧŕÿ šëñðš ŧĥë šàɱë àñšŵëŕ ôñçë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.conversation.question.retry": "⟦Ŕëŧŕÿ àñšŵëŕ ŧë⟧",
-  "tasks.conversation.steering.unsupported": "⟦Ÿôû çàññôŧ ŕëðïŕëçŧ ŧĥïš ŕûñ ŵĥïļë ïŧ ŵôŕķš. Ÿôûŕ ɱëššàĝë ïš šàṽëð àñð ŧĥë àĝëñŧ ŕëàðš ïŧ àŧ ïŧš ñëẋŧ šŧëþ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.conversation.results.hint": "⟦Ŧĥë ŕûñ ĥàš ƒïñïšĥëð. Ðïšçûšš ŧĥë ŕëšûļŧš, ôŕ àšķ ŧĥë àĝëñŧ ŧô çĥàñĝë šôɱëŧĥïñĝ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.conversation.runControls.heading": "⟦Ŕûñ çôñŧŕôļš ŧë⟧",
   "tasks.composer.planFirst": "⟦Þļàñ ƒïŕšŧ ŧ⟧",
@@ -9251,5 +9249,6 @@
   "library.editor.publish.teamExitGate": "⟦{name}: {to} {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ⟧",
   "library.editor.publish.teamSeatGate": "⟦{name}: {to} ĝëŧš ŵôŕķ {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.artifactPane.draft.first": "⟦Ðŕàƒŧ 1…⟧",
-  "tasks.artifactPane.draft.revised": "⟦Ðŕàƒŧ 2 (ŕëṽïšëð) ŧëš⟧"
+  "tasks.artifactPane.draft.revised": "⟦Ðŕàƒŧ 2 (ŕëṽïšëð) ŧëš⟧",
+  "tasks.publish.approverCannotSave": "⟦Ñôŧĥïñĝ ŵàš þûƀļïšĥëð: {approver}'š ŕôļë çàñ'ŧ šàṽë ðôçûɱëñŧš. Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô ļëŧ ŧĥàŧ ŕôļë šàṽë ðôçûɱëñŧš, ŧĥëñ šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧"
 }

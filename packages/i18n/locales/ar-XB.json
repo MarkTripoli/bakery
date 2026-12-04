@@ -1189,7 +1189,6 @@
   "tasks.run.outcome.historical": "⟪Recorded try: {state}⟫",
   "tasks.run.artifact.title": "⟪Artifacts⟫",
   "tasks.run.artifact.revision": "⟪Version {revision}⟫",
-  "tasks.run.artifact.size": "⟪{size} KiB⟫",
   "tasks.run.artifact.detail": "⟪A saved version never changes.⟫",
   "tasks.run.artifact.open": "⟪Open artifact⟫",
   "tasks.run.artifact.download": "⟪Download⟫",
@@ -1698,7 +1697,6 @@
   "tasks.conversation.question.failed": "⟪Your answer was not recorded. Try again.⟫",
   "tasks.conversation.question.unknown": "⟪Your answer may not have been recorded. Retry sends the same answer once.⟫",
   "tasks.conversation.question.retry": "⟪Retry answer⟫",
-  "tasks.conversation.steering.unsupported": "⟪You cannot redirect this run while it works. Your message is saved and the agent reads it at its next step.⟫",
   "tasks.conversation.results.hint": "⟪The run has finished. Discuss the results, or ask the agent to change something.⟫",
   "tasks.conversation.runControls.heading": "⟪Run controls⟫",
   "tasks.composer.planFirst": "⟪Plan first⟫",
@@ -9251,5 +9249,6 @@
   "library.editor.publish.teamExitGate": "⟪{name}: {to} {now}. Before: {was}.⟫",
   "library.editor.publish.teamSeatGate": "⟪{name}: {to} gets work {now}. Before: {was}.⟫",
   "tasks.artifactPane.draft.first": "⟪Draft 1⟫",
-  "tasks.artifactPane.draft.revised": "⟪Draft 2 (revised)⟫"
+  "tasks.artifactPane.draft.revised": "⟪Draft 2 (revised)⟫",
+  "tasks.publish.approverCannotSave": "⟪Nothing was published: {approver}'s role can't save documents. Ask an administrator to let that role save documents, then start a new run.⟫"
 }
