@@ -2146,8 +2146,9 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   });
   await page.goto(`/tasks/${id}`);
   const notice = page.locator('[data-ui-region="run-stopped"]');
-  await expect(notice).toContainText("Run stopped");
-  await expect(notice).toContainText(reason);
+  await expect(notice).toHaveText(reason);
+  await expect(page.getByText("Run stopped", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Stopped", { exact: true })).toHaveCount(1);
   await expect(page.getByRole("status", { name: "Run updates" })).toHaveText(
     "Current run: Stopped",
   );

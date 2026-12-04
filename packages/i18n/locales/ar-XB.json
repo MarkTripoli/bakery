@@ -9198,7 +9198,6 @@
   "issues.settings.workflow.needsDefaultAgents": "⟪Written content needs default agents. Set them in {defaultAgents}.⟫",
   "issues.settings.workflow.defaultAgentsPage": "⟪Default agents⟫",
   "tasks.run.stopped.badge": "⟪Stopped⟫",
-  "tasks.run.stopped.title": "⟪Run stopped⟫",
   "tasks.run.stopped.step": "⟪Stopped the run⟫",
   "tasks.run.review.isolated": "⟪Reviewed in a fresh session that didn't see how it was built.⟫",
   "tasks.run.review.passed": "⟪Passed⟫",

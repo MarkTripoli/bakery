@@ -796,12 +796,7 @@ export function TaskRunSection(
             ? null
             : (
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
-                <UI.Stack gap="tight">
-                  <UI.Text variant="strong">
-                    {t("tasks.run.stopped.title")}
-                  </UI.Text>
-                  <UI.Text>{stop.reason}</UI.Text>
-                </UI.Stack>
+                <UI.Text>{stop.reason}</UI.Text>
               </UI.InlineNotice>
             )}
           {phase === undefined ? null : (

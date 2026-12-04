@@ -9198,7 +9198,6 @@
   "issues.settings.workflow.needsDefaultAgents": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ñëëðš ðëƒàûļŧ àĝëñŧš. Šëŧ ŧĥëɱ ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "issues.settings.workflow.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧",
   "tasks.run.stopped.badge": "⟦Šŧôþþëð…⟧",
-  "tasks.run.stopped.title": "⟦Ŕûñ šŧôþþëð ŧ⟧",
   "tasks.run.stopped.step": "⟦Šŧôþþëð ŧĥë ŕûñ ŧëš⟧",
   "tasks.run.review.isolated": "⟦Ŕëṽïëŵëð ïñ à ƒŕëšĥ šëššïôñ ŧĥàŧ ðïðñ'ŧ šëë ĥôŵ ïŧ ŵàš ƀûïļŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.run.review.passed": "⟦Þàššëð…⟧",

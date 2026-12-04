@@ -162,6 +162,21 @@ Deno.test("the run read names the step and reason of a workflow stop (#429)", ()
     const run = await readRun(fixture, seeded.job.runId);
     assertEquals(run.status, "canceled");
     assertEquals(run.workflowStop, { stepId: step.id, reason: "Two phases." });
+    await fixture.pgDatabase.query(
+      `insert into bakery.decisions_ledger
+         (organization_id, task_id, run_id, kind, subject_kind, subject_id,
+          decided_by, reason, detail, created_at)
+       select organization_id, task_id, run_id, kind, subject_kind, subject_id,
+              decided_by, 'Recorded later.', detail,
+              created_at + interval '1 second'
+         from bakery.decisions_ledger
+        where run_id = $1 and kind = 'stop'`,
+      [seeded.job.runId],
+    );
+    assertEquals((await readRun(fixture, seeded.job.runId)).workflowStop, {
+      stepId: step.id,
+      reason: "Recorded later.",
+    });
   }));
 
 Deno.test("a stop whose outcome is done ends the run as completed, not stopped (#429)", () =>
