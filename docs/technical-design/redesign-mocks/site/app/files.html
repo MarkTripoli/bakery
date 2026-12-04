@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Files</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb" id="crumb">Files</div>
+      <div class="header-right" data-state-hide>
+        <button type="button" class="btn btn-secondary" id="uploadBtn"><span data-icon="upload"></span> Upload</button>
+        <input type="file" id="fileInput" multiple hidden>
+      </div>
+    </header>
+    <div class="page-scroll"><div class="page-inner wide" data-state-region>
+      <section data-view="list">
+        <h1 class="page-title">Files</h1>
+        <p class="page-sub">Everything tasks produced or you uploaded. Every version is kept; nothing is overwritten.</p>
+        <div class="toolbar"><div class="seg" id="folders" aria-label="Folders"></div></div>
+        <div class="list" id="uploads"></div>
+        <div class="list" id="fileList"></div>
+      </section>
+      <section data-view="file" hidden>
+        <div class="title-row">
+          <div><h1 class="page-title" id="fTitle"></h1><p class="page-sub" id="fSub"></p></div>
+          <div class="toolbar-group">
+            <select class="select" id="version" aria-label="Version" style="width:auto"></select>
+            <button type="button" class="btn btn-primary" data-sheet="changeSheet">Change this</button>
+          </div>
+        </div>
+        <div class="notice" id="pinNote" hidden></div>
+        <div class="file-layout">
+          <div class="preview" id="preview"></div>
+          <aside class="comments"><h2 class="section-title">Comments</h2><div id="comments"></div><p class="help" id="commentHint">Select a line or paragraph in the preview to comment on it.</p></aside>
+        </div>
+      </section>
+    </div></div>
+  </main>
+</div>
+<aside class="sheet" id="changeSheet" aria-label="Change this file">
+  <div class="sheet-head"><span>Change this</span><button type="button" class="btn btn-quiet" data-sheet-close aria-label="Close"><span data-icon="close"></span></button></div>
+  <div class="sheet-body">
+    <p class="help" id="changeCtx" style="margin:0 0 12px"></p>
+    <div class="field"><label class="label" for="changeText">What should change?</label><textarea class="textarea" id="changeText" placeholder="For example: make step 3 handle refunds too"></textarea><span class="error-text" id="changeErr" hidden>Describe the change in a few words.</span></div>
+    <div class="field"><label class="label" for="changeRepo">Repository</label><select class="select" id="changeRepo"><option>northwind/payments-api</option><option>northwind/storefront</option><option>northwind/api</option><option>northwind/render-farm</option></select><span class="help">Starts a new task with “Plan, build, review, ship”. Nothing merges without approval.</span></div>
+    <button type="button" class="btn btn-primary" id="changeGo">Start task</button>
+  </div>
+</aside>
+<style>
+.doc, .comments { min-width: 0; overflow-wrap: anywhere; }
+#pinNote .btn { min-height: 0; }
+@media (max-width: 760px) { .file-layout { grid-template-columns: minmax(0, 1fr) !important; } .comments .quote { max-width: calc(100vw - 48px); } }
+.file-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; }
+.preview { min-width: 0; }
+.comments .comment { padding: 10px 0; border-bottom: 1px solid var(--border-hairline); font-size: 12.5px; color: var(--ink-secondary); cursor: pointer; }
+.comments .comment b { color: var(--ink-strong); font-weight: 500; }
+.comments .quote { display: block; font-size: 11.5px; color: var(--ink-muted); border-left: 2px solid var(--border-strong); padding-left: 8px; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.anchor { cursor: pointer; border-radius: var(--radius-sm); }
+.anchor:hover { background: var(--bg-hover); }
+.anchor.has-comment { box-shadow: inset 2px 0 0 var(--status-amber); }
+.anchor.focus { background: var(--bg-selected); box-shadow: inset 2.5px 0 0 var(--accent); }
+.doc { font-size: 13.5px; line-height: 22px; color: var(--ink-secondary); }
+.doc h2 { font-size: 16px; color: var(--ink-primary); font-weight: 600; margin: 0 0 8px; }
+.doc p, .doc li { padding: 2px 6px; margin: 0 0 6px; }
+.diff, .log { font-family: var(--font-mono); font-size: 11.5px; line-height: 19px; border-radius: var(--radius-md); background: var(--bg-card); overflow-x: auto; padding: 8px 0; }
+.diff div, .log div { padding: 0 12px; white-space: pre; }
+.diff .add { background: var(--bg-success-soft); color: var(--ink-strong); }
+.diff .del { background: var(--bg-danger-soft); color: var(--ink-strong); }
+.diff .hunk { color: var(--ink-muted); }
+.log .err { color: var(--status-red); }
+.media { border-radius: var(--radius-lg); overflow: hidden; background: #0d0e12; aspect-ratio: 16 / 10; display: flex; align-items: center; justify-content: center; position: relative; }
+.media .mock { width: 72%; height: 72%; border-radius: 6px; background: #f4f5f7; display: grid; grid-template-rows: 22px 1fr 40px; gap: 10px; padding: 12px; }
+.media .mock i { display: block; border-radius: 4px; background: #e2e4ea; }
+.media .mock i.pay { background: #111215; width: 60%; justify-self: center; }
+.video-frame { background: linear-gradient(160deg, #1d2a3a, #0d0e12 70%); }
+.video-frame .scene { color: #f4f5f7; font-size: 15px; opacity: .85; }
+.controls { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--ink-muted); }
+.controls input[type="range"] { flex: 1; accent-color: var(--accent); }
+.upload-row .meter { width: 160px; }
+@media (max-width: 1100px) { .file-layout { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .page-header { height: auto; min-height: 52px; padding: 8px 14px; } .upload-row .meter { width: 80px; } .controls button { min-height: 44px; min-width: 44px; } .title-row .toolbar-group, .title-row .toolbar-group .select { width: 100% !important; } }
+</style>
+<script src="assets/shell.js"></script>
+<script>
+BK.mount({ active: 'files',
+  commands: [{ label: 'Upload files', run: function () { var i = document.getElementById('fileInput'); if (i) i.click(); } }, { label: 'Open plan.md', href: 'files.html?file=plan' }],
+  states: {
+    empty: { title: 'No files yet', body: 'Plans, screenshots, recordings and logs from tasks appear here. You can also upload your own.', action: 'Start a task', href: 'new.html' },
+    error: { title: 'Files didn’t load', body: 'Bakery could not list files just now. Nothing was deleted.' },
+    denied: { title: 'You can’t see these files', body: 'Your role cannot open files in this organization. Ask an organization owner for access.' }
+  } });
+(function () {
+  if (BK.state) return;
+  var P = new URLSearchParams(location.search);
+  var F = {
+    plan: { name: 'plan.md', folder: 'BK-482 Add Apple Pay', kind: 'Document', icon: 'file', by: 'Planner (GPT-6.2 Sol)', versions: ['v3 · 40 min ago', 'v2 · 1 hour ago', 'v1 · 2 hours ago'], pinned: 0 },
+    diff: { name: 'checkout-retry.diff', folder: 'BK-482 Add Apple Pay', kind: 'Code change', icon: 'branch', by: 'Developer (Claude Opus 5.5)', versions: ['v2 · commit 9f3c1ab', 'v1 · commit 41aa0c2'] },
+    shot: { name: 'checkout-apple-pay.png', folder: 'BK-482 Add Apple Pay', kind: 'Image', icon: 'file', by: 'QA (Claude Sonnet 5.5)', versions: ['v1 · 22 min ago'] },
+    video: { name: 'checkout-flow.webm', folder: 'BK-482 Add Apple Pay', kind: 'Video, 40 s', icon: 'file', by: 'QA (Claude Sonnet 5.5)', versions: ['v1 · 20 min ago'] },
+    log: { name: 'tests.log', folder: 'BK-470 Payments SDK', kind: 'Log', icon: 'file', by: 'Developer (Claude Opus 5.5)', versions: ['v4 · 6 min ago', 'v3 · 31 min ago'] },
+    brief: { name: 'spring-launch-brief.pdf', folder: 'Uploads', kind: 'Document', icon: 'file', by: 'Jordan Kim', versions: ['v1 · 2 weeks ago'] }
+  };
+  var FOLDERS = ['All', 'BK-482 Add Apple Pay', 'BK-470 Payments SDK', 'Uploads'];
+  var COMMENTS = { plan: [['Priya Nair', 'p2', 'Should step 2 also cover Google Pay later?']], diff: [['Marcus Lee', 'd4', 'Is the key stored long enough to cover a 24 h retry window?']], log: [], shot: [], video: [], brief: [] };
+  var folder = P.get('folder') || 'All';
+  var key = P.get('file');
+  var view = key && F[key] ? 'file' : 'list';
+  document.querySelectorAll('[data-view]').forEach(function (s) { s.hidden = s.dataset.view !== view; });
+  var crumb = document.getElementById('crumb');
+
+  function renderList() {
+    document.getElementById('folders').innerHTML = FOLDERS.map(function (f) { return '<button type="button" data-folder="' + f + '"' + (f === folder ? ' class="active"' : '') + '><span data-icon="folder"></span>' + f + '</button>'; }).join('');
+    var ks = Object.keys(F).filter(function (k) { return folder === 'All' || F[k].folder === folder; });
+    document.getElementById('fileList').innerHTML = ks.length ? ks.map(function (k) { var f = F[k]; return '<a class="row" href="files.html?file=' + k + '"><span class="ico-muted" data-icon="' + f.icon + '"></span><div class="row-main"><div class="row-title">' + f.name + '</div><div class="row-sub">' + f.kind + ' · ' + f.folder + ' · ' + f.by + '</div></div><div class="row-meta">' + f.versions[0].split(' · ')[0] + (f.pinned !== undefined ? ' <span class="chip">pinned</span>' : '') + '</div></a>'; }).join('') : '<div class="empty-state"><div class="empty-icon" data-icon="folder"></div><h2>This folder is empty</h2><p>Upload a file to add it here.</p><button type="button" class="btn btn-secondary" data-upload>Upload</button></div>';
+    BK.hydrate(document.querySelector('[data-view="list"]'));
+  }
+  function bindList() {
+    document.querySelector('[data-view="list"]').addEventListener('click', function (e) {
+      var f = e.target.closest('[data-folder]'); if (f) { folder = f.dataset.folder; renderList(); return; }
+      if (e.target.closest('[data-upload]')) document.getElementById('fileInput').click();
+      var c = e.target.closest('[data-cancel]'); if (c) { c.closest('.row').remove(); BK.toast('Upload cancelled. Nothing was saved.'); }
+    });
+    BK.listKeys('#fileList .row', function (r) { location.href = r.getAttribute('href'); });
+  }
+  function upload(names) {
+    if (view !== 'list') { location.href = 'files.html?folder=Uploads'; return; }
+    var box = document.getElementById('uploads');
+    names.forEach(function (n) {
+      var row = document.createElement('div'); row.className = 'row upload-row';
+      row.innerHTML = '<span class="ico-muted" data-icon="upload"></span><div class="row-main"><div class="row-title"></div><div class="row-sub">Uploading… 0%</div></div><div class="row-meta"><div class="meter"><span style="width:0%"></span></div><button type="button" class="btn btn-quiet" data-cancel>Cancel</button></div>';
+      row.querySelector('.row-title').textContent = n; BK.hydrate(row); box.appendChild(row);
+      var p = 0, t = setInterval(function () {
+        if (!row.isConnected) { clearInterval(t); return; }
+        p = Math.min(100, p + 9 + Math.round(Math.random() * 14));
+        row.querySelector('.meter span').style.width = p + '%';
+        row.querySelector('.row-sub').textContent = p < 100 ? 'Uploading… ' + p + '%' : 'Checking the file…';
+        if (p >= 100) { clearInterval(t); setTimeout(function () { row.remove(); var k = 'up' + Date.now() + Math.random().toString(36).slice(2, 5); F[k] = { name: n, folder: 'Uploads', kind: 'Uploaded file', icon: 'file', by: 'Sam Rivera', versions: ['v1 · just now'] }; COMMENTS[k] = []; renderList(); BK.toast('Uploaded ' + n); }, 600); }
+      }, 260);
+    });
+  }
+  var input = document.getElementById('fileInput');
+  document.getElementById('uploadBtn').addEventListener('click', function () { input.click(); });
+  input.addEventListener('change', function () { var n = Array.prototype.map.call(input.files, function (f) { return f.name; }); if (n.length) upload(n); input.value = ''; });
+
+  if (view === 'list') { renderList(); bindList(); return; }
+
+  var f = F[key];
+  crumb.innerHTML = '<a href="files.html">Files</a> / <a href="files.html?folder=' + encodeURIComponent(f.folder) + '">' + f.folder + '</a> / ' + f.name;
+  document.getElementById('fTitle').textContent = f.name;
+  document.getElementById('fSub').textContent = f.kind + ' · made by ' + f.by;
+  var sel = document.getElementById('version');
+  sel.innerHTML = f.versions.map(function (v, i) { return '<option value="' + i + '">' + v + (i === f.pinned ? ' · pinned' : '') + '</option>'; }).join('');
+  if (f.pinned !== undefined) sel.value = String(f.pinned);
+  var pin = document.getElementById('pinNote');
+  function pinText() {
+    var v = +sel.value;
+    if (f.pinned === undefined) { pin.hidden = true; return; }
+    pin.hidden = false;
+    pin.innerHTML = v === f.pinned ? '<span class="ico-amber" data-icon="lock"></span><span>Task BK-482 is pinned to ' + f.versions[v].split(' · ')[0] + (v === 0 ? ', the newest version. Later versions won’t change what the task uses.</span>' : '. Newer versions don’t change what the task uses. <button type="button" class="btn btn-quiet" id="unpin" style="height:auto;padding:0">Pin the newest instead</button></span>') : '<span class="ico-muted" data-icon="info"></span><span>You are viewing ' + f.versions[v].split(' · ')[0] + '. The task uses the pinned ' + f.versions[f.pinned].split(' · ')[0] + '. <button type="button" class="btn btn-quiet" id="pinThis" style="height:auto;padding:0">Pin this version</button></span>';
+    BK.hydrate(pin);
+  }
+  pin.addEventListener('click', function (e) {
+    if (e.target.id === 'unpin') { BK.confirm({ title: 'Pin ' + f.versions[0].split(' · ')[0] + '?', body: 'Task BK-482 will use the newest version of plan.md from its next step on.', ok: 'Pin newest' }).then(function (y) { if (y) { f.pinned = 0; sel.innerHTML = f.versions.map(function (v, i) { return '<option value="' + i + '">' + v + (i === 0 ? ' · pinned' : '') + '</option>'; }).join(''); sel.value = '0'; pinText(); BK.toast('Pinned ' + f.versions[0].split(' · ')[0]); } }); }
+    if (e.target.id === 'pinThis') { var v = +sel.value; f.pinned = v; sel.innerHTML = f.versions.map(function (x, i) { return '<option value="' + i + '">' + x + (i === v ? ' · pinned' : '') + '</option>'; }).join(''); sel.value = String(v); pinText(); BK.toast('Pinned ' + f.versions[v].split(' · ')[0]); }
+  });
+  sel.addEventListener('change', function () { pinText(); renderPreview(); });
+
+  function renderPreview() {
+    var v = +sel.value, p = document.getElementById('preview'), h = '';
+    if (key === 'plan' || key === 'brief') {
+      var paras = key === 'plan' ? ['Offer Apple Pay as a payment method at checkout on supported devices.', 'Add an idempotency key to every capture so a retry never charges twice.', 'Show Apple Pay on receipts and in the order history.', v > 0 ? 'Leave refunds unchanged for now.' : 'Refunds use the same key, so a retried refund is safe too.'] : ['Five scenes, 1080p, under 90 seconds.', 'Open on the storefront, end on the new checkout.'];
+      h = '<div class="doc"><h2>' + (key === 'plan' ? 'Plan: Add Apple Pay to checkout' : 'Spring launch brief') + '</h2>' + paras.map(function (t, i) { return '<p class="anchor" data-a="p' + (i + 1) + '">' + t + '</p>'; }).join('') + '</div>';
+    } else if (key === 'diff') {
+      var L = [['hunk', '@@ src/payments/capture.ts @@'], ['', '  export async function capture(order) {'], ['del', '-   return gateway.charge(order.total);'], ['add', '+   const key = idempotencyKey(order.id, order.attempt);'], ['add', '+   return gateway.charge(order.total, { idempotencyKey: key });'], ['', '  }']];
+      h = '<div class="diff">' + L.map(function (l, i) { return '<div class="anchor ' + l[0] + '" data-a="d' + (i + 1) + '"></div>'; }).join('') + '</div>';
+      p.innerHTML = h; p.querySelectorAll('.diff div').forEach(function (d, i) { d.textContent = L[i][1]; }); decorate(); return;
+    } else if (key === 'shot') {
+      h = '<div class="media anchor" data-a="i1" aria-label="Screenshot of checkout with an Apple Pay button"><div class="mock"><i></i><i></i><i class="pay"></i></div></div><p class="help">Checkout on a 390 × 844 phone, Apple Pay button below the order summary.</p>';
+    } else if (key === 'video') {
+      h = '<div class="media video-frame anchor" data-a="v1"><span class="scene" id="scene">Checkout · 0:00</span></div><div class="controls"><button type="button" class="btn btn-quiet" id="play" aria-label="Play"><span data-icon="send"></span></button><input type="range" min="0" max="40" value="0" id="seek" aria-label="Position"><span id="time">0:00 / 0:40</span></div>';
+    } else if (key === 'log') {
+      var LG = [['', '$ pnpm test payments'], ['', 'running 198 tests'], ['', 'ok capture_with_key (12 ms)'], ['err', 'FAIL refund_test: currency rounding mismatch'], ['err', '  expected 10.05, got 10.04'], ['', '196 passed, 2 failed']];
+      h = '<div class="log">' + LG.map(function (l, i) { return '<div class="anchor ' + l[0] + '" data-a="l' + (i + 1) + '"></div>'; }).join('') + '</div>';
+      p.innerHTML = h; p.querySelectorAll('.log div').forEach(function (d, i) { d.textContent = LG[i][1]; }); decorate(); return;
+    } else {
+      h = '<div class="empty-state"><div class="empty-icon" data-icon="file"></div><h2>No preview for this file</h2><p>Download it to open it on your computer.</p><button type="button" class="btn btn-secondary" id="dl">Download</button></div>';
+    }
+    p.innerHTML = h; BK.hydrate(p); decorate();
+    var dl = document.getElementById('dl'); if (dl) dl.addEventListener('click', function () { BK.toast('Download would start after Bakery verifies the file'); });
+    var play = document.getElementById('play');
+    if (play) {
+      var seek = document.getElementById('seek'), timer = null, scenes = ['Checkout', 'Apple Pay sheet', 'Payment confirmed', 'Receipt'];
+      function show() { var s = +seek.value; document.getElementById('time').textContent = '0:' + String(s).padStart(2, '0') + ' / 0:40'; document.getElementById('scene').textContent = scenes[Math.min(3, Math.floor(s / 10))] + ' · 0:' + String(s).padStart(2, '0'); }
+      seek.addEventListener('input', show);
+      play.addEventListener('click', function () {
+        if (timer) { clearInterval(timer); timer = null; play.setAttribute('aria-label', 'Play'); return; }
+        play.setAttribute('aria-label', 'Pause');
+        timer = setInterval(function () { if (+seek.value >= 40) { clearInterval(timer); timer = null; play.setAttribute('aria-label', 'Play'); return; } seek.value = +seek.value + 1; show(); }, 250);
+      });
+    }
+  }
+  function decorate() {
+    var list = COMMENTS[key];
+    document.querySelectorAll('#preview .anchor').forEach(function (a) { a.classList.toggle('has-comment', list.some(function (c) { return c[1] === a.dataset.a; })); });
+    renderComments();
+  }
+  function quoteOf(id) { var a = document.querySelector('#preview [data-a="' + id + '"]'); return a ? (a.textContent.trim() || 'Selected frame') : 'No longer in this version'; }
+  function renderComments() {
+    var box = document.getElementById('comments'), list = COMMENTS[key];
+    box.innerHTML = list.length ? list.map(function (c) { return '<div class="comment" data-go="' + c[1] + '"><b>' + BK.esc(c[0]) + '</b><span class="quote"></span>' + BK.esc(c[2]) + '</div>'; }).join('') : '<p class="help" style="margin:0 0 8px">No comments yet.</p>';
+    box.querySelectorAll('.quote').forEach(function (q, i) { q.textContent = quoteOf(list[i][1]); });
+  }
+  var composerFor = null;
+  document.getElementById('preview').addEventListener('click', function (e) {
+    var a = e.target.closest('.anchor'); if (!a || e.target.closest('button, input')) return;
+    document.querySelectorAll('#preview .anchor.focus').forEach(function (x) { x.classList.remove('focus'); }); a.classList.add('focus');
+    composerFor = a.dataset.a;
+    var box = document.getElementById('comments'), old = document.getElementById('newComment'); if (old) old.remove();
+    var form = document.createElement('div'); form.id = 'newComment'; form.style.marginTop = '10px';
+    form.innerHTML = '<span class="quote"></span><textarea class="textarea" id="ncText" placeholder="Comment on this" style="min-height:64px"></textarea><div class="card-actions" style="margin-top:8px"><button type="button" class="btn btn-secondary" id="ncSave">Comment</button><button type="button" class="btn btn-quiet" id="ncCancel">Cancel</button></div>';
+    form.querySelector('.quote').textContent = quoteOf(composerFor);
+    box.parentNode.insertBefore(form, document.getElementById('commentHint'));
+    document.getElementById('ncText').focus();
+    document.getElementById('ncCancel').onclick = function () { form.remove(); a.classList.remove('focus'); };
+    document.getElementById('ncSave').onclick = function () { var t = document.getElementById('ncText').value.trim(); if (!t) { document.getElementById('ncText').setAttribute('aria-invalid', 'true'); return; } COMMENTS[key].push(['Sam Rivera', composerFor, t]); form.remove(); decorate(); BK.toast('Comment added'); };
+  });
+  document.getElementById('comments').addEventListener('click', function (e) {
+    var c = e.target.closest('[data-go]'); if (!c) return;
+    var a = document.querySelector('#preview [data-a="' + c.dataset.go + '"]');
+    if (!a) { BK.toast('That part is not in this version'); return; }
+    document.querySelectorAll('#preview .anchor.focus').forEach(function (x) { x.classList.remove('focus'); }); a.classList.add('focus'); a.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+  pinText(); renderPreview();
+  document.querySelector('[data-sheet="changeSheet"]').addEventListener('click', function () {
+    document.getElementById('changeCtx').textContent = 'About ' + f.name + ' ' + f.versions[+sel.value].split(' · ')[0] + (composerFor ? ', at “' + quoteOf(composerFor).slice(0, 60) + '”' : '') + '. The new task gets this file as context.';
+    setTimeout(function () { document.getElementById('changeText').focus(); }, 50);
+  });
+  document.getElementById('changeGo').addEventListener('click', function () {
+    var t = document.getElementById('changeText'), err = document.getElementById('changeErr');
+    if (t.value.trim().length < 4) { err.hidden = false; t.setAttribute('aria-invalid', 'true'); return; }
+    err.hidden = true; t.removeAttribute('aria-invalid'); t.value = ''; BK.closeSheet();
+    BK.toast('Started BK-484', 'Open task', function () { location.href = 'tasks.html?task=BK-484'; });
+  });
+})();
+</script>
+</body>
+</html>

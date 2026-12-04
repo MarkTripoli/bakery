@@ -8,6 +8,7 @@ import type {
 } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { formatFileSize } from "./file-size.ts";
+import { kindText } from "./files/files-state.ts";
 import { isExtractableMediaType } from "./artifact-media.ts";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
@@ -179,7 +180,7 @@ export function ArtifactRevisionDetailsView(
       <UI.DescriptionList data-testid="artifact-retrieval-metadata">
         <Detail
           label={translate("artifact.retrieval.artifactTypeLabel")}
-          value={artifact.artifactType}
+          value={kindText(artifact.artifactType, translate)}
         />
         <Detail
           label={translate("artifact.retrieval.artifactIdLabel")}

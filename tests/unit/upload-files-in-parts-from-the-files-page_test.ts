@@ -41,7 +41,13 @@ function rig(script: Script = {}) {
   const watchers = new Set<(online: boolean) => void>();
   let online = true;
   const defaults: Required<Script> = {
-    uploadLimits: () => ok({ maxFileBytes: 10, partBytes: 4 }),
+    uploadLimits: () =>
+      ok({
+        maxFileBytes: 10,
+        maxAttachmentBytes: 8,
+        maxAttachmentsTotalBytes: 12,
+        partBytes: 4,
+      }),
     startUpload: () => ok({ id: "session-1" }),
     uploadPart: () => ok({}),
     completeUpload: () => ok({ id: "blob-1" }),

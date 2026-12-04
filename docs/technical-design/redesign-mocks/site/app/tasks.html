@@ -1,0 +1,3009 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — BK-482 Add Apple Pay to checkout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: light;
+
+    --bg-workspace: #f9f9fa;
+    --bg-panel: #f5f5f7;
+    --bg-card: #f2f3f5;
+    --bg-elevated: #f5f5f7;
+    --bg-subtle: #ededf0;
+    --bg-hover: #efeff2;
+    --bg-hover-strong: #e7e8ec;
+    --bg-selected: #f0f1f4;
+    --bg-danger-soft: rgba(185, 56, 25, 0.06);
+    --bg-success-soft: rgba(22, 135, 77, 0.06);
+    --bg-amber-soft: rgba(180, 83, 9, 0.06);
+
+    --ink-primary: #1a1c20;
+    --ink-strong: #23252a;
+    --ink-secondary: #565961;
+    --ink-muted: #70747e;
+    --ink-ghost: #9397a1;
+
+    --border-hairline: #ebebee;
+    --border-control: #dcdde2;
+    --border-strong: #c9cbd2;
+
+    --accent: #005cff;
+    --accent-hover: #004ad4;
+    --accent-ink: #ffffff;
+
+    --status-green: #16874d;
+    --status-amber: #b45309;
+    --status-red: #b93819;
+
+    --cmd-bg: #111215;
+    --cmd-border: #22242a;
+    --cmd-selected: #262830;
+    --cmd-ink: #f4f5f7;
+    --cmd-muted: #8b8d92;
+    --cmd-shortcut: #9da0a6;
+    --cmd-key: #1f2024;
+
+    --shadow-card: none;
+    --shadow-popover: 0 10px 28px rgba(8, 9, 11, 0.07);
+    --shadow-cmd: 0 18px 42px rgba(8, 9, 11, 0.14), 0 4px 12px rgba(8, 9, 11, 0.06);
+
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 10px;
+
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --sidebar-w: 204px;
+    --tasklist-w: 300px;
+    --details-w: 308px;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg-workspace: #0c0d10;
+    --bg-panel: #111216;
+    --bg-card: #15171c;
+    --bg-elevated: #191b21;
+    --bg-subtle: #1d2027;
+    --bg-hover: #1e2129;
+    --bg-hover-strong: #272b35;
+    --bg-selected: #171920;
+    --bg-danger-soft: rgba(239, 68, 68, 0.12);
+    --bg-success-soft: rgba(34, 197, 94, 0.1);
+    --bg-amber-soft: rgba(245, 158, 11, 0.1);
+
+    --ink-primary: #f4f5f7;
+    --ink-strong: #e7e9ee;
+    --ink-secondary: #a8adb8;
+    --ink-muted: #7c818d;
+    --ink-ghost: #5a5f6b;
+
+    --border-hairline: #1e2027;
+    --border-control: #2d303a;
+    --border-strong: #3d414e;
+
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --accent-ink: #ffffff;
+
+    --status-green: #34d399;
+    --status-amber: #fbbf24;
+    --status-red: #f87171;
+
+    --cmd-bg: #101115;
+    --cmd-border: #262932;
+    --cmd-selected: #1f222b;
+    --cmd-ink: #f4f5f7;
+    --cmd-muted: #7c818d;
+    --cmd-shortcut: #9ca3af;
+    --cmd-key: #1b1e26;
+
+    --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.25);
+    --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --shadow-cmd: 0 20px 50px rgba(0, 0, 0, 0.6), 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-control) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-control);
+    border-radius: 99px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--border-strong);
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg-workspace);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 19px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-variant-numeric: tabular-nums;
+  }
+
+  button, input, textarea {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  button {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+  }
+
+  .icon {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    display: inline-block;
+  }
+
+  .app-shell {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    background: var(--bg-workspace);
+  }
+
+  .sidebar {
+    width: var(--sidebar-w);
+    flex-shrink: 0;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    padding: 14px 10px;
+    transition: width 160ms ease;
+    overflow: hidden;
+  }
+
+  .sidebar.collapsed {
+    width: 56px;
+    padding: 14px 8px;
+  }
+
+  .sidebar.collapsed .hide-when-collapsed {
+    display: none;
+  }
+
+  .sidebar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .workspace-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: var(--radius-md);
+    min-width: 0;
+    flex: 1;
+    transition: background 120ms ease;
+  }
+
+  .workspace-btn:hover {
+    background: var(--bg-hover);
+  }
+
+  .ws-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    background: var(--ink-primary);
+    color: var(--bg-workspace);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .ws-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .ws-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 16px;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ws-brand {
+    font-size: 10.5px;
+    line-height: 13px;
+    color: var(--ink-muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .collapse-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .collapse-btn:hover {
+    background: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .sidebar-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 16px;
+  }
+
+  .new-task-btn {
+    height: 32px;
+    padding: 0 9px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    color: var(--ink-strong);
+    font-size: 12.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: background 120ms ease;
+  }
+
+  .new-task-btn:hover {
+    background: var(--bg-hover-strong);
+  }
+
+  .sidebar.collapsed .new-task-btn,
+  .sidebar.collapsed .search-trigger,
+  .sidebar.collapsed .nav-item,
+  .sidebar.collapsed .user-row {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .search-trigger {
+    height: 30px;
+    padding: 0 9px;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .search-trigger:hover {
+    background: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .hover-kbd {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 14px;
+    color: var(--ink-ghost);
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+
+  .new-task-btn:hover .hover-kbd,
+  .search-trigger:hover .hover-kbd {
+    opacity: 1;
+  }
+
+  .nav-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+  }
+
+  .nav-item {
+    height: 32px;
+    padding: 0 9px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--ink-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .nav-item:hover {
+    background: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .nav-item.active {
+    background: var(--bg-hover-strong);
+    color: var(--ink-primary);
+  }
+
+  .nav-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .user-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 5px;
+  }
+
+  .user-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .user-avatar {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--bg-hover-strong);
+    color: var(--ink-strong);
+    font-size: 10.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .user-name {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .theme-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .theme-btn:hover {
+    background: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .task-list-col {
+    width: var(--tasklist-w);
+    flex-shrink: 0;
+    background: var(--bg-workspace);
+    border-right: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .task-list-header {
+    height: 48px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .task-list-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    letter-spacing: -0.15px;
+  }
+
+  .task-list-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 10px 28px;
+  }
+
+  .task-group {
+    margin-bottom: 18px;
+  }
+
+  .task-group-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+
+  .task-group-header.collapsible {
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+  }
+
+  .task-group-header.collapsible:hover {
+    background: var(--bg-hover);
+    color: var(--ink-secondary);
+  }
+
+  .task-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .task-row {
+    position: relative;
+    width: 100%;
+    text-align: left;
+    padding: 9px 10px;
+    border-radius: var(--radius-md);
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: background 120ms ease;
+  }
+
+  .task-row:hover {
+    background: var(--bg-hover);
+  }
+
+  .task-row.selected {
+    background: var(--bg-selected);
+  }
+
+  .task-row.selected::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 2.5px;
+    border-radius: 2px;
+    background: var(--accent);
+    animation: barGrow 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @keyframes barGrow {
+    from { transform: scaleY(0); transform-origin: top; }
+    to { transform: scaleY(1); transform-origin: top; }
+  }
+
+  .task-row-line1 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .task-status-icon {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+  }
+
+  .task-row-title {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .task-row.selected .task-row-title,
+  .task-row:hover .task-row-title {
+    color: var(--ink-primary);
+  }
+
+  .task-row-line2 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: 22px;
+    font-size: 11.5px;
+    line-height: 16px;
+    color: var(--ink-muted);
+  }
+
+  .task-row-sub {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .task-row-reveal {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding-left: 22px;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--ink-ghost);
+  }
+
+  .task-row:hover .task-row-reveal,
+  .task-row.selected .task-row-reveal {
+    display: flex;
+  }
+
+  .task-id {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-muted);
+  }
+
+  .task-row.selected .task-id {
+    color: var(--ink-secondary);
+  }
+
+  .main-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-workspace);
+    overflow: hidden;
+  }
+
+  .main-header {
+    height: 48px;
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .back-mobile-btn {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    color: var(--ink-secondary);
+    font-weight: 500;
+    padding: 6px 6px 6px 0;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+  }
+
+  .breadcrumb-sep {
+    color: var(--ink-ghost);
+  }
+
+  .breadcrumb-id {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
+  }
+
+  .status-pill-icon {
+    color: var(--status-amber);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .status-pill.releasing .status-pill-icon {
+    color: var(--accent);
+  }
+
+  .status-pill.changes .status-pill-icon {
+    color: var(--status-red);
+  }
+
+  .status-pill.done .status-pill-icon {
+    color: var(--status-green);
+  }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .icon-btn:hover,
+  .icon-btn.active {
+    background: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .main-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px 36px 56px;
+  }
+
+  .main-inner {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  .task-hero {
+    margin-bottom: 24px;
+    animation: fadeUp 240ms ease-out;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .task-title {
+    margin: 0 0 8px;
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 500;
+    letter-spacing: -0.44px;
+    color: var(--ink-primary);
+  }
+
+  .task-summary {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 21px;
+    color: var(--ink-secondary);
+  }
+
+  .btn {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 120ms ease, color 120ms ease, transform 80ms ease;
+    white-space: nowrap;
+  }
+
+  .btn:active {
+    transform: scale(0.98);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  .btn-quiet {
+    background: transparent;
+    color: var(--ink-secondary);
+  }
+
+  .btn-quiet:hover {
+    background: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .btn-secondary {
+    background: var(--bg-subtle);
+    color: var(--ink-strong);
+  }
+
+  .btn-secondary:hover {
+    background: var(--bg-hover-strong);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .approval-card {
+    background: var(--bg-card);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    padding: 20px 22px;
+    margin-bottom: 32px;
+    animation: fadeUp 300ms ease-out;
+  }
+
+  [data-theme="dark"] .approval-card {
+    border: 1px solid var(--border-hairline);
+  }
+
+  .approval-what {
+    margin: 0 0 10px;
+    font-size: 13.5px;
+    line-height: 20px;
+    color: var(--ink-primary);
+  }
+
+  .approval-facts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: 12px;
+    color: var(--ink-muted);
+    margin-bottom: 12px;
+  }
+
+  .approval-facts .mono {
+    color: var(--ink-secondary);
+    font-size: 11.5px;
+  }
+
+  .fact-sep {
+    color: var(--ink-ghost);
+  }
+
+  .approval-risk {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+    margin-bottom: 18px;
+  }
+
+  .approval-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .changes-box {
+    display: none;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  .changes-box.open {
+    display: block;
+    animation: fadeUp 160ms ease-out;
+  }
+
+  .changes-textarea {
+    width: 100%;
+    min-height: 74px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-control);
+    background: var(--bg-workspace);
+    color: var(--ink-primary);
+    resize: vertical;
+    margin-bottom: 10px;
+  }
+
+  .changes-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .release-progress {
+    display: none;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  .release-progress.active {
+    display: block;
+    animation: fadeUp 180ms ease-out;
+  }
+
+  .release-progress-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    margin-bottom: 8px;
+  }
+
+  .progress-track {
+    height: 3px;
+    border-radius: 99px;
+    background: var(--border-hairline);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    border-radius: 99px;
+    transition: width 450ms ease;
+  }
+
+  .timeline {
+    margin-bottom: 24px;
+  }
+
+  .step-item {
+    border-bottom: 1px solid var(--border-hairline);
+  }
+
+  .step-item:first-child {
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  .step-header {
+    width: 100%;
+    padding: 12px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: left;
+    transition: background 120ms ease;
+    border-radius: var(--radius-sm);
+  }
+
+  .step-header:hover {
+    background: var(--bg-hover);
+  }
+
+  .step-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .step-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-primary);
+    flex-shrink: 0;
+  }
+
+  .step-summary {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .step-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--ink-ghost);
+  }
+
+  .step-chevron {
+    color: var(--ink-ghost);
+    transition: transform 160ms ease;
+  }
+
+  .step-item.expanded .step-chevron {
+    transform: rotate(90deg);
+  }
+
+  .step-body {
+    display: none;
+    padding: 2px 8px 16px 28px;
+  }
+
+  .step-item.expanded .step-body {
+    display: block;
+    animation: fadeUp 150ms ease-out;
+  }
+
+  .step-agent-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-muted);
+    margin-bottom: 10px;
+  }
+
+  .step-agent-bar strong {
+    color: var(--ink-strong);
+    font-weight: 500;
+  }
+
+  .sub-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .sub-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+
+  .sub-row-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .pr-link {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-strong);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .pr-link:hover {
+    text-decoration: underline;
+  }
+
+  .checks-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+  }
+
+  .check-cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+
+  .check-cell-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .blocker-tag {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-muted);
+  }
+
+  .qa-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .qa-thumb-card {
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .qa-mockup {
+    height: 74px;
+    border-radius: 4px;
+    background: var(--bg-workspace);
+    border: 1px solid var(--border-hairline);
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+
+  .mock-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 8.5px;
+    color: var(--ink-muted);
+  }
+
+  .mock-pill {
+    display: inline-block;
+    height: 16px;
+    border-radius: 3px;
+    background: var(--ink-primary);
+    color: var(--bg-workspace);
+    font-size: 8px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+    padding: 0 6px;
+  }
+
+  .mock-line {
+    height: 5px;
+    border-radius: 2px;
+    background: var(--bg-hover-strong);
+  }
+
+  .qa-meta-name {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--ink-strong);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .qa-meta-sub {
+    font-size: 10.5px;
+    color: var(--ink-muted);
+  }
+
+  .messages-fold {
+    margin-bottom: 24px;
+  }
+
+  .messages-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 8px;
+    margin-left: -8px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .messages-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .messages-toggle .step-chevron {
+    width: 12px;
+    height: 12px;
+  }
+
+  .messages-fold.open .messages-toggle .step-chevron {
+    transform: rotate(90deg);
+  }
+
+  .messages-list {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .messages-fold.open .messages-list {
+    display: flex;
+    animation: fadeUp 160ms ease-out;
+  }
+
+  .stream-msg {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+  }
+
+  .stream-msg-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .stream-msg-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2px;
+  }
+
+  .stream-author {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-strong);
+  }
+
+  .stream-time {
+    font-size: 11px;
+    color: var(--ink-ghost);
+  }
+
+  .stream-text {
+    font-size: 12.5px;
+    line-height: 18px;
+    color: var(--ink-secondary);
+    margin: 0;
+  }
+
+  .agent-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--bg-subtle);
+    color: var(--ink-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .composer {
+    background: var(--bg-card);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  [data-theme="dark"] .composer {
+    border: 1px solid var(--border-hairline);
+  }
+
+  .composer-input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 12px 14px 8px;
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--ink-primary);
+    resize: none;
+    min-height: 44px;
+    display: block;
+  }
+
+  .composer-input::placeholder {
+    color: var(--ink-ghost);
+  }
+
+  .composer-input:focus {
+    outline: none;
+  }
+
+  .composer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px 8px;
+  }
+
+  .composer-tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .tool-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    color: var(--ink-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .tool-btn:hover {
+    background: var(--bg-hover);
+    color: var(--ink-primary);
+  }
+
+  .drawer-backdrop {
+    display: none;
+  }
+
+  .drawer-backdrop.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 9, 11, 0.22);
+    z-index: 45;
+  }
+
+  .details-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--details-w);
+    z-index: 50;
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateX(100%);
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .details-panel.drawer-open {
+    transform: translateX(0);
+  }
+
+  .details-tabs {
+    height: 48px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .tab-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .tab-btn {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .tab-btn:hover {
+    color: var(--ink-primary);
+  }
+
+  .tab-btn.active {
+    background: var(--bg-workspace);
+    color: var(--ink-primary);
+  }
+
+  .details-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 16px;
+  }
+
+  .tab-pane {
+    display: none;
+  }
+
+  .tab-pane.active {
+    display: block;
+  }
+
+  .detail-group {
+    margin-bottom: 22px;
+  }
+
+  .detail-heading {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    margin: 0 0 10px;
+  }
+
+  .detail-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 0;
+    font-size: 12.5px;
+  }
+
+  .detail-key {
+    color: var(--ink-muted);
+  }
+
+  .detail-val {
+    color: var(--ink-strong);
+    font-weight: 500;
+    text-align: right;
+  }
+
+  .agent-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 0;
+    font-size: 12px;
+  }
+
+  .agent-row-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink-strong);
+    font-weight: 500;
+  }
+
+  .model-chip {
+    font-size: 11px;
+    color: var(--ink-muted);
+  }
+
+  .budget-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .budget-meter {
+    height: 3px;
+    border-radius: 99px;
+    background: var(--border-hairline);
+    overflow: hidden;
+  }
+
+  .budget-fill {
+    height: 100%;
+    width: 34%;
+    background: var(--ink-muted);
+    border-radius: 99px;
+  }
+
+  .rule-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+
+  .file-card {
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .file-info {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .file-name {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-strong);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .file-meta {
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  .activity-item {
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border-hairline);
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+
+  .activity-item strong {
+    color: var(--ink-strong);
+    font-weight: 500;
+  }
+
+  .activity-item:last-child {
+    border-bottom: none;
+  }
+
+  .activity-time {
+    font-size: 11px;
+    color: var(--ink-ghost);
+    margin-top: 2px;
+  }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 9, 11, 0.34);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 60;
+    padding: 16px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+    animation: fadeIn 140ms ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .confirm-dialog {
+    width: 100%;
+    max-width: 400px;
+    background: var(--bg-workspace);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-popover);
+    padding: 20px;
+  }
+
+  .confirm-title {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-strong);
+  }
+
+  .confirm-body {
+    margin: 0 0 18px;
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--ink-secondary);
+  }
+
+  .confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .cmd-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 9, 11, 0.42);
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 14vh;
+    z-index: 70;
+  }
+
+  .cmd-backdrop.open {
+    display: flex;
+  }
+
+  .cmd-panel {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 12px;
+    background: var(--cmd-bg);
+    border: 1px solid var(--cmd-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-cmd);
+    overflow: hidden;
+    color: var(--cmd-ink);
+  }
+
+  .cmd-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--cmd-border);
+  }
+
+  .cmd-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--cmd-ink);
+    font-size: 13.5px;
+    outline: none;
+  }
+
+  .cmd-input::placeholder {
+    color: var(--cmd-muted);
+  }
+
+  .cmd-list {
+    padding: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+
+  .cmd-group-title {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--cmd-muted);
+    padding: 6px 8px 4px;
+  }
+
+  .cmd-item {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--cmd-ink);
+    font-size: 12.5px;
+    text-align: left;
+  }
+
+  .cmd-item:hover, .cmd-item.active {
+    background: var(--cmd-selected);
+  }
+
+  .cmd-item-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .cmd-key {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: var(--cmd-key);
+    color: var(--cmd-shortcut);
+  }
+
+  .mobile-sticky-bar,
+  .mobile-bottom-nav {
+    display: none;
+  }
+
+  @media (max-width: 760px) {
+    .sidebar {
+      display: none;
+    }
+
+    .app-shell {
+      position: relative;
+      height: 100dvh;
+    }
+
+    .task-list-col {
+      width: 100%;
+      border-right: none;
+      padding-bottom: 64px;
+    }
+
+    .main-col {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      transform: translateX(100%);
+      transition: transform 220ms ease;
+    }
+
+    .app-shell.mobile-task-open .main-col {
+      transform: translateX(0);
+    }
+
+    .back-mobile-btn {
+      display: inline-flex;
+      min-height: 44px;
+    }
+
+    .breadcrumb-desktop-label {
+      display: none;
+    }
+
+    .main-header {
+      padding: 0 14px;
+      height: 52px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .main-scroll {
+      padding: 20px 18px 140px;
+    }
+
+    .task-title {
+      font-size: 20px;
+      line-height: 26px;
+    }
+
+    .approval-actions {
+      display: none;
+    }
+
+    .approval-risk {
+      margin-bottom: 0;
+    }
+
+    .checks-grid,
+    .qa-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .task-row {
+      min-height: 54px;
+      padding: 11px 12px;
+    }
+
+    .mobile-sticky-bar {
+      display: flex;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 58px;
+      z-index: 35;
+      background: var(--bg-workspace);
+      border-top: 1px solid var(--border-hairline);
+      padding: 10px 16px;
+      gap: 10px;
+    }
+
+    .mobile-sticky-bar .btn {
+      flex: 1;
+      height: 44px;
+    }
+
+    .mobile-bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 58px;
+      z-index: 40;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .mobile-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      min-height: 44px;
+    }
+
+    .mobile-tab.active {
+      color: var(--ink-primary);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell mobile-task-open" id="appShell">
+
+  <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
+    <div class="sidebar-top">
+      <button class="workspace-btn" type="button" title="Switch workspace">
+        <span class="ws-badge" aria-hidden="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
+          </svg>
+        </span>
+        <span class="ws-info hide-when-collapsed">
+          <span class="ws-name">Northwind Labs</span>
+          <span class="ws-brand">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2c2 0 3 3.5 3 7 3.5 0 7 1 7 3s-3.5 3-7 3c0 3.5-1 7-3 7s-3-3.5-3-7c-3.5 0-7-1-7-3s3.5-3 7-3c0-3.5 1-7 3-7z"/>
+            </svg>
+            Bakery
+          </span>
+        </span>
+      </button>
+      <button class="collapse-btn" id="collapseSidebarBtn" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="sidebar-actions">
+      <button class="new-task-btn" id="newTaskBtn" type="button" title="New task (C)">
+        <span class="nav-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span class="hide-when-collapsed">New task</span>
+        </span>
+        <span class="hover-kbd hide-when-collapsed">C</span>
+      </button>
+      <button class="search-trigger" id="openCmdBtn" type="button" title="Search (⌘K)">
+        <span class="nav-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/>
+          </svg>
+          <span class="hide-when-collapsed">Search</span>
+        </span>
+        <span class="hover-kbd hide-when-collapsed">⌘K</span>
+      </button>
+    </div>
+
+    <nav class="nav-list" aria-label="Main">
+      <button class="nav-item" type="button">
+        <span class="nav-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.4 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.4-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.8 1.1z"/>
+          </svg>
+          <span class="hide-when-collapsed">Inbox</span>
+        </span>
+      </button>
+      <button class="nav-item active" type="button" aria-current="page">
+        <span class="nav-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/>
+          </svg>
+          <span class="hide-when-collapsed">Tasks</span>
+        </span>
+      </button>
+      <button class="nav-item" type="button">
+        <span class="nav-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2" fill="currentColor"/>
+          </svg>
+          <span class="hide-when-collapsed">Issues</span>
+        </span>
+      </button>
+      <button class="nav-item" type="button">
+        <span class="nav-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M6 9v6a3 3 0 0 0 3 3h6"/>
+          </svg>
+          <span class="hide-when-collapsed">Delivery</span>
+        </span>
+      </button>
+      <button class="nav-item" type="button">
+        <span class="nav-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+          </svg>
+          <span class="hide-when-collapsed">Files</span>
+        </span>
+      </button>
+      <button class="nav-item" type="button">
+        <span class="nav-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          </svg>
+          <span class="hide-when-collapsed">Library</span>
+        </span>
+      </button>
+      <button class="nav-item" type="button">
+        <span class="nav-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/>
+          </svg>
+          <span class="hide-when-collapsed">Machines</span>
+        </span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <button class="nav-item" type="button">
+        <span class="nav-left">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span class="hide-when-collapsed">Settings</span>
+        </span>
+      </button>
+      <div class="user-row">
+        <div class="user-left">
+          <span class="user-avatar" aria-hidden="true">SR</span>
+          <span class="user-name hide-when-collapsed">Sam Rivera</span>
+        </div>
+        <button class="theme-btn" id="themeToggleBtn" type="button" aria-label="Toggle light or dark theme" title="Toggle theme (L)">
+          <svg class="icon" id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="task-list-col" aria-label="Task list">
+    <div class="task-list-header">
+      <span class="task-list-title">Tasks</span>
+    </div>
+
+    <div class="task-list-scroll" id="taskListScroll">
+
+      <div class="task-group">
+        <div class="task-group-header">
+          <span>Needs you</span>
+        </div>
+        <div class="task-rows">
+          <button class="task-row selected" data-task-id="BK-482" type="button">
+            <div class="task-row-line1">
+              <span class="task-status-icon" style="color: var(--status-amber);" title="Waiting for approval">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/>
+                </svg>
+              </span>
+              <span class="task-row-title">Add Apple Pay to checkout</span>
+            </div>
+            <div class="task-row-line2">
+              <span class="task-row-sub">Waiting for approval · 1h ago</span>
+            </div>
+            <div class="task-row-reveal">
+              <span class="task-id">BK-482</span>
+              <span>·</span>
+              <span>storefront, payments-api</span>
+            </div>
+          </button>
+
+          <button class="task-row" data-task-id="BK-479" type="button">
+            <div class="task-row-line1">
+              <span class="task-status-icon" style="color: var(--status-amber);" title="Agent asked a question">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2-2.3 3.2"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+              </span>
+              <span class="task-row-title">Choose a currency rounding rule</span>
+            </div>
+            <div class="task-row-line2">
+              <span class="task-row-sub">Agent asked a question · 2h ago</span>
+            </div>
+            <div class="task-row-reveal">
+              <span class="task-id">BK-479</span>
+              <span>·</span>
+              <span>payments-api</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="task-group">
+        <div class="task-group-header">
+          <span>Running</span>
+        </div>
+        <div class="task-rows">
+          <button class="task-row" data-task-id="BK-481" type="button">
+            <div class="task-row-line1">
+              <span class="task-status-icon" style="color: var(--status-amber);" title="Running">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-6.2-8.6"/>
+                </svg>
+              </span>
+              <span class="task-row-title">Fix duplicate order emails</span>
+            </div>
+            <div class="task-row-line2">
+              <span class="task-row-sub">Running · 12m ago</span>
+            </div>
+            <div class="task-row-reveal">
+              <span class="task-id">BK-481</span>
+              <span>·</span>
+              <span>api</span>
+            </div>
+          </button>
+
+          <button class="task-row" data-task-id="BK-476" type="button">
+            <div class="task-row-line1">
+              <span class="task-status-icon" style="color: var(--status-amber);" title="Running">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-6.2-8.6"/>
+                </svg>
+              </span>
+              <span class="task-row-title">Product video for the spring launch</span>
+            </div>
+            <div class="task-row-line2">
+              <span class="task-row-sub">Rendering scene 3 of 5 · 2h ago</span>
+            </div>
+            <div class="task-row-reveal">
+              <span class="task-id">BK-476</span>
+              <span>·</span>
+              <span>render-farm</span>
+            </div>
+          </button>
+
+          <button class="task-row" data-task-id="BK-470" type="button">
+            <div class="task-row-line1">
+              <span class="task-status-icon" style="color: var(--status-amber);" title="Running">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-6.2-8.6"/>
+                </svg>
+              </span>
+              <span class="task-row-title">Upgrade the payments SDK</span>
+            </div>
+            <div class="task-row-line2">
+              <span class="task-row-sub">Running · 3h ago</span>
+            </div>
+            <div class="task-row-reveal">
+              <span class="task-id">BK-470</span>
+              <span>·</span>
+              <span>payments-api</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="task-group">
+        <div class="task-group-header">
+          <span>Queued</span>
+        </div>
+        <div class="task-rows">
+          <button class="task-row" data-task-id="BK-483" type="button">
+            <div class="task-row-line1">
+              <span class="task-status-icon" style="color: var(--ink-ghost);" title="Queued">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>
+                </svg>
+              </span>
+              <span class="task-row-title">Dark mode for receipts</span>
+            </div>
+            <div class="task-row-line2">
+              <span class="task-row-sub">Waiting for a free machine · 2h ago</span>
+            </div>
+            <div class="task-row-reveal">
+              <span class="task-id">BK-483</span>
+              <span>·</span>
+              <span>storefront</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="task-group">
+        <button class="task-group-header collapsible" id="doneTodayToggle" type="button" aria-expanded="false">
+          <span style="display:flex;align-items:center;gap:5px;">
+            <svg class="icon" id="doneChevron" style="width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+            Done today
+          </span>
+        </button>
+        <div class="task-rows" id="doneTodayList" style="display:none;margin-top:4px;">
+          <button class="task-row" data-task-id="BK-475" type="button">
+            <div class="task-row-line1">
+              <span class="task-status-icon" style="color: var(--status-green);">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>
+              </span>
+              <span class="task-row-title">Rotate webhook signing keys</span>
+            </div>
+            <div class="task-row-line2">
+              <span class="task-row-sub">Done · 4h ago</span>
+            </div>
+            <div class="task-row-reveal">
+              <span class="task-id">BK-475</span>
+            </div>
+          </button>
+          <button class="task-row" data-task-id="BK-474" type="button">
+            <div class="task-row-line1">
+              <span class="task-status-icon" style="color: var(--status-green);">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>
+              </span>
+              <span class="task-row-title">Add VAT number field to invoices</span>
+            </div>
+            <div class="task-row-line2">
+              <span class="task-row-sub">Done · 5h ago</span>
+            </div>
+            <div class="task-row-reveal">
+              <span class="task-id">BK-474</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="main-col" aria-label="Task workspace">
+    <header class="main-header">
+      <div class="breadcrumb">
+        <button class="back-mobile-btn" id="mobileBackBtn" type="button" aria-label="Back to task list">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+          Tasks
+        </button>
+        <span class="breadcrumb-desktop-label">Tasks</span>
+        <span class="breadcrumb-sep">/</span>
+        <span class="breadcrumb-id" id="headerTaskId">BK-482</span>
+      </div>
+
+      <div class="header-right">
+        <span class="status-pill" id="headerStatusPill">
+          <span class="status-pill-icon">
+            <svg class="icon" style="width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/>
+            </svg>
+          </span>
+          <span id="headerStatusText">Needs your approval</span>
+        </span>
+        <button class="icon-btn" id="openDetailsBtn" type="button" aria-label="Open task details" title="Details">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="main-scroll">
+      <div class="main-inner">
+
+        <div class="task-hero">
+          <h1 class="task-title" id="mainTaskTitle">Add Apple Pay to checkout</h1>
+          <p class="task-summary" id="mainTaskSummary">
+            Built in 2 repositories, all 14 checks pass, review fixes applied. Waiting for you to approve.
+          </p>
+        </div>
+
+        <section class="approval-card" aria-label="Release approval">
+          <p class="approval-what" id="approvalWhat">
+            Approving merges pull requests #218 (<span class="mono">northwind/payments-api</span>) and #94 (<span class="mono">northwind/storefront</span>) into <span class="mono">main</span>.
+          </p>
+
+          <div class="approval-facts">
+            <span class="mono">9f3c1ab</span>
+            <span>Add idempotency key on payment retry</span>
+            <span class="fact-sep">·</span>
+            <span>11 files</span>
+            <span class="fact-sep">·</span>
+            <span class="mono">+412 −96</span>
+            <span class="fact-sep">·</span>
+            <span>14 checks passed</span>
+          </div>
+
+          <div class="approval-risk">
+            <svg class="icon" style="color:var(--status-amber);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <span>Touches payment capture</span>
+          </div>
+
+          <div class="approval-actions">
+            <button class="btn btn-primary js-approve-btn" type="button">Approve</button>
+            <button class="btn btn-quiet js-request-changes" type="button">Request changes</button>
+          </div>
+
+          <div class="changes-box" id="changesBox">
+            <textarea class="changes-textarea" id="changesInput" placeholder="Describe what should change before merging…"></textarea>
+            <div class="changes-footer">
+              <button class="btn btn-quiet" id="cancelChangesBtn" type="button">Cancel</button>
+              <button class="btn btn-secondary" id="submitChangesBtn" type="button">Send change request</button>
+            </div>
+          </div>
+
+          <div class="release-progress" id="releaseProgress" aria-live="polite">
+            <div class="release-progress-top">
+              <span id="releaseStageText">Merging pull requests #218 and #94 into main…</span>
+              <span class="mono" id="releasePct">25%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="releaseFill"></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="timeline" id="runTimeline">
+
+          <div class="step-item">
+            <button class="step-header" type="button" aria-expanded="false">
+              <span class="step-header-left">
+                <svg class="icon" style="color:var(--status-green);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>
+                <span class="step-name">Plan</span>
+                <span class="step-summary">5 step plan across 2 repositories</span>
+              </span>
+              <span class="step-header-right">
+                <span>4m</span>
+                <svg class="icon step-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+            <div class="step-body">
+              <div class="step-agent-bar">
+                <span>Agent: <strong>Planner</strong></span>
+                <span>·</span>
+                <span>Model: <span class="mono">GPT-6.2 Sol</span></span>
+                <span>·</span>
+                <a href="#files" class="pr-link" id="openPlanFileLink">plan.md (v3)</a>
+              </div>
+              <div class="sub-row">
+                <span class="sub-row-left">1. Add Apple Pay merchant session endpoint · 2. Wire PaymentRequest in checkout · 3. Add idempotency keys · 4. Run 214 tests · 5. Browser QA</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-item">
+            <button class="step-header" type="button" aria-expanded="false">
+              <span class="step-header-left">
+                <svg class="icon" style="color:var(--status-green);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>
+                <span class="step-name">Build</span>
+                <span class="step-summary">2 repositories updated</span>
+              </span>
+              <span class="step-header-right">
+                <span>19m</span>
+                <svg class="icon step-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+            <div class="step-body">
+              <div class="step-agent-bar">
+                <span>Agent: <strong>Developer</strong></span>
+                <span>·</span>
+                <span>Model: <span class="mono">Claude Opus 5.5</span></span>
+              </div>
+              <div class="sub-list">
+                <div class="sub-row">
+                  <span class="sub-row-left">
+                    <svg class="icon" style="color:var(--status-green);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span>northwind/payments-api</span>
+                  </span>
+                  <span class="pr-link">PR #218</span>
+                </div>
+                <div class="sub-row">
+                  <span class="sub-row-left">
+                    <svg class="icon" style="color:var(--status-green);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span>northwind/storefront</span>
+                  </span>
+                  <span class="pr-link">PR #94</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-item">
+            <button class="step-header" type="button" aria-expanded="false">
+              <span class="step-header-left">
+                <svg class="icon" style="color:var(--status-green);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>
+                <span class="step-name">Checks</span>
+                <span class="step-summary">14 checks passed</span>
+              </span>
+              <span class="step-header-right">
+                <span>6m</span>
+                <svg class="icon step-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+            <div class="step-body">
+              <div class="checks-grid">
+                <div class="check-cell"><span class="check-cell-left"><svg class="icon" style="color:var(--status-green);width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>Format</span><span class="mono" style="font-size:11px;color:var(--ink-ghost);">8s</span></div>
+                <div class="check-cell"><span class="check-cell-left"><svg class="icon" style="color:var(--status-green);width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>Lint</span><span class="mono" style="font-size:11px;color:var(--ink-ghost);">14s</span></div>
+                <div class="check-cell"><span class="check-cell-left"><svg class="icon" style="color:var(--status-green);width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>Types</span><span class="mono" style="font-size:11px;color:var(--ink-ghost);">29s</span></div>
+                <div class="check-cell"><span class="check-cell-left"><svg class="icon" style="color:var(--status-green);width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>214 tests</span><span class="mono" style="font-size:11px;color:var(--ink-ghost);">3m 12s</span></div>
+                <div class="check-cell"><span class="check-cell-left"><svg class="icon" style="color:var(--status-green);width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>Security scan</span><span class="mono" style="font-size:11px;color:var(--ink-ghost);">42s</span></div>
+                <div class="check-cell"><span class="check-cell-left"><svg class="icon" style="color:var(--status-green);width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>Bundle size</span><span class="mono" style="font-size:11px;color:var(--ink-ghost);">+2.1 KB</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-item">
+            <button class="step-header" type="button" aria-expanded="false">
+              <span class="step-header-left">
+                <svg class="icon" style="color:var(--status-green);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>
+                <span class="step-name">Independent review</span>
+                <span class="step-summary">Fixed in 9f3c1ab</span>
+              </span>
+              <span class="step-header-right">
+                <span>7m</span>
+                <svg class="icon step-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+            <div class="step-body">
+              <div class="step-agent-bar">
+                <span>Agent: <strong>Reviewer</strong></span>
+                <span>·</span>
+                <span>Model: <span class="mono">Claude Opus 5.5</span></span>
+                <span>·</span>
+                <span>1 round</span>
+              </div>
+              <div class="sub-list">
+                <div class="sub-row">
+                  <span class="sub-row-left">
+                    <svg class="icon" style="color:var(--status-red);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    <span>Missing idempotency key on payment retry</span>
+                  </span>
+                  <span class="blocker-tag">blocker</span>
+                </div>
+                <div class="sub-row">
+                  <span class="sub-row-left">
+                    <svg class="icon" style="color:var(--status-green);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span>Fixed in <span class="mono">9f3c1ab</span> · Verified by Reviewer</span>
+                  </span>
+                  <span class="mono" style="font-size:11px;color:var(--ink-muted);">checkout-review.md</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-item">
+            <button class="step-header" type="button" aria-expanded="false">
+              <span class="step-header-left">
+                <svg class="icon" style="color:var(--status-green);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>
+                <span class="step-name">Browser QA</span>
+                <span class="step-summary">3 screenshots and 40s recording</span>
+              </span>
+              <span class="step-header-right">
+                <span>6m</span>
+                <svg class="icon step-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </span>
+            </button>
+            <div class="step-body">
+              <div class="step-agent-bar">
+                <span>Agent: <strong>QA</strong></span>
+                <span>·</span>
+                <span>Model: <span class="mono">Claude Sonnet 5.5</span></span>
+              </div>
+              <div class="qa-grid">
+                <div class="qa-thumb-card">
+                  <div class="qa-mockup" aria-label="Checkout Apple Pay button mockup">
+                    <div class="mock-bar"><span>Checkout</span><strong>$128.40</strong></div>
+                    <div class="mock-line" style="width:72%;"></div>
+                    <div class="mock-pill"> Pay</div>
+                  </div>
+                  <div class="qa-meta-name">checkout-apple-pay.png</div>
+                  <div class="qa-meta-sub">1.2 MB · 1440px</div>
+                </div>
+                <div class="qa-thumb-card">
+                  <div class="qa-mockup" aria-label="Apple Pay sheet mockup">
+                    <div class="mock-bar"><span>Northwind</span><span style="color:var(--status-green);">Verified</span></div>
+                    <div class="mock-line" style="width:90%;"></div>
+                    <div class="mock-bar"><span>2 items</span><strong>$128.40</strong></div>
+                  </div>
+                  <div class="qa-meta-name">wallet-sheet.png</div>
+                  <div class="qa-meta-sub">840 KB · 1440px</div>
+                </div>
+                <div class="qa-thumb-card">
+                  <div class="qa-mockup" aria-label="Order confirmed mockup">
+                    <div class="mock-bar"><span style="color:var(--status-green);">● Paid</span><span>#NW-904</span></div>
+                    <div class="mock-line" style="width:60%;"></div>
+                    <div class="mock-line" style="width:84%;"></div>
+                  </div>
+                  <div class="qa-meta-name">receipt-confirmed.png</div>
+                  <div class="qa-meta-sub">910 KB · 1440px</div>
+                </div>
+              </div>
+              <div class="sub-row">
+                <span class="sub-row-left">
+                  <svg class="icon" style="color:var(--status-amber);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor"/></svg>
+                  <span>apple-pay-flow.webm</span>
+                </span>
+                <span style="font-size:11.5px;color:var(--ink-muted);">40s · 1080p</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="step-item" id="releaseStepItem">
+            <button class="step-header" type="button" aria-expanded="false">
+              <span class="step-header-left">
+                <svg class="icon" id="releaseStepIcon" style="color:var(--status-amber);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+                <span class="step-name">Approval</span>
+                <span class="step-summary" id="releaseStepSummary">Waiting for you</span>
+              </span>
+              <span class="step-header-right">
+                <span>Now</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="messages-fold" id="messagesFold">
+          <button class="messages-toggle" id="messagesToggleBtn" type="button" aria-expanded="false">
+            <svg class="icon step-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            <span id="messagesCountLabel">4 messages</span>
+          </button>
+          <div class="messages-list" id="messagesList">
+            <div class="stream-msg">
+              <span class="agent-dot">P</span>
+              <div class="stream-msg-body">
+                <div class="stream-msg-head">
+                  <span class="stream-author">Planner</span>
+                  <span class="stream-time">48m ago</span>
+                </div>
+                <p class="stream-text">Should Apple Pay default to automatic capture or manual capture on high-value orders?</p>
+              </div>
+            </div>
+
+            <div class="stream-msg">
+              <span class="user-avatar">SR</span>
+              <div class="stream-msg-body">
+                <div class="stream-msg-head">
+                  <span class="stream-author">Sam Rivera</span>
+                  <span class="stream-time">45m ago</span>
+                </div>
+                <p class="stream-text">Automatic capture up to $500, manual capture above that. Match the existing card flow.</p>
+              </div>
+            </div>
+
+            <div class="stream-msg">
+              <span class="agent-dot">R</span>
+              <div class="stream-msg-body">
+                <div class="stream-msg-head">
+                  <span class="stream-author">Reviewer</span>
+                  <span class="stream-time">31m ago</span>
+                </div>
+                <p class="stream-text">Flagged missing idempotency key on payment retry in northwind/payments-api.</p>
+              </div>
+            </div>
+
+            <div class="stream-msg">
+              <span class="agent-dot">D</span>
+              <div class="stream-msg-body">
+                <div class="stream-msg-head">
+                  <span class="stream-author">Developer</span>
+                  <span class="stream-time">25m ago</span>
+                </div>
+                <p class="stream-text">Added idempotency key on payment retry in 9f3c1ab and re-ran all 14 checks.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer">
+          <textarea class="composer-input" id="composerInput" rows="2" placeholder="Message this task…"></textarea>
+          <div class="composer-bar">
+            <div class="composer-tools">
+              <button class="tool-btn" id="mentionBtn" type="button" aria-label="Mention agent" title="Mention (@)">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.9 7.9"/>
+                </svg>
+              </button>
+              <button class="tool-btn" type="button" aria-label="Attach file" title="Attach file">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>
+                </svg>
+              </button>
+            </div>
+            <button class="btn btn-secondary" id="sendAgentBtn" type="button">
+              Send
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="details-panel" id="detailsPanel" aria-label="Task details">
+    <div class="details-tabs">
+      <div class="tab-group" role="tablist">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="details" type="button">Details</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="files" type="button">Files</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="activity" type="button">Activity</button>
+      </div>
+      <button class="icon-btn" id="closeDetailsBtn" type="button" aria-label="Close details panel">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="details-scroll">
+
+      <div class="tab-pane active" id="tab-details">
+        <div class="detail-group">
+          <h3 class="detail-heading">Task</h3>
+          <div class="detail-row"><span class="detail-key">Status</span><span class="detail-val" id="detailStatusVal">Needs approval</span></div>
+          <div class="detail-row"><span class="detail-key">Workflow</span><span class="detail-val">Plan, build, review, ship</span></div>
+          <div class="detail-row"><span class="detail-key">Repositories</span><span class="detail-val">payments-api, storefront</span></div>
+          <div class="detail-row"><span class="detail-key">Linked issue</span><span class="detail-val mono">northwind/storefront #203</span></div>
+        </div>
+
+        <div class="detail-group">
+          <h3 class="detail-heading">Agents</h3>
+          <div class="agent-row"><span class="agent-row-left"><span class="agent-dot">P</span>Planner</span><span class="model-chip">GPT-6.2 Sol</span></div>
+          <div class="agent-row"><span class="agent-row-left"><span class="agent-dot">D</span>Developer</span><span class="model-chip">Claude Opus 5.5</span></div>
+          <div class="agent-row"><span class="agent-row-left"><span class="agent-dot">R</span>Reviewer</span><span class="model-chip">Claude Opus 5.5</span></div>
+          <div class="agent-row"><span class="agent-row-left"><span class="agent-dot">Q</span>QA</span><span class="model-chip">Claude Sonnet 5.5</span></div>
+        </div>
+
+        <div class="detail-group">
+          <h3 class="detail-heading">Time and budget</h3>
+          <div class="detail-row"><span class="detail-key">Elapsed</span><span class="detail-val">42 min</span></div>
+          <div class="budget-head" style="margin-top:8px;">
+            <span style="font-size:12.5px;font-weight:500;color:var(--ink-strong);">$3.40 <span style="font-weight:400;color:var(--ink-muted);">of $10.00</span></span>
+            <span class="model-chip">34%</span>
+          </div>
+          <div class="budget-meter"><div class="budget-fill"></div></div>
+        </div>
+
+        <div class="detail-group">
+          <h3 class="detail-heading">Rules</h3>
+          <div class="rule-item">
+            <svg class="icon" style="color:var(--status-green);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Require approval before merge</span>
+          </div>
+          <div class="rule-item">
+            <svg class="icon" style="color:var(--status-green);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Require independent review</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-files">
+        <div class="file-card">
+          <svg class="icon" style="color:var(--ink-muted);margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <div class="file-info">
+            <div class="file-name"><span>plan.md</span><span class="model-chip">v3</span></div>
+            <div class="file-meta">4.2 KB · Plan</div>
+          </div>
+        </div>
+        <div class="file-card">
+          <svg class="icon" style="color:var(--ink-muted);margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <div class="file-info">
+            <div class="file-name"><span>checkout-review.md</span><span class="model-chip">v1</span></div>
+            <div class="file-meta">6.8 KB · Independent review</div>
+          </div>
+        </div>
+        <div class="file-card">
+          <svg class="icon" style="color:var(--ink-muted);margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <div class="file-info">
+            <div class="file-name"><span>test-report.html</span><span class="model-chip">v2</span></div>
+            <div class="file-meta">142 KB · Checks</div>
+          </div>
+        </div>
+        <div class="file-card">
+          <svg class="icon" style="color:var(--status-amber);margin-top:2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor"/></svg>
+          <div class="file-info">
+            <div class="file-name"><span>apple-pay-flow.webm</span><span class="model-chip">v1</span></div>
+            <div class="file-meta">8.4 MB · Browser QA</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="tab-activity">
+        <div class="activity-item">
+          <div><strong>QA</strong> completed Browser QA with 3 screenshots</div>
+          <div class="activity-time">18m ago</div>
+        </div>
+        <div class="activity-item">
+          <div><strong>Developer</strong> pushed fix <span class="mono">9f3c1ab</span></div>
+          <div class="activity-time">25m ago</div>
+        </div>
+        <div class="activity-item">
+          <div><strong>Reviewer</strong> requested idempotency key on retry</div>
+          <div class="activity-time">31m ago</div>
+        </div>
+        <div class="activity-item">
+          <div><strong>Sam Rivera</strong> answered Planner question</div>
+          <div class="activity-time">45m ago</div>
+        </div>
+        <div class="activity-item">
+          <div><strong>Planner</strong> started run</div>
+          <div class="activity-time">1h ago</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="mobile-sticky-bar" id="mobileStickyBar">
+    <button class="btn btn-quiet js-request-changes" type="button">Request changes</button>
+    <button class="btn btn-primary js-approve-btn" type="button">Approve</button>
+  </div>
+
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <button class="mobile-tab" type="button">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.4 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.4-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.8 1.1z"/></svg>
+      <span>Inbox</span>
+    </button>
+    <button class="mobile-tab active" id="mobileTasksTab" type="button">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>
+      <span>Tasks</span>
+    </button>
+    <button class="mobile-tab" type="button">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span>New</span>
+    </button>
+    <button class="mobile-tab" id="mobileSearchTab" type="button">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+      <span>Search</span>
+    </button>
+    <button class="mobile-tab" id="mobileMoreTab" type="button">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+      <span>Details</span>
+    </button>
+  </nav>
+</div>
+
+<div class="modal-backdrop" id="approveModal" role="dialog" aria-modal="true" aria-labelledby="approveModalTitle">
+  <div class="confirm-dialog">
+    <h2 class="confirm-title" id="approveModalTitle">Approve BK-482?</h2>
+    <p class="confirm-body">
+      Approving merges pull requests #218 (<span class="mono">northwind/payments-api</span>) and #94 (<span class="mono">northwind/storefront</span>) into <span class="mono">main</span>.
+    </p>
+    <div class="confirm-actions">
+      <button class="btn btn-quiet" id="cancelApproveBtn" type="button">Cancel</button>
+      <button class="btn btn-primary" id="confirmApproveBtn" type="button">Approve</button>
+    </div>
+  </div>
+</div>
+
+<div class="cmd-backdrop" id="cmdBackdrop" role="dialog" aria-modal="true" aria-label="Command menu">
+  <div class="cmd-panel">
+    <div class="cmd-input-wrap">
+      <svg class="icon" style="color:var(--cmd-muted);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+      <input class="cmd-input" id="cmdInput" type="text" placeholder="Search commands or tasks…" autocomplete="off">
+      <span class="cmd-key">Esc</span>
+    </div>
+    <div class="cmd-list" id="cmdList"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const html = document.documentElement;
+  const appShell = document.getElementById('appShell');
+  const sidebar = document.getElementById('sidebar');
+  const detailsPanel = document.getElementById('detailsPanel');
+  const drawerBackdrop = document.getElementById('drawerBackdrop');
+  const openDetailsBtn = document.getElementById('openDetailsBtn');
+
+  const themeToggleBtn = document.getElementById('themeToggleBtn');
+  function toggleTheme() {
+    const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+  }
+  themeToggleBtn.addEventListener('click', toggleTheme);
+
+  document.getElementById('collapseSidebarBtn').addEventListener('click', () => {
+    sidebar.classList.toggle('collapsed');
+  });
+
+  const doneToggle = document.getElementById('doneTodayToggle');
+  const doneList = document.getElementById('doneTodayList');
+  const doneChevron = document.getElementById('doneChevron');
+  doneToggle.addEventListener('click', () => {
+    const open = doneList.style.display === 'none';
+    doneList.style.display = open ? 'flex' : 'none';
+    doneToggle.setAttribute('aria-expanded', String(open));
+    doneChevron.style.transform = open ? 'rotate(90deg)' : 'rotate(0deg)';
+  });
+
+  document.querySelectorAll('.step-item .step-header').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = btn.closest('.step-item');
+      if (!item.querySelector('.step-body')) return;
+      const expanded = item.classList.toggle('expanded');
+      btn.setAttribute('aria-expanded', String(expanded));
+    });
+  });
+
+  const messagesFold = document.getElementById('messagesFold');
+  const messagesToggleBtn = document.getElementById('messagesToggleBtn');
+  const messagesList = document.getElementById('messagesList');
+  const messagesCountLabel = document.getElementById('messagesCountLabel');
+  let messageCount = 4;
+
+  messagesToggleBtn.addEventListener('click', () => {
+    const open = messagesFold.classList.toggle('open');
+    messagesToggleBtn.setAttribute('aria-expanded', String(open));
+  });
+
+  const tabBtns = document.querySelectorAll('.tab-btn');
+  const tabPanes = document.querySelectorAll('.tab-pane');
+  function switchTab(name) {
+    tabBtns.forEach((b) => {
+      const active = b.dataset.tab === name;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    tabPanes.forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
+  }
+  tabBtns.forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+  function openDrawer() {
+    detailsPanel.classList.add('drawer-open');
+    drawerBackdrop.classList.add('open');
+    openDetailsBtn.classList.add('active');
+  }
+  function closeDrawer() {
+    detailsPanel.classList.remove('drawer-open');
+    drawerBackdrop.classList.remove('open');
+    openDetailsBtn.classList.remove('active');
+  }
+  openDetailsBtn.addEventListener('click', () => {
+    detailsPanel.classList.contains('drawer-open') ? closeDrawer() : openDrawer();
+  });
+  document.getElementById('closeDetailsBtn').addEventListener('click', closeDrawer);
+  drawerBackdrop.addEventListener('click', closeDrawer);
+
+  document.getElementById('openPlanFileLink').addEventListener('click', (e) => {
+    e.preventDefault();
+    switchTab('files');
+    openDrawer();
+  });
+
+  document.getElementById('mobileBackBtn').addEventListener('click', () => {
+    appShell.classList.remove('mobile-task-open');
+  });
+  document.getElementById('mobileTasksTab').addEventListener('click', () => {
+    appShell.classList.remove('mobile-task-open');
+  });
+  document.getElementById('mobileMoreTab').addEventListener('click', openDrawer);
+
+  function getVisibleTaskRows() {
+    return Array.from(document.querySelectorAll('.task-row')).filter((r) => r.offsetParent !== null);
+  }
+  function selectTaskRow(row) {
+    document.querySelectorAll('.task-row').forEach((r) => r.classList.remove('selected'));
+    row.classList.add('selected');
+    row.scrollIntoView({ block: 'nearest' });
+    const id = row.dataset.taskId;
+    const title = row.querySelector('.task-row-title').textContent;
+    document.getElementById('headerTaskId').textContent = id;
+    document.getElementById('mainTaskTitle').textContent = title;
+    appShell.classList.add('mobile-task-open');
+  }
+  document.querySelectorAll('.task-row').forEach((row) => {
+    row.addEventListener('click', () => selectTaskRow(row));
+  });
+
+  const approveModal = document.getElementById('approveModal');
+  const approveBtns = document.querySelectorAll('.js-approve-btn');
+  const requestBtns = document.querySelectorAll('.js-request-changes');
+  const changesBox = document.getElementById('changesBox');
+  const changesInput = document.getElementById('changesInput');
+  const releaseProgress = document.getElementById('releaseProgress');
+  const releaseFill = document.getElementById('releaseFill');
+  const releasePct = document.getElementById('releasePct');
+  const releaseStageText = document.getElementById('releaseStageText');
+
+  approveBtns.forEach((btn) => {
+    btn.addEventListener('click', () => approveModal.classList.add('open'));
+  });
+  document.getElementById('cancelApproveBtn').addEventListener('click', () => {
+    approveModal.classList.remove('open');
+  });
+  approveModal.addEventListener('click', (e) => {
+    if (e.target === approveModal) approveModal.classList.remove('open');
+  });
+
+  document.getElementById('confirmApproveBtn').addEventListener('click', () => {
+    approveModal.classList.remove('open');
+    changesBox.classList.remove('open');
+
+    const pill = document.getElementById('headerStatusPill');
+    pill.className = 'status-pill releasing';
+    document.getElementById('headerStatusText').textContent = 'Releasing';
+    document.getElementById('detailStatusVal').textContent = 'Releasing';
+    document.getElementById('mainTaskSummary').textContent = 'Releasing. Merging pull requests #218 and #94 into main.';
+    document.getElementById('releaseStepSummary').textContent = 'Approved by Sam Rivera · Releasing';
+    document.getElementById('releaseStepIcon').style.color = 'var(--accent)';
+
+    approveBtns.forEach((b) => { b.disabled = true; b.textContent = 'Releasing…'; });
+    requestBtns.forEach((b) => { b.disabled = true; });
+
+    releaseProgress.classList.add('active');
+    const stages = [
+      { pct: '30%', text: 'Merging PR #218 (northwind/payments-api) into main…' },
+      { pct: '68%', text: 'Merging PR #94 (northwind/storefront) into main…' },
+      { pct: '100%', text: 'Merged pull requests #218 and #94 into main' }
+    ];
+    let i = 0;
+    function tick() {
+      const s = stages[i];
+      releaseFill.style.width = s.pct;
+      releasePct.textContent = s.pct;
+      releaseStageText.textContent = s.text;
+      i++;
+      if (i < stages.length) {
+        setTimeout(tick, 1200);
+      } else {
+        pill.className = 'status-pill done';
+        document.getElementById('headerStatusText').textContent = 'Released';
+        document.getElementById('detailStatusVal').textContent = 'Released';
+        document.getElementById('mainTaskSummary').textContent = 'Merged pull requests #218 and #94 into main.';
+        document.getElementById('releaseStepSummary').textContent = 'Merged into main';
+        document.getElementById('releaseStepIcon').style.color = 'var(--status-green)';
+        approveBtns.forEach((b) => { b.textContent = 'Released'; });
+      }
+    }
+    setTimeout(tick, 150);
+  });
+
+  requestBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      changesBox.classList.toggle('open');
+      if (changesBox.classList.contains('open')) changesInput.focus();
+    });
+  });
+  document.getElementById('cancelChangesBtn').addEventListener('click', () => {
+    changesBox.classList.remove('open');
+  });
+  document.getElementById('submitChangesBtn').addEventListener('click', () => {
+    const val = changesInput.value.trim();
+    if (!val) return;
+    appendUserMessage('Requested changes: ' + val);
+    changesInput.value = '';
+    changesBox.classList.remove('open');
+    const pill = document.getElementById('headerStatusPill');
+    pill.className = 'status-pill changes';
+    document.getElementById('headerStatusText').textContent = 'Changes requested';
+  });
+
+  const composerInput = document.getElementById('composerInput');
+  function appendUserMessage(text) {
+    const msg = document.createElement('div');
+    msg.className = 'stream-msg';
+    msg.innerHTML =
+      '<span class="user-avatar">SR</span>' +
+      '<div class="stream-msg-body">' +
+        '<div class="stream-msg-head"><span class="stream-author">Sam Rivera</span><span class="stream-time">Just now</span></div>' +
+        '<p class="stream-text"></p>' +
+      '</div>';
+    msg.querySelector('.stream-text').textContent = text;
+    messagesList.appendChild(msg);
+    messageCount++;
+    messagesCountLabel.textContent = messageCount + ' messages';
+    messagesFold.classList.add('open');
+    messagesToggleBtn.setAttribute('aria-expanded', 'true');
+  }
+  document.getElementById('sendAgentBtn').addEventListener('click', () => {
+    const val = composerInput.value.trim();
+    if (!val) return;
+    appendUserMessage(val);
+    composerInput.value = '';
+  });
+  document.getElementById('mentionBtn').addEventListener('click', () => {
+    composerInput.value += '@Developer ';
+    composerInput.focus();
+  });
+
+  const cmdBackdrop = document.getElementById('cmdBackdrop');
+  const cmdInput = document.getElementById('cmdInput');
+  const cmdList = document.getElementById('cmdList');
+
+  const commands = [
+    { group: 'Go to', label: 'Inbox', key: '↵', run: () => { location.href = 'inbox.html'; } },
+    { group: 'Go to', label: 'New task', key: 'C', run: () => { location.href = 'new.html'; } },
+    { group: 'Go to', label: 'Issues', key: '↵', run: () => { location.href = 'issues.html'; } },
+    { group: 'Go to', label: 'Delivery', key: '↵', run: () => { location.href = 'delivery.html'; } },
+    { group: 'Go to', label: 'Files', key: '↵', run: () => { location.href = 'files.html'; } },
+    { group: 'Go to', label: 'Library', key: '↵', run: () => { location.href = 'library.html'; } },
+    { group: 'Go to', label: 'Machines', key: '↵', run: () => { location.href = 'machines.html'; } },
+    { group: 'Go to', label: 'Settings', key: '↵', run: () => { location.href = 'settings.html'; } },
+    { group: 'Go to', label: 'All screens', key: '↵', run: () => { location.href = 'map.html'; } },
+    { group: 'Actions', label: 'Approve BK-482 (9f3c1ab)', key: 'A', run: () => approveModal.classList.add('open') },
+    { group: 'Actions', label: 'Request changes on BK-482', key: 'R', run: () => { changesBox.classList.add('open'); changesInput.focus(); } },
+    { group: 'Actions', label: 'Toggle details panel', key: 'D', run: () => detailsPanel.classList.contains('drawer-open') ? closeDrawer() : openDrawer() },
+    { group: 'Actions', label: 'Toggle light / dark theme', key: 'L', run: toggleTheme },
+    { group: 'Actions', label: 'Switch to Files tab', key: 'F', run: () => { switchTab('files'); openDrawer(); } },
+    { group: 'Tasks', label: 'BK-482 Add Apple Pay to checkout', key: '↵', run: () => selectTaskRow(document.querySelector('[data-task-id="BK-482"]')) },
+    { group: 'Tasks', label: 'BK-479 Choose a currency rounding rule', key: '↵', run: () => selectTaskRow(document.querySelector('[data-task-id="BK-479"]')) },
+    { group: 'Tasks', label: 'BK-476 Product video for the spring launch', key: '↵', run: () => selectTaskRow(document.querySelector('[data-task-id="BK-476"]')) }
+  ];
+
+  let cmdIndex = 0;
+  function renderCommands(filter) {
+    const q = (filter || '').toLowerCase();
+    const filtered = commands.filter((c) => c.label.toLowerCase().includes(q));
+    cmdIndex = 0;
+    cmdList.innerHTML = '';
+    let lastGroup = '';
+    filtered.forEach((cmd, idx) => {
+      if (cmd.group !== lastGroup) {
+        lastGroup = cmd.group;
+        const g = document.createElement('div');
+        g.className = 'cmd-group-title';
+        g.textContent = cmd.group;
+        cmdList.appendChild(g);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cmd-item' + (idx === 0 ? ' active' : '');
+      btn.innerHTML = '<span class="cmd-item-left">' + cmd.label + '</span><span class="cmd-key">' + cmd.key + '</span>';
+      btn.addEventListener('click', () => { closeCmd(); cmd.run(); });
+      cmdList.appendChild(btn);
+    });
+  }
+
+  function openCmd() {
+    cmdBackdrop.classList.add('open');
+    cmdInput.value = '';
+    renderCommands('');
+    cmdInput.focus();
+  }
+  function closeCmd() {
+    cmdBackdrop.classList.remove('open');
+  }
+
+  document.getElementById('openCmdBtn').addEventListener('click', openCmd);
+  document.getElementById('mobileSearchTab').addEventListener('click', openCmd);
+  cmdBackdrop.addEventListener('click', (e) => { if (e.target === cmdBackdrop) closeCmd(); });
+  cmdInput.addEventListener('input', (e) => renderCommands(e.target.value));
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      cmdBackdrop.classList.contains('open') ? closeCmd() : openCmd();
+      return;
+    }
+    if (e.key === 'Escape') {
+      closeCmd();
+      approveModal.classList.remove('open');
+      closeDrawer();
+      return;
+    }
+
+    const tag = document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+      if (cmdBackdrop.classList.contains('open')) {
+        const items = cmdList.querySelectorAll('.cmd-item');
+        if (!items.length) return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          items[cmdIndex].classList.remove('active');
+          cmdIndex = (cmdIndex + 1) % items.length;
+          items[cmdIndex].classList.add('active');
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          items[cmdIndex].classList.remove('active');
+          cmdIndex = (cmdIndex - 1 + items.length) % items.length;
+          items[cmdIndex].classList.add('active');
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          items[cmdIndex].click();
+        }
+      }
+      return;
+    }
+
+    if (e.key === 'j' || e.key === 'k') {
+      e.preventDefault();
+      const rows = getVisibleTaskRows();
+      const cur = rows.findIndex((r) => r.classList.contains('selected'));
+      const next = e.key === 'j'
+        ? Math.min(rows.length - 1, cur + 1)
+        : Math.max(0, cur - 1);
+      if (rows[next]) selectTaskRow(rows[next]);
+    } else if (e.key.toLowerCase() === 'l') {
+      toggleTheme();
+    }
+  });
+})();
+</script>
+<script src="assets/shell.js"></script>
+<script src="assets/tasks.js"></script>
+</body>
+</html>

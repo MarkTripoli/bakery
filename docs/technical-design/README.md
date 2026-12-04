@@ -57,6 +57,7 @@ the `packages/ui` reference renderers:
 - [Authentication](auth-mocks/AUTH-FLOWS.md), [enterprise shell](enterprise-mocks/UI-CONTRACT.md), [settings](settings-mocks/SETTINGS.md), [entitlements](entitlements-mocks/ENTITLEMENTS.md), [artifacts](artifacts-mocks/MOCK-BRIEF.md)
 - [Worker readiness](worker-readiness/), [worker dark theme](worker-dark-mocks/)
 - [Chat composer](chat-composer/BEHAVIOR.md), [notifications](notification-mocks/), [repository rules](repository-rules-mocks/)
+- [v1 interface target](redesign-mocks/README.md): the approved look for the whole interface, built in the v1 redesign
 - [Integrations](integration-mocks-v2/index.html) ([earlier states](integration-mocks/UI-CONTRACT.md)), [workflow studio prototype](workflow-studio/README.md)
 
 ## Overview

@@ -25,7 +25,11 @@ import {
   tasksListQueryOptions,
 } from "../api/query.ts";
 import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
-import type { TaskCursorQuery, TaskResponse } from "../api/client.ts";
+import type {
+  ArtifactResponse,
+  TaskCursorQuery,
+  TaskResponse,
+} from "../api/client.ts";
 import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
@@ -50,6 +54,16 @@ import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
+import { AttachedFiles } from "./task-attachments/AttachedFiles.tsx";
+import {
+  currentVersionOf,
+  currentVersionQueryOptions,
+} from "./task-attachments/current-version.ts";
+import {
+  ATTACHMENT_TYPE,
+  useAttachedFiles,
+} from "./task-attachments/use-attached-files.ts";
+import { kindText } from "./files/files-state.ts";
 import { TaskStartRun } from "./TaskStartRun.tsx";
 import { RunPreviewCard } from "./RunPreviewCard.tsx";
 import { TaskSessionView } from "./task-session-view.tsx";
@@ -113,6 +127,7 @@ export function TasksPage(
     (): { current: ComposerDraft | null } => ({ current: null }),
     [scopeKey, composing],
   );
+  useEffect(() => () => draft.current?.uploads.close(), [draft]);
   if (composing && phone) {
     // Phones get the composer as a full page, not a panel beside the queue.
     return (
@@ -962,6 +977,32 @@ function Inbox(
   );
 }
 
+function TaskOutputLink(
+  { taskId, artifact }: { taskId: string; artifact: ArtifactResponse },
+) {
+  const { translate: t } = useI18n();
+  const scope = useProtectedScope();
+  const api = useBakeryApi();
+  const current = currentVersionOf(
+    artifact,
+    useQuery(currentVersionQueryOptions(api, scope, taskId, artifact)),
+  );
+  const kind = kindText(artifact.artifactType, t);
+  return (
+    <ArtifactLink
+      to="/tasks/$taskId/artifacts/$artifactId"
+      params={{ taskId, artifactId: artifact.id }}
+      title={artifact.name}
+      meta={current.state === "ready"
+        ? t("tasks.session.artifactMeta", {
+          type: kind,
+          version: String(current.version.revision),
+        })
+        : kind}
+    />
+  );
+}
+
 function TaskArtifacts(
   { hideEmpty = false, taskId, presentation = "default" }: {
     /** Show nothing instead of the empty message when no artifact exists. */
@@ -982,11 +1023,20 @@ function TaskArtifacts(
       limit: 25,
     }),
   );
+  const attached = useAttachedFiles(taskId);
   const refuses = useAccessRefusal();
-  const forbidden = query.isError && refuses(query.error);
-  if (hideEmpty && query.data?.items.length === 0 && !query.data.nextCursor) {
-    return null;
-  }
+  const forbidden = (query.isError && refuses(query.error)) ||
+    (attached.error !== null && refuses(attached.error));
+  const failed = query.isError || attached.error !== null;
+  const isPending = query.isPending || attached.isPending;
+  const outputs =
+    query.data?.items.filter((artifact) =>
+      artifact.artifactType !== ATTACHMENT_TYPE
+    ) ?? [];
+  const empty = query.data !== undefined && !attached.isPending && !failed &&
+    outputs.length === 0 && !query.data.nextCursor &&
+    attached.items.length === 0 && !attached.hasMore;
+  if (hideEmpty && empty) return null;
   return (
     <UI.Stack
       gap="compact"
@@ -994,7 +1044,7 @@ function TaskArtifacts(
       id={presentation === "run" ? "task-run-artifacts" : undefined}
       tabIndex={presentation === "run" ? -1 : undefined}
     >
-      {query.isPending
+      {isPending
         ? (
           <LoadingArea>
             <UI.Stack
@@ -1007,14 +1057,17 @@ function TaskArtifacts(
             </UI.Stack>
           </LoadingArea>
         )
-        : query.isError
+        : failed
         ? forbidden ? <OutputsNoAccess /> : (
           <UI.ErrorState
             title={t("tasks.live.artifactsError")}
             action={
               <UI.Button
                 variant="secondary"
-                onClick={() => void query.refetch()}
+                onClick={() => {
+                  if (query.isError) void query.refetch();
+                  attached.retry();
+                }}
               >
                 {t("tasks.live.retry")}
               </UI.Button>
@@ -1023,10 +1076,17 @@ function TaskArtifacts(
         )
         : (
           <>
-            {query.data.items.length === 0 && (
-              <UI.Text>{t("tasks.live.noArtifacts")}</UI.Text>
+            {empty && <UI.Text>{t("tasks.live.noArtifacts")}</UI.Text>}
+            {attached.items.length > 0 && (
+              <AttachedFiles
+                taskId={taskId}
+                artifacts={attached.items}
+                hasMore={attached.hasMore}
+                loadingMore={attached.loadingMore}
+                onLoadMore={attached.loadMore}
+              />
             )}
-            {query.data.items.map((artifact) =>
+            {outputs.map((artifact) =>
               presentation === "run"
                 ? (
                   <TaskRunArtifactCard
@@ -1036,15 +1096,10 @@ function TaskArtifacts(
                   />
                 )
                 : (
-                  <ArtifactLink
+                  <TaskOutputLink
                     key={artifact.id}
-                    to="/tasks/$taskId/artifacts/$artifactId"
-                    params={{ taskId, artifactId: artifact.id }}
-                    title={artifact.name}
-                    meta={t("tasks.session.artifactMeta", {
-                      type: artifact.artifactType,
-                      version: String(artifact.version),
-                    })}
+                    taskId={taskId}
+                    artifact={artifact}
                   />
                 )
             )}

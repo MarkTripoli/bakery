@@ -1,3 +1,4 @@
+import { readsByRange } from "@bakery/contracts/worker-input-read";
 import type {
   ApiFailure,
   ApiResult,
@@ -23,6 +24,7 @@ export type Connection = {
 };
 
 export type UploadTarget =
+  | { readonly kind: "attachment" }
   | {
     readonly kind: "folder";
     readonly folderId: string;
@@ -35,8 +37,15 @@ export type UploadTarget =
     readonly replacing: number;
   };
 
+type SavedTarget = Exclude<UploadTarget, { kind: "attachment" }>;
+
+function folderOf(target: UploadTarget): string {
+  return target.kind === "attachment" ? "" : target.folderId;
+}
+
 export type UploadFailure =
   | { readonly reason: "tooLarge"; readonly limitBytes: number }
+  | { readonly reason: "overTotal"; readonly limitBytes: number }
   | {
     readonly reason: "quota";
     readonly full: "organization" | "project" | "personal";
@@ -56,7 +65,12 @@ export type UploadStep =
   | { readonly step: "paused" }
   | { readonly step: "nameTaken"; readonly taken: NameTaken }
   | { readonly step: "failed"; readonly failure: UploadFailure }
-  | { readonly step: "saved"; readonly fileId: string };
+  | { readonly step: "saved"; readonly fileId: string }
+  | {
+    readonly step: "uploaded";
+    readonly blobId: string;
+    readonly mediaType: string;
+  };
 
 export type Upload = {
   readonly key: string;
@@ -104,11 +118,24 @@ export function nameKey(name: string): string {
   return name.normalize("NFC").trim().toLowerCase();
 }
 
-export function numberedName(name: string, number: number): string {
+function fitted(name: string, mark: string, limit: number): string {
   const dot = name.lastIndexOf(".");
   const stem = dot > 0 ? name.slice(0, dot) : name;
-  const suffix = ` (${number})${dot > 0 ? name.slice(dot) : ""}`;
-  return `${stem.slice(0, Math.max(NAME_LIMIT - suffix.length, 0))}${suffix}`;
+  const suffix = `${mark}${dot > 0 ? name.slice(dot) : ""}`;
+  return `${stem.slice(0, Math.max(limit - suffix.length, 0))}${suffix}`
+    .slice(-limit);
+}
+
+export function shortenedName(name: string, limit: number): string {
+  return name.length <= limit ? name : fitted(name, "", limit);
+}
+
+export function numberedName(
+  name: string,
+  number: number,
+  limit = NAME_LIMIT,
+): string {
+  return fitted(name, ` (${number})`, limit);
 }
 
 export function base64(bytes: Uint8Array): string {
@@ -220,7 +247,8 @@ export class Uploads {
 
   unsaved(): boolean {
     return this.#jobs.some((job) =>
-      job.state.step !== "saved" && job.state.step !== "failed"
+      job.state.step !== "saved" && job.state.step !== "failed" &&
+      job.state.step !== "uploaded"
     );
   }
 
@@ -331,7 +359,7 @@ export class Uploads {
       name: job.file.name,
       size: job.file.size,
       sent: job.sent,
-      folderId: job.target.folderId,
+      folderId: folderOf(job.target),
       replaces: job.target.kind === "nextVersion" ? job.target.path : null,
       state: this.#shown(job),
     }));
@@ -353,7 +381,16 @@ export class Uploads {
     try {
       const blobId = job.blobId ?? await this.#send(job, signal);
       job.blobId = blobId;
-      await this.#save(job, blobId, signal);
+      if (job.target.kind === "attachment") {
+        job.sent = job.file.size;
+        this.#show(job, {
+          step: "uploaded",
+          blobId,
+          mediaType: mediaTypeOf(job.file),
+        });
+      } else {
+        await this.#save(job, job.target, blobId, signal);
+      }
     } catch (error) {
       if (signal.aborted) return;
       this.#show(job, {
@@ -378,13 +415,22 @@ export class Uploads {
         (attempt) => files.uploadLimits(organizationId, attempt),
       ),
     );
-    if (job.file.size > limits.maxFileBytes) {
+    const attaching = job.target.kind === "attachment";
+    const most = attaching ? limits.maxAttachmentBytes : limits.maxFileBytes;
+    if (job.file.size > most) {
+      throw new Failed({ reason: "tooLarge", limitBytes: most });
+    }
+    if (
+      attaching && !readsByRange(job.file.size) &&
+      this.#readWholeBesides(job) + job.file.size >
+        limits.maxAttachmentsTotalBytes
+    ) {
       throw new Failed({
-        reason: "tooLarge",
-        limitBytes: limits.maxFileBytes,
+        reason: "overTotal",
+        limitBytes: limits.maxAttachmentsTotalBytes,
       });
     }
-    job.limitBytes = limits.maxFileBytes;
+    job.limitBytes = most;
     if (job.session === null) {
       const sha256 = await digest(await read(job.file));
       const opened = this.#need(
@@ -436,6 +482,18 @@ export class Uploads {
     ).id;
   }
 
+  #readWholeBesides(job: Job): number {
+    return this.#jobs.reduce(
+      (total, other) =>
+        other !== job && other.target.kind === "attachment" &&
+          other.state.step !== "failed" && other.limitBytes > 0 &&
+          !readsByRange(other.file.size)
+          ? total + other.file.size
+          : total,
+      0,
+    );
+  }
+
   #need<T>(job: Job, result: ApiResult<T>): T {
     if (!result.ok) throw new Failed(failureFor(result.error, job.limitBytes));
     return result.data;
@@ -449,8 +507,12 @@ export class Uploads {
     return this.#need(job, result);
   }
 
-  async #save(job: Job, blobId: string, signal: AbortSignal): Promise<void> {
-    const target = job.target;
+  async #save(
+    job: Job,
+    target: SavedTarget,
+    blobId: string,
+    signal: AbortSignal,
+  ): Promise<void> {
     if (target.kind === "nextVersion") {
       return await this.#replace(job, blobId, target, signal);
     }
@@ -610,7 +672,7 @@ export class Uploads {
   #done(job: Job, file: SavedFile): void {
     job.sent = job.file.size;
     this.#show(job, { step: "saved", fileId: file.id });
-    this.#options.saved(job.target.folderId, file.id);
+    this.#options.saved(folderOf(job.target), file.id);
     const expiry = setTimeout(() => {
       this.#expiries.delete(expiry);
       this.#remove(job);
