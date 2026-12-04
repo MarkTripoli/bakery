@@ -3522,8 +3522,7 @@ test("a long accepted-anyway line wraps beside its icon, not under it", async ({
   });
   const line = section.getByTestId("delivery-review-accepted");
   const icon = (await line.locator(".ui-icon").first().boundingBox())!;
-  const text = (await line.locator(".ui-text").first().boundingBox())!;
-  // Every line of the text starts to the right of the icon.
+  const text = (await line.locator(".ui-text").last().boundingBox())!;
   expect(text.x).toBeGreaterThanOrEqual(icon.x + icon.width - 1);
   expect(text.height).toBeGreaterThan(24);
 });

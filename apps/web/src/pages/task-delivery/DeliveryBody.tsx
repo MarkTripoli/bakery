@@ -395,10 +395,7 @@ function Settled(
     });
     lines.push(
       <Line done key="accepted" testId="delivery-review-accepted">
-        <UI.Text>
-          <UI.Text variant="strong">
-            {t("tasks.delivery.settled.acceptedLead")}
-          </UI.Text>{" "}
+        <LedText lead={t("tasks.delivery.settled.acceptedLead")}>
           {review.accepted.by === null
             ? t("tasks.delivery.settled.acceptedNoName", {
               date,
@@ -409,7 +406,7 @@ function Settled(
               date,
               reason: review.accepted.reason,
             })}
-        </UI.Text>
+        </LedText>
       </Line>,
     );
   }
@@ -617,6 +614,17 @@ function ChecksTable(
   );
 }
 
+function LedText(
+  { children, lead }: Readonly<{ children: ReactNode; lead: string }>,
+) {
+  return (
+    <UI.Stack gap="none">
+      <UI.Text variant="strong">{lead}</UI.Text>
+      <UI.Text>{children}</UI.Text>
+    </UI.Stack>
+  );
+}
+
 function ReleaseGroup(
   { goBackButton, known, release }: Readonly<{
     goBackButton: ReactNode;
@@ -635,20 +643,16 @@ function ReleaseGroup(
       <UI.Text variant="strong">
         {t("tasks.delivery.release.details.title")}
       </UI.Text>
-      <UI.Text>
-        <UI.Text variant="strong">
-          {t("tasks.delivery.release.details.this")}
-        </UI.Text>{" "}
+      <LedText lead={t("tasks.delivery.release.details.this")}>
         <ReferenceText known={known} text={details.thisRelease} />
-      </UI.Text>
-      {details.before === null ? null : (
-        <UI.Text>
-          <UI.Text variant="strong">
-            {t("tasks.delivery.release.details.before")}
-          </UI.Text>{" "}
-          <ReferenceText known={known} text={details.before} />
-        </UI.Text>
-      )}
+      </LedText>
+      {details.before === null
+        ? null
+        : (
+          <LedText lead={t("tasks.delivery.release.details.before")}>
+            <ReferenceText known={known} text={details.before} />
+          </LedText>
+        )}
       {goBackButton}
     </UI.Stack>
   );
@@ -756,12 +760,9 @@ function Details(
       summary={t("tasks.delivery.links.details")}
     >
       <UI.Stack>
-        <UI.Text>
-          <UI.Text variant="strong">
-            {t("tasks.delivery.details.commit")}
-          </UI.Text>{" "}
+        <LedText lead={t("tasks.delivery.details.commit")}>
           <ReferenceText known={known} text={commit} />
-        </UI.Text>
+        </LedText>
         {model.release === null ? null : (
           <ReleaseGroup
             goBackButton={goBackButton}
