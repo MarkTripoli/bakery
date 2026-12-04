@@ -87,6 +87,8 @@ export const TaskImplementedAction = Object.freeze(
     TasksUpdate: "tasks.update",
     TaskDependenciesCreate: "taskDependencies.create",
     TaskDependenciesDelete: "taskDependencies.delete",
+    TaskTargetsGet: "taskTargets.get",
+    TaskTargetsSave: "taskTargets.save",
     RunsCreate: "runs.create",
     RunsList: "runs.list",
     RunsGet: "runs.get",

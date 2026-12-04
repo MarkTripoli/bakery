@@ -437,6 +437,13 @@ export type RunAttachment = Readonly<{
   sizeBytes: number;
 }>;
 
+export async function attachmentByteLimit(
+  transaction: PgTransactionClient,
+  organizationId: string,
+): Promise<number> {
+  return (await readStorageLimits(transaction, organizationId)).maxFileBytes;
+}
+
 export async function resolveRunAttachments(
   transaction: PgTransactionClient,
   options: Parameters<typeof readableByCaller>[1] & {
@@ -445,7 +452,10 @@ export async function resolveRunAttachments(
   },
 ): Promise<readonly RunAttachment[]> {
   const attachments: RunAttachment[] = [];
-  const limits = await readStorageLimits(transaction, options.organizationId);
+  const maxFileBytes = await attachmentByteLimit(
+    transaction,
+    options.organizationId,
+  );
   for (const [index, versionId] of new Set(options.versionIds).entries()) {
     const path = ["attachmentVersionIds", Number(index)];
     const found = await transaction.query<{
@@ -479,7 +489,7 @@ export async function resolveRunAttachments(
     }
     assertPinnableVersion(path, version);
     const sizeBytes = Number(version.size_bytes);
-    if (sizeBytes > limits.maxFileBytes) {
+    if (sizeBytes > maxFileBytes) {
       throw unprocessable(path, "attachment_too_large");
     }
     attachments.push({
