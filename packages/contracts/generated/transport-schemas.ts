@@ -35551,17 +35551,23 @@ const transportSchemas = {
     "BlobUploadLimits": {
       "fields": [
         "maxFileBytes",
-        "partBytes"
+        "partBytes",
+        "maxAttachmentBytes",
+        "maxAttachmentsTotalBytes"
       ],
       "fieldTypes": {
         "maxFileBytes": "integer",
-        "partBytes": "integer"
+        "partBytes": "integer",
+        "maxAttachmentBytes": "integer",
+        "maxAttachmentsTotalBytes": "integer"
       },
       "nullableFields": [],
       "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client.",
       "fieldDescriptions": {
         "maxFileBytes": "Largest file one upload may declare: the server's upload ceiling or the organization's maxFileBytes, whichever is lower.",
-        "partBytes": "Bytes to put in each part before base64; every part but the last is this size."
+        "partBytes": "Bytes to put in each part before base64; every part but the last is this size.",
+        "maxAttachmentBytes": "Largest file a run start accepts in attachmentVersionIds; a bigger one is refused with 422 attachment_too_large.",
+        "maxAttachmentsTotalBytes": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
       }
     },
     "BlobUploadSession": {

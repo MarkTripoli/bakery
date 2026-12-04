@@ -24343,7 +24343,7 @@ export const clientManifest = {
         "value": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 65536,
+          "maxLength": 100000,
           "description": "New plaintext credential value for this rotation; encrypted at rest and stored as the secret's next version. SecretRotation.value must contain at most 100000 characters."
         },
         "expiresAt": {
@@ -26897,7 +26897,7 @@ export const clientManifest = {
         "sourceYaml": {
           "description": "Optional author-written source text for the draft; when omitted the server stores the canonical JSON text of `definition`, which is valid YAML 1.2. WorkflowVersionCreate.sourceYaml must contain at most 100000 characters.",
           "type": "string",
-          "maxLength": 65536
+          "maxLength": 100000
         },
         "confirmPersonalSkillUse": {
           "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. WorkflowVersionCreate.confirmPersonalSkillUse must contain at most 32 items.",
@@ -27252,7 +27252,7 @@ export const clientManifest = {
         "sourceYaml": {
           "description": "Optional author-written source text; when omitted the server stores the canonical JSON text of `definition`. WorkflowDraftUpdate.sourceYaml must contain at most 100000 characters.",
           "type": "string",
-          "maxLength": 65536
+          "maxLength": 100000
         },
         "confirmPersonalSkillUse": {
           "description": "Skill versions of personal skills the author confirms letting this workflow use. Attaching a personal skill to a step lets everyone who can see or run the workflow use that exact version in it, so the save is refused with UNPROCESSABLE personal_skill_confirmation_required, naming the step, unless the skill's owner names its version here. Only the skill's owner can confirm; for anyone else the step is refused as skill_unavailable. A step that already holds a live grant for the version passes without a new confirmation. WorkflowDraftUpdate.confirmPersonalSkillUse must contain at most 32 items.",
@@ -33714,7 +33714,7 @@ export const clientManifest = {
         "content": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 65536,
+          "maxLength": 5242880,
           "description": "Raw bytes of this part, base64 in JSON and raw in a binary request. A part is bounded at 5 MiB so one request cannot exhaust the server's memory. BlobUploadPart.content must contain at least 1 characters. BlobUploadPart.content must contain at most 5242880 characters."
         },
         "sha256": {
@@ -35899,7 +35899,7 @@ export const clientManifest = {
         "content": {
           "description": "The file's bytes, base64, for a small file of at most 1 MiB. Send exactly one of content or blobId. StorageFilePut.content must contain at most 1398104 characters.",
           "type": "string",
-          "maxLength": 65536
+          "maxLength": 1398104
         },
         "blobId": {
           "description": "A blob a completed resumable upload stored in this organization (blobUploads.complete). This is how a large file is uploaded: upload the bytes, then put the blob at a path. Send exactly one of content or blobId.",
@@ -114788,11 +114788,25 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Bytes to put in each part before base64; every part but the last is this size."
+        },
+        "maxAttachmentBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Largest file a run start accepts in attachmentVersionIds; a bigger one is refused with 422 attachment_too_large."
+        },
+        "maxAttachmentsTotalBytes": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Most a run's pinned inputs may add up to, attached files and given folders together; past it a run start is refused with 422 attachments_too_large."
         }
       },
       "required": [
         "maxFileBytes",
-        "partBytes"
+        "partBytes",
+        "maxAttachmentBytes",
+        "maxAttachmentsTotalBytes"
       ],
       "additionalProperties": false,
       "description": "What one upload may be right now, read before sending bytes so an oversized file is refused on the client."

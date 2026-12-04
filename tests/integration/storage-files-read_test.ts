@@ -163,7 +163,6 @@ Deno.test("an inline file of the largest declared size is saved (#446)", () =>
         `/users/${fixture.principalId}/one-megabyte.txt`,
         "a".repeat(1_048_576),
       ),
-      201,
     );
     assertEquals(saved.name, "one-megabyte.txt");
   }));

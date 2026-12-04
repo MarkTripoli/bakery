@@ -700,6 +700,8 @@ Deno.test("the upload limit is read before sending bytes, and a larger declarati
     assertEquals(await limits(), {
       maxFileBytes: 4 * 1_048_576,
       partBytes: 3 * 1_048_576,
+      maxAttachmentBytes: 4 * 1_048_576,
+      maxAttachmentsTotalBytes: 32 * 1_048_576,
     });
     const refused = await start(4 * 1_048_576 + 1);
     assertEquals(refused.status, 422);
