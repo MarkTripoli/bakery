@@ -7,6 +7,11 @@
  * so a step never has to guess whether it is reading current or pinned bytes.
  */
 
+import {
+  LARGE_INPUT_TOOL_NAME,
+  MAX_LARGE_INPUT_TOOL_BYTES,
+} from "./large-inputs.ts";
+
 export type ContextInputEntry = {
   /** The slot the workflow declared, such as `brief`. */
   readonly slot: string;
@@ -17,6 +22,10 @@ export type ContextInputEntry = {
   readonly sizeBytes: number;
   readonly mediaType: string;
   readonly inFolder?: boolean;
+};
+
+export type LazyContextInputEntry = ContextInputEntry & {
+  readonly versionId: string;
 };
 
 export type ContextFactEntry = {
@@ -34,6 +43,7 @@ export type ContextDocument = {
   /** The output slots the step must publish, by name. */
   readonly outputs: readonly string[];
   readonly inputs: readonly ContextInputEntry[];
+  readonly lazyInputs?: readonly LazyContextInputEntry[];
   readonly facts?: readonly ContextFactEntry[];
   readonly factsOmitted?: number;
   readonly contextDir: string;
@@ -92,8 +102,12 @@ export function renderContextDocument(document: ContextDocument): string {
     }
   }
   lines.push("", "## Inputs", "");
-  if (document.inputs.length === 0) {
+  const written = document.inputs;
+  const lazy = document.lazyInputs ?? [];
+  if (written.length === 0 && lazy.length === 0) {
     lines.push("This step declares no inputs.");
+  } else if (written.length === 0) {
+    lines.push("Every input of this step is large and is read by range below.");
   } else {
     lines.push(
       "Read these from this directory. Do not fetch an artifact again to get a",
@@ -102,9 +116,28 @@ export function renderContextDocument(document: ContextDocument): string {
       "| Slot | Path | Digest | Size | Type |",
       "| --- | --- | --- | --- | --- |",
     );
-    for (const input of document.inputs) {
+    for (const input of written) {
       lines.push(
         `| ${codeCell(input.slot)} | ${codeCell(input.path)} | ${
+          codeCell(input.digest)
+        } | ${input.sizeBytes} bytes | ${codeCell(input.mediaType)} |`,
+      );
+    }
+  }
+  if (lazy.length > 0) {
+    lines.push("", "## Large inputs, read by range", "");
+    lines.push(
+      "These inputs are too large to write into this directory, so no file",
+      `exists for them. Read a slice of the pinned bytes with the \`${LARGE_INPUT_TOOL_NAME}\``,
+      `tool: give the version, a byte offset and at most ${MAX_LARGE_INPUT_TOOL_BYTES} bytes.`,
+      "Every read is recorded on this step with its version and digest.",
+      "",
+      "| Slot | Version | Digest | Size | Type |",
+      "| --- | --- | --- | --- | --- |",
+    );
+    for (const input of lazy) {
+      lines.push(
+        `| ${codeCell(input.slot)} | ${codeCell(input.versionId)} | ${
           codeCell(input.digest)
         } | ${input.sizeBytes} bytes | ${codeCell(input.mediaType)} |`,
       );

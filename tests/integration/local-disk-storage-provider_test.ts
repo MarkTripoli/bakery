@@ -203,6 +203,12 @@ function memoryBlobs(): OrganizationBlobStore {
         ? Promise.reject(new Error("missing object"))
         : Promise.resolve(found);
     },
+    readRange(organizationId, sha256, _expectedSize, offset, length) {
+      const found = objects.get(key(organizationId, sha256));
+      return found === undefined
+        ? Promise.reject(new Error("missing object"))
+        : Promise.resolve(found.slice(offset, offset + length));
+    },
     stat(organizationId, sha256) {
       const found = objects.get(key(organizationId, sha256));
       return Promise.resolve(

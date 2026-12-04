@@ -67,11 +67,6 @@ const ARTIFACT_ORDERING = "createdAt:desc,id:desc";
 const VERSION_ORDERING = "createdAt:desc,id:desc";
 const MAX_PAGE_SIZE = 100;
 const MAX_RANGE_HEADER_BYTES = 100;
-/**
- * The largest blob-backed version a range request will read whole in order to
- * slice it. Above this the request is refused rather than served, because the
- * cost of serving it is the whole object in memory.
- */
 const MAX_BLOB_RANGE_BYTES = 8 * 1024 * 1024;
 
 type ArtifactRow = {
@@ -425,31 +420,24 @@ export async function readBlobBytes(
   return bytes;
 }
 
-/**
- * A range of a blob-backed version.
- *
- * The store port has no ranged read yet, so this reads the whole object and
- * slices it. That is fine for the sizes a range request is actually used for -
- * a media player seeking, a client resuming a download - and it is a memory
- * blowout for a 1 KiB range on a 2 GiB object, which is why it is bounded
- * rather than merely documented. Over the ceiling the request is refused with a
- * typed code, so a client learns the server will not serve that range instead
- * of the server discovering it by running out of memory.
- *
- * The ranged read belongs on the port, and it rides the streaming-port row
- * rather than widening this one.
- */
 export async function readBlobRange(
   store: OrganizationBlobStore | undefined,
   organizationId: string,
   stored: StoredVersion,
   resolved: { start: number; end: number },
 ): Promise<Uint8Array> {
-  if (Number(stored.size_bytes) > MAX_BLOB_RANGE_BYTES) {
+  const length = resolved.end - resolved.start + 1;
+  if (length > MAX_BLOB_RANGE_BYTES) {
     throw new StandardError({ code: "RANGE_NOT_SATISFIABLE" });
   }
-  const bytes = await readBlobBytes(store, organizationId, stored);
-  return bytes.subarray(resolved.start, resolved.end + 1);
+  if (!store) throw new StandardError({ code: "INTERNAL" });
+  return await store.readRange(
+    organizationId,
+    stored.sha256,
+    Number(stored.size_bytes),
+    resolved.start,
+    length,
+  );
 }
 
 export function createArtifactReadHandlers(
