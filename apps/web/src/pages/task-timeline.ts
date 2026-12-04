@@ -51,6 +51,7 @@ const STEP_STATUS: Record<
 const KNOWN_STEPS = {
   brief: "tasks.timeline.step.brief",
   implement: "tasks.timeline.step.implement",
+  "plan_size.stop_before_building": "tasks.timeline.step.onePhaseCheck",
 } as const;
 
 const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
@@ -67,6 +68,7 @@ type StepPass = NonNullable<RunStep["passes"]>[number];
 export type PlacedStep = {
   stepKey: string;
   passes?: readonly StepPass[];
+  review?: RunStep["review"];
 };
 
 export function unplacedStepTitle(t: Translator, stepKey: string): string {
@@ -103,7 +105,12 @@ export function stepTitle(t: Translator, step: PlacedStep): string {
   const title = unplacedStepTitle(t, looped.leaf);
   if (step.passes !== undefined && step.passes.length > 0) {
     const phases = step.passes.filter((pass) => pass.phase !== undefined);
-    const others = step.passes.filter((pass) => pass.phase === undefined);
+    const countedBelow = step.review?.phaseRound === undefined
+      ? undefined
+      : "repeat";
+    const others = step.passes.filter((pass) =>
+      pass.phase === undefined && pass.loop !== countedBelow
+    );
     return [...phases, ...[...others].reverse()].reduce(
       (inner, pass) => passTitle(t, inner, pass),
       title,
@@ -251,15 +258,17 @@ export function stepTimelineEvents(
     const budgetKey = budgetFaultReason(step);
     const waitingText = waiting.get(step.id);
     const stoppedTheRun = step.id === stoppedStepId;
+    const badgeSaysRunning = step.status === "running" &&
+      step.review?.phaseRound !== undefined;
     return {
       id: step.id,
       title: labels.get(step.id)!,
       description: waitingText ??
-        t(
-          stoppedTheRun
-            ? "tasks.run.stopped.step"
-            : `tasks.run.step.${step.status}`,
-        ),
+        (stoppedTheRun
+          ? t("tasks.run.stopped.step")
+          : badgeSaysRunning
+          ? ""
+          : t(`tasks.run.step.${step.status}`)),
       ...(phaseOf(step) === undefined
         ? {}
         : { phaseTitle: phaseOf(step)!.title }),

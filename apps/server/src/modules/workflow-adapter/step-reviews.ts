@@ -4,6 +4,8 @@ import {
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { repeatKeyInLoopItem } from "../delivery/plan-run-view.ts";
+import { loadRepairAllowances } from "../delivery/review-store.ts";
 import {
   REVIEW_ACTION,
   reviewerStepsAmong,
@@ -31,7 +33,13 @@ type RunStepRow = {
   proceeded: boolean;
 };
 
-function phaseRoundsOf(snapshot: unknown, steps: readonly RunStepRow[]) {
+type GrantedTries = Readonly<{ repeatKey: string; addedTries: number }>;
+
+function phaseRoundsOf(
+  snapshot: unknown,
+  steps: readonly RunStepRow[],
+  granted: readonly GrantedTries[],
+) {
   const document = (snapshot as { runtime?: { document?: unknown } } | null)
     ?.runtime?.document;
   if (typeof document !== "object" || document === null) {
@@ -49,15 +57,20 @@ function phaseRoundsOf(snapshot: unknown, steps: readonly RunStepRow[]) {
       ?.loops ?? [];
     const each = loops.findLast((loop) => loop.kind === "forEach");
     if (each === undefined) return undefined;
+    const phase = itemOf(row.step_key, each.repeat);
+    const grantedFor = (repeat: string) => {
+      const repeatKey = repeatKeyInLoopItem(phase, repeat);
+      return granted.filter((tries) => tries.repeatKey === repeatKey)
+        .reduce((total, tries) => total + tries.addedTries, 0);
+    };
     const repairs = plan.steps.filter((step) => step.action === REVIEW_ACTION)
       .flatMap((step) => {
         const at = step.loops.findIndex((loop) => loop.repeat === each.repeat);
         return at < 0
           ? []
           : step.loops.slice(at + 1).filter((loop) => loop.kind === "repeat")
-            .map((loop) => loop.max);
+            .map((loop) => loop.max + grantedFor(loop.repeat));
       });
-    const phase = itemOf(row.step_key, each.repeat);
     const starts = steps.flatMap((step) =>
       itemOf(step.step_key, each.repeat) === phase && step.started_at !== null
         ? [step.started_at.getTime()]
@@ -116,7 +129,11 @@ export async function withStepReviews<Item extends Listed>(
       step.id
     ),
   );
-  const phaseRoundOf = phaseRoundsOf(run?.snapshot, steps);
+  const phaseRoundOf = phaseRoundsOf(
+    run?.snapshot,
+    steps,
+    await loadRepairAllowances(transaction, input),
+  );
   return items.map((item) => {
     if (!reviewers.has(item.id)) return item;
     const phaseRound = phaseRoundOf(item);

@@ -199,6 +199,17 @@ function registerPhaseCases(): void {
           await world.nextKey(),
           "each@2.repair@2.repair_implement",
         );
+        await repairInto(2, HEADS[4]);
+        assertEquals(await reasonsAfter(2, []), "clean");
+        assertEquals(
+          (await reviewSteps(world)).filter(({ stepKey }) =>
+            stepKey.startsWith("each@2.")
+          ).map(({ phaseRound }) => [
+            phaseRound?.round,
+            phaseRound?.maxRounds,
+          ]),
+          [[1, 3], [2, 3], [3, 3]],
+        );
       }, { plan: { repairs: 1, phases: true } }),
   );
 

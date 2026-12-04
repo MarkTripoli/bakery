@@ -2155,7 +2155,9 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
     hasText: "Stopped the run",
   });
   await expect(stoppedRow).toHaveCount(1);
+  await expect(stoppedRow).toContainText("Check the plan has one phase");
   await expect(stoppedRow).not.toContainText("Completed");
+  await expect(page.getByText("No plan yet")).toHaveCount(0);
   await expect(page.getByText(/^Canceled .+\.$/)).toHaveCount(0);
   await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -2194,9 +2196,12 @@ test("a phase review's row says its round and time, and every reviewer's row say
           },
         },
       }),
-      reviewOf(3, "phases@2.review_the_phase", "running", {
+      reviewOf(3, "phases@2.repair@1.repair_review", "running", {
         finishedAt: null,
-        passes: [{ loop: "forEach", pass: 2, max: 2, phase }],
+        passes: [
+          { loop: "forEach", pass: 2, max: 2, phase },
+          { loop: "repeat", pass: 1, max: 3 },
+        ],
         review: {
           phaseRound: {
             round: 1,
@@ -2214,6 +2219,9 @@ test("a phase review's row says its round and time, and every reviewer's row say
   const reviewing = rows.filter({ hasText: "Reviewing" });
   await expect(reviewing).toHaveCount(1);
   await expect(reviewing).toContainText("Round 1 of 4");
+  await expect(reviewing).toContainText("Repair review");
+  await expect(reviewing).not.toContainText("· round");
+  await expect(reviewing).not.toContainText("Running");
   await expect(reviewing).toContainText(/2 min \d+ s/);
   await expect(reviewing).toContainText(fresh);
   const passed = rows.filter({ hasText: "Passed after" });

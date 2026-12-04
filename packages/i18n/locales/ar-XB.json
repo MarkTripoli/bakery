@@ -9208,5 +9208,7 @@
   "tasks.run.given.fact.no": "⟪No⟫",
   "tasks.run.given.fact.yes": "⟪Yes⟫",
   "tasks.delivery.now.stopped.limitPhaseTitle": "⟪Bakery stopped to ask you about phase {number, number}: {title}⟫",
-  "tasks.delivery.now.stopped.cycles.phaseTitle": "⟪Bakery could not fix phase {number, number}: {title}⟫"
+  "tasks.delivery.now.stopped.cycles.phaseTitle": "⟪Bakery could not fix phase {number, number}: {title}⟫",
+  "tasks.timeline.step.onePhaseCheck": "⟪Check the plan has one phase⟫",
+  "tasks.conversation.plan.noneToApprove": "⟪No plan to approve⟫"
 }

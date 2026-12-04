@@ -27,7 +27,7 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
       "engine-enforced review isolation and per-phase review checkpoints",
     design: "A4/A6",
     stand_in:
-      "the reviewer is a separate step with the reviewer role and its own inputs; repair rounds are counted per phase and the repair clock runs across the whole run",
+      "the reviewer is a separate step with the reviewer role and its own inputs; repair rounds and the repair clock are counted per phase",
   },
   {
     construct: "run-level decisions record read by later steps",
