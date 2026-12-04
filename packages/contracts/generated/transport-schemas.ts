@@ -25334,9 +25334,11 @@ const transportSchemas = {
         "agentWaitAgentKey",
         "agentWaitMachines",
         "currentPhase",
+        "stage",
         "workflowStop"
       ],
       "fieldTypes": {
+        "stage": "enum(plan|implement|review)",
         "currentPhase": "DocumentPhase",
         "workflowStop": "RunWorkflowStop|null",
         "id": "uuid",
@@ -25407,9 +25409,11 @@ const transportSchemas = {
         "agentWaitAgentKey",
         "agentWaitMachines",
         "currentPhase",
+        "stage",
         "workflowStop"
       ],
       "computedFields": {
+        "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
         "workflowStop": "The stop ledger entry of a canceled run that a workflow.stop step ended: that step's id and the stop's reason; null otherwise. Served on the run read.",
         "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
@@ -25424,6 +25428,7 @@ const transportSchemas = {
       "fieldDescriptions": {
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+        "stage": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
         "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",
         "taskId": "Task UUID for workflow runs; null for skill import runs.",

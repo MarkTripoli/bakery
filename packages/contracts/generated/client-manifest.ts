@@ -45765,6 +45765,15 @@ export const clientManifest = {
                 ],
                 "additionalProperties": false
               },
+              "stage": {
+                "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "enum": [
+                  "plan",
+                  "implement",
+                  "review"
+                ]
+              },
               "workflowStop": {
                 "description": "Run.workflowStop may be null in this transport value.",
                 "anyOf": [
@@ -69346,6 +69355,15 @@ export const clientManifest = {
             "title"
           ],
           "additionalProperties": false
+        },
+        "stage": {
+          "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "enum": [
+            "plan",
+            "implement",
+            "review"
+          ]
         },
         "workflowStop": {
           "description": "Run.workflowStop may be null in this transport value.",

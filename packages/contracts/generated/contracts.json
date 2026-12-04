@@ -166070,6 +166070,15 @@
                     ],
                     "additionalProperties": false
                   },
+                  "stage": {
+                    "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+                    "type": "string",
+                    "enum": [
+                      "plan",
+                      "implement",
+                      "review"
+                    ]
+                  },
                   "workflowStop": {
                     "description": "Run.workflowStop may be null in this transport value.",
                     "anyOf": [
@@ -192587,6 +192596,15 @@
                 "title"
               ],
               "additionalProperties": false
+            },
+            "stage": {
+              "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+              "type": "string",
+              "enum": [
+                "plan",
+                "implement",
+                "review"
+              ]
             },
             "workflowStop": {
               "description": "Run.workflowStop may be null in this transport value.",
@@ -424022,6 +424040,15 @@
                 ],
                 "additionalProperties": false
               },
+              "stage": {
+                "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "enum": [
+                  "plan",
+                  "implement",
+                  "review"
+                ]
+              },
               "workflowStop": {
                 "description": "Run.workflowStop may be null in this transport value.",
                 "anyOf": [
@@ -450591,6 +450618,15 @@
             "title"
           ],
           "additionalProperties": false
+        },
+        "stage": {
+          "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "enum": [
+            "plan",
+            "implement",
+            "review"
+          ]
         },
         "workflowStop": {
           "description": "Run.workflowStop may be null in this transport value.",
