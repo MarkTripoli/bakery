@@ -10,6 +10,7 @@ import {
   type ArtifactResponse,
   type ArtifactVersionResponse,
   authProblemCode,
+  isUnverifiedAnswer,
 } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { useLiveConnection } from "../api/use-live-events.ts";
@@ -668,7 +669,11 @@ export function ArtifactRetrievalPage(
         expectedSha256: selectedVersion.sha256.toLowerCase(),
         signal: controller.signal,
       });
-      if (!result.ok) throw result.error;
+      if (!result.ok) {
+        throw isUnverifiedAnswer(result.error)
+          ? new Error("ARTIFACT_DOWNLOAD_UNVERIFIED")
+          : result.error;
+      }
       if (request !== downloadRequest.current) return;
       const content = result.data;
       if (
@@ -698,13 +703,7 @@ export function ArtifactRetrievalPage(
     } catch (error) {
       if (request !== downloadRequest.current) return;
       setDownloadState("idle");
-      setDownloadError(
-        error instanceof Error ||
-          (typeof error === "object" && error !== null &&
-            "kind" in error && error.kind === "invalid-response")
-          ? "unverified"
-          : "failed",
-      );
+      setDownloadError(error instanceof Error ? "unverified" : "failed");
     } finally {
       if (downloadAbort.current === controller) downloadAbort.current = null;
     }

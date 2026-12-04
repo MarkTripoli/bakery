@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import "./helpers/artifact-page-pins.ts";
 import "./helpers/artifact-page-storage.ts";
@@ -342,4 +343,51 @@ test("a download whose digest disagrees with the version says it could not be ve
   await expect(
     page.getByText("The download could not be verified. No bytes were saved."),
   ).toBeVisible();
+});
+
+test("a download whose bytes do not hash to the file's digest says it could not be verified (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.goto(PATH);
+  const download = page.getByTestId("artifact-retrieval-download");
+  await expect(download).toBeEnabled();
+  await page.route(
+    "**/v1/artifact-versions/**/content",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          "content-type": "text/plain",
+          "content-length": String(Buffer.byteLength(CONTENT)),
+          "content-disposition": 'attachment; filename="artifact.txt"',
+          etag: `"${createHash("sha256").update(CONTENT).digest("hex")}"`,
+        },
+        body: CONTENT.replace("Verified", "Tampered"),
+      }),
+  );
+  await download.click();
+  await expect(
+    page.getByText("The download could not be verified. No bytes were saved."),
+  ).toBeVisible();
+  await expect(page.getByText("The download did not start. Try again."))
+    .toHaveCount(0);
+});
+
+test("a download a gateway refuses with an HTML page says it did not start (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.goto(PATH);
+  const download = page.getByTestId("artifact-retrieval-download");
+  await expect(download).toBeEnabled();
+  await page.route(
+    "**/v1/artifact-versions/**/content",
+    (route) =>
+      route.fulfill({
+        status: 502,
+        contentType: "text/html",
+        body: "<html><body>Bad gateway</body></html>",
+      }),
+  );
+  await download.click();
+  await expect(page.getByText("The download did not start. Try again."))
+    .toBeVisible();
+  await expect(page.getByText(/could not be verified/)).toHaveCount(0);
 });
