@@ -116,6 +116,13 @@ export function assignmentTraceparent(
   );
 }
 
+function assignedContextInputs(stored: unknown) {
+  return (jsonValue(stored, []) as object[]).map((pin) => ({
+    entryKind: "file",
+    ...pin,
+  }));
+}
+
 /**
  * Builds the envelope a worker receives. Exported so a test can assert the
  * context actually reaches the wire, rather than only that a helper computes
@@ -153,7 +160,7 @@ export function assignmentFromJob(
     // Omitted when the step declared no slots, so such an assignment is the
     // same bytes it was before slots existed.
     ...(Array.isArray(job.contextInputs) && job.contextInputs.length > 0
-      ? { contextInputs: jsonValue(job.contextInputs, []) }
+      ? { contextInputs: assignedContextInputs(job.contextInputs) }
       : {}),
     agentVersionId: job.agentVersionId,
     billing: jsonValue(job.billing, null),

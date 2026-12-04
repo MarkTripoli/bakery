@@ -23,6 +23,7 @@ import type { JobAssignment } from "../../apps/worker/src/types.ts";
 
 const ARTIFACT = "11111111-1111-4111-8111-111111111111";
 const PIN = {
+  entryKind: "file" as const,
   slot: "design",
   path: "design.md",
   digest: "a".repeat(64),

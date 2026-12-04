@@ -1109,57 +1109,10 @@ export async function createStorageFolder(
   return await project(tx, organizationId, entry.id);
 }
 
-type BytesRow = {
-  blob_id: string | null;
-  content: Uint8Array | null;
-  sha256: string;
-  size_bytes: string;
-  media_type: string;
-};
-
-/** The bytes of a file's current version: a working version or an artifact's. */
-async function currentBytes(
-  tx: PgTransactionClient,
-  organizationId: string,
-  entry: Row,
-): Promise<FileBytes> {
-  const found = entry.artifact_id !== null
-    ? await tx.query<BytesRow>(
-      "select v.blob_id, v.content, v.sha256, v.size_bytes::text," +
-        " v.media_type from bakery.artifacts a" +
-        " join bakery.artifact_versions v" +
-        " on v.organization_id = a.organization_id" +
-        " and v.id = a.current_version_id" +
-        " where a.organization_id = $1 and a.id = $2 and v.purged_at is null",
-      [organizationId, entry.artifact_id],
-    )
-    : await tx.query<BytesRow>(
-      "select blob_id, content, sha256, size_bytes::text, media_type" +
-        " from bakery.storage_file_versions" +
-        " where organization_id = $1 and id = $2",
-      [organizationId, entry.current_version_id],
-    );
-  const row = found.rows[0];
-  if (!row || (row.blob_id === null && row.content === null)) {
-    conflict("no_current_version");
-  }
-  return {
-    blobId: row.blob_id,
-    content: row.content,
-    sha256: row.sha256,
-    sizeBytes: Number(row.size_bytes),
-    mediaType: row.media_type,
-  };
-}
-
-/**
- * cp: copies a file to a path in a working area as a new entry with one
- * version naming the same blob (by reference; small inline bytes are copied).
- * The source may be any file the caller can see, record areas included.
- */
 export async function copyStorageEntry(
   context: ActionContext,
   input: Readonly<{ destinationPath: string }>,
+  readSource: (id: string) => Promise<FileBytes | null>,
 ) {
   const { transaction: tx, organizationId, principalId } =
     requireWorkTransaction(context);
@@ -1173,6 +1126,8 @@ export async function copyStorageEntry(
   );
   if (source.trashed_at !== null) conflict("entry_trashed");
   if (source.kind !== "file") unprocessable("id", "folder_copy_unsupported");
+  const bytes = await readSource(source.id);
+  if (bytes === null) conflict("no_current_version");
   const { parent, name, nameKey } = await writableParent(
     tx,
     organizationId,
@@ -1186,7 +1141,6 @@ export async function copyStorageEntry(
     rawPath: input.destinationPath,
   });
   const limits = await readStorageLimits(tx, organizationId);
-  const bytes = await currentBytes(tx, organizationId, source);
   if (await childAt(tx, organizationId, parent.id, nameKey)) {
     conflict("name_taken");
   }
@@ -1338,6 +1292,7 @@ async function relocateEntry(
 export async function moveStorageEntry(
   context: ActionContext,
   input: Readonly<{ destinationPath: string }>,
+  assertMayRead: (id: string) => Promise<void>,
 ) {
   const { transaction: tx, organizationId, principalId } =
     requireWorkTransaction(context);
@@ -1356,6 +1311,7 @@ export async function moveStorageEntry(
   requireExpectedVersion(context, entry);
   // A move is a write in both folders: the one it leaves and the one it enters.
   await agentLeaves(tx, context, organizationId, principalId, entry);
+  await assertMayRead(entry.id);
   const { parent, name, nameKey } = await writableParent(
     tx,
     organizationId,

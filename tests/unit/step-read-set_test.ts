@@ -15,12 +15,12 @@ const reader = {
   agentSessionId: "session-1",
   runId: "run-1",
 };
-const pin = { artifactVersionId: "version-pinned", sha256: "a".repeat(64) };
+const pin = { versionId: "version-pinned", sha256: "a".repeat(64) };
 
 Deno.test("an agent's read of a declared input serves the pinned version", () => {
   assertEquals(chooseRead({ reader, pin, revision: null }), {
     kind: "pinned",
-    artifactVersionId: "version-pinned",
+    versionId: "version-pinned",
   });
 });
 

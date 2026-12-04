@@ -28,6 +28,7 @@ async function pin(
 ): Promise<Pin> {
   const bytes = encoder.encode(text);
   return {
+    entryKind: "file",
     slot,
     path,
     digest: await sha256Hex(bytes),
@@ -197,6 +198,7 @@ Deno.test("the served list is keyed by digest, the only value both sides share",
   }];
   const fetch = await fetcherForAttempt(() => Promise.resolve(served));
   const bytes = await fetch({
+    entryKind: "file",
     slot: "brief",
     path: "brief",
     digest,
@@ -213,6 +215,7 @@ Deno.test("a pin the route did not serve is an error, not empty bytes", async ()
   let message = "";
   try {
     await fetch({
+      entryKind: "file",
       slot: "brief",
       path: "brief",
       digest: await sha256Hex(encoder.encode("x")),
@@ -240,6 +243,7 @@ Deno.test("a served input's bytes survive the round trip through base64", async 
   };
   const fetch = await fetcherForAttempt(() => Promise.resolve([served]));
   const bytes = await fetch({
+    entryKind: "file",
     slot: "blob",
     path: "blob.bin",
     digest,

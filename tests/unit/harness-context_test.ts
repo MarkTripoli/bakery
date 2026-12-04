@@ -29,6 +29,7 @@ async function pinned(
   for (const byte of bytes) binary += String.fromCharCode(byte);
   return {
     pin: {
+      entryKind: "file",
       slot,
       path,
       digest,

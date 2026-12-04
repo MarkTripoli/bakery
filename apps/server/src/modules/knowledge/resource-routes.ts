@@ -59,6 +59,7 @@ import {
   setFolderRestriction,
 } from "./folder-grants.ts";
 import {
+  assertStepReadsMoved,
   createFileContentReader,
   createFileProbeReader,
   createFileUseLister,
@@ -67,6 +68,7 @@ import {
   createSessionFileContentReader,
   listStorageRoots,
   parseRevision,
+  readCopySource,
   readStorageFileByVersion,
   type StorageListingReader,
   type StorageReader,
@@ -1321,7 +1323,16 @@ function registerStorageActions(
       policy: storageWritePolicy(A.StorageEntriesCopy),
       handler: async (context, input) =>
         contractSchemas.StorageEntry.parse(
-          await copyStorageEntry(context, input),
+          await copyStorageEntry(
+            context,
+            input,
+            (id) =>
+              readCopySource(
+                context,
+                storageReader(context, A.StorageEntriesCopy),
+                id,
+              ),
+          ),
         ),
     })
     .register({
@@ -1335,7 +1346,16 @@ function registerStorageActions(
       policy: storageWritePolicy(A.StorageEntriesMove),
       handler: async (context, input) =>
         contractSchemas.StorageEntry.parse(
-          await moveStorageEntry(context, input),
+          await moveStorageEntry(
+            context,
+            input,
+            (id) =>
+              assertStepReadsMoved(
+                context,
+                storageReader(context, A.StorageEntriesMove),
+                id,
+              ),
+          ),
         ),
     })
     .register({
