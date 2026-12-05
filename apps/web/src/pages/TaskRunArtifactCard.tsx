@@ -12,11 +12,21 @@ import {
 } from "./task-attachments/current-version.ts";
 import { FingerprintRow } from "./FingerprintRow.tsx";
 import { formatFileSize } from "./file-size.ts";
+import { type RunArtifactCard as CardWords } from "./task-timeline.ts";
 
 const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
 
 export function TaskRunArtifactCard(
-  { artifact, taskId }: { artifact: ArtifactResponse; taskId: string },
+  { artifact, taskId, titleOf }: {
+    artifact: ArtifactResponse;
+    taskId: string;
+    titleOf?: (
+      artifact: ArtifactResponse,
+      version:
+        | Readonly<{ runStepId: string | null; metadata?: unknown }>
+        | undefined,
+    ) => CardWords;
+  },
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -38,6 +48,12 @@ export function TaskRunArtifactCard(
     };
   }, [artifact.id, version?.id, scope.sessionGeneration, scope.organizationId]);
   if (artifact.taskId !== taskId) return null;
+  const words = titleOf?.(artifact, version);
+  if (words?.hidden) return null;
+  const shownName = words?.name ?? artifact.name;
+  const badge = words?.published
+    ? <UI.Badge tone="success">{t("tasks.run.artifact.published")}</UI.Badge>
+    : undefined;
   const download = async () => {
     if (
       !version || !scope.organizationId || pending.current ||
@@ -100,7 +116,8 @@ export function TaskRunArtifactCard(
     return (
       <UI.RunArtifactSummary
         title={t("tasks.run.artifact.title")}
-        name={artifact.name}
+        name={shownName}
+        badge={badge}
         state="unknown"
         detail={t("tasks.fileDetails.failed")}
         actions={
@@ -121,7 +138,8 @@ export function TaskRunArtifactCard(
     <UI.Stack>
       <UI.RunArtifactSummary
         title={t("tasks.run.artifact.title")}
-        name={artifact.name}
+        name={shownName}
+        badge={badge}
         state={version ? "ready" : "unknown"}
         revision={version
           ? t("tasks.run.artifact.revision", { revision: version.revision })

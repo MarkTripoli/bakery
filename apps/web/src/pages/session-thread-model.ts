@@ -53,7 +53,24 @@ export type SessionStep =
     status: "starting" | "active" | "waiting";
     occurredAt: string;
   }>
-  | Readonly<{ kind: "redacted"; id: string; occurredAt: string }>;
+  | Readonly<{ kind: "redacted"; id: string; occurredAt: string }>
+  | Readonly<{ kind: "said"; id: string; text: string; occurredAt: string }>
+  | Readonly<{
+    kind: "used";
+    id: string;
+    tool: string;
+    target: string | null;
+    detail: string;
+    occurredAt: string;
+  }>
+  | Readonly<{
+    kind: "result";
+    id: string;
+    text: string;
+    failed: boolean;
+    occurredAt: string;
+  }>
+  | Readonly<{ kind: "unreadable"; id: string; occurredAt: string }>;
 
 export type SessionUsage = Readonly<{
   inputTokens: number;
@@ -276,6 +293,487 @@ export function buildSessionThread(
   };
 }
 
+export type ArchivedOutputRead = Readonly<{
+  stream: Readonly<{
+    streamId: string;
+    closed: boolean;
+    createdAt: string;
+    archivedAt: string | null;
+  }>;
+  batches: readonly Readonly<{
+    parts: readonly Readonly<{ channel: string; text: string }>[];
+  }>[];
+}>;
+
+type StreamRecord = Readonly<Record<string, unknown>>;
+
+const recordOf = (value: unknown): StreamRecord | null =>
+  value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as StreamRecord
+    : null;
+
+function parsedLine(line: string): StreamRecord | null {
+  try {
+    return recordOf(JSON.parse(line));
+  } catch {
+    return null;
+  }
+}
+
+const contentOf = (record: StreamRecord): readonly StreamRecord[] => {
+  const content = recordOf(record.message)?.content;
+  return Array.isArray(content)
+    ? content.flatMap((block) => {
+      const value = recordOf(block);
+      return value ? [value] : [];
+    })
+    : [];
+};
+
+const TARGET_LIMIT = 60;
+
+const TARGET_FIELDS = [
+  "file_path",
+  "path",
+  "notebook_path",
+  "command",
+  "pattern",
+  "url",
+  "query",
+  "description",
+] as const;
+
+function toolTarget(input: unknown): string | null {
+  const fields = recordOf(input);
+  if (!fields) return null;
+  for (const field of TARGET_FIELDS) {
+    const value = fields[field];
+    if (typeof value === "string" && value.trim() !== "") {
+      const line = value.split("\n")[0];
+      return line.length > TARGET_LIMIT
+        ? `${line.slice(0, TARGET_LIMIT - 1)}…`
+        : line;
+    }
+  }
+  return null;
+}
+
+function toolResultText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content.flatMap((block) => {
+    const value = recordOf(block);
+    return value && typeof value.text === "string" ? [value.text] : [];
+  }).join("\n");
+}
+
+type AgentStreamPart =
+  | Readonly<{ kind: "said"; text: string }>
+  | Readonly<{
+    kind: "used";
+    callId: string | null;
+    tool: string;
+    target: string | null;
+    input: string;
+  }>
+  | Readonly<{ kind: "result"; text: string; failed: boolean }>
+  | Readonly<{ kind: "unreadable" }>;
+
+export type AgentStreamReading = Readonly<{
+  parts: readonly AgentStreamPart[];
+  outputs: ReadonlyMap<string, string>;
+  durationMs: number | null;
+}>;
+
+type StreamReader = {
+  parts: AgentStreamPart[];
+  outputs: Map<string, string>;
+  durationMs: number | null;
+  answer: string | null;
+  answerFailed: boolean;
+};
+
+const textOf = (value: unknown): string =>
+  typeof value === "string" ? value : "";
+
+function lastAnswerAt(parts: readonly AgentStreamPart[], text: string): number {
+  const at = parts.map((part) => part.kind === "said" && part.text === text)
+    .lastIndexOf(true);
+  if (at < 0) return -1;
+  return parts.slice(at + 1).some((part) => part.kind === "used") ? -1 : at;
+}
+
+function settleResult(
+  reader: StreamReader,
+  text: string,
+  failed: boolean,
+): void {
+  const at = lastAnswerAt(reader.parts, text);
+  if (at < 0) {
+    reader.parts.push({ kind: "result", text, failed });
+  } else {
+    reader.parts[at] = { kind: "result", text, failed };
+  }
+}
+
+function readClaudeRecord(record: StreamRecord, reader: StreamReader): void {
+  if (record.type === "assistant") {
+    for (const block of contentOf(record)) {
+      if (block.type === "text" && typeof block.text === "string") {
+        if (block.text.trim() !== "") {
+          reader.parts.push({ kind: "said", text: block.text });
+        }
+      } else if (block.type === "tool_use" && typeof block.name === "string") {
+        reader.parts.push({
+          kind: "used",
+          callId: typeof block.id === "string" ? block.id : null,
+          tool: block.name,
+          target: toolTarget(block.input),
+          input: JSON.stringify(block.input ?? {}, null, 2),
+        });
+      }
+    }
+  } else if (record.type === "user") {
+    for (const block of contentOf(record)) {
+      if (
+        block.type === "tool_result" && typeof block.tool_use_id === "string"
+      ) {
+        reader.outputs.set(block.tool_use_id, toolResultText(block.content));
+      }
+    }
+  } else if (record.type === "result") {
+    if (typeof record.result === "string" && record.result.trim() !== "") {
+      settleResult(reader, record.result, record.is_error === true);
+    }
+    if (typeof record.duration_ms === "number") {
+      reader.durationMs = record.duration_ms;
+    }
+  }
+}
+
+type CodexUse = Readonly<{
+  tool: string;
+  target: string | null;
+  input: unknown;
+  output: string;
+}>;
+
+function codexUse(item: StreamRecord): CodexUse | null {
+  switch (item.type) {
+    case "command_execution":
+      return {
+        tool: "shell",
+        target: toolTarget({ command: item.command }),
+        input: { command: item.command, exit_code: item.exit_code },
+        output: textOf(item.aggregated_output),
+      };
+    case "file_change": {
+      const paths = Array.isArray(item.changes)
+        ? item.changes.flatMap((change) => {
+          const path = recordOf(change)?.path;
+          return typeof path === "string" ? [path] : [];
+        })
+        : [];
+      return {
+        tool: "file_change",
+        target: toolTarget({ path: paths[0] }),
+        input: { changes: item.changes ?? [] },
+        output: "",
+      };
+    }
+    case "mcp_tool_call": {
+      const result = recordOf(item.result);
+      const error = recordOf(item.error);
+      return {
+        tool: [item.server, item.tool].filter((part) =>
+          typeof part === "string" && part !== ""
+        ).join("."),
+        target: toolTarget(item.arguments),
+        input: item.arguments ?? {},
+        output: error ? textOf(error.message) : toolResultText(result?.content),
+      };
+    }
+    case "web_search":
+      return {
+        tool: "web_search",
+        target: toolTarget({ query: item.query }),
+        input: { query: item.query },
+        output: "",
+      };
+    default:
+      return null;
+  }
+}
+
+function readCodexRecord(record: StreamRecord, reader: StreamReader): void {
+  if (record.type !== "item.completed") return;
+  const item = recordOf(record.item);
+  if (!item) return;
+  if (item.type === "agent_message") {
+    const text = textOf(item.text);
+    if (text.trim() !== "") {
+      reader.parts.push({ kind: "said", text });
+      reader.answer = text;
+    }
+    return;
+  }
+  const use = codexUse(item);
+  if (use === null || use.tool === "") return;
+  const callId = typeof item.id === "string" ? item.id : null;
+  if (callId !== null && use.output !== "") {
+    reader.outputs.set(callId, use.output);
+  }
+  reader.parts.push({
+    kind: "used",
+    callId,
+    tool: use.tool,
+    target: use.target,
+    input: JSON.stringify(use.input, null, 2),
+  });
+}
+
+function piArguments(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return { arguments: value };
+  }
+}
+
+function piText(text: string): string {
+  return text
+    .replace(/\r\n?|\u2028/g, "\n")
+    .replace(/\u2029/g, "\n\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
+function readPiRecord(record: StreamRecord, reader: StreamReader): void {
+  if (record.type === "tool_execution_end") {
+    if (typeof record.toolCallId === "string") {
+      reader.outputs.set(
+        record.toolCallId,
+        toolResultText(recordOf(record.result)?.content),
+      );
+    }
+    return;
+  }
+  if (record.type !== "message_end") return;
+  const message = recordOf(record.message);
+  if (message?.role !== "assistant") return;
+  const texts: string[] = [];
+  for (const block of contentOf(record)) {
+    if (block.type === "text" && typeof block.text === "string") {
+      const text = piText(block.text);
+      if (text.trim() !== "") {
+        reader.parts.push({ kind: "said", text });
+        texts.push(text);
+      }
+    } else if (block.type === "toolCall" && typeof block.name === "string") {
+      const input = piArguments(block.arguments);
+      reader.parts.push({
+        kind: "used",
+        callId: typeof block.id === "string" ? block.id : null,
+        tool: block.name,
+        target: toolTarget(input),
+        input: JSON.stringify(input ?? {}, null, 2),
+      });
+    }
+  }
+  if (texts.length > 0) {
+    reader.answer = texts.join("\n");
+    reader.answerFailed = message.stopReason === "error";
+  }
+}
+
+const CLAUDE_RECORDS = new Set(["system", "assistant", "user", "result"]);
+
+function readerFor(
+  type: unknown,
+): ((record: StreamRecord, reader: StreamReader) => void) | null {
+  if (typeof type !== "string") return null;
+  if (CLAUDE_RECORDS.has(type)) return readClaudeRecord;
+  if (type.includes(".")) return readCodexRecord;
+  return readPiRecord;
+}
+
+function promoteAnswer(reader: StreamReader): void {
+  if (reader.answer === null) return;
+  if (reader.parts.some((part) => part.kind === "result")) return;
+  const at = lastAnswerAt(reader.parts, reader.answer);
+  if (at < 0) return;
+  reader.parts[at] = {
+    kind: "result",
+    text: reader.answer,
+    failed: reader.answerFailed,
+  };
+}
+
+export function readAgentStream(stdout: string): AgentStreamReading {
+  const reader: StreamReader = {
+    parts: [],
+    outputs: new Map(),
+    durationMs: null,
+    answer: null,
+    answerFailed: false,
+  };
+  for (const line of stdout.split("\n")) {
+    if (line.trim() === "") continue;
+    const record = parsedLine(line);
+    const read = record === null ? null : readerFor(record.type);
+    if (record === null || read === null) {
+      if (reader.parts.at(-1)?.kind !== "unreadable") {
+        reader.parts.push({ kind: "unreadable" });
+      }
+      continue;
+    }
+    read(record, reader);
+  }
+  promoteAnswer(reader);
+  return {
+    parts: reader.parts,
+    outputs: reader.outputs,
+    durationMs: reader.durationMs,
+  };
+}
+
+const JOINED_CHANNELS = new Set(["stdout", "stderr"]);
+
+function joinedStreams(
+  parts: readonly Readonly<{ channel: string; text: string }>[],
+): Readonly<{ channel: string; text: string }>[] {
+  const joined: { channel: string; text: string }[] = [];
+  for (const part of parts) {
+    const previous = joined.at(-1);
+    if (
+      JOINED_CHANNELS.has(part.channel) && previous?.channel === part.channel
+    ) {
+      previous.text += part.text;
+    } else {
+      joined.push({ channel: part.channel, text: part.text });
+    }
+  }
+  return joined;
+}
+
+function stepsOfPart(
+  part: Readonly<{ channel: string; text: string }>,
+  id: string,
+  occurredAt: string,
+): SessionStep[] {
+  if (part.channel === "stderr") {
+    if (part.text.trim() === "") return [];
+    return [{
+      kind: "output",
+      id,
+      text: part.text,
+      lines: part.text.split("\n").length,
+      errors: true,
+      occurredAt,
+    }];
+  }
+  if (part.channel !== "stdout") {
+    return part.text.trim() === ""
+      ? []
+      : [{ kind: "said", id, text: part.text, occurredAt }];
+  }
+  const reading = readAgentStream(part.text);
+  return reading.parts.map((read, at): SessionStep => {
+    const key = `${id}-${at}`;
+    switch (read.kind) {
+      case "said":
+        return { kind: "said", id: key, text: read.text, occurredAt };
+      case "result":
+        return {
+          kind: "result",
+          id: key,
+          text: read.text,
+          failed: read.failed,
+          occurredAt,
+        };
+      case "unreadable":
+        return { kind: "unreadable", id: key, occurredAt };
+      case "used": {
+        const output = read.callId === null
+          ? undefined
+          : reading.outputs.get(read.callId);
+        return {
+          kind: "used",
+          id: key,
+          tool: read.tool,
+          target: read.target,
+          detail: output === undefined || output === ""
+            ? read.input
+            : `${read.input}\n\n${output}`,
+          occurredAt,
+        };
+      }
+    }
+  });
+}
+
+export function archivedOutputSteps(
+  reads: readonly ArchivedOutputRead[],
+): SessionStep[] {
+  return reads.flatMap((read) => {
+    if (!read.stream.closed) return [];
+    const occurredAt = read.stream.archivedAt ?? read.stream.createdAt;
+    return joinedStreams(
+      read.batches.flatMap((batch) =>
+        batch.parts.filter((part) => part.channel !== "status")
+      ),
+    ).flatMap((part, at) =>
+      stepsOfPart(part, `archived-${read.stream.streamId}-${at}`, occurredAt)
+    );
+  });
+}
+
+export function archivedDuration(
+  reads: readonly ArchivedOutputRead[],
+): number | null {
+  let total: number | null = null;
+  for (const read of reads) {
+    if (!read.stream.closed) continue;
+    const stdout = read.batches.flatMap((batch) =>
+      batch.parts.filter((part) => part.channel === "stdout")
+    ).map((part) => part.text).join("");
+    const reported = readAgentStream(stdout).durationMs;
+    const span = read.stream.archivedAt === null
+      ? null
+      : Date.parse(read.stream.archivedAt) - Date.parse(read.stream.createdAt);
+    const duration = reported ?? (span !== null && span >= 0 ? span : null);
+    if (duration !== null) total = (total ?? 0) + duration;
+  }
+  return total;
+}
+
+export type ArchiveCounts = Readonly<{ messages: number; tools: number }>;
+
+export function archiveCounts(steps: readonly SessionStep[]): ArchiveCounts {
+  return {
+    messages: steps.filter((step) => step.kind === "said").length,
+    tools: steps.filter((step) => step.kind === "used").length,
+  };
+}
+
+export function withArchivedOutput(
+  model: SessionThreadModel,
+  steps: readonly SessionStep[],
+): SessionThreadModel {
+  if (model.turns.length > 0 || steps.length === 0) return model;
+  return {
+    ...model,
+    turns: [{
+      message: null,
+      receipt: false,
+      steps,
+      usage: null,
+      counts: { steps: steps.length, files: 0, failed: 0 },
+    }],
+  };
+}
+
 /** Folder and file name of a path, so the folder can truncate and the name never. */
 export function splitPath(path: string): { folder: string; name: string } {
   const slash = path.lastIndexOf("/");
@@ -311,7 +809,9 @@ export function opensByDefault(
   turn: SessionTurn,
   isNewest: boolean,
   running: boolean,
+  archived = false,
 ): boolean {
+  if (archived) return false;
   return (isNewest && running) || turn.counts.failed > 0 ||
     turn.steps.some((step) => step.kind === "output" && step.errors);
 }
@@ -386,6 +886,30 @@ export const LIVE_SESSION_STATUSES: ReadonlySet<string> = new Set([
   "active",
   "waiting",
 ]);
+
+export type EmptyThreadCopy = Readonly<{
+  title:
+    | "session.thread.empty.finished"
+    | "session.thread.empty.failed"
+    | "session.thread.empty.stopped"
+    | "session.thread.empty.title";
+  body?: "session.thread.empty.body";
+}>;
+
+export function emptyThreadCopy(sessionStatus?: string): EmptyThreadCopy {
+  if (sessionStatus === undefined || LIVE_SESSION_STATUSES.has(sessionStatus)) {
+    return {
+      title: "session.thread.empty.title",
+      body: "session.thread.empty.body",
+    };
+  }
+  if (sessionStatus === "finished") {
+    return { title: "session.thread.empty.finished" };
+  }
+  return sessionStatus === "failed"
+    ? { title: "session.thread.empty.failed" }
+    : { title: "session.thread.empty.stopped" };
+}
 
 /** The session a step's thread shows: the newest one still running, else the newest. */
 export function pickSession<

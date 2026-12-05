@@ -884,8 +884,20 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "ed424e7dc771c66bb5493ca4133d2f39bb9af226",
+    "93e1eac1afb402fa770c1d02f7789d6444b53430",
   ];
+  const writtenReviseBase = "323016afb25960581c1cd3d5814d057050361984";
+  const writtenReviseDigest =
+    "sha256:c3792da320d1cbc63b27510f945c99d1a59c714bfdc9e7762e9a7ff4cfb1ddd8";
+  const stuckSeatBase = "39c99858767b09e034ef13bf71e7d91416540ff8";
+  const stuckSeatDigest =
+    "sha256:75d3f3e68ddf9375d8b58e61cd2267bb05332bbc77153f9c48489b8209b0791d";
+  const textContentBase = "9fa468fa6d9599570d28119f728d712099506098";
+  const textContentDigest =
+    "sha256:8f9c32c6285b99172709520e8c4373d97008279d173f6da79e10cfa107e876ee";
+  const teamLimitsBase = "ed424e7dc771c66bb5493ca4133d2f39bb9af226";
+  const teamLimitsDigest =
+    "sha256:002a8f891a5dde6b2c33167cb710ca2651a50f39d18807cf4dd0c6d686aa1434";
   const beforePersonSeatBase = "8188d3c87a25308f3891352e0e95720c39b8d2cd";
   const beforePersonSeatDigest =
     "sha256:928e2d816dd9fdeafbe0376291a94434ff26b72efb1204d0371a4189bb265541";
@@ -1028,7 +1040,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:002a8f891a5dde6b2c33167cb710ca2651a50f39d18807cf4dd0c6d686aa1434";
+    "sha256:b624ff7364e70a4927e583090fa7ba09ac7e364cb5e892d9ff34dd1f53803e5a";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1476,6 +1488,10 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    writtenRevise,
+    stuckSeat,
+    textContent,
+    teamLimits,
     beforePersonSeat,
     presetFileState,
     hiddenTarget,
@@ -1528,6 +1544,10 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      writtenRevise,
+      stuckSeat,
+      textContent,
+      teamLimits,
       beforePersonSeat,
       presetFileState,
       hiddenTarget,
@@ -1583,6 +1603,10 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[writtenReviseBase], writtenReviseDigest],
+      [[stuckSeatBase], stuckSeatDigest],
+      [[textContentBase], textContentDigest],
+      [[teamLimitsBase], teamLimitsDigest],
       [[beforePersonSeatBase], beforePersonSeatDigest],
       [[presetFileStateBase], presetFileStateDigest],
       [[hiddenTargetBase], hiddenTargetDigest],

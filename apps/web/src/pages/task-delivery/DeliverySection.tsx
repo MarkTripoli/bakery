@@ -29,6 +29,7 @@ import {
   type DeliveryModel,
   deliveryModel,
   namesNextStep,
+  offersMoreTries,
   type RunEnding,
 } from "./model.ts";
 import { useMerge } from "./use-merge.ts";
@@ -122,6 +123,7 @@ export function DeliverySection(
     limitStop = null,
     offline,
     onCardNamesNextStep,
+    onMoreTriesOffered,
     onOpenRules,
     onTellBakery,
     paused,
@@ -142,6 +144,7 @@ export function DeliverySection(
     onTellBakery: () => void;
     onOpenRules: () => void;
     onCardNamesNextStep: (named: boolean) => void;
+    onMoreTriesOffered: (offered: boolean) => void;
   }>,
 ) {
   const api = useBakeryApi();
@@ -361,6 +364,11 @@ export function DeliverySection(
   useEffect(() => {
     if (cardNamesNextStep !== null) onCardNamesNextStep(cardNamesNextStep);
   }, [cardNamesNextStep, onCardNamesNextStep]);
+  const moreTriesOffered = model !== null && model.visible &&
+    offersMoreTries(model.now, mayGiveMoreTries, moreTriesAction.phase);
+  useEffect(() => {
+    onMoreTriesOffered(moreTriesOffered);
+  }, [moreTriesOffered, onMoreTriesOffered]);
   // No changes yet: the section is not drawn at all.
   if (
     state === "ready" && model !== null && !model.visible &&

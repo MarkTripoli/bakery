@@ -1,3 +1,4 @@
+import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
 import { MAX_STORYBOARD_SCENES } from "./artifact-kinds.ts";
 import type {
   PresetMediaRead,
@@ -5,8 +6,6 @@ import type {
 } from "./workflow-presets.ts";
 
 type Json = Readonly<Record<string, unknown>>;
-
-const READ_ONLY_TOOLS = Object.freeze(["read", "grep", "glob"]);
 
 const BRIEF_REF = "$step.brief.artifact.versionId";
 const MEDIA_CONNECTION = "$input.media";
@@ -94,7 +93,7 @@ function agentStep(
     with: Object.freeze({
       prompt,
       ...budget,
-      allowedTools: READ_ONLY_TOOLS,
+      allowedTools: FREEFORM_READ_ONLY_TOOLS,
       ...extra,
     }),
   });
@@ -216,7 +215,7 @@ export const VIDEO_FACTORY_DEFINITION: WorkflowPresetDocument = Object.freeze({
         prompt:
           `Split the script into at most ${VIDEO_FACTORY_MAX_SCENES} scenes. Start each scene with a heading written "## Scene 1: What it shows", numbered from 1 with no gaps, where the title is one sentence describing the picture. Under each heading write its narration line and its length in seconds.`,
         ...WRITE_BUDGET,
-        allowedTools: READ_ONLY_TOOLS,
+        allowedTools: FREEFORM_READ_ONLY_TOOLS,
       }),
     }),
     Object.freeze({
