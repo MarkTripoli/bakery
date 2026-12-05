@@ -75,7 +75,7 @@ test.describe("Storybook assertion contracts", () => {
     await expect(rail.locator(".bakery-application-rail__label").first())
       .toHaveCSS("hyphens", "auto");
     await expect(rail.getByRole("link", { name: "Automations", exact: true }))
-      .toBeVisible();
+      .toHaveAttribute("aria-label", "Automations");
     expect(
       await rail.evaluate((node) => node.scrollWidth - node.clientWidth),
     ).toBeLessThanOrEqual(0);

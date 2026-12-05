@@ -52,6 +52,12 @@ export function isApplicationRailItemSelected(
     (href !== "/" && currentPath.startsWith(`${href}/`));
 }
 
+function nameWithoutBreakHints(label: ReactNode) {
+  return typeof label === "string" && label.includes("\u00ad")
+    ? label.replaceAll("\u00ad", "")
+    : undefined;
+}
+
 /** Primary navigation for authenticated product destinations. */
 export function ApplicationRail({
   items,
@@ -98,6 +104,7 @@ export function ApplicationRail({
       <li key={item.id}>
         <a
           aria-current={selected ? "page" : undefined}
+          aria-label={nameWithoutBreakHints(item.label)}
           className="bakery-application-rail__link"
           data-icon-only={iconOnly}
           href={item.href}
