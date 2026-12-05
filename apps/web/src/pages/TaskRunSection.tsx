@@ -42,6 +42,7 @@ import {
   durationText,
   mergeByTime,
   passName,
+  plainStepReason,
   publishRefusal,
   repeatedStepKeys,
   stepLabels,
@@ -229,8 +230,10 @@ export function TaskRunSection(
     landingStepId,
     onReviewStep,
     content = false,
+    startRun,
   }: {
     content?: boolean;
+    startRun?: ReactNode;
     onReviewStep?: () => void;
     taskId: string;
     runId: string;
@@ -258,6 +261,7 @@ export function TaskRunSection(
   const outputsRefused = guest && outputsRead.isError &&
     refuses(outputsRead.error);
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
   const [changed, setChanged] = useState<
     { readonly runId: string; readonly files: number } | null
   >(null);
@@ -618,6 +622,34 @@ export function TaskRunSection(
       case "blocked":
         return <BlockedNotice run={current} />;
       case "failed":
+        if (
+          content && startRun !== undefined && !current.seatLimitStop &&
+          !stoppedAtLimit(current.limitStop)
+        ) {
+          const failedStep = (steps.data?.items ?? []).find((step) =>
+            step.status === "failed"
+          );
+          const reason = failedStep
+            ? publishRefusal(failedStep) ?? plainStepReason(failedStep)
+            : undefined;
+          return (
+            <UI.Stack gap="compact">
+              {reason === undefined
+                ? null
+                : <UI.Text data-placement="line">{reason}</UI.Text>}
+              {restarting ? startRun : (
+                <UI.Inline>
+                  <UI.Button
+                    variant="secondary"
+                    onClick={() => setRestarting(true)}
+                  >
+                    {t("tasks.run.startNew")}
+                  </UI.Button>
+                </UI.Inline>
+              )}
+            </UI.Stack>
+          );
+        }
         return stoppedAtLimit(current.limitStop) ||
             (steps.data?.items ?? []).some((step) =>
               publishRefusal(step) !== undefined

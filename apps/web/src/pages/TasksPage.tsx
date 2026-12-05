@@ -21,6 +21,7 @@ import {
   conversationMessagesQueryOptions,
   questionsQueryOptions,
   repositoriesAllQueryOptions,
+  runStepsListQueryOptions,
   taskQueryOptions,
   tasksListQueryOptions,
 } from "../api/query.ts";
@@ -53,6 +54,7 @@ import type { TaskTargetFile } from "./task-targets/target-search.ts";
 import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
+import { artifactStepTitle, stepLabels } from "./task-timeline.ts";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
 import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
@@ -728,18 +730,7 @@ function Detail(
                 key={task.currentRunId}
                 taskId={id}
                 runId={task.currentRunId}
-                drafts={isContentTask(task)
-                  ? [
-                    {
-                      stepKey: "draft",
-                      label: t("tasks.artifactPane.draft.first"),
-                    },
-                    {
-                      stepKey: "revise",
-                      label: t("tasks.artifactPane.draft.revised"),
-                    },
-                  ]
-                  : undefined}
+                drafts={isContentTask(task) ? contentDrafts(t) : undefined}
                 connectivity={syncConnectivity}
               />
             </UI.Stack>
@@ -785,7 +776,15 @@ function Detail(
               onReviewStep={() => setReviewingStep(true)}
               onConnectivity={setSyncConnectivity}
               artifacts={task.currentRunId
-                ? <TaskArtifacts hideEmpty taskId={id} presentation="run" />
+                ? (
+                  <TaskArtifacts
+                    hideEmpty
+                    taskId={id}
+                    presentation="run"
+                    runId={task.currentRunId}
+                    drafts={isContentTask(task) ? contentDrafts(t) : undefined}
+                  />
+                )
                 : undefined}
             />
             {task.currentRunId ? null : <TaskArtifacts hideEmpty taskId={id} />}
@@ -896,6 +895,9 @@ function TaskLiveReads(
       <TaskRunSection
         key={runId}
         content={isContentTask(task)}
+        startRun={isContentTask(task)
+          ? <TaskStartRun key={task.id} task={task} />
+          : undefined}
         taskId={task.id}
         runId={runId}
         enabled={enabled}
@@ -1045,17 +1047,43 @@ function TaskOutputLink(
   );
 }
 
+function contentDrafts(t: ReturnType<typeof useI18n>["translate"]) {
+  return [
+    { stepKey: "draft", label: t("tasks.artifactPane.draft.first") },
+    { stepKey: "revise", label: t("tasks.artifactPane.draft.revised") },
+  ];
+}
+
 function TaskArtifacts(
-  { hideEmpty = false, taskId, presentation = "default" }: {
+  {
+    hideEmpty = false,
+    taskId,
+    presentation = "default",
+    runId = null,
+    drafts,
+  }: {
     /** Show nothing instead of the empty message when no artifact exists. */
     hideEmpty?: boolean;
     taskId: string;
     presentation?: "default" | "run";
+    runId?: string | null;
+    drafts?: readonly Readonly<{ stepKey: string; label: string }>[];
   },
 ) {
   const { translate: t } = useI18n();
   const scope = useProtectedScope();
   const api = useBakeryApi();
+  const runSteps = useQuery({
+    ...runStepsListQueryOptions(api, scope, runId ?? "", {
+      cursor: undefined,
+      limit: 25,
+    }),
+    enabled: runId !== null && presentation === "run",
+  });
+  const madeSteps = runSteps.data?.items ?? [];
+  const madeLabels = stepLabels(t, madeSteps);
+  const titleOf = (runStepId: string | null) =>
+    artifactStepTitle(runStepId, madeSteps, drafts, madeLabels);
   const online = useOnline();
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const query = useQuery(
@@ -1135,6 +1163,7 @@ function TaskArtifacts(
                     key={artifact.id}
                     taskId={taskId}
                     artifact={artifact}
+                    titleOf={titleOf}
                   />
                 )
                 : (

@@ -9449,5 +9449,6 @@
   "tasks.video.recutSlowLine": "⟦Çûŧ {number} ïš ŧàķïñĝ ļôñĝëŕ ŧĥàñ ûšûàļ ŧëšŧ çôþÿ ŧ⟧",
   "tasks.video.recutSlowHint": "⟦Çĥëçķ àĝàïñ ïñ à ƒëŵ ɱïñûŧëš. ŧëšŧ çôþ⟧",
   "tasks.video.readFailedShort": "⟦Çôûļðñ'ŧ ļôàð ŧĥë ṽïðëô. ŧëšŧ ç⟧",
-  "session.thread.empty.finished": "⟦Ŧĥïš šŧëþ ƒïñïšĥëð. Ɓàķëŕÿ ķëþŧ ñô ɱëššàĝëš ƒôŕ ïŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "session.thread.empty.finished": "⟦Ŧĥïš šŧëþ ƒïñïšĥëð. Ɓàķëŕÿ ķëþŧ ñô ɱëššàĝëš ƒôŕ ïŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.run.startNew": "⟦Šŧàŕŧ à ñëŵ ŕûñ ŧëš⟧"
 }

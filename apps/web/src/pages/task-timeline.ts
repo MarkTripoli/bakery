@@ -289,6 +289,22 @@ export function artifactPaneTitle(
     : pane.name;
 }
 
+export function artifactStepTitle(
+  runStepId: string | null,
+  steps: readonly Pick<RunStep, "id" | "stepKey">[],
+  drafts: readonly Readonly<{ stepKey: string; label: string }>[] | undefined,
+  labels: ReadonlyMap<string, string>,
+): { draftLabel: string | undefined; stepName: string | undefined } {
+  const made = runStepId === null
+    ? undefined
+    : steps.find((step) => step.id === runStepId);
+  if (made === undefined) return { draftLabel: undefined, stepName: undefined };
+  return {
+    draftLabel: drafts?.find((draft) => draft.stepKey === made.stepKey)?.label,
+    stepName: labels.get(made.id),
+  };
+}
+
 const LEADING_CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+:\s*/;
 const TRAILING_CODE = /\s*\([A-Za-z0-9]+_[A-Za-z0-9_]+\)(?=[.!?]?\s*$)/;
 const BARE_CODE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;

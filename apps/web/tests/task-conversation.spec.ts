@@ -6479,8 +6479,12 @@ test.describe("a written content task", () => {
       "Draft 1",
     ]);
     await expect(
-      page.getByRole("heading", { name: "Draft 2 (revised)", exact: true }),
+      page.getByRole("complementary", { name: "Artifact" }).getByRole(
+        "heading",
+        { name: "Draft 2 (revised)", exact: true },
+      ),
     ).toBeVisible();
+    await expect(page.getByText(/freeform-/)).toHaveCount(0);
     await still(page, "content-task-revised-draft");
     await versions.selectOption({ label: "Draft 1" });
     await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
@@ -6590,11 +6594,76 @@ test.describe("a written content task", () => {
     await expect(page.getByText("CLAUDE_HARNESS_EXIT_NONZERO")).toHaveCount(0);
     await expect(page.getByText("api_retry_events")).toHaveCount(0);
     await expect(
-      page.getByText("Send a message with Ask agent to try again.", {
-        exact: true,
-      }),
-    ).toBeVisible();
+      page.getByText("Send a message with Ask agent to try again."),
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toBeVisible();
     await still(page, "content-task-draft-failed");
+  });
+
+  test("Start a new run on a failed content run starts one with the Start run action (#442)", async ({ page }) => {
+    const state = await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", {
+          type: "about:blank",
+          title: "The Claude Code harness could not complete the bounded task",
+          status: 502,
+          detail: "claude exited with code 1.",
+          code: "CLAUDE_HARNESS_EXIT_NONZERO",
+          requestId: "00000000-0000-4000-8000-000000000443",
+          retryable: false,
+        }],
+      ],
+      { canWrite: true },
+      null,
+      "failed",
+    );
+    await page.route("**/v1/workflow-presets*", (route) =>
+      route.fulfill({
+        json: page_([presetRead({
+          id: "content-factory",
+          revision: 2,
+          digest: "a".repeat(64),
+          nameKey: "workflowPresets.contentFactory.name",
+          steps: [{ id: "draft", uses: "agent.work" }],
+          acceptsTarget: false,
+          defaultBudgetLimitUsd: "5.00",
+          availability: {
+            minimumBudgetLimitUsd: null,
+            status: "ready",
+            reasons: [],
+          },
+        })]),
+      }));
+    const started: unknown[] = [];
+    const nextRunId = contentUuid(99);
+    await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      started.push(route.request().postDataJSON());
+      state.task = { ...state.task, currentRunId: nextRunId };
+      return route.fulfill({
+        status: 201,
+        json: { ...runFixture("running"), id: nextRunId },
+      });
+    });
+    const line = page.locator('[data-placement="line"]', {
+      hasText: "claude exited with code 1.",
+    });
+    await expect(line).toBeVisible();
+    await page.getByRole("button", { name: "Start a new run" }).click();
+    await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+      label: "Written content",
+    });
+    await page.getByRole("button", { name: "Start run", exact: true }).click();
+    await expect.poll(() => started.length).toBe(1);
+    expect(started[0]).toMatchObject({
+      presetId: "content-factory",
+      executionMode: "cloud_only",
+    });
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toHaveCount(0);
   });
 
   test("a content run reads its media once and keeps the answer (#442)", async ({ page }) => {

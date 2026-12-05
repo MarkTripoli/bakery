@@ -3,6 +3,7 @@ import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
 import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
   artifactPaneTitle,
+  artifactStepTitle,
   mergeByTime,
   stepLabels,
   stepTimelineEvents,
@@ -295,6 +296,35 @@ Deno.test("the artifact pane is headed by the draft, else the step, never the wo
     "release-notes.md",
   );
   assertEquals(artifactPaneTitle({ name: fileName }), undefined);
+});
+
+Deno.test("a run artifact card is named by its draft, else its step (#442)", () => {
+  const steps = [
+    step("d", { stepKey: "draft" }),
+    step("r", { stepKey: "review" }),
+    step("v", { stepKey: "revise" }),
+  ];
+  const drafts = [
+    { stepKey: "draft", label: "Draft 1" },
+    { stepKey: "revise", label: "Draft 2 (revised)" },
+  ];
+  const labels = new Map([["d", "Draft"], ["r", "Review"], ["v", "Revise"]]);
+  assertEquals(artifactStepTitle("v", steps, drafts, labels), {
+    draftLabel: "Draft 2 (revised)",
+    stepName: "Revise",
+  });
+  assertEquals(artifactStepTitle("r", steps, drafts, labels), {
+    draftLabel: undefined,
+    stepName: "Review",
+  });
+  assertEquals(artifactStepTitle("x", steps, drafts, labels), {
+    draftLabel: undefined,
+    stepName: undefined,
+  });
+  assertEquals(artifactStepTitle(null, steps, undefined, labels), {
+    draftLabel: undefined,
+    stepName: undefined,
+  });
 });
 
 Deno.test("a real harness fault shows its detail without the retry log or raw fields (#442)", () => {
