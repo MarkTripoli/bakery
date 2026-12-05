@@ -113,7 +113,7 @@ async function open(page: Page, memory: Memory, path = PAGE) {
 const section = (page: Page) => page.getByTestId("workflow-seat-memory");
 const rows = (page: Page) => section(page).locator("[data-memory-entry]");
 const picker = (page: Page) =>
-  section(page).getByLabel("Seat", { exact: true });
+  section(page).getByRole("combobox", { name: "Seat", exact: true });
 const many = (count: number) =>
   Array.from({ length: count }, (_, index) => entry(index + 1));
 
