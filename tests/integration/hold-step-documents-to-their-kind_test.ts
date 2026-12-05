@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
 import { answer, claimAt, TWO_PHASE_PLAN } from "../helpers/claim-plan-step.ts";
 import {
   apiCall,
@@ -192,6 +192,9 @@ Deno.test("an organization's own kind holds a step whose output slot names it (#
     assertEquals(await boundKinds(fixture), [{ key: "draft", revision: 1 }]);
   }, { env: presetBudgetEnv }));
 
+const servedText = (input: { contentBase64?: string }) =>
+  atob(input.contentBase64 ?? "");
+
 const freeform = (
   id: string,
   role: "writer" | "reviewer",
@@ -212,7 +215,14 @@ const freeform = (
   },
 });
 
-async function notesThenReviewStep(fixture: WorkerFixture) {
+async function notesThenReviewStep(
+  fixture: WorkerFixture,
+  later: readonly ReturnType<typeof freeform>[] = [
+    freeform("look", "reviewer", "notes", {
+      inputs: [{ name: "notes", from: "$step.notes.outputs.notes" }],
+    }),
+  ],
+) {
   const agent = await seedFundedCodingAgent(fixture, fixture, "notes");
   const repository = await onboardObserved(
     fixture,
@@ -244,9 +254,7 @@ async function notesThenReviewStep(fixture: WorkerFixture) {
       freeform("notes", "writer", "brief", {
         outputs: [{ name: "notes", kind: "closed-note" }],
       }),
-      freeform("look", "reviewer", "notes", {
-        inputs: [{ name: "notes", from: "$step.notes.outputs.notes" }],
-      }),
+      ...later,
     ],
   });
   const run = await expectJson<{ id: string }>(
@@ -386,6 +394,44 @@ Deno.test("a reviewer step is refused an organization's writers-only document wh
     assert(passed.status === "completed", JSON.stringify(passed));
     await over.complete(passed);
     await assertReviewRefused(fixture, over);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a later step is served the same documents its admission would allow (#429)", () =>
+  withWorkerFixture(async (fixture) => {
+    await expectJson(
+      await publishKind(fixture, "closed-note", { readableBy: "writers" }),
+      201,
+    );
+    await expectJson(await publishKind(fixture, "open-note"), 201);
+    const notes = await notesThenReviewStep(fixture, [
+      freeform("pass", "writer", "notes", {
+        inputs: [{ name: "notes", from: "$step.notes.outputs.notes" }],
+        outputs: [{ name: "summary", kind: "open-note" }],
+      }),
+      freeform("look", "reviewer", "pass", {
+        inputs: [{ name: "summary", from: "$step.pass.outputs.summary" }],
+      }),
+    ]);
+    await notes.complete(await answer(notes, "Private note."));
+
+    const pass = await notes.claimNext("pass");
+    const [held] = (await pass.readContext()).inputs;
+    assertEquals(servedText(held), "Private note.");
+    const length = "Private note.".length;
+    assertEquals(
+      (await pass.readRange(held.artifactVersionId, length)).length,
+      length,
+    );
+    await pass.complete(await answer(pass, "Open summary."));
+
+    const look = await notes.claimNext("look");
+    assertEquals((await look.readContext()).inputs.map(servedText), [
+      "Open summary.",
+    ]);
+    const refusal = await assertRejects(() =>
+      look.readRange(held.artifactVersionId, length)
+    );
+    assertEquals((refusal as { status?: number }).status, 404);
   }, { env: presetBudgetEnv }));
 
 async function deliverPlanStep(fixture: WorkerFixture) {

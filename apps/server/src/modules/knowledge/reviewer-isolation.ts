@@ -32,7 +32,11 @@ export function reviewerIsolationOf(
   if (session === undefined) return Promise.resolve(null);
   const known = memo.get(session);
   if (known !== undefined) return known;
-  const found = lookUp(tx, organizationId, session.attemptId);
+  const found = reviewerIsolationOfAttempt(
+    tx,
+    organizationId,
+    session.attemptId,
+  );
   memo.set(session, found);
   return found;
 }
@@ -59,7 +63,7 @@ export async function reviewerStepsAmong<
   );
 }
 
-async function lookUp(
+export async function reviewerIsolationOfAttempt(
   tx: Query,
   organizationId: string,
   attemptId: string,
