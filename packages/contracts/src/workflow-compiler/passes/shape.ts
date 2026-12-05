@@ -222,6 +222,7 @@ const ROUTE_SEAT_OMITTED: ReadonlySet<string> = new Set([
 const ROUTE_SEAT_KEYS: ReadonlySet<string> = new Set([
   ...[...ACTION_KEYS].filter((key) => !ROUTE_SEAT_OMITTED.has(key)),
   "handsTo",
+  "capacity",
 ]);
 export const ROUTE_RESERVED_IDS: ReadonlySet<string> = new Set([
   "escalate",
@@ -1699,6 +1700,19 @@ function shapeRouteSeat(
       handsTo = targets as string[];
     }
   }
+  let capacity: number | undefined;
+  if (Object.hasOwn(raw, "capacity")) {
+    const authored = raw["capacity"];
+    if (
+      typeof authored !== "number" || !Number.isInteger(authored) ||
+      authored < 1 || authored > WORKFLOW_COMPILER_LIMITS.routeSeatCapacity
+    ) {
+      report(context, [...path, "capacity"], "route_shape_invalid");
+      failed = true;
+    } else {
+      capacity = authored;
+    }
+  }
   if (!Object.hasOwn(raw, "uses")) {
     report(context, [...path, "uses"], "field_missing");
     failed = true;
@@ -1706,7 +1720,9 @@ function shapeRouteSeat(
   if (failed || id === undefined || !handsTo) return undefined;
   const action: Raw = Object.create(null);
   for (const key of Object.keys(raw)) {
-    if (key !== "handsTo" && !ROUTE_SEAT_OMITTED.has(key)) {
+    if (
+      key !== "handsTo" && key !== "capacity" && !ROUTE_SEAT_OMITTED.has(key)
+    ) {
       action[key] = raw[key];
     }
   }
@@ -1714,7 +1730,11 @@ function shapeRouteSeat(
   const step = shapeAction(context, action, path, id, [], undefined);
   if (!step) return undefined;
   context.locations.set(step, path);
-  return { handsTo: [...handsTo].sort(), step };
+  return {
+    handsTo: [...handsTo].sort(),
+    ...(capacity === undefined ? {} : { capacity }),
+    step,
+  };
 }
 
 function checkRouteGraph(

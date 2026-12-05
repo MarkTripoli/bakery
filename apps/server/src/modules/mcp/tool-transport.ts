@@ -14,6 +14,7 @@ import {
   type McpTransport,
 } from "./discovery-transport.ts";
 import type { McpToolTransport } from "./invoke.ts";
+import { providerMessageFrom } from "../effects/schema.ts";
 
 /**
  * The call half of a remote MCP connection (#435, chapter 25 section 15.4): the
@@ -32,29 +33,44 @@ import type { McpToolTransport } from "./invoke.ts";
 export const MCP_CALL_MAX_RESULT_BYTES = 256 * 1024;
 
 /** Why a call failed, as a fixed vocabulary a person can act on. */
-export type McpToolCallFailure =
-  | "connection_unavailable"
-  | "transport_unsupported"
-  | "config_missing_placeholder"
-  | "endpoint_invalid"
-  | "refused_address"
-  | "timeout"
-  | "network_error"
-  | "response_too_large"
-  | "auth_rejected"
-  | "endpoint_not_found"
-  | "redirect_refused"
-  | "http_status"
-  | "invalid_response"
-  | "server_error"
-  | "tool_failed"
-  | "result_too_large";
+export const MCP_TOOL_CALL_FAILURES = [
+  "connection_unavailable",
+  "transport_unsupported",
+  "config_missing_placeholder",
+  "endpoint_invalid",
+  "refused_address",
+  "timeout",
+  "network_error",
+  "response_too_large",
+  "auth_rejected",
+  "endpoint_not_found",
+  "redirect_refused",
+  "http_status",
+  "invalid_response",
+  "server_error",
+  "tool_failed",
+  "result_too_large",
+] as const;
+
+export type McpToolCallFailure = typeof MCP_TOOL_CALL_FAILURES[number];
 
 export class McpToolCallError extends Error {
-  constructor(readonly reason: McpToolCallFailure) {
+  constructor(
+    readonly reason: McpToolCallFailure,
+    readonly providerMessage: string | null = null,
+    readonly providerCostUsd: number | null = null,
+  ) {
     super(reason);
     this.name = "McpToolCallError";
   }
+}
+
+function reportedCostOf(content: unknown): number | null {
+  if (!isRecord(content)) return null;
+  const cost = content.costUsd;
+  return typeof cost === "number" && Number.isFinite(cost) && cost >= 0
+    ? cost
+    : null;
 }
 
 type ConnectionRow = {
@@ -71,7 +87,9 @@ export function createRemoteMcpToolTransport(deps: {
   secretsKey: SecretsKeyConfig | undefined;
   transport: McpTransport;
   deadlineMs?: number;
+  maxResultBytes?: number;
 }): McpToolTransport {
+  const maxResultBytes = deps.maxResultBytes ?? MCP_CALL_MAX_RESULT_BYTES;
   return {
     async invoke(input) {
       // Everything the exchange needs is read first and the transaction ends
@@ -174,20 +192,24 @@ export function createRemoteMcpToolTransport(deps: {
           : { "mcp-session-id": init.response.sessionId }),
       };
       await post({ method: "notifications/initialized" });
+      await input.onSend?.();
       const called = await call(2, "tools/call", {
         name: input.toolName,
         arguments: input.arguments,
       });
-      // The tool ran and said it failed: the step fails, whatever text it left.
       if (called.result.isError === true) {
-        throw new McpToolCallError("tool_failed");
+        throw new McpToolCallError(
+          "tool_failed",
+          providerMessageFrom(textOf(called.result.content)),
+          reportedCostOf(called.result.structuredContent),
+        );
       }
       const answer = isRecord(called.result.structuredContent)
         ? called.result.structuredContent
         : { content: called.result.content ?? [] };
       if (
         new TextEncoder().encode(JSON.stringify(answer)).length >
-          MCP_CALL_MAX_RESULT_BYTES
+          maxResultBytes
       ) throw new McpToolCallError("result_too_large");
       return answer;
     },
@@ -196,3 +218,12 @@ export function createRemoteMcpToolTransport(deps: {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
+
+function textOf(content: unknown): string | null {
+  if (!Array.isArray(content)) return null;
+  return content.flatMap((part) =>
+    isRecord(part) && part.type === "text" && typeof part.text === "string"
+      ? [part.text]
+      : []
+  ).join("\n");
+}

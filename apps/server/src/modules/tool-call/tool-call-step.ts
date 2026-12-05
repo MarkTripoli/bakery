@@ -11,10 +11,15 @@ import {
   createEffectExecutor,
   type EffectExecutorDeps,
 } from "../effects/index.ts";
+import { providerMessageOf } from "../effects/schema.ts";
 import { type McpAsyncForm, parseMcpAsyncForm } from "../mcp/async-form.ts";
-import { createMcpEffectPort } from "../mcp/effect-port.ts";
+import { createMcpEffectPort, mcpWriteFailure } from "../mcp/effect-port.ts";
+import { providerFailureClass } from "../catalog/integration-provider-outcome.ts";
 import { invokeMcpTool, type McpInvokeDeps } from "../mcp/invoke.ts";
-import { McpToolCallError } from "../mcp/tool-transport.ts";
+import {
+  McpToolCallError,
+  type McpToolCallFailure,
+} from "../mcp/tool-transport.ts";
 import { toRunEnvironment } from "../work/run-environment.ts";
 import {
   connectionInvokeDeps,
@@ -25,6 +30,18 @@ import type {
   EngineStepResult,
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
+import type { ReturnedFileLimits } from "@bakery/config";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import {
+  createFileHold,
+  DEFAULT_RETURNED_FILE_LIMITS,
+  liftingTransport,
+  readReturnedFile,
+  saveReturnedFile,
+  splitReturnedFile,
+  withoutServerFileMarker,
+} from "./returned-file.ts";
+import { reportedToolCostMicroUsd } from "../work/budget.ts";
 
 /**
  * The `tool.call` step (#435, docs/technical-design/25-one-engine.md 15.4): one
@@ -72,6 +89,10 @@ export type ToolCallStepDeps = Readonly<{
     organizationId: string,
     connectionId: string,
   ) => Promise<ToolConnectionKind | null>;
+  blobStore?: OrganizationBlobStore;
+  returnedFile?: ReturnedFileLimits;
+  fileFetch?: typeof fetch;
+  sendState?: ToolCallSendState;
 }>;
 
 export const TOOL_CALL_ACTION = "tool.call";
@@ -83,8 +104,104 @@ export function toolCallEffectKey(
   return `${request.runId}:${request.stepKey}:${request.iteration}`;
 }
 
-function failed(code: string, message: string): EngineStepResult {
+export const TOOL_CALL_FAILURES = [
+  "TOOL_CALL_ACTION_UNKNOWN",
+  "TOOL_CALL_INPUT_INVALID",
+  "TOOL_CALL_CONNECTION_NOT_FOUND",
+  "TOOL_CALL_MCP_UNAVAILABLE",
+  "TOOL_CALL_MCP_NOT_PINNED",
+  "TOOL_CALL_MCP_CLASSIFICATION_STALE",
+  "TOOL_CALL_MCP_OFFLINE",
+  "TOOL_CALL_MCP_STEP_UNKNOWN",
+  "TOOL_CALL_MCP_RECONCILE_UNPINNED",
+  "TOOL_CALL_MCP_ASYNC_UNPINNED",
+  "TOOL_CALL_MCP_REFUSED",
+  "TOOL_CALL_MCP_CREDENTIAL_REVOKED",
+  "TOOL_CALL_ARGUMENTS_REFUSED",
+  "TOOL_CALL_REFUSED",
+  "TOOL_CALL_PROVIDER_FAILED",
+  "TOOL_CALL_FILE_MISSING",
+  "TOOL_CALL_FILE_REFUSED_SHAPE",
+  "TOOL_CALL_FILE_PROBE_REFUSED",
+  "TOOL_CALL_FILE_REFUSED",
+] as const;
+
+export type ToolCallFailure = typeof TOOL_CALL_FAILURES[number];
+
+export function toolCallFailed(
+  failure: ToolCallFailure,
+  message: string,
+  detail?: string,
+): EngineStepResult {
+  const code = detail === undefined
+    ? failure
+    : `${failure}_${detail.toUpperCase()}`;
   return { kind: "failed", code, message };
+}
+
+export function settleToolCallFailure(
+  result: EngineStepResult,
+  sent: boolean,
+): EngineStepResult {
+  return result.kind === "failed" ? { ...result, freesHold: !sent } : result;
+}
+
+export function mcpCallFailed(reason: McpToolCallFailure): EngineStepResult {
+  const code = `TOOL_CALL_MCP_${reason.toUpperCase()}`;
+  return {
+    kind: "failed",
+    code,
+    message: "The MCP server did not give a usable answer.",
+  };
+}
+
+function providerFailed(error: StandardError): EngineStepResult {
+  const failed = toolCallFailed(
+    "TOOL_CALL_PROVIDER_FAILED",
+    "The service did not finish the request.",
+    refusalCode(error),
+  );
+  return providerFailureClass(error)?.kind === "rejected"
+    ? refusedByProvider(failed, null)
+    : failed;
+}
+
+const DEFINITE_EFFECT_FAILURES: ReadonlySet<string> = new Set([
+  "provider_rejected",
+  "async_poll_failed",
+]);
+
+export function refusedByProvider(
+  result: EngineStepResult,
+  reported: unknown,
+): EngineStepResult {
+  return result.kind === "failed"
+    ? { ...result, providerRefused: { reported } }
+    : result;
+}
+
+function effectFailed(
+  effect: Readonly<{ failureCode: string | null; safeResult: unknown }>,
+  message: string,
+): EngineStepResult {
+  const failed = toolCallEffectFailed(message);
+  return effect.failureCode !== null &&
+      DEFINITE_EFFECT_FAILURES.has(effect.failureCode)
+    ? refusedByProvider(failed, effect.safeResult)
+    : failed;
+}
+
+export function fileFailureAfterSend(
+  failed: EngineStepResult,
+  answer: unknown,
+): EngineStepResult {
+  return reportedToolCostMicroUsd(answer) === null
+    ? failed
+    : refusedByProvider(failed, answer);
+}
+
+export function toolCallEffectFailed(message: string): EngineStepResult {
+  return { kind: "failed", code: "TOOL_CALL_EFFECT_FAILED", message };
 }
 
 /** The reason a refusal carries, when it is a fixed lower-case token; otherwise the error code. */
@@ -124,23 +241,113 @@ function actionResultSchema(): { parse(value: unknown): unknown } {
   return schema;
 }
 
+const SENT_AT = "toolCallSentAt";
+
+export type ToolCallSendState = Readonly<{
+  markStep(request: EngineStepRequest): Promise<void>;
+  markStepId(organizationId: string, runStepId: string): Promise<void>;
+  wasSent(request: EngineStepRequest): Promise<boolean>;
+  credentialRevoked(
+    organizationId: string,
+    connectionId: string,
+  ): Promise<boolean>;
+}>;
+
+export function postgresToolCallSendState(
+  database: PgDatabase,
+): ToolCallSendState {
+  const stamp =
+    `dispatch = coalesce(dispatch, '{}'::jsonb) || jsonb_build_object('${SENT_AT}', clock_timestamp())`;
+  return {
+    async markStep(request: EngineStepRequest): Promise<void> {
+      await withPgTransaction(database, async (tx) => {
+        await tx.query(
+          `update bakery.run_steps set ${stamp}
+            where organization_id = $1 and run_id = $2 and step_key = $3
+              and iteration = $4
+              and not coalesce(dispatch ? '${SENT_AT}', false)`,
+          [
+            request.organizationId,
+            request.runId,
+            request.stepKey,
+            request.iteration,
+          ],
+        );
+      });
+    },
+    async markStepId(organizationId: string, runStepId: string): Promise<void> {
+      await withPgTransaction(database, async (tx) => {
+        await tx.query(
+          `update bakery.run_steps set ${stamp}
+            where organization_id = $1 and id = $2
+              and not coalesce(dispatch ? '${SENT_AT}', false)`,
+          [organizationId, runStepId],
+        );
+      });
+    },
+    async wasSent(request: EngineStepRequest): Promise<boolean> {
+      return await withPgTransaction(database, async (tx) => {
+        const found = await tx.query<{ sent: boolean }>(
+          `select coalesce(dispatch ? '${SENT_AT}', false) as sent
+             from bakery.run_steps
+            where organization_id = $1 and run_id = $2 and step_key = $3
+              and iteration = $4`,
+          [
+            request.organizationId,
+            request.runId,
+            request.stepKey,
+            request.iteration,
+          ],
+        );
+        return found.rows[0]?.sent === true;
+      });
+    },
+    credentialRevoked: (organizationId, connectionId) =>
+      withPgTransaction(database, async (tx) => {
+        const found = await tx.query(
+          `select 1 from bakery.mcp_connections connection
+         join bakery.secrets secret
+           on secret.organization_id = connection.organization_id
+          and secret.id = connection.secret_id
+        where connection.organization_id = $1 and connection.id = $2
+          and secret.revoked_at is not null`,
+          [organizationId, connectionId],
+        );
+        return found.rows.length > 0;
+      }),
+  };
+}
+
 export function createToolCallStepRunner(
   deps: ToolCallStepDeps,
 ): EngineStepRunner {
+  const sends = deps.sendState ?? postgresToolCallSendState(deps.database);
   const connection = connectionInvokeDeps(deps.registry, deps.providerRequests);
   const kindOf = deps.connectionKind ?? postgresConnectionKind(deps.database);
+  const fileLimits = deps.returnedFile ?? DEFAULT_RETURNED_FILE_LIMITS;
+  const fileHold = createFileHold(deps.blobStore);
+  const mcpDeps = deps.mcp === undefined ? undefined : {
+    ...deps.mcp,
+    transport: liftingTransport(deps.mcp.transport, fileLimits, fileHold),
+  };
   // The ledger that carries a write to an MCP tool: the same executor an
   // integration write uses, with the MCP port beside the integration registry.
-  const mcpExecutor = deps.mcp === undefined
-    ? undefined
-    : createEffectExecutor({
+  const mcpExecutor = mcpDeps === undefined ? undefined : createEffectExecutor({
+    database: deps.database,
+    registry: deps.registry,
+    snapshotsFor: connection.snapshotsFor,
+    providerRequests: deps.providerRequests,
+    mcp: createMcpEffectPort({
       database: deps.database,
-      registry: deps.registry,
-      snapshotsFor: connection.snapshotsFor,
-      providerRequests: deps.providerRequests,
-      mcp: createMcpEffectPort({ database: deps.database, mcp: deps.mcp }),
-      ...deps.effects,
-    });
+      mcp: mcpDeps,
+      onSend: async (effect) => {
+        if (effect.runStepId !== null) {
+          await sends.markStepId(effect.organizationId, effect.runStepId);
+        }
+      },
+    }),
+    ...deps.effects,
+  });
 
   /**
    * A tool on an MCP connection. The step must have been pinned at publish (the
@@ -159,8 +366,26 @@ export function createToolCallStepRunner(
     request: EngineStepRequest,
     input: { connectionId: string; tool: string; arguments: unknown },
   ): Promise<EngineStepResult> {
-    if (deps.mcp === undefined) {
-      return failed(
+    const result = await sendMcp(request, input);
+    if (
+      result.kind !== "failed" || await sends.wasSent(request) ||
+      !(await sends.credentialRevoked(
+        request.organizationId,
+        input.connectionId,
+      ))
+    ) return result;
+    return toolCallFailed(
+      "TOOL_CALL_MCP_CREDENTIAL_REVOKED",
+      "The connection's credential was revoked, so the call was not sent.",
+    );
+  }
+
+  async function sendMcp(
+    request: EngineStepRequest,
+    input: { connectionId: string; tool: string; arguments: unknown },
+  ): Promise<EngineStepResult> {
+    if (mcpDeps === undefined) {
+      return toolCallFailed(
         "TOOL_CALL_MCP_UNAVAILABLE",
         "This server has no MCP tool broker configured.",
       );
@@ -169,7 +394,7 @@ export function createToolCallStepRunner(
       input.arguments === null || typeof input.arguments !== "object" ||
       Array.isArray(input.arguments)
     ) {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_INPUT_INVALID",
         "An MCP tool call takes its arguments as an object.",
       );
@@ -240,7 +465,7 @@ export function createToolCallStepRunner(
       };
     });
     if (facts === null) {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_MCP_NOT_PINNED",
         "This step was not pinned to an MCP tool when its version was published.",
       );
@@ -249,7 +474,7 @@ export function createToolCallStepRunner(
       facts.classifiedAgainst !== null &&
       facts.classifiedAgainst !== facts.pinnedDigest
     ) {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_MCP_CLASSIFICATION_STALE",
         "The tool was classified against a different snapshot than the step pinned.",
       );
@@ -257,7 +482,7 @@ export function createToolCallStepRunner(
     // An offline run may reach nothing outside (#427), so no tool of an MCP
     // server is sent from it, read or write.
     if (facts.environment !== "live") {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_MCP_OFFLINE",
         "This run is offline, so it cannot call a tool on an MCP server.",
       );
@@ -276,7 +501,7 @@ export function createToolCallStepRunner(
       });
     }
     try {
-      const result = await invokeMcpTool(deps.mcp, {
+      const result = await invokeMcpTool(mcpDeps, {
         organizationId: request.organizationId,
         actorRef: request.requestedBy,
         connectionId: input.connectionId,
@@ -287,6 +512,7 @@ export function createToolCallStepRunner(
         workflowVersionId: facts.versionId,
         stepKey,
         startedByPrincipalId: request.requestedBy,
+        onSend: () => sends.markStep(request),
       });
       return {
         kind: "completed",
@@ -299,15 +525,17 @@ export function createToolCallStepRunner(
       };
     } catch (error) {
       if (error instanceof McpToolCallError) {
-        return failed(
-          `TOOL_CALL_MCP_${error.reason.toUpperCase()}`,
-          "The MCP server did not give a usable answer.",
-        );
+        const failed = mcpCallFailed(error.reason);
+        return mcpWriteFailure(error).kind === "rejected"
+          ? refusedByProvider(failed, { costUsd: error.providerCostUsd })
+          : failed;
       }
       if (!(error instanceof StandardError)) throw error;
-      return failed(
-        `TOOL_CALL_MCP_REFUSED_${refusalCode(error).toUpperCase()}`,
+      if (await sends.wasSent(request)) return providerFailed(error);
+      return toolCallFailed(
+        "TOOL_CALL_MCP_REFUSED",
         "The call was refused before anything was sent.",
+        refusalCode(error),
       );
     }
   }
@@ -333,13 +561,13 @@ export function createToolCallStepRunner(
     }>,
   ): Promise<EngineStepResult> {
     if (mcpExecutor === undefined) {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_MCP_UNAVAILABLE",
         "This server has no MCP tool broker configured.",
       );
     }
     if (write.runStepId === null) {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_MCP_STEP_UNKNOWN",
         "The run has no step row for this call, so its write cannot be recorded.",
       );
@@ -350,7 +578,7 @@ export function createToolCallStepRunner(
       write.effectClass === "write_reconcilable" &&
       (write.pairedRead === null || !write.allowed.includes(write.pairedRead))
     ) {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_MCP_RECONCILE_UNPINNED",
         "The read paired with this write is not pinned to the step, so an unproven write could not be confirmed.",
       );
@@ -360,7 +588,7 @@ export function createToolCallStepRunner(
       (write.asyncForm === null ||
         !write.allowed.includes(write.asyncForm.pollTool))
     ) {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_MCP_ASYNC_UNPINNED",
         "This step was published before its tool was an asynchronous write, so its poll is not pinned.",
       );
@@ -403,11 +631,10 @@ export function createToolCallStepRunner(
             }),
           };
         case "failed":
-          return failed(
-            "TOOL_CALL_EFFECT_FAILED",
-            `The MCP server did not take the write (${
-              ran.effect.failureCode ?? "refused"
-            }).`,
+          return effectFailed(
+            ran.effect,
+            providerMessageOf(ran.effect.safeResult) ??
+              "The service did not finish the request.",
           );
         default:
           // In flight, uncertain or scheduled for another try: the engine looks
@@ -417,9 +644,11 @@ export function createToolCallStepRunner(
       }
     } catch (error) {
       if (!(error instanceof StandardError)) throw error;
-      return failed(
-        `TOOL_CALL_MCP_REFUSED_${refusalCode(error).toUpperCase()}`,
+      if (await sends.wasSent(request)) return providerFailed(error);
+      return toolCallFailed(
+        "TOOL_CALL_MCP_REFUSED",
         "The write was refused before anything was sent.",
+        refusalCode(error),
       );
     }
   }
@@ -427,7 +656,7 @@ export function createToolCallStepRunner(
   async function run(request: EngineStepRequest): Promise<EngineStepResult> {
     const parsed = contractSchemas.ToolCallInput.safeParse(request.input);
     if (!parsed.success) {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_INPUT_INVALID",
         "The step input does not match the tool call contract.",
       );
@@ -435,14 +664,14 @@ export function createToolCallStepRunner(
     const input = parsed.data;
     const kind = await kindOf(request.organizationId, input.connectionId);
     if (kind === null) {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_CONNECTION_NOT_FOUND",
         "The organization has no connection with that id.",
       );
     }
     if (kind === "mcp") return await runMcp(request, input);
     if (input.toolVersion === undefined || input.resourceId === undefined) {
-      return failed(
+      return toolCallFailed(
         "TOOL_CALL_INPUT_INVALID",
         "An integration tool call names the pinned tool version and the resource.",
       );
@@ -458,12 +687,23 @@ export function createToolCallStepRunner(
     const snapshotsFor = deps.snapshots === undefined
       ? connection.snapshotsFor
       : () => deps.snapshots!;
+    const providerRequests: ProviderRequestPort = {
+      request: (bound, ref, input, allowed, signal) =>
+        deps.providerRequests.request(
+          bound,
+          ref,
+          input,
+          allowed,
+          signal,
+          () => sends.markStep(request),
+        ),
+    };
     try {
       const result = await invokeIntegration({
         database: deps.database,
         registry: deps.registry,
         snapshotsFor,
-        providerRequests: deps.providerRequests,
+        providerRequests,
         snapshots,
         ...deps.effects,
       }, {
@@ -484,8 +724,8 @@ export function createToolCallStepRunner(
           case "confirmed":
             break;
           case "failed":
-            return failed(
-              "TOOL_CALL_EFFECT_FAILED",
+            return effectFailed(
+              result.run.effect,
               "The provider did not accept the write.",
             );
           default:
@@ -494,37 +734,134 @@ export function createToolCallStepRunner(
             return { kind: "pending" };
         }
       }
+      const response = toConnectionInvokeResponse(result);
       return {
         kind: "completed",
-        output: actionResultSchema().parse(toConnectionInvokeResponse(result)),
+        output: actionResultSchema().parse({
+          ...response,
+          result: withoutServerFileMarker(response.result),
+        }),
       };
     } catch (error) {
       if (!(error instanceof StandardError)) throw error;
+      if (await sends.wasSent(request)) return providerFailed(error);
       if (error.code === "UNPROCESSABLE") {
-        return failed(
+        return toolCallFailed(
           "TOOL_CALL_ARGUMENTS_REFUSED",
           "The call was refused before anything was sent: the tool or its arguments are not valid.",
         );
       }
-      return failed(
-        `TOOL_CALL_REFUSED_${refusalCode(error).toUpperCase()}`,
+      return toolCallFailed(
+        "TOOL_CALL_REFUSED",
         "The connection refused the call.",
+        refusalCode(error),
       );
+    }
+  }
+
+  async function probeVerdictOf(
+    organizationId: string,
+    versionId: string,
+  ): Promise<{ status: string; reason: string | null }> {
+    return await withPgTransaction(deps.database, async (tx) => {
+      const found = await tx.query<
+        { status: string; reason: string | null }
+      >(
+        `select publication_status as status, refused_reason as reason
+           from bakery.artifact_versions
+          where organization_id = $1 and id = $2`,
+        [organizationId, versionId],
+      );
+      return found.rows[0] ?? { status: "refused", reason: null };
+    });
+  }
+
+  async function keepReturnedFile(
+    request: EngineStepRequest,
+    result: EngineStepResult,
+  ): Promise<EngineStepResult> {
+    const declared = request.declaredOutput;
+    if (declared === undefined || result.kind !== "completed") return result;
+    const output = result.output as Record<string, unknown>;
+    const afterPaidSend = (failed: EngineStepResult) =>
+      fileFailureAfterSend(failed, output.result);
+    const split = splitReturnedFile(output.result);
+    if (split === "missing") {
+      return afterPaidSend(toolCallFailed(
+        "TOOL_CALL_FILE_MISSING",
+        "The step saves the tool's file, and the tool returned none.",
+      ));
+    }
+    if (split === "refused") {
+      return afterPaidSend(toolCallFailed(
+        "TOOL_CALL_FILE_REFUSED_SHAPE",
+        "The tool's file must be one base64 file or one https link, with a media type.",
+      ));
+    }
+    const releaseHeld = () => {
+      if ("heldId" in split.file) fileHold.release(split.file.heldId);
+    };
+    try {
+      const bytes = await readReturnedFile(split.file, {
+        organizationId: request.organizationId,
+        limits: fileLimits,
+        hold: fileHold,
+        ...(deps.fileFetch === undefined ? {} : { fileFetch: deps.fileFetch }),
+      });
+      const saved = await saveReturnedFile(
+        {
+          database: deps.database,
+          ...(deps.blobStore === undefined
+            ? {}
+            : { blobStore: deps.blobStore }),
+        },
+        request,
+        declared,
+        bytes,
+      );
+      releaseHeld();
+      const verdict = await probeVerdictOf(
+        request.organizationId,
+        saved.ref.versionId,
+      );
+      if (verdict.status === "staged") return { kind: "pending" };
+      if (verdict.status === "refused") {
+        return afterPaidSend(toolCallFailed(
+          "TOOL_CALL_FILE_PROBE_REFUSED",
+          verdict.reason ?? "The probe refused the file the tool returned.",
+        ));
+      }
+      return {
+        kind: "completed",
+        output: actionResultSchema().parse({
+          ...output,
+          result: { ...split.rest, file: saved.summary },
+          artifacts: [saved.ref],
+        }),
+      };
+    } catch (error) {
+      if (!(error instanceof StandardError)) throw error;
+      releaseHeld();
+      return afterPaidSend(toolCallFailed(
+        "TOOL_CALL_FILE_REFUSED",
+        "The file the tool returned could not be saved.",
+        refusalCode(error),
+      ));
     }
   }
 
   return {
     handles: (action) => action === TOOL_CALL_ACTION,
-    run(request) {
-      if (request.action !== TOOL_CALL_ACTION) {
-        return Promise.resolve(
-          failed(
-            "TOOL_CALL_ACTION_UNKNOWN",
-            "This runner does not own that action.",
-          ),
+    async run(request) {
+      const result = request.action === TOOL_CALL_ACTION
+        ? await keepReturnedFile(request, await run(request))
+        : toolCallFailed(
+          "TOOL_CALL_ACTION_UNKNOWN",
+          "This runner does not own that action.",
         );
-      }
-      return run(request);
+      return result.kind === "failed"
+        ? settleToolCallFailure(result, await sends.wasSent(request))
+        : result;
     },
   };
 }

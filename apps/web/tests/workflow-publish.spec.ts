@@ -255,6 +255,40 @@ test.describe("workflow editor: what publishing changes", () => {
     await still(page, "publish-team-gates");
   });
 
+  test("a seat's limit is said in words", async ({ page }) => {
+    const team = (limits: Record<string, number>) => ({
+      id: "team",
+      name: "Draft and review",
+      route: {
+        entry: "writer",
+        maxHops: 8,
+        exits: ["done"],
+        seats: ["writer", "reviewer", "checker"].map((id) => ({
+          id,
+          uses: "agent.freeform",
+          handsTo: ["done"],
+          ...(limits[id] === undefined ? {} : { capacity: limits[id] }),
+        })),
+      },
+    });
+    await editor(page, {
+      inUseSteps: [team({ reviewer: 3, checker: 2 })],
+      draftSteps: [team({ writer: 3, reviewer: 2 })],
+    });
+    const dialog = await openPublish(page);
+    await expect(dialog).toContainText(
+      "Draft and review: writer takes up to 3 at once. Before: no limit.",
+    );
+    await expect(dialog).toContainText(
+      "Draft and review: reviewer takes up to 2 at once. Before: up to 3 at once.",
+    );
+    await expect(dialog).toContainText(
+      "Draft and review: checker has no limit. Before: up to 2 at once.",
+    );
+    await expect(dialog).not.toContainText("Changed:");
+    await still(page, "publish-team-seat-limits");
+  });
+
   test("new and removed steps are named", async ({ page }) => {
     await editor(page, {
       draftSteps: [repeat(3), { id: "check", uses: "review.independent" }],

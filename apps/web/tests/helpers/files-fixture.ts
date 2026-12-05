@@ -92,6 +92,8 @@ export type Entry = {
   artifactId?: number | null;
   contentRemoved?: boolean;
   pinned?: boolean;
+  durationMs?: number | null;
+  madeByStepKey?: string | null;
   canAddFiles?: boolean;
   version?: number;
 };
@@ -364,6 +366,8 @@ const item = (entry: Entry) => ({
   canAddFiles: entry.canAddFiles ?? false,
   version: entry.version ?? 1,
   updatedAt: entry.updatedAt ?? STAMP,
+  durationMs: entry.durationMs ?? null,
+  madeByStepKey: entry.madeByStepKey ?? null,
 });
 
 /** Stubs the session and the four files reads; returns what was asked. */

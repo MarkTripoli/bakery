@@ -14,6 +14,7 @@ type StoredVersion = Readonly<{
   artifact_id: string;
   task_id: string;
   sha256: string;
+  publication_status?: string;
 }>;
 
 type Reference = Readonly<{
@@ -61,6 +62,15 @@ export function judgePublication(
       "The version belongs to another work item, so this run cannot publish it.",
     );
   }
+  if (
+    stored.publication_status !== undefined &&
+    stored.publication_status !== "current"
+  ) {
+    return failed(
+      "PUBLISH_ARTIFACT_NOT_CURRENT",
+      "The version is not current: its checks refused it or have not answered yet.",
+    );
+  }
   return { kind: "completed", output: { artifact: reference } };
 }
 
@@ -80,7 +90,7 @@ export function createArtifactPublishStepRunner(
     }
     const stored = await withPgTransaction(deps.database, async (tx) => {
       const found = await tx.query<StoredVersion>(
-        `select artifact_id, task_id, sha256
+        `select artifact_id, task_id, sha256, publication_status
            from bakery.artifact_versions
           where organization_id = $1 and id = $2`,
         [request.organizationId, reference.versionId],
