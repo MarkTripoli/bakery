@@ -6739,6 +6739,15 @@ test.describe("a written content task", () => {
 
   test("a content run reads its media once and keeps the answer (#442)", async ({ page }) => {
     let mediaReads = 0;
+    let targetReads = 0;
+    await page.route(`**/v1/tasks/${contentTask.id}/target`, (route) => {
+      targetReads += 1;
+      return route.fulfill({
+        status: 404,
+        contentType: "application/problem+json",
+        json: problem(404, "RESOURCE_NOT_FOUND"),
+      });
+    });
     await openContentRun(
       page,
       [
@@ -6772,8 +6781,20 @@ test.describe("a written content task", () => {
       await page.waitForTimeout(400);
     }
     await page.getByLabel("Artifact version").first().focus();
+    await page.waitForTimeout(6000);
+    await page.evaluate(() => {
+      history.pushState(null, "", "/tasks");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await page.waitForTimeout(500);
+    await page.evaluate((taskPath) => {
+      history.pushState(null, "", taskPath);
+      dispatchEvent(new PopStateEvent("popstate"));
+    }, `/tasks/${contentTask.id}`);
+    await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
     await page.waitForTimeout(1500);
     expect(mediaReads).toBe(1);
+    expect(targetReads).toBeLessThanOrEqual(1);
   });
 
   for (
