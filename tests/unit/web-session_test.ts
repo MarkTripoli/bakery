@@ -1,3 +1,4 @@
+import "../helpers/private-local-storage.ts";
 import { assertEquals } from "@std/assert";
 import type {
   ApiFailure,
@@ -97,7 +98,7 @@ function fakeApi(
     readiness: rejecting,
     identity,
     installationStatus: rejecting,
-    taskTargets: { read: rejecting },
+    taskTargets: { read: rejecting, save: rejecting },
     listOrganizations: rejecting,
     files: {
       roots: rejecting,

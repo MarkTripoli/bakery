@@ -1,3 +1,4 @@
+import "../helpers/private-local-storage.ts";
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import type {
   BakeryApiClient,
@@ -57,7 +58,7 @@ function fakeApi(
     readiness: rejecting,
     identity: rejecting,
     installationStatus: rejecting,
-    taskTargets: { read: rejecting },
+    taskTargets: { read: rejecting, save: rejecting },
     listOrganizations(cursor) {
       const index = cursor === undefined ? 0 : Number(cursor);
       const items = pages[index] ?? [];

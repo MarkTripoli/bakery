@@ -100,13 +100,15 @@ export function openSessionFeedStream(
   }
 
   function stream(firstPage: FeedPage): Response {
+    const readerLeft = new AbortController();
+    const ended = AbortSignal.any([signal, readerLeft.signal]);
     const body = new ReadableStream<Uint8Array>({
       async start(controller) {
         let lastSequence: string | null =
           options.context.req.header("Last-Event-ID") ?? null;
         let heartbeat = Date.now();
         const send = (chunk: string) => {
-          if (!signal.aborted) controller.enqueue(encoder.encode(chunk));
+          if (!ended.aborted) controller.enqueue(encoder.encode(chunk));
         };
         const emitPage = (page: FeedPage) => {
           let emitted = false;
@@ -130,14 +132,14 @@ export function openSessionFeedStream(
           // The opening page is already in hand; every later page asks forward
           // from the last sequence this stream actually sent.
           let page = firstPage;
-          while (!signal.aborted) {
+          while (!ended.aborted) {
             const emitted = emitPage(page);
             if (!emitted && Date.now() - heartbeat >= HEARTBEAT_MS) {
               send(": keep-alive\n\n");
               heartbeat = Date.now();
             }
-            await sleep(POLL_MS, signal);
-            if (signal.aborted) break;
+            await sleep(POLL_MS, ended);
+            if (ended.aborted) break;
             page = await read(
               lastSequence === null
                 ? { id: params.id }
@@ -145,7 +147,7 @@ export function openSessionFeedStream(
             );
           }
         } catch (error) {
-          if (!signal.aborted) {
+          if (!ended.aborted) {
             const problem = toProblem(error, {
               requestId: crypto.randomUUID(),
               traceId: crypto.randomUUID(),
@@ -164,6 +166,9 @@ export function openSessionFeedStream(
             // The consumer already went away; closing twice is not an error here.
           }
         }
+      },
+      cancel() {
+        readerLeft.abort();
       },
     });
 

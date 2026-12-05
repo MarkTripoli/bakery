@@ -64,6 +64,22 @@ function implement(extra: Step = {}): Step {
   };
 }
 
+function answer(extra: Step = {}): Step {
+  return {
+    id: "implement",
+    needs: ["brief"],
+    uses: "agent.freeform",
+    with: {
+      prompt: "$input.instructions",
+      maxTurns: 4,
+      timeout: "10m",
+      maxCostUsd: 1,
+      allowedTools: ["read"],
+    },
+    ...extra,
+  };
+}
+
 function actionNode(result: Awaited<ReturnType<typeof compile>>, id: string) {
   assert(result.ok, JSON.stringify(result.ok ? [] : result.diagnostics));
   const node = result.document.steps.find((entry) => entry.id === id);
@@ -74,22 +90,19 @@ function actionNode(result: Awaited<ReturnType<typeof compile>>, id: string) {
 Deno.test("a step carries its skills, role and named slots into the compiled plan", async () => {
   const result = await compile([
     brief,
-    implement({
+    answer({
       skills: [SKILL_B, SKILL_A],
       role: "implementer",
       inputs: [{ name: "plan", from: "$step.brief.artifact.versionId" }],
-      outputs: [{ name: "patch", kind: "patch" }, { name: "notes" }],
+      outputs: [{ name: "patch", kind: "patch" }],
     }),
   ]);
   const node = actionNode(result, "implement");
   // Skills are an identifier set, so they are sorted and duplicate-free.
   assertEquals(node.skills, [SKILL_A, SKILL_B]);
   assertEquals(node.role, "implementer");
-  // Slots keep authored order: a step reads and publishes in the order it said.
   assertEquals(node.inputs?.map((slot) => slot.name), ["plan"]);
-  assertEquals(node.outputs, [{ name: "patch", kind: "patch" }, {
-    name: "notes",
-  }]);
+  assertEquals(node.outputs, [{ name: "patch", kind: "patch" }]);
 });
 
 Deno.test("a step without the new fields compiles exactly as before", async () => {
@@ -200,7 +213,7 @@ Deno.test("an output slot keeps its kind, and an input slot keeps its binding", 
   // narrowed the output reader, and the input reader must still build `from`.
   const result = await compile([
     brief,
-    implement({
+    answer({
       inputs: [{ name: "plan", from: "$step.brief.artifact.versionId" }],
       outputs: [{ name: "patch", kind: "patch" }],
     }),
@@ -209,6 +222,18 @@ Deno.test("an output slot keeps its kind, and an input slot keeps its binding", 
   assertEquals(node.inputs?.map((slot) => slot.name), ["plan"]);
   assert(node.inputs?.[0].from !== undefined, "the input keeps its binding");
   assertEquals(node.outputs, [{ name: "patch", kind: "patch" }]);
+});
+
+Deno.test("an output slot on a step that never saves it is refused", async () => {
+  const refused = [
+    implement({ outputs: [{ name: "patch" }] }),
+    answer({ outputs: [{ name: "patch" }, { name: "notes" }] }),
+  ];
+  for (const step of refused) {
+    assertEquals(await diagnose([brief, step]), [
+      { path: "/steps/1/outputs", code: "action_outputs_unsaved" },
+    ]);
+  }
 });
 
 Deno.test("an input slot must bind a value the compiler can build", async () => {

@@ -41,10 +41,12 @@ import {
 import {
   durationText,
   endedRunLine,
+  type FileCheckLine,
   mergeByTime,
   passName,
   publishRefusal,
   repeatedStepKeys,
+  runFileCheckLine,
   stepLabels,
   stepPhrase,
   stepTimelineEvents,
@@ -71,6 +73,12 @@ import {
 } from "./task-media/recut-limit.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
+import { publishRowKey, publishStepId } from "./task-targets/choice.ts";
+import { TargetResult } from "./task-targets/TargetResult.tsx";
+import {
+  useTargetChoice,
+  useTargetSave,
+} from "./task-targets/use-target-choice.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
 import { type RunEnding, stoppedAtLimit } from "./task-delivery/model.ts";
@@ -85,7 +93,6 @@ import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
 import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
 import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
 import { stepRowCopy } from "./task-waiting/model.ts";
-import { TargetResult } from "./task-targets/TargetResult.tsx";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
@@ -214,11 +221,13 @@ function BlockedNotice(
 
 function runEnding(
   run: Readonly<{ status: string; seatLimitStop?: unknown }>,
+  fileCheck: FileCheckLine | undefined,
 ): RunEnding | null {
   if (run.status === "canceled") return "canceled";
   if (run.status === "needs_human") return "needsPerson";
   if (run.status !== "failed") return null;
-  return run.seatLimitStop ? "seatCapped" : "failed";
+  if (run.seatLimitStop) return "seatCapped";
+  return fileCheck === undefined ? "failed" : { fileCheck };
 }
 
 export function TaskRunSection(
@@ -321,6 +330,12 @@ export function TaskRunSection(
   const agentWait = agentWaitOf(run.data);
   const waitingStep = waitingStepOf(steps.data?.items ?? []);
   const stepApproval = useStepApproval(taskId, runId);
+  const targeted = useTargetChoice(taskId, activeRun);
+  const targetSave = useTargetSave(taskId, targeted);
+  const choiceStepId = publishStepId(
+    targeted.target,
+    steps.data?.items ?? [],
+  );
   const waitingOnYou = enabled && stepApproval.approval?.mayDecide === true;
   const waitingOnOthers = enabled && stepApproval.approval !== null &&
     !waitingOnYou;
@@ -439,6 +454,9 @@ export function TaskRunSection(
   }, [activeRun, cursor, runId, steps.data, steps.isError, t]);
   const mismatch = !!run.data && run.data.taskId !== taskId;
   const invalidSteps = steps.data?.items.some((step) => step.runId !== runId);
+  const fileCheck = invalidSteps
+    ? undefined
+    : runFileCheckLine(steps.data?.items ?? []);
   const selectedStepId = resolveOutputStepId(steps.data?.items, outputStepId);
   const itemParam = typeof globalThis.location === "undefined"
     ? null
@@ -691,7 +709,11 @@ export function TaskRunSection(
           })
           : ended.kind === "seatCapped"
           ? t("tasks.run.line.seatCapped")
-          : ended.kind === "reason" && !cardSpeaks
+          : cardSpeaks
+          ? undefined
+          : ended.kind === "fileCheck"
+          ? t(ended.line.key, ended.line.values)
+          : ended.kind === "reason"
           ? ended.text
           : undefined;
         return (
@@ -899,6 +921,15 @@ export function TaskRunSection(
                 ...waitingOffers.map((offer) =>
                   [offer.runStepId, stepRowCopy(offer, t)] as const
                 ),
+                ...(choiceStepId === null ? [] : [
+                  [
+                    choiceStepId,
+                    t(publishRowKey(
+                      targeted.choice,
+                      targetSave.phase === "forbidden",
+                    )),
+                  ] as const,
+                ]),
               ],
             ),
             formatRowTime,
@@ -1014,7 +1045,14 @@ export function TaskRunSection(
               })}
             </UI.Text>
           )}
-          <TargetResult enabled={activeRun} taskId={taskId} />
+          {activeRun && (
+            <TargetResult
+              online={online}
+              read={targeted}
+              saving={targetSave}
+              taskId={taskId}
+            />
+          )}
           {activeRun && run.data !== undefined &&
               !["completed", "canceled"].includes(run.data.status)
             ? (
@@ -1244,7 +1282,7 @@ export function TaskRunSection(
             limitStop={run.data.limitStop}
             phase={run.data.currentPhase}
             paused={run.data.status === "paused"}
-            runEnded={runEnding(run.data)}
+            runEnded={runEnding(run.data, fileCheck)}
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}
             onTellBakery={() => void focusMessageField()}

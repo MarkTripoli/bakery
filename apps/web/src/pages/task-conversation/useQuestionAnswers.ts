@@ -17,6 +17,7 @@ export const TASK_READS = new Set([
   "runs.get",
   "runs.controlCapabilities",
   "runSteps.list",
+  "taskTargets.get",
   "questions.list",
   "workflowDefinitionProposals.list",
   "tasks.get",

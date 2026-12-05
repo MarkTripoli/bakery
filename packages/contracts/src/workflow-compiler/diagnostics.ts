@@ -82,6 +82,7 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "action_sealed_invalid",
     "action_sealed_conflicts_files",
     "action_slots_invalid",
+    "action_outputs_unsaved",
     "action_duplicate_field",
     "action_effect_key_required",
     "input_field_unknown",
@@ -267,6 +268,8 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "A sealed step reads only inputs and writes only outputs; a files section naming anything else contradicts it, so remove one of them.",
   action_slots_invalid:
     "A named input or output slot is invalid, repeated, or badly bound.",
+  action_outputs_unsaved:
+    "This step never saves this output. Only an agent.freeform or tool.call step saves one declared output; a review or repair step saves only its own record or receipt.",
   action_duplicate_field: "A field is supplied in two locations.",
   action_effect_key_required: "The action requires an effect key.",
   input_field_unknown: "The action input has an unknown field.",
