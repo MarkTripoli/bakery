@@ -191,6 +191,7 @@ export async function openRun(page: Page, world: World = {}) {
         digest: "a".repeat(64),
         nameKey: "workflowPresets.fixedCoding.name",
         steps: [{ id: "brief", uses: "task.brief" }],
+        acceptsTarget: false,
         defaultBudgetLimitUsd: "5.00",
         availability: {
           minimumBudgetLimitUsd: null,

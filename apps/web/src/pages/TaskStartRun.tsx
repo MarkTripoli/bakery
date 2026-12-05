@@ -39,6 +39,7 @@ import { MAX_ATTACHMENTS } from "./task-attachments/attachments.ts";
 import {
   admissionRefusal,
   readAdmissionRefusal,
+  type RunAdmissionRefusal,
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
 
@@ -62,10 +63,17 @@ const EXPLAINED_REFUSALS = {
   attachments_too_large: "tasks.startRun.refused.attachmentsTooLarge",
 } as const;
 
-function isExplained(
+const WORKFLOW_FIELD_REFUSALS = {
+  target_unavailable: "tasks.startRun.refused.targetUnavailable",
+  target_damaged: "tasks.startRun.refused.targetDamaged",
+  target_needs_approved_publish: "tasks.composer.target.needsApproval",
+} as const;
+
+function isListed<Table extends object>(
+  table: Table,
   reason: string | undefined,
-): reason is keyof typeof EXPLAINED_REFUSALS {
-  return reason !== undefined && Object.hasOwn(EXPLAINED_REFUSALS, reason);
+): reason is string & keyof Table {
+  return reason !== undefined && Object.hasOwn(table, reason);
 }
 
 /**
@@ -130,7 +138,12 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
   const [budgetAsked, setBudgetAsked] = useState(false);
   const setupRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+  const keepRefusal = (next: RunAdmissionRefusal | null) => {
+    setRefusal(next);
+    if (key !== null) writeAdmissionRefusal(store, key, next);
+  };
   const choose = (id: string) => {
+    if (refusal?.reason === "target_needs_approved_publish") keepRefusal(null);
     setPresetId(id);
     const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
@@ -174,8 +187,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
     });
     if (!alive.current) return;
     if (result.ok) {
-      if (key !== null) writeAdmissionRefusal(store, key, null);
-      setRefusal(null);
+      keepRefusal(null);
       if (key !== null) clearIntent(store, key);
       record.current = null;
       await cache.invalidateQueries({
@@ -189,8 +201,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
     if (key !== null) clearIntent(store, key);
     record.current = null;
     const refused = admissionRefusal(result.error);
-    setRefusal(refused);
-    if (key !== null) writeAdmissionRefusal(store, key, refused);
+    keepRefusal(refused);
     if (failure === "state-conflict" || failure === "conflict") {
       void presets.refetch();
     }
@@ -278,7 +289,9 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
   const briefWritten = refusal?.reason === "brief_required" &&
     task.description.trim() !== "";
   const standing = phase === "forbidden" || briefWritten ? null : refusal;
-  const explained = isExplained(standing?.reason) ? standing.reason : null;
+  const explained = isListed(EXPLAINED_REFUSALS, standing?.reason)
+    ? standing.reason
+    : null;
   const expiredRace = standing?.reason === "approval_expired";
   if (gated && gate?.status === "expired") {
     return expiredRace
@@ -295,6 +308,14 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
     return null;
   }
   const shown = expiredRace ? null : standing;
+  const workflowRefusal = isListed(WORKFLOW_FIELD_REFUSALS, shown?.reason)
+    ? shown.reason
+    : null;
+  const workflowError = chooseAsked && preset === undefined
+    ? t("tasks.startRun.chooseFirst")
+    : workflowRefusal === null
+    ? undefined
+    : t(WORKFLOW_FIELD_REFUSALS[workflowRefusal]);
   const notice = expiredRace
     ? {
       tone: "warning" as const,
@@ -315,9 +336,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       <UI.Text>{t("tasks.startRun.empty")}</UI.Text>
       <WorkflowChoice
         disabled={phase === "submitting"}
-        error={chooseAsked && preset === undefined
-          ? t("tasks.startRun.chooseFirst")
-          : undefined}
+        error={workflowError}
         id="start-run-preset"
         items={(offered ?? []).map((item) => {
           const words = presetCopy(t, item.id);
@@ -392,7 +411,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
             </UI.Stack>
           </UI.InlineNotice>
         )}
-        {shown !== null && !explained && (
+        {shown !== null && !explained && workflowRefusal === null && (
           <UI.InlineNotice role="none" tone="error">
             {labels.setupRequired[
               shown.code as keyof typeof labels.setupRequired

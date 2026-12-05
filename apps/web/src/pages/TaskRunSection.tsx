@@ -77,6 +77,7 @@ import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
 import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
 import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
 import { stepRowCopy } from "./task-waiting/model.ts";
+import { TargetResult } from "./task-targets/TargetResult.tsx";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
@@ -887,6 +888,7 @@ export function TaskRunSection(
               })}
             </UI.Text>
           )}
+          <TargetResult enabled={activeRun} taskId={taskId} />
           {activeRun && run.data !== undefined &&
               !["completed", "canceled"].includes(run.data.status)
             ? (

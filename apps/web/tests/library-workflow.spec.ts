@@ -3515,6 +3515,7 @@ for (
                     ...inLoop,
                   },
                 ],
+                acceptsTarget: false,
                 defaultBudgetLimitUsd: "8.00",
                 availability: null,
               }].map((preset) => presetRead(preset)),
