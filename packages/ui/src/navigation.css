@@ -88,6 +88,19 @@
   flex: none;
 }
 
+.bakery-application-rail__lead {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-3);
+  min-inline-size: 0;
+}
+
+.bakery-application-rail--compact .bakery-application-rail__lead {
+  display: contents;
+}
+
 .bakery-application-rail__label {
   flex: 1 1 min-content;
   min-inline-size: 0;
