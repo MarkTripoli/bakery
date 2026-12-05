@@ -267,16 +267,17 @@ routeTest(
   "a run step says how much seat memory it was given, and null when it got none",
   async (fixture) => {
     const team = await teamWithMemory(fixture, 1);
-    const given = (await fixture.pgDatabase.query<{ id: string }>(
-      `update bakery.run_steps
-          set dispatch = coalesce(dispatch, '{}'::jsonb)
-            || jsonb_build_object('seatMemory', $3::jsonb)
-        where organization_id = $1 and id = (
-          select id from bakery.run_steps
-           where organization_id = $1 and run_id = $2
-           order by position, iteration, id limit 1
-        )
-        returning id`,
+    const given = (await fixture.pgDatabase.query<
+      { id: string; given: boolean }
+    >(
+      `insert into bakery.run_steps (
+         organization_id, run_id, step_key, position, iteration, status,
+         input, dispatch
+       ) values
+         ($1, $2, 'team@1.writer', 1, 0, 'pending', '{}'::jsonb,
+          jsonb_build_object('seatMemory', $3::jsonb)),
+         ($1, $2, 'team@2.reviewer', 2, 0, 'pending', '{}'::jsonb, null)
+       returning id, dispatch is not null as "given"`,
       [
         fixture.organizationId,
         team.runId,
@@ -289,7 +290,7 @@ routeTest(
           omitted: 3,
         }),
       ],
-    )).rows[0]?.id;
+    )).rows.find((row) => row.given)?.id;
     assert(given !== undefined, "the run has no step to give memory to");
     const steps = await expectJson<StepPage>(
       await apiCall(
