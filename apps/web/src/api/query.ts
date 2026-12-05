@@ -149,6 +149,7 @@ import type {
   SandboxProviderList,
   SavedDataPage,
   ScimConnection,
+  SeatMemoryListResponse,
   SkillDraftFileResponse,
   SkillDraftResponse,
   SkillFileBytes,
@@ -3358,6 +3359,71 @@ export function applicationQueryOptions(
       }
       return application;
     },
+    retry: retryNetworkOnce,
+  });
+}
+
+export function seatMemoryCountQueryOptions(
+  client: Pick<BakeryApiClient, "listSeatMemory">,
+  scope: ApiScope,
+  workflowId: string,
+  seat: string,
+) {
+  return queryOptions<SeatMemoryListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "seatMemory.list", {
+      workflowId,
+      seat,
+      limit: 1,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listSeatMemory({
+          organizationId: requireOrganization(scope),
+          workflowId,
+          seat,
+          limit: 1,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export const SEAT_MEMORY_PAGE_SIZE = 20;
+
+export function seatMemoryQueryOptions(
+  client: Pick<BakeryApiClient, "listSeatMemory">,
+  scope: ApiScope,
+  workflowId: string,
+  seat: string,
+) {
+  return infiniteQueryOptions<
+    SeatMemoryListResponse,
+    ApiFailure,
+    InfiniteData<SeatMemoryListResponse, string | null>,
+    ReturnType<typeof protectedQueryKey>,
+    string | null
+  >({
+    queryKey: protectedQueryKey(scope, "seatMemory.list", {
+      workflowId,
+      seat,
+      limit: SEAT_MEMORY_PAGE_SIZE,
+    }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    queryFn: async ({ signal, pageParam }) =>
+      unwrap(
+        await client.listSeatMemory({
+          organizationId: requireOrganization(scope),
+          workflowId,
+          seat,
+          limit: SEAT_MEMORY_PAGE_SIZE,
+          ...(pageParam === null ? {} : { cursor: pageParam }),
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
   });
 }

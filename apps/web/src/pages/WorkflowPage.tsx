@@ -49,6 +49,8 @@ import {
   versionState,
 } from "./library/workflow-state.ts";
 import { stepsOfTree, treeOf } from "./library/workflow-tree.ts";
+import { memorySeatsOf } from "./library/memory-seats.ts";
+import { SeatMemorySection } from "./library/SeatMemorySection.tsx";
 import { WorkflowDiagram } from "./library/WorkflowDiagram.tsx";
 import { DraftKeptNotice } from "./library/DraftKeptNotice.tsx";
 import { leftoverDraftOf, rewriteDraft } from "./library/leftover-draft.ts";
@@ -129,6 +131,16 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   const [name, setName] = useState("");
   const [tried, setTried] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const askedSeat = (useSearch({ strict: false }) as { seat?: string })
+    .seat ?? null;
+  const pickSeat = (seat: string) =>
+    void navigate({
+      to: "/library/workflows/$workflowId",
+      params: { workflowId },
+      search: { ...(viewing === null ? {} : { version: viewing }), seat },
+      replace: true,
+      resetScroll: false,
+    });
   // What an export left out, said once after the file is saved (#431).
   const [exported, setExported] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -598,6 +610,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   // The same tree the editor draws, so a step Bakery cannot read keeps its
   // place here instead of vanishing (design-ux's ruling on #67).
   const tree = treeOf(shown?.normalizedSpec);
+  const memorySeats = memorySeatsOf(shown?.normalizedSpec);
   const shownStart = startCardOf(startsOfVersion(shown?.starts), translate);
   const badge = !current.enabled
     ? (
@@ -871,6 +884,14 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               view={diagramView}
             />
           </UI.ListSection>
+          {memorySeats.length === 0 ? null : (
+            <SeatMemorySection
+              asked={askedSeat}
+              onPick={pickSeat}
+              seats={memorySeats}
+              workflowId={workflowId}
+            />
+          )}
           <UI.ListSection
             flush
             data-testid="workflow-versions"
