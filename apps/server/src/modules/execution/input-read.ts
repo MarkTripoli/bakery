@@ -11,6 +11,11 @@ import {
 import type { PgTransactionClient } from "@bakery/persistence";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { recordStepRead } from "../knowledge/step-read-set.ts";
+import {
+  hiddenFromReviewer,
+  hiddenVersionIds,
+  reviewerIsolationOfAttempt,
+} from "../knowledge/reviewer-isolation.ts";
 import { readRunFolderFiles } from "../work/run-input-folders.ts";
 import { readBlobBytes } from "../knowledge/reads.ts";
 import { claimAttempt, reassertAttempt } from "./attempt-claim.ts";
@@ -115,9 +120,28 @@ function rangeQuery(context: Context): WorkerInputRange | null | undefined {
   return parseWorkerInputRange(query);
 }
 
-type RangeScope = Readonly<
-  { organizationId: string; runId: string; attemptId: string }
+type AttemptScope = Readonly<
+  { organizationId: string; attemptId: string }
 >;
+
+type RangeScope = AttemptScope & Readonly<{ runId: string }>;
+
+async function withheldFromAttempt(
+  transaction: PgTransactionClient,
+  scope: AttemptScope,
+  artifactVersionIds: readonly string[],
+): Promise<ReadonlySet<string>> {
+  return await hiddenVersionIds(
+    transaction,
+    await reviewerIsolationOfAttempt(
+      transaction,
+      scope.organizationId,
+      scope.attemptId,
+    ),
+    scope.organizationId,
+    artifactVersionIds,
+  );
+}
 
 type RangeSlice = Readonly<{
   digest: string;
@@ -197,6 +221,9 @@ async function artifactRange(
   );
   const row = found.rows[0];
   if (!row) return undefined;
+  if (
+    (await withheldFromAttempt(transaction, scope, [range.versionId])).size > 0
+  ) hiddenFromReviewer();
   const sizeBytes = Number(row.pinned_size_bytes);
   assertWithin(range, sizeBytes);
   if (
@@ -417,8 +444,14 @@ export async function inputReadRoute(
         [identity.host.organization_id, runId, LAZY_CONTEXT_INPUT_BYTES],
       );
 
+      const withheld = await withheldFromAttempt(
+        transaction,
+        { organizationId: identity.host.organization_id, attemptId },
+        rows.rows.map((row) => row.artifact_version_id),
+      );
       const items = [];
       for (const row of rows.rows) {
+        if (withheld.has(row.artifact_version_id)) continue;
         if (row.lazy) {
           if (
             row.sha256 !== row.pinned_sha256 ||

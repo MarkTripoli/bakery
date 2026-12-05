@@ -146,6 +146,10 @@ import { RevokeClientPage } from "./pages/RevokeClientPage.tsx";
 import { NotificationOpening } from "./notifications/NotificationOpening.tsx";
 import { NotificationsPage } from "./notifications/NotificationsPage.tsx";
 import { type LandingSearch, landingSearch } from "./notifications/landing.ts";
+import {
+  taskTargetOf,
+  taskTargetSearch,
+} from "./pages/task-targets/target-search.ts";
 import { SharedConversationPage } from "./pages/shared/SharedConversationPage.tsx";
 import { SharedDocumentPage } from "./pages/shared/SharedDocumentPage.tsx";
 import { isNotificationView } from "./notifications/presentation.ts";
@@ -1588,9 +1592,15 @@ const tasksRoute = createRoute({
 const taskNewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tasks/new",
+  validateSearch: (search: Record<string, unknown>) => taskTargetSearch(search),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => <TasksPage composing />,
+  component: () => (
+    <TasksPage
+      composing
+      target={taskTargetOf(taskNewRoute.useSearch())}
+    />
+  ),
   errorComponent: ProtectedRouteError,
 });
 const taskDetailRoute = createRoute({

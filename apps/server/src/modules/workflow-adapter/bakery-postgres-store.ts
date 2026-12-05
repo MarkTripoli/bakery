@@ -21,6 +21,11 @@ import {
   WorkflowStopInputSchema,
 } from "@bakery/contracts/human-approval";
 import { isEngineProjectionAction } from "@bakery/contracts/workflow-action-registry";
+import {
+  isReviewerStep,
+  parseStepKey,
+  type WorkflowSemanticDocument,
+} from "@bakery/contracts/workflow-compiler";
 import { StandardError } from "@bakery/contracts/http";
 import { workerActionOutputCarriesSession } from "@bakery/contracts/contracts";
 import {
@@ -158,6 +163,15 @@ function jsonRecord(value: unknown): JsonRecord | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? value as JsonRecord
     : undefined;
+}
+
+function reviewerDispatch(snapshot: unknown, stepKey: string): boolean {
+  const document = jsonRecord(jsonRecord(snapshot)?.runtime)?.document;
+  return document !== undefined &&
+    isReviewerStep(
+      document as WorkflowSemanticDocument,
+      parseStepKey(stepKey).qualifiedId,
+    );
 }
 
 function eventPayload(data: unknown): JsonRecord {
@@ -2696,6 +2710,8 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const stepInputs = await pinStepContextInputs(transaction, {
           organizationId: row.organizationId,
           runId: row.runId,
+          reviewer: planDispatch !== null &&
+            reviewerDispatch(row.runSnapshot, row.stepKey),
           slots: await withRunAttachmentSlots(transaction, {
             organizationId: row.organizationId,
             runId: row.runId,

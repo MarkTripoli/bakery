@@ -4961,6 +4961,23 @@ Deno.test("a step declares a named workspace and later steps read its revision",
     namedReviewer.diagnostics[0]?.code,
     "action_workspace_reviewer_write",
   );
+  const privateInput = await compileWorkflowDocument(
+    workflow([
+      {
+        ...noop("notes"),
+        uses: "agent.freeform",
+        outputs: [{ name: "notes", kind: "bakery-implementation-receipt" }],
+      },
+      {
+        ...noop("look"),
+        needs: ["notes"],
+        role: "reviewer",
+        inputs: [{ name: "notes", from: "$step.notes.outputs.notes" }],
+      },
+    ]),
+  );
+  assert(!privateInput.ok);
+  assertEquals(privateInput.diagnostics[0]?.code, "review_input_forbidden");
   const unknown = await compileWorkflowDocument(
     workflow([declared, reader("$workspace.other.revision")]),
   );
@@ -5108,7 +5125,7 @@ Deno.test("every closed diagnostic code is exercised by this suite", () => {
   for (const diagnostic of callCodes.list()) {
     exercisedCodes.add(diagnostic.code);
   }
-  const routeCodes = createDiagnosticCollector(16);
+  const routeCodes = createDiagnosticCollector(32);
   for (
     const code of [
       "route_shape_invalid",
@@ -5124,6 +5141,8 @@ Deno.test("every closed diagnostic code is exercised by this suite", () => {
       "route_exit_unreachable",
       "route_gate_invalid",
       "route_gate_cycle",
+      "route_limit_invalid",
+      "route_counter_invalid",
       "route_expansion_exceeded",
       "reference_route_scope",
     ] as const

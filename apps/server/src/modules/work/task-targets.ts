@@ -5,6 +5,7 @@ import {
   principalId as toPrincipalId,
 } from "@bakery/contracts/contracts";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
+import { takesTextChange } from "@bakery/contracts/task-target-types";
 import type {
   WorkflowNode,
   WorkflowSemanticDocument,
@@ -24,6 +25,7 @@ import {
 } from "../knowledge/folder-access-store.ts";
 import { commitArtifactVersion } from "../knowledge/persistence.ts";
 import { readBlobBytes } from "../knowledge/reads.ts";
+import { assertStoredBytes } from "../knowledge/stored-bytes.ts";
 import { readableEntry } from "../knowledge/storage-reads.ts";
 import {
   type FileBytes,
@@ -316,13 +318,30 @@ async function bytesOf(
   version: FileVersion,
   blobStore: OrganizationBlobStore | undefined,
 ): Promise<Uint8Array> {
-  if (version.content !== null) return new Uint8Array(version.content);
-  return await withWholeFileSlot(() =>
-    readBlobBytes(blobStore, organizationId, {
-      sha256: version.sha256,
-      size_bytes: version.sizeBytes,
-    })
-  );
+  const stored = { sha256: version.sha256, size_bytes: version.sizeBytes };
+  if (version.content === null) {
+    return await withWholeFileSlot(() =>
+      readBlobBytes(blobStore, organizationId, stored)
+    );
+  }
+  const content = new Uint8Array(version.content);
+  if (content.byteLength !== version.sizeBytes) {
+    throw new StandardError({ code: "ARTIFACT_CONTENT_MISMATCH" });
+  }
+  await assertStoredBytes(stored, content, { mismatch: "content-mismatch" });
+  return content;
+}
+
+async function takesChanges(
+  caller: Caller,
+  file: TargetFile,
+  base: FileVersion,
+): Promise<boolean> {
+  const current = file.currentVersionId === null
+    ? null
+    : await fileVersion(caller, file, file.currentVersionId);
+  return takesTextChange(base.mediaType) &&
+    (current === null || takesTextChange(current.mediaType));
 }
 
 function wholeCharacters(text: string, units: number, bytes: number): string {
@@ -474,8 +493,12 @@ export async function recordTaskTarget(
   const file = isPerson(caller)
     ? await targetFile(caller, target.fileId, "edit")
     : null;
-  if (!file || !await fileVersion(caller, file, target.baseVersionId)) {
-    throw unprocessable(["target"], "target_unavailable");
+  const base = file
+    ? await fileVersion(caller, file, target.baseVersionId)
+    : null;
+  if (!file || !base) throw unprocessable(["target"], "target_unavailable");
+  if (!await takesChanges(caller, file, base)) {
+    throw unprocessable(["target"], "target_type_unsupported");
   }
   await caller.transaction.query(
     `insert into bakery.task_targets
@@ -647,6 +670,9 @@ export async function resolveRunTarget(
     ? await fileVersion(caller, file, target.base_version_id)
     : null;
   if (!file || !base) throw unprocessable(["target"], "target_unavailable");
+  if (!await takesChanges(caller, file, base)) {
+    throw unprocessable(["target"], "target_type_unsupported");
+  }
   const limit = await attachmentByteLimit(
     caller.transaction,
     caller.organizationId,
@@ -673,6 +699,7 @@ export async function resolveRunTarget(
     [caller.organizationId, base.id],
   );
   assertPinnableVersion(["target"], pinned.rows[0]!);
+  await bytesOf(caller.organizationId, base, input.blobStore);
   return [{
     versionId: base.id,
     artifactId: file.record.artifactId,
@@ -690,7 +717,8 @@ async function saveAsNextVersion(
     blobStore: OrganizationBlobStore | undefined;
   }>,
 ): Promise<Readonly<{ fileId: string; versionId: string }>> {
-  const { file, result } = input;
+  const { file } = input;
+  const result = await keepingType(caller, file, input.result);
   if (file.record !== null) {
     const versionId = await commitOntoArtifact(caller, {
       record: file.record,
@@ -706,6 +734,24 @@ async function saveAsNextVersion(
     expectedVersion: file.entryVersion,
     result,
   });
+}
+
+async function keepingType(
+  caller: Caller,
+  file: TargetFile,
+  result: FileVersion,
+): Promise<FileVersion> {
+  const current = file.currentVersionId === null
+    ? null
+    : await fileVersion(caller, file, file.currentVersionId);
+  const mediaType = current?.mediaType ?? result.mediaType;
+  if (!takesTextChange(mediaType) || !takesTextChange(result.mediaType)) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "target_type_unsupported" },
+    });
+  }
+  return { ...result, mediaType };
 }
 
 async function saveWorkingFile(
@@ -741,17 +787,41 @@ async function saveWorkingFile(
   return { fileId: saved.id, versionId: saved.currentVersionId! };
 }
 
+async function typedAsCopy(
+  caller: Caller,
+  file: TargetFile,
+  baseVersionId: string,
+  result: FileVersion,
+): Promise<FileVersion> {
+  if (!takesTextChange(result.mediaType)) return result;
+  for (const versionId of [file.currentVersionId, baseVersionId]) {
+    if (versionId === null) continue;
+    const mediaType = (await fileVersion(caller, file, versionId))?.mediaType;
+    if (mediaType !== undefined && takesTextChange(mediaType)) {
+      return { ...result, mediaType };
+    }
+  }
+  return result;
+}
+
 async function saveAsNewFile(
   caller: Caller,
   input: Readonly<{
     taskId: string;
     taskTitle: string;
     file: TargetFile;
+    baseVersionId: string;
     result: FileVersion;
     blobStore: OrganizationBlobStore | undefined;
   }>,
 ): Promise<Readonly<{ fileId: string; versionId: string }>> {
   const names = candidateNames(input.file.name, fromTitle(input.taskTitle));
+  const result = await typedAsCopy(
+    caller,
+    input.file,
+    input.baseVersionId,
+    input.result,
+  );
   const { record } = input.file;
   if (record !== null) {
     const created = await createOwnedArtifact(caller, {
@@ -762,7 +832,7 @@ async function saveAsNewFile(
     const versionId = await commitOntoArtifact(caller, {
       record: created,
       currentVersionId: null,
-      source: input.result,
+      source: result,
       metadata: { sourceTaskId: input.taskId },
       blobStore: input.blobStore,
     });
@@ -789,7 +859,7 @@ async function saveAsNewFile(
     return await saveWorkingFile(caller, {
       path: `${folder}/${name}`,
       expectedVersion: undefined,
-      result: input.result,
+      result,
     });
   }
   throw new StandardError({
@@ -934,25 +1004,29 @@ async function wasRemoved(caller: Caller, fileId: string): Promise<boolean> {
   return kept.rows.length === 0;
 }
 
-async function visibleTarget(
-  caller: Caller,
-  fileId: string,
-): Promise<TargetFile | null> {
+type TaskTargetFileState = z.infer<
+  typeof contractSchemas.TaskTarget
+>["fileState"];
+
+type SeenTarget = TargetFile | "removed" | "hidden";
+
+async function seenTarget(caller: Caller, fileId: string): Promise<SeenTarget> {
   const file = await fileEvenTrashed(caller, fileId, "view");
-  if (file || await wasRemoved(caller, fileId)) return file;
-  throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  if (file) return file;
+  return await wasRemoved(caller, fileId) ? "removed" : "hidden";
 }
 
-function fileState(file: TargetFile | null): "present" | "trashed" | "removed" {
-  if (!file) return "removed";
-  return file.trashed ? "trashed" : "present";
+function fileState(seen: SeenTarget): TaskTargetFileState {
+  if (typeof seen === "string") return seen;
+  return seen.trashed ? "trashed" : "present";
 }
 
 async function targetView(
   caller: Caller,
   target: TargetRow,
 ): Promise<z.infer<typeof contractSchemas.TaskTarget>> {
-  const file = await visibleTarget(caller, target.file_id);
+  const seen = await seenTarget(caller, target.file_id);
+  const file = typeof seen === "string" ? null : seen;
   const base = file
     ? await fileVersion(caller, file, target.base_version_id)
     : null;
@@ -969,7 +1043,7 @@ async function targetView(
   return contractSchemas.TaskTarget.parse({
     fileId: target.file_id,
     fileName: file?.name ?? null,
-    fileState: fileState(file),
+    fileState: fileState(seen),
     baseVersionId: target.base_version_id,
     baseRevision: base?.revision ?? null,
     currentVersionId,
@@ -1023,11 +1097,16 @@ export async function saveTaskTarget(
       params: { reason: "target_not_waiting" },
     });
   }
-  const seen = await visibleTarget(caller, target.file_id);
-  if (!seen || seen.trashed) {
+  const seen = await seenTarget(caller, target.file_id);
+  if (seen === "hidden") {
+    throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  }
+  if (seen === "removed" || seen.trashed) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: seen ? "target_trashed" : "target_removed" },
+      params: {
+        reason: seen === "removed" ? "target_removed" : "target_trashed",
+      },
     });
   }
   const file = await targetFile(caller, target.file_id, "edit");
@@ -1051,7 +1130,11 @@ export async function saveTaskTarget(
   }
   const request = { taskId: task.id, file, result, blobStore };
   const saved = input.saveAs === "new_file"
-    ? await saveAsNewFile(caller, { ...request, taskTitle: task.title })
+    ? await saveAsNewFile(caller, {
+      ...request,
+      taskTitle: task.title,
+      baseVersionId: target.base_version_id,
+    })
     : await saveAsNextVersion(caller, request);
   await markSaved(caller, task.id, target.result_version_id, saved);
   return await targetView(

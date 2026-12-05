@@ -9,6 +9,7 @@ import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { still } from "./helpers/stills.ts";
+import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import {
   cancelRun,
   chooseRunAction,
@@ -1952,6 +1953,7 @@ async function mockSession(
     finishedAt?: string | null;
     capabilities?: unknown;
     workflowStop?: { stepId: string; reason: string };
+    stage?: "plan" | "implement" | "review";
   },
 ) {
   await mockControlReads(page, () => options.runStatus);
@@ -1964,6 +1966,7 @@ async function mockSession(
           status: options.runStatus,
           finishedAt: options.finishedAt ?? null,
           workflowStop: options.workflowStop ?? null,
+          ...(options.stage === undefined ? {} : { stage: options.stage }),
         },
       }),
   );
@@ -2076,7 +2079,8 @@ test("a failed implement step shows the honest no-harness copy", async ({ page }
     "No coding agent is installed on this machine yet.",
   );
   await expect(timeline(page).getByText("Run failed")).toHaveCount(0);
-  await expect(page.getByText("Send a message to try again.")).toBeVisible();
+  await expect(page.getByText("Send a message with Ask agent to try again."))
+    .toBeVisible();
   await expect(page.getByText("Run completed")).toHaveCount(0);
 });
 
@@ -2143,8 +2147,16 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
     finishedAt: "2026-01-01T00:01:00.000Z",
     steps: [stepOf("brief", "completed"), stopping],
     workflowStop: { stepId: stopping.id, reason },
+    stage: "plan",
   });
   await page.goto(`/tasks/${id}`);
+  const strip = page.locator('[data-ui-region="stage-strip"]');
+  await expect(strip).toContainText("Plan · Stopped here");
+  await expect(strip).not.toContainText("Current stage");
+  await expect(strip.locator('[data-stage="plan"]')).toHaveAttribute(
+    "data-tone",
+    "muted",
+  );
   const notice = page.locator('[data-ui-region="run-stopped"]');
   await expect(notice).toHaveText(reason);
   await expect(page.getByText("Run stopped", { exact: true })).toHaveCount(0);
@@ -2163,6 +2175,41 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+for (
+  const [status, stage, words, tone] of [
+    ["failed", "implement", "Implement · Failed here", "danger"],
+    ["canceled", "implement", "Implement · Canceled here", "muted"],
+    ["needs_human", "review", "Review · Stopped here", "muted"],
+  ] as const
+) {
+  test(`a ${status} run's stage strip says how it ended where it ended (#429)`, async ({ page }) => {
+    await mockSession(page, {
+      runStatus: status,
+      finishedAt: "2026-01-01T00:01:00.000Z",
+      steps: [stepOf("brief", "completed")],
+      stage,
+    });
+    await page.goto(`/tasks/${id}`);
+    const strip = page.locator('[data-ui-region="stage-strip"]');
+    await expect(strip).toContainText(words);
+    await expect(strip).not.toContainText("Current stage");
+    const ended = strip.locator(`[data-stage="${stage}"]`);
+    await expect(ended).toHaveAttribute("data-tone", tone);
+    const ink = await ended.evaluate((element, token) => {
+      const probe = element.appendChild(document.createElement("span"));
+      probe.style.color = `var(${token})`;
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }, tone === "danger" ? "--color-destructive" : "--color-fg-muted");
+    await expect(ended.locator(".ui-stage-strip__title")).toHaveCSS(
+      "color",
+      ink,
+    );
+    await expect(strip.getByText(words)).toHaveCSS("color", ink);
+  });
+}
 
 test("a phase review's row says its round and time, and every reviewer's row says it was reviewed fresh (#429)", async ({ page, isMobile }) => {
   const ago = (seconds: number) =>
@@ -2276,34 +2323,6 @@ test("two review rounds of one phase stay apart in the Step list while each row 
   await expect(timeline(page)).toContainText("Round 2 of 4");
   await expect(timeline(page)).toContainText("Round 3 of 4");
 });
-
-/**
- * The reads around the run section (conversation, plan, delivery) answer
- * empty pages, so a still of the run section shows no unrelated error panel.
- */
-async function quietTaskReads(page: Page) {
-  for (
-    const pattern of [
-      "**/v1/runs/*/checks*",
-      "**/v1/runs/*/reviews*",
-      "**/v1/runs/*/delivery-decisions*",
-      "**/v1/pull-requests?*",
-      "**/v1/merge-attempts?*",
-      "**/v1/merge-entries?*",
-      "**/v1/approvals?*",
-      "**/v1/questions?*",
-      "**/v1/plan-revisions?*",
-      "**/v1/conversations/*/messages*",
-      "**/v1/conversations/*/turns*",
-      "**/v1/conversations/*/participants*",
-    ]
-  ) {
-    await page.route(
-      pattern,
-      (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
-    );
-  }
-}
 
 /** What the server lets this person do to the run; the rest is not listed. */
 const allowing = (...allowed: string[]) => ({
@@ -2464,7 +2483,8 @@ test("still: the run line after a failure, with the reason on the failed step", 
   });
   await quietTaskReads(page);
   await page.goto(`/tasks/${id}`);
-  await expect(page.getByText("Send a message to try again.")).toBeVisible();
+  await expect(page.getByText("Send a message with Ask agent to try again."))
+    .toBeVisible();
   await expect(runActionsTrigger(page)).toHaveCount(0);
   await still(page, "run-line-failed");
 });
@@ -2766,6 +2786,38 @@ test("a truncated extract says so", async ({ page }) => {
   );
   await expect(pane.getByRole("region", { name: "Preview" }))
     .toBeVisible();
+});
+
+test("a brief the server refuses as not matching its record says so in the pane (#446)", async ({ page }) => {
+  await mockArtifact(page);
+  await page.route(
+    /\/v1\/artifact-versions\/[^/]+\/(content|extract)(\?|$)/,
+    (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          type: "https://bakery.example/problems/artifact-content-mismatch",
+          title: "ARTIFACT_CONTENT_MISMATCH",
+          detail: "Stubbed ARTIFACT_CONTENT_MISMATCH.",
+          status: 409,
+          code: "ARTIFACT_CONTENT_MISMATCH",
+          requestId: id,
+          traceId: artifactId,
+          retryable: false,
+        },
+      }),
+  );
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await expect(pane.getByText("This file does not match its record"))
+    .toBeVisible();
+  await expect(pane.getByRole("link", { name: "Open", exact: true }))
+    .toBeVisible();
+  await still(page, "task-artifact-pane-refused", pane);
 });
 
 test("an unsupported media type says no preview and never asks for the bytes", async ({ page }) => {

@@ -32,7 +32,7 @@ import {
 import type { SuggestionMark } from "./suggested-edit.ts";
 import {
   type AgentName,
-  capacityInline,
+  cannotRunLine,
   exitsLine,
   filledBy,
   handsToLine,
@@ -40,6 +40,7 @@ import {
   onlyAfter,
   type Say,
   seatGateLine,
+  seatLimitInline,
   seatName,
   teamSubtitle,
   teamTitle,
@@ -133,6 +134,14 @@ const GROUP_ICON: Readonly<Partial<Record<GroupLabel, string>>> = {
   call: "branch",
   wait: "clock",
 };
+
+function cannotRunText(
+  seat: Parameters<typeof cannotRunLine>[0],
+  say: Say,
+): ReactNode {
+  const line = cannotRunLine(seat, say);
+  return line === undefined ? null : <UI.Text variant="muted">{line}</UI.Text>;
+}
 
 export function WorkflowDiagram(
   {
@@ -348,6 +357,7 @@ export function WorkflowDiagram(
           detail={
             <>
               {seat.id === route.entry ? startsHere : null}
+              {cannotRunText(seat, say)}
               <UI.Text variant="muted">
                 {handsToLine(route, seat, say)}
               </UI.Text>
@@ -833,9 +843,10 @@ export function WorkflowDiagram(
                   {onlyAfter(route, seat.id, say, locale) === undefined
                     ? null
                     : ` · ${onlyAfter(route, seat.id, say, locale)}`}
-                  {capacityInline(seat, say) === undefined
+                  {seatLimitInline(route, seat, say) === undefined
                     ? null
-                    : ` · ${capacityInline(seat, say)}`}
+                    : ` · ${seatLimitInline(route, seat, say)}`}
+                  {cannotRunText(seat, say)}
                 </>
               }
               title={translate("library.editor.team.outlineSeat" as never, {

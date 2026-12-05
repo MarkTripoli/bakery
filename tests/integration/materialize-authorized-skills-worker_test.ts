@@ -62,6 +62,10 @@ Deno.test("persisted exact pins authorize staged manifest and file reads through
   const store = {
     recover: realStore.recover.bind(realStore),
     putIfAbsent: realStore.putIfAbsent.bind(realStore),
+    async readRange(key: string, size: number, offset: number, length: number) {
+      storeReads += 1;
+      return await realStore.readRange(key, size, offset, length);
+    },
     async read(key: string, digest: string, size: number) {
       storeReads += 1;
       if (!fixtureRef.current) throw new Error("WORKER_FIXTURE_MISSING");

@@ -205,7 +205,7 @@ Deno.test("an agent writes and reads Bakery Files through the tool gateway, and 
       mediaType: "application/octet-stream",
       content: "A".repeat(65_540),
     });
-    assert(tooLarge.startsWith("Bakery refused the file call"), tooLarge);
+    assert(tooLarge.startsWith("The file call was not sent"), tooLarge);
 
     const writes = await fixture.pgDatabase.query<
       { op: string; new_version_id: string | null }

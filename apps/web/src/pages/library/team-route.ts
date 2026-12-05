@@ -1,5 +1,11 @@
-import type { TreeGate, TreeRoute, TreeSeat } from "./workflow-tree.ts";
-import { stepName } from "./workflow-state.ts";
+import { COUNTER_MESSAGES } from "./team-limits.ts";
+import type {
+  TreeCounterLimit,
+  TreeGate,
+  TreeRoute,
+  TreeSeat,
+} from "./workflow-tree.ts";
+import { ACTION_TITLES, stepName } from "./workflow-state.ts";
 import { formatList, type SupportedLocale } from "@bakery/i18n";
 
 export type Say = (
@@ -16,6 +22,7 @@ export type TeamSeatRow = {
   readonly handsTo: string;
   readonly onlyAfter: string;
   readonly capacity: string | undefined;
+  readonly waits: string | undefined;
   readonly entry: boolean;
 };
 
@@ -45,17 +52,26 @@ function gateOf(route: TreeRoute, target: string): TreeGate | undefined {
   return route.gates.find((gate) => gate.to === target);
 }
 
+export function seatNames(
+  route: TreeRoute,
+  seats: readonly string[],
+  translate: Say,
+  locale: SupportedLocale,
+): string {
+  return formatList(
+    seats.map((seat) => targetName(route, seat, translate)),
+    locale,
+    { type: "conjunction" },
+  );
+}
+
 function gateSeats(
   route: TreeRoute,
   gate: TreeGate,
   translate: Say,
   locale: SupportedLocale,
 ): string {
-  return formatList(
-    gate.after.map((seat) => targetName(route, seat, translate)),
-    locale,
-    { type: "conjunction" },
-  );
+  return seatNames(route, gate.after, translate, locale);
 }
 
 export function onlyAfter(
@@ -94,6 +110,88 @@ export function capacityInline(
   );
 }
 
+export function counterAmount(
+  counter: TreeCounterLimit["counter"],
+  max: number,
+  translate: Say,
+): string {
+  return say(translate, COUNTER_MESSAGES[counter].amount, { max });
+}
+
+function seatWaits(
+  route: TreeRoute,
+  seat: TreeSeat,
+  translate: Say,
+  key: "library.editor.team.waitsLine" | "library.editor.team.waitsInline",
+): readonly string[] {
+  return route.counterLimits.filter((limit) => limit.seats.includes(seat.id))
+    .map((limit) =>
+      say(translate, key, {
+        amount: counterAmount(limit.counter, limit.max, translate),
+      })
+    );
+}
+
+export function seatLimitInline(
+  route: TreeRoute,
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  const capacity = capacityInline(seat, translate);
+  const parts = [
+    ...(capacity === undefined ? [] : [capacity]),
+    ...seatWaits(route, seat, translate, "library.editor.team.waitsInline"),
+  ];
+  return parts.length === 0 ? undefined : parts.join(" · ");
+}
+
+function seatWaitsAfterCapacity(
+  route: TreeRoute,
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  const waits = seatWaits(
+    route,
+    seat,
+    translate,
+    "library.editor.team.waitsInline",
+  );
+  return waits.length === 0 ? undefined : waits.join(" · ");
+}
+
+export function seatWaitsLine(
+  route: TreeRoute,
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  const [first] = seatWaits(
+    route,
+    seat,
+    translate,
+    "library.editor.team.waitsLine",
+  );
+  const [, ...rest] = seatWaits(
+    route,
+    seat,
+    translate,
+    "library.editor.team.waitsInline",
+  );
+  return first === undefined ? undefined : [first, ...rest].join(" · ");
+}
+
+export function seatLimitLine(
+  route: TreeRoute,
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  const capacity = capacityLine(seat, translate);
+  if (capacity === undefined) return seatWaitsLine(route, seat, translate);
+  return [
+    capacity,
+    ...seatWaits(route, seat, translate, "library.editor.team.waitsInline"),
+  ].join(" · ");
+}
+
 export function seatGateLine(
   route: TreeRoute,
   seat: TreeSeat,
@@ -101,8 +199,8 @@ export function seatGateLine(
   locale: SupportedLocale,
 ): string | undefined {
   const gate = gateOf(route, seat.id);
-  const capacity = capacityLine(seat, translate);
-  if (capacity === undefined) {
+  const limits = seatLimitLine(route, seat, translate);
+  if (limits === undefined) {
     return gate === undefined ? undefined : say(
       translate,
       "library.editor.team.seatGated",
@@ -110,7 +208,7 @@ export function seatGateLine(
     );
   }
   const after = onlyAfter(route, seat.id, translate, locale);
-  return after === undefined ? capacity : `${capacity} · ${after}`;
+  return after === undefined ? limits : `${limits} · ${after}`;
 }
 
 export function teamTitle(route: TreeRoute, translate: Say): string {
@@ -128,9 +226,11 @@ export function escalationName(
     : targetName(route, route.escalation, translate);
 }
 
+const AGENT_SEAT_ACTION = "agent.freeform";
+const PERSON_SEAT_ACTION = "human.approval";
 const RUNNABLE_SEATS: ReadonlySet<string> = new Set([
-  "agent.freeform",
-  "human.approval",
+  AGENT_SEAT_ACTION,
+  PERSON_SEAT_ACTION,
 ]);
 
 export function holdsSeatRunsCannotStart(route: TreeRoute): boolean {
@@ -164,9 +264,15 @@ export function filledBy(
       name: seat.workflow,
     });
   }
-  if (step.uses === "human.approval") {
+  if (step.uses === PERSON_SEAT_ACTION) {
     return say(translate, "library.editor.team.filled.person", {
       name: step.role ?? seatName(seat, translate),
+    });
+  }
+  if (step.uses !== AGENT_SEAT_ACTION) {
+    const action = ACTION_TITLES[step.uses];
+    return say(translate, "library.editor.team.filled.step", {
+      name: action === undefined ? step.uses : say(translate, action),
     });
   }
   const agent =
@@ -176,6 +282,17 @@ export function filledBy(
       step.role ??
       seatName(seat, translate);
   return say(translate, "library.editor.team.filled.agent", { name: agent });
+}
+
+export function cannotRunLine(
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  return seat.workflow === undefined &&
+      seat.step.uses !== PERSON_SEAT_ACTION &&
+      seat.step.uses !== AGENT_SEAT_ACTION
+    ? say(translate, "library.editor.team.filled.stepCannotRun")
+    : undefined;
 }
 
 export function handsToLine(
@@ -222,6 +339,9 @@ export function teamSeatRows(
         .join(", "),
     onlyAfter: gateCell(route, seat.id, translate, locale),
     capacity: capacityLine(seat, translate),
+    waits: seat.capacity === undefined
+      ? seatWaitsLine(route, seat, translate)
+      : seatWaitsAfterCapacity(route, seat, translate),
     entry: seat.id === route.entry,
   }));
 }
@@ -258,6 +378,7 @@ export function teamExitRows(
 export function teamLimitLines(
   route: TreeRoute,
   translate: Say,
+  locale: SupportedLocale,
 ): readonly string[] {
   const person = escalationName(route, translate);
   const then = person === null
@@ -273,6 +394,28 @@ export function teamLimitLines(
       }),
     ]),
     then,
+    ...(route.maxActiveItems === null ? [] : [
+      say(translate, "library.editor.team.panel.runs", {
+        max: route.maxActiveItems,
+      }),
+    ]),
+    ...(route.maxSessions === null ? [] : [
+      say(translate, "library.editor.team.panel.sessions", {
+        max: route.maxSessions,
+      }),
+    ]),
+    ...route.counterLimits.map((limit) =>
+      say(translate, COUNTER_MESSAGES[limit.counter].panel, {
+        seats: seatNames(route, limit.seats, translate, locale),
+        places: formatList(
+          limit.seats.map((seat) => targetName(route, seat, translate)),
+          locale,
+          { type: "disjunction" },
+        ),
+        count: limit.seats.length,
+        max: limit.max,
+      })
+    ),
     ...(route.gates.length === 0 ? [] : [
       say(translate, "library.editor.team.panel.gateNote"),
     ]),

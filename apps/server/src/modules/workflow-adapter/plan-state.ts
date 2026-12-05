@@ -148,9 +148,15 @@ export function documentSlotsOf(
   document: WorkflowSemanticDocument,
 ): ReadonlyMap<string, string> {
   return new Map(
-    [...documentOutputSlotsOf(document)].map(([id, slot]) => [id, slot.name]),
+    [...documentOutputSlotsOf(document)].map((
+      [id, declared],
+    ) => [id, declared.slot.name]),
   );
 }
+
+export type DeclaredDocumentSlot = Readonly<
+  { action: string; slot: WorkflowOutputSlot }
+>;
 
 export type DeclaredDocumentOutput = Readonly<{ name: string; kind: string }>;
 
@@ -164,7 +170,7 @@ export function declaredDocumentOutputOf(
   } catch {
     return undefined;
   }
-  const slot = documentOutputSlotsOf(document).get(qualifiedId);
+  const slot = documentOutputSlotsOf(document).get(qualifiedId)?.slot;
   return slot === undefined
     ? undefined
     : { name: slot.name, kind: slot.kind ?? slot.name };
@@ -172,15 +178,18 @@ export function declaredDocumentOutputOf(
 
 export function documentOutputSlotsOf(
   document: WorkflowSemanticDocument,
-): ReadonlyMap<string, WorkflowOutputSlot> {
-  const slots = new Map<string, WorkflowOutputSlot>();
+): ReadonlyMap<string, DeclaredDocumentSlot> {
+  const slots = new Map<string, DeclaredDocumentSlot>();
   const visit = (nodes: readonly WorkflowNode[], prefix: readonly string[]) => {
     for (const node of nodes) {
       const qualified = [...prefix, node.id];
       switch (node.kind) {
         case "action": {
           if (documentOutputSlot(node.action, node.outputs) !== undefined) {
-            slots.set(qualified.join("."), node.outputs![0]!);
+            slots.set(qualified.join("."), {
+              action: node.action,
+              slot: node.outputs![0]!,
+            });
           }
           break;
         }
@@ -261,13 +270,9 @@ function withDocumentSlot(
   }
   const slot = slots.get(qualifiedId);
   const artifacts = output["artifacts"];
-  if (
-    slot === undefined || !Array.isArray(artifacts) || artifacts.length === 0
-  ) {
-    return output;
-  }
-  const published = artifacts[0];
-  if (!isRecord(published)) return output;
+  const published = output["document"] ??
+    (Array.isArray(artifacts) ? artifacts[0] : undefined);
+  if (slot === undefined || !isRecord(published)) return output;
   const { facts: _claimed, ...reference } = published;
   const document = Array.isArray(row.documentPhases)
     ? {

@@ -75,6 +75,7 @@ import {
   type PlanRefusal,
   planRefusal,
   questionOptions,
+  stageEnding,
   stagesOf,
   stageWait,
   videoStage,
@@ -495,6 +496,14 @@ export function TaskConversation(
   const sectionError = !sectionForbidden &&
     sectionReads.some((read) => read.isError);
   const content = isContentTask(task);
+  const run = useQuery({
+    ...runQueryOptions(api, scope, task.currentRunId ?? ""),
+    enabled: enabled && task.currentRunId !== null,
+    refetchInterval: poll,
+  });
+  const taskRun = run.data !== undefined && run.data.taskId === task.id
+    ? run.data
+    : undefined;
   const contentSteps = useQuery({
     ...runStepsListQueryOptions(api, scope, task.currentRunId ?? "", {
       cursor: undefined,
@@ -506,13 +515,7 @@ export function TaskConversation(
   const videoRead = useRunMedia(
     content && enabled ? task.currentRunId : null,
   );
-  const run = useQuery({
-    ...runQueryOptions(api, scope, task.currentRunId ?? ""),
-    enabled: enabled && task.currentRunId !== null,
-  });
-  const runStatus = run.data !== undefined && run.data.taskId === task.id
-    ? run.data.status
-    : undefined;
+  const runStatus = taskRun?.status;
   const recutStopped = stoppedAtRecutLimit(videoRead.data, runStatus);
   const videoUnreadable = mediaUnreadable(videoRead);
   const video = videoRead.data !== undefined || videoUnreadable;
@@ -531,6 +534,7 @@ export function TaskConversation(
       (questions.data?.items ?? []).some((question) =>
         question.kind !== "approval" && question.status === "open"
       ),
+      taskRun,
     );
   const paneHeading = content
     ? t("tasks.conversation.details.heading")
@@ -968,6 +972,7 @@ export function TaskConversation(
                   people={people}
                   stages={stagesOf(task, video)}
                   current={stage}
+                  ending={content ? undefined : stageEnding(taskRun)}
                   stopped={recutStopped}
                   wait={(id) => stageWait(task, id)}
                   planning={content ? undefined : {

@@ -8,6 +8,7 @@ import {
   evaluateDeliveryCandidate,
   REVIEW_RECORD_OPERATION,
 } from "../../../apps/server/src/modules/delivery/index.ts";
+import { ensureChildFolder } from "../../../apps/server/src/modules/knowledge/storage-tree.ts";
 import { withPgTransaction } from "../../../apps/server/src/platform/database.ts";
 import { WORKFLOW_PROJECTION_OPERATION } from "../../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { PLAN_DELIVERY_STOPPED_CODE } from "../../../apps/server/src/modules/delivery/plan-host.ts";
@@ -131,6 +132,217 @@ export function registerPlanCases(): void {
   registerProjectionCases();
   registerReviewCases();
   registerPhaseCases();
+  registerDisputeCases();
+}
+
+const DISPUTE = "The retry is already bounded by the caller.";
+
+async function writtenDocument(world: LoopWorld, versionId: string) {
+  const found = await world.fixture.pgDatabase.query<
+    { kind: string; text: string }
+  >(
+    `select kind.key as kind, convert_from(version.content, 'UTF8') as text
+       from bakery.artifact_versions version
+       join bakery.artifacts artifact on artifact.id = version.artifact_id
+       join bakery.artifact_kind_versions pinned
+         on pinned.id = artifact.kind_version_id
+       join bakery.artifact_kinds kind on kind.id = pinned.kind_id
+      where version.organization_id = $1 and version.id = $2`,
+    [world.fixture.organizationId, versionId],
+  );
+  return found.rows[0];
+}
+
+const documentVersion = (step: { output: unknown }) =>
+  (step.output as { document: { versionId: string } }).document.versionId;
+
+type RunFolderEntry = {
+  id: string;
+  runFolder: string | null;
+  runStepKey: string | null;
+  runStepPasses?: unknown;
+  runStepReview?: unknown;
+};
+
+async function assertStepFoldersReadAsTheRunPage(world: LoopWorld) {
+  const read = async <T>(path: string) =>
+    await expectJson<{ items: T[] }>(
+      await apiCall(world.fixture, world.fixture, "GET", path),
+      200,
+    );
+  const children = async (folderId: string) =>
+    (await read<RunFolderEntry>(
+      `/v1/storage/folders/${folderId}/entries?limit=100`,
+    )).items;
+  const root = await world.fixture.pgDatabase.query<{ id: string }>(
+    `select folder.id from bakery.storage_entries folder
+       join bakery.workflow_runs run
+         on folder.system_key = 'task:' || run.task_id::text
+      where run.organization_id = $1 and run.id = $2`,
+    [world.fixture.organizationId, world.runId],
+  );
+  const runs = (await children(root.rows[0].id)).find((entry) =>
+    entry.runFolder === "runs"
+  )!;
+  const steps = (await read<
+    { stepKey: string; passes?: unknown; review?: unknown }
+  >(`/v1/runs/${world.runId}/steps?limit=100`)).items;
+  const folderUnder = async (parentId: string, segment: string) =>
+    (await ensureChildFolder(world.fixture.pgDatabase, {
+      organizationId: world.fixture.organizationId,
+      parentId,
+      segment,
+    }))!;
+  const runFolderId = await folderUnder(runs.id, world.runId);
+  const loopKeys = steps.map((step) => step.stepKey).filter((key) =>
+    key.includes("@")
+  );
+  assert(loopKeys.length > 0, "no step inside a loop");
+  for (const key of loopKeys) {
+    await folderUnder(runFolderId, key.replaceAll("/", "_"));
+  }
+  const looped = await children(runFolderId);
+  assertEquals(looped.length, new Set(loopKeys).size);
+  for (const folder of looped) {
+    const step = steps.find((one) => one.stepKey === folder.runStepKey)!;
+    assert(folder.runStepPasses, folder.runStepKey!);
+    assertEquals(folder.runStepPasses, step.passes);
+    assertEquals(folder.runStepReview, step.review);
+  }
+}
+
+function registerDisputeCases(): void {
+  loopTest(
+    "a disputed blocker the next review still blocks on stops the run, with the review and fix report written (#429)",
+    () =>
+      withReviewedRun(async (world) => {
+        const first = await world.review(0);
+        await accept(first, first.report([blocker()]));
+        const repair = await world.repair(1, HEADS[0], undefined, [
+          { fingerprint: fingerprintOf(1), evidence: DISPUTE },
+        ]);
+        await world.check(1, HEADS[0]);
+        const second = await world.review(1);
+        await accept(second, second.report([blocker()]));
+        assertEquals(
+          (await world.decisions()).at(-1)!.reason,
+          "dispute_upheld",
+        );
+
+        const steps = await world.steps();
+        const stepOf = (id: string) => steps.find((step) => step.id === id)!;
+        const record = await writtenDocument(
+          world,
+          documentVersion(stepOf(second.stepId)),
+        );
+        assertEquals(record.kind, "bakery-review-record");
+        assert(record.text.includes(fingerprintOf(1)), record.text);
+        const report = await writtenDocument(
+          world,
+          documentVersion(stepOf(repair.stepId)),
+        );
+        assertEquals(report.kind, "bakery-repair-receipt");
+        assert(
+          report.text.includes(`**Disputed**\n\n${DISPUTE}`),
+          report.text,
+        );
+        assert(report.text.includes("No new commit."), report.text);
+        const named = await world.fixture.pgDatabase.query<
+          { name: string; versions: number }
+        >(
+          `select artifact.name, count(*)::int as versions
+             from bakery.artifact_versions version
+             join bakery.artifacts artifact on artifact.id = version.artifact_id
+            where version.organization_id = $1
+              and version.metadata ->> 'source'
+                in ('review.independent', 'harness.repair')
+            group by artifact.id, artifact.name
+            order by artifact.name`,
+          [world.fixture.organizationId],
+        );
+        assertEquals(
+          named.rows.map((row) => [row.name, row.versions]),
+          [["fix_report.md", 1], ["review.md", 2]],
+        );
+        await assertStepFoldersReadAsTheRunPage(world);
+
+        const listed = await expectJson<{
+          items: Array<{
+            reason: string;
+            dispute?: {
+              findingBody: string;
+              reviewArtifactId: string | null;
+              fixReportArtifactId: string | null;
+            };
+          }>;
+        }>(
+          await apiCall(
+            world.fixture,
+            world.fixture,
+            "GET",
+            `/v1/runs/${world.runId}/delivery-decisions`,
+          ),
+          200,
+        );
+        assertEquals(
+          listed.items.map(({ dispute }) => dispute !== undefined),
+          [false, true],
+        );
+        const dispute = listed.items[1].dispute!;
+        assertEquals(dispute.findingBody, blocker().detail);
+        assert(dispute.reviewArtifactId, JSON.stringify(dispute));
+        assert(dispute.fixReportArtifactId, JSON.stringify(dispute));
+        const run = await expectJson<{ status: string; stage?: string }>(
+          await apiCall(
+            world.fixture,
+            world.fixture,
+            "GET",
+            `/v1/runs/${world.runId}`,
+          ),
+          200,
+        );
+        assertEquals(run.stage, "review");
+      }, { plan: { repairs: 2, documents: true } }),
+  );
+
+  loopTest(
+    "a dispute an earlier repair made no longer counts once a later repair claims the finding is fixed (#429)",
+    () =>
+      withReviewedRun(async (world) => {
+        const reviewed = async (iteration: number, report: unknown[]) => {
+          const review = await world.review(iteration);
+          await accept(review, review.report(report as never));
+          return (await world.decisions()).at(-1)!.reason;
+        };
+        await reviewed(0, [blocker()]);
+        await world.repair(1, HEADS[0], undefined, [
+          { fingerprint: fingerprintOf(1), evidence: DISPUTE },
+        ]);
+        await world.check(1, HEADS[0]);
+        await reviewed(1, [blocker(20, 2)]);
+        await world.repair(2, HEADS[1]);
+        await world.check(2, HEADS[1]);
+        await reviewed(2, [blocker()]);
+        await world.repair(3, HEADS[2]);
+        await world.check(3, HEADS[2]);
+        assertEquals(await reviewed(3, [blocker()]), "repeated_blocker");
+      }, { plan: { repairs: 4, documents: true } }),
+  );
+
+  loopTest(
+    "a repair cannot dispute a finding it was not given (#429)",
+    () =>
+      withReviewedRun(async (world) => {
+        const first = await world.review(0);
+        await accept(first, first.report([blocker()]));
+        await assertRejects(() =>
+          world.repair(1, HEADS[0], undefined, [
+            { fingerprint: fingerprintOf(9), evidence: DISPUTE },
+          ])
+        );
+        assertEquals((await world.decisions()).length, 1);
+      }, { plan: { repairs: 2, documents: true } }),
+  );
 }
 
 function registerPhaseCases(): void {

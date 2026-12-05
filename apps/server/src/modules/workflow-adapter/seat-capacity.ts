@@ -3,21 +3,32 @@ import {
   compileWorkflowDocumentDetailed,
   parseStepKey,
   routeSeatCapacities,
+  routeTeamLimits,
 } from "@bakery/contracts/workflow-compiler";
-import type { WorkflowSemanticDocument } from "@bakery/contracts/workflow-compiler";
+import type {
+  WorkflowCounterKey,
+  WorkflowSemanticDocument,
+} from "@bakery/contracts/workflow-compiler";
 import { defaultWorkflowCompilerCatalog } from "@bakery/contracts/workflow-compiler/default-catalog";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { requestRunStart } from "../work/run-start.ts";
 import { loadCalledWorkflows } from "../workflows/called-workflows.ts";
+import { readCounter } from "./counter-sources.ts";
 
-export type SeatPlace = Readonly<{
+export type LimitKind = "seat" | "runs" | "sessions" | "counter";
+
+export type TeamLimit = Readonly<{
   stepKey: string;
+  team: string;
   seat: string;
+  limit: LimitKind;
+  counter?: WorkflowCounterKey;
+  counterSeats?: string[];
   capacity: number;
 }>;
 
 export type SeatWait = Readonly<
-  { seat: string; capacity: number; inUse: number }
+  Omit<TeamLimit, "stepKey"> & { inUse: number }
 >;
 
 const LIVE_STEP_STATUSES = ["pending", "running", "waiting"] as const;
@@ -30,34 +41,87 @@ const ENDED_RUN_STATUSES = [
 ] as const;
 const IN_LINE_STATUSES = ["queued", "running", "waiting_capacity"] as const;
 
+const NO_RUN_ID = "00000000-0000-0000-0000-000000000000";
+
 const REGEX_META = /[.*+?^${}()|[\]\\]/g;
 
 export function seatKeyPattern(stepKey: string): string {
-  const escaped = stepKey.replace(REGEX_META, (char) => `\\${char}`);
-  return `^${escaped.replace(/@[0-9]+/g, "@[0-9]+")}$`;
+  return `^${keySource(stepKey)}$`;
 }
 
-export function seatCapacityOf(
+function keySource(stepKey: string): string {
+  const escaped = stepKey.replace(REGEX_META, (char) => `\\${char}`);
+  return escaped.replace(/@[0-9]+/g, "@[0-9]+");
+}
+
+function teamPrefix(stepKey: string): string {
+  return stepKey.slice(0, stepKey.lastIndexOf("."));
+}
+
+export function teamKeyPattern(stepKey: string): string {
+  return seatsPattern(stepKey, "[a-z][a-z0-9_]*");
+}
+
+function seatsPattern(stepKey: string, seats: string): string {
+  return `^${keySource(teamPrefix(stepKey))}\\.${seats}$`;
+}
+
+export function teamLimitsOf(
   runSnapshot: unknown,
   stepKey: string,
-): SeatPlace | undefined {
+): readonly TeamLimit[] {
   const document = (runSnapshot as {
     runtime?: { document?: unknown };
   } | null)?.runtime?.document;
-  if (typeof document !== "object" || document === null) return undefined;
-  const { qualifiedId } = parseStepKey(stepKey);
-  const capacity = routeSeatCapacities(document as WorkflowSemanticDocument)
-    .get(qualifiedId);
-  return capacity === undefined
-    ? undefined
-    : { stepKey, seat: stepKey.split(".").at(-1)!, capacity };
+  if (typeof document !== "object" || document === null) return [];
+  return limitsIn(document as WorkflowSemanticDocument, stepKey);
 }
+
+function limitsIn(
+  semantic: WorkflowSemanticDocument,
+  stepKey: string,
+): readonly TeamLimit[] {
+  const { qualifiedId } = parseStepKey(stepKey);
+  const cut = qualifiedId.lastIndexOf(".");
+  if (cut < 0) return [];
+  const team = qualifiedId.slice(0, cut);
+  const seat = qualifiedId.slice(cut + 1);
+  const base = { stepKey, team: team.split(".").at(-1)!, seat };
+  const found: TeamLimit[] = [];
+  const places = routeSeatCapacities(semantic).get(qualifiedId);
+  if (places !== undefined) {
+    found.push({ ...base, limit: "seat", capacity: places });
+  }
+  const limits = routeTeamLimits(semantic).get(team);
+  if (limits?.maxSessions !== undefined) {
+    found.push({ ...base, limit: "sessions", capacity: limits.maxSessions });
+  }
+  if (limits?.maxActiveItems !== undefined) {
+    found.push({ ...base, limit: "runs", capacity: limits.maxActiveItems });
+  }
+  for (const counted of limits?.counterLimits ?? []) {
+    if (!counted.seats.includes(seat)) continue;
+    found.push({
+      ...base,
+      limit: "counter",
+      counter: counted.counter,
+      counterSeats: [...counted.seats],
+      capacity: counted.max,
+    });
+  }
+  return found;
+}
+
+type TeamRun = Readonly<{
+  organizationId: string;
+  runId: string;
+  workflowId: string;
+  workflowVersionId: string;
+}>;
 
 async function otherActiveDocument(
   transaction: PgTransactionClient,
-  input: Readonly<
-    { organizationId: string; workflowId: string; workflowVersionId: string }
-  >,
+  run: TeamRun,
 ): Promise<WorkflowSemanticDocument | undefined> {
   const found = await transaction.query<{ spec: unknown }>(
     `select version.normalized_spec as spec
@@ -67,7 +131,7 @@ async function otherActiveDocument(
         and version.id = definition.active_version_id
       where definition.organization_id = $1 and definition.id = $2
         and definition.active_version_id <> $3`,
-    [input.organizationId, input.workflowId, input.workflowVersionId],
+    [run.organizationId, run.workflowId, run.workflowVersionId],
   );
   const row = found.rows[0];
   if (!row) return undefined;
@@ -75,30 +139,32 @@ async function otherActiveDocument(
     catalog: defaultWorkflowCompilerCatalog(),
     workflows: await loadCalledWorkflows(
       transaction,
-      input.organizationId,
+      run.organizationId,
       row.spec,
     ),
   });
   return result.ok ? result.document : undefined;
 }
 
-async function seatInForce(
+async function limitsInForce(
   transaction: PgTransactionClient,
-  run: Readonly<
-    { organizationId: string; workflowId: string; workflowVersionId: string }
-  >,
-  own: SeatPlace,
-): Promise<SeatPlace | undefined> {
+  run: TeamRun,
+  own: readonly TeamLimit[],
+): Promise<readonly TeamLimit[]> {
+  if (own.length === 0) return own;
   const active = await otherActiveDocument(transaction, run);
   if (!active) return own;
-  const { qualifiedId } = parseStepKey(own.stepKey);
-  const stillHasSeat = buildWorkflowPlan(active).steps.some((step) =>
-    step.qualifiedId === qualifiedId
+  const stepIds = new Set(
+    buildWorkflowPlan(active).steps.map((step) => step.qualifiedId),
   );
-  if (!stillHasSeat) return own;
-  const capacity = routeSeatCapacities(active).get(qualifiedId);
-  if (capacity === undefined) return undefined;
-  return capacity > own.capacity ? { ...own, capacity } : own;
+  return own.flatMap((limit) => {
+    if (!stepIds.has(parseStepKey(limit.stepKey).qualifiedId)) return [limit];
+    const now = limitsIn(active, limit.stepKey).find((candidate) =>
+      candidate.limit === limit.limit && candidate.counter === limit.counter
+    );
+    if (!now) return [];
+    return [{ ...limit, capacity: Math.max(limit.capacity, now.capacity) }];
+  });
 }
 
 async function workflowIdOf(
@@ -116,14 +182,15 @@ async function workflowIdOf(
   return row.workflowId;
 }
 
-export async function countLiveSeatVisits(
+async function countAcrossRuns(
   transaction: PgTransactionClient,
-  input: Readonly<
-    { organizationId: string; workflowId: string; stepKey: string }
-  >,
+  run: TeamRun,
+  what: "visits" | "runs",
+  pattern: string,
 ): Promise<number> {
-  const counted = await transaction.query<{ live: number }>(
-    `select count(*)::integer as live
+  const visits = what === "visits";
+  const counted = await transaction.query<{ total: number }>(
+    `select count(${visits ? "*" : "distinct run.id"})::integer as total
        from bakery.run_steps step
        join bakery.workflow_runs run
          on run.organization_id = step.organization_id and run.id = step.run_id
@@ -132,28 +199,30 @@ export async function countLiveSeatVisits(
         and version.id = run.workflow_version_id
       where step.organization_id = $1 and version.workflow_id = $2
         and step.step_key ~ $3
-        and step.status = any($4::text[])
-        and run.status <> all($5::text[])`,
+        and run.status <> all($4::text[])
+        ${visits ? "and step.status = any($5::text[])" : ""}`,
     [
-      input.organizationId,
-      input.workflowId,
-      seatKeyPattern(input.stepKey),
-      [...LIVE_STEP_STATUSES],
+      run.organizationId,
+      run.workflowId,
+      pattern,
       [...ENDED_RUN_STATUSES],
+      ...(visits ? [[...LIVE_STEP_STATUSES]] : []),
     ],
   );
-  return counted.rows[0]?.live ?? 0;
+  return counted.rows[0]?.total ?? 0;
+}
+
+function limitScope(limit: TeamLimit): string {
+  return limit.limit === "seat"
+    ? seatKeyPattern(limit.stepKey)
+    : teamKeyPattern(limit.stepKey);
 }
 
 async function countAheadInLine(
   transaction: PgTransactionClient,
-  input: Readonly<{
-    organizationId: string;
-    workflowId: string;
-    stepKey: string;
-    runId: string;
-    turn: string | null;
-  }>,
+  run: TeamRun,
+  limit: TeamLimit,
+  turn: string | null,
 ): Promise<number> {
   const counted = await transaction.query<{ ahead: number }>(
     `select count(*)::integer as ahead
@@ -164,21 +233,25 @@ async function countAheadInLine(
       where run.organization_id = $1 and version.workflow_id = $2
         and run.seat_turn is not null
         and run.seat_wait ->> 'stepKey' ~ $3
-        and run.status = any($4::text[])
-        and run.id <> $5
-        and ($6::bigint is null or run.seat_turn < $6::bigint)
+        and run.seat_wait ->> 'limit' = $4
+        and run.seat_wait ->> 'counter' is not distinct from $5::text
+        and run.status = any($6::text[])
+        and run.id <> $7
+        and ($8::bigint is null or run.seat_turn < $8::bigint)
         and (run.status = 'waiting_capacity' or not exists (
               select 1 from bakery.run_steps step
                where step.organization_id = run.organization_id
                  and step.run_id = run.id
-                 and step.status = any($7::text[])))`,
+                 and step.status = any($9::text[])))`,
     [
-      input.organizationId,
-      input.workflowId,
-      seatKeyPattern(input.stepKey),
+      run.organizationId,
+      run.workflowId,
+      limitScope(limit),
+      limit.limit,
+      limit.counter ?? null,
       [...IN_LINE_STATUSES],
-      input.runId,
-      input.turn,
+      run.runId,
+      turn,
       [...LIVE_STEP_STATUSES],
     ],
   );
@@ -187,32 +260,16 @@ async function countAheadInLine(
 
 async function turnAt(
   transaction: PgTransactionClient,
-  input: Readonly<{ organizationId: string; runId: string; stepKey: string }>,
+  run: TeamRun,
+  stepKey: string,
 ): Promise<string | null> {
   const found = await transaction.query<{ turn: string }>(
     `select seat_turn::text as turn from bakery.workflow_runs
       where organization_id = $1 and id = $2
         and seat_turn is not null and seat_wait ->> 'stepKey' ~ $3`,
-    [input.organizationId, input.runId, seatKeyPattern(input.stepKey)],
+    [run.organizationId, run.runId, seatKeyPattern(stepKey)],
   );
   return found.rows[0]?.turn ?? null;
-}
-
-async function countPlacesSpokenFor(
-  transaction: PgTransactionClient,
-  input: Readonly<{
-    organizationId: string;
-    workflowId: string;
-    stepKey: string;
-    runId: string;
-  }>,
-): Promise<number> {
-  const live = await countLiveSeatVisits(transaction, input);
-  const ahead = await countAheadInLine(transaction, {
-    ...input,
-    turn: await turnAt(transaction, input),
-  });
-  return live + ahead;
 }
 
 async function leaveSeatLine(
@@ -227,22 +284,175 @@ async function leaveSeatLine(
   );
 }
 
-async function lockSeat(
+async function measureLimit(
   transaction: PgTransactionClient,
-  organizationId: string,
-  workflowId: string,
+  run: TeamRun,
+  limit: TeamLimit,
+): Promise<number> {
+  switch (limit.limit) {
+    case "seat":
+      return await countAcrossRuns(
+        transaction,
+        run,
+        "visits",
+        seatKeyPattern(limit.stepKey),
+      );
+    case "sessions":
+      return await countAcrossRuns(
+        transaction,
+        run,
+        "visits",
+        teamKeyPattern(limit.stepKey),
+      );
+    case "runs":
+      return await countAcrossRuns(
+        transaction,
+        run,
+        "runs",
+        teamKeyPattern(limit.stepKey),
+      );
+    case "counter":
+      return await readTeamCounter(transaction, limit, run);
+  }
+}
+
+function readTeamCounter(
+  transaction: PgTransactionClient,
+  limit: TeamLimit,
+  run: TeamRun,
+): Promise<number> {
+  return readCounter(transaction, limit.counter!, {
+    ...run,
+    limitedSteps: seatsPattern(
+      limit.stepKey,
+      `(${limit.counterSeats!.join("|")})`,
+    ),
+  });
+}
+
+function reservationKey(limit: TeamLimit): string {
+  return `${limit.limit}:${limit.counter ?? ""}:${limitScope(limit)}`;
+}
+
+function reserve(
+  reserved: Map<string, number>,
+  limits: readonly TeamLimit[],
+): void {
+  for (const limit of limits) {
+    const key = reservationKey(limit);
+    reserved.set(key, (reserved.get(key) ?? 0) + 1);
+  }
+}
+
+function countsEveryVisit(limit: TeamLimit): boolean {
+  return limit.limit === "seat" || limit.limit === "sessions";
+}
+
+async function holdsPlaceInTeam(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  stepKey: string,
+): Promise<boolean> {
+  const found = await transaction.query(
+    `select 1 from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and step_key ~ $3 limit 1`,
+    [run.organizationId, run.runId, teamKeyPattern(stepKey)],
+  );
+  return found.rows.length > 0;
+}
+
+async function limitsToTake(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  limits: readonly TeamLimit[],
+): Promise<readonly TeamLimit[]> {
+  const places = limits.find((limit) => limit.limit === "runs");
+  if (
+    places === undefined ||
+    !await holdsPlaceInTeam(transaction, run, places.stepKey)
+  ) return limits;
+  return limits.filter((limit) => limit !== places);
+}
+
+async function isAlreadyCounted(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  limit: TeamLimit,
+  countedForOthers: number,
+): Promise<boolean> {
+  if (limit.limit !== "counter") return false;
+  const countedForAll = await readTeamCounter(transaction, limit, {
+    ...run,
+    runId: NO_RUN_ID,
+  });
+  return countedForAll > countedForOthers;
+}
+
+async function placesTaken(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  limits: readonly TeamLimit[],
+): Promise<readonly TeamLimit[]> {
+  const taken: TeamLimit[] = [];
+  for (const limit of limits) {
+    const used = await measureLimit(transaction, run, limit);
+    if (!await isAlreadyCounted(transaction, run, limit, used)) {
+      taken.push(limit);
+    }
+  }
+  return taken;
+}
+
+async function countPlaces(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  limit: TeamLimit,
+  turn: string | null,
+  alongside = 0,
+): Promise<{ used: number; owedAhead: number }> {
+  const used = await measureLimit(transaction, run, limit);
+  if (await isAlreadyCounted(transaction, run, limit, used)) {
+    return { used, owedAhead: 0 };
+  }
+  const waiting = await countAheadInLine(transaction, run, limit, turn);
+  return { used, owedAhead: waiting + alongside };
+}
+
+async function firstFullLimit(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  limits: readonly TeamLimit[],
+  reserved: ReadonlyMap<string, number>,
+  turn: string | null,
+): Promise<TeamLimit | undefined> {
+  for (const limit of limits) {
+    const { used, owedAhead } = await countPlaces(
+      transaction,
+      run,
+      limit,
+      turn,
+      reserved.get(reservationKey(limit)),
+    );
+    if (used + owedAhead >= limit.capacity) return limit;
+  }
+  return undefined;
+}
+
+async function lockTeam(
+  transaction: PgTransactionClient,
+  run: TeamRun,
   stepKey: string,
 ): Promise<void> {
   await transaction.query(
     `select pg_advisory_xact_lock(
        hashtextextended($1::text || ':' || $2::text || ':' || $3::text, 0))`,
-    [organizationId, workflowId, seatKeyPattern(stepKey)],
+    [run.organizationId, run.workflowId, teamKeyPattern(stepKey)],
   );
 }
 
 export type SeatAdmission<Planned> = Readonly<{
   admitted: readonly Planned[];
-  waiting?: SeatPlace;
+  waiting?: TeamLimit;
 }>;
 
 export async function admitSeatVisits<Planned extends { key: string }>(
@@ -257,57 +467,59 @@ export async function admitSeatVisits<Planned extends { key: string }>(
 ): Promise<SeatAdmission<Planned>> {
   const limited = planned.map((step) => ({
     step,
-    place: seatCapacityOf(run.runSnapshot, step.key),
+    limits: teamLimitsOf(run.runSnapshot, step.key),
   }));
-  if (limited.every(({ place }) => place === undefined)) {
+  if (limited.every(({ limits }) => limits.length === 0)) {
     return { admitted: planned };
   }
-  const workflowId = await workflowIdOf(
-    transaction,
-    run.organizationId,
-    run.workflowVersionId,
-  );
+  const teamRun: TeamRun = {
+    organizationId: run.organizationId,
+    runId: run.runId,
+    workflowId: await workflowIdOf(
+      transaction,
+      run.organizationId,
+      run.workflowVersionId,
+    ),
+    workflowVersionId: run.workflowVersionId,
+  };
   const admitted: Planned[] = [];
-  const blocked: SeatPlace[] = [];
+  const blocked: TeamLimit[] = [];
   const reserved = new Map<string, number>();
-  for (const { step, place } of limited) {
-    if (place === undefined) {
+  for (const { step, limits } of limited) {
+    if (limits.length === 0) {
       admitted.push(step);
       continue;
     }
-    await lockSeat(transaction, run.organizationId, workflowId, place.stepKey);
+    await lockTeam(transaction, teamRun, step.key);
     const own = await transaction.query(
       `select 1 from bakery.run_steps
         where organization_id = $1 and run_id = $2 and step_key = $3`,
-      [run.organizationId, run.runId, place.stepKey],
+      [run.organizationId, run.runId, step.key],
     );
     if (own.rows.length > 0) {
       admitted.push(step);
       continue;
     }
-    const inForce = await seatInForce(
+    const wanted = await limitsToTake(
       transaction,
-      { ...run, workflowId },
-      place,
+      teamRun,
+      await limitsInForce(transaction, teamRun, limits),
     );
-    const seat = seatKeyPattern(place.stepKey);
-    const alongside = reserved.get(seat) ?? 0;
-    if (
-      inForce !== undefined &&
-      await countPlacesSpokenFor(transaction, {
-              organizationId: run.organizationId,
-              workflowId,
-              stepKey: place.stepKey,
-              runId: run.runId,
-            }) + alongside >= inForce.capacity
-    ) {
-      blocked.push(inForce);
+    const full = await firstFullLimit(
+      transaction,
+      teamRun,
+      wanted,
+      reserved,
+      await turnAt(transaction, teamRun, step.key),
+    );
+    if (full !== undefined) {
+      blocked.push(full);
       continue;
     }
-    reserved.set(seat, alongside + 1);
+    reserve(reserved, wanted.filter(countsEveryVisit));
     admitted.push(step);
   }
-  const waiting = await placeHoldingTurn(transaction, run, blocked);
+  const waiting = await limitHoldingTurn(transaction, teamRun, blocked);
   if (waiting === undefined) {
     await leaveSeatLine(transaction, run);
     return { admitted };
@@ -316,18 +528,13 @@ export async function admitSeatVisits<Planned extends { key: string }>(
   return { admitted, waiting };
 }
 
-async function placeHoldingTurn(
+async function limitHoldingTurn(
   transaction: PgTransactionClient,
-  run: Readonly<{ organizationId: string; runId: string }>,
-  blocked: readonly SeatPlace[],
-): Promise<SeatPlace | undefined> {
-  for (const place of blocked) {
-    const turn = await turnAt(transaction, {
-      organizationId: run.organizationId,
-      runId: run.runId,
-      stepKey: place.stepKey,
-    });
-    if (turn !== null) return place;
+  run: TeamRun,
+  blocked: readonly TeamLimit[],
+): Promise<TeamLimit | undefined> {
+  for (const limit of blocked) {
+    if (await turnAt(transaction, run, limit.stepKey) !== null) return limit;
   }
   return blocked[0];
 }
@@ -341,30 +548,26 @@ const TAKE_TURN_SQL = `seat_wait = $3::jsonb,
 
 function takeTurnParams(
   run: Readonly<{ organizationId: string; runId: string }>,
-  place: SeatPlace,
+  full: TeamLimit,
 ): unknown[] {
   return [
     run.organizationId,
     run.runId,
-    JSON.stringify({
-      stepKey: place.stepKey,
-      seat: place.seat,
-      capacity: place.capacity,
-    }),
-    seatKeyPattern(place.stepKey),
+    JSON.stringify(full),
+    seatKeyPattern(full.stepKey),
   ];
 }
 
 async function standInLine(
   transaction: PgTransactionClient,
   run: Readonly<{ organizationId: string; runId: string }>,
-  place: SeatPlace,
+  full: TeamLimit,
 ): Promise<void> {
   await transaction.query(
     `update bakery.workflow_runs
         set ${TAKE_TURN_SQL}
       where organization_id = $1 and id = $2`,
-    takeTurnParams(run, place),
+    takeTurnParams(run, full),
   );
 }
 
@@ -376,7 +579,7 @@ export async function readSeatWait(
     {
       workflowId: string;
       workflowVersionId: string;
-      seatWait: SeatPlace | null;
+      seatWait: TeamLimit | null;
     }
   >(
     `select version.workflow_id as "workflowId",
@@ -391,29 +594,30 @@ export async function readSeatWait(
   );
   const row = found.rows[0];
   if (!row?.seatWait) return null;
-  const inForce = await seatInForce(
-    transaction,
-    { ...row, organizationId: input.organizationId },
-    row.seatWait,
-  );
-  if (!inForce) return null;
-  const spokenFor = await countPlacesSpokenFor(transaction, {
-    organizationId: input.organizationId,
+  const run = {
+    ...input,
     workflowId: row.workflowId,
-    stepKey: row.seatWait.stepKey,
-    runId: input.runId,
-  });
+    workflowVersionId: row.workflowVersionId,
+  };
+  const [limit] = await limitsInForce(transaction, run, [row.seatWait]);
+  if (!limit) return null;
+  const { stepKey, ...wait } = limit;
+  const { used, owedAhead } = await countPlaces(
+    transaction,
+    run,
+    limit,
+    await turnAt(transaction, run, stepKey),
+  );
   return {
-    seat: inForce.seat,
-    capacity: inForce.capacity,
-    inUse: Math.min(spokenFor, inForce.capacity),
+    ...wait,
+    inUse: Math.max(used, Math.min(used + owedAhead, wait.capacity)),
   };
 }
 
 export async function parkRunForSeat(
   transaction: PgTransactionClient,
   run: Readonly<{ organizationId: string; runId: string }>,
-  place: SeatPlace,
+  full: TeamLimit,
 ): Promise<number | undefined> {
   const parked = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
@@ -422,7 +626,7 @@ export async function parkRunForSeat(
       where organization_id = $1 and id = $2
         and status in ('queued', 'running')
       returning version`,
-    takeTurnParams(run, place),
+    takeTurnParams(run, full),
   );
   return parked.rows[0]?.version;
 }
@@ -434,8 +638,21 @@ type Waiter = Readonly<{
   repositoryId: string | null;
   conversationId: string | null;
   traceId: string;
-  seat: SeatPlace;
 }>;
+
+async function moveToLine(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  full: TeamLimit,
+): Promise<void> {
+  await transaction.query(
+    `update bakery.workflow_runs
+        set seat_wait = $3::jsonb, updated_at = clock_timestamp()
+      where organization_id = $1 and id = $2
+        and status = 'waiting_capacity'`,
+    [run.organizationId, run.runId, JSON.stringify(full)],
+  );
+}
 
 export async function listSeatWaitingWorkflows(
   database: PgTransactionClient,
@@ -469,7 +686,8 @@ export async function wakeSeatWaiters(
       repositoryId: string | null;
       conversationId: string | null;
       traceId: string | null;
-      seatWait: SeatPlace;
+      runSnapshot: unknown;
+      seatWait: TeamLimit;
     }
   >(
     `select version.workflow_id as "workflowId", run.id as "runId",
@@ -479,6 +697,7 @@ export async function wakeSeatWaiters(
             task.repository_id as "repositoryId",
             task.conversation_id as "conversationId",
             original_request.trace_id as "traceId",
+            run.snapshot as "runSnapshot",
             run.seat_wait as "seatWait"
        from bakery.workflow_runs run
        join bakery.workflow_versions version
@@ -510,29 +729,49 @@ export async function wakeSeatWaiters(
         for update of run skip locked`,
     [input.organizationId, input.runId],
   );
+  const reserved = new Map<string, number>();
   let woken = 0;
   for (const row of waiting.rows) {
     if (row.traceId === null) continue;
-    await lockSeat(
+    const { stepKey } = row.seatWait;
+    const teamRun = {
+      organizationId: input.organizationId,
+      runId: row.runId,
+      workflowId: row.workflowId,
+      workflowVersionId: row.workflowVersionId,
+    };
+    await lockTeam(transaction, teamRun, stepKey);
+    const wanted = await limitsToTake(
       transaction,
-      input.organizationId,
-      row.workflowId,
-      row.seatWait.stepKey,
+      teamRun,
+      await limitsInForce(
+        transaction,
+        teamRun,
+        teamLimitsOf(row.runSnapshot, stepKey),
+      ),
     );
-    const inForce = await seatInForce(
+    const full = await firstFullLimit(
       transaction,
-      { ...row, organizationId: input.organizationId },
-      row.seatWait,
+      teamRun,
+      wanted,
+      reserved,
+      await turnAt(transaction, teamRun, stepKey),
     );
-    if (
-      inForce !== undefined &&
-      await countPlacesSpokenFor(transaction, {
-          organizationId: input.organizationId,
-          workflowId: row.workflowId,
-          stepKey: row.seatWait.stepKey,
-          runId: row.runId,
-        }) >= inForce.capacity
-    ) continue;
+    const lineKey = reservationKey(row.seatWait);
+    if (full !== undefined) {
+      if (reservationKey(full) !== lineKey) {
+        await moveToLine(transaction, teamRun, full);
+      }
+      continue;
+    }
+    reserve(
+      reserved,
+      await placesTaken(
+        transaction,
+        teamRun,
+        wanted.filter((limit) => reservationKey(limit) !== lineKey),
+      ),
+    );
     await wakeRun(transaction, input.organizationId, {
       runId: row.runId,
       taskId: row.taskId,
@@ -540,7 +779,6 @@ export async function wakeSeatWaiters(
       repositoryId: row.repositoryId,
       conversationId: row.conversationId,
       traceId: row.traceId,
-      seat: row.seatWait,
     });
     woken += 1;
   }

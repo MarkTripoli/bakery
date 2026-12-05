@@ -199,6 +199,7 @@ Deno.test("restart reuses exact identity after readback before finalization", as
     recover: realStore.recover.bind(realStore),
     putIfAbsent: realStore.putIfAbsent.bind(realStore),
     stat: realStore.stat.bind(realStore),
+    readRange: realStore.readRange.bind(realStore),
     async read(key: string, digest: string, size: number) {
       const bytes = await realStore.read(key, digest, size);
       if (interrupt) {
@@ -304,6 +305,10 @@ Deno.test("lost response restarts into committed replay with no object reads", a
       },
       read() {
         objectCalls.push("read");
+        return Promise.reject(new Error("COMMITTED_REPLAY_TOUCHED_STORAGE"));
+      },
+      readRange() {
+        objectCalls.push("read-range");
         return Promise.reject(new Error("COMMITTED_REPLAY_TOUCHED_STORAGE"));
       },
     };

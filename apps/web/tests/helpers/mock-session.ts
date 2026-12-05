@@ -321,6 +321,21 @@ export async function mockAuthenticatedSession(page: Page): Promise<void> {
   // and the page (`/settings/security`) keeps an empty `<main>` for longer
   // than the first-render budget (#559). A spec that drives either answer
   // registers its own route after this helper and wins.
+  await page.route("**/v1/tasks/*/target", (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: "application/problem+json",
+      json: {
+        type: "about:blank",
+        title: "RESOURCE_NOT_FOUND",
+        status: 404,
+        code: "RESOURCE_NOT_FOUND",
+        detail: "This task changes no file.",
+        requestId: "00000000-0000-4000-8000-000000000110",
+        traceId: "00000000-0000-4000-8000-000000000111",
+        retryable: false,
+      },
+    }));
   await page.route("**/v1/notifications/count", (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     return route.fulfill({

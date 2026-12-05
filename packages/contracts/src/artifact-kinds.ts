@@ -248,6 +248,15 @@ const RuleOptionsSchema = z.object({
   "Bounded options for one platform rule type: a numeric bound, an accepted media type list, or neither for nonEmpty.",
 );
 
+export const ARTIFACT_KIND_READERS = Object.freeze(
+  ["any", "writers"] as const,
+);
+
+export function isWriterPrivateKind(definition: unknown): boolean {
+  return typeof definition === "object" && definition !== null &&
+    (definition as { readableBy?: unknown }).readableBy === "writers";
+}
+
 export const ArtifactKindRuleSchema = z.object({
   type: z.enum(PLATFORM_RULE_TYPES).describe(
     "Which platform-supplied rule type this entry composes. The set is closed: a kind names a rule type, never a code path, which is what keeps customer logic out of the publication path.",
@@ -283,6 +292,9 @@ export const ArtifactKindDefinitionSchema = z.object({
   text: z.boolean().describe(
     "Whether documents of this kind are text. A text kind may be stored inline and read as text; a binary kind is stored in the object store and validated by media type and size.",
   ),
+  readableBy: z.enum(ARTIFACT_KIND_READERS).optional().describe(
+    "Who may be given a document of this kind as a step input: any step, or writers only. A reviewer step may never declare a writers kind. Absent means any.",
+  ),
   facts: z.array(ArtifactKindFactSchema).max(MAX_KIND_FACTS).describe(
     `Facts the engine may read from a version of this kind, at most ${MAX_KIND_FACTS}, with unique names.`,
   ),
@@ -309,13 +321,19 @@ function markdownDocumentKind(
   key: string,
   name: string,
   description: string,
-  content: readonly (ArtifactKindRule["type"] | ArtifactKindRule)[] = [],
+  options: Readonly<{
+    content?: readonly (ArtifactKindRule["type"] | ArtifactKindRule)[];
+    readableBy?: ArtifactKindDefinition["readableBy"];
+  }> = {},
 ): ArtifactKindDefinition {
   return ArtifactKindDefinitionSchema.parse({
     key: `${RESERVED_ARTIFACT_KIND_PREFIX}${key}`,
     name,
     description,
     text: true,
+    ...(options.readableBy === undefined
+      ? {}
+      : { readableBy: options.readableBy }),
     facts: [],
     rules: [
       { type: "nonEmpty", severity: "require", options: {} },
@@ -329,7 +347,7 @@ function markdownDocumentKind(
         severity: "require",
         options: { value: BUILT_IN_DOCUMENT_MAX_BYTES },
       },
-      ...content.map((rule) =>
+      ...(options.content ?? []).map((rule) =>
         typeof rule === "string"
           ? { type: rule, severity: "require", options: {} }
           : rule
@@ -362,23 +380,25 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
       "structure-outline",
       "Structure outline",
       "The files and parts the change touches, in the order to build them.",
-      ["numberedPhases"],
+      { content: ["numberedPhases"] },
     ),
     markdownDocumentKind(
       "plan",
       "Plan",
       "The phases of a change, each with the checks that prove it is done.",
-      ["numberedPhases"],
+      { content: ["numberedPhases"] },
     ),
     markdownDocumentKind(
       "storyboard",
       "Storyboard",
       "The scenes of a video in order, each under a heading that says what it shows.",
-      [{
-        type: "numberedScenes",
-        severity: "require",
-        options: { value: MAX_STORYBOARD_SCENES },
-      }],
+      {
+        content: [{
+          type: "numberedScenes",
+          severity: "require",
+          options: { value: MAX_STORYBOARD_SCENES },
+        }],
+      },
     ),
     markdownDocumentKind(
       "prd",
@@ -396,9 +416,20 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
       "What a reviewer found missing, wrong or risky in a document.",
     ),
     markdownDocumentKind(
+      "repair-receipt",
+      "Fix report",
+      "Each blocking finding of a review, answered fixed or disputed with the evidence for the dispute.",
+    ),
+    markdownDocumentKind(
       "verification",
       "Verification",
       "The checks run against the built change and what each one showed.",
+    ),
+    markdownDocumentKind(
+      "implementation-receipt",
+      "Implementation notes",
+      "The builder's own account of what it changed and why. Reviewer steps are never given it.",
+      { readableBy: "writers" },
     ),
   ].map((definition) => [definition.key, definition]),
 );

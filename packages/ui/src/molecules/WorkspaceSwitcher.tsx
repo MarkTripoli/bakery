@@ -48,8 +48,17 @@ export function WorkspaceSwitcher(
         onOpenChange={setOpen}
         open={open}
         trigger={
-          <span className="bakery-workspace-switcher__trigger">
-            {variant === "compact" ? <IconGlyph name="building" /> : null}
+          <span
+            className="bakery-workspace-switcher__trigger"
+            title={typeof workspace === "string" ? workspace : undefined}
+          >
+            {variant === "compact"
+              ? <IconGlyph name="building" />
+              : (
+                <span className="bakery-workspace-switcher__narrow-glyph">
+                  <IconGlyph name="building" />
+                </span>
+              )}
             <span
               className="bakery-workspace-switcher__name"
               data-rail="truncation-allowed"

@@ -90,9 +90,17 @@ export function SidebarNav(
                     className="bakery-sidebar__recent-link"
                     href={item.href}
                     onClick={(event) => onNavigate?.(event, item)}
+                    title={typeof item.label === "string"
+                      ? item.label
+                      : undefined}
                   >
                     <IconGlyph name="terminal" size="small" />
-                    <span>{item.label}</span>
+                    <span
+                      className="bakery-sidebar__recent-title"
+                      data-rail="truncation-allowed"
+                    >
+                      {item.label}
+                    </span>
                   </a>
                 </li>
               ))}

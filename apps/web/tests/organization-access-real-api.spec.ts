@@ -735,8 +735,7 @@ test.describe("organization access against the real API", () => {
           const requested: string[] = [];
           guestPage.on("request", (request) => requested.push(request.url()));
           await guestPage.goto(ACCESS_PATH);
-          await expect(guestPage.getByTestId("org-access-forbidden"))
-            .toBeVisible();
+          await expect(guestPage.getByTestId("no-access")).toBeVisible();
           await expect(guestPage.getByTestId("org-access-members")).toHaveCount(
             0,
           );

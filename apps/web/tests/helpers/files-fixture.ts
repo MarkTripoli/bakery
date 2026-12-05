@@ -94,6 +94,10 @@ export type Entry = {
   pinned?: boolean;
   durationMs?: number | null;
   madeByStepKey?: string | null;
+  runFolder?: "runs" | "run" | "step";
+  runNumber?: number;
+  runStepKey?: string;
+  runStepPasses?: { loop: "forEach" | "repeat"; pass: number; max: number }[];
   canAddFiles?: boolean;
   version?: number;
 };
@@ -110,6 +114,8 @@ export type Version = {
   agentName?: string | null;
   stepName?: string | null;
   workItemTitle?: string | null;
+  sourceTaskId?: number | null;
+  sourceTaskTitle?: string | null;
 };
 
 export type Use = {
@@ -368,7 +374,26 @@ const item = (entry: Entry) => ({
   updatedAt: entry.updatedAt ?? STAMP,
   durationMs: entry.durationMs ?? null,
   madeByStepKey: entry.madeByStepKey ?? null,
+  runFolder: entry.runFolder ?? null,
+  runNumber: entry.runNumber ?? null,
+  runStepKey: entry.runStepKey ?? null,
+  ...(entry.runStepPasses === undefined
+    ? {}
+    : { runStepPasses: entry.runStepPasses }),
 });
+
+const listRank = (entry: Entry) =>
+  entry.runFolder === "runs" ? 2 : entry.kind === "folder" ? 0 : 1;
+
+const runFoldersAbove = (tree: Entry[], path: string) =>
+  path.split("/").slice(1, -1).flatMap((_, index, all) => {
+    const folder = tree.find((one) =>
+      one.path === `/${all.slice(0, index + 1).join("/")}`
+    );
+    if (folder?.runFolder === undefined) return [];
+    const { runFolder, runNumber, runStepKey, runStepPasses } = item(folder);
+    return [{ index, runFolder, runNumber, runStepKey, runStepPasses }];
+  });
 
 /** Stubs the session and the four files reads; returns what was asked. */
 export async function filesFixture(page: Page, options: FilesOptions = {}) {
@@ -390,6 +415,15 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
   const json = (route: import("@playwright/test").Route, body: string) =>
     route.fulfill({ status: 200, contentType: "application/json", body });
 
+  await page.route("**/v1/organizations/*/effective-access", (route) =>
+    json(
+      route,
+      JSON.stringify({
+        organizationId: MOCK_ORGANIZATION_ID,
+        role: "admin",
+        capabilities: [],
+      }),
+    ));
   await page.route(
     (url) => url.pathname === "/v1/storage/roots",
     (route) =>
@@ -433,11 +467,7 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
       const all = tree
         .filter((entry) => entry.parent !== null && uuid(entry.parent) === id)
         .sort((a, b) =>
-          a.kind === b.kind
-            ? a.name.localeCompare(b.name)
-            : a.kind === "folder"
-            ? -1
-            : 1
+          listRank(a) - listRank(b) || a.name.localeCompare(b.name)
         );
       const size = options.pageSize ?? 50;
       const start = Number(url.searchParams.get("cursor") ?? "0");
@@ -475,8 +505,11 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           agentName: version.agentName ?? null,
           actingForPrincipalId: null,
           actingForName: null,
-          sourceTaskId: null,
-          sourceTaskTitle: null,
+          sourceTaskId: version.sourceTaskId === undefined ||
+              version.sourceTaskId === null
+            ? null
+            : uuid(version.sourceTaskId),
+          sourceTaskTitle: version.sourceTaskTitle ?? null,
         }))),
       );
     },
@@ -726,6 +759,7 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
                 folder.path === `/${all.slice(0, at + 1).join("/")}`
               )?.displayName ?? segment,
           ),
+          folderRuns: runFoldersAbove(tree, entry.path),
           name: entry.name,
           kind: entry.kindName ?? "file",
           mediaType: entry.mediaType ?? null,

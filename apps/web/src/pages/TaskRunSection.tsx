@@ -49,8 +49,8 @@ import {
   stepTitle,
   stepTitleAmong,
   type TimelineRow,
-  unplacedStepTitle,
 } from "./task-timeline.ts";
+import { seatWaitLine } from "./seat-wait-line.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { GivenPanel } from "./task-given/GivenPanel.tsx";
 import { useStepGiven } from "./task-given/use-step-given.ts";
@@ -65,7 +65,7 @@ import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
-import { stoppedAtLimit } from "./task-delivery/model.ts";
+import { type RunEnding, stoppedAtLimit } from "./task-delivery/model.ts";
 import { focusMessageField } from "./task-delivery/focus-message.ts";
 import { HandOver } from "./task-handover/HandOver.tsx";
 import { useHandoverEvents } from "./task-handover/use-handover-events.ts";
@@ -77,6 +77,7 @@ import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
 import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
 import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
 import { stepRowCopy } from "./task-waiting/model.ts";
+import { TargetResult } from "./task-targets/TargetResult.tsx";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
@@ -203,7 +204,15 @@ function BlockedNotice(
   );
 }
 
-/** Read the task's authoritative current run, never infer one from list order. */
+function runEnding(
+  run: Readonly<{ status: string; seatLimitStop?: unknown }>,
+): RunEnding | null {
+  if (run.status === "canceled") return "canceled";
+  if (run.status === "needs_human") return "needsPerson";
+  if (run.status !== "failed") return null;
+  return run.seatLimitStop ? "seatCapped" : "failed";
+}
+
 export function TaskRunSection(
   {
     taskId,
@@ -249,6 +258,13 @@ export function TaskRunSection(
   const reportFiles = useCallback(
     (files: number | null) =>
       setChanged(files === null ? null : { runId, files }),
+    [runId],
+  );
+  const [runWithoutCardStep, setRunWithoutCardStep] = useState<string | null>(
+    null,
+  );
+  const reportCardStep = useCallback(
+    (named: boolean) => setRunWithoutCardStep(named ? null : runId),
     [runId],
   );
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
@@ -324,6 +340,11 @@ export function TaskRunSection(
       waitingStep !== null && seatDeciders.length > 0
     ? stepTitle(t, waitingStep)
     : null;
+  const othersSeat = waitingOnOthers ? seatLabel : unseenSeat;
+  const personNamedStepKey =
+    online && othersSeat !== null && seatDeciders.length > 0
+      ? (waitingOnOthers ? stepApproval.step : waitingStep)?.stepKey ?? null
+      : null;
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
   const recutStopped = stoppedAtRecutLimit(videoRead, run.data?.status);
   const stop = run.data?.status === "canceled"
@@ -531,7 +552,6 @@ export function TaskRunSection(
         </>
       );
     }
-    const othersSeat = waitingOnOthers ? seatLabel : unseenSeat;
     if (othersSeat !== null && online) {
       return (
         <UI.Text data-placement="line">
@@ -580,12 +600,8 @@ export function TaskRunSection(
       case "waiting_capacity":
         if (current.seatWait !== null && current.seatWait !== undefined) {
           return (
-            <UI.Text data-placement="line">
-              {t("tasks.run.line.seatWait", {
-                seat: unplacedStepTitle(t, current.seatWait.seat),
-                inUse: current.seatWait.inUse,
-                capacity: current.seatWait.capacity,
-              })}
+            <UI.Text data-placement="detail">
+              {seatWaitLine(t, current.seatWait, locale)}
             </UI.Text>
           );
         }
@@ -612,7 +628,9 @@ export function TaskRunSection(
       case "blocked":
         return <BlockedNotice run={current} />;
       case "failed":
-        return stoppedAtLimit(current.limitStop)
+        return stoppedAtLimit(current.limitStop) ||
+            (!current.seatLimitStop && activeRun && !outputsRefused &&
+              runWithoutCardStep !== runId)
           ? null
           : (
             <UI.Text data-placement="line">
@@ -910,10 +928,12 @@ export function TaskRunSection(
               })}
             </UI.Text>
           )}
+          <TargetResult enabled={activeRun} taskId={taskId} />
           {activeRun && run.data !== undefined &&
               !["completed", "canceled"].includes(run.data.status)
             ? (
               <WaitingFor
+                namedStepKey={personNamedStepKey}
                 runFailed={run.data.status === "failed"}
                 runId={runId}
                 steps={steps.data?.items ?? []}
@@ -1146,9 +1166,11 @@ export function TaskRunSection(
             limitStop={run.data.limitStop}
             phase={run.data.currentPhase}
             paused={run.data.status === "paused"}
+            runEnded={runEnding(run.data)}
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}
             onTellBakery={() => void focusMessageField()}
+            onCardNamesNextStep={reportCardStep}
             onOpenRules={() =>
               void navigate({ to: "/settings/organization/repository-rules" })}
           />

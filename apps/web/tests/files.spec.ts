@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   AGENT_NO_PERSON_VERSIONS,
+  type Entry,
   filesFixture,
   TREE,
 } from "./helpers/files-fixture.ts";
@@ -405,6 +406,143 @@ for (
         : page.getByRole("button", { name: "Close" })).click();
       await expect(page).not.toHaveURL(/file=/);
       await expect(page.getByTestId("file-details")).toHaveCount(0);
+    });
+
+    test("Change this opens a new task on the version being shown (#446)", async ({ page }) => {
+      await filesFixture(page);
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+      const panel = page.getByTestId("file-details");
+      const change = panel.getByRole("button", { name: "Change this" });
+      await expect(change).toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "files-change-this");
+      await change.click();
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/new\\?file=${uuid(40)}&version=${uuid(502)}`),
+      );
+    });
+
+    for (const width of [1440, 1280]) {
+      test(`with a file's panel open the Changed date stays on one line in its column at ${width}px (#446)`, async ({ page }) => {
+        test.skip(
+          viewport.name === "phone",
+          "a phone shows the file as a page",
+        );
+        await page.setViewportSize({ width, height: 900 });
+        await filesFixture(page);
+        await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+        await expect(page.getByTestId("file-details")).toBeVisible();
+        const date = await page.getByRole("row").filter({ hasText: "plan.md" })
+          .getByRole("cell").last().evaluate((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const rects = [...range.getClientRects()];
+            return {
+              lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+              spills: cell.scrollWidth > cell.clientWidth,
+            };
+          });
+        expect(date).toEqual({ lines: 1, spills: false });
+      });
+
+      test(`with a file's panel open a video row keeps its poster beside the name at ${width}px (#446)`, async ({ page }) => {
+        test.skip(
+          viewport.name === "phone",
+          "a phone shows the file as a page",
+        );
+        await page.setViewportSize({ width, height: 900 });
+        await filesFixture(page, {
+          tree: TREE.map((entry) =>
+            entry.id === 41
+              ? { ...entry, durationMs: 30_000, madeByStepKey: "render_cut" }
+              : entry
+          ),
+        });
+        await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+        await expect(page.getByTestId("file-details")).toBeVisible();
+        const row = page.locator(`[data-entry-id="${uuid(41)}"]`);
+        const poster = (await row.locator('[data-ui-component="mediaPoster"]')
+          .boundingBox())!;
+        const link = row.locator('[data-name="true"]');
+        const name = (await link.boundingBox())!;
+        expect(name.x).toBeGreaterThanOrEqual(poster.x + poster.width);
+        expect(name.y).toBeLessThan(poster.y + poster.height);
+        expect((await row.boundingBox())!.height).toBeLessThanOrEqual(64);
+        expect(
+          await link.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return new Set(
+              [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+            ).size;
+          }),
+        ).toBe(1);
+        expect(
+          await page.getByRole("columnheader").evaluateAll((cells) =>
+            cells.filter((cell) => cell.scrollWidth > cell.clientWidth).length
+          ),
+        ).toBe(0);
+        await still(page, `files-video-row-panel-${width}`);
+      });
+    }
+
+    test("Change this on an older version names that version, not the current one (#446)", async ({ page }) => {
+      await filesFixture(page);
+      await page.goto(
+        `/files/projects/web-app?file=${uuid(40)}&tab=details&version=1`,
+      );
+      await page.getByTestId("file-details").getByRole("button", {
+        name: "Change this",
+      }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/new\\?file=${uuid(40)}&version=${uuid(501)}`),
+      );
+    });
+
+    test("a file that is not text offers no Change this (#446)", async ({ page }) => {
+      await filesFixture(page, {
+        versions: [{
+          revision: 1,
+          isCurrent: true,
+          sizeBytes: 90,
+          mediaType: "image/png",
+        }],
+      });
+      await page.goto(`/files/projects/web-app/media?file=${uuid(43)}`);
+      const panel = page.getByTestId("file-details");
+      await expect(panel.getByRole("button", { name: "Download" }))
+        .toBeVisible();
+      await expect(panel.getByRole("button", { name: "Change this" }))
+        .toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "files-change-this-hidden");
+    });
+
+    test("a version a task made names that task, linked to it (#446)", async ({ page }) => {
+      await filesFixture(page, {
+        versions: [
+          {
+            revision: 2,
+            isCurrent: true,
+            sizeBytes: 4200,
+            makerKind: "agent",
+            agentName: "Reviewer",
+            sourceTaskId: 700,
+            sourceTaskTitle: "Tighten the summary",
+          },
+          { revision: 1, isCurrent: false, sizeBytes: 3900 },
+        ],
+      });
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+      const panel = page.getByTestId("file-details");
+      await expect(panel.getByText("From task", { exact: false }))
+        .toBeVisible();
+      await expect(panel.getByRole("link", { name: /Tighten the summary/ }))
+        .toHaveAttribute("href", `/tasks/${uuid(700)}`);
+      await page.getByRole("tab", { name: "Versions" }).click();
+      await expect(panel).toContainText("from task Tighten the summary");
+      await page.mouse.move(700, 700);
+      await still(page, "files-from-task");
     });
 
     test("the preview shows the current text, and an older version says it is not the current one", async ({ page }) => {
@@ -1157,6 +1295,8 @@ for (
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Download" }))
         .toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Change this" }))
+        .toHaveCount(0);
       // Nothing waits on a person, so the notice is not in the warning tone.
       await expect(
         page.getByTestId("file-details").locator('[data-variant="warning"]'),
@@ -1540,5 +1680,125 @@ test.describe("a video in Files", () => {
     await expect(details.getByText("Duration", { exact: true }))
       .toBeVisible();
     await expect(details.getByText("0:30", { exact: true })).toBeVisible();
+  });
+});
+
+const RUN_ID = "7f0c2a4e-1d2b-4c3a-9e8f-5a6b7c8d9e0f";
+const WORK_PATH = "/projects/web-app/add-upload-retry-1a2b3c4d";
+const RUNS_PATH = `${WORK_PATH}/runs`;
+const RUN_PATH = `${RUNS_PATH}/${RUN_ID}`;
+const LOOP_STEP = "files@2.fixes@3.repair";
+
+const document = (id: number, name: string, kindName: string): Entry => ({
+  id,
+  parent: 80,
+  path: `${WORK_PATH}/${name}`,
+  name,
+  kind: "file",
+  kindName,
+  mediaType: "text/markdown",
+  sizeBytes: 2100,
+  artifactId: 600 + id,
+});
+
+const RUN_OUTPUT: Entry[] = [
+  ...TREE,
+  {
+    id: 80,
+    parent: 20,
+    path: WORK_PATH,
+    name: "add-upload-retry-1a2b3c4d",
+    displayName: "Add upload retry",
+    kind: "folder",
+  },
+  document(81, "plan.md", "plan"),
+  document(82, "draft (Draft).md", "draft"),
+  {
+    id: 90,
+    parent: 80,
+    path: RUNS_PATH,
+    name: "runs",
+    kind: "folder",
+    runFolder: "runs",
+  },
+  {
+    id: 91,
+    parent: 90,
+    path: RUN_PATH,
+    name: RUN_ID,
+    kind: "folder",
+    runFolder: "run",
+    runNumber: 3,
+  },
+  {
+    id: 92,
+    parent: 91,
+    path: `${RUN_PATH}/check_the_work`,
+    name: "check_the_work",
+    kind: "folder",
+    runFolder: "step",
+    runStepKey: "check_the_work",
+  },
+  {
+    id: 93,
+    parent: 91,
+    path: `${RUN_PATH}/${LOOP_STEP}`,
+    name: LOOP_STEP,
+    kind: "folder",
+    runFolder: "step",
+    runStepKey: LOOP_STEP,
+    runStepPasses: [
+      { loop: "forEach", pass: 2, max: 5 },
+      { loop: "repeat", pass: 3, max: 5 },
+    ],
+  },
+  {
+    id: 94,
+    parent: 93,
+    path: `${RUN_PATH}/${LOOP_STEP}/repair-notes.md`,
+    name: "repair-notes.md",
+    kind: "file",
+    mediaType: "text/markdown",
+    sizeBytes: 900,
+  },
+];
+
+test.describe("a work item's run output in Files", () => {
+  test("documents sit above Runs, and run folders read as the run page names them (#446)", async ({ page }) => {
+    await filesFixture(page, { tree: RUN_OUTPUT });
+    await page.goto(`/files${WORK_PATH}`);
+    const rows = page.locator("[data-entry-id]");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("draft (Draft).md");
+    await expect(rows.nth(2)).toContainText("Runs");
+    await still(page, "files-work-item");
+
+    await page.goto(`/files${RUNS_PATH}`);
+    const run = page.locator(`[data-entry-id="${uuid(91)}"]`);
+    await expect(run).toContainText("Run 3");
+    await expect(run).not.toContainText(RUN_ID);
+    await still(page, "files-runs");
+
+    await page.goto(`/files${RUN_PATH}`);
+    await expect(page.locator(`[data-entry-id="${uuid(92)}"]`))
+      .toContainText("Check the work");
+    await expect(page.locator(`[data-entry-id="${uuid(93)}"]`))
+      .toContainText("Repair · round 3 · item 2");
+    await expect(page.getByRole("main")).not.toContainText(RUN_ID);
+    await still(page, "files-run-steps");
+  });
+
+  test("a search hit in a run's output says where it is in the same words (#446)", async ({ page }) => {
+    await filesFixture(page, { tree: RUN_OUTPUT });
+    await page.goto(`/files${WORK_PATH}`);
+    await page.getByRole("searchbox", { name: "Search files by name" })
+      .fill("repair-notes");
+    const results = page.getByTestId("files-results");
+    await expect(results).toContainText(
+      "Add upload retry / Runs / Run 3 / Repair · round 3 · item 2",
+    );
+    await expect(results).not.toContainText(RUN_ID);
+    await page.mouse.move(700, 700);
+    await still(page, "files-run-search");
   });
 });

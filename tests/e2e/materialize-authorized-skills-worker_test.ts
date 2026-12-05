@@ -99,6 +99,7 @@ Deno.test("real network worker client enforces cold, warm, post-copy, corruption
       skillFileStore: {
         recover: realStore.recover.bind(realStore),
         putIfAbsent: realStore.putIfAbsent.bind(realStore),
+        readRange: realStore.readRange.bind(realStore),
         read: async (key: string, expectedDigest: string, size: number) => {
           objectReads += 1;
           return await realStore.read(key, expectedDigest, size);

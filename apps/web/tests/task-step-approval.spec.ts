@@ -160,6 +160,8 @@ type OpenOptions = {
   mayDecide?: boolean;
   unreadable?: boolean;
   waitingFor?: { principalId: string; displayName: string }[];
+  target?: (route: Route) => Promise<void>;
+  finished?: boolean;
 };
 
 async function open(page: Page, options: OpenOptions = {}): Promise<State> {
@@ -179,6 +181,11 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     stepStatus: "waiting",
     push: () => {},
   };
+  if (options.finished) {
+    state.approvals = [answered("approve")];
+    state.runStatus = "completed";
+    state.stepStatus = "completed";
+  }
   await mockAuthenticatedSession(page);
   await page.route(`**/v1/tasks/${id}`, (r) => r.fulfill({ json: task }));
   await page.route(
@@ -206,9 +213,13 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
         json: list(
           teamSteps
             ? [
-              stepRow(doneStepId, "team@1.writer", "completed"),
+              {
+                ...stepRow(doneStepId, "team@1.writer", "completed"),
+                passes: [{ loop: "route", pass: 1, max: 5 }],
+              },
               {
                 ...stepRow(waitingStepId, "team@2.reviewer", state.stepStatus),
+                passes: [{ loop: "route", pass: 2, max: 5 }],
                 ...(options.waitingFor === undefined
                   ? {}
                   : { waitingFor: options.waitingFor }),
@@ -292,6 +303,9 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     ];
     await r.fulfill({ json: state.approvals[0] });
   });
+  if (options.target) {
+    await page.route(`**/v1/tasks/${id}/target`, options.target);
+  }
   const sockets: WebSocketRoute[] = [];
   const requests = new Map<WebSocketRoute, string>();
   let sequence = 1;
@@ -877,8 +891,44 @@ test("someone else's person seat names who it is waiting for, without reading th
     unreadable: true,
     waitingFor: [{ principalId: uuid(70), displayName: "Dana Reyes" }],
   });
+  await page.route(
+    new RegExp(`/v1/runs/${runId}/requests(\\?.*)?$`),
+    (r) =>
+      r.fulfill({
+        json: {
+          requests: [{
+            id: uuid(401),
+            runId,
+            stepKey: "team@2.reviewer",
+            intent: "approve",
+            recipient: { principalId: uuid(70), displayName: "Dana Reyes" },
+            askedBy: { principalId: uuid(2), displayName: "Sam Rivera" },
+            askedByKind: "person",
+            note: null,
+            neededBy: null,
+            status: "open",
+            expiresAt: "2027-01-01T00:00:00.000Z",
+            ownerFallback: false,
+            fallbackForName: null,
+            createdAt: "2026-01-01T00:01:00.000Z",
+            updatedAt: "2026-01-01T00:01:00.000Z",
+            version: 1,
+            questionId: null,
+            audience: null,
+            artifactVersionId: null,
+            nextAsk: null,
+            passedOn: false,
+            passes: [{ loop: "route", pass: 2, max: 5 }],
+          }],
+        },
+      }),
+  );
+  await page.reload();
   await expect(page.getByText(/^Reviewer.*: waiting for Dana Reyes$/))
     .toBeVisible();
+  await expect(page.locator('[data-ui-region="waiting-for"]'))
+    .toContainText("Expires");
+  await expect(page.getByText("Waiting for Dana Reyes.")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Take your turn" }))
     .toHaveCount(0);
   expect(state.approvals).toHaveLength(0);
@@ -943,14 +993,25 @@ test("a person seat shows the seat's instructions and opens long ones on request
     '[data-ui-region="seat-instructions"]',
   );
   await expect(instructions.getByText("Your instructions")).toBeVisible();
-  const text = instructions.locator("[data-lines]");
+  const text = instructions.getByText("Step 1: check the export.", {
+    exact: false,
+  });
+  const shownLines = () =>
+    text.evaluate((element) =>
+      Math.round(
+        element.getBoundingClientRect().height /
+          parseFloat(getComputedStyle(element).lineHeight),
+      )
+    );
   await expect(text).toHaveAttribute("data-lines", "6");
+  expect(await shownLines()).toBe(6);
   const toggle = instructions.getByRole("button", { name: "Show all" });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
   await expect(instructions.getByRole("button", { name: "Show less" }))
     .toHaveAttribute("aria-expanded", "true");
   await expect(instructions.locator("[data-lines]")).toHaveCount(0);
+  expect(await shownLines()).toBe(9);
 });
 
 test("a short instruction shows in full with no toggle", async ({ page }) => {
@@ -994,4 +1055,113 @@ test("a person seat links to what the previous seat wrote on that visit", async 
   await review(page, "Take your turn");
   await expect(page.getByRole("link", { name: "See what Writer wrote" }))
     .toHaveAttribute("href", `/tasks/${id}?at=step:${doneStepId}`);
+});
+
+const unsaved = (
+  fileState: "present" | "trashed" | "removed" | "hidden",
+  fileName: string | null = "plan.md",
+) => {
+  const unseen = fileState === "removed" || fileState === "hidden";
+  return {
+    fileId: uuid(60),
+    fileName,
+    fileState,
+    baseVersionId: uuid(61),
+    baseRevision: unseen ? null : 1,
+    currentVersionId: unseen ? null : uuid(63),
+    currentRevision: unseen ? null : 2,
+    state: "needs_choice",
+    resultVersionId: uuid(62),
+    savedFileId: null,
+    savedFileName: null,
+    savedVersionId: null,
+    savedRevision: null,
+  };
+};
+
+const MOVED = "The file changed since the version this task started from.";
+
+for (
+  const [name, target, said, moved] of [
+    [
+      "moved",
+      unsaved("present"),
+      "Bakery didn't save the result to plan.md.",
+      true,
+    ],
+    [
+      "trashed",
+      unsaved("trashed"),
+      "Bakery didn't save the result to plan.md.",
+      false,
+    ],
+    [
+      "deleted",
+      unsaved("removed", null),
+      "Bakery didn't save the result to the file.",
+      false,
+    ],
+    [
+      "hidden",
+      unsaved("hidden", null),
+      "Bakery didn't save the result to the file.",
+      false,
+    ],
+  ] as const
+) {
+  test(`a result that was not saved to a ${name} file says so and links to it (#446)`, async ({ page }) => {
+    await open(page, {
+      finished: true,
+      target: (route) => route.fulfill({ json: target }),
+    });
+    await expect(page.getByRole("button", { name: /^Review the/ }))
+      .toHaveCount(0);
+    const result = page.getByRole("region", { name: "Save the result" });
+    await expect(result).toContainText(said);
+    await expect(result.getByText(MOVED, { exact: false }))
+      .toHaveCount(moved ? 1 : 0);
+    await expect(result.getByRole("link", { name: "See the result" }))
+      .toBeVisible();
+    await still(page, `task-target-unsaved-${name}`);
+  });
+}
+
+test("a save state that cannot be read says so and Try again reads it (#446)", async ({ page }) => {
+  const outage = { on: true };
+  await open(page, {
+    target: (route) =>
+      outage.on
+        ? route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: {
+            type: "about:blank",
+            title: "INTERNAL",
+            status: 500,
+            code: "INTERNAL",
+            detail: "failed",
+            requestId: uuid(110),
+            traceId: uuid(111),
+            retryable: false,
+          },
+        })
+        : route.fulfill({ json: unsaved("present") }),
+  });
+  const failed = page.getByText("Couldn't check where this result was saved.");
+  await expect(failed).toBeVisible();
+  await page.exposeFunction("endOutage", () => {
+    outage.on = false;
+  });
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await retry.evaluate((button) =>
+    button.addEventListener(
+      "click",
+      () => (globalThis as unknown as { endOutage: () => void }).endOutage(),
+      { capture: true },
+    )
+  );
+  await retry.click();
+  await expect(page.getByRole("region", { name: "Save the result" }))
+    .toBeVisible();
+  await expect(failed).toHaveCount(0);
 });

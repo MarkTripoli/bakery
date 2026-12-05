@@ -8,6 +8,8 @@ registerPageHealth(test);
 const WORKFLOW = definition(10, "Draft and review", { activeVersionId: null });
 const NOTICE =
   "Runs can't start this team yet. Make each seat an agent or a person.";
+const CANNOT_RUN = "Can't run in a team yet. Make it an agent or a person.";
+const onCanvas = (page: Page) => page.viewportSize()!.width > 700;
 const WRITER = {
   id: "writer",
   name: "Writer",
@@ -33,6 +35,7 @@ async function editor(
   reviewerUses: string,
   gates: typeof GATES | undefined = undefined,
   capacities: Readonly<Record<string, number>> = {},
+  limits: Readonly<Record<string, unknown>> = {},
 ) {
   await libraryFixture(page, {
     workflows: [{ ...WORKFLOW }],
@@ -49,6 +52,7 @@ async function editor(
           maxHops: 4,
           exits: ["done"],
           ...(gates === undefined ? {} : { gates }),
+          ...limits,
           seats: [
             { ...WRITER, ...capacityOf("writer", capacities) },
             {
@@ -137,20 +141,61 @@ for (const width of [820, 1024]) {
 test("a team of agent seats carries no notice", async ({ page }) => {
   await editor(page, "agent.freeform");
   await expect(page.getByText(NOTICE)).toHaveCount(0);
+  await expect(page.getByText(CANNOT_RUN)).toHaveCount(0);
   await still(page, "team-box-agents");
 });
 
 test("a team with a person seat carries no notice", async ({ page }) => {
   await editor(page, "human.approval");
   await expect(page.getByText(NOTICE)).toHaveCount(0);
+  await expect(page.getByText(CANNOT_RUN)).toHaveCount(0);
   await still(page, "team-box-person");
 });
 
 test("a team with a seat that is neither an agent nor a person says runs cannot start it", async ({ page }) => {
   await editor(page, "task.brief");
   await expect(page.getByText(NOTICE).first()).toBeVisible();
+  await expect(page.getByText(/Step: Write the task brief/).first())
+    .toBeVisible();
+  if (onCanvas(page)) {
+    const reviewer = page.locator("[data-seat='reviewer']").locator(
+      "visible=true",
+    ).first();
+    await expect(reviewer).toContainText(CANNOT_RUN);
+    await expect(page.locator("[data-seat='writer']").first()).not
+      .toContainText(CANNOT_RUN);
+  }
   await still(page, "team-box-other-seat");
 });
+
+async function showOutline(page: Page) {
+  if (onCanvas(page)) {
+    await page.getByText("Outline", { exact: true }).click();
+  }
+  const outline = page.locator("[data-ui-region='workflow-outline']");
+  await expect(outline).toBeVisible();
+  return outline;
+}
+
+test("the outline says a seat that is neither an agent nor a person can't run in a team", async ({ page }) => {
+  await editor(page, "task.brief");
+  const outline = await showOutline(page);
+  const reviewer = outline.locator("[data-seat='reviewer']");
+  await expect(reviewer).toContainText("Step: Write the task brief");
+  await expect(reviewer.getByText(CANNOT_RUN)).toBeVisible();
+  await expect(outline.locator("[data-seat='writer']")).not.toContainText(
+    CANNOT_RUN,
+  );
+});
+
+for (const uses of ["agent.freeform", "human.approval"]) {
+  test(`the outline adds no can't-run line for a ${uses} seat`, async ({ page }) => {
+    await editor(page, uses);
+    const outline = await showOutline(page);
+    await expect(outline.locator("[data-seat='reviewer']")).toBeVisible();
+    await expect(outline.getByText(CANNOT_RUN)).toHaveCount(0);
+  });
+}
 
 test("a gated exit and seat read only after, on the box and in the side panel", async ({ page }) => {
   await editor(page, "agent.freeform", GATES);
@@ -229,6 +274,54 @@ test("a seat limit reads up to n at once on the box, the panel and the outline",
     ).first(),
   ).toBeVisible();
   await still(page, "team-seat-limits");
+});
+
+test("team limits and counter waits read on the panel and on the seats they hold", async ({ page }) => {
+  await editor(page, "agent.freeform", undefined, { writer: 3 }, {
+    maxActiveItems: 12,
+    maxSessions: 8,
+    counterLimits: [{
+      counter: "open_pull_requests",
+      max: 5,
+      seats: ["writer", "reviewer"],
+    }],
+  });
+  const outline = page.viewportSize()!.width <= 700;
+  await expect(
+    page.getByText(
+      outline
+        ? "waits at 5 open pull requests"
+        : "Waits at 5 open pull requests",
+    ).locator("visible=true").first(),
+  ).toBeVisible();
+  await page.getByText("Team: Draft and review").first().click();
+  await expect(page.locator("tr[data-seat='writer']")).toContainText(
+    "Up to 3 at once · waits at 5 open pull requests",
+  );
+  await expect(
+    page.locator("tr[data-seat]").getByRole("button", {
+      name: "About seat limits",
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "About seat limits" }).locator(
+      "visible=true",
+    ),
+  ).toHaveCount(1);
+  await expect(page.locator("tr[data-seat='reviewer']")).toContainText(
+    "Waits at 5 open pull requests",
+  );
+  for (
+    const line of [
+      "At most 12 runs at once.",
+      "At most 8 seats working at once, across the team.",
+      "Writer and Reviewer wait while 5 or more pull requests are open.",
+    ]
+  ) {
+    await expect(page.getByText(line).locator("visible=true").first())
+      .toBeVisible();
+  }
+  await still(page, "team-counter-limits");
 });
 
 test("a team with no seat limit says nothing about places", async ({ page }) => {
