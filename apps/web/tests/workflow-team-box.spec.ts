@@ -149,6 +149,8 @@ test("a team with a person seat carries no notice", async ({ page }) => {
 test("a team with a seat that is neither an agent nor a person says runs cannot start it", async ({ page }) => {
   await editor(page, "task.brief");
   await expect(page.getByText(NOTICE).first()).toBeVisible();
+  await expect(page.getByText(/Step: Write the task brief/).first())
+    .toBeVisible();
   await still(page, "team-box-other-seat");
 });
 

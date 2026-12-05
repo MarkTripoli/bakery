@@ -1,5 +1,5 @@
 import type { TreeGate, TreeRoute, TreeSeat } from "./workflow-tree.ts";
-import { stepName } from "./workflow-state.ts";
+import { ACTION_TITLES, stepName } from "./workflow-state.ts";
 import { formatList, type SupportedLocale } from "@bakery/i18n";
 
 export type Say = (
@@ -128,9 +128,11 @@ export function escalationName(
     : targetName(route, route.escalation, translate);
 }
 
+const AGENT_SEAT_ACTION = "agent.freeform";
+const PERSON_SEAT_ACTION = "human.approval";
 const RUNNABLE_SEATS: ReadonlySet<string> = new Set([
-  "agent.freeform",
-  "human.approval",
+  AGENT_SEAT_ACTION,
+  PERSON_SEAT_ACTION,
 ]);
 
 export function holdsSeatRunsCannotStart(route: TreeRoute): boolean {
@@ -164,9 +166,15 @@ export function filledBy(
       name: seat.workflow,
     });
   }
-  if (step.uses === "human.approval") {
+  if (step.uses === PERSON_SEAT_ACTION) {
     return say(translate, "library.editor.team.filled.person", {
       name: step.role ?? seatName(seat, translate),
+    });
+  }
+  if (step.uses !== AGENT_SEAT_ACTION) {
+    const action = ACTION_TITLES[step.uses];
+    return say(translate, "library.editor.team.filled.step", {
+      name: action === undefined ? step.uses : say(translate, action),
     });
   }
   const agent =

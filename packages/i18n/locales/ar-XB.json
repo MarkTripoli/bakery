@@ -9418,5 +9418,6 @@
   "tasks.seatHandover.announceHandedOver": "⟪Handed over to {target}.⟫",
   "tasks.seatHandover.announceEnded": "⟪The run ended.⟫",
   "library.editor.team.notice": "⟪Runs can't start this team yet. Make each seat an agent or a person.⟫",
-  "tasks.seatHandover.instructions": "⟪Your instructions⟫"
+  "tasks.seatHandover.instructions": "⟪Your instructions⟫",
+  "library.editor.team.filled.step": "⟪Step: {name}⟫"
 }

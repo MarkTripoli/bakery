@@ -45,7 +45,7 @@ const authored = {
     {
       id: "reviewer",
       name: "Reviewer",
-      uses: "agent.review",
+      uses: "agent.freeform",
       handsTo: ["writer", "done"],
     },
     {
@@ -58,7 +58,7 @@ const authored = {
     {
       id: "writer",
       name: "Writer",
-      uses: "task.brief",
+      uses: "agent.freeform",
       agentVersionId: "av-1",
       handsTo: ["reviewer"],
     },
@@ -134,7 +134,7 @@ Deno.test("each seat card says what fills it and where it hands to", () => {
     "Agent: Ada",
   );
   assertEquals(filledBy(lead, say), "Person: Editor");
-  assertEquals(filledBy(spare, say), "Agent: Helper");
+  assertEquals(filledBy(spare, say), "Step: Write the task brief");
   assertEquals(handsToLine(route, writer, say), "Hands to Reviewer");
   assertEquals(handsToLine(route, reviewer, say), "Hands to Writer, done");
   assertEquals(handsToLine(route, spare, say), "Doesn't hand on");
@@ -186,7 +186,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
     {
       id: "spare",
       seat: "Spare",
-      filledBy: "Agent: Helper",
+      filledBy: "Step: Write the task brief",
       handsTo: "Doesn't hand on",
       onlyAfter: "—",
       capacity: undefined,
@@ -221,7 +221,7 @@ Deno.test("outline rows name each seat with what fills it", () => {
       "Writer, Agent: Writer",
       "Reviewer, Agent: Reviewer",
       "Lead, Person: Editor",
-      "Spare, Agent: Helper",
+      "Spare, Step: Write the task brief",
     ],
   );
 });
@@ -232,8 +232,8 @@ Deno.test("a seat with no name is named by its id, never by its action", () => {
     maxHops: 2,
     exits: ["done"],
     seats: [
-      { id: "writer", uses: "workflow.noop", handsTo: ["reviewer"] },
-      { id: "reviewer", uses: "workflow.noop", handsTo: ["writer", "done"] },
+      { id: "writer", uses: "agent.freeform", handsTo: ["reviewer"] },
+      { id: "reviewer", uses: "agent.freeform", handsTo: ["writer", "done"] },
     ],
   });
   const [writer, reviewer] = route.seats;

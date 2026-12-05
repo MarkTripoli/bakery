@@ -206,9 +206,13 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
         json: list(
           teamSteps
             ? [
-              stepRow(doneStepId, "team@1.writer", "completed"),
+              {
+                ...stepRow(doneStepId, "team@1.writer", "completed"),
+                passes: [{ loop: "route", pass: 1, max: 5 }],
+              },
               {
                 ...stepRow(waitingStepId, "team@2.reviewer", state.stepStatus),
+                passes: [{ loop: "route", pass: 2, max: 5 }],
                 ...(options.waitingFor === undefined
                   ? {}
                   : { waitingFor: options.waitingFor }),
@@ -877,8 +881,44 @@ test("someone else's person seat names who it is waiting for, without reading th
     unreadable: true,
     waitingFor: [{ principalId: uuid(70), displayName: "Dana Reyes" }],
   });
+  await page.route(
+    new RegExp(`/v1/runs/${runId}/requests(\\?.*)?$`),
+    (r) =>
+      r.fulfill({
+        json: {
+          requests: [{
+            id: uuid(401),
+            runId,
+            stepKey: "team@2.reviewer",
+            intent: "approve",
+            recipient: { principalId: uuid(70), displayName: "Dana Reyes" },
+            askedBy: { principalId: uuid(2), displayName: "Sam Rivera" },
+            askedByKind: "person",
+            note: null,
+            neededBy: null,
+            status: "open",
+            expiresAt: "2027-01-01T00:00:00.000Z",
+            ownerFallback: false,
+            fallbackForName: null,
+            createdAt: "2026-01-01T00:01:00.000Z",
+            updatedAt: "2026-01-01T00:01:00.000Z",
+            version: 1,
+            questionId: null,
+            audience: null,
+            artifactVersionId: null,
+            nextAsk: null,
+            passedOn: false,
+            passes: [{ loop: "route", pass: 2, max: 5 }],
+          }],
+        },
+      }),
+  );
+  await page.reload();
   await expect(page.getByText(/^Reviewer.*: waiting for Dana Reyes$/))
     .toBeVisible();
+  await expect(page.locator('[data-ui-region="waiting-for"]'))
+    .toContainText("Expires");
+  await expect(page.getByText("Waiting for Dana Reyes.")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Take your turn" }))
     .toHaveCount(0);
   expect(state.approvals).toHaveLength(0);
@@ -943,14 +983,25 @@ test("a person seat shows the seat's instructions and opens long ones on request
     '[data-ui-region="seat-instructions"]',
   );
   await expect(instructions.getByText("Your instructions")).toBeVisible();
-  const text = instructions.locator("[data-lines]");
+  const text = instructions.getByText("Step 1: check the export.", {
+    exact: false,
+  });
+  const shownLines = () =>
+    text.evaluate((element) =>
+      Math.round(
+        element.getBoundingClientRect().height /
+          parseFloat(getComputedStyle(element).lineHeight),
+      )
+    );
   await expect(text).toHaveAttribute("data-lines", "6");
+  expect(await shownLines()).toBe(6);
   const toggle = instructions.getByRole("button", { name: "Show all" });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.click();
   await expect(instructions.getByRole("button", { name: "Show less" }))
     .toHaveAttribute("aria-expanded", "true");
   await expect(instructions.locator("[data-lines]")).toHaveCount(0);
+  expect(await shownLines()).toBe(9);
 });
 
 test("a short instruction shows in full with no toggle", async ({ page }) => {

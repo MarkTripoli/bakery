@@ -324,6 +324,11 @@ export function TaskRunSection(
       waitingStep !== null && seatDeciders.length > 0
     ? stepTitle(t, waitingStep)
     : null;
+  const othersSeat = waitingOnOthers ? seatLabel : unseenSeat;
+  const personNamedStepKey =
+    online && othersSeat !== null && seatDeciders.length > 0
+      ? (waitingOnOthers ? stepApproval.step : waitingStep)?.stepKey ?? null
+      : null;
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
   const recutStopped = stoppedAtRecutLimit(videoRead, run.data?.status);
   const stop = run.data?.status === "canceled"
@@ -531,7 +536,6 @@ export function TaskRunSection(
         </>
       );
     }
-    const othersSeat = waitingOnOthers ? seatLabel : unseenSeat;
     if (othersSeat !== null && online) {
       return (
         <UI.Text data-placement="line">
@@ -914,6 +918,7 @@ export function TaskRunSection(
               !["completed", "canceled"].includes(run.data.status)
             ? (
               <WaitingFor
+                namedStepKey={personNamedStepKey}
                 runFailed={run.data.status === "failed"}
                 runId={runId}
                 steps={steps.data?.items ?? []}

@@ -7104,6 +7104,7 @@
   "library.editor.team.exits": "Ends when: {exits}",
   "library.editor.team.filled.agent": "Agent: {name}",
   "library.editor.team.filled.person": "Person: {name}",
+  "library.editor.team.filled.step": "Step: {name}",
   "library.editor.team.filled.workflow": "Workflow: {name}",
   "library.editor.team.outlineSeat": "{seat}, {filled}",
   "library.editor.team.panel.seats": "Seats",

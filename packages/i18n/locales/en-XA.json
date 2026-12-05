@@ -9418,5 +9418,6 @@
   "tasks.seatHandover.announceHandedOver": "⟦Ĥàñðëð ôṽëŕ ŧô {target}. ŧëšŧ ç⟧",
   "tasks.seatHandover.announceEnded": "⟦Ŧĥë ŕûñ ëñðëð. ŧë⟧",
   "library.editor.team.notice": "⟦Ŕûñš çàñ'ŧ šŧàŕŧ ŧĥïš ŧëàɱ ÿëŧ. Ṁàķë ëàçĥ šëàŧ àñ àĝëñŧ ôŕ à þëŕšôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "tasks.seatHandover.instructions": "⟦Ÿôûŕ ïñšŧŕûçŧïôñš ŧëš⟧"
+  "tasks.seatHandover.instructions": "⟦Ÿôûŕ ïñšŧŕûçŧïôñš ŧëš⟧",
+  "library.editor.team.filled.step": "⟦Šŧëþ: {name} ŧë⟧"
 }
