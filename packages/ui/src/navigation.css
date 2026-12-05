@@ -94,6 +94,12 @@
   overflow-wrap: break-word;
 }
 
+.bakery-application-rail__label,
+.bakery-application-rail__heading,
+.bakery-sidebar__section-label {
+  hyphens: auto;
+}
+
 a.bakery-application-rail__link:hover {
   background: var(--color-surface-subtle);
 }
@@ -193,6 +199,18 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar__product {
   font: var(--type-brand-small);
+  white-space: nowrap;
+}
+
+.bakery-sidebar--labelled .bakery-sidebar__brand,
+.bakery-sidebar--drawer .bakery-sidebar__brand {
+  container: bakery-brand / inline-size;
+}
+
+@container bakery-brand (max-inline-size: 6.5rem) {
+  .bakery-sidebar__product {
+    display: none;
+  }
 }
 
 .bakery-sidebar__workspace {
@@ -206,6 +224,7 @@ a.bakery-application-rail__link:hover {
 .bakery-sidebar__recent {
   display: grid;
   gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .bakery-sidebar__section-label {
@@ -217,7 +236,8 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar__recent-list {
   display: grid;
-  gap: var(--space-1); /* 5J-0 sidebar rows share the column's 4px gap */
+  gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
   list-style: none;
   margin: var(--space-0);
   padding: var(--space-0);
@@ -238,6 +258,17 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar__recent-link:hover {
   background: var(--color-surface-subtle);
+}
+
+.bakery-sidebar__recent-link .ui-icon {
+  flex: none;
+}
+
+.bakery-sidebar__recent-title {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bakery-sidebar__note {

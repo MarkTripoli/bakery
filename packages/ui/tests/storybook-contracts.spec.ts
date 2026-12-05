@@ -55,6 +55,30 @@ test.describe("Storybook assertion contracts", () => {
     await expect(input).toHaveValue("100");
   });
 
+  test("keeps the side navigation text whole in a narrow rail at 200% zoom", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await openByTitle(
+      page,
+      "Bakery/Organisms/SidebarNav",
+      "viewportMode:zoom-200",
+    );
+    const rail = page.locator(".bakery-sidebar--labelled").first();
+    await expect(rail.locator(".bakery-sidebar__product")).toBeHidden();
+    await expect(rail.getByRole("link", { name: "Bakery home" })).toBeVisible();
+    const title = rail.locator(".bakery-sidebar__recent-title").first();
+    await expect(title).toHaveCSS("white-space", "nowrap");
+    await expect(title).toHaveCSS("text-overflow", "ellipsis");
+    await expect(title.locator("..")).toHaveAttribute(
+      "title",
+      await title.innerText(),
+    );
+    await expect(rail.locator(".bakery-application-rail__label").first())
+      .toHaveCSS("hyphens", "auto");
+    expect(
+      await rail.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+
   test("detects an accessibility defect outside the Button story", async ({ page }) => {
     await openByTitle(page, "Bakery/Atoms/Text");
     await page.locator(".storybook-story").evaluate((story) => {
