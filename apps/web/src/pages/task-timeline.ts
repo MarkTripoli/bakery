@@ -289,6 +289,51 @@ export function artifactPaneTitle(
     : pane.name;
 }
 
+const TRANSCRIPT_NAME = /^output-transcript\//;
+
+export function runArtifactsInStepOrder<
+  Artifact extends Readonly<{ name: string; createdAt: string }>,
+>(artifacts: readonly Artifact[]): Artifact[] {
+  return artifacts.filter((artifact) => !TRANSCRIPT_NAME.test(artifact.name))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export type RunArtifactCard = Readonly<{
+  hidden: boolean;
+  name: string | undefined;
+  published: boolean;
+}>;
+
+export function runArtifactCard(
+  artifact: Readonly<{ name: string }>,
+  version:
+    | Readonly<{ runStepId: string | null; metadata?: unknown }>
+    | undefined,
+  runs: readonly NamedRunSteps[],
+  stepNames:
+    | readonly Readonly<{ stepKey: string; label: string }>[]
+    | undefined,
+): RunArtifactCard {
+  if (TRANSCRIPT_NAME.test(artifact.name)) {
+    return { hidden: true, name: undefined, published: false };
+  }
+  const source = (version?.metadata as
+    | { publishedFromVersionId?: unknown }
+    | null
+    | undefined)?.publishedFromVersionId;
+  if (typeof source === "string") {
+    return { hidden: false, name: artifact.name, published: true };
+  }
+  return {
+    hidden: false,
+    name: artifactPaneTitle({
+      ...artifactStepTitle(version?.runStepId ?? null, runs, stepNames),
+      name: artifact.name,
+    }),
+    published: false,
+  };
+}
+
 export type NamedRunSteps = Readonly<{
   steps: readonly Pick<RunStep, "id" | "stepKey">[];
   labels: ReadonlyMap<string, string>;

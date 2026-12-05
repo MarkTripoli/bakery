@@ -9476,5 +9476,8 @@
   "tasks.delivery.now.stopped.dispute.nextOne": "⟪Read it, then start a new run.⟫",
   "tasks.delivery.now.stopped.dispute.nextNone": "⟪Start a new run.⟫",
   "session.thread.empty.failed": "⟪This step failed. Bakery kept no messages for it.⟫",
-  "session.thread.empty.stopped": "⟪This step stopped. Bakery kept no messages for it.⟫"
+  "session.thread.empty.stopped": "⟪This step stopped. Bakery kept no messages for it.⟫",
+  "tasks.run.artifact.brief": "⟪Task brief⟫",
+  "tasks.run.artifact.review": "⟪Review⟫",
+  "tasks.run.artifact.published": "⟪Published⟫"
 }

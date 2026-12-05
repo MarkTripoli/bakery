@@ -9476,5 +9476,8 @@
   "tasks.delivery.now.stopped.dispute.nextOne": "⟦Ŕëàð ïŧ, ŧĥëñ šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþ⟧",
   "tasks.delivery.now.stopped.dispute.nextNone": "⟦Šŧàŕŧ à ñëŵ ŕûñ. ŧëš⟧",
   "session.thread.empty.failed": "⟦Ŧĥïš šŧëþ ƒàïļëð. Ɓàķëŕÿ ķëþŧ ñô ɱëššàĝëš ƒôŕ ïŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "session.thread.empty.stopped": "⟦Ŧĥïš šŧëþ šŧôþþëð. Ɓàķëŕÿ ķëþŧ ñô ɱëššàĝëš ƒôŕ ïŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "session.thread.empty.stopped": "⟦Ŧĥïš šŧëþ šŧôþþëð. Ɓàķëŕÿ ķëþŧ ñô ɱëššàĝëš ƒôŕ ïŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.run.artifact.brief": "⟦Ŧàšķ ƀŕïëƒ ŧ⟧",
+  "tasks.run.artifact.review": "⟦Ŕëṽïëŵ…⟧",
+  "tasks.run.artifact.published": "⟦Þûƀļïšĥëð ŧ⟧"
 }

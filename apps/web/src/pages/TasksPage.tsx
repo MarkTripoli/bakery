@@ -53,7 +53,7 @@ import type { TaskTargetFile } from "./task-targets/target-search.ts";
 import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
-import { artifactStepTitle } from "./task-timeline.ts";
+import { runArtifactCard, runArtifactsInStepOrder } from "./task-timeline.ts";
 import { useTaskStepNames } from "./use-task-step-names.ts";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
 import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
@@ -1076,8 +1076,15 @@ function TaskArtifacts(
     taskId,
     runId !== null && presentation === "run",
   );
-  const titleOf = (runStepId: string | null) =>
-    artifactStepTitle(runStepId, madeBy, drafts);
+  const stepNames = drafts && [
+    { stepKey: "brief", label: t("tasks.run.artifact.brief") },
+    ...drafts,
+    { stepKey: "review", label: t("tasks.run.artifact.review") },
+  ];
+  const titleOf = (
+    artifact: ArtifactResponse,
+    version: Parameters<typeof runArtifactCard>[1],
+  ) => runArtifactCard(artifact, version, madeBy, stepNames);
   const online = useOnline();
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const query = useQuery(
@@ -1093,10 +1100,13 @@ function TaskArtifacts(
     (attached.error !== null && refuses(attached.error));
   const failed = query.isError || attached.error !== null;
   const isPending = query.isPending || attached.isPending;
-  const outputs =
+  const listed =
     query.data?.items.filter((artifact) =>
       artifact.artifactType !== ATTACHMENT_TYPE
     ) ?? [];
+  const outputs = presentation === "run"
+    ? runArtifactsInStepOrder(listed)
+    : listed;
   const empty = query.data !== undefined && !attached.isPending && !failed &&
     outputs.length === 0 && !query.data.nextCursor &&
     attached.items.length === 0 && !attached.hasMore;

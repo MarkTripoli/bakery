@@ -6419,6 +6419,87 @@ test.describe("a written content task", () => {
     await still(page, "content-task-draft");
   });
 
+  test("names each task artifact by its step and keeps transcripts out (#442)", async ({ page }) => {
+    await openContentRun(page, [
+      ["brief", "completed"],
+      ["draft", "completed"],
+      ["review", "completed"],
+      ["revise", "completed"],
+      ["approve", "completed"],
+      ["publish", "completed"],
+    ]);
+    const session = "5f0c2a1e-7b3d-4e8f-9a6b-2c4d6e8f0a99";
+    const minute = (n: number) =>
+      `2026-12-05T10:${String(n).padStart(2, "0")}:00.000Z`;
+    const listed = [
+      ["Write the release note.md", "other", 6, contentUuid(14), {
+        publishedFromVersionId: contentUuid(34),
+      }],
+      [`output-transcript/${session}/manifest`, "log", 5, contentUuid(14), {}],
+      [
+        `output-transcript/${session}/segment/000001`,
+        "log",
+        5,
+        contentUuid(14),
+        {},
+      ],
+      [contentPieces[0].name, "other", 4, contentUuid(13), {}],
+      [contentPieces[1].name, "other", 3, contentUuid(12), {}],
+      [contentPieces[2].name, "other", 2, contentUuid(11), {}],
+      [`task-brief-${session}-1.json`, "plan", 1, contentUuid(10), {}],
+    ] as const;
+    const artifacts = listed.map(([name, type, at], index) => ({
+      ...notesArtifact,
+      id: contentUuid(60 + index),
+      artifactType: type,
+      name,
+      currentVersionId: contentUuid(80 + index),
+      createdAt: minute(at),
+      updatedAt: minute(at),
+    }));
+    await page.route(
+      "**/v1/artifacts?*",
+      (route) => route.fulfill({ json: page_(artifacts) }),
+    );
+    for (const [index, artifact] of artifacts.entries()) {
+      await page.route(
+        `**/v1/artifacts/${artifact.id}/versions*`,
+        (route) =>
+          route.fulfill({
+            json: page_([{
+              ...versionFixture(
+                artifact,
+                artifact.currentVersionId,
+                1,
+                "text/markdown",
+                40,
+              ),
+              runStepId: listed[index][3],
+              metadata: listed[index][4],
+            }]),
+          }),
+      );
+    }
+    await page.reload();
+    const cards = page.getByLabel("Task artifacts").locator(
+      '[data-ui-component="runArtifactSummary"]',
+    );
+    await expect(cards).toHaveCount(5);
+    const names = cards.locator(".ui-run-artifact__summary h2");
+    await expect(names).toHaveText([
+      "Task brief",
+      "Draft 1",
+      "Review",
+      "Draft 2 (revised)",
+      "Write the release note.md",
+    ]);
+    await expect(cards.nth(4).getByText("Published", { exact: true }))
+      .toBeVisible();
+    await expect(page.getByLabel("Task artifacts")).not.toContainText(
+      /freeform-|task-brief-|output-transcript|[0-9a-f]{8}-[0-9a-f]{4}-/,
+    );
+  });
+
   test("marks Review while the reviewer works and shows the draft", async ({ page }) => {
     await openContentRun(page, [
       ["brief", "completed"],
