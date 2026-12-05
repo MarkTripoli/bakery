@@ -1,7 +1,12 @@
 import type { ArtifactRef } from "./client.ts";
 import { enforceWorkerFixedPolicy, type WorkerExecutor } from "./executor.ts";
 import type { ExecutionOutcome } from "./executor.ts";
-import { HARNESS_REPAIR_ACTION, readRepairInput } from "./harness-common.ts";
+import { readFile } from "node:fs/promises";
+import {
+  HARNESS_REPAIR_ACTION,
+  readRepairInput,
+  repairDisputeResult,
+} from "./harness-common.ts";
 import {
   assembleReviewReport,
   ReviewerModelOutputSchema,
@@ -217,6 +222,27 @@ async function executeScriptedRepair(
   if (!await waitForRelease(dir, assignment, signal)) {
     return provenCanceledOutcome();
   }
+  const answerPath = `${dir}/${assignment.jobId}.answer.txt`;
+  const claim = repairDisputeResult(
+    request,
+    await exists(answerPath) ? await readFile(answerPath, "utf8") : "",
+    [assignment.leaseToken],
+  );
+  if (
+    claim.disputes?.length === request.findings.length &&
+    request.failedChecks.length === 0
+  ) {
+    return {
+      status: "completed",
+      result: {
+        baseSha: request.revision,
+        headSha: request.revision,
+        sessionId: assignment.agentSessionId,
+        artifacts: [],
+        ...claim,
+      },
+    };
+  }
   const patch = scriptedRepairPatch(
     request.revision,
     request.findings.length,
@@ -252,6 +278,7 @@ async function executeScriptedRepair(
       headSha,
       sessionId: assignment.agentSessionId,
       artifacts: [artifact],
+      ...claim,
     },
   };
 }

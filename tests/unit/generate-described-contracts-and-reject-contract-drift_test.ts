@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1",
+    "1b6fd9ac833246cfef528b6b8ac064399576f199",
   ];
+  const hiddenTargetBase = "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1";
+  const hiddenTargetDigest =
+    "sha256:5f4ee0bcc9c6cfc3a656024243d5ec3fbaa186db2945b4ba030572423a40df17";
   const targetAcceptBase = "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1";
   const targetAcceptDigest =
     "sha256:4b0846ab5807d8101185570d04a828060ef9212a8ff46f13539856a274b50f26";
@@ -1019,7 +1022,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:5f4ee0bcc9c6cfc3a656024243d5ec3fbaa186db2945b4ba030572423a40df17";
+    "sha256:2fb1c51517142d15f11c34413764d7cb369581f888799bd88f924b1f96dcfe8e";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1467,6 +1470,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    hiddenTarget,
     targetAccept,
     fileChange,
     presetTarget,
@@ -1516,6 +1520,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      hiddenTarget,
       targetAccept,
       fileChange,
       presetTarget,
@@ -1568,6 +1573,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[hiddenTargetBase], hiddenTargetDigest],
       [[targetAcceptBase], targetAcceptDigest],
       [[fileChangeBase], fileChangeDigest],
       [[presetTargetBase], presetTargetDigest],

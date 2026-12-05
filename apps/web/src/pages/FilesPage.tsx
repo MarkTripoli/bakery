@@ -253,7 +253,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const named = (item: StorageFolderItem) =>
     isVideo(item)
       ? (
-        <UI.Inline gap="compact">
+        <UI.Inline gap="compact" data-line="media">
           <UI.MediaPoster />
           {name(item)}
         </UI.Inline>
@@ -684,7 +684,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                           },
                           {
                             id: "kind",
-                            width: rows.some(isVideo) ? "14%" : "20%",
+                            width: rows.some(isVideo) ? "12%" : "20%",
                             header: translate("files.table.kind"),
                             cell: (row) =>
                               row.kind === "folder"
@@ -697,7 +697,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                             ? [
                               {
                                 id: "duration",
-                                width: "11%",
+                                width: "10%",
                                 header: translate("files.table.duration"),
                                 cell: (row: StorageFolderItem) =>
                                   row.durationMs === null ||
@@ -707,7 +707,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                               },
                               {
                                 id: "madeBy",
-                                width: "18%",
+                                width: "16%",
                                 header: translate("files.table.madeBy"),
                                 cell: (row: StorageFolderItem) =>
                                   row.madeByStepKey === null ||
@@ -722,14 +722,14 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                             : []),
                           {
                             id: "size",
-                            width: rows.some(isVideo) ? "11%" : "14%",
+                            width: rows.some(isVideo) ? "10%" : "14%",
                             align: "end",
                             header: translate("files.table.size"),
                             cell: size,
                           },
                           {
                             id: "changed",
-                            width: "9rem",
+                            width: "8.5rem",
                             nowrap: true,
                             header: translate("files.table.changed"),
                             cell: (row) =>

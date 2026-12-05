@@ -443,6 +443,46 @@ for (
           });
         expect(date).toEqual({ lines: 1, spills: false });
       });
+
+      test(`with a file's panel open a video row keeps its poster beside the name at ${width}px (#446)`, async ({ page }) => {
+        test.skip(
+          viewport.name === "phone",
+          "a phone shows the file as a page",
+        );
+        await page.setViewportSize({ width, height: 900 });
+        await filesFixture(page, {
+          tree: TREE.map((entry) =>
+            entry.id === 41
+              ? { ...entry, durationMs: 30_000, madeByStepKey: "render_cut" }
+              : entry
+          ),
+        });
+        await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+        await expect(page.getByTestId("file-details")).toBeVisible();
+        const row = page.locator(`[data-entry-id="${uuid(41)}"]`);
+        const poster = (await row.locator('[data-ui-component="mediaPoster"]')
+          .boundingBox())!;
+        const link = row.locator('[data-name="true"]');
+        const name = (await link.boundingBox())!;
+        expect(name.x).toBeGreaterThanOrEqual(poster.x + poster.width);
+        expect(name.y).toBeLessThan(poster.y + poster.height);
+        expect((await row.boundingBox())!.height).toBeLessThanOrEqual(64);
+        expect(
+          await link.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return new Set(
+              [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+            ).size;
+          }),
+        ).toBe(1);
+        expect(
+          await page.getByRole("columnheader").evaluateAll((cells) =>
+            cells.filter((cell) => cell.scrollWidth > cell.clientWidth).length
+          ),
+        ).toBe(0);
+        await still(page, `files-video-row-panel-${width}`);
+      });
     }
 
     test("Change this on an older version names that version, not the current one (#446)", async ({ page }) => {

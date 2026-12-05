@@ -68,7 +68,7 @@ import { TargetResult } from "./task-targets/TargetResult.tsx";
 import { useTargetChoice } from "./task-targets/use-target-choice.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
-import { stoppedAtLimit } from "./task-delivery/model.ts";
+import { type RunEnding, stoppedAtLimit } from "./task-delivery/model.ts";
 import { focusMessageField } from "./task-delivery/focus-message.ts";
 import { HandOver } from "./task-handover/HandOver.tsx";
 import { useHandoverEvents } from "./task-handover/use-handover-events.ts";
@@ -206,7 +206,15 @@ function BlockedNotice(
   );
 }
 
-/** Read the task's authoritative current run, never infer one from list order. */
+function runEnding(
+  run: Readonly<{ status: string; seatLimitStop?: unknown }>,
+): RunEnding | null {
+  if (run.status === "canceled") return "canceled";
+  if (run.status === "needs_human") return "needsPerson";
+  if (run.status !== "failed") return null;
+  return run.seatLimitStop ? "seatCapped" : "failed";
+}
+
 export function TaskRunSection(
   {
     taskId,
@@ -252,6 +260,13 @@ export function TaskRunSection(
   const reportFiles = useCallback(
     (files: number | null) =>
       setChanged(files === null ? null : { runId, files }),
+    [runId],
+  );
+  const [runWithoutCardStep, setRunWithoutCardStep] = useState<string | null>(
+    null,
+  );
+  const reportCardStep = useCallback(
+    (named: boolean) => setRunWithoutCardStep(named ? null : runId),
     [runId],
   );
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
@@ -580,7 +595,9 @@ export function TaskRunSection(
       case "blocked":
         return <BlockedNotice run={current} />;
       case "failed":
-        return stoppedAtLimit(current.limitStop)
+        return stoppedAtLimit(current.limitStop) ||
+            (!current.seatLimitStop && activeRun && !outputsRefused &&
+              runWithoutCardStep !== runId)
           ? null
           : (
             <UI.Text data-placement="line">
@@ -1120,9 +1137,11 @@ export function TaskRunSection(
             limitStop={run.data.limitStop}
             phase={run.data.currentPhase}
             paused={run.data.status === "paused"}
+            runEnded={runEnding(run.data)}
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}
             onTellBakery={() => void focusMessageField()}
+            onCardNamesNextStep={reportCardStep}
             onOpenRules={() =>
               void navigate({ to: "/settings/organization/repository-rules" })}
           />
