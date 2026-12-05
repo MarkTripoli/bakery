@@ -5,6 +5,7 @@ import type { RunCreate, TaskResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   approvalsQueryOptions,
+  artifactsListQueryOptions,
   planRevisionsQueryOptions,
   workflowPresetsQueryOptions,
 } from "../api/query.ts";
@@ -34,6 +35,7 @@ import {
   latestRevision,
   planPolicy,
 } from "./task-conversation/model.ts";
+import { MAX_ATTACHMENTS } from "./task-attachments/attachments.ts";
 import {
   admissionRefusal,
   readAdmissionRefusal,
@@ -46,13 +48,18 @@ type Phase =
   | "unknown"
   | "conflict"
   | "forbidden"
-  | "error";
+  | "error"
+  | "unlisted";
 type RunSubmission = Readonly<{ run: RunCreate }>;
 
 const EXPLAINED_REFUSALS = {
   source_policy_changed: "tasks.startRun.refused.sourcePolicyChanged",
   requirements_changed: "tasks.startRun.refused.requirementsChanged",
   brief_required: "tasks.startRun.refused.briefRequired",
+  attachments_failed: "tasks.startRun.refused.attachmentsFailed",
+  attachment_unavailable: "tasks.startRun.refused.attachmentUnavailable",
+  attachment_too_large: "tasks.startRun.refused.attachmentTooLarge",
+  attachments_too_large: "tasks.startRun.refused.attachmentsTooLarge",
 } as const;
 
 function isExplained(
@@ -85,6 +92,18 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
   const record = useRef<IntentRecord<RunSubmission> | null>(
     key === null ? null : loadIntent<RunSubmission>(store, key),
   );
+  const partlyAttached = useQuery({
+    ...artifactsListQueryOptions(api, scope, {
+      taskId: task.id,
+      artifactType: "attachment",
+      limit: MAX_ATTACHMENTS,
+    }),
+    enabled: organizationId !== null &&
+      refusal?.reason === "attachments_failed",
+  });
+  const attachedCount = partlyAttached.data?.items.filter((item) =>
+    item.currentVersionId !== null
+  ).length;
   const [phase, setPhase] = useState<Phase>(() =>
     record.current?.submission ? "unknown" : "idle"
   );
@@ -197,7 +216,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
     }
     if (
       phase !== "idle" && phase !== "conflict" && phase !== "error" &&
-      phase !== "forbidden"
+      phase !== "forbidden" && phase !== "unlisted"
     ) return;
     if (reasons.length > 0) {
       setupRef.current?.focus();
@@ -213,15 +232,33 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       return;
     }
     if (key === null || blocked) return;
-    const run: RunCreate = {
+    void startWith(key, {
       presetId: preset.id,
       ...(profileId === null
         ? { executionMode: "cloud_only" }
         : { repositoryProfileId: profileId, executionMode: "repository" }),
       budgetLimitUsd: budget.trim(),
       ...(approvalId === undefined ? {} : { approvalId }),
-    };
-    // The next Start run clears what the last refusal said.
+    });
+  };
+
+  const startWith = async (key: string, chosen: RunCreate) => {
+    if (organizationId === null) return;
+    setPhase("submitting");
+    const attached = await api.listArtifacts({
+      organizationId,
+      taskId: task.id,
+      artifactType: "attachment",
+      limit: MAX_ATTACHMENTS,
+    });
+    if (!alive.current) return;
+    if (!attached.ok) return setPhase("unlisted");
+    const versionIds = attached.data.items.flatMap((item) =>
+      item.currentVersionId === null ? [] : [item.currentVersionId]
+    );
+    const run: RunCreate = versionIds.length === 0
+      ? chosen
+      : { ...chosen, attachmentVersionIds: versionIds };
     setRefusal(null);
     const fresh = loadIntent<RunSubmission>(store, key);
     const next = { intent: fresh.intent, submission: { run }, run };
@@ -267,6 +304,8 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
     ? { tone: "warning" as const, text: t("tasks.startRun.unknown") }
     : phase === "forbidden"
     ? { tone: "error" as const, text: t("tasks.startRun.forbidden") }
+    : phase === "unlisted"
+    ? { tone: "error" as const, text: t("tasks.startRun.attachmentsUnread") }
     : profileMissing
     ? { tone: "information" as const, text: t("tasks.startRun.noProfile") }
     : null;
@@ -333,7 +372,14 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
         {shown !== null && explained && (
           <UI.InlineNotice role="none" tone="warning">
             <UI.Stack gap="compact">
-              <UI.Text>{t(EXPLAINED_REFUSALS[explained])}</UI.Text>
+              <UI.Text>
+                {explained === "attachments_failed" &&
+                    attachedCount !== undefined
+                  ? t("tasks.startRun.refused.attachmentsFailedCounted", {
+                    count: attachedCount,
+                  })
+                  : t(EXPLAINED_REFUSALS[explained])}
+              </UI.Text>
               {explained === "source_policy_changed" &&
                 task.repositoryId !== null && (
                 <RouterLink

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Inbox</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb">Inbox</div>
+      <div class="header-right" data-state-hide><div class="seg" role="tablist" aria-label="Filter">
+        <button type="button" class="active" data-filter="all">All</button><button type="button" data-filter="approval">Approvals</button><button type="button" data-filter="question">Questions</button><button type="button" data-filter="problem">Problems</button>
+      </div></div>
+    </header>
+    <div class="page-scroll"><div class="page-inner" data-state-region>
+      <h1 class="page-title">3 things need you</h1>
+      <p class="page-sub">Answer them here, or open the task for the full record.</p>
+      <div id="items">
+        <article class="card item" data-kind="approval">
+          <h2 class="card-title"><span class="ico-amber" data-icon="wait"></span> Approve Apple Pay in checkout</h2>
+          <p class="card-text">Approving merges pull requests #218 and #94 into <span class="mono">main</span>. All 14 checks passed. Touches payment capture.</p>
+          <div class="card-actions"><button type="button" class="btn btn-primary" data-act="approve">Approve</button><a class="btn btn-quiet" href="tasks.html?task=BK-482">Open task</a></div>
+        </article>
+        <article class="card item" data-kind="question">
+          <h2 class="card-title"><span class="ico-amber" data-icon="question"></span> Which currency rounding rule?</h2>
+          <p class="card-text">The planner stopped on “Choose a currency rounding rule” until you answer.</p>
+          <div class="card-actions"><button type="button" class="btn btn-secondary" data-act="answer">Round half up on the total</button><button type="button" class="btn btn-secondary" data-act="answer">Round half to even per line</button><a class="btn btn-quiet" href="tasks.html?task=BK-479">Write an answer</a></div>
+        </article>
+        <article class="card item" data-kind="problem">
+          <h2 class="card-title"><span class="ico-red" data-icon="warn"></span> mac-mini-qa is offline</h2>
+          <p class="card-text">Browser checks that need macOS wait until it reconnects.</p>
+          <div class="card-actions"><a class="btn btn-secondary" href="machines.html?machine=mac-mini-qa">See machine</a><button type="button" class="btn btn-quiet" data-act="dismiss">Dismiss</button></div>
+        </article>
+      </div>
+      <div class="empty-state" id="clear" style="display:none"><div class="empty-icon" data-icon="tick"></div><h2>Nothing needs you</h2><p>Running tasks continue on their own.</p><a class="btn btn-secondary" href="tasks.html">See tasks</a></div>
+    </div></div>
+  </main>
+</div>
+<style>
+.item { transition: opacity 160ms ease; }
+.item.selected { box-shadow: inset 2.5px 0 0 var(--accent); }
+.item .card-title { display: flex; align-items: center; gap: 8px; }
+.item .card-title span { display: flex; }
+.item .card-text { padding-left: 22px; }
+.item .card-actions { padding-left: 22px; }
+@media (max-width: 760px) { .page-header { height: auto; min-height: 52px; flex-wrap: wrap; padding: 8px 14px; } .item .card-text, .item .card-actions { padding-left: 0; } }
+</style>
+<script src="assets/shell.js"></script>
+<script>
+BK.mount({ active: 'inbox', states: { empty: { title: 'Nothing needs you', body: 'Approvals, questions and problems appear here.', action: 'See tasks', href: 'tasks.html' }, error: { title: 'Your inbox didn’t load' }, denied: { title: 'No access to this inbox' } } });
+(function () {
+  var items = document.getElementById('items'); if (!items) return;
+  var title = document.querySelector('.page-title'), sub = document.querySelector('.page-sub'), clear = document.getElementById('clear');
+  var filter = 'all';
+  function refresh() {
+    var all = items.querySelectorAll('.item'), shown = 0;
+    all.forEach(function (i) { var on = filter === 'all' || i.dataset.kind === filter; i.style.display = on ? '' : 'none'; if (on) shown++; });
+    title.textContent = all.length === 1 ? '1 thing needs you' : all.length + ' things need you';
+    title.style.display = sub.style.display = all.length ? '' : 'none';
+    clear.style.display = shown ? 'none' : '';
+  }
+  function resolve(item, message) { var next = item.nextElementSibling, parent = item.parentNode; item.remove(); refresh(); BK.toast(message, 'Undo', function () { parent.insertBefore(item, next); refresh(); }); }
+  items.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]'); if (!b) return; var item = b.closest('.item');
+    if (b.dataset.act === 'approve') BK.confirm({ title: 'Approve BK-482?', body: 'Approving merges pull requests #218 (northwind/payments-api) and #94 (northwind/storefront) into main.', ok: 'Approve' }).then(function (yes) { if (yes) { item.remove(); refresh(); BK.toast('Approved. Releasing now.'); } });
+    else resolve(item, b.dataset.act === 'answer' ? 'Answer sent' : 'Dismissed');
+  });
+  document.querySelectorAll('[data-filter]').forEach(function (b) { b.addEventListener('click', function () { filter = b.dataset.filter; document.querySelectorAll('[data-filter]').forEach(function (x) { x.classList.toggle('active', x === b); }); refresh(); }); });
+  BK.listKeys('.item', function (i) { var a = i.querySelector('a, button'); if (a) a.click(); });
+})();
+</script>
+</body>
+</html>

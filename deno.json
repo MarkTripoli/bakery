@@ -98,6 +98,7 @@
       "docs/technical-design/entitlements-mocks/site/",
       "docs/technical-design/artifacts-mocks/source/",
       "docs/technical-design/artifacts-mocks/site/",
+      "docs/technical-design/redesign-mocks/site/",
       "apps/desktop/web/foundations/",
       "apps/desktop/web/fonts/"
     ]
@@ -106,7 +107,8 @@
     "exclude": [
       "apps/web/public/theme-bootstrap.js",
       "apps/desktop/web/foundations/",
-      "apps/desktop/web/fonts/"
+      "apps/desktop/web/fonts/",
+      "docs/technical-design/redesign-mocks/site/"
     ],
     "plugins": [
       "./scripts/lint/contract-quality.ts"
