@@ -32,6 +32,7 @@ import type { ExecutionOutcome } from "./executor.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
   buildRepairPrompt,
+  claudeReadDenials,
   createHarnessBusyLatch,
   HARNESS_REPAIR_ACTION,
   harnessCanceledOutcome,
@@ -1572,7 +1573,7 @@ async function executeClaudeHarness(
       // marks an absolute path; `config.path` is worker-owned, never data from
       // the assignment.
       "--disallowedTools",
-      `Read(/${resolve(config.path)}/**)`,
+      ...claudeReadDenials(config.path),
       `Edit(/${resolve(config.path)}/**)`,
       ...(options.model === undefined ? [] : ["--model", options.model]),
       ...(options.effort === undefined ? [] : ["--effort", options.effort]),
@@ -1921,7 +1922,7 @@ async function runClaudeFreeform(
       ...(allowed.length === 0 ? [] : ["--allowedTools", allowed.join(",")]),
       ...(gatewayArgs.length === 0 ? sealed : gatewayArgs),
       "--disallowedTools",
-      `Read(/${resolve(config.path)}/**)`,
+      ...claudeReadDenials(config.path),
       "--max-budget-usd",
       String(request.maxCostUsd),
       ...(options.model === undefined ? [] : ["--model", options.model]),

@@ -2112,6 +2112,7 @@ async function executePiFreeform(
         "--session-dir",
         config.sessionDir,
         "--no-context-files",
+        ...(workspace === undefined ? [] : ["--no-approve"]),
         ...(tools.length === 0 ? ["--no-tools"] : [
           "--tools",
           tools.map((tool) => PI_FREEFORM_TOOL_NAMES[tool]).join(","),

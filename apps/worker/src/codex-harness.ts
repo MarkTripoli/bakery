@@ -518,6 +518,7 @@ function lastMessage(path: string): Promise<string> {
 
 /** Read-only tools a freeform session may ask for; Codex realizes them as its read-only sandbox. */
 export const CODEX_FREEFORM_TOOLS = ["Read", "Glob", "Grep"] as const;
+const CODEX_NO_PROJECT_DOCS = ["--config", "project_doc_max_bytes=0"];
 const CODEX_FREEFORM_NAMING = Object.freeze({
   prefix: "CODEX_HARNESS",
   title: "The Codex harness could not complete the bounded task",
@@ -693,6 +694,7 @@ async function executeCodexFreeform(
           "--cd",
           workDir,
           "--skip-git-repo-check",
+          ...(workspace === undefined ? [] : CODEX_NO_PROJECT_DOCS),
           "--sandbox",
           "read-only",
           "--json",

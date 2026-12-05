@@ -1,5 +1,6 @@
 import type { ArtifactRef } from "./client.ts";
 import { createHash } from "node:crypto";
+import { resolve as resolvePath } from "node:path";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
@@ -173,6 +174,12 @@ type HarnessBusyLatch = {
 };
 
 const checkoutBusyLatches = new Map<string, HarnessBusyLatch>();
+
+export function claudeReadDenials(directory: string): string[] {
+  return ["Read", "Glob", "Grep"].map((tool) =>
+    `${tool}(/${resolvePath(directory)}/**)`
+  );
+}
 
 export function harnessCheckoutKey(repository: string): string {
   try {

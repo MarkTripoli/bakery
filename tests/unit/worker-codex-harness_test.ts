@@ -503,6 +503,7 @@ async function freeformRun(
     options?: { designToolAvailable?: boolean };
     /** Runs against the scratch repository before the step starts. */
     prepare?: (dir: string) => Promise<void>;
+    checkout?: boolean;
   } = {},
 ) {
   const scratch = await prepareScratchRepository("bakery-codex-freeform-");
@@ -530,11 +531,18 @@ ${body}
     ...localAssignment(),
     action: "agent.freeform",
     agentSessionId: crypto.randomUUID(),
-    input: { ...FREEFORM_INPUT, ...input },
+    input: {
+      ...FREEFORM_INPUT,
+      ...input,
+      ...(extra.checkout
+        ? { repositoryId: crypto.randomUUID(), revision: scratch.baseSha }
+        : {}),
+    },
     ...extra.assignment,
   } as unknown as JobAssignment;
   const outcome = await createCodexHarnessExecutor({
     ...extra.options,
+    stateDir: extra.checkout ? `${scratch.dir}/worker-state` : undefined,
     readAttemptContext: brief?.readAttemptContext,
     publishFor: () => async (request) => {
       published.push(request.bytes);
@@ -619,6 +627,24 @@ Deno.test({
     assert(run.args.includes("--sandbox\nread-only\n"));
     assert(run.args.includes("--json\n"));
     assertFalse(run.args.includes("workspace-write"));
+    assertFalse(run.args.includes("project_doc_max_bytes"));
+  },
+});
+
+Deno.test({
+  name:
+    "Codex freeform reading a checkout loads none of its project docs (#429)",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const run = await freeformRun(
+      [turnDone(), answer("ok")].join("\n"),
+      {},
+      20_000,
+      undefined,
+      { checkout: true },
+    );
+    assertEquals(freeformResult(run.outcome).status, "completed");
+    assert(run.args.includes("--config\nproject_doc_max_bytes=0\n"));
   },
 });
 

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   type GitKillLimits,
@@ -43,6 +43,7 @@ import {
   type ReadAttemptContext,
 } from "./harness-context.ts";
 import {
+  claudeReadDenials,
   harnessCanceledOutcome,
   harnessCredentialSecrets,
   harnessFault,
@@ -721,9 +722,7 @@ async function executeReview(
       removedSymlinks,
       boundary: crypto.randomUUID(),
     });
-    const denied = ["Read", "Glob", "Grep"].map((tool) =>
-      `${tool}(/${resolve(configPath)}/**)`
-    );
+    const denied = claudeReadDenials(configPath);
     const args = [
       "-p",
       "--output-format",
