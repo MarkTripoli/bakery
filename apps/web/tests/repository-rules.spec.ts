@@ -529,23 +529,27 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await expect(page).toHaveURL(/\/settings\/organization\/repository-rules$/);
   });
 
-  test("a repository the person may not read shows one information banner with a way back", async ({ page }) => {
+  test("a repository the person may not read shows the no-access state", async ({ page }) => {
     await rulesFixture(page, {
       rulesProblem: problem(403, "AUTH_FORBIDDEN", "Access forbidden"),
     });
     await page.goto(RULES_PATH);
-    const banner = page.getByTestId("repository-rules-unavailable");
-    await expect(banner).toContainText(
-      "This repository was not found, or you do not have access to its rules.",
+    const state = page.getByTestId("no-access");
+    await expect(state).toContainText("You don’t have access to Projects");
+    await expect(state).toContainText(
+      "Your role in this organization doesn’t include it. Ask an organization administrator if you need it.",
+    );
+    await expect(state.getByRole("button")).toHaveCount(0);
+    await expect(state.getByRole("link")).toHaveCount(0);
+    await expect(page.getByTestId("repository-rules-unavailable")).toHaveCount(
+      0,
     );
     await expect(page.getByTestId("repository-rules-summary")).toHaveCount(0);
     await expect(region(page).getByRole("row")).toHaveCount(0);
     await shot(page, "repository-rules-refused");
-    await banner.getByRole("link", { name: "Back to projects" }).click();
-    await expect(page).toHaveURL(/\/projects$/);
   });
 
-  test("an unknown repository says the same, so nothing can be probed", async ({ page }) => {
+  test("an unknown repository shows one information banner with a way back", async ({ page }) => {
     await rulesFixture(page, {
       rulesProblem: problem(404, "RESOURCE_NOT_FOUND", "Resource not found"),
       repositoryProblem: problem(
@@ -555,9 +559,13 @@ test.describe("repository rules: the effective rules of one repository", () => {
       ),
     });
     await page.goto(RULES_PATH);
-    await expect(page.getByTestId("repository-rules-unavailable"))
-      .toBeVisible();
+    const banner = page.getByTestId("repository-rules-unavailable");
+    await expect(banner).toContainText(
+      "This repository was not found, or you do not have access to its rules.",
+    );
     await expect(page.getByTestId("repository-rules-summary")).toHaveCount(0);
+    await banner.getByRole("link", { name: "Back to projects" }).click();
+    await expect(page).toHaveURL(/\/projects$/);
   });
 
   test("a failed read says what to do and offers Try again, which loads the rules", async ({ page }) => {
