@@ -485,6 +485,8 @@ export type WorkflowEditProposalResponse =
 export type WorkflowEditProposalDecision = "approve" | "reject";
 /** Every skill the steps of one workflow version name, as the reader may see them. */
 export type WorkflowVersionSkills = ClientOutputMap["WorkflowVersionSkills"];
+export type SeatMemoryListResponse = ClientOutputMap["Page<SeatMemoryEntry>"];
+export type SeatMemoryEntry = SeatMemoryListResponse["items"][number];
 export type WorkflowStepSkill = WorkflowVersionSkills["items"][number];
 /** One skill as the picker lists it: its name and scope, and the active version people attach. */
 export type SkillResponse = ClientOutputMap["Skill"];
@@ -2734,6 +2736,14 @@ export type BakeryApiClient = {
     readonly versionId: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowVersionSkills>>;
+  readonly listSeatMemory: (options: {
+    readonly organizationId: string;
+    readonly workflowId: string;
+    readonly seat: string;
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SeatMemoryListResponse>>;
   /** Makes a published version the one new tasks use; `version` is the workflow's, sent as If-Match. */
   readonly activateWorkflowVersion: (options: {
     readonly organizationId: string;
@@ -8905,6 +8915,26 @@ export function createBakeryApiClient({
       try {
         const data = await client.actions["workflowVersions.skills"](
           { id: options.workflowId, versionId: options.versionId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listSeatMemory(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["seatMemory.list"](
+          {
+            id: options.workflowId,
+            seat: options.seat,
+            ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
           { signal: options.signal },
         );
         return { ok: true, data };
