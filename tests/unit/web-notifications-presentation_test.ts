@@ -19,6 +19,7 @@ const KINDS = [
   "comment",
   "run_completed",
   "run_failed",
+  "run_stopped",
   "step_failed",
   "approval_requested",
   "question_asked",
@@ -42,6 +43,12 @@ Deno.test("every kind has wording, and every string exists in the catalog", () =
   for (const kind of KINDS) {
     const copy = NOTIFICATION_COPY[kind];
     assert(copy.headline in englishCatalog, `${kind} headline is translated`);
+    if (copy.stoppedBecause !== undefined) {
+      assert(
+        copy.stoppedBecause in englishCatalog,
+        `${kind} sentence headline is translated`,
+      );
+    }
     if (copy.destination !== undefined) {
       assert(
         copy.destination in englishCatalog,
@@ -61,6 +68,7 @@ Deno.test("the kinds with no person behind them draw an event tile", () => {
     const kind of [
       "run_completed",
       "run_failed",
+      "run_stopped",
       "step_failed",
       "approval_requested",
       "question_asked",
