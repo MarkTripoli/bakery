@@ -90,7 +90,8 @@ export async function opensSourceFile(
   const { organizationId, principalId } = reader;
   const isAdmin = await isOrganizationAdmin(tx, organizationId, principalId);
   const [row] = await placedEntries(tx, organizationId, principalId, [fileId]);
-  if (!(row ? openToPerson(row, principalId, isAdmin) : isAdmin)) return false;
+  if (!row || row.purged) return isAdmin;
+  if (!openToPerson(row, principalId, isAdmin)) return false;
   return (await withheldDerivedEntryIds(tx, reader, [fileId])).size === 0;
 }
 

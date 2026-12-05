@@ -496,7 +496,9 @@ async function readableApproval(
 ) {
   const approval = toApproval(row, mayDecide);
   const route = approval.route;
-  if (!route || route.fromSeat === null) return approval;
+  if (!route || route.fromSeat === null && route.handoff === null) {
+    return approval;
+  }
   const reader = { context, organizationId, principalId };
   if (await opensTaskTarget(transaction, reader, row.task_id)) {
     const withheld = await withheldDerivedArtifactIds(
@@ -521,6 +523,7 @@ async function readableApproval(
       fromSummary: null,
       fromStepKey: null,
       fromDocuments: [],
+      handoff: null,
     },
   };
 }

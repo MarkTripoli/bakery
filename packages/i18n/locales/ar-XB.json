@@ -9494,5 +9494,7 @@
   "tasks.run.line.counterWait.itemsHeld": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# other run that reached {places} is unfinished} other {# other runs that reached {places} are unfinished}}. It starts when one finishes.⟫",
   "tasks.run.line.counterWait.itemsWaitingPeople": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# run waiting on a person} other {# runs waiting on a person}}. It starts when one frees up.⟫",
   "tasks.seatHandover.hidden": "⟪What {seat} handed over is hidden: you can no longer open the file this task changes. Ask for access to it.⟫",
-  "tasks.stepApproval.refusal.targetHidden": "⟪Your decision wasn't recorded: you can no longer open the file this task changes. Ask for access to it, then decide again.⟫"
+  "tasks.stepApproval.refusal.targetHidden": "⟪Your decision wasn't recorded: you can no longer open the file this task changes. Ask for access to it, then decide again.⟫",
+  "tasks.seatHandover.deleted": "⟪What {seat} handed over is hidden: the file this task changes was deleted. Ask an administrator to decide, or cancel the run.⟫",
+  "tasks.stepApproval.refusal.targetDeleted": "⟪Your decision wasn't recorded: the file this task changes was deleted, so only an administrator can decide. Ask one to decide, or cancel the run.⟫"
 }

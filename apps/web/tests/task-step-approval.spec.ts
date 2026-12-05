@@ -726,6 +726,12 @@ const REFUSALS: [string, number, string | undefined, string][] = [
     "Your decision wasn't recorded: you can no longer open the file this task changes. Ask for access to it, then decide again.",
   ],
   [
+    "a target file deleted for good",
+    403,
+    "target_deleted",
+    "Your decision wasn't recorded: the file this task changes was deleted, so only an administrator can decide. Ask one to decide, or cancel the run.",
+  ],
+  [
     "another failure",
     422,
     undefined,
@@ -754,6 +760,7 @@ for (const [name, status, reason, sentence] of REFUSALS) {
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(page.getByText(sentence)).toBeVisible();
     if (reason === "target_hidden") await still(page, "decision-file-not-open");
+    if (reason === "target_deleted") await still(page, "decision-file-deleted");
   });
 }
 
@@ -1068,22 +1075,36 @@ test("a person seat links to what the previous seat wrote on that visit", async 
     .toHaveAttribute("href", `/tasks/${id}?at=step:${doneStepId}`);
 });
 
-test("a person seat says the handover is hidden once the task's file is closed to the person", async ({ page }) => {
-  await open(page, {
-    route: seatRoute({ fromSummary: null, fromStepKey: null }),
-    teamSteps: true,
-  });
-  await review(page, "Take your turn");
-  await expect(pane(page).getByText("From Writer")).toBeVisible();
-  await expect(
-    pane(page).getByText(
+for (
+  const [name, fileState, sentence, frame] of [
+    [
+      "closed to the person",
+      "hidden",
       "What Writer handed over is hidden: you can no longer open the file this task changes. Ask for access to it.",
-    ),
-  ).toBeVisible();
-  await expect(page.getByRole("link", { name: "See what Writer wrote" }))
-    .toHaveCount(0);
-  await still(page, "step-approval-handover-hidden");
-});
+      "step-approval-handover-hidden",
+    ],
+    [
+      "deleted for good",
+      "removed",
+      "What Writer handed over is hidden: the file this task changes was deleted. Ask an administrator to decide, or cancel the run.",
+      "step-approval-handover-deleted",
+    ],
+  ] as const
+) {
+  test(`a person seat says the handover is hidden once the task's file is ${name}`, async ({ page }) => {
+    await open(page, {
+      route: seatRoute({ fromSummary: null, fromStepKey: null }),
+      teamSteps: true,
+      target: (route) => route.fulfill({ json: unsaved(fileState, null) }),
+    });
+    await review(page, "Take your turn");
+    await expect(pane(page).getByText("From Writer")).toBeVisible();
+    await expect(pane(page).getByText(sentence)).toBeVisible();
+    await expect(page.getByRole("link", { name: "See what Writer wrote" }))
+      .toHaveCount(0);
+    await still(page, frame);
+  });
+}
 
 const unsaved = (
   fileState: "present" | "trashed" | "removed" | "hidden",

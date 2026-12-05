@@ -2,7 +2,14 @@ import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { TARGET_HIDDEN_REASON } from "../../api/client.ts";
+import { useQuery } from "@tanstack/react-query";
+import {
+  TARGET_DELETED_REASON,
+  TARGET_HIDDEN_REASON,
+} from "../../api/client.ts";
+import { useBakeryApi } from "../../api/context.tsx";
+import { taskTargetQueryOptions } from "../../api/query.ts";
+import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { stepPhrase } from "../task-timeline.ts";
 import { RunArtifactsLink } from "../RunArtifactsLink.tsx";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
@@ -109,6 +116,17 @@ export function StepApprovalPane(
     : t("tasks.seatHandover.title", { seat: route.seatTitle });
   const locked = phase === "deciding" || phase === "unknown";
   const mine = read.approval?.mayDecide === true;
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const handoverHidden = route !== null && route.fromSeatTitle !== null &&
+    route.fromSummary === null;
+  const hiddenTarget = useQuery({
+    ...taskTargetQueryOptions(api, scope, taskId),
+    enabled: handoverHidden && scope.organizationId !== null,
+  });
+  const targetDeleted = hiddenTarget.isPending
+    ? undefined
+    : hiddenTarget.data?.fileState === "removed";
   const timeOf = (iso: string) =>
     formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
   const dateOf = (iso: string) =>
@@ -204,6 +222,8 @@ export function StepApprovalPane(
       text: t(
         refusal?.reason === TARGET_HIDDEN_REASON
           ? "tasks.stepApproval.refusal.targetHidden"
+          : refusal?.reason === TARGET_DELETED_REASON
+          ? "tasks.stepApproval.refusal.targetDeleted"
           : "tasks.stepApproval.refusal.forbidden",
       ),
     }
@@ -242,6 +262,7 @@ export function StepApprovalPane(
             <SeatHandover
               id={id}
               route={route}
+              targetDeleted={targetDeleted}
               firstVisitText={description?.trim() ?? ""}
               instructions={approval.prompt}
               documentHref={(document) =>

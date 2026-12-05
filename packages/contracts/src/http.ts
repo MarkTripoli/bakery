@@ -330,6 +330,7 @@ export const DRAFT_EDIT_REFUSAL_REASONS = Object.freeze(
       // registered, never offered to a session (#448).
       "session_operation_people_only",
       "target_hidden",
+      "target_deleted",
       ACCOUNT_NOT_YOURS,
     ]),
   } as const,

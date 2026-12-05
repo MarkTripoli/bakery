@@ -1721,33 +1721,50 @@ Deno.test("a person who can no longer open the target cannot decide on its task 
     assertEquals(seen.state, "needs_choice");
   }, { env: presetBudgetEnv }));
 
-const removeForGood = async (
+const trashEntry = async (
   fixture: WorkerFixture,
   file: { id: string; version: number },
-) => {
-  const trashed = await expectJson<Entry>(
+) =>
+  await expectJson<Entry>(
     await apiCall(
       fixture,
       fixture,
       "DELETE",
       `/v1/storage/entries/${file.id}`,
-      {
-        headers: { "if-match": `"${file.version}"` },
-      },
+      { headers: { "if-match": `"${file.version}"` } },
     ),
     200,
   );
-  await expectJson(
-    await apiCall(
-      fixture,
-      fixture,
-      "POST",
-      `/v1/storage/entries/${file.id}/purge`,
-      { body: {}, headers: { "if-match": `"${trashed.version}"` } },
-    ),
-    200,
-  );
-};
+
+const PERMANENT_DELETES = [
+  [
+    "deleted for good",
+    async (fixture: WorkerFixture, file: { id: string; version: number }) => {
+      const trashed = await trashEntry(fixture, file);
+      await expectJson(
+        await apiCall(
+          fixture,
+          fixture,
+          "POST",
+          `/v1/storage/entries/${file.id}/purge`,
+          { body: {}, headers: { "if-match": `"${trashed.version}"` } },
+        ),
+        200,
+      );
+    },
+  ],
+  [
+    "purged while its record stays",
+    async (fixture: WorkerFixture, file: { id: string; version: number }) => {
+      await trashEntry(fixture, file);
+      await fixture.pgDatabase.query(
+        `update bakery.storage_entries set purged_at = now()
+          where organization_id = $1 and id = $2`,
+        [fixture.organizationId, file.id],
+      );
+    },
+  ],
+] as const;
 
 const refusalsOf = async (
   fixture: WorkerFixture,
@@ -1762,50 +1779,42 @@ const refusalsOf = async (
   return refusals;
 };
 
-Deno.test("permanently deleting the target does not open its decision to a person who lost the folder (#446)", () =>
-  withWorkerFixture(async (fixture) => {
-    const { folderId } = await targetDesk(fixture);
-    const plan = await putPlan(fixture, "The old plan.");
-    const dana = await addMember(fixture, "dana", "developer");
-    const task = (await expectJson<{ id: string }>(
-      await targetTask(
+for (const [how, remove] of PERMANENT_DELETES) {
+  Deno.test(`only an administrator decides once the target is ${how} (#446)`, () =>
+    withWorkerFixture(async (fixture) => {
+      await targetDesk(fixture);
+      const plan = await putPlan(fixture, "The old plan.");
+      const dana = await addMember(fixture, "dana", "developer");
+      const task = (await expectJson<{ id: string }>(
+        await targetTask(
+          fixture,
+          { fileId: plan.id, baseVersionId: plan.currentVersionId },
+          dana.cookie,
+        ),
+        201,
+      )).id;
+      await runToPublish(
         fixture,
-        { fileId: plan.id, baseVersionId: plan.currentVersionId },
+        task,
+        async () => {
+          await remove(fixture, plan);
+          const open = await openApproval(fixture, task, dana.cookie);
+          assertEquals(
+            await refusalsOf(fixture, open, dana.cookie),
+            Array(3).fill([403, "target_deleted"]),
+          );
+          assertEquals(await openApproval(fixture, task, dana.cookie), open);
+          await fixture.pgDatabase.query(
+            `update bakery.organization_memberships set role = 'admin'
+              where organization_id = $1 and principal_id = $2`,
+            [fixture.organizationId, dana.principalId],
+          );
+        },
         dana.cookie,
-      ),
-      201,
-    )).id;
-    await runToPublish(
-      fixture,
-      task,
-      async () => {
-        await expectJson(
-          await apiCall(
-            fixture,
-            fixture,
-            "POST",
-            `/v1/storage/folders/${folderId}/restriction`,
-            { body: { restricted: true } },
-          ),
-          200,
-        );
-        await removeForGood(fixture, plan);
-        const open = await openApproval(fixture, task, dana.cookie);
-        assertEquals(
-          await refusalsOf(fixture, open, dana.cookie),
-          Array(3).fill([403, "target_hidden"]),
-        );
-        assertEquals(await openApproval(fixture, task, dana.cookie), open);
-        await fixture.pgDatabase.query(
-          `update bakery.organization_memberships set role = 'admin'
-            where organization_id = $1 and principal_id = $2`,
-          [fixture.organizationId, dana.principalId],
-        );
-      },
-      dana.cookie,
-    );
-    assertEquals((await readTarget(fixture, task)).fileState, "removed");
-  }, { env: presetBudgetEnv }));
+      );
+      assertEquals((await readTarget(fixture, task)).fileState, "removed");
+    }, { env: presetBudgetEnv }));
+}
 
 Deno.test("access lost after approving still tells the person the result was not saved (#446)", () =>
   withWorkerFixture(async (fixture) => {

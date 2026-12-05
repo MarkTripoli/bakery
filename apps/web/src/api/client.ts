@@ -55,9 +55,11 @@ export type ApiFailure =
 
 export const ACCOUNT_NOT_YOURS_REASON = "account_not_yours";
 export const TARGET_HIDDEN_REASON = "target_hidden";
+export const TARGET_DELETED_REASON = "target_deleted";
 const FORBIDDEN_REASONS: ReadonlySet<unknown> = new Set([
   ACCOUNT_NOT_YOURS_REASON,
   TARGET_HIDDEN_REASON,
+  TARGET_DELETED_REASON,
 ]);
 
 export function isAccountNotYours(failure: ApiFailure): boolean {
