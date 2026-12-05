@@ -5135,6 +5135,7 @@ Deno.test("every closed diagnostic code is exercised by this suite", () => {
       "route_exits_invalid",
       "route_name_conflict",
       "route_seat_unknown",
+      "route_seat_changes_continue",
       "route_target_unknown",
       "route_seat_unreachable",
       "route_exit_unreachable",

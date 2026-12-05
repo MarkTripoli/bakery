@@ -26,7 +26,10 @@ type Held = Readonly<{
   version: number;
   decision: ApprovalChoice;
   comment: string;
+  handoff: string;
 }>;
+
+export type ApprovalHandoff = Readonly<{ to: string; summary: string }>;
 
 /**
  * Sends the person's decision on the run's open approval. A retry of the very
@@ -61,12 +64,15 @@ export function useApprovalDecision(
     async (
       decision: ApprovalChoice,
       comment: string,
+      handoff?: ApprovalHandoff,
     ): Promise<DecisionPhase> => {
+      const handoffKey = handoff === undefined ? "" : JSON.stringify(handoff);
       if (organizationId === null || approval === null) return "conflict";
       const current = held.current;
       const next: Held =
         current !== null && current.approvalId === approval.id &&
-          current.decision === decision && current.comment === comment
+          current.decision === decision && current.comment === comment &&
+          current.handoff === handoffKey
           ? current
           : {
             key: crypto.randomUUID(),
@@ -74,6 +80,7 @@ export function useApprovalDecision(
             version: approval.version,
             decision,
             comment,
+            handoff: handoffKey,
           };
       held.current = next;
       setPhase("deciding");
@@ -85,6 +92,7 @@ export function useApprovalDecision(
         input: {
           decision,
           ...(comment === "" ? {} : { comment }),
+          ...(handoff === undefined ? {} : { handoff }),
           expectedVersion: next.version,
         },
       });

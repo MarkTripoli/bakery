@@ -618,6 +618,23 @@ Deno.test("an event wait or a group with lanes of several repository aliases is 
   }
   const plain: [string, object[]][] = [
     ["actions", [noop("alpha"), noop("beta", { needs: ["alpha"] })]],
+    ["a route with an agent seat and a person seat", [{
+      id: "team",
+      route: {
+        entry: "writer",
+        maxHops: 3,
+        exits: ["done"],
+        seats: [
+          agentSeat("writer", ["reviewer"]),
+          {
+            id: "reviewer",
+            uses: "human.approval",
+            handsTo: ["writer", "done"],
+            with: { prompt: "Review the draft." },
+          },
+        ],
+      },
+    }]],
     ["a route whose seats are all agent sessions", [{
       id: "team",
       route: {
