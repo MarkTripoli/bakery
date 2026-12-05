@@ -5,6 +5,7 @@ import { defaultWorkflowCompilerCatalog } from "@bakery/contracts/workflow-compi
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { requireCommandMetadata, StandardError } from "@bakery/contracts/http";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
+import { endSessionsOfEndedSteps } from "@bakery/persistence";
 import type { z } from "zod";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
@@ -1120,6 +1121,10 @@ async function cancelChildTask(
                              'blocked', 'needs_human')`,
       [facts.organizationId, runId],
     );
+    await endSessionsOfEndedSteps(transaction, {
+      organizationId: facts.organizationId,
+      runId,
+    });
     const runUpdate = await transaction.query<{ version: number }>(
       `update bakery.workflow_runs
           set status = 'canceled', finished_at = current_timestamp,

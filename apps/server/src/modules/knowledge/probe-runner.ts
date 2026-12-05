@@ -52,13 +52,15 @@ import {
 import { assertStoredBytes } from "./stored-bytes.ts";
 import { withPgTransaction } from "@bakery/persistence";
 import {
-  BYTES_MISSING_REASON,
   hasStagedVersions,
-  PROBE_ABANDONED_REASON,
   refuseStagedVersions,
   settlesStagedVersion,
   settleStagedVersions,
 } from "./staged-versions.ts";
+import {
+  BYTES_MISSING_REASON,
+  PROBE_ABANDONED_REASON,
+} from "../execution/refused-file.ts";
 import {
   type ArtifactProbeOptions,
   probeArtifactAttempt,

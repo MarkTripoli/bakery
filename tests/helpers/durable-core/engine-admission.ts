@@ -853,13 +853,17 @@ async function cronRecoveryProbe(
     "-c",
     `select count(*)::int
        from public.function_runs as function_run
-       join public.events as trigger_event
-         on trigger_event.internal_id = function_run.event_id
        join public.functions as registered_function
          on registered_function.id = function_run.function_id
       where function_run.run_id = decode('${runIdHex}', 'hex')
         and registered_function.slug = '${ENGINE_RECOVERY_FUNCTION_SLUG}'
-        and trigger_event.event_name = 'inngest/scheduled.timer'`,
+        and exists (
+          select 1
+            from public.spans as run_span
+           where run_span.run_id = '${recoveryRunId}'
+             and run_span.name = 'executor.run'
+             and run_span.attributes->>'_inngest.cron.schedule' is not null
+        )`,
   ]);
   const count = source.output.trim();
   if (!source.success || !/^[0-9]+$/.test(count)) {

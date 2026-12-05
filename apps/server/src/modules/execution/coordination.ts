@@ -6,7 +6,10 @@ import {
 import { releaseCanceledUnclaimedJobReservation } from "../work/budget.ts";
 import { StandardError } from "@bakery/contracts/http";
 import { COORDINATOR_TURN_ACTION } from "@bakery/contracts/coordinator-turn";
-import { releaseCoordinatorJobReservation } from "@bakery/persistence";
+import {
+  endSessionsOfEndedSteps,
+  releaseCoordinatorJobReservation,
+} from "@bakery/persistence";
 import {
   assertApplicationDatabase,
   closePgDatabase,
@@ -332,6 +335,10 @@ async function cancelRunLifecycle(
         and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')`,
     [input.organizationId, lifecycle.runId],
   );
+  await endSessionsOfEndedSteps(transaction, {
+    organizationId: input.organizationId,
+    runId: lifecycle.runId,
+  });
 
   const runUpdate = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs

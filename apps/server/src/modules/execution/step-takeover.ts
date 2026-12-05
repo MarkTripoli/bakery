@@ -11,6 +11,7 @@ import {
   appendAudit,
   appendDomainEvent,
   carriesPlanRuntime,
+  endSessionsOfEndedSteps,
   takeStepFilesFolder,
 } from "@bakery/persistence";
 import { executionJobInputFitsTransport } from "@bakery/persistence/repository-admission";
@@ -227,6 +228,7 @@ export async function takeOverRunStep(
   );
   const completed = settled.rows[0];
   if (!completed) conflict("step_finished");
+  await endSessionsOfEndedSteps(transaction, { organizationId, runId });
   const captured = await captureStepWorkspace(transaction, {
     organizationId,
     runStepId: stepRow.id,

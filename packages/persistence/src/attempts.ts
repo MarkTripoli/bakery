@@ -7,6 +7,7 @@ import { hostMeetsJobRequirements } from "./job-platform.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { persistAssignmentRejectionBudgetEvidence } from "./budget-release.ts";
 import type { PgTransactionClient } from "./postgres.ts";
+import { endSessionsOfEndedSteps } from "./agent-sessions.ts";
 import {
   assertBigIntAtLeast,
   type RequestMetadata,
@@ -257,6 +258,10 @@ export async function markJobAssignmentPayloadInvalid(
           and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')`,
       [options.organizationId, context.runStepId, JSON.stringify(safeError)],
     );
+    await endSessionsOfEndedSteps(transaction, {
+      organizationId: options.organizationId,
+      runId: context.runId,
+    });
     const run = await transaction.query<{ version: number }>(
       `update bakery.workflow_runs
           set status = 'failed', finished_at = current_timestamp,
@@ -433,6 +438,10 @@ async function finalizeWorkflowFailure(
         and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')`,
     [context.organizationId, context.runStepId],
   );
+  await endSessionsOfEndedSteps(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+  });
   const runUpdate = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
         set status = 'failed', finished_at = current_timestamp,
