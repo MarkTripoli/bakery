@@ -156,12 +156,19 @@ type State = {
 type OpenOptions = {
   stepsBefore?: number;
   route?: Record<string, unknown>;
+  teamSteps?: boolean;
+  mayDecide?: boolean;
 };
 
 async function open(page: Page, options: OpenOptions = {}): Promise<State> {
   const state: State = {
     approvals: [
-      approval(options.route === undefined ? {} : { route: options.route }),
+      approval({
+        ...(options.route === undefined ? {} : { route: options.route }),
+        ...(options.mayDecide === undefined
+          ? {}
+          : { mayDecide: options.mayDecide }),
+      }),
     ],
     decisions: [],
     runStatus: "running",
@@ -192,10 +199,17 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
         });
       }
       return r.fulfill({
-        json: list([
-          stepRow(doneStepId, "design", "completed"),
-          stepRow(waitingStepId, "signoff", state.stepStatus),
-        ]),
+        json: list(
+          options.teamSteps
+            ? [
+              stepRow(doneStepId, "team@1.writer", "completed"),
+              stepRow(waitingStepId, "team@2.reviewer", state.stepStatus),
+            ]
+            : [
+              stepRow(doneStepId, "design", "completed"),
+              stepRow(waitingStepId, "signoff", state.stepStatus),
+            ],
+        ),
       });
     },
   );
@@ -797,4 +811,43 @@ test("on the deciding visit a person seat offers only the exits", async ({ page 
     expectedVersion: 1,
     handoff: { to: "done", summary: "Ship it." },
   });
+});
+
+test("the run line names the person seat's turn and opens it", async ({ page }) => {
+  await open(page, { route: seatRoute(), teamSteps: true });
+  await expect(page.getByText(/^Reviewer.*: waiting for you$/)).toBeVisible();
+  await page.getByRole("button", { name: "Take your turn" }).click();
+  await expect(page.getByText("Your turn as Reviewer").first()).toBeVisible();
+});
+
+test("someone else's person seat reads as waiting for a person", async ({ page }) => {
+  await open(page, { route: seatRoute(), teamSteps: true, mayDecide: false });
+  await expect(
+    page.getByText(/^Reviewer.*: waiting for a person on this task$/),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Take your turn" }))
+    .toHaveCount(0);
+});
+
+test("on the first visit a person seat shows the task description", async ({ page }) => {
+  await open(page, {
+    route: seatRoute({
+      fromSeat: null,
+      fromSeatTitle: null,
+      fromSummary: null,
+      fromStepKey: null,
+    }),
+  });
+  await review(page);
+  await expect(page.getByText("From the task")).toBeVisible();
+  await expect(pane(page).getByText("Persisted description")).toBeVisible();
+  await expect(pane(page).getByText("Approve the design before Bakery builds."))
+    .toHaveCount(0);
+});
+
+test("a person seat links to what the previous seat wrote on that visit", async ({ page }) => {
+  await open(page, { route: seatRoute(), teamSteps: true });
+  await review(page);
+  await expect(page.getByRole("link", { name: "See what Writer wrote" }))
+    .toHaveAttribute("href", `/tasks/${id}?at=step:${doneStepId}`);
 });

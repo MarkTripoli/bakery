@@ -9296,5 +9296,9 @@
   "tasks.seatHandover.endRunButton": "⟦Ëñð ŧĥë ŕûñ ŧ⟧",
   "tasks.seatHandover.endsRun": "⟦Ŕëǫûëšŧ çĥàñĝëš àñð Ŕëĵëçŧ ëñð ŧĥë ŕûñ. ŧëšŧ çôþÿ ŧ⟧",
   "tasks.seatHandover.targetRequired": "⟦Çĥôôšë ŵĥëŕë ŧĥë ŵôŕķ ĝôëš ñëẋŧ. ŧëšŧ çôþÿ⟧",
-  "tasks.seatHandover.summaryRequired": "⟦Ŵŕïŧë ŵĥàŧ ÿôû'ŕë ĥàñðïñĝ ôṽëŕ. ŧëšŧ çôþ⟧"
+  "tasks.seatHandover.summaryRequired": "⟦Ŵŕïŧë ŵĥàŧ ÿôû'ŕë ĥàñðïñĝ ôṽëŕ. ŧëšŧ çôþ⟧",
+  "tasks.seatHandover.seeWrote": "⟦Šëë ŵĥàŧ {seat} ŵŕôŧë ŧëšŧŧ⟧",
+  "tasks.seatHandover.waitingYou": "⟦{step}: ŵàïŧïñĝ ƒôŕ ÿôû ŧëšŧ ç⟧",
+  "tasks.seatHandover.waitingOthers": "⟦{step}: ŵàïŧïñĝ ƒôŕ à þëŕšôñ ôñ ŧĥïš ŧàšķ ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.seatHandover.takeTurn": "⟦Ŧàķë ÿôûŕ ŧûŕñ ŧë⟧"
 }

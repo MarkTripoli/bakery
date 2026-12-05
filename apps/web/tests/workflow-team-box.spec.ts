@@ -6,7 +6,8 @@ import { still } from "./helpers/stills.ts";
 registerPageHealth(test);
 
 const WORKFLOW = definition(10, "Draft and review", { activeVersionId: null });
-const NOTICE = "Runs can't start this team yet. Make every seat an agent.";
+const NOTICE =
+  "Runs can't start this team yet. Make each workflow seat an agent or a person.";
 const WRITER = {
   id: "writer",
   name: "Writer",
@@ -128,10 +129,16 @@ test("a team of agent seats carries no notice", async ({ page }) => {
   await still(page, "team-box-agents");
 });
 
-test("a team with a person seat says runs cannot start it", async ({ page }) => {
+test("a team with a person seat carries no notice", async ({ page }) => {
   await editor(page, "human.approval");
-  await expect(page.getByText(NOTICE).first()).toBeVisible();
+  await expect(page.getByText(NOTICE)).toHaveCount(0);
   await still(page, "team-box-person");
+});
+
+test("a team with a seat that is neither an agent nor a person says runs cannot start it", async ({ page }) => {
+  await editor(page, "task.brief");
+  await expect(page.getByText(NOTICE).first()).toBeVisible();
+  await still(page, "team-box-other-seat");
 });
 
 test("a gated exit and seat read only after, on the box and in the side panel", async ({ page }) => {

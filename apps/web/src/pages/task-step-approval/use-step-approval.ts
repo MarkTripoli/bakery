@@ -62,6 +62,7 @@ export function useStepApproval(taskId: string, runId: string | null) {
     approval,
     latest,
     step,
+    steps: steps.data?.items ?? [],
     nameOf,
     refresh: async () => {
       await approvals.refetch();

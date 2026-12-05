@@ -13,6 +13,7 @@ import {
   handoverProblems,
   refusalOf,
   stepName,
+  visitStepId,
 } from "./model.ts";
 import { SeatHandover } from "./SeatHandover.tsx";
 import { useStepApproval } from "./use-step-approval.ts";
@@ -20,8 +21,18 @@ import { useStepApproval } from "./use-step-approval.ts";
 type Asking = "request_changes" | "reject" | null;
 
 export function StepApprovalPane(
-  { taskId, runId, content = false, layout, online, onClose, onDecided }: {
+  {
+    taskId,
+    runId,
+    content = false,
+    description = null,
+    layout,
+    online,
+    onClose,
+    onDecided,
+  }: {
     content?: boolean;
+    description?: string | null;
     taskId: string;
     runId: string;
     layout: "rail" | "sheet";
@@ -166,7 +177,13 @@ export function StepApprovalPane(
             <SeatHandover
               id={id}
               route={route}
-              prompt={approval.prompt}
+              firstVisitText={description?.trim() || approval.prompt}
+              previousHref={(() => {
+                const stepId = visitStepId(read.steps, route.fromStepKey);
+                return stepId === null
+                  ? null
+                  : `/tasks/${taskId}?at=step:${stepId}`;
+              })()}
               target={target}
               summary={summary}
               problems={problems}

@@ -18,7 +18,8 @@ export function SeatHandover(
   {
     id,
     route,
-    prompt,
+    firstVisitText,
+    previousHref,
     target,
     summary,
     problems,
@@ -29,7 +30,8 @@ export function SeatHandover(
   }: {
     id: string;
     route: SeatRoute;
-    prompt: string;
+    firstVisitText: string;
+    previousHref: string | null;
     target: string | null;
     summary: string;
     problems: readonly HandoverProblem[];
@@ -59,7 +61,16 @@ export function SeatHandover(
     <UI.Stack gap="standard" data-ui-region="seat-handover">
       <UI.Stack gap="tight">
         <UI.Text variant="strong">{fromLabel}</UI.Text>
-        <UI.Text>{route.fromSummary ?? prompt}</UI.Text>
+        <UI.Text>
+          {route.fromSeatTitle === null
+            ? firstVisitText
+            : route.fromSummary ?? ""}
+        </UI.Text>
+        {previousHref !== null && route.fromSeatTitle !== null && (
+          <UI.Link href={previousHref} variant="sentence">
+            {t("tasks.seatHandover.seeWrote", { seat: route.fromSeatTitle })}
+          </UI.Link>
+        )}
       </UI.Stack>
       {route.deciding && (
         <UI.InlineNotice tone="information">

@@ -79,6 +79,18 @@ export function handoverChoices(route: SeatRoute): HandoverChoice[] {
   ];
 }
 
+export function visitStepId(
+  steps: readonly Readonly<
+    { id: string; stepKey: string; createdAt: string }
+  >[],
+  stepKey: string | null,
+): string | null {
+  if (stepKey === null) return null;
+  const visits = steps.filter((step) => step.stepKey === stepKey)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return visits[0]?.id ?? null;
+}
+
 export type HandoverProblem = "target" | "summary";
 
 export function handoverProblems(

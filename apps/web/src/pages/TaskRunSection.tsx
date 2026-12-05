@@ -300,6 +300,12 @@ export function TaskRunSection(
     )
     : stepName(null);
   const copy = approvalCopy(t, content, approvalStepName);
+  const seatRoute = stepApproval.approval?.route ?? null;
+  const seatLabel = seatRoute === null
+    ? null
+    : stepApproval.step
+    ? stepTitle(t, stepApproval.step)
+    : seatRoute.seatTitle;
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
   const stop = run.data?.status === "canceled"
     ? run.data.workflowStop ?? null
@@ -477,6 +483,25 @@ export function TaskRunSection(
       );
     }
     if (stop !== null) return null;
+    if (seatLabel !== null && online && waitingOnYou) {
+      return (
+        <>
+          <UI.Text data-placement="line">
+            {t("tasks.seatHandover.waitingYou", { step: seatLabel })}
+          </UI.Text>
+          <UI.Button onClick={onReviewStep}>
+            {t("tasks.seatHandover.takeTurn")}
+          </UI.Button>
+        </>
+      );
+    }
+    if (seatLabel !== null && online && waitingOnOthers) {
+      return (
+        <UI.Text data-placement="line">
+          {t("tasks.seatHandover.waitingOthers", { step: seatLabel })}
+        </UI.Text>
+      );
+    }
     if (waitingOnYou && online) {
       return (
         <>

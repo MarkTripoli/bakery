@@ -10,6 +10,7 @@ import {
   refusalOf,
   runOutcome,
   stepName,
+  visitStepId,
 } from "../../apps/web/src/pages/task-step-approval/model.ts";
 
 const RUN = "00000000-0000-4000-8000-000000000001";
@@ -155,4 +156,15 @@ Deno.test("a handover needs a listed target and a written summary", () => {
   assertEquals(handoverProblems(route, "qa", "ok"), ["target"]);
   assertEquals(handoverProblems(seatRoute(true), "writer", "ok"), ["target"]);
   assertEquals(handoverProblems(route, "writer", "Fix the intro."), []);
+});
+
+Deno.test("the previous visit links to its newest step row, or to nothing", () => {
+  const steps = [
+    { id: "w1", stepKey: "team@1.writer", createdAt: "2026-11-24T10:00:00Z" },
+    { id: "w1b", stepKey: "team@1.writer", createdAt: "2026-11-24T10:05:00Z" },
+    { id: "r2", stepKey: "team@2.reviewer", createdAt: "2026-11-24T10:06:00Z" },
+  ];
+  assertEquals(visitStepId(steps, "team@1.writer"), "w1b");
+  assertEquals(visitStepId(steps, "team@3.writer"), null);
+  assertEquals(visitStepId(steps, null), null);
 });
