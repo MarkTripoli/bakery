@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -72,5 +73,30 @@ test("a folded turn with no message folds and keeps its reason visible", async (
   assert.match(
     html,
     /<p class="ui-session-thread__reason">The model refused the brief.<\/p>/,
+  );
+});
+
+function colorsOf(selector) {
+  const css = readFileSync(
+    new URL("../src/collaboration.css", import.meta.url),
+    "utf8",
+  );
+  return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+    .filter(([, selectors]) =>
+      selectors.split(",").some((each) => each.trim() === selector)
+    )
+    .flatMap(([, , body]) => {
+      const color = body.match(/(?:^|;|\s)color:\s*([^;]+);/);
+      return color ? [color[1].trim()] : [];
+    });
+}
+
+test("a folded turn's failed reason stays danger tone; no later rule mutes it", () => {
+  assert.deepEqual(colorsOf(".ui-session-thread__reason"), [
+    "var(--color-destructive)",
+  ]);
+  assert.deepEqual(
+    colorsOf(".ui-session-thread__end .ui-session-thread__reason"),
+    ["var(--color-fg-muted)"],
   );
 });

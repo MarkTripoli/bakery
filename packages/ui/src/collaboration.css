@@ -2319,7 +2319,7 @@ button.ui-activity-line__row:hover {
   color: var(--color-fg-muted);
 }
 
-.ui-session-thread__reason {
+.ui-session-thread__end .ui-session-thread__reason {
   color: var(--color-fg-muted);
 }
 

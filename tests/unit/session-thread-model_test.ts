@@ -518,3 +518,210 @@ Deno.test("an open stream or a thread with turns keeps the archive out (#442 F6)
   assertEquals(steps[0].kind === "output" && steps[0].errors, true);
   assertEquals(withArchivedOutput(kept, steps), kept);
 });
+
+const codexStdout = [
+  { type: "thread.started", thread_id: "0199a213-81c0-7800-8aa1-bbab2a035a53" },
+  { type: "turn.started" },
+  {
+    type: "item.completed",
+    item: { id: "item_0", type: "reasoning", text: "Reading the brief." },
+  },
+  {
+    type: "item.completed",
+    item: {
+      id: "item_1",
+      type: "agent_message",
+      text: "I will read the brief first.",
+    },
+  },
+  {
+    type: "item.started",
+    item: {
+      id: "item_2",
+      type: "command_execution",
+      command: "bash -lc 'cat brief.md'",
+      aggregated_output: "",
+      exit_code: null,
+      status: "in_progress",
+    },
+  },
+  {
+    type: "item.completed",
+    item: {
+      id: "item_2",
+      type: "command_execution",
+      command: "bash -lc 'cat brief.md'",
+      aggregated_output: "Write a release note.\n",
+      exit_code: 0,
+      status: "completed",
+    },
+  },
+  {
+    type: "item.completed",
+    item: {
+      id: "item_3",
+      type: "file_change",
+      changes: [{ path: "/work/NOTES.md", kind: "add" }],
+      status: "completed",
+    },
+  },
+  {
+    type: "item.completed",
+    item: {
+      id: "item_4",
+      type: "agent_message",
+      text: "# Release note\nDone.",
+    },
+  },
+  {
+    type: "turn.completed",
+    usage: { input_tokens: 120, cached_input_tokens: 0, output_tokens: 40 },
+  },
+].map((record) => JSON.stringify(record)).join("\n") + "\n";
+
+const piStdout = [
+  { type: "response", id: "prompt-1", command: "prompt", success: true },
+  { type: "agent_start" },
+  { type: "turn_start" },
+  { type: "message_start", message: { role: "assistant", content: [] } },
+  {
+    type: "message_update",
+    usage: { input: 3, output: 5, totalTokens: 8 },
+    assistantMessageEvent: {
+      type: "text_delta",
+      contentIndex: 0,
+      delta: "hello ",
+    },
+  },
+  {
+    type: "message_end",
+    message: {
+      role: "assistant",
+      content: [
+        { type: "text", text: "I will read the notes." },
+        {
+          type: "toolCall",
+          id: "call-1",
+          name: "read",
+          arguments: { path: "notes.txt" },
+        },
+      ],
+      stopReason: "toolUse",
+    },
+  },
+  {
+    type: "tool_execution_start",
+    toolCallId: "call-1",
+    toolName: "read",
+    args: { path: "notes.txt" },
+  },
+  {
+    type: "tool_execution_end",
+    toolCallId: "call-1",
+    toolName: "read",
+    result: { content: [{ type: "text", text: "ship on friday" }] },
+    isError: false,
+  },
+  {
+    type: "message_end",
+    message: {
+      role: "toolResult",
+      toolCallId: "call-1",
+      toolName: "read",
+      content: [{ type: "text", text: "ship on friday" }],
+      isError: false,
+    },
+  },
+  {
+    type: "message_end",
+    message: {
+      role: "assistant",
+      content: [{ type: "text", text: "We ship on Friday." }],
+      stopReason: "stop",
+    },
+  },
+  {
+    type: "turn_end",
+    message: { role: "assistant", stopReason: "stop" },
+    toolResults: [],
+  },
+  { type: "agent_end", messages: [], willRetry: false },
+  { type: "agent_settled", aborted: false },
+].map((record) => JSON.stringify(record)).join("\n") + "\n";
+
+const noRawJson = (steps: ReturnType<typeof archivedOutputSteps>) =>
+  steps.some((step) =>
+    (step.kind === "said" || step.kind === "result") &&
+    step.text.includes('"type"')
+  );
+
+Deno.test("a finished Codex step reads its exec --json events, never the raw JSON (#442 M2)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("88888888-8888-4888-8888-888888888888", true, [[{
+      channel: "stdout",
+      text: codexStdout.slice(0, 200),
+    }], [{ channel: "stdout", text: codexStdout.slice(200) }]]),
+  ]);
+  assertEquals(
+    steps.map((step) => step.kind),
+    ["said", "used", "used", "result"],
+  );
+  assertEquals(
+    steps[0].kind === "said" && steps[0].text,
+    "I will read the brief first.",
+  );
+  const shell = steps[1];
+  assertEquals(shell.kind === "used" && shell.tool, "shell");
+  assertEquals(
+    shell.kind === "used" && shell.target,
+    "bash -lc 'cat brief.md'",
+  );
+  assertEquals(
+    shell.kind === "used" && shell.detail.includes("Write a release note."),
+    true,
+  );
+  const change = steps[2];
+  assertEquals(change.kind === "used" && change.target, "/work/NOTES.md");
+  assertEquals(
+    steps[3].kind === "result" && steps[3].text,
+    "# Release note\nDone.",
+  );
+  assertEquals(noRawJson(steps), false);
+  assertEquals(archiveCounts(steps), { messages: 1, tools: 2 });
+});
+
+Deno.test("a finished Pi step reads its rpc events, never the raw JSON (#442 M2)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("99999999-9999-4999-8999-999999999999", true, [[{
+      channel: "stdout",
+      text: piStdout,
+    }]]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["said", "used", "result"]);
+  assertEquals(
+    steps[0].kind === "said" && steps[0].text,
+    "I will read the notes.",
+  );
+  const read = steps[1];
+  assertEquals(read.kind === "used" && read.tool, "read");
+  assertEquals(read.kind === "used" && read.target, "notes.txt");
+  assertEquals(
+    read.kind === "used" && read.detail.includes("ship on friday"),
+    true,
+  );
+  assertEquals(
+    steps[2].kind === "result" && steps[2].text,
+    "We ship on Friday.",
+  );
+  assertEquals(noRawJson(steps), false);
+});
+
+Deno.test("a JSON line no harness writes is one unreadable row (#442 M2)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("99999999-9999-4999-8999-999999999999", true, [[{
+      channel: "stdout",
+      text: '{"no":"type"}\n[1,2]\n',
+    }]]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["unreadable"]);
+});

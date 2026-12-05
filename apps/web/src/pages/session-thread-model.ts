@@ -379,55 +379,221 @@ export type AgentStreamReading = Readonly<{
   durationMs: number | null;
 }>;
 
+type StreamReader = {
+  parts: AgentStreamPart[];
+  outputs: Map<string, string>;
+  durationMs: number | null;
+  answer: string | null;
+};
+
+const textOf = (value: unknown): string =>
+  typeof value === "string" ? value : "";
+
+function readClaudeRecord(record: StreamRecord, reader: StreamReader): void {
+  if (record.type === "assistant") {
+    for (const block of contentOf(record)) {
+      if (block.type === "text" && typeof block.text === "string") {
+        if (block.text.trim() !== "") {
+          reader.parts.push({ kind: "said", text: block.text });
+        }
+      } else if (block.type === "tool_use" && typeof block.name === "string") {
+        reader.parts.push({
+          kind: "used",
+          callId: typeof block.id === "string" ? block.id : null,
+          tool: block.name,
+          target: toolTarget(block.input),
+          input: JSON.stringify(block.input ?? {}, null, 2),
+        });
+      }
+    }
+  } else if (record.type === "user") {
+    for (const block of contentOf(record)) {
+      if (
+        block.type === "tool_result" && typeof block.tool_use_id === "string"
+      ) {
+        reader.outputs.set(block.tool_use_id, toolResultText(block.content));
+      }
+    }
+  } else if (record.type === "result") {
+    if (typeof record.result === "string" && record.result.trim() !== "") {
+      reader.parts.push({ kind: "result", text: record.result });
+    }
+    if (typeof record.duration_ms === "number") {
+      reader.durationMs = record.duration_ms;
+    }
+  }
+}
+
+type CodexUse = Readonly<{
+  tool: string;
+  target: string | null;
+  input: unknown;
+  output: string;
+}>;
+
+function codexUse(item: StreamRecord): CodexUse | null {
+  switch (item.type) {
+    case "command_execution":
+      return {
+        tool: "shell",
+        target: toolTarget({ command: item.command }),
+        input: { command: item.command, exit_code: item.exit_code },
+        output: textOf(item.aggregated_output),
+      };
+    case "file_change": {
+      const paths = Array.isArray(item.changes)
+        ? item.changes.flatMap((change) => {
+          const path = recordOf(change)?.path;
+          return typeof path === "string" ? [path] : [];
+        })
+        : [];
+      return {
+        tool: "file_change",
+        target: toolTarget({ path: paths[0] }),
+        input: { changes: item.changes ?? [] },
+        output: "",
+      };
+    }
+    case "mcp_tool_call": {
+      const result = recordOf(item.result);
+      const error = recordOf(item.error);
+      return {
+        tool: [item.server, item.tool].filter((part) =>
+          typeof part === "string" && part !== ""
+        ).join("."),
+        target: toolTarget(item.arguments),
+        input: item.arguments ?? {},
+        output: error ? textOf(error.message) : toolResultText(result?.content),
+      };
+    }
+    case "web_search":
+      return {
+        tool: "web_search",
+        target: toolTarget({ query: item.query }),
+        input: { query: item.query },
+        output: "",
+      };
+    default:
+      return null;
+  }
+}
+
+function readCodexRecord(record: StreamRecord, reader: StreamReader): void {
+  if (record.type !== "item.completed") return;
+  const item = recordOf(record.item);
+  if (!item) return;
+  if (item.type === "agent_message") {
+    const text = textOf(item.text);
+    if (text.trim() !== "") {
+      reader.parts.push({ kind: "said", text });
+      reader.answer = text;
+    }
+    return;
+  }
+  const use = codexUse(item);
+  if (use === null || use.tool === "") return;
+  const callId = typeof item.id === "string" ? item.id : null;
+  if (callId !== null && use.output !== "") {
+    reader.outputs.set(callId, use.output);
+  }
+  reader.parts.push({
+    kind: "used",
+    callId,
+    tool: use.tool,
+    target: use.target,
+    input: JSON.stringify(use.input, null, 2),
+  });
+}
+
+function piArguments(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return { arguments: value };
+  }
+}
+
+function readPiRecord(record: StreamRecord, reader: StreamReader): void {
+  if (record.type === "tool_execution_end") {
+    if (typeof record.toolCallId === "string") {
+      reader.outputs.set(
+        record.toolCallId,
+        toolResultText(recordOf(record.result)?.content),
+      );
+    }
+    return;
+  }
+  if (record.type !== "message_end") return;
+  const message = recordOf(record.message);
+  if (message?.role !== "assistant") return;
+  const texts: string[] = [];
+  for (const block of contentOf(record)) {
+    if (block.type === "text" && typeof block.text === "string") {
+      if (block.text.trim() !== "") {
+        reader.parts.push({ kind: "said", text: block.text });
+        texts.push(block.text);
+      }
+    } else if (block.type === "toolCall" && typeof block.name === "string") {
+      const input = piArguments(block.arguments);
+      reader.parts.push({
+        kind: "used",
+        callId: typeof block.id === "string" ? block.id : null,
+        tool: block.name,
+        target: toolTarget(input),
+        input: JSON.stringify(input ?? {}, null, 2),
+      });
+    }
+  }
+  if (texts.length > 0) reader.answer = texts.join("\n");
+}
+
+const CLAUDE_RECORDS = new Set(["system", "assistant", "user", "result"]);
+
+function readerFor(
+  type: unknown,
+): ((record: StreamRecord, reader: StreamReader) => void) | null {
+  if (typeof type !== "string") return null;
+  if (CLAUDE_RECORDS.has(type)) return readClaudeRecord;
+  if (type.includes(".")) return readCodexRecord;
+  return readPiRecord;
+}
+
+function promoteAnswer(reader: StreamReader): void {
+  if (reader.answer === null) return;
+  if (reader.parts.some((part) => part.kind === "result")) return;
+  const at = reader.parts.map((part) =>
+    part.kind === "said" && part.text === reader.answer
+  ).lastIndexOf(true);
+  if (at < 0) return;
+  reader.parts[at] = { kind: "result", text: reader.answer };
+}
+
 export function readAgentStream(stdout: string): AgentStreamReading {
-  const parts: AgentStreamPart[] = [];
-  const outputs = new Map<string, string>();
-  let durationMs: number | null = null;
+  const reader: StreamReader = {
+    parts: [],
+    outputs: new Map(),
+    durationMs: null,
+    answer: null,
+  };
   for (const line of stdout.split("\n")) {
     if (line.trim() === "") continue;
     const record = parsedLine(line);
-    if (record === null) {
-      if (parts.at(-1)?.kind !== "unreadable") {
-        parts.push({ kind: "unreadable" });
+    const read = record === null ? null : readerFor(record.type);
+    if (record === null || read === null) {
+      if (reader.parts.at(-1)?.kind !== "unreadable") {
+        reader.parts.push({ kind: "unreadable" });
       }
       continue;
     }
-    if (record.type === "assistant") {
-      for (const block of contentOf(record)) {
-        if (block.type === "text" && typeof block.text === "string") {
-          if (block.text.trim() !== "") {
-            parts.push({ kind: "said", text: block.text });
-          }
-        } else if (
-          block.type === "tool_use" && typeof block.name === "string"
-        ) {
-          parts.push({
-            kind: "used",
-            callId: typeof block.id === "string" ? block.id : null,
-            tool: block.name,
-            target: toolTarget(block.input),
-            input: JSON.stringify(block.input ?? {}, null, 2),
-          });
-        }
-      }
-    } else if (record.type === "user") {
-      for (const block of contentOf(record)) {
-        if (
-          block.type === "tool_result" && typeof block.tool_use_id === "string"
-        ) {
-          outputs.set(block.tool_use_id, toolResultText(block.content));
-        }
-      }
-    } else if (record.type === "result") {
-      if (typeof record.result === "string" && record.result.trim() !== "") {
-        parts.push({ kind: "result", text: record.result });
-      }
-      if (typeof record.duration_ms === "number") {
-        durationMs = record.duration_ms;
-      }
-    }
+    read(record, reader);
   }
-  return { parts, outputs, durationMs };
+  promoteAnswer(reader);
+  return {
+    parts: reader.parts,
+    outputs: reader.outputs,
+    durationMs: reader.durationMs,
+  };
 }
 
 function joinedStdout(
