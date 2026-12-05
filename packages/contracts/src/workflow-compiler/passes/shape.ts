@@ -1898,7 +1898,7 @@ function shapeRoute(
   }
   if (
     maxHops > 0 && seats.length > 0 &&
-    seats.length * routeVisits(maxHops) >
+    seats.length * routeVisits(maxHops, seats.length) >
       WORKFLOW_COMPILER_LIMITS.expandedSteps
   ) {
     report(context, [...bodyPath, "maxHops"], "route_expansion_exceeded");

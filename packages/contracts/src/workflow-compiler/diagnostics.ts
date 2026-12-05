@@ -329,7 +329,7 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "No path from the entry seat reaches this seat, counting escalation as a path to the escalation seat.",
   route_exit_unreachable: "No path from the entry seat reaches an exit.",
   route_expansion_exceeded:
-    "The route's seats times its maxHops, plus one deciding visit, exceeds the expanded step limit of 1000.",
+    "The route's seats times its visits (maxHops, one extra turn per seat and one deciding visit) exceeds the expanded step limit of 1000.",
   call_shape_invalid:
     "A call needs a `call` object with a published `workflow` version id and, when the child declares inputs, a `with` object.",
   call_version_unavailable:

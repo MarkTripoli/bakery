@@ -982,6 +982,7 @@ async function askPlan(
   const runtime = await planRuntimeFromSnapshot(run.runSnapshot);
   const rows = await transaction.query<PlanStepRow>(
     `select step.step_key as "stepKey", step.iteration, step.status, step.output,
+            step.error ->> 'code' as "errorCode",
             version.metadata -> 'documentPhases' as "documentPhases"
        from bakery.run_steps step
        left join bakery.artifact_versions version

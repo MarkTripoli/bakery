@@ -268,7 +268,7 @@ async function runTerminal(
     kind === "run_failed"
       ? `select id from bakery.run_steps
           where organization_id = $1 and run_id = $2 and status = 'failed'
-          order by position asc, iteration asc limit 1`
+          order by position desc, iteration desc limit 1`
       : `select step.id from bakery.run_steps as step
           join bakery.agent_sessions as session
             on session.organization_id = step.organization_id

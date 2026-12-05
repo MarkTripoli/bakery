@@ -938,10 +938,13 @@ export const WorkflowPlanStepSchema = z.object({
         Math.max(
           WORKFLOW_COMPILER_LIMITS.repeatMax,
           WORKFLOW_COMPILER_LIMITS.forEachMax,
-          routeVisits(WORKFLOW_COMPILER_LIMITS.routeMaxHops),
+          routeVisits(
+            WORKFLOW_COMPILER_LIMITS.routeMaxHops,
+            WORKFLOW_COMPILER_LIMITS.routeSeats,
+          ),
         ),
       ).describe(
-        "Iteration ceiling of the enclosing loop: at most repeatMax for a repeat, forEachMax for a forEach and maxHops plus the deciding visit for a route.",
+        "Iteration ceiling of the enclosing loop: at most repeatMax for a repeat, forEachMax for a forEach and, for a route, maxHops plus one extra turn per seat plus the deciding visit.",
       ),
       seed: z.boolean().describe(
         "True for a seed step, whose only iteration is 0; body steps run 1..max.",

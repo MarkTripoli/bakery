@@ -156,7 +156,7 @@ function flatten(
             {
               kind: "route",
               repeat: joined,
-              max: routeVisits(node.maxHops),
+              max: routeVisits(node.maxHops, node.seats.length),
               seed: false,
             },
           ]),
