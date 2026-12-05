@@ -43,6 +43,8 @@ import {
   workFinished,
   type WorkStartedBy,
 } from "./issues/work-model.ts";
+import { DeliveryLine } from "./issues/DeliveryLine.tsx";
+import type { IssueDeliveryView } from "./issues/delivery-line.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 /** Focus the element with this test id once the screen has settled: where each exit of the Stop work question lands. */
@@ -361,8 +363,17 @@ function NoteLine(
  * pull requests and Bakery's note on GitHub. Not shown until there is some work.
  */
 export function IssueWork(
-  { cardReasons, issueId, issueNumber, issueUrl, canWrite, reasonSentence }: {
+  {
+    cardReasons,
+    delivery,
+    issueId,
+    issueNumber,
+    issueUrl,
+    canWrite,
+    reasonSentence,
+  }: {
     readonly issueId: string;
+    readonly delivery: IssueDeliveryView | null;
     /** The issue's number, for the question Stop work asks. */
     readonly issueNumber: number | null;
     readonly issueUrl: string;
@@ -576,6 +587,7 @@ export function IssueWork(
       <UI.Heading level="section">
         {translate("issues.work.title" as never)}
       </UI.Heading>
+      {delivery === null ? null : <DeliveryLine delivery={delivery} />}
       {own !== undefined && questions.isError
         ? (
           <UI.InlineNotice

@@ -154,6 +154,58 @@ for (
       await still(page, "issue-work-already-working");
     });
 
+    test("the work opens with where it is, linking to its task and pull request (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [{
+          ...ISSUE,
+          request: requestOf(ONE_REPOSITORY),
+          delivery: {
+            taskId: uuid(8300),
+            state: "finished",
+            pullRequestId: uuid(8900 + 214),
+            pullRequestNumber: 214,
+          },
+        }],
+        work: ONE_REPOSITORY,
+      });
+      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      const line = section(page).getByTestId("issue-delivery-line");
+      await expect(
+        line.getByRole("link", { name: "Done, with pull request #214" }),
+      ).toHaveAttribute("href", `/tasks/${uuid(8300)}`);
+      await expect(
+        line.getByRole("link", { name: "Open pull request #214 on GitHub" }),
+      ).toHaveAttribute("href", "https://github.com/acme/api/pull/214");
+      const heading = await section(page).getByRole("heading", {
+        name: "Bakery's work",
+      }).boundingBox();
+      const words = await line.boundingBox();
+      const progress = await page.getByTestId("issue-work-progress")
+        .boundingBox();
+      expect(words!.y).toBeGreaterThanOrEqual(heading!.y + heading!.height);
+      expect(progress!.y).toBeGreaterThanOrEqual(words!.y + words!.height);
+      await page.mouse.move(700, 700);
+      await still(page, "issue-work-delivery-line");
+      await line.getByRole("link", { name: "Done, with pull request #214" })
+        .click();
+      await expect(page).toHaveURL(new RegExp(`/tasks/${uuid(8300)}$`));
+    });
+
+    test("work with no run yet says it is starting, with nothing to open (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [{
+          ...ISSUE,
+          request: requestOf(ONE_REPOSITORY),
+          delivery: { runId: null, state: "starting" },
+        }],
+        work: ONE_REPOSITORY,
+      });
+      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      const line = section(page).getByTestId("issue-delivery-line");
+      await expect(line).toHaveText("Starting");
+      await expect(line.getByRole("link")).toHaveCount(0);
+    });
+
     test("two repositories: a line each with its state and pull requests", async ({ page }) => {
       await open(page, TWO_REPOSITORIES);
       const work = section(page);

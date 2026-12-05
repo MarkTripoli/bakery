@@ -10,6 +10,7 @@ import {
   listedStatus,
   reasonMessage,
 } from "./issue-state.ts";
+import { deliveryLine } from "./issues/delivery-line.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 
 const BADGE_TONE = {
@@ -115,7 +116,23 @@ function issueTitle(row: IssueRow): string {
   return number === null ? title : `#${number} ${title}`;
 }
 
-/** The row's accessible name: the issue, its status, whether a batch has it, and its reason. */
+function deliveryWords(row: IssueRow, translate: Translator): string | null {
+  return row.delivery ? deliveryLine(row.delivery, translate) : null;
+}
+
+function DeliveryCaption(
+  { row, translate }: { row: IssueRow; translate: Translator },
+) {
+  const words = deliveryWords(row, translate);
+  return words === null
+    ? null
+    : (
+      <UI.Text variant="caption" data-testid="issue-delivery-line">
+        {words}
+      </UI.Text>
+    );
+}
+
 function rowName(
   row: IssueRow,
   inBatch: boolean,
@@ -126,9 +143,14 @@ function rowName(
   const batch = inBatch
     ? `, ${translate("issues.batch.inBatch" as never)}`
     : "";
-  return `${issueTitle(row)}, ${
-    translate(`issues.status.${status}` as never)
-  }${batch}, ${issueLine(row, translate, repositoryOff)}`;
+  const delivery = deliveryWords(row, translate);
+  return [
+    `${issueTitle(row)}, ${
+      translate(`issues.status.${status}` as never)
+    }${batch}`,
+    ...(delivery === null ? [] : [delivery]),
+    issueLine(row, translate, repositoryOff),
+  ].join(", ");
 }
 
 /** The issue's title as a link to its page, named with its status and reason. */
@@ -267,6 +289,7 @@ export function IssuesList(
                 />
               }
             >
+              <DeliveryCaption row={row} translate={translate} />
               {inBatch.has(row.id)
                 ? (
                   <UI.Inline gap="compact">
@@ -325,12 +348,17 @@ export function IssuesList(
           width: "20%",
           header: translate("issues.column.status" as never),
           cell: (row) => (
-            <IssueBadge
-              row={row}
-              inBatch={inBatch.has(row.id)}
-              repositoryOff={repositoryOff(row)}
-              translate={translate}
-            />
+            <UI.Stack gap="none">
+              <UI.Inline gap="compact">
+                <IssueBadge
+                  row={row}
+                  inBatch={inBatch.has(row.id)}
+                  repositoryOff={repositoryOff(row)}
+                  translate={translate}
+                />
+              </UI.Inline>
+              <DeliveryCaption row={row} translate={translate} />
+            </UI.Stack>
           ),
         },
         {

@@ -776,6 +776,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
         </UI.Stack>
         {phone ? card : null}
         <IssueWork
+          delivery={row.delivery ?? null}
           issueId={issueId}
           issueNumber={number}
           issueUrl={row.safeUrl}

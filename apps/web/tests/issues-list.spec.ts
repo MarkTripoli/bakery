@@ -137,6 +137,49 @@ for (
         .toBe(true);
     });
 
+    test("each issue Bakery works on says where the work is under its status (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [
+          OPEN[0]!,
+          {
+            ...OPEN[3]!,
+            delivery: { state: "approval_waiting", approvalFor: "plan" },
+          },
+          {
+            number: 206,
+            title: "Tidy the invoice footer",
+            verdict: "ready",
+            checks: ready,
+            request: { disposition: "active" },
+            delivery: { state: "stopped", stopReason: "dispute_upheld" },
+          },
+        ],
+      });
+      await page.goto("/issues");
+      await chooseFilter(page, "All open");
+      const line = (number: number) =>
+        row(page, number).getByTestId("issue-delivery-line");
+      await expect(line(204)).toHaveText("Waiting for approval of the plan");
+      await expect(line(206)).toHaveText(
+        "Stopped: the fix and the review disagree about a blocking finding.",
+      );
+      await expect(row(page, 201)).toContainText("Can start");
+      await expect(line(201)).toHaveCount(0);
+      const status = await row(page, 206).getByText("In progress", {
+        exact: true,
+      }).boundingBox();
+      const words = await line(206).boundingBox();
+      expect(words!.y).toBeGreaterThanOrEqual(status!.y + status!.height);
+      expect(words!.x + words!.width).toBeLessThanOrEqual(viewport.width);
+      await expect(
+        row(page, 204).getByRole("link", {
+          name: /Waiting for approval of the plan/,
+        }),
+      ).toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "issues-list-delivery");
+    });
+
     test("work under way whose task has an open question reads Needs an answer, and stays under In progress", async ({ page }) => {
       await issuesFixture(page, {
         open: [
