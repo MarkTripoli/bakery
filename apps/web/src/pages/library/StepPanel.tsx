@@ -898,9 +898,20 @@ export function TeamPanelBody(
   return (
     <UI.Stack gap="standard" data-team-panel="true">
       <UI.Stack gap="compact">
-        <UI.Text variant="strong">
-          {say("library.editor.team.panel.seats")}
-        </UI.Text>
+        <UI.Inline data-hung-tip gap="compact">
+          <UI.Text variant="strong">
+            {say("library.editor.team.panel.seats")}
+          </UI.Text>
+          {target.seats.some((row) => row.capacity !== undefined)
+            ? (
+              <UI.HelpTip
+                label={say("library.editor.team.panel.capacityHelpLabel")}
+              >
+                {say("library.editor.team.panel.capacityHelp")}
+              </UI.HelpTip>
+            )
+            : null}
+        </UI.Inline>
         <UI.DataTable<TeamSeatRow>
           caption={say("library.editor.team.panel.seats")}
           captionHidden
@@ -929,18 +940,11 @@ export function TeamPanelBody(
                         } as never)}
                       </UI.Text>
                     )}
-                  {row.capacity === undefined
+                  {row.capacity === undefined && row.waits === undefined
                     ? null
                     : (
-                      <UI.Text variant="muted" data-hung-tip>
-                        {row.capacity}
-                        <UI.HelpTip
-                          label={say(
-                            "library.editor.team.panel.capacityHelpLabel",
-                          )}
-                        >
-                          {say("library.editor.team.panel.capacityHelp")}
-                        </UI.HelpTip>
+                      <UI.Text variant="muted">
+                        {[row.capacity, row.waits].filter(Boolean).join(" · ")}
                       </UI.Text>
                     )}
                 </UI.Stack>

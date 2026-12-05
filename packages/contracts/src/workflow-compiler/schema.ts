@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { WorkflowCompilerDiagnosticSchema } from "./diagnostics.ts";
+import { WORKFLOW_COUNTER_KEYS, type WorkflowCounterKey } from "./counters.ts";
 import { routeVisits, WORKFLOW_COMPILER_LIMITS } from "./limits.ts";
 import type { WorkflowJsonValue } from "./json-value.ts";
 import {
@@ -430,6 +431,11 @@ export type WorkflowRouteGate = {
   to: string;
   after: string[];
 };
+export type WorkflowRouteCounterLimit = {
+  counter: WorkflowCounterKey;
+  max: number;
+  seats: string[];
+};
 export type WorkflowRouteNode = {
   kind: "route";
   id: string;
@@ -440,6 +446,9 @@ export type WorkflowRouteNode = {
   maxHops: number;
   maxPingPong?: number | undefined;
   gates?: WorkflowRouteGate[] | undefined;
+  maxActiveItems?: number | undefined;
+  maxSessions?: number | undefined;
+  counterLimits?: WorkflowRouteCounterLimit[] | undefined;
   exits: string[];
   seats: WorkflowRouteSeat[];
 };
@@ -716,6 +725,23 @@ const routeGateSchema = z.object({
   "One gate of a route: a seat or exit that only opens once the listed seats have each had a turn.",
 );
 
+const routeCounterLimitSchema = z.object({
+  counter: z.enum(WORKFLOW_COUNTER_KEYS).describe(
+    "The counter the limit reads: open_pull_requests, items_held or items_waiting_people.",
+  ),
+  max: z.number().int().min(1).max(WORKFLOW_COMPILER_LIMITS.routeCounterMax)
+    .describe(
+      "A visit to one of the seats waits while the counter is at or above this value.",
+    ),
+  seats: z.array(
+    described(z.string().regex(IDENTIFIER), "A seat of the same route."),
+  ).min(1).max(WORKFLOW_COMPILER_LIMITS.routeSeats).describe(
+    "Seats the limit holds, in authored order, without repeats.",
+  ),
+}).strict().describe(
+  "One counter limit of a route: while the counter is at or above max, a visit to a listed seat waits for it to fall.",
+);
+
 const routeNodeSchema = z.object({
   kind: z.literal("route").describe(
     "Tag marking a route, where each visit's handoff picks the next seat.",
@@ -738,6 +764,21 @@ const routeNodeSchema = z.object({
     WORKFLOW_COMPILER_LIMITS.routeSeats + WORKFLOW_COMPILER_LIMITS.routeExits,
   ).optional().describe(
     "Gates in authored order, at most one per seat or exit; absent means no handoff waits on another seat's turn. The deciding visit after the hop limit is not gated.",
+  ),
+  maxActiveItems: z.number().int().min(1).max(
+    WORKFLOW_COMPILER_LIMITS.routeActiveItems,
+  ).optional().describe(
+    "Most runs of the workflow that may be going at once; a run that has not started the route waits for a place. Absent means no limit.",
+  ),
+  maxSessions: z.number().int().min(1).max(
+    WORKFLOW_COMPILER_LIMITS.routeSessions,
+  ).optional().describe(
+    "Most seat visits of the route that may be live at once across every run and seat; a visit that would pass it waits. Absent means no limit.",
+  ),
+  counterLimits: z.array(routeCounterLimitSchema).min(1).max(
+    WORKFLOW_COMPILER_LIMITS.routeCounterLimits,
+  ).optional().describe(
+    "Counter limits in authored order, at most one per counter; absent means no visit waits on a counter.",
   ),
   exits: z.array(
     described(z.string().regex(IDENTIFIER), "Exit identifier."),

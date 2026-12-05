@@ -363,3 +363,55 @@ Deno.test("a team's changed exits are listed in the reader's locale", () => {
   assertEquals(changes.teams.length, 1);
   assertEquals(changes.teams[0].includes("done أو dropped"), true);
 });
+
+Deno.test("a team's run, session and counter limits are said when added, changed and removed", () => {
+  const prWait = (max: number) => [{
+    counter: "open_pull_requests",
+    max,
+    seats: ["writer", "reviewer"],
+  }];
+  const lines = (
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+  ) =>
+    publishChanges(
+      { steps: [team(before)] },
+      { steps: [team(after)] },
+      english,
+      "en",
+    ).teams;
+  assertEquals(
+    lines({}, { maxActiveItems: 12, counterLimits: prWait(5) }),
+    [
+      "Team: at most 12 runs at once. Before: no limit.",
+      "Team: Writer and reviewer wait at 5 open pull requests. Before: no wait.",
+    ],
+  );
+  assertEquals(
+    lines({ maxSessions: 8, counterLimits: prWait(3) }, {
+      counterLimits: prWait(5),
+    }),
+    [
+      "Team: no limit on seats working. Before: at most 8.",
+      "Team: Writer and reviewer wait at 5 open pull requests. Before: at 3 open pull requests.",
+    ],
+  );
+  assertEquals(
+    lines({ maxActiveItems: 12, counterLimits: prWait(5) }, {
+      maxActiveItems: 4,
+    }),
+    [
+      "Team: at most 4 runs at once. Before: at most 12.",
+      "Team: no wait on open pull requests. Before: Writer and reviewer wait at 5 open pull requests.",
+    ],
+  );
+  const held = (max: number, seats: string[]) => ({
+    counterLimits: [{ counter: "items_held", max, seats }],
+  });
+  assertEquals(lines({}, held(1, ["writer"])), [
+    "Team: Writer waits at 1 other unfinished run. Before: no wait.",
+  ]);
+  assertEquals(lines(held(2, ["writer", "reviewer"]), {}), [
+    "Team: no wait on unfinished runs. Before: Writer and reviewer wait at 2 other unfinished runs.",
+  ]);
+});

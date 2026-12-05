@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "ed424e7dc771c66bb5493ca4133d2f39bb9af226"
+    "9fa468fa6d9599570d28119f728d712099506098"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:e3fbf4499d0c7ea5585af945973349acd72ec0658931f53794889ebdf1deba32",
-  "reason": "Text content for tasks (#442): a run's output stream may have no application (applicationId nullable), onto main ed424e7d. The earlier approval for 8188d3c8 is displaced.",
+  "targetCompatibilityDigest": "sha256:8f9c32c6285b99172709520e8c4373d97008279d173f6da79e10cfa107e876ee",
+  "reason": "Text content for tasks (#442): a run's output stream may have no application (applicationId nullable), onto main 9fa468fa. The earlier approval for ed424e7d is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "ed424e7dc771c66bb5493ca4133d2f39bb9af226"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:002a8f891a5dde6b2c33167cb710ca2651a50f39d18807cf4dd0c6d686aa1434",
+      "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run and the seats a counter holds, with a capacity up to 1000, onto main ed424e7d. The earlier approval for 8188d3c8 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
@@ -15,8 +25,8 @@
       ],
       "status": "displaced",
       "allowBreaking": true,
-      "targetCompatibilityDigest": "sha256:cb7de1302675cb512ae70dd600e1342f30c405fce36919edc724db8a9cda3a1a",
-      "reason": "Text content for tasks (#442) onto main 8188d3c8, keeping #446's changes. The earlier approval for 1b6fd9ac is displaced."
+      "targetCompatibilityDigest": "sha256:928e2d816dd9fdeafbe0376291a94434ff26b72efb1204d0371a4189bb265541",
+      "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run and the seats a counter holds, with a capacity up to 1000, onto main 8188d3c8. The earlier approval for 1b6fd9ac is displaced."
     },
     {
       "id": "v1-unreleased-principal-organization-contracts",

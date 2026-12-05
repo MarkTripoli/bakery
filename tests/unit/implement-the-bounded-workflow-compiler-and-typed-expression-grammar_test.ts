@@ -5125,7 +5125,7 @@ Deno.test("every closed diagnostic code is exercised by this suite", () => {
   for (const diagnostic of callCodes.list()) {
     exercisedCodes.add(diagnostic.code);
   }
-  const routeCodes = createDiagnosticCollector(16);
+  const routeCodes = createDiagnosticCollector(32);
   for (
     const code of [
       "route_shape_invalid",
@@ -5141,6 +5141,8 @@ Deno.test("every closed diagnostic code is exercised by this suite", () => {
       "route_exit_unreachable",
       "route_gate_invalid",
       "route_gate_cycle",
+      "route_limit_invalid",
+      "route_counter_invalid",
       "route_expansion_exceeded",
       "reference_route_scope",
     ] as const
