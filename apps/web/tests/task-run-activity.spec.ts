@@ -380,8 +380,11 @@ test.describe("what agents did, in the run record", () => {
       "Didn't hand the work on correctly: it chose a path it doesn't have. Bakery gives it one more turn.",
     );
     await expect(row(page, "Writer · turn 2")).toContainText(
-      "Writer got stuck twice, and no other seat can decide.",
+      "Writer got stuck twice, and no other seat can decide. Raise its limit or change its instructions, then start a new run.",
     );
+    await expect(rows(page).filter({ hasText: /Ask agent/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toBeVisible();
     await still(page, "run-stuck-seat-failed");
   });
 

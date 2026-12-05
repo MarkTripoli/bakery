@@ -11,6 +11,7 @@ import {
   splitFrontMatter,
 } from "../markdown-front-matter.ts";
 import { useEdgeFade } from "../use-edge-fade.ts";
+import { useOverflowClip } from "../use-overflow-clip.ts";
 import { useHighlightedCode } from "../use-highlighted-code.ts";
 
 export type MarkdownLabels = {
@@ -231,10 +232,14 @@ export function MarkdownPreview(
   { text, labels, cut = false }: MarkdownPreviewProps,
 ) {
   const split = splitFrontMatter(text);
+  const box = useRef<HTMLDivElement>(null);
+  const clipped = useOverflowClip(box, cut, text);
   return (
     <div
       className="ui-markdown"
+      ref={box}
       data-cut={cut ? "panel" : undefined}
+      data-clipped={clipped ? "true" : undefined}
       data-state="default"
       data-ui-component="markdownPreview"
       data-variant="default"

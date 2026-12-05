@@ -1,8 +1,12 @@
 import { assertEquals } from "@std/assert";
 import {
+  archiveCounts,
+  archivedDuration,
+  archivedOutputSteps,
   backoffDelay,
   buildSessionThread,
   createFeedWindow,
+  emptyThreadCopy,
   formatUsage,
   MAX_STEP_LINES,
   opensByDefault,
@@ -11,6 +15,7 @@ import {
   type SessionFeedItem,
   splitPath,
   summarizeNow,
+  withArchivedOutput,
 } from "../../apps/web/src/pages/session-thread-model.ts";
 
 // #405: the grouping rules of the agent thread, as plain functions.
@@ -208,6 +213,15 @@ Deno.test("work opens by default for the live turn and for any failure", () => {
   assertEquals(opensByDefault(turns[2], true, false), false);
 });
 
+Deno.test("a finished or failed step's archived thread starts closed, even with a failure (#442 M2)", () => {
+  const { turns } = buildSessionThread([
+    said(1, "agent"),
+    tool(2, "c1", "failed"),
+  ]);
+  assertEquals(opensByDefault(turns[0], true, true, true), false);
+  assertEquals(opensByDefault(turns[0], true, false, true), false);
+});
+
 Deno.test("a path splits into a folder that may truncate and a name that never does", () => {
   assertEquals(splitPath("apps/server/retry.ts"), {
     folder: "apps/server/",
@@ -340,4 +354,494 @@ Deno.test("the reconnect wait doubles from one second and stops at fifteen", () 
     15_000,
     15_000,
   ]);
+});
+
+Deno.test("an ended session with no kept messages says how it ended, a live one waits for them (#442)", () => {
+  assertEquals(emptyThreadCopy("finished"), {
+    title: "session.thread.empty.finished",
+  });
+  assertEquals(emptyThreadCopy("failed"), {
+    title: "session.thread.empty.failed",
+  });
+  assertEquals(emptyThreadCopy("interrupted"), {
+    title: "session.thread.empty.stopped",
+  });
+  for (const status of [undefined, "starting", "active", "waiting"]) {
+    assertEquals(emptyThreadCopy(status), {
+      title: "session.thread.empty.title",
+      body: "session.thread.empty.body",
+    });
+  }
+});
+
+const archivedRead = (
+  streamId: string,
+  closed: boolean,
+  parts: {
+    channel: "assistant" | "stdout" | "stderr" | "status";
+    text: string;
+  }[][],
+) => ({
+  stream: {
+    streamId,
+    closed,
+    capture: "complete" as const,
+    archive: "archived" as const,
+    highwater: String(parts.length),
+    createdAt: "2026-12-05T09:00:00.000Z",
+    archivedAt: "2026-12-05T09:02:00.000Z",
+  },
+  batches: parts.map((batch, index) => ({
+    sessionId: "33333333-3333-4333-8333-333333333333",
+    writerGeneration: "1",
+    batchId: `44444444-4444-4444-8444-${String(index).padStart(12, "0")}`,
+    sequence: String(index + 1),
+    parts: batch.map((part, at) => ({
+      itemId: `item-${index}-${at}`,
+      ...part,
+    })),
+    capture: "capturing" as const,
+    reason: null,
+    digest: "d".repeat(64),
+  })),
+});
+
+const claudeFixture = new URL(
+  "../fixtures/claude-stream/quota-rate-limit.jsonl",
+  import.meta.url,
+);
+
+const toolLines = [
+  JSON.stringify({
+    type: "assistant",
+    message: {
+      id: "msg-tool",
+      role: "assistant",
+      content: [
+        { type: "text", text: "# Release note\nI will read the brief." },
+        {
+          type: "tool_use",
+          id: "toolu_1",
+          name: "Read",
+          input: { file_path: "/work/brief.md" },
+        },
+      ],
+    },
+    session_id: "e0bedebb-83c5-41a5-a720-da60ba9b733f",
+  }),
+  JSON.stringify({
+    type: "user",
+    message: {
+      role: "user",
+      content: [{
+        type: "tool_result",
+        tool_use_id: "toolu_1",
+        content: "Write a release note.",
+      }],
+    },
+    session_id: "e0bedebb-83c5-41a5-a720-da60ba9b733f",
+  }),
+];
+
+Deno.test("a finished Claude step reads its stdout stream-json, never the raw JSON (#442 M2)", async () => {
+  const real = await Deno.readTextFile(claudeFixture);
+  const [init, retry, ...rest] = real.trimEnd().split("\n");
+  const stdout = [init, retry, ...toolLines, ...rest].join("\n") + "\n";
+  const cut = Math.floor(stdout.length / 2);
+  const read = archivedRead("55555555-5555-4555-8555-555555555555", true, [
+    [{ channel: "status", text: "started" }, {
+      channel: "stdout",
+      text: stdout.slice(0, cut),
+    }],
+    [{ channel: "stdout", text: stdout.slice(cut) }],
+  ]);
+  const steps = archivedOutputSteps([read]);
+  assertEquals(
+    steps.map((step) => step.kind),
+    ["said", "used", "result"],
+  );
+  assertEquals(
+    steps[0].kind === "said" && steps[0].text,
+    "# Release note\nI will read the brief.",
+  );
+  const used = steps[1];
+  assertEquals(used.kind === "used" && used.tool, "Read");
+  assertEquals(used.kind === "used" && used.target, "/work/brief.md");
+  assertEquals(
+    used.kind === "used" && used.detail.includes("Write a release note."),
+    true,
+  );
+  assertEquals(
+    steps.some((step) =>
+      (step.kind === "said" || step.kind === "result") &&
+      step.text.includes('"type"')
+    ),
+    false,
+  );
+  assertEquals(archiveCounts(steps), { messages: 1, tools: 1 });
+  assertEquals(archivedDuration([read]), 561);
+  const model = withArchivedOutput(buildSessionThread([]), steps);
+  assertEquals(opensByDefault(model.turns[0], true, false), false);
+});
+
+Deno.test("a finished Claude thread shows its final answer once, as the result (#442 QA4)", async () => {
+  for (const name of ["quota-rate-limit", "quota-billing"]) {
+    const stdout = await Deno.readTextFile(
+      new URL(`../fixtures/claude-stream/${name}.jsonl`, import.meta.url),
+    );
+    const steps = archivedOutputSteps([
+      archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+        channel: "stdout",
+        text: stdout,
+      }]]),
+    ]);
+    const answer = steps.at(-1);
+    assertEquals(answer?.kind, "result");
+    assertEquals(
+      steps.filter((step) =>
+        (step.kind === "said" || step.kind === "result") &&
+        answer?.kind === "result" && step.text === answer.text
+      ).length,
+      1,
+    );
+  }
+});
+
+Deno.test("a Claude result record with is_error is a failed result (#442)", async () => {
+  const stdout = await Deno.readTextFile(
+    new URL(
+      "../fixtures/claude-stream/quota-rate-limit.jsonl",
+      import.meta.url,
+    ),
+  );
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: stdout,
+    }]]),
+  ]);
+  const answer = steps.at(-1);
+  assertEquals(answer?.kind === "result" && answer.failed, true);
+});
+
+Deno.test("a Claude result record without is_error is a passed result (#442)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: JSON.stringify({ type: "result", is_error: false, result: "done" }),
+    }]]),
+  ]);
+  assertEquals(
+    steps.map((step) => step.kind === "result" && step.failed),
+    [false],
+  );
+});
+
+Deno.test("a Pi answer that ended on stopReason error is a failed result (#442)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: JSON.stringify({
+        type: "message_end",
+        message: {
+          role: "assistant",
+          content: [{ type: "text", text: "rate limited" }],
+          stopReason: "error",
+        },
+      }),
+    }]]),
+  ]);
+  assertEquals(
+    steps.map((step) => step.kind === "result" && step.failed),
+    [true],
+  );
+});
+
+Deno.test("consecutive stored stderr parts are one Output row and a blank one is dropped (#442 QA6)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [
+      [{ channel: "stderr", text: "warn: slow disk\n" }],
+      [{ channel: "stderr", text: "warn: retrying\n" }],
+      [{ channel: "status", text: "running" }, {
+        channel: "stderr",
+        text: "\n",
+      }],
+    ]),
+    archivedRead("66666666-6666-4666-8666-666666666666", true, [
+      [{ channel: "stderr", text: "\n" }],
+    ]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["output"]);
+  assertEquals(
+    steps[0].kind === "output" && steps[0].text,
+    "warn: slow disk\nwarn: retrying\n\n",
+  );
+});
+
+Deno.test("a stdout line that is not stream-json is one unreadable row (#442 M2)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: "{broken\nnot json either\n",
+    }]]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["unreadable"]);
+});
+
+Deno.test("an open stream or a thread with turns keeps the archive out (#442 F6)", () => {
+  assertEquals(
+    archivedOutputSteps([
+      archivedRead("66666666-6666-4666-8666-666666666666", false, [[{
+        channel: "stdout",
+        text: toolLines[0],
+      }]]),
+      archivedRead("77777777-7777-4777-8777-777777777777", true, [[{
+        channel: "status",
+        text: "done",
+      }]]),
+    ]),
+    [],
+  );
+  const kept = buildSessionThread([said(1, "agent")]);
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stderr",
+      text: "warn",
+    }]]),
+  ]);
+  assertEquals(steps[0].kind === "output" && steps[0].errors, true);
+  assertEquals(withArchivedOutput(kept, steps), kept);
+});
+
+const codexStdout = [
+  { type: "thread.started", thread_id: "0199a213-81c0-7800-8aa1-bbab2a035a53" },
+  { type: "turn.started" },
+  {
+    type: "item.completed",
+    item: { id: "item_0", type: "reasoning", text: "Reading the brief." },
+  },
+  {
+    type: "item.completed",
+    item: {
+      id: "item_1",
+      type: "agent_message",
+      text: "I will read the brief first.",
+    },
+  },
+  {
+    type: "item.started",
+    item: {
+      id: "item_2",
+      type: "command_execution",
+      command: "bash -lc 'cat brief.md'",
+      aggregated_output: "",
+      exit_code: null,
+      status: "in_progress",
+    },
+  },
+  {
+    type: "item.completed",
+    item: {
+      id: "item_2",
+      type: "command_execution",
+      command: "bash -lc 'cat brief.md'",
+      aggregated_output: "Write a release note.\n",
+      exit_code: 0,
+      status: "completed",
+    },
+  },
+  {
+    type: "item.completed",
+    item: {
+      id: "item_3",
+      type: "file_change",
+      changes: [{ path: "/work/NOTES.md", kind: "add" }],
+      status: "completed",
+    },
+  },
+  {
+    type: "item.completed",
+    item: {
+      id: "item_4",
+      type: "agent_message",
+      text: "# Release note\nDone.",
+    },
+  },
+  {
+    type: "turn.completed",
+    usage: { input_tokens: 120, cached_input_tokens: 0, output_tokens: 40 },
+  },
+].map((record) => JSON.stringify(record)).join("\n") + "\n";
+
+const piStdout = [
+  { type: "response", id: "prompt-1", command: "prompt", success: true },
+  { type: "agent_start" },
+  { type: "turn_start" },
+  {
+    type: "message_end",
+    message: {
+      role: "user",
+      content: [{ type: "text", text: "What do the notes say?" }],
+    },
+  },
+  { type: "message_start", message: { role: "assistant", content: [] } },
+  {
+    type: "message_update",
+    usage: { input: 3, output: 5, totalTokens: 8 },
+    assistantMessageEvent: {
+      type: "text_delta",
+      contentIndex: 0,
+      delta: "hello ",
+    },
+  },
+  {
+    type: "message_end",
+    message: {
+      role: "assistant",
+      content: [
+        { type: "text", text: "I will read the notes." },
+        {
+          type: "toolCall",
+          id: "call-1",
+          name: "read",
+          arguments: { path: "notes.txt" },
+        },
+      ],
+      stopReason: "toolUse",
+    },
+  },
+  {
+    type: "tool_execution_start",
+    toolCallId: "call-1",
+    toolName: "read",
+    args: { path: "notes.txt" },
+  },
+  {
+    type: "tool_execution_end",
+    toolCallId: "call-1",
+    toolName: "read",
+    result: { content: [{ type: "text", text: "ship on friday" }] },
+    isError: false,
+  },
+  {
+    type: "message_end",
+    message: {
+      role: "toolResult",
+      toolCallId: "call-1",
+      toolName: "read",
+      content: [{ type: "text", text: "ship on friday" }],
+      isError: false,
+    },
+  },
+  {
+    type: "message_end",
+    message: {
+      role: "assistant",
+      content: [{ type: "text", text: "We ship on Friday." }],
+      stopReason: "stop",
+    },
+  },
+  {
+    type: "turn_end",
+    message: { role: "assistant", stopReason: "stop" },
+    toolResults: [],
+  },
+  { type: "agent_end", messages: [], willRetry: false },
+  { type: "agent_settled", aborted: false },
+].map((record) => JSON.stringify(record)).join("\n") + "\n";
+
+const noRawJson = (steps: ReturnType<typeof archivedOutputSteps>) =>
+  steps.some((step) =>
+    (step.kind === "said" || step.kind === "result") &&
+    step.text.includes('"type"')
+  );
+
+Deno.test("a finished Codex step reads its exec --json events, never the raw JSON (#442 M2)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("88888888-8888-4888-8888-888888888888", true, [[{
+      channel: "stdout",
+      text: codexStdout.slice(0, 200),
+    }], [{ channel: "stdout", text: codexStdout.slice(200) }]]),
+  ]);
+  assertEquals(
+    steps.map((step) => step.kind),
+    ["said", "used", "used", "result"],
+  );
+  assertEquals(
+    steps[0].kind === "said" && steps[0].text,
+    "I will read the brief first.",
+  );
+  const shell = steps[1];
+  assertEquals(shell.kind === "used" && shell.tool, "shell");
+  assertEquals(
+    shell.kind === "used" && shell.target,
+    "bash -lc 'cat brief.md'",
+  );
+  assertEquals(
+    shell.kind === "used" && shell.detail.includes("Write a release note."),
+    true,
+  );
+  const change = steps[2];
+  assertEquals(change.kind === "used" && change.target, "/work/NOTES.md");
+  assertEquals(
+    steps[3].kind === "result" && steps[3].text,
+    "# Release note\nDone.",
+  );
+  assertEquals(noRawJson(steps), false);
+  assertEquals(archiveCounts(steps), { messages: 1, tools: 2 });
+});
+
+Deno.test("a finished Pi step reads its rpc events, never the raw JSON (#442 M2)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("99999999-9999-4999-8999-999999999999", true, [[{
+      channel: "stdout",
+      text: piStdout,
+    }]]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["said", "used", "result"]);
+  assertEquals(
+    steps[0].kind === "said" && steps[0].text,
+    "I will read the notes.",
+  );
+  const read = steps[1];
+  assertEquals(read.kind === "used" && read.tool, "read");
+  assertEquals(read.kind === "used" && read.target, "notes.txt");
+  assertEquals(
+    read.kind === "used" && read.detail.includes("ship on friday"),
+    true,
+  );
+  assertEquals(
+    steps[2].kind === "result" && steps[2].text,
+    "We ship on Friday.",
+  );
+  assertEquals(noRawJson(steps), false);
+});
+
+Deno.test("a real stored Pi run reads as one agent message and its tool call (#442)", async () => {
+  const stored = await Deno.readTextFile(
+    new URL("../fixtures/pi-stream/stored-stdout.jsonl", import.meta.url),
+  );
+  const steps = archivedOutputSteps([
+    archivedRead("99999999-9999-4999-8999-999999999999", true, [[{
+      channel: "stdout",
+      text: stored,
+    }]]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["said", "used"]);
+  assertEquals(steps[0].kind === "said" && steps[0].text, "hello\n\nworld");
+  const read = steps[1];
+  assertEquals(read.kind === "used" && read.tool, "read");
+  assertEquals(read.kind === "used" && read.target, "notes.txt");
+  assertEquals(noRawJson(steps), false);
+  assertEquals(archiveCounts(steps), { messages: 1, tools: 1 });
+});
+
+Deno.test("a JSON line no harness writes is one unreadable row (#442 M2)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("99999999-9999-4999-8999-999999999999", true, [[{
+      channel: "stdout",
+      text: '{"no":"type"}\n[1,2]\n',
+    }]]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["unreadable"]);
 });
