@@ -23976,7 +23976,6 @@ const transportSchemas = {
         "passes",
         "review",
         "waitingFor",
-        "seatMemory",
         "seatMemory"
       ],
       "fieldTypes": {
@@ -24005,7 +24004,6 @@ const transportSchemas = {
         "startedAt",
         "finishedAt",
         "handoffManifest",
-        "seatMemory",
         "seatMemory"
       ],
       "description": "One attempt at a named semantic node in a workflow run's DAG, keyed by (runId, stepKey, iteration) so an Inngest retry reuses the same logical node instead of creating a new one; output stores references or small typed summaries, never a duplicate artifact body.",

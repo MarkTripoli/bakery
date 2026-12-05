@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "5578277523fcce0bff6b5d53115ee68d8aa56f55",
+    "4f1ada9184ad2356d029ac4c3fdee5f1ea1eae68",
   ];
+  const seatMemoryOn5578Base = "5578277523fcce0bff6b5d53115ee68d8aa56f55";
+  const seatMemoryOn5578Digest =
+    "sha256:35c289144c067da405bd8cfe3d713781bfbfbdff11f3b551632ef65bcbe4b78d";
   const seatMemoryOnMainBase = "9b61120abd97438d096b2e02e10343f6d6fec7e4";
   const seatMemoryOnMainDigest =
     "sha256:35c289144c067da405bd8cfe3d713781bfbfbdff11f3b551632ef65bcbe4b78d";
@@ -1049,7 +1052,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:35c289144c067da405bd8cfe3d713781bfbfbdff11f3b551632ef65bcbe4b78d";
+    "sha256:cd5610df66f67fa52bbcab290cb5f9801489bc9bdd0495faee3fb78a8c22b654";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1497,6 +1500,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    seatMemoryOn5578,
     seatMemoryOnMain,
     maySave,
     seatMemory,
@@ -1556,6 +1560,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      seatMemoryOn5578,
       seatMemoryOnMain,
       maySave,
       seatMemory,
@@ -1618,6 +1623,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[seatMemoryOn5578Base], seatMemoryOn5578Digest],
       [[seatMemoryOnMainBase], seatMemoryOnMainDigest],
       [[maySaveBase], maySaveDigest],
       [[seatMemoryBase], seatMemoryDigest],
