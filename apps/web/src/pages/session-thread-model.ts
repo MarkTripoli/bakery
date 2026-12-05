@@ -590,7 +590,9 @@ export function opensByDefault(
   turn: SessionTurn,
   isNewest: boolean,
   running: boolean,
+  archived = false,
 ): boolean {
+  if (archived) return false;
   return (isNewest && running) || turn.counts.failed > 0 ||
     turn.steps.some((step) => step.kind === "output" && step.errors);
 }

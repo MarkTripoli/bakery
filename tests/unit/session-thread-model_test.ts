@@ -213,6 +213,15 @@ Deno.test("work opens by default for the live turn and for any failure", () => {
   assertEquals(opensByDefault(turns[2], true, false), false);
 });
 
+Deno.test("a finished or failed step's archived thread starts closed, even with a failure (#442 M2)", () => {
+  const { turns } = buildSessionThread([
+    said(1, "agent"),
+    tool(2, "c1", "failed"),
+  ]);
+  assertEquals(opensByDefault(turns[0], true, true, true), false);
+  assertEquals(opensByDefault(turns[0], true, false, true), false);
+});
+
 Deno.test("a path splits into a folder that may truncate and a name that never does", () => {
   assertEquals(splitPath("apps/server/retry.ts"), {
     folder: "apps/server/",

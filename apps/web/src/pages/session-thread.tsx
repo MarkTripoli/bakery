@@ -319,6 +319,7 @@ export function SessionThread(
             turn,
             index === model.turns.length - 1,
             running,
+            archiveShown,
           ),
           steps: turn.steps.map((step) =>
             stepView(step, {
