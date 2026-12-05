@@ -113,7 +113,8 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   assert(!stackRunner.includes('"--allow-net"'));
   assert(!stackRunner.includes('"--allow-sys=hostname"'));
 
-  assert(stackRunner.includes("readWorkerLaunchPermissions"));
+  assert(stackRunner.includes('args: ["scripts/run-worker.sh"]'));
+  assert(!stackRunner.includes("src/main.ts"));
   assert(stackRunner.includes("clearEnv: service.clearEnv"));
   assert(stackRunner.includes('command: "bash"'));
   assert(stackRunner.includes('args: ["scripts/run-main.sh"]'));
@@ -522,7 +523,6 @@ Deno.test("root stack keeps the worker behind the explicit worker profile", () =
       mode,
       root: "/workspace/",
       inherited,
-      denoPath: "/bin/deno",
     });
     assertEquals(defaultServices.length, 2);
     assertEquals(defaultServices[0], {
@@ -545,10 +545,10 @@ Deno.test("root stack keeps the worker behind the explicit worker profile", () =
         BAKERY_WORKER_ENROLLMENT_TOKEN_FILE: "/run/secrets/worker-enrollment",
         BAKERY_WORKER_STATE_DIR: "/var/lib/bakery-worker",
       },
-      denoPath: "/bin/deno",
     });
     assertEquals(services.length, 3);
-    assertEquals(services[1].command, "/bin/deno");
+    assertEquals(services[1].command, "bash");
+    assertEquals(services[1].args, ["scripts/run-worker.sh"]);
     assertEquals(services[1].cwd, "/workspace/apps/worker");
     assertEquals(services[1].clearEnv, true);
     assertEquals(Object.keys(services[1].env).sort(), [
@@ -601,15 +601,10 @@ Deno.test("root stack keeps the worker behind the explicit worker profile", () =
       BAKERY_WORKER_CGROUP_ROOT: "/sys/fs/cgroup/bakery-worker",
       BAKERY_WORKER_ENROLLMENT_TOKEN_FILE: "/run/secrets/worker-enrollment",
       BAKERY_WORKER_STATE_DIR: "/var/lib/bakery-worker",
+      BAKERY_WORKER_NATIVE_SMOKE: "1",
     },
-    denoPath: "/bin/deno",
   });
   const productionWorker = productionServices[1];
-  assert(
-    !productionWorker.args.some((argument) =>
-      argument.includes("BAKERY_WORKER_NATIVE_SMOKE")
-    ),
-  );
   assert(!Object.hasOwn(productionWorker.env, "BAKERY_WORKER_NATIVE_SMOKE"));
 });
 
@@ -621,7 +616,6 @@ Deno.test("root stack rejects malformed web ports before spawning", () => {
           mode: "dev",
           root: "/workspace/",
           inherited: { BAKERY_WEB_PORT },
-          denoPath: "/bin/deno",
         }),
       Error,
       "WEB_PORT_INVALID",
