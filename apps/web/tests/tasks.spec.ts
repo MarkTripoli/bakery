@@ -2178,6 +2178,37 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+for (const subject of ["plan", "outline"] as const) {
+  test(`a run stopped by its ${subject} review says nothing was built and names the check (#429)`, async ({ page, isMobile }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    const reason =
+      `The ${subject} review asked for changes, so nothing was built. Read the review, then start a new run.`;
+    const stopping = stepOf("implement", "completed", {
+      stepKey: `${subject}_review_verdict.stop_on_${subject}_review`,
+      createdAt: "2026-01-01T00:00:04.000Z",
+      finishedAt: "2026-01-01T00:00:05.000Z",
+    });
+    await mockSession(page, {
+      runStatus: "canceled",
+      finishedAt: "2026-01-01T00:01:00.000Z",
+      steps: [stepOf("brief", "completed"), stopping],
+      workflowStop: { stepId: stopping.id, reason },
+      stage: "plan",
+    });
+    await page.goto(`/tasks/${id}`);
+    await expect(page.locator('[data-ui-region="run-stopped"]'))
+      .toHaveText(reason);
+    await expect(
+      timeline(page).getByRole("listitem").filter({
+        hasText: "Stopped the run",
+      }),
+    ).toContainText(`Check the ${subject} review`);
+    await still(page, `${subject}-review-stop`);
+  });
+}
+
 for (
   const [status, stage, words, tone] of [
     ["failed", "implement", "Implement · Failed here", "danger"],
