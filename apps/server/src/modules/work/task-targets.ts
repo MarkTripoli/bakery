@@ -834,8 +834,23 @@ async function markSaved(
   });
 }
 
+export type ApproverStanding = "active" | "inactive";
+
+export type RefusalReason =
+  | "not_approved_by_person"
+  | "approver_inactive"
+  | "approver_cannot_see_task"
+  | "approver_cannot_save";
+
+export function approverStanding(
+  member: Readonly<{ enabled: boolean; status: string | null }>,
+): ApproverStanding {
+  return member.enabled && member.status === "active" ? "active" : "inactive";
+}
+
 type Approval = Readonly<{
-  name: string;
+  name: string | null;
+  standing: ApproverStanding;
   actor: OrganizationActor | null;
 }>;
 
@@ -850,14 +865,21 @@ async function approvalOf(
       kind: string;
       actor_kind: string | null;
       display_name: string | null;
+      enabled: boolean;
+      membership_status: string | null;
     }
   >(
     `select decision.decided_by, decision.kind,
             decision.detail ->> 'actorKind' as actor_kind,
-            principal.display_name
+            principal.display_name,
+            coalesce(principal.disabled_at is null, false) as enabled,
+            membership.status as membership_status
        from bakery.decisions_ledger decision
        left join bakery.principals principal
          on principal.id = decision.decided_by
+       left join bakery.organization_memberships membership
+         on membership.organization_id = decision.organization_id
+        and membership.principal_id = decision.decided_by
       where decision.organization_id = $1 and decision.run_id = $2
         and decision.subject_kind = 'approval'
       order by decision.decided_at desc, decision.id desc
@@ -868,6 +890,12 @@ async function approvalOf(
   if (decision?.kind !== "approval" || decision.actor_kind !== "person") {
     return null;
   }
+  const standing = approverStanding({
+    enabled: decision.enabled,
+    status: decision.membership_status,
+  });
+  const name = decision.display_name?.trim() || null;
+  if (standing === "inactive") return { name, standing, actor: null };
   const actor = await orNothing(async () => {
     const actor = await resolveOrganizationActor(
       transaction,
@@ -877,7 +905,7 @@ async function approvalOf(
     authorize(actor, "artifactVersion:write");
     return actor;
   });
-  return { name: decision.display_name ?? "", actor };
+  return { name, standing, actor };
 }
 
 async function approverOf(
@@ -896,7 +924,9 @@ export type PublishedDocument = Readonly<{
 
 export type Publication =
   | Readonly<{ kind: "published"; document: PublishedDocument }>
-  | Readonly<{ kind: "refused"; approver: string }>
+  | Readonly<
+    { kind: "refused"; reason: RefusalReason; approver: string | null }
+  >
   | Readonly<{ kind: "not_current" }>
   | Readonly<{ kind: "settled" }>;
 
@@ -959,8 +989,20 @@ async function publishDocument(
     input.organizationId,
     input.runId,
   );
-  if (!approval) return { kind: "settled" };
-  const refused = { kind: "refused", approver: approval.name } as const;
+  if (!approval) {
+    return {
+      kind: "refused",
+      reason: "not_approved_by_person",
+      approver: null,
+    };
+  }
+  const refusal = (reason: RefusalReason): Publication => ({
+    kind: "refused",
+    reason,
+    approver: approval.name,
+  });
+  if (approval.standing === "inactive") return refusal("approver_inactive");
+  const refused = refusal("approver_cannot_save");
   if (!approval.actor) return refused;
   const caller = callerOf(internalContext(
     transaction,
@@ -969,7 +1011,7 @@ async function publishDocument(
     { id: input.taskId },
   ));
   const task = await orNothing(() => readableTask(caller, input.taskId));
-  if (!task) return refused;
+  if (!task) return refusal("approver_cannot_see_task");
   await transaction.query("savepoint task_document_save");
   try {
     const record = await createOwnedArtifact(caller, {

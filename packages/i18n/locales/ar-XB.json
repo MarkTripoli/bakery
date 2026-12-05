@@ -9250,5 +9250,9 @@
   "library.editor.publish.teamSeatGate": "⟪{name}: {to} gets work {now}. Before: {was}.⟫",
   "tasks.artifactPane.draft.first": "⟪Draft 1⟫",
   "tasks.artifactPane.draft.revised": "⟪Draft 2 (revised)⟫",
-  "tasks.publish.approverCannotSave": "⟪Nothing was published: {approver}'s role can't save documents. Ask an administrator to let that role save documents, then start a new run.⟫"
+  "tasks.publish.approverCannotSave": "⟪Nothing was published: {approver}'s role can't save documents. Ask an administrator to let that role save documents, then start a new run.⟫",
+  "tasks.publish.notApprovedByPerson": "⟪Nothing was published: this run wasn't approved by a person. Start a new run, and have someone who can save documents approve it.⟫",
+  "tasks.publish.approverCannotSeeTask": "⟪Nothing was published: {approver} can no longer see this task. Start a new run, and have someone who can save documents approve it.⟫",
+  "tasks.publish.unnamedApprover": "⟪the approver⟫",
+  "tasks.publish.approverInactive": "⟪Nothing was published: {approver} no longer has access. Start a new run, and have someone who can save documents approve it.⟫"
 }

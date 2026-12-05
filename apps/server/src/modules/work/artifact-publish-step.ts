@@ -7,15 +7,50 @@ import type {
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
 import { createTranslator } from "@bakery/i18n";
-import { settleTaskTarget } from "./task-targets.ts";
+import { type RefusalReason, settleTaskTarget } from "./task-targets.ts";
 
 export const ARTIFACT_PUBLISH_ACTION = "artifact.publish";
-export const APPROVER_CANNOT_SAVE = "ARTIFACT_PUBLISH_APPROVER_CANNOT_SAVE";
-
 const translate = createTranslator({ locale: "en", surface: "server" });
 
-export function approverCannotSave(approver: string): string {
-  return translate("tasks.publish.approverCannotSave", { approver });
+const REFUSAL_COPY: Readonly<
+  Record<
+    RefusalReason,
+    Readonly<{ code: string; key: Parameters<typeof translate>[0] }>
+  >
+> = {
+  not_approved_by_person: {
+    code: "PUBLISH_NOT_APPROVED_BY_PERSON",
+    key: "tasks.publish.notApprovedByPerson",
+  },
+  approver_inactive: {
+    code: "PUBLISH_APPROVER_INACTIVE",
+    key: "tasks.publish.approverInactive",
+  },
+  approver_cannot_see_task: {
+    code: "PUBLISH_APPROVER_CANNOT_SEE_TASK",
+    key: "tasks.publish.approverCannotSeeTask",
+  },
+  approver_cannot_save: {
+    code: "ARTIFACT_PUBLISH_APPROVER_CANNOT_SAVE",
+    key: "tasks.publish.approverCannotSave",
+  },
+};
+
+export const PUBLISH_REFUSAL_CODES: readonly string[] = Object.values(
+  REFUSAL_COPY,
+).map((copy) => copy.code);
+
+export function publishRefusal(
+  reason: RefusalReason,
+  approver: string | null,
+): Readonly<{ code: string; message: string }> {
+  const copy = REFUSAL_COPY[reason];
+  return {
+    code: copy.code,
+    message: translate(copy.key, {
+      approver: approver ?? translate("tasks.publish.unnamedApprover"),
+    }),
+  };
 }
 
 type StoredVersion = Readonly<{
@@ -110,10 +145,8 @@ export function createArtifactPublishStepRunner(
         }),
     );
     if (publication.kind === "refused") {
-      return failed(
-        APPROVER_CANNOT_SAVE,
-        approverCannotSave(publication.approver),
-      );
+      const refusal = publishRefusal(publication.reason, publication.approver);
+      return failed(refusal.code, refusal.message);
     }
     if (publication.kind === "not_current") {
       return failed(

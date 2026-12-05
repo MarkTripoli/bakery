@@ -20,8 +20,6 @@ import {
  * - a requested change on the current plan revision keeps the gated run from
  *   starting (no run is created and the gate copy stays on screen);
  * - cancel on a really admitted run with no worker attempt;
- * - a message sent during an active run is kept in the transcript across a
- *   reload, and the composer note says it is saved;
  * - pause, resume and cancel admission for a worker that advertises `steer`
  *   (admission only; no claim that a stage is held).
  *

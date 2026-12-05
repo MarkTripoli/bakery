@@ -681,16 +681,118 @@ Deno.test("a content run publishes the revised, approved draft as a document any
     assertEquals(replay, { kind: "completed", output });
   }, { env: presetBudgetEnv }));
 
+async function publishApprovedBy(
+  fixture: WorkerFixture,
+  approver: { cookie: string },
+  beforePublish: (runId: string) => Promise<unknown> = () => Promise.resolve(),
+) {
+  const as = { cookie: approver.cookie };
+  const task = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+      ...as,
+      body: {
+        taskType: "content",
+        title: "Newsletter",
+        description: "One paragraph about the release for operators.",
+      },
+    }),
+    201,
+  );
+  const run = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+      ...as,
+      body: {
+        presetId: "content-factory",
+        executionMode: "cloud_only",
+        budgetLimitUsd: "5",
+      },
+    }),
+    201,
+  );
+  const engine = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 1,
+    budgetPolicy: presetBudgetPolicy,
+    engineSteps: createArtifactPublishStepRunner({
+      database: fixture.pgDatabase,
+    }),
+  });
+  const owner = await engine.acquireEngineOwner(
+    run.id,
+    crypto.randomUUID(),
+    600_000,
+  );
+  assert(owner !== undefined);
+  for (const stepKey of ["brief", "draft", "review", "revise"]) {
+    const key = await engine.findNext(run.id, owner);
+    assertEquals(key?.stepKey, stepKey);
+    await engine.admit(key!, owner);
+    await completeNextJob(fixture, "Upload retry is automatic.");
+  }
+  const approval = await engine.findNext(run.id, owner);
+  assertEquals(approval?.stepKey, "approve");
+  const listed = await expectJson<
+    { items: { id: string; version: number; status: string }[] }
+  >(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/approvals?taskId=${task.id}&limit=100`,
+      as,
+    ),
+    200,
+  );
+  const open = listed.items.find((item) => item.status === "open")!;
+  await expectJson(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/approvals/${open.id}/decision`,
+      {
+        ...as,
+        body: { decision: "approve", expectedVersion: open.version },
+      },
+    ),
+    200,
+  );
+  assertEquals(await engine.completeApprovalWait(approval!, owner), true);
+  const publish = await engine.findNext(run.id, owner);
+  assertEquals(publish?.stepKey, "publish");
+  await beforePublish(run.id);
+  await engine.admit(publish!, owner);
+  const step = (await fixture.pgDatabase.query<
+    { status: string; error: { code: string; message: string } }
+  >(
+    "select status, error from bakery.run_steps where run_id = $1 and step_key = 'publish'",
+    [run.id],
+  )).rows[0]!;
+  const runStatus = (await fixture.pgDatabase.query<{ status: string }>(
+    "select status from bakery.workflow_runs where id = $1",
+    [run.id],
+  )).rows[0]!.status;
+  const documents = (await fixture.pgDatabase.query(
+    "select 1 from bakery.artifacts where task_id = $1 and name = 'Newsletter.md'",
+    [task.id],
+  )).rows.length;
+  return { step, runStatus, documents };
+}
+
+async function contentDesk(fixture: WorkerFixture) {
+  await seedPresetRepository(fixture.pgDatabase, fixture, {});
+  const writer = await activeAgent(fixture, "writer");
+  const reviewer = await activeAgent(fixture, "reviewer");
+  await expectJson(
+    await save(fixture, writer.agentId, reviewer.agentId),
+    200,
+  );
+  return await addMember(fixture, "Dana Reed", "developer");
+}
+
 Deno.test("a publish whose approver's role can't save documents fails and says why (#442)", () =>
   withWorkerFixture(async (fixture) => {
-    await seedPresetRepository(fixture.pgDatabase, fixture, {});
-    const writer = await activeAgent(fixture, "writer");
-    const reviewer = await activeAgent(fixture, "reviewer");
-    await expectJson(
-      await save(fixture, writer.agentId, reviewer.agentId),
-      200,
-    );
-    const approver = await addMember(fixture, "Dana Reed", "developer");
+    const approver = await contentDesk(fixture);
     const roleId = crypto.randomUUID();
     await fixture.pgDatabase.query(
       `insert into bakery.organization_roles
@@ -711,106 +813,63 @@ Deno.test("a publish whose approver's role can't save documents fails and says w
         where organization_id = $1 and principal_id = $2`,
       [fixture.organizationId, approver.principalId, roleId],
     );
-    const as = { cookie: approver.cookie };
-    const task = await expectJson<{ id: string }>(
-      await apiCall(fixture, fixture, "POST", "/v1/tasks", {
-        ...as,
-        body: {
-          taskType: "content",
-          title: "Newsletter",
-          description: "One paragraph about the release for operators.",
-        },
-      }),
-      201,
-    );
-    const run = await expectJson<{ id: string }>(
-      await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
-        ...as,
-        body: {
-          presetId: "content-factory",
-          executionMode: "cloud_only",
-          budgetLimitUsd: "5",
-        },
-      }),
-      201,
-    );
-    const engine = createBakeryPostgresWorkflowRepository({
-      database: fixture.pgDatabase,
-      maxAttempts: 1,
-      budgetPolicy: presetBudgetPolicy,
-      engineSteps: createArtifactPublishStepRunner({
-        database: fixture.pgDatabase,
-      }),
-    });
-    const owner = await engine.acquireEngineOwner(
-      run.id,
-      crypto.randomUUID(),
-      600_000,
-    );
-    assert(owner !== undefined);
-    for (const stepKey of ["brief", "draft", "review", "revise"]) {
-      const key = await engine.findNext(run.id, owner);
-      assertEquals(key?.stepKey, stepKey);
-      await engine.admit(key!, owner);
-      await completeNextJob(fixture, "Upload retry is automatic.");
-    }
-    const approval = await engine.findNext(run.id, owner);
-    assertEquals(approval?.stepKey, "approve");
-    const listed = await expectJson<
-      { items: { id: string; version: number; status: string }[] }
-    >(
-      await apiCall(
-        fixture,
-        fixture,
-        "GET",
-        `/v1/approvals?taskId=${task.id}&limit=100`,
-        as,
-      ),
-      200,
-    );
-    const open = listed.items.find((item) => item.status === "open")!;
-    await expectJson(
-      await apiCall(
-        fixture,
-        fixture,
-        "POST",
-        `/v1/approvals/${open.id}/decision`,
-        {
-          ...as,
-          body: { decision: "approve", expectedVersion: open.version },
-        },
-      ),
-      200,
-    );
-    assertEquals(await engine.completeApprovalWait(approval!, owner), true);
-    const publish = await engine.findNext(run.id, owner);
-    assertEquals(publish?.stepKey, "publish");
-    await engine.admit(publish!, owner);
-
-    const step = (await fixture.pgDatabase.query<
-      { status: string; error: { code: string; message: string } }
-    >(
-      "select status, error from bakery.run_steps where run_id = $1 and step_key = 'publish'",
-      [run.id],
-    )).rows[0]!;
-    assertEquals(step.status, "failed");
-    assertEquals(step.error.code, "ARTIFACT_PUBLISH_APPROVER_CANNOT_SAVE");
+    const outcome = await publishApprovedBy(fixture, approver);
+    assertEquals(outcome.step.status, "failed");
     assertEquals(
-      step.error.message,
+      outcome.step.error.code,
+      "ARTIFACT_PUBLISH_APPROVER_CANNOT_SAVE",
+    );
+    assertEquals(
+      outcome.step.error.message,
       "Nothing was published: Dana Reed's role can't save documents. Ask an administrator to let that role save documents, then start a new run.",
     );
-    const runRow = (await fixture.pgDatabase.query<{ status: string }>(
-      "select status from bakery.workflow_runs where id = $1",
-      [run.id],
-    )).rows[0]!;
-    assertEquals(runRow.status, "failed");
-    assertEquals(
-      (await fixture.pgDatabase.query(
-        "select 1 from bakery.artifacts where task_id = $1 and name = 'Newsletter.md'",
-        [task.id],
-      )).rows.length,
-      0,
+    assertEquals([outcome.runStatus, outcome.documents], ["failed", 0]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a publish whose approver was deactivated after approving fails and says they no longer have access (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const approver = await contentDesk(fixture);
+    const outcome = await publishApprovedBy(
+      fixture,
+      approver,
+      () =>
+        fixture.pgDatabase.query(
+          `update bakery.organization_memberships set status = 'inactive'
+          where organization_id = $1 and principal_id = $2`,
+          [fixture.organizationId, approver.principalId],
+        ),
     );
+    assertEquals(outcome.step.status, "failed");
+    assertEquals(outcome.step.error.code, "PUBLISH_APPROVER_INACTIVE");
+    assertEquals(
+      outcome.step.error.message,
+      "Nothing was published: Dana Reed no longer has access. Start a new run, and have someone who can save documents approve it.",
+    );
+    assertEquals([outcome.runStatus, outcome.documents], ["failed", 0]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a publish whose last approval was not a person's fails and says so (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const approver = await contentDesk(fixture);
+    const outcome = await publishApprovedBy(
+      fixture,
+      approver,
+      (runId) =>
+        fixture.pgDatabase.query(
+          `update bakery.decisions_ledger
+            set detail = jsonb_set(detail, '{actorKind}', '"agent"')
+          where organization_id = $1 and run_id = $2
+            and subject_kind = 'approval'`,
+          [fixture.organizationId, runId],
+        ),
+    );
+    assertEquals(outcome.step.status, "failed");
+    assertEquals(outcome.step.error.code, "PUBLISH_NOT_APPROVED_BY_PERSON");
+    assertEquals(
+      outcome.step.error.message,
+      "Nothing was published: this run wasn't approved by a person. Start a new run, and have someone who can save documents approve it.",
+    );
+    assertEquals([outcome.runStatus, outcome.documents], ["failed", 0]);
   }, { env: presetBudgetEnv }));
 
 Deno.test("a repository's own agents win over the organization's default agents", () =>

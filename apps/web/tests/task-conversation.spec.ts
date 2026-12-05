@@ -6452,6 +6452,43 @@ test.describe("a written content task", () => {
     await expect(page.getByText("Send a message to try again.")).toHaveCount(0);
     await still(page, "content-task-publish-refused");
   });
+
+  for (
+    const [code, reason] of [
+      [
+        "PUBLISH_APPROVER_INACTIVE",
+        "Nothing was published: Dana Reed no longer has access. Start a new run, and have someone who can save documents approve it.",
+      ],
+      [
+        "PUBLISH_APPROVER_CANNOT_SEE_TASK",
+        "Nothing was published: Dana Reed can no longer see this task. Start a new run, and have someone who can save documents approve it.",
+      ],
+      [
+        "PUBLISH_NOT_APPROVED_BY_PERSON",
+        "Nothing was published: this run wasn't approved by a person. Start a new run, and have someone who can save documents approve it.",
+      ],
+    ] as const
+  ) {
+    test(`says why nothing was published for ${code}`, async ({ page }) => {
+      await openContentRun(
+        page,
+        [
+          ["brief", "completed"],
+          ["draft", "completed"],
+          ["review", "completed"],
+          ["revise", "completed"],
+          ["approve", "completed"],
+          ["publish", "failed", { code, message: reason }],
+        ],
+        {},
+        "failed",
+      );
+      await expect(page.getByText(reason).first()).toBeVisible();
+      await expect(page.getByText("Send a message to try again.")).toHaveCount(
+        0,
+      );
+    });
+  }
 });
 
 test("a guest whose output reads are refused sees one line in the run and no outputs, delivery or badge", async ({ page }) => {
