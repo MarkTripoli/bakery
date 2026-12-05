@@ -2172,6 +2172,11 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   await expect(stoppedRow).toHaveCount(1);
   await expect(stoppedRow).toContainText("Check the plan has one phase");
   await expect(stoppedRow).not.toContainText("Completed");
+  const startNew = page.getByRole("button", { name: "Start a new run" });
+  await expect(startNew).toBeEnabled();
+  expect((await startNew.boundingBox())!.y).toBeGreaterThan(
+    (await notice.boundingBox())!.y,
+  );
   await expect(page.getByText("No plan yet")).toHaveCount(0);
   await expect(page.getByText(/^Canceled .+\.$/)).toHaveCount(0);
   await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
@@ -2206,7 +2211,11 @@ for (const subject of ["plan", "outline"] as const) {
         hasText: "Stopped the run",
       }),
     ).toContainText(`Check the ${subject} review`);
+    const startNew = page.getByRole("button", { name: "Start a new run" });
+    await expect(startNew).toBeEnabled();
     await still(page, `${subject}-review-stop`);
+    await startNew.click();
+    await expect(startNew).toBeDisabled();
   });
 }
 

@@ -24,14 +24,29 @@ const spec = {
   }],
 };
 
+const stopSpec = {
+  ...spec,
+  name: "stop-for-a-person",
+  steps: [{
+    id: "flow",
+    steps: [
+      { id: "first", uses: "workflow.noop", with: {} },
+      {
+        id: "end",
+        uses: "workflow.stop",
+        with: { outcome: "needs_human", reason: "Two phases." },
+      },
+    ],
+  }],
+};
+
 type Approval = { id: string; version: number; status: string };
 
-async function startAtTheSignOff(
+async function postRun(
   fx: CoordinationFixture,
+  taskId: string,
   workflowVersionId: string,
-  leaseMs = 60_000,
 ) {
-  const taskId = await fx.insertTask("sign-off", { repo: "api" });
   const pinned = await fx.owner`
     select repository_profile_id as id from bakery.tasks
      where organization_id = ${fx.organizationId} and id = ${taskId}`;
@@ -49,9 +64,18 @@ async function startAtTheSignOff(
       },
     },
   );
-  const text = await started.text();
-  assertEquals(started.status, 201, text);
-  const run = JSON.parse(text) as { id: string };
+  return { status: started.status, text: await started.text() };
+}
+
+async function startAtTheSecondStep(
+  fx: CoordinationFixture,
+  taskId: string,
+  workflowVersionId: string,
+  leaseMs = 60_000,
+) {
+  const started = await postRun(fx, taskId, workflowVersionId);
+  assertEquals(started.status, 201, started.text);
+  const run = JSON.parse(started.text) as { id: string };
   const engine = createBakeryPostgresWorkflowRepository({
     database: fx.appPg,
     maxAttempts: 1,
@@ -69,8 +93,29 @@ async function startAtTheSignOff(
        set status = 'completed', output = '{}'::jsonb, finished_at = now()
      where organization_id = ${fx.organizationId} and run_id = ${run.id}
        and step_key = ${first.stepKey}`;
-  const signoff = await engine.findNext(run.id, owner);
-  assert(signoff, "the run reaches the sign-off");
+  const second = await engine.findNext(run.id, owner);
+  assert(second, "the run reaches its second step");
+  return { engine, owner, run, second };
+}
+
+const taskStatus = async (fx: CoordinationFixture, taskId: string) =>
+  (await fx.owner`
+    select status from bakery.tasks
+     where organization_id = ${fx.organizationId} and id = ${taskId}`)[0]
+    .status;
+
+async function startAtTheSignOff(
+  fx: CoordinationFixture,
+  workflowVersionId: string,
+  leaseMs = 60_000,
+) {
+  const taskId = await fx.insertTask("sign-off", { repo: "api" });
+  const { engine, owner, run, second: signoff } = await startAtTheSecondStep(
+    fx,
+    taskId,
+    workflowVersionId,
+    leaseMs,
+  );
   const step = await fx.owner`
     select status, dispatch #>> '{wait,approvalId}' as approval_id
       from bakery.run_steps
@@ -230,8 +275,26 @@ for (
         [output.decision, output.note, output.decided_by],
         [decision, comment ?? null, fx.developer.principalId],
       );
+      assertEquals(await taskStatus(fx, at.taskId), "canceled");
+      const again = await postRun(fx, at.taskId, workflowVersionId);
+      assertEquals(again.status, 201, again.text);
     } finally {
       await fx.close();
     }
   });
 }
+
+Deno.test("a task whose run a workflow stop ended can start a new run (#429)", async () => {
+  const fx = await openCoordinationFixture();
+  try {
+    const { workflowVersionId } = await fx.publishWorkflowVersion(stopSpec);
+    const taskId = await fx.insertTask("stop", { repo: "api" });
+    const at = await startAtTheSecondStep(fx, taskId, workflowVersionId);
+    await at.engine.admit(at.second, at.owner);
+    assertEquals(await taskStatus(fx, taskId), "canceled");
+    const again = await postRun(fx, taskId, workflowVersionId);
+    assertEquals(again.status, 201, again.text);
+  } finally {
+    await fx.close();
+  }
+});

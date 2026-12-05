@@ -542,6 +542,22 @@ export function TaskRunSection(
     failure.problem.status === 403;
   const timeOf = (iso: string) =>
     formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
+  const restartOffer = startRun === undefined || runOfferingTries === runId
+    ? null
+    : (
+      <>
+        <UI.Inline>
+          <UI.Button
+            variant="secondary"
+            disabled={restarting}
+            onClick={() => setRestarting(true)}
+          >
+            {t("tasks.run.startNew")}
+          </UI.Button>
+        </UI.Inline>
+        {restarting ? startRun : null}
+      </>
+    );
   // The run's state is written once, on one line, beside its badge (#57).
   const runLine = (() => {
     if (!validRun || !run.data) return null;
@@ -721,23 +737,7 @@ export function TaskRunSection(
             {line === undefined
               ? null
               : <UI.Text data-placement="line">{line}</UI.Text>}
-            {startRun === undefined || runOfferingTries === runId
-              ? null
-              : (
-                <UI.Inline>
-                  <UI.Button
-                    variant="secondary"
-                    disabled={restarting}
-                    onClick={() => setRestarting(true)}
-                  >
-                    {t("tasks.run.startNew")}
-                  </UI.Button>
-                </UI.Inline>
-              )}
-            {startRun !== undefined && runOfferingTries !== runId &&
-                restarting
-              ? startRun
-              : null}
+            {restartOffer}
           </UI.Stack>
         );
       }
@@ -1029,13 +1029,14 @@ export function TaskRunSection(
               : null}
           </UI.Inline>
           {runLine}
-          {stop === null
-            ? null
-            : (
+          {stop === null ? null : (
+            <UI.Stack gap="compact">
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
                 <UI.Text>{stop.reason}</UI.Text>
               </UI.InlineNotice>
-            )}
+              {restartOffer}
+            </UI.Stack>
+          )}
           {phase === undefined ? null : (
             <UI.Text variant="muted">
               {t("tasks.run.phase", {

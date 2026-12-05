@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { apiCall, expectJson } from "../helpers/fixed-coding-preset.ts";
-import { rows, seedPlanRun, setRow } from "../helpers/plan-run.ts";
+import { rows, seedPlanRun, setRow, state } from "../helpers/plan-run.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { compiled, noop, stop } from "../helpers/workflow-interpreter.ts";
@@ -187,6 +187,34 @@ Deno.test("a stop whose outcome is done ends the run as completed, not stopped (
     assertEquals(run.status, "completed");
     assertEquals(run.workflowStop, null);
   }));
+
+for (
+  const [outcome, ending] of [
+    ["needs_human", "canceled"],
+    ["done", "completed"],
+  ]
+) {
+  Deno.test(`a stop with outcome ${outcome} ends the task with its run and announces both (#429)`, () =>
+    withWorkerFixture(async (fixture) => {
+      const seeded = await settle(fixture, outcome);
+      const ended = await state(fixture, seeded);
+      assertEquals(
+        [ended.run.status, ended.task.status, ended.run.owner],
+        [ending, ending, null],
+      );
+      const events = await fixture.pgDatabase.query<{ type: string }>(
+        `select event_type as type from bakery.domain_events
+          where aggregate_id in ($1, $2)
+            and event_type in ('run.updated', 'tasks.updated')
+          order by event_type`,
+        [seeded.job.runId, seeded.job.taskId],
+      );
+      assertEquals(
+        events.rows.map((event) => event.type),
+        ["run.updated", "tasks.updated"],
+      );
+    }));
+}
 
 Deno.test("a stop and a rejection end a run with different names", () =>
   withWorkerFixture(async (fixture) => {
