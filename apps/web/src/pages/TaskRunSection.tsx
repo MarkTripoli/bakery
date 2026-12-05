@@ -314,7 +314,7 @@ export function TaskRunSection(
   const waitingStep = waitingStepOf(steps.data?.items ?? []);
   const stepApproval = useStepApproval(taskId, runId);
   const targeted = useTargetChoice(taskId, activeRun);
-  const targetSave = useTargetSave(taskId);
+  const targetSave = useTargetSave(taskId, targeted);
   const choiceStepId = publishStepId(
     targeted.target,
     steps.data?.items ?? [],

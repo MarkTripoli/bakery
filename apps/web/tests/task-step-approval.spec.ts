@@ -1089,6 +1089,7 @@ const savedTarget = target({
 });
 
 type Saves = {
+  reread: () => void;
   target: ReturnType<typeof target>;
   sent: { key: string | undefined; body: unknown }[];
   reply: (route: Route) => Promise<void>;
@@ -1099,6 +1100,7 @@ async function openChoice(
   over: Record<string, unknown> = {},
 ): Promise<Saves> {
   const saves: Saves = {
+    reread: () => {},
     target: target(over),
     sent: [],
     reply: async (route) => {
@@ -1106,7 +1108,7 @@ async function openChoice(
       await route.fulfill({ json: saves.target });
     },
   };
-  await open(page, {
+  const opened = await open(page, {
     prepare: async (page, state) => {
       state.approvals = [];
       state.runStatus = "completed";
@@ -1136,6 +1138,7 @@ async function openChoice(
       );
     },
   });
+  saves.reread = () => opened.push();
   return saves;
 }
 
@@ -1226,6 +1229,40 @@ test("a lost save holds the choices and Try again sends the same request (#446)"
     saveAs: "new_file",
     currentVersionId,
   });
+});
+
+test("a lost save that landed moves focus to the saved line and announces it (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  saves.reply = (route) => route.abort("failed");
+  await choice(page, "Save as version 4 anyway").click();
+  await expect(result(page).getByRole("status")).toBeFocused();
+  saves.target = savedTarget;
+  saves.reread();
+  const line = page.locator('[data-ui-region="target-outcome"]');
+  await expect(line).toHaveText("Saved as version 4 of report.md.");
+  await expect(line).toBeFocused();
+  await expect(line).toHaveAttribute("role", "status");
+  await expect(line).toHaveAttribute("aria-live", "polite");
+  await still(page, "task-target-save-landed");
+});
+
+test("edit access granted after a refused save brings the choices back (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  saves.reply = (route) => {
+    saves.target = target({ maySave: false });
+    return route.fulfill({
+      status: 403,
+      contentType: "application/problem+json",
+      json: problem(403, "AUTH_FORBIDDEN"),
+    });
+  };
+  await choice(page, "Save as version 4 anyway").click();
+  await expect(result(page).getByRole("button")).toHaveCount(0);
+  await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
+  saves.target = target();
+  saves.reread();
+  await expect(choice(page, "Save as a new file")).toBeEnabled();
+  await expect(page.getByText(WAITING_ROW)).toBeVisible();
 });
 
 test("a save refused for access says so and keeps the result reachable (#446)", async ({ page }) => {

@@ -145,16 +145,19 @@ export function TargetResult(
     target === null || choice.kind === "quiet" ||
     choice.kind === "movedBeforeApproval"
   ) return null;
+  const arrival = saving.phase === "landed"
+    ? { role: "status", "aria-live": "polite" } as const
+    : {};
   if (choice.kind === "savedUnseen") {
     return (
-      <div data-ui-region="target-outcome">
+      <div {...arrival} data-ui-region="target-outcome">
         <UI.Text>{t("tasks.target.savedUnseen")}</UI.Text>
       </div>
     );
   }
   if (choice.kind === "savedVersion" || choice.kind === "savedFile") {
     return (
-      <div data-ui-region="target-outcome">
+      <div {...arrival} data-ui-region="target-outcome">
         <UI.Text>
           <RouterLink
             params={{ versionId: choice.versionId }}

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TaskTargetSave } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -18,6 +18,7 @@ export function useTargetChoice(taskId: string, enabled: boolean) {
   const target = read.data ?? null;
   return {
     target,
+    readAt: read.dataUpdatedAt,
     choice: targetChoice(target),
     failed: read.isError && read.data === undefined,
     retry: () => void read.refetch(),
@@ -30,6 +31,7 @@ export type SavePhase =
   | "movedAgain"
   | "forbidden"
   | "unknown"
+  | "landed"
   | "failed";
 
 type Held = Readonly<{ key: string; input: TaskTargetSave }>;
@@ -54,12 +56,31 @@ const focusOutcome = (kind: "announced" | "replaced") =>
     )
   );
 
-export function useTargetSave(taskId: string) {
+export function useTargetSave(
+  taskId: string,
+  read: ReturnType<typeof useTargetChoice>,
+) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const cache = useQueryClient();
   const [phase, setPhase] = useState<SavePhase>("idle");
   const held = useRef<Held | null>(null);
+  const refusedAt = useRef(0);
+  const saved = read.target?.state === "saved";
+  const maySaveAgain = read.target?.maySave === true;
+
+  useEffect(() => {
+    if (phase !== "unknown" || !saved) return;
+    held.current = null;
+    setPhase("landed");
+    focusOutcome("announced");
+  }, [phase, saved]);
+
+  useEffect(() => {
+    if (
+      phase === "forbidden" && maySaveAgain && read.readAt > refusedAt.current
+    ) setPhase("idle");
+  }, [phase, maySaveAgain, read.readAt]);
 
   const send = useCallback(
     async (next: Held) => {
@@ -96,6 +117,7 @@ export function useTargetSave(taskId: string) {
         ? result.error.problem.reason
         : undefined;
       const refused = refusedPhase(failure, reason);
+      refusedAt.current = cache.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
       setPhase(refused);
       focusOutcome(
         refused === "movedAgain" || refused === "failed"
