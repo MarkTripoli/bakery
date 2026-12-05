@@ -1477,7 +1477,7 @@ Deno.test({
       assertFalse(stdout.includes(PI_STDOUT_SECRET));
 
       const reading = readAgentStream(stdout);
-      assertEquals(reading.parts.map((part) => part.kind), ["result", "used"]);
+      assertEquals(reading.parts.map((part) => part.kind), ["said", "used"]);
       const used = reading.parts[1];
       assertEquals(used.kind === "used" && used.tool, "read");
       assertEquals(used.kind === "used" && used.target, "notes.txt");
