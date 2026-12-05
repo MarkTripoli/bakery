@@ -1557,3 +1557,238 @@ Deno.test(
     }
   },
 );
+
+async function openReplayProbe(fixture: EventsSocketFixture) {
+  const trace: string[] = [];
+  let betweenPages: (() => Promise<void>) | undefined;
+  const connect = fixture.runtimePgDatabase.connect.bind(
+    fixture.runtimePgDatabase,
+  );
+  const interpose = async (): Promise<void> => {
+    if (betweenPages && trace.includes("events")) {
+      const change = betweenPages;
+      betweenPages = undefined;
+      await change();
+    }
+  };
+  const persistence = createPostgresAuthPersistence(fixture.runtimePgDatabase);
+  const database = {
+    connect: async () => {
+      await interpose();
+      const client = await connect();
+      const query = client.query.bind(client);
+      const tracedQuery = async <R extends QueryResultRow = QueryResultRow>(
+        text: QueryConfig,
+        values?: unknown[],
+      ) => {
+        if (
+          typeof text === "string" &&
+          text.includes("and organization_sequence <= $4::bigint")
+        ) {
+          trace.push("scan");
+        }
+        return await query<R>(text, values);
+      };
+      return new Proxy(client, {
+        get(target, property, receiver) {
+          if (property === "query") return tracedQuery;
+          return Reflect.get(target, property, receiver);
+        },
+      });
+    },
+  } as PgDatabase;
+  const handler = createEventsSocketHandler({
+    database,
+    store: {
+      ...persistence,
+      findSessionState: async (token) => {
+        await interpose();
+        return await persistence.findSessionState(token);
+      },
+    },
+    secret: fixture.config.auth!.secret,
+    publicBaseUrl: fixture.config.publicBaseUrl,
+    limits: {
+      maxEventsPerFrame: 1,
+      maxReplayFramesPerTick: 3,
+      pollIntervalMs: 50,
+    },
+    upgradeWebSocket(request, options) {
+      const upgraded = Deno.upgradeWebSocket(request, options);
+      const send = upgraded.socket.send.bind(upgraded.socket);
+      Object.defineProperty(upgraded.socket, "send", {
+        configurable: true,
+        value: (data: string) => {
+          trace.push(JSON.parse(data).type);
+          send(data);
+        },
+      });
+      return upgraded;
+    },
+  });
+  const served = await serveHandler(fixture, handler);
+  return {
+    trace,
+    async replay(change?: () => Promise<void>): Promise<WsClient> {
+      const client = connected(
+        await connectWebSocket(served.url, {
+          headers: new Headers({ cookie: fixture.cookie }),
+        }),
+      );
+      frameOfType(await nextFrame(client), "hello");
+      trace.length = 0;
+      betweenPages = change;
+      await client.send(
+        subscribeFrame(
+          crypto.randomUUID(),
+          [{ type: "task", id: fixture.taskId }],
+          "0",
+        ),
+      );
+      return client;
+    },
+    shutdown: () => served.shutdown(),
+  };
+}
+
+async function nextSequences(client: WsClient): Promise<string[]> {
+  const frame = frameOfType(await nextFrame(client), "events");
+  return frame.events.map(({ sequence }) => sequence);
+}
+
+Deno.test(
+  "sends the first replay page before reading the later pages",
+  async (test) => {
+    const fixture = await openSocketFixture();
+    let probe: Awaited<ReturnType<typeof openReplayProbe>> | undefined;
+    try {
+      const sequences: string[] = [];
+      for (let version = 1; version <= 4; version++) {
+        const inserted = await fixture.insertDomainEvent({
+          eventType: "tasks.updated",
+          aggregateVersion: version,
+        });
+        sequences.push(inserted.sequence);
+      }
+      probe = await openReplayProbe(fixture);
+      const { trace, replay } = probe;
+
+      await test.step("keeps the page order and the per-tick bound", async () => {
+        const client = await replay();
+        try {
+          assertEquals(await nextSequences(client), [sequences[0]]);
+          assertEquals(
+            trace.slice(0, trace.indexOf("events")),
+            ["scan"],
+          );
+          assertEquals(await nextSequences(client), [sequences[1]]);
+          assertEquals(await nextSequences(client), [sequences[2]]);
+          frameOfType(await nextFrame(client), "cursor");
+          assertEquals(await nextSequences(client), [sequences[3]]);
+          frameOfType(await nextFrame(client), "cursor");
+        } finally {
+          await client.close();
+        }
+      });
+
+      await test.step(
+        "resets when retention passes the replay between pages",
+        async () => {
+          const client = await replay(async () => {
+            await fixture.pgDatabase.query(
+              `update bakery.event_clock
+                  set retained_from_seq = next_seq
+                where organization_id = $1 and stream = 'domain_events'`,
+              [fixture.organizationId],
+            );
+          });
+          try {
+            assertEquals(await nextSequences(client), [sequences[0]]);
+            const reset = frameOfType(
+              await nextFrame(client),
+              "reset_required",
+            );
+            assertEquals(reset.reason, "cursor_expired");
+            await assertRejects(
+              () => client.next(300),
+              Error,
+              "WEBSOCKET_READ_TIMEOUT",
+            );
+          } finally {
+            await client.close();
+            await fixture.pgDatabase.query(
+              `update bakery.event_clock
+                  set retained_from_seq = 1
+                where organization_id = $1 and stream = 'domain_events'`,
+              [fixture.organizationId],
+            );
+          }
+        },
+      );
+
+      await test.step(
+        "withholds the later pages from access revoked between pages",
+        async () => {
+          const setRole = async (role: string): Promise<void> => {
+            await fixture.pgDatabase.query(
+              `update bakery.organization_memberships
+                  set role = $3
+                where organization_id = $1 and principal_id = $2`,
+              [fixture.organizationId, fixture.principalId, role],
+            );
+          };
+          const previous = await fixture.pgDatabase.query<{ role: string }>(
+            `select role from bakery.organization_memberships
+              where organization_id = $1 and principal_id = $2`,
+            [fixture.organizationId, fixture.principalId],
+          );
+          const client = await replay(() => setRole("viewer"));
+          try {
+            assertEquals(await nextSequences(client), [sequences[0]]);
+            const reset = frameOfType(
+              await nextFrame(client),
+              "reset_required",
+            );
+            assertEquals(reset.reason, "scope_revoked");
+            const closed = await client.next(2_000);
+            assert(typeof closed !== "string");
+            assertEquals(closed.code, 1008);
+          } finally {
+            await client.close();
+            await setRole(previous.rows[0]!.role);
+          }
+        },
+      );
+
+      await test.step(
+        "applies the first read's checks to the later pages",
+        async () => {
+          const signed = fixture.cookie.slice(
+            "better-auth.session_token=".length,
+          );
+          const token = signed.slice(0, signed.lastIndexOf("."));
+          const client = await replay(async () => {
+            const ended = await fixture.pgDatabase.query(
+              "delete from public.session where token = $1",
+              [token],
+            );
+            assertEquals(ended.rowCount, 1);
+          });
+          try {
+            assertEquals(await nextSequences(client), [sequences[0]]);
+            const refused = frameOfType(await nextFrame(client), "problem");
+            assertEquals(refused.problem.code, "AUTH_INVALID");
+            const closed = await client.next(2_000);
+            assert(typeof closed !== "string");
+            assertEquals(closed.code, 1008);
+          } finally {
+            await client.close();
+          }
+        },
+      );
+    } finally {
+      await probe?.shutdown();
+      await closeSocketFixture(fixture);
+    }
+  },
+);

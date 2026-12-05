@@ -34,6 +34,7 @@ import {
   assertActionAgentPolicy,
   assertActionInput,
   carriesPlanRuntime,
+  endSessionsOfEndedSteps,
   type PgDatabase,
   type PgTransactionClient,
   projectionOutputOf,
@@ -1666,6 +1667,10 @@ async function projectFailure(
         stepError,
       ],
   );
+  await endSessionsOfEndedSteps(transaction, {
+    organizationId: row.organizationId,
+    runId: row.runId,
+  });
   await projectRunEnd(
     transaction,
     row,
