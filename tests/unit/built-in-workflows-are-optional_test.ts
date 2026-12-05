@@ -49,7 +49,7 @@ Deno.test("without a repository, a built-in that needs one is listed with no ver
     WORKFLOW_PRESETS.filter((preset) => !presetNeedsRepository(preset)).map((
       preset,
     ) => preset.id),
-    ["content-factory"],
+    ["content-factory", "video-factory"],
   );
   const handlers = createWorkflowPresetHandlers({ presets: needingOne });
   const context = {

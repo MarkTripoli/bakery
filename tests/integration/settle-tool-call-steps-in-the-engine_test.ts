@@ -17,7 +17,9 @@ import {
   GITHUB_ACTION,
   GITHUB_ARGS,
   seededEffectRig,
+  testBroker,
 } from "../helpers/external-effects.ts";
+import type { ProviderRequestPort } from "../../apps/server/src/modules/catalog/integration-gate.ts";
 
 // #435 slice 1. A tool.call step is settled by the engine in its admission, like
 // a delivery step: no worker job, the call made as the person who started the run
@@ -31,6 +33,9 @@ async function atTheToolCall(
   fixture: WorkerFixture,
   github: FakeGithub,
   effects: EffectOptions = {},
+  broker?: (
+    rig: Awaited<ReturnType<typeof seededEffectRig>>,
+  ) => ProviderRequestPort,
 ) {
   const rig = await seededEffectRig(
     fixture.pgDatabase,
@@ -64,7 +69,7 @@ async function atTheToolCall(
   const runner = createToolCallStepRunner({
     database: fixture.pgDatabase,
     registry: deps.registry,
-    providerRequests: deps.providerRequests!,
+    providerRequests: broker?.(rig) ?? deps.providerRequests!,
     snapshots: deps.snapshots,
     effects,
   });
@@ -231,7 +236,7 @@ Deno.test("canceling a pending tool.call settles both cost reservations before t
     ]);
   }));
 
-Deno.test("a tool.call write the provider refuses fails the step with a fixed code (#435)", () =>
+Deno.test("a tool.call write the provider refuses with a 422 fails the step and charges nothing (#435)", () =>
   withWorkerFixture(async (fixture) => {
     const github = fakeGithub();
     github.post = { status: 422 };
@@ -247,7 +252,48 @@ Deno.test("a tool.call write the provider refuses fails the step with a fixed co
     assertEquals(effects.length, 1);
     assertEquals(effects[0].status, "failed");
     assertEquals(await reservationsOf(fixture, seeded.job.runId), [
-      { status: "settled", reserved: "0.100000", settled: "0.100000" },
-      { status: "settled", reserved: "0.100000", settled: "0.100000" },
+      { status: "settled", reserved: "0.100000", settled: "0.000000" },
+      { status: "settled", reserved: "0.100000", settled: "0.000000" },
     ]);
+  }));
+
+Deno.test("a tool.call the broker refuses before writing the request frees the hold", () =>
+  withWorkerFixture(async (fixture) => {
+    const github = fakeGithub();
+    const { seeded, repository } = await atTheToolCall(
+      fixture,
+      github,
+      {},
+      (rig) =>
+        testBroker({
+          ...rig,
+          port: {
+            loads: 0,
+            load: async (key) => {
+              const snapshot = await rig.port.load(key);
+              if (snapshot === null) return null;
+              return {
+                ...snapshot,
+                connection: { ...snapshot.connection, providerPermissions: {} },
+              };
+            },
+          },
+        }, github).broker,
+    );
+    const key = await repository.findNext(seeded.job.runId, seeded.owner);
+    assert(key !== undefined);
+    await repository.admit(key, seeded.owner);
+    assertEquals(github.posts(), 0);
+    const flag = await fixture.pgDatabase.query<{ sent: boolean }>(
+      "select coalesce(dispatch ? 'toolCallSentAt', false) as sent from bakery.run_steps where run_id = $1 and step_key = 'comment'",
+      [seeded.job.runId],
+    );
+    assertEquals(flag.rows[0]?.sent, false);
+    assertEquals((await step(fixture, seeded.job.runId)).status, "failed");
+    assertEquals(
+      (await reservationsOf(fixture, seeded.job.runId)).map((row) =>
+        row.settled
+      ),
+      ["0.000000", "0.000000"],
+    );
   }));

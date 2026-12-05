@@ -1049,6 +1049,29 @@ export const clientManifest = {
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/runs/{id}/media",
+      "action": "runs.media",
+      "access": "Developer",
+      "permission": "run:read",
+      "input": "IdPath",
+      "output": "RunMedia",
+      "event": "",
+      "mcp": "bakery_runs_media",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/output-streams",
       "action": "output.streams.list",
       "access": "Developer",
@@ -22171,6 +22194,7 @@ export const clientManifest = {
             "runSteps.list",
             "runActivity.list",
             "runSteps.given",
+            "runs.media",
             "output.streams.list",
             "output.streams.read",
             "runs.controlCapabilities",
@@ -23961,7 +23985,8 @@ export const clientManifest = {
             "deliver-lean",
             "deliver-full",
             "deliver-prd",
-            "content-factory"
+            "content-factory",
+            "video-factory"
           ]
         },
         "gates": {
@@ -23971,6 +23996,12 @@ export const clientManifest = {
             "plan",
             "none"
           ]
+        },
+        "mediaConnectionId": {
+          "description": "Integration connection that serves the media tools of a preset run that makes media (the Video Factory). Needed when more than one connection offers every required tool; omitted means the one connection that does. It must be an enabled organization connection offering every required tool, otherwise 409 media_connection_unusable listing the required tools and the usable connections. Accepted only with a presetId whose definition declares a media input, otherwise 422 media_connection_not_accepted.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "workflowId": {
           "description": "Workflow definition whose active published version this run starts; admission pins that exact version id and rejects code-owned preset definitions. Exactly one of workflowVersionId, presetId and workflowId must be supplied.",
@@ -43956,6 +43987,7 @@ export const clientManifest = {
                   "review",
                   "log",
                   "image",
+                  "video",
                   "patch",
                   "attachment",
                   "other"
@@ -55217,6 +55249,7 @@ export const clientManifest = {
                   "runSteps.list",
                   "runActivity.list",
                   "runSteps.given",
+                  "runs.media",
                   "output.streams.list",
                   "output.streams.read",
                   "runs.controlCapabilities",
@@ -64083,6 +64116,7 @@ export const clientManifest = {
             "review",
             "log",
             "image",
+            "video",
             "patch",
             "attachment",
             "other"
@@ -82996,6 +83030,7 @@ export const clientManifest = {
             "runSteps.list",
             "runActivity.list",
             "runSteps.given",
+            "runs.media",
             "output.streams.list",
             "output.streams.read",
             "runs.controlCapabilities",
@@ -88948,6 +88983,39 @@ export const clientManifest = {
             }
           ],
           "description": "ActionResult.result may be null in this transport value."
+        },
+        "artifacts": {
+          "description": "The artifact version a tool.call step saved the file its tool returned as, under the step's one declared output; present only on such a step.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "artifactId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "ActionResult.artifacts[].artifactId immutable artifact identifier."
+              },
+              "versionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "ActionResult.artifacts[].versionId immutable artifact-version identifier."
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "ActionResult.artifacts[].sha256 lowercase content digest."
+              }
+            },
+            "required": [
+              "artifactId",
+              "versionId",
+              "sha256"
+            ],
+            "additionalProperties": false,
+            "description": "The artifact version a tool.call step saved the file its tool returned as, under the step's one declared output; present only on such a step. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -106574,7 +106642,8 @@ export const clientManifest = {
                   "deliver-lean",
                   "deliver-full",
                   "deliver-prd",
-                  "content-factory"
+                  "content-factory",
+                  "video-factory"
                 ],
                 "description": "Stable preset identifier accepted by runs.create presetId."
               },
@@ -106672,7 +106741,9 @@ export const clientManifest = {
                             "default_writer_agent_unset",
                             "default_writer_agent_unusable",
                             "default_reviewer_agent_unset",
-                            "default_reviewer_agent_unusable"
+                            "default_reviewer_agent_unusable",
+                            "media_connection_missing",
+                            "media_connection_ambiguous"
                           ],
                           "description": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository. Each array item follows this format."
                         },
@@ -106691,6 +106762,88 @@ export const clientManifest = {
                             "description": "Null indicates that the value is unavailable."
                           }
                         ]
+                      },
+                      "availableBudgetUsd": {
+                        "description": "The run budget, in US dollars, this verdict was judged against, so a refusal can say how much there is beside how much is needed; present exactly when reasons include budget_below_reservation.",
+                        "type": "string",
+                        "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
+                      },
+                      "turnedOffAgent": {
+                        "description": "The agent that is turned off, so a refusal can name it and link to it; present when reasons include coding_agent_disabled or a default writer or reviewer agent that is turned off, and absent otherwise.",
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Agent definition id, the one the agent page at /library/agents/{id} opens."
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The agent's display name."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "media": {
+                        "description": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media.",
+                        "type": "object",
+                        "properties": {
+                          "connections": {
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                                  "description": "Integration connection id that runs.create mediaConnectionId accepts."
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 65536,
+                                  "description": "The connection label an administrator gave it."
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. Each array item follows this format."
+                            },
+                            "description": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one. WorkflowPresetMedia.connections must contain at most 50 items."
+                          },
+                          "missingToolCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it. WorkflowPresetMedia.missingToolCount must be at least 0."
+                          },
+                          "tools": {
+                            "maxItems": 32,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Names of the media tools the preset calls, sorted. Each array item follows this format."
+                            },
+                            "description": "Names of the media tools the preset calls, sorted. WorkflowPresetMedia.tools must contain at most 32 items."
+                          }
+                        },
+                        "required": [
+                          "connections",
+                          "missingToolCount",
+                          "tools"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -126979,6 +127132,35 @@ export const clientManifest = {
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                 "description": "When the entry or its current version last changed."
               },
+              "durationMs": {
+                "description": "StorageFolderItem.durationMs may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How long the current version plays, in milliseconds, when the probe measured it; null for anything without a duration. StorageFolderItem.durationMs must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "madeByStepKey": {
+                "description": "StorageFolderItem.madeByStepKey may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The key of the run step that made the current version; null when no run step made it. StorageFolderItem.madeByStepKey must contain at most 200 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "canAddFiles": {
                 "type": "boolean",
                 "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
@@ -127562,6 +127744,35 @@ export const clientManifest = {
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "description": "When the entry or its current version last changed."
+            },
+            "durationMs": {
+              "description": "StorageFolderItem.durationMs may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "How long the current version plays, in milliseconds, when the probe measured it; null for anything without a duration. StorageFolderItem.durationMs must be at least 0."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "madeByStepKey": {
+              "description": "StorageFolderItem.madeByStepKey may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "The key of the run step that made the current version; null when no run step made it. StorageFolderItem.madeByStepKey must contain at most 200 characters."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             },
             "canAddFiles": {
               "type": "boolean",
@@ -140865,6 +141076,353 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved."
+    },
+    "RunMedia": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The run this describes."
+        },
+        "capUsd": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+          "description": "The run's budget cap in US dollars; the run stops before spending past it."
+        },
+        "spentUsd": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+          "description": "What the run has spent so far in US dollars: settled media and agent costs, plus what open calls still hold."
+        },
+        "recutLimit": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "How many re-cuts the preset allows after the first cut; a change request past it ends the run without publishing. Null when the preset has no re-cut loop. RunMedia.recutLimit must be at least 0."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RunMedia.recutLimit may be null in this transport value."
+        },
+        "stoppedAtCap": {
+          "type": "boolean",
+          "description": "True only when the run ended because a step was refused for going over the cost cap."
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "maxLength": 64,
+                "description": "Which stage this is: a stage key the run's preset declares. RunMediaStage.key must contain at most 64 characters."
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "running",
+                  "done",
+                  "failed",
+                  "skipped"
+                ],
+                "description": "waiting before any of its steps start; running while one runs or waits; done when they all finished; failed when one failed; skipped when the run will not reach it."
+              }
+            },
+            "required": [
+              "key",
+              "state"
+            ],
+            "additionalProperties": false,
+            "description": "The stages the run's preset declares, in order, each with its state now. Each array item follows this format."
+          },
+          "description": "The stages the run's preset declares, in order, each with its state now."
+        },
+        "scenes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The scene's place in the storyboard, from 1. RunMediaScene.number must be at least 1."
+              },
+              "shows": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "What the scene shows: the title of its storyboard heading, or null before its clip starts. RunMediaScene.shows must contain at most 200 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaScene.shows may be null in this transport value."
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "rendering",
+                  "ready",
+                  "failed"
+                ],
+                "description": "waiting before its clip starts; rendering while the provider makes it; ready once the clip is back; failed when the clip failed."
+              },
+              "startedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When the clip started, or null before it has."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaScene.startedAt may be null in this transport value."
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "Why the clip failed, or null unless it did. RunMediaScene.reason must contain at most 2000 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaScene.reason may be null in this transport value."
+              },
+              "durationMs": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "The clip's length in milliseconds when the provider reported it, else null. RunMediaScene.durationMs must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaScene.durationMs may be null in this transport value."
+              },
+              "costUsd": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
+                    "description": "What the clip cost in US dollars once settled, else what it holds, or null before it reserves anything."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaScene.costUsd may be null in this transport value."
+              }
+            },
+            "required": [
+              "number",
+              "shows",
+              "state",
+              "startedAt",
+              "reason",
+              "durationMs",
+              "costUsd"
+            ],
+            "additionalProperties": false,
+            "description": "One row per repeated item the preset declares, such as a storyboard scene, in order, each with its step's state. Each array item follows this format."
+          },
+          "description": "One row per repeated item the preset declares, such as a storyboard scene, in order, each with its step's state."
+        },
+        "cuts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "Which cut this is, from 1 for the first render. RunMediaCut.number must be at least 1."
+              },
+              "artifactId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The video artifact the cut is a version of; the player reads the version through it."
+              },
+              "artifactVersionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The artifact version holding the cut; read its bytes at /v1/artifact-versions/{id}/content."
+              },
+              "publicationStatus": {
+                "type": "string",
+                "enum": [
+                  "current",
+                  "staged",
+                  "refused"
+                ],
+                "description": "current once its checks passed; staged while the probe has not answered; refused when a check refused it."
+              },
+              "durationMs": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "The cut's length in milliseconds as the probe measured it, or null before it has. RunMediaCut.durationMs must be at least 0."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaCut.durationMs may be null in this transport value."
+              },
+              "sizeBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The cut's size in bytes. RunMediaCut.sizeBytes must be at least 0."
+              },
+              "mediaType": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "The cut's media type, for example video/mp4. RunMediaCut.mediaType must contain at most 200 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaCut.mediaType may be null in this transport value."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "When the cut was rendered."
+              },
+              "decision": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "request_changes",
+                      "reject"
+                    ],
+                    "description": "The approver's decision on this cut, or null while nobody has decided."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaCut.decision may be null in this transport value."
+              },
+              "decidedBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The principal who decided on this cut, or null while nobody has decided."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaCut.decidedBy may be null in this transport value."
+              },
+              "decidedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When the approver decided on this cut, or null while nobody has decided."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaCut.decidedAt may be null in this transport value."
+              },
+              "decisionNote": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 8000,
+                    "description": "The note the approver left with the decision, such as what to change, or null when there is none. RunMediaCut.decisionNote must contain at most 8000 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunMediaCut.decisionNote may be null in this transport value."
+              }
+            },
+            "required": [
+              "number",
+              "artifactId",
+              "artifactVersionId",
+              "publicationStatus",
+              "durationMs",
+              "sizeBytes",
+              "mediaType",
+              "createdAt",
+              "decision",
+              "decidedBy",
+              "decidedAt",
+              "decisionNote"
+            ],
+            "additionalProperties": false,
+            "description": "Every rendered cut of the run's media, newest first. Each array item follows this format."
+          },
+          "description": "Every rendered cut of the run's media, newest first."
+        }
+      },
+      "required": [
+        "runId",
+        "capUsd",
+        "spentUsd",
+        "recutLimit",
+        "stoppedAtCap",
+        "stages",
+        "scenes",
+        "cuts"
+      ],
+      "additionalProperties": false,
+      "description": "A media run read for its task page: spend against the cap, the stages its preset declares, each repeated item and every rendered cut."
     }
   }
 } as const;

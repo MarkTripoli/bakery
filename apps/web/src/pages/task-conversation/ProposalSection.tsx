@@ -143,7 +143,7 @@ export function UnplacedProposals(
         </UI.PaneSection>
       );
   }
-  if (query.isError) {
+  if (query.data === undefined) {
     return (
       <UI.PaneSection data-ui-region="proposals-error">
         <UI.InlineNotice

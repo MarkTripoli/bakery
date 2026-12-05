@@ -546,6 +546,8 @@ export async function issuesFixture(page: Page, options: Options = {}) {
           body: JSON.stringify({
             ...JSON.parse(problem(409, "STATE_CONFLICT").body),
             reason: "ticket_not_ready",
+            detail:
+              "availability:required_check_missing preset:content-factory",
             issues: [{
               path: ["preset"],
               message: "preset setup required",

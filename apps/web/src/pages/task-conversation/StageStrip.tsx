@@ -9,10 +9,10 @@ import {
 
 export type StageStripProps = Readonly<{
   stages: readonly StageId[];
-  current: StageId;
+  current: StageId | null;
   ending?: StageEnding;
+  stopped?: boolean;
   wait: (stage: StageId) => StageWait;
-  /** Phone chips with a summary line instead of the stage cards. */
   compact?: boolean;
   people?: readonly Person[];
   planning?: PlanningOnlyControl;
@@ -46,6 +46,7 @@ export function StageStrip(
     stages,
     current,
     ending,
+    stopped = false,
     wait,
     planning,
   }: StageStripProps,
@@ -67,12 +68,16 @@ export function StageStrip(
           ? (
             <>
               <UI.Text variant={tone ? SUMMARY_VARIANT[tone] : "captionInk"}>
-                {`${t(`tasks.conversation.stage.${current}`)} · ${
-                  ended ??
-                    (wait(current) === "human_approval"
-                      ? t("tasks.conversation.stage.waitsApproval")
-                      : t("tasks.conversation.stage.automatic"))
-                }`}
+                {stopped
+                  ? t("tasks.conversation.stage.stopped")
+                  : current === null
+                  ? t("tasks.conversation.stage.allDone")
+                  : `${t(`tasks.conversation.stage.${current}`)} · ${
+                    ended ??
+                      (wait(current) === "human_approval"
+                        ? t("tasks.conversation.stage.waitsApproval")
+                        : t("tasks.conversation.stage.automatic"))
+                  }`}
               </UI.Text>
               <UI.Text variant="caption">
                 {t("tasks.conversation.participants.heading", {
@@ -101,7 +106,9 @@ export function StageStrip(
             title: compact
               ? name
               : stage !== current
-              ? t("tasks.conversation.stage.title", { number, name })
+              ? current === null && !stopped
+                ? t("tasks.conversation.stage.titleDone", { number, name })
+                : t("tasks.conversation.stage.title", { number, name })
               : ended === undefined
               ? t("tasks.conversation.stage.titleCurrent", { number, name })
               : t("tasks.conversation.stage.titleEnded", {

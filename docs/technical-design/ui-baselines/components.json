@@ -1,5 +1,5 @@
 {
-  "revision": "b7d6b5615be99820ff924b4e97a1c37e8a246aa72622b4c95c5b6b34367454bd",
+  "revision": "1cd3eab09f3a31689d722ae0a2d9f5968f8685cb9744fd2b16ca9826da3626c6",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -26403,6 +26403,119 @@
           "desktop-light-fine"
         ]
       }
+    },
+    {
+      "id": "ui.mediaPoster",
+      "name": "MediaPoster",
+      "description": "A 48 px muted box with a film glyph that stands in for a video's poster frame until one exists.",
+      "level": "atom",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Atoms/MediaPoster",
+      "usage": {
+        "whenToUse": "A 48 px muted box with a film glyph that stands in for a video's poster frame until one exists.",
+        "whenNotToUse": "Show a real image with Avatar or the artifact preview once a poster frame exists.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "img",
+        "accessibleName": "aria-label",
+        "keyboard": [],
+        "notes": "Decorative without a label; with one it is an image named by it."
+      },
+      "tokens": [
+        "--color-fg-muted",
+        "--color-surface-subtle",
+        "--radius-control",
+        "--space-12"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "A 48 px muted box with a film glyph that stands in for a video's poster frame until one exists.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.mediaPoster.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.mediaPoster.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.mediaPoster.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX ruling on issue 442, not in Paper."
     }
   ],
   "compositions": [

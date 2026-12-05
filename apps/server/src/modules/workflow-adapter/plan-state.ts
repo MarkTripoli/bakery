@@ -158,6 +158,24 @@ export type DeclaredDocumentSlot = Readonly<
   { action: string; slot: WorkflowOutputSlot }
 >;
 
+export type DeclaredDocumentOutput = Readonly<{ name: string; kind: string }>;
+
+export function declaredDocumentOutputOf(
+  document: WorkflowSemanticDocument,
+  stepKey: string,
+): DeclaredDocumentOutput | undefined {
+  let qualifiedId: string;
+  try {
+    qualifiedId = parseStepKey(stepKey).qualifiedId;
+  } catch {
+    return undefined;
+  }
+  const slot = documentOutputSlotsOf(document).get(qualifiedId)?.slot;
+  return slot === undefined
+    ? undefined
+    : { name: slot.name, kind: slot.kind ?? slot.name };
+}
+
 export function documentOutputSlotsOf(
   document: WorkflowSemanticDocument,
 ): ReadonlyMap<string, DeclaredDocumentSlot> {

@@ -10,6 +10,10 @@ import {
   type DeliverTemplateId,
 } from "./deliver-templates.ts";
 import { CONTENT_FACTORY_DEFINITION } from "./content-factory-template.ts";
+import {
+  VIDEO_FACTORY_DEFINITION,
+  VIDEO_FACTORY_MEDIA_READ,
+} from "./video-factory-template.ts";
 
 export const WORKFLOW_PRESET_IDS = Object.freeze(
   [
@@ -20,6 +24,7 @@ export const WORKFLOW_PRESET_IDS = Object.freeze(
     "deliver-full",
     "deliver-prd",
     "content-factory",
+    "video-factory",
   ] as const,
 );
 
@@ -57,6 +62,13 @@ export type WorkflowPresetDocument = Readonly<{
     >
   >;
   steps: readonly Readonly<Record<string, unknown>>[];
+}>;
+
+export type PresetMediaRead = Readonly<{
+  stages: readonly string[];
+  stepStages: Readonly<Record<string, string>>;
+  repeated: Readonly<{ group: string; step: string }> | null;
+  recutLimit: number | null;
 }>;
 
 /** The flat form, under the name every reader knows it by today. */
@@ -140,6 +152,7 @@ export type WorkflowPresetDefinition = Readonly<{
    * stage can wait for a human today; the others run automatically.
    */
   stages: readonly WorkflowStageDefinition[];
+  media?: PresetMediaRead;
 }>;
 
 /** Longest instruction text, in UTF-16 code units, the implement step accepts. */
@@ -572,12 +585,28 @@ function contentFactoryPreset(): WorkflowPresetDefinition {
   });
 }
 
+function videoFactoryPreset(): WorkflowPresetDefinition {
+  return Object.freeze({
+    id: "video-factory",
+    revision: 1,
+    slug: "preset:video-factory",
+    nameKey: "workflowPresets.videoFactory.name",
+    defaultBudgetLimitUsd: "20.00",
+    digest: "3115f999aaa09498ee7d1ccb814d78c96488e456474f1c4ab90749387c23298e",
+    sourceYaml: JSON.stringify(VIDEO_FACTORY_DEFINITION, null, 2),
+    spec: VIDEO_FACTORY_DEFINITION,
+    stages: Object.freeze([]),
+    media: VIDEO_FACTORY_MEDIA_READ,
+  });
+}
+
 export const WORKFLOW_PRESETS: readonly WorkflowPresetDefinition[] = Object
   .freeze([
     FIXED_CODING_PRESET,
     FIXED_CODING_REVIEWED_PRESET,
     ...DELIVER_TEMPLATE_IDS.map(deliverPreset),
     contentFactoryPreset(),
+    videoFactoryPreset(),
   ]);
 
 export function workflowPresetById(
