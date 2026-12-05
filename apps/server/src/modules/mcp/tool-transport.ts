@@ -143,7 +143,6 @@ export function createRemoteMcpToolTransport(deps: {
           : { authorization: `Bearer ${prepared.token}` }),
       };
       let headers = base;
-      await input.onSend?.();
       const post = async (payload: Record<string, unknown>) => {
         const result = await deps.transport({
           endpoint: prepared.endpoint,
@@ -193,6 +192,7 @@ export function createRemoteMcpToolTransport(deps: {
           : { "mcp-session-id": init.response.sessionId }),
       };
       await post({ method: "notifications/initialized" });
+      await input.onSend?.();
       const called = await call(2, "tools/call", {
         name: input.toolName,
         arguments: input.arguments,

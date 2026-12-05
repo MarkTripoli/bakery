@@ -76,15 +76,88 @@ export function sceneState(status: string): SceneState {
   return "waiting";
 }
 
+export type WorkflowOrigin = Readonly<{
+  kind: string | null;
+  catalogKey: string | null;
+}>;
+
+function presetFor(
+  origin: WorkflowOrigin,
+  presets: readonly WorkflowPresetDefinition[],
+): WorkflowPresetDefinition | null {
+  if (origin.kind !== "catalog" || origin.catalogKey === null) return null;
+  return presets.find((candidate) => candidate.id === origin.catalogKey) ??
+    null;
+}
+
 export function mediaReadFor(
-  workflowName: string | null,
+  origin: WorkflowOrigin,
   presets: readonly WorkflowPresetDefinition[] = WORKFLOW_PRESETS,
 ): PresetMediaRead | null {
-  const preset = presets.find((candidate) =>
-    "name" in candidate.spec && candidate.spec.name === workflowName
-  );
-  const media = preset?.media;
+  const media = presetFor(origin, presets)?.media;
   return media !== undefined && media.stages.length > 0 ? media : null;
+}
+
+function approvalGatesOf(steps: unknown, gates: Map<string, string>): void {
+  if (!Array.isArray(steps)) return;
+  for (const step of steps) {
+    const id = field(step, ["id"]);
+    const needs = field(step, ["needs"]);
+    if (
+      field(step, ["uses"]) === "human.approval" && typeof id === "string" &&
+      Array.isArray(needs) && needs.length === 1 &&
+      typeof needs[0] === "string"
+    ) {
+      gates.set(id, needs[0]);
+    }
+    approvalGatesOf(field(step, ["repeat", "steps"]), gates);
+    approvalGatesOf(field(step, ["forEach", "steps"]), gates);
+  }
+}
+
+export function approvalGates(spec: unknown): ReadonlyMap<string, string> {
+  const gates = new Map<string, string>();
+  approvalGatesOf(field(spec, ["steps"]), gates);
+  return gates;
+}
+
+export function gatedStepKey(
+  approvalStepKey: string,
+  gates: ReadonlyMap<string, string>,
+): string | null {
+  const base = baseStepKey(approvalStepKey);
+  const gated = gates.get(base);
+  if (gated === undefined) return null;
+  const dot = approvalStepKey.lastIndexOf(".");
+  return dot === -1 ? gated : approvalStepKey.slice(0, dot + 1) + gated;
+}
+
+type CutRow = Readonly<{ id: string; step_key: string; created_at: Date }>;
+
+type DecisionRow = Readonly<{
+  step_key: string | null;
+  decision: "approve" | "request_changes" | "reject";
+  decided_by: string | null;
+  decided_at: Date;
+  decision_comment: string | null;
+}>;
+
+export function decisionsByCut(
+  cuts: readonly CutRow[],
+  decisions: readonly DecisionRow[],
+  gates: ReadonlyMap<string, string>,
+): ReadonlyMap<string, DecisionRow> {
+  const byCut = new Map<string, DecisionRow>();
+  for (const decision of decisions) {
+    if (decision.step_key === null) continue;
+    const gated = gatedStepKey(decision.step_key, gates);
+    const cut = cuts.filter((candidate) =>
+      candidate.step_key === gated &&
+      candidate.created_at.getTime() <= decision.decided_at.getTime()
+    ).at(-1);
+    if (cut !== undefined) byCut.set(cut.id, decision);
+  }
+  return byCut;
 }
 
 export function mediaStages(
@@ -196,7 +269,10 @@ export function stoppedAtCap(
 
 export function plainReason(message: string): string | null {
   const plain = message
-    .replace(/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*:\s*/, "")
+    .replace(
+      /^([A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*):\s*/,
+      (whole, code: string) => isOwnCode(code) ? "" : whole,
+    )
     .replace(
       /\s*\(([A-Za-z0-9_]+)\)(?=[.!?]?\s*$)/,
       (whole, code: string) => isOwnCode(code) ? "" : whole,
@@ -208,14 +284,17 @@ export function plainReason(message: string): string | null {
 const OWN_CODES: ReadonlySet<string> = new Set([
   ...EFFECT_FAILURE_CODES,
   ...MCP_TOOL_CALL_FAILURES,
+  ...MCP_TOOL_CALL_FAILURES.map((reason) => "tool_call_mcp_" + reason),
   ...TOOL_CALL_FAILURES.map((code) => code.toLowerCase()),
   "tool_call_effect_failed",
 ]);
 
-const OWN_CODE_SHAPE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
-
 function isOwnCode(text: string): boolean {
-  return OWN_CODE_SHAPE.test(text) || OWN_CODES.has(text);
+  const lower = text.toLowerCase();
+  return OWN_CODES.has(lower) ||
+    TOOL_CALL_FAILURES.some((code) =>
+      lower.startsWith(code.toLowerCase() + "_")
+    );
 }
 
 export const CREDENTIAL_REVOKED_SCENE_REASON =
@@ -248,20 +327,31 @@ export async function readRunMedia(
   organizationId: string,
   runId: string,
 ): Promise<RunMedia> {
-  const run = (await transaction.query<
-    { status: string; budget_limit_usd: string; name: string | null }
-  >(
+  const run = (await transaction.query<{
+    status: string;
+    budget_limit_usd: string;
+    origin_kind: string | null;
+    origin_catalog_key: string | null;
+    spec: unknown;
+  }>(
     `select run.status, run.budget_limit_usd::text as budget_limit_usd,
-            version.normalized_spec ->> 'name' as name
+            definition.origin_kind, definition.origin_catalog_key,
+            version.normalized_spec as spec
        from bakery.workflow_runs run
        left join bakery.workflow_versions version
          on version.organization_id = run.organization_id
         and version.id = run.workflow_version_id
+       left join bakery.workflow_definitions definition
+         on definition.organization_id = version.organization_id
+        and definition.id = version.workflow_id
       where run.organization_id = $1 and run.id = $2`,
     [organizationId, runId],
   )).rows[0];
   if (!run) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  const media = mediaReadFor(run.name);
+  const media = mediaReadFor({
+    kind: run.origin_kind,
+    catalogKey: run.origin_catalog_key,
+  });
   if (media === null) {
     throw new StandardError({
       code: "STATE_CONFLICT",
@@ -321,6 +411,7 @@ export async function readRunMedia(
   );
   const cuts = (await transaction.query<{
     id: string;
+    step_key: string;
     artifact_id: string;
     publication_status: string;
     duration_ms: string | null;
@@ -328,7 +419,8 @@ export async function readRunMedia(
     media_type: string | null;
     created_at: Date;
   }>(
-    `select version.id, version.artifact_id, version.publication_status,
+    `select version.id, step.step_key, version.artifact_id,
+            version.publication_status,
             probe.duration_ms::text as duration_ms,
             version.size_bytes::text as size_bytes, version.media_type,
             version.created_at
@@ -348,14 +440,9 @@ export async function readRunMedia(
       order by version.created_at, version.id`,
     [organizationId, runId],
   )).rows;
-  const decisions = (await transaction.query<{
-    decision: "approve" | "request_changes" | "reject";
-    decided_by: string | null;
-    decided_at: Date;
-    decision_comment: string | null;
-  }>(
-    `select question.decision, question.decided_by, question.decided_at,
-            question.decision_comment
+  const decisions = (await transaction.query<DecisionRow>(
+    `select question.step_key, question.decision, question.decided_by,
+            question.decided_at, question.decision_comment
        from bakery.questions question
       where question.organization_id = $1 and question.run_id = $2
         and question.kind = 'approval'
@@ -366,6 +453,7 @@ export async function readRunMedia(
     [organizationId, runId],
   )).rows;
   const titles = storyboardTitles(steps);
+  const decided = decisionsByCut(cuts, decisions, approvalGates(run.spec));
   return contractSchemas.RunMedia.parse({
     runId,
     capUsd: run.budget_limit_usd,
@@ -396,19 +484,22 @@ export async function readRunMedia(
         costUsd: step.cost_usd,
       };
     }),
-    cuts: cuts.map((cut, index) => ({
-      number: index + 1,
-      artifactId: cut.artifact_id,
-      artifactVersionId: cut.id,
-      publicationStatus: cut.publication_status,
-      durationMs: cut.duration_ms === null ? null : Number(cut.duration_ms),
-      sizeBytes: Number(cut.size_bytes),
-      mediaType: cut.media_type,
-      createdAt: cut.created_at.toISOString(),
-      decision: decisions[index]?.decision ?? null,
-      decidedBy: decisions[index]?.decided_by ?? null,
-      decidedAt: decisions[index]?.decided_at.toISOString() ?? null,
-      decisionNote: decisions[index]?.decision_comment || null,
-    })).reverse(),
+    cuts: cuts.map((cut, index) => {
+      const decision = decided.get(cut.id);
+      return {
+        number: index + 1,
+        artifactId: cut.artifact_id,
+        artifactVersionId: cut.id,
+        publicationStatus: cut.publication_status,
+        durationMs: cut.duration_ms === null ? null : Number(cut.duration_ms),
+        sizeBytes: Number(cut.size_bytes),
+        mediaType: cut.media_type,
+        createdAt: cut.created_at.toISOString(),
+        decision: decision?.decision ?? null,
+        decidedBy: decision?.decided_by ?? null,
+        decidedAt: decision?.decided_at.toISOString() ?? null,
+        decisionNote: decision?.decision_comment || null,
+      };
+    }).reverse(),
   });
 }

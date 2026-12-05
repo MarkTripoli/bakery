@@ -16,7 +16,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { createHash } from "node:crypto";
 import { shot } from "./helpers/real-api.ts";
-import { still } from "./helpers/stills.ts";
+import { still, windowStill } from "./helpers/stills.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 
 registerPageHealth(test);
@@ -6098,7 +6098,10 @@ async function openContentRun(
   page: Page,
   reached: readonly (readonly [key: string, status: string])[],
   overrides: Partial<World> = {},
-  video: Record<string, unknown> | null = null,
+  video:
+    | Record<string, unknown>
+    | null
+    | ((route: Route) => Promise<void> | void) = null,
 ) {
   const state = world({
     task: { ...contentTask, status: "active", currentRunId: runId },
@@ -6160,6 +6163,7 @@ async function openContentRun(
     `**/v1/runs/${runId}/media`,
     async (route) => {
       await videoReadHeld;
+      if (typeof video === "function") return video(route);
       return video === null
         ? route.fulfill({
           status: 409,
@@ -6230,6 +6234,11 @@ async function openContentRun(
 }
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 744;
+
+async function frame(page: Page, name: string) {
+  if (!isPhone(page)) await page.setViewportSize({ width: 1440, height: 900 });
+  await windowStill(page, name);
+}
 
 const stageStrip = (page: Page) =>
   page.locator('[data-ui-region="stage-strip"]');
@@ -6827,6 +6836,62 @@ test.describe("a video task", () => {
     }
   });
 
+  test("a failed video read is retried, then shows an error with Try again, never Written content's stages (#442)", async ({ page }) => {
+    let reads = 0;
+    let failing = true;
+    await openContentRun(
+      page,
+      [["brief", "completed"]],
+      { task: { ...videoTask, status: "active", currentRunId: runId } },
+      (route) => {
+        reads += 1;
+        return failing
+          ? route.fulfill({
+            status: 500,
+            contentType: "application/problem+json",
+            json: problem(500, "INTERNAL"),
+          })
+          : route.fulfill({ json: videoRead() });
+      },
+    );
+    const panel = videoPanel(page);
+    const failed = panel.getByText("The video's progress couldn't be loaded.");
+    await expect(failed).toBeVisible({ timeout: 15_000 });
+    expect(reads).toBeGreaterThan(1);
+    await expect(stageStrip(page)).toHaveCount(0);
+    await expect(videoSpend(page)).toHaveCount(0);
+    await page.mouse.move(5, 5);
+    await frame(page, "task-video-progress-failed");
+    failing = false;
+    await panel.getByRole("button", { name: "Try again" }).click();
+    await expect(failed).toHaveCount(0);
+    await expect(panel.getByText("1 of 4 scenes ready")).toBeVisible();
+    await expect(stageStrip(page)).toContainText("Scenes");
+    await expect(stageStrip(page)).not.toContainText("Draft");
+  });
+
+  test("one dropped video read is retried and the video shows as normal (#442)", async ({ page }) => {
+    let reads = 0;
+    await openContentRun(
+      page,
+      [["brief", "completed"]],
+      { task: { ...videoTask, status: "active", currentRunId: runId } },
+      (route) => {
+        reads += 1;
+        return reads === 1
+          ? route.abort("connectionreset")
+          : route.fulfill({ json: videoRead() });
+      },
+    );
+    await expect(videoPanel(page).getByText("1 of 4 scenes ready"))
+      .toBeVisible();
+    await expect(stageStrip(page)).toContainText("Scenes");
+    await expect(
+      videoPanel(page).getByText("The video's progress couldn't be loaded."),
+    ).toHaveCount(0);
+    expect(reads).toBeGreaterThan(1);
+  });
+
   test("written content shows no video panel (#442)", async ({ page }) => {
     await openContentRun(page, [["brief", "completed"]]);
     await expect(videoPanel(page)).toHaveCount(0);
@@ -6859,6 +6924,7 @@ async function openVideoApproval(
   cuts: readonly ReturnType<typeof videoCut>[],
   probe: Record<string, unknown> | null = null,
   bytes: Buffer = DEMO_WEBM,
+  reads: { cutVersionFails: boolean } = { cutVersionFails: false },
 ) {
   const shown = cuts[0]!.artifactVersionId;
   const cutDigest = createHash("sha256").update(bytes).digest("hex");
@@ -6895,18 +6961,24 @@ async function openVideoApproval(
   await page.route(
     `**/v1/artifacts/${lastCutArtifactId}/versions*`,
     (route) =>
-      route.fulfill({
-        json: page_([{
-          ...versionFixture(
-            { ...notesArtifact, id: lastCutArtifactId },
-            shown,
-            cuts[0]!.number,
-            "video/webm",
-            bytes.length,
-          ),
-          sha256: cutDigest,
-        }]),
-      }),
+      reads.cutVersionFails
+        ? route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: problem(500, "INTERNAL"),
+        })
+        : route.fulfill({
+          json: page_([{
+            ...versionFixture(
+              { ...notesArtifact, id: lastCutArtifactId },
+              shown,
+              cuts[0]!.number,
+              "video/webm",
+              bytes.length,
+            ),
+            sha256: cutDigest,
+          }]),
+        }),
   );
   await page.route(
     `**/v1/artifact-versions/${shown}/probe`,
@@ -7007,6 +7079,110 @@ test.describe("a video task's approval", () => {
     expect(decisions).toEqual([]);
     await page.mouse.move(5, 5);
     await still(page, "task-video-unplayable-cut");
+  });
+
+  test("a cut that fails to load says so, keeps both actions, and Approve sends nothing until it loads (#442)", async ({ page }) => {
+    const decisions: unknown[] = [];
+    page.on("request", (request) => {
+      if (/\/v1\/approvals\/[^/]+\/decision/.test(request.url())) {
+        decisions.push(request.postDataJSON());
+      }
+    });
+    const reads = { cutVersionFails: true };
+    const pane = await openVideoApproval(
+      page,
+      [videoCut(1, false)],
+      null,
+      DEMO_WEBM,
+      reads,
+    );
+    await expect(pane.getByText("This cut couldn't be loaded.")).toBeVisible();
+    await expect(pane.getByText("Loading video…")).toHaveCount(0);
+    const approveButton = page.getByRole("button", {
+      name: "Approve",
+      exact: true,
+    });
+    await expect(approveButton).toBeEnabled();
+    await expect(
+      page.getByRole("button", { name: "Request changes", exact: true }),
+    ).toBeEnabled();
+    await approveButton.click();
+    const needsCut = page.getByText(
+      "Approve needs the cut to load. Press Try again.",
+    );
+    await expect(needsCut).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(decisions).toEqual([]);
+    await page.mouse.move(5, 5);
+    await frame(page, "task-video-cut-load-failed");
+    reads.cutVersionFails = false;
+    await pane.getByRole("button", { name: "Try again" }).click();
+    await expect(pane.locator("video")).toBeVisible();
+    await expect(needsCut).toHaveCount(0);
+    await approveButton.click();
+    await expect.poll(() => decisions.length).toBe(1);
+    expect(decisions[0]).toMatchObject({ decision: "approve" });
+  });
+
+  test("Request changes works while the cut has not loaded (#442)", async ({ page }) => {
+    const decisions: unknown[] = [];
+    page.on("request", (request) => {
+      if (/\/v1\/approvals\/[^/]+\/decision/.test(request.url())) {
+        decisions.push(request.postDataJSON());
+      }
+    });
+    const pane = await openVideoApproval(
+      page,
+      [videoCut(1, false)],
+      null,
+      DEMO_WEBM,
+      { cutVersionFails: true },
+    );
+    await expect(pane.getByText("This cut couldn't be loaded.")).toBeVisible();
+    await page.getByRole("button", { name: "Request changes", exact: true })
+      .click();
+    const ask = page.getByRole("alertdialog", {
+      name: "Ask for changes to the video?",
+    });
+    await ask.getByLabel("What to change").fill("Shorter, please.");
+    await ask.getByRole("button", { name: "Ask for changes" }).click();
+    await expect.poll(() => decisions.length).toBe(1);
+    expect(decisions[0]).toMatchObject({
+      decision: "request_changes",
+      comment: "Shorter, please.",
+    });
+  });
+
+  test("a re-cut that never arrives stops polling after 10 minutes and offers Check again (#442)", async ({ page }) => {
+    let mediaReads = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith(`/v1/runs/${runId}/media`)) mediaReads += 1;
+    });
+    await page.clock.install();
+    const pane = await openVideoApproval(page, [videoCut(1, true)]);
+    await expect(pane.getByText("Making cut 2…")).toBeVisible();
+    await expect.poll(() => mediaReads).toBeGreaterThan(1);
+    await page.clock.fastForward(10 * 60_000 + 1000);
+    const slow = pane.getByText(
+      "Cut 2 is taking longer than usual. Check again in a few minutes.",
+    );
+    await expect(slow).toBeVisible();
+    await expect(pane.getByText("Making cut 2…")).toHaveCount(0);
+    for (const name of ["Approve", "Request changes"]) {
+      await expect(page.getByRole("button", { name, exact: true }))
+        .toHaveCount(0);
+    }
+    await page.mouse.move(5, 5);
+    await frame(page, "task-video-recut-slow");
+    await page.waitForTimeout(500);
+    const settled = mediaReads;
+    await page.clock.runFor(30_000);
+    await page.waitForTimeout(300);
+    expect(mediaReads - settled).toBeLessThan(10);
+    await pane.getByRole("button", { name: "Check again" }).click();
+    await expect(pane.getByText("Making cut 2…")).toBeVisible();
+    await expect(slow).toHaveCount(0);
+    await expect.poll(() => mediaReads).toBeGreaterThan(settled);
   });
 
   test("plays the latest cut above Approve and lists the earlier cut (#442)", async ({ page }) => {

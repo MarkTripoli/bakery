@@ -21,7 +21,7 @@ import {
 } from "../../shell/offline-read.tsx";
 import { kindText, sizeParts } from "./files-state.ts";
 import { FilePreview, previewKind } from "./FilePreview.tsx";
-import { durationText } from "../task-media/RunMediaPanel.tsx";
+import { durationText } from "../media-format.ts";
 import { mismatchSubject } from "./mismatch-selection.ts";
 import { refusedDownload } from "./media-failure.ts";
 import { offersDownload } from "../preview-actions.ts";

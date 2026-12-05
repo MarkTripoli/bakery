@@ -1092,23 +1092,20 @@ export async function reserveToolCallCost(
 
 const MICRO_USD_PER_USD = 1_000_000;
 
-export function reportedToolCostMicroUsd(
-  output: unknown,
-  depth = 0,
-): bigint | null {
-  if (typeof output !== "object" || output === null || depth > 5) return null;
-  const own = (output as Record<string, unknown>).costUsd;
-  if (typeof own === "number" && Number.isFinite(own) && own >= 0) {
-    const micros = Math.round(own * MICRO_USD_PER_USD);
-    return Number.isSafeInteger(micros)
-      ? BigInt(micros)
-      : BigInt(Number.MAX_SAFE_INTEGER);
-  }
-  for (const child of Object.values(output)) {
-    const found = reportedToolCostMicroUsd(child, depth + 1);
-    if (found !== null) return found;
-  }
-  return null;
+export function reportedToolCostMicroUsd(answer: unknown): bigint | null {
+  if (typeof answer !== "object" || answer === null) return null;
+  const own = (answer as Record<string, unknown>).costUsd;
+  if (typeof own !== "number" || !Number.isFinite(own) || own < 0) return null;
+  const micros = Math.round(own * MICRO_USD_PER_USD);
+  return Number.isSafeInteger(micros)
+    ? BigInt(micros)
+    : BigInt(Number.MAX_SAFE_INTEGER);
+}
+
+function toolAnswerOf(output: unknown): unknown {
+  return typeof output === "object" && output !== null
+    ? (output as Record<string, unknown>).result
+    : undefined;
 }
 
 export function toolCallReportedMicroUsd(
@@ -1125,7 +1122,7 @@ export function toolCallReportedMicroUsd(
     return reportedToolCostMicroUsd(result.providerRefused.reported) ?? 0n;
   }
   if (result.kind === "completed") {
-    return reportedToolCostMicroUsd(result.output);
+    return reportedToolCostMicroUsd(toolAnswerOf(result.output));
   }
   return null;
 }

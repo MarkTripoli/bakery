@@ -1,8 +1,7 @@
 import * as UI from "@bakery/ui";
 import type { RunMediaResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { usd } from "../../screens/usage/usage-money.ts";
-import { spendShare } from "./RunMediaPanel.tsx";
+import { moneyText, spendShare } from "../media-format.ts";
 
 export function VideoSpend(
   { read }: {
@@ -13,11 +12,7 @@ export function VideoSpend(
   },
 ) {
   const { translate: t } = useI18n();
-  const money = (amount: string) =>
-    usd(
-      amount,
-      (smallest) => t("tasks.video.lessThanCent", { amount: smallest }),
-    );
+  const money = (amount: string) => moneyText(t, amount);
   const share = spendShare(read);
   const cap = money(read.capUsd);
   const spendText = t("tasks.video.spent", {

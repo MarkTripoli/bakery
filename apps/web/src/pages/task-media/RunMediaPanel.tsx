@@ -1,12 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type { RunMediaResponse } from "../../api/client.ts";
-import { useBakeryApi } from "../../api/context.tsx";
-import { runMediaQueryOptions } from "../../api/query.ts";
-import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { usd } from "../../screens/usage/usage-money.ts";
 import { formatFileSize } from "../file-size.ts";
+import { durationText, moneyText } from "../media-format.ts";
+import { mediaUnreadable, useRunMedia } from "./use-run-media.ts";
 
 type Scene = RunMediaResponse["scenes"][number];
 
@@ -17,28 +14,6 @@ const SCENE_TONE = {
   failed: "danger",
 } as const satisfies Record<Scene["state"], UI.BadgeProps["tone"]>;
 
-export function spendShare(
-  read: Pick<RunMediaResponse, "spentUsd" | "capUsd">,
-) {
-  const cap = Number(read.capUsd);
-  return cap > 0 ? Number(read.spentUsd) / cap : 0;
-}
-
-export function durationText(durationMs: number): string {
-  const seconds = Math.round(durationMs / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-export function useRunMedia(runId: string | null) {
-  const api = useBakeryApi();
-  const scope = useProtectedScope();
-  return useQuery({
-    ...runMediaQueryOptions(api, scope, runId ?? ""),
-    enabled: runId !== null && Boolean(scope.organizationId),
-    retry: false,
-  });
-}
-
 export function RunMediaPanel(
   { taskId, runId }: {
     readonly taskId: string;
@@ -47,13 +22,34 @@ export function RunMediaPanel(
 ) {
   const { translate: t, locale, timeZone } = useI18n();
   const read = useRunMedia(runId);
-  if (read.data === undefined) return null;
+  if (read.data === undefined) {
+    return mediaUnreadable(read)
+      ? (
+        <UI.PaneSection
+          ruled
+          heading="strong"
+          title={t("tasks.video.heading")}
+          data-video-run={runId}
+          data-task={taskId}
+          aria-label={t("tasks.video.heading")}
+          role="region"
+        >
+          <UI.Stack gap="compact">
+            <UI.InlineNotice tone="error" role="alert">
+              {t("tasks.video.readFailed")}
+            </UI.InlineNotice>
+            <UI.Inline variant="actions">
+              <UI.Button variant="outline" onClick={() => void read.refetch()}>
+                {t("tasks.video.tryAgain")}
+              </UI.Button>
+            </UI.Inline>
+          </UI.Stack>
+        </UI.PaneSection>
+      )
+      : null;
+  }
   const video = read.data;
-  const money = (amount: string) =>
-    usd(
-      amount,
-      (smallest) => t("tasks.video.lessThanCent", { amount: smallest }),
-    );
+  const money = (amount: string) => moneyText(t, amount);
   const ready = video.scenes.filter((scene) => scene.state === "ready").length;
   const rendering = video.scenes.some((scene) => scene.state === "rendering");
   const time = (iso: string) =>

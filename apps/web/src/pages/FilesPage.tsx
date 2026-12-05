@@ -38,7 +38,7 @@ import {
 } from "./files/files-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
 import { unplacedStepTitle } from "./task-timeline.ts";
-import { durationText } from "./task-media/RunMediaPanel.tsx";
+import { durationText } from "./media-format.ts";
 import { chooseFiles } from "./files/choose-files.ts";
 import { DropArea } from "./files/DropArea.tsx";
 import { UploadList } from "./files/UploadList.tsx";

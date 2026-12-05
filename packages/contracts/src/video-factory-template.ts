@@ -79,6 +79,7 @@ function agentStep(
   from: readonly (readonly [name: string, ref: string])[],
   budget: { maxTurns: number; timeout: string; maxCostUsd: number },
   role: "writer" | "reviewer",
+  extra: Json = {},
 ): Json {
   return Object.freeze({
     id,
@@ -94,6 +95,7 @@ function agentStep(
       prompt,
       ...budget,
       allowedTools: READ_ONLY_TOOLS,
+      ...extra,
     }),
   });
 }
@@ -292,6 +294,7 @@ export const VIDEO_FACTORY_DEFINITION: WorkflowPresetDocument = Object.freeze({
         seed: Object.freeze({
           currentCandidate: Object.freeze({
             decision: "$step.approve.decision",
+            note: "$step.approve.note",
             cut: "$step.render.outputs.cut",
           }),
         }),
@@ -305,13 +308,15 @@ export const VIDEO_FACTORY_DEFINITION: WorkflowPresetDocument = Object.freeze({
                 "An editor agent turns the requested changes into an edit list.",
             },
             [],
-            "Read the approver's note and write the edit list for the next cut: which scenes to cut, trim or reorder and what to change in the voiceover.",
+            "Read the approver's note and the current cut, then write the edit list for the next cut: which scenes to cut, trim or reorder and what to change in the voiceover.",
             [
               ["brief", BRIEF_REF],
               ["script", "$step.script_revise.outputs.script_revise"],
+              ["cut", "$repeat.currentCandidate.cut"],
             ],
             WRITE_BUDGET,
             "writer",
+            { feedback: "$repeat.currentCandidate.note" },
           ),
           mediaCall(
             "rerender",
@@ -345,6 +350,7 @@ export const VIDEO_FACTORY_DEFINITION: WorkflowPresetDocument = Object.freeze({
         outputs: Object.freeze({
           currentCandidate: Object.freeze({
             decision: "$step.recut.reapprove.decision",
+            note: "$step.recut.reapprove.note",
             cut: "$step.recut.rerender.outputs.cut",
           }),
         }),

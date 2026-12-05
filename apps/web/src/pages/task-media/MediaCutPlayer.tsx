@@ -1,13 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
-import { useBakeryApi } from "../../api/context.tsx";
-import { artifactVersionAmongQueryOptions } from "../../api/query.ts";
-import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { ArtifactPreviewBody } from "../ArtifactContentPreview.tsx";
 import { formatFileSize } from "../file-size.ts";
-import { durationText, useRunMedia } from "./RunMediaPanel.tsx";
+import { durationText } from "../media-format.ts";
+import { useRunCut } from "./use-run-media.ts";
 
 export function MediaCutPlayer(
   { runId, nameOf = () => null, onPlayFailed }: {
@@ -16,21 +13,22 @@ export function MediaCutPlayer(
     readonly nameOf?: (principalId: string | null) => string | null;
   },
 ) {
-  const api = useBakeryApi();
-  const scope = useProtectedScope();
   const { translate: t, locale, timeZone } = useI18n();
-  const read = useRunMedia(runId);
-  const latest = read.data?.cuts[0];
-  const version = useQuery({
-    ...artifactVersionAmongQueryOptions(
-      api,
-      scope,
-      latest?.artifactId ?? "",
-      latest?.artifactVersionId ?? "",
-    ),
-    enabled: latest !== undefined && Boolean(scope.organizationId),
-  });
-  if (latest === undefined) return null;
+  const { media, latest, version, load, retry } = useRunCut(runId);
+  const failedCut = (
+    <UI.Stack gap="compact" data-cut-failed="true">
+      <UI.Inline gap="compact">
+        <UI.MediaPoster />
+        <UI.Text variant="muted">{t("tasks.video.cutFailed")}</UI.Text>
+      </UI.Inline>
+      <UI.Inline variant="actions">
+        <UI.Button variant="outline" onClick={retry}>
+          {t("tasks.video.tryAgain")}
+        </UI.Button>
+      </UI.Inline>
+    </UI.Stack>
+  );
+  if (latest === undefined) return load === "failed" ? failedCut : null;
   const facts = (cut: typeof latest) =>
     [
       cut.durationMs === null ? null : durationText(cut.durationMs),
@@ -71,13 +69,13 @@ export function MediaCutPlayer(
           )}
         </UI.Stack>
       );
-  const earlier = read.data!.cuts.slice(1);
+  const earlier = media.data!.cuts.slice(1);
   return (
     <UI.Stack gap="compact" data-video-cut={latest.number}>
-      {version.data
+      {load === "failed" ? failedCut : version
         ? (
           <ArtifactPreviewBody
-            version={version.data}
+            version={version}
             label={t("tasks.video.cut", { number: latest.number })}
             factsLine={facts(latest)}
             onPlayFailed={() => onPlayFailed?.(latest.artifactVersionId)}

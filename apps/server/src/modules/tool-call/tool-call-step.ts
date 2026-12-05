@@ -39,7 +39,9 @@ import {
   readReturnedFile,
   saveReturnedFile,
   splitReturnedFile,
+  withoutServerFileMarker,
 } from "./returned-file.ts";
+import { reportedToolCostMicroUsd } from "../work/budget.ts";
 
 /**
  * The `tool.call` step (#435, docs/technical-design/25-one-engine.md 15.4): one
@@ -189,6 +191,15 @@ function effectFailed(
     : failed;
 }
 
+export function fileFailureAfterSend(
+  failed: EngineStepResult,
+  answer: unknown,
+): EngineStepResult {
+  return reportedToolCostMicroUsd(answer) === null
+    ? failed
+    : refusedByProvider(failed, answer);
+}
+
 export function toolCallEffectFailed(message: string): EngineStepResult {
   return { kind: "failed", code: "TOOL_CALL_EFFECT_FAILED", message };
 }
@@ -314,7 +325,7 @@ export function createToolCallStepRunner(
   const connection = connectionInvokeDeps(deps.registry, deps.providerRequests);
   const kindOf = deps.connectionKind ?? postgresConnectionKind(deps.database);
   const fileLimits = deps.returnedFile ?? DEFAULT_RETURNED_FILE_LIMITS;
-  const fileHold = createFileHold();
+  const fileHold = createFileHold(deps.blobStore);
   const mcpDeps = deps.mcp === undefined ? undefined : {
     ...deps.mcp,
     transport: liftingTransport(deps.mcp.transport, fileLimits, fileHold),
@@ -723,9 +734,13 @@ export function createToolCallStepRunner(
             return { kind: "pending" };
         }
       }
+      const response = toConnectionInvokeResponse(result);
       return {
         kind: "completed",
-        output: actionResultSchema().parse(toConnectionInvokeResponse(result)),
+        output: actionResultSchema().parse({
+          ...response,
+          result: withoutServerFileMarker(response.result),
+        }),
       };
     } catch (error) {
       if (!(error instanceof StandardError)) throw error;
@@ -768,19 +783,24 @@ export function createToolCallStepRunner(
     const declared = request.declaredOutput;
     if (declared === undefined || result.kind !== "completed") return result;
     const output = result.output as Record<string, unknown>;
+    const afterPaidSend = (failed: EngineStepResult) =>
+      fileFailureAfterSend(failed, output.result);
     const split = splitReturnedFile(output.result);
     if (split === "missing") {
-      return toolCallFailed(
+      return afterPaidSend(toolCallFailed(
         "TOOL_CALL_FILE_MISSING",
         "The step saves the tool's file, and the tool returned none.",
-      );
+      ));
     }
     if (split === "refused") {
-      return toolCallFailed(
+      return afterPaidSend(toolCallFailed(
         "TOOL_CALL_FILE_REFUSED_SHAPE",
         "The tool's file must be one base64 file or one https link, with a media type.",
-      );
+      ));
     }
+    const releaseHeld = () => {
+      if ("heldId" in split.file) fileHold.release(split.file.heldId);
+    };
     try {
       const bytes = await readReturnedFile(split.file, {
         organizationId: request.organizationId,
@@ -799,16 +819,17 @@ export function createToolCallStepRunner(
         declared,
         bytes,
       );
+      releaseHeld();
       const verdict = await probeVerdictOf(
         request.organizationId,
         saved.ref.versionId,
       );
       if (verdict.status === "staged") return { kind: "pending" };
       if (verdict.status === "refused") {
-        return toolCallFailed(
+        return afterPaidSend(toolCallFailed(
           "TOOL_CALL_FILE_PROBE_REFUSED",
           verdict.reason ?? "The probe refused the file the tool returned.",
-        );
+        ));
       }
       return {
         kind: "completed",
@@ -820,11 +841,12 @@ export function createToolCallStepRunner(
       };
     } catch (error) {
       if (!(error instanceof StandardError)) throw error;
-      return toolCallFailed(
+      releaseHeld();
+      return afterPaidSend(toolCallFailed(
         "TOOL_CALL_FILE_REFUSED",
         "The file the tool returned could not be saved.",
         refusalCode(error),
-      );
+      ));
     }
   }
 

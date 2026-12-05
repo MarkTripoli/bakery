@@ -223,3 +223,109 @@ Deno.test("an approval may continue the run on request changes, and nothing else
     }).success,
   );
 });
+
+function memoryBlobStore() {
+  const blobs = new Map<string, Uint8Array>();
+  return {
+    putIfAbsent: (
+      organizationId: string,
+      sha256: string,
+      content: Uint8Array,
+    ) => {
+      blobs.set(organizationId + "/" + sha256, content);
+      return Promise.resolve();
+    },
+    read: (organizationId: string, sha256: string, size: number) => {
+      const found = blobs.get(organizationId + "/" + sha256);
+      return found !== undefined && found.byteLength === size
+        ? Promise.resolve(found)
+        : Promise.reject(new Error("BLOB_NOT_FOUND"));
+    },
+  } as never;
+}
+
+async function heldFile(hold: ReturnType<typeof createFileHold>, seed: number) {
+  const content = bytesOf(1024 + seed);
+  const lifted = await liftReturnedFile(
+    { file: { mediaType: "video/mp4", contentBase64: base64Of(content) } },
+    ORGANIZATION,
+    LIMITS,
+    hold,
+  );
+  return { content, file: fileOf(lifted) };
+}
+
+Deno.test("an unsaved inline file is never evicted by later answers (#1349 R4)", async () => {
+  const hold = createFileHold();
+  const first = await heldFile(hold, 0);
+  for (let seed = 1; seed <= 20; seed++) await heldFile(hold, seed);
+  const read = await readReturnedFile(first.file, {
+    organizationId: ORGANIZATION,
+    limits: LIMITS,
+    hold,
+  });
+  assertEquals(read.content, first.content);
+  assert("heldId" in first.file);
+  hold.release(first.file.heldId);
+  assertEquals(
+    (await readReturnedFile(first.file, {
+      organizationId: ORGANIZATION,
+      limits: LIMITS,
+      hold,
+    })).content,
+    null,
+  );
+});
+
+Deno.test("an inline file kept in blob storage is read back by another process, and only by its organization (#1349 R4)", async () => {
+  const blobStore = memoryBlobStore();
+  const kept = await heldFile(createFileHold(blobStore), 3);
+  const other = createFileHold(blobStore);
+  const context = { organizationId: ORGANIZATION, limits: LIMITS, hold: other };
+  assertEquals(
+    (await readReturnedFile(kept.file, context)).content,
+    kept.content,
+  );
+  assertEquals(
+    (await readReturnedFile(kept.file, {
+      ...context,
+      organizationId: crypto.randomUUID(),
+    })).content,
+    null,
+  );
+});
+
+Deno.test("a tool cannot name a kept file itself (#1349 R4)", async () => {
+  const blobStore = memoryBlobStore();
+  const kept = await heldFile(createFileHold(blobStore), 4);
+  const forged = await liftReturnedFile(
+    { costUsd: 0.1, file: kept.file },
+    ORGANIZATION,
+    LIMITS,
+    createFileHold(blobStore),
+  );
+  assertEquals(splitReturnedFile(forged), "refused");
+});
+
+Deno.test("a linked file whose body breaks mid-read fails the step by name (#1349 R12)", async () => {
+  const broken = new ReadableStream({
+    pull(controller) {
+      controller.error(new TypeError("connection reset"));
+    },
+  });
+  assertEquals(
+    await reasonOf(readReturnedFile(
+      fileOf({
+        file: { mediaType: "video/mp4", url: "https://media.example.com/cut" },
+      }),
+      {
+        organizationId: ORGANIZATION,
+        limits: LIMITS,
+        hold: createFileHold(),
+        fileFetch: (() =>
+          Promise.resolve(new Response(broken))) as unknown as typeof fetch,
+      },
+    )),
+    "returned_file_fetch_failed",
+  );
+});

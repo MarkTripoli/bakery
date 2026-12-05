@@ -1,8 +1,14 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { executeTaskBrief } from "../../apps/worker/src/task-brief.ts";
-import { freeformOutcome } from "../../apps/worker/src/harness-freeform.ts";
-import type { WorkerResultRequest } from "../../apps/worker/src/types.ts";
+import {
+  freeformOutcome,
+  readFreeformRequest,
+} from "../../apps/worker/src/harness-freeform.ts";
+import type {
+  JobAssignment,
+  WorkerResultRequest,
+} from "../../apps/worker/src/types.ts";
 import { createArtifactPublishStepRunner } from "../../apps/server/src/modules/work/artifact-publish-step.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
@@ -271,6 +277,7 @@ async function completeNextJob(
   fixture: WorkerFixture,
   stepKey: string,
   storyboard = STORYBOARD,
+  seen?: Map<string, JobAssignment>,
 ) {
   const worker = await registeredWorker(fixture, { slots: 1 });
   const client = new WorkerApiClient({
@@ -290,6 +297,7 @@ async function completeNextJob(
     ...session,
   })).value;
   assert(assignment);
+  seen?.set(stepKey, assignment);
   const proof = {
     leaseToken: assignment.leaseToken,
     fence: String(assignment.fence),
@@ -430,9 +438,10 @@ async function driveRun(
     fileFetch?: typeof fetch;
     storyboard?: string;
     beforeToolCall?: (request: EngineStepRequest) => Promise<void>;
+    assignments?: Map<string, JobAssignment>;
   }> = {},
 ) {
-  const { storyboard, beforeToolCall, ...toolCall } = options;
+  const { storyboard, beforeToolCall, assignments, ...toolCall } = options;
   const limits = toolCall.returnedFile ?? DEFAULT_RETURNED_FILE_LIMITS;
   const mcpDb = openDatabase(readTestDatabaseConfig().databaseUrl);
   try {
@@ -491,7 +500,7 @@ async function driveRun(
       }
       const admitted = await engine.admit(key, owner);
       if (admitted.jobId !== undefined) {
-        await completeNextJob(fixture, key.stepKey, storyboard);
+        await completeNextJob(fixture, key.stepKey, storyboard, assignments);
       } else if (!admitted.terminal) {
         await onPending?.();
       }
@@ -979,15 +988,46 @@ Deno.test("request changes sends the cut to an editor, renders a new version and
         await startVideo(fixture, taskId, "20"),
         201,
       );
-      const visited = await driveRun(fixture, media, taskId, run.id, [
-        "request_changes",
-        "approve",
-      ]);
+      const assignments = new Map<string, JobAssignment>();
+      const visited = await driveRun(
+        fixture,
+        media,
+        taskId,
+        run.id,
+        [
+          "request_changes",
+          "approve",
+        ],
+        undefined,
+        { assignments },
+      );
       const renders = media.calls.filter((call) => call.name === "render");
       assertEquals(renders.length, 2, JSON.stringify(visited));
       assert(renders[1]!.arguments.edits !== undefined);
       const cuts = await cutVersions(fixture, taskId);
       assertEquals(cuts.length, 2);
+      const editKey = [...assignments.keys()].find((key) =>
+        /(^|[.:/])edit(@\d+)?$/.test(key)
+      );
+      assert(editKey, JSON.stringify([...assignments.keys()]));
+      const edit = assignments.get(editKey)!;
+      const asked = readFreeformRequest(edit, {
+        prefix: "VIDEO_FACTORY_TEST",
+        title: "Video factory test",
+      });
+      assert("prompt" in asked, JSON.stringify(asked));
+      assertStringIncludes(asked.prompt, "Cut the second scene shorter.");
+      const pinnedCut = (edit.contextInputs ?? []).find((input) =>
+        input.slot === "cut"
+      );
+      assert(pinnedCut, JSON.stringify(edit.contextInputs));
+      assertEquals(
+        pinnedCut.digest,
+        (await fixture.pgDatabase.query<{ sha256: string }>(
+          "select sha256 from bakery.artifact_versions where id = $1",
+          [cuts[0]!.id],
+        )).rows[0]?.sha256,
+      );
       assertEquals(
         describeMedia(new Uint8Array(cuts[1]!.content!), "video/mp4"),
         { durationMs: (SCENES + 1) * 1000 },

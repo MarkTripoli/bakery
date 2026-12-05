@@ -1666,6 +1666,7 @@ async function openVideo(
     missingToolCount?: number;
     role?: "admin" | "developer";
     runReply?: (route: Route, attempt: number) => Promise<void> | void;
+    prepare?: (page: Page) => Promise<unknown>;
   } = {},
 ) {
   const seen = await mockComposer(page, {
@@ -1679,6 +1680,7 @@ async function openVideo(
     ],
     runReply: options.runReply ?? startWritten,
   });
+  await options.prepare?.(page);
   await page.route(
     "**/v1/organizations/*/effective-access",
     (route) =>
@@ -2343,4 +2345,100 @@ test("Start run on a task page gives the run the files attached to the task (#44
   expect(seen.runs[0].body).toMatchObject({
     attachmentVersionIds: [attachmentVersionId],
   });
+});
+
+const refuseMediaConnection = (route: Route) =>
+  route.fulfill({
+    status: 409,
+    contentType: "application/problem+json",
+    json: {
+      ...problem(409, "STATE_CONFLICT"),
+      reason: "media_connection_unusable",
+      issues: [{
+        path: ["mediaTools", "render"],
+        code: "media_tool_required",
+        message: "A media connection must offer the tool render",
+      }],
+    },
+  });
+
+async function refuseThenStartAfter(
+  page: Page,
+  change: (page: Page) => Promise<void>,
+  refusals: number,
+) {
+  let attaching: Awaited<ReturnType<typeof mockAttaching>> | undefined;
+  const seen = await openVideo(page, [backup, studio], {
+    runReply: (route, attempt) =>
+      attempt <= refusals ? refuseMediaConnection(route) : startWritten(route),
+    prepare: async (target) => {
+      attaching = await mockAttaching(target);
+    },
+  });
+  await attach(page, textFile("notes.txt"));
+  await expect(attachedList(page).getByText("Attached", { exact: true }))
+    .toBeVisible();
+  await mediaField(page).selectOption({ label: "Studio" });
+  await field.start(page).click();
+  await expect(
+    form(page).getByText(
+      "Studio can't make videos right now. It needs render.",
+    ),
+  ).toBeVisible();
+  expect(seen.tasks).toHaveLength(1);
+  expect(attaching!.seen.artifacts).toHaveLength(1);
+  await change(page);
+  return { seen, attaching: attaching! };
+}
+
+test("after a media refusal the same form starts the same task and does not publish the files again (#442)", async ({ page }) => {
+  const { seen, attaching } = await refuseThenStartAfter(
+    page,
+    async (target) => {
+      await mediaField(target).selectOption({ label: "Backup" });
+    },
+    1,
+  );
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+  expect(attaching.seen.artifacts).toHaveLength(1);
+  expect(seen.runs).toHaveLength(2);
+  expect(seen.runs[1]!.body).toMatchObject({
+    attachmentVersionIds: [attachmentVersionId],
+  });
+});
+
+test("after a media refusal a changed title starts a new task with its own files (#442)", async ({ page }) => {
+  const { seen, attaching } = await refuseThenStartAfter(
+    page,
+    async (target) => {
+      await field.title(target).fill("Launch video, second try");
+    },
+    1,
+  );
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(2);
+  expect(
+    seen.tasks.map((created) => (created.body as { title: string }).title),
+  ).toEqual(["Launch video", "Launch video, second try"]);
+  expect(attaching.seen.artifacts).toHaveLength(2);
+  expect(seen.runs).toHaveLength(2);
+});
+
+test("after a media refusal a changed workflow starts a new task (#442)", async ({ page }) => {
+  const { seen } = await refuseThenStartAfter(
+    page,
+    async (target) => {
+      await field.preset(target).selectOption({ label: "Written content" });
+    },
+    1,
+  );
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(2);
+  expect(
+    seen.runs.map((started) => (started.body as { presetId: string }).presetId),
+  ).toEqual(["video-factory", "content-factory"]);
 });

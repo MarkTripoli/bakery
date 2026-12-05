@@ -94,3 +94,41 @@ Deno.test("every media call carries its own cost cap and the worst case is known
     BigInt(Math.round(worst * 1e6)),
   );
 });
+
+Deno.test("each re-cut's editor reads the approver's latest note and the cut it was given (#442)", async () => {
+  const recut = (VIDEO_FACTORY_DEFINITION.steps as readonly Readonly<{
+    id: string;
+    repeat?: {
+      seed: { currentCandidate: Record<string, string> };
+      outputs: { currentCandidate: Record<string, string> };
+      steps: readonly Readonly<{
+        id: string;
+        inputs?: readonly { name: string; from: string }[];
+        with?: Record<string, unknown>;
+      }>[];
+    };
+  }>[]).find((step) => step.id === "recut")!.repeat!;
+  assertEquals(recut.seed.currentCandidate.note, "$step.approve.note");
+  assertEquals(recut.seed.currentCandidate.cut, "$step.render.outputs.cut");
+  assertEquals(
+    recut.outputs.currentCandidate.note,
+    "$step.recut.reapprove.note",
+  );
+  assertEquals(
+    recut.outputs.currentCandidate.cut,
+    "$step.recut.rerender.outputs.cut",
+  );
+  const edit = recut.steps.find((step) => step.id === "edit")!;
+  assertEquals(edit.with?.feedback, "$repeat.currentCandidate.note");
+  assert(
+    edit.inputs?.some((input) =>
+      input.name === "cut" && input.from === "$repeat.currentCandidate.cut"
+    ),
+    JSON.stringify(edit.inputs),
+  );
+  const { result } = await compileWorkflowDocumentDetailed(
+    VIDEO_FACTORY_DEFINITION,
+    { catalog: defaultWorkflowCompilerCatalog() },
+  );
+  assert(result.ok, JSON.stringify(result));
+});

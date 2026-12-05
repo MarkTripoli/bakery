@@ -401,3 +401,21 @@ Deno.test("a deciding visit reached by two seats passing back and forth is told 
 Deno.test("a session outside a team reports no handoff, whatever it wrote", async () => {
   assertEquals(handoffIn(await finish(named("done"), {})), undefined);
 });
+
+Deno.test("the note a person left with Request changes reaches the session's prompt (#442)", () => {
+  const asked = requestOf({
+    ...sessionInput,
+    feedback: "Cut the second scene shorter.",
+  });
+  assertStringIncludes(asked.prompt, "Check the note.");
+  assertStringIncludes(
+    asked.prompt,
+    "What the person asked to change:\nCut the second scene shorter.",
+  );
+  for (const feedback of [null, "  "]) {
+    assertEquals(
+      requestOf({ ...sessionInput, feedback }).prompt,
+      "Check the note.",
+    );
+  }
+});

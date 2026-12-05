@@ -96,7 +96,7 @@ import { rereadRequests } from "../task-requests/reread.ts";
 
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
 import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
-import { useRunMedia } from "../task-media/RunMediaPanel.tsx";
+import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
 import { VideoSpend } from "../task-media/VideoSpend.tsx";
 import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
@@ -514,9 +514,10 @@ export function TaskConversation(
     ? run.data.status
     : undefined;
   const recutStopped = stoppedAtRecutLimit(videoRead.data, runStatus);
-  const video = videoRead.data !== undefined;
+  const videoUnreadable = mediaUnreadable(videoRead);
+  const video = videoRead.data !== undefined || videoUnreadable;
   const stagesUnknown = content && enabled && task.currentRunId !== null &&
-    videoRead.isPending;
+    (videoRead.isPending || videoUnreadable);
   const stage = videoRead.data !== undefined
     ? videoStage(videoRead.data.stages, recutStopped)
     : content

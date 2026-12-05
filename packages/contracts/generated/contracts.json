@@ -90155,6 +90155,20 @@
                 "handsTo"
               ],
               "additionalProperties": false
+            },
+            "feedback": {
+              "description": "FreeformInput.feedback may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 4000,
+                  "description": "What a person asked to change about the earlier work, such as the note an approver left with Request changes. The session reads it with the prompt; null or absent means no note was left. FreeformInput.feedback must contain at most 4000 characters."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [
@@ -230287,6 +230301,20 @@
                       ],
                       "additionalProperties": false
                     },
+                    "feedback": {
+                      "description": "FreeformInput.feedback may be null in this transport value.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 4000,
+                          "description": "What a person asked to change about the earlier work, such as the note an approver left with Request changes. The session reads it with the prompt; null or absent means no note was left. FreeformInput.feedback must contain at most 4000 characters."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ]
+                    },
                     "repositoryProfile": {
                       "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
                       "type": "object",
@@ -349661,6 +349689,20 @@
             "handsTo"
           ],
           "additionalProperties": false
+        },
+        "feedback": {
+          "description": "FreeformInput.feedback may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 4000,
+              "description": "What a person asked to change about the earlier work, such as the note an approver left with Request changes. The session reads it with the prompt; null or absent means no note was left. FreeformInput.feedback must contain at most 4000 characters."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -490136,6 +490178,20 @@
                     "handsTo"
                   ],
                   "additionalProperties": false
+                },
+                "feedback": {
+                  "description": "FreeformInput.feedback may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 4000,
+                      "description": "What a person asked to change about the earlier work, such as the note an approver left with Request changes. The session reads it with the prompt; null or absent means no note was left. FreeformInput.feedback must contain at most 4000 characters."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
                 },
                 "repositoryProfile": {
                   "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",

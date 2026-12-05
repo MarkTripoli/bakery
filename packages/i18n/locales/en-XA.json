@@ -9381,5 +9381,11 @@
   "issues.start.refused.reason.budget_policy_unavailable": "⟦Ŵŕïŧŧëñ çôñŧëñŧ çàñ'ŧ šŧàŕŧ: ñô šþëñðïñĝ ļïɱïŧ ïš šëŧ ûþ ƒôŕ Ɓàķëŕÿ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "issues.start.refused.reason.media_connection_missing": "⟦Ŵŕïŧŧëñ çôñŧëñŧ çàñ'ŧ šŧàŕŧ: ñô çôññëçŧïôñ çàñ ɱàķë ïŧš ɱëðïà. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "issues.start.refused.reason.media_connection_ambiguous": "⟦Ŵŕïŧŧëñ çôñŧëñŧ çàñ'ŧ šŧàŕŧ: ɱôŕë ŧĥàñ ôñë çôññëçŧïôñ çàñ ɱàķë ïŧš ɱëðïà, àñð ñôñë ïš çĥôšëñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "issues.start.refused.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧"
+  "issues.start.refused.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
+  "tasks.video.cutFailed": "⟦Ŧĥïš çûŧ çôûļðñ'ŧ ƀë ļôàðëð. ŧëšŧ çô⟧",
+  "tasks.video.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
+  "tasks.video.approveNeedsLoadedCut": "⟦Àþþŕôṽë ñëëðš ŧĥë çûŧ ŧô ļôàð. Þŕëšš Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "tasks.video.recutSlow": "⟦Çûŧ {number} ïš ŧàķïñĝ ļôñĝëŕ ŧĥàñ ûšûàļ. Çĥëçķ àĝàïñ ïñ à ƒëŵ ɱïñûŧëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.video.checkAgain": "⟦Çĥëçķ àĝàïñ ŧ⟧",
+  "tasks.video.readFailed": "⟦Ŧĥë ṽïðëô'š þŕôĝŕëšš çôûļðñ'ŧ ƀë ļôàðëð. ŧëšŧ çôþÿ ŧ⟧"
 }

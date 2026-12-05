@@ -1,5 +1,7 @@
 import type { RunMediaResponse } from "../../api/client.ts";
 
+export const RECUT_POLL_LIMIT_MS = 10 * 60_000;
+
 export function lastRecutRound(
   read: Pick<RunMediaResponse, "recutLimit" | "cuts">,
 ): boolean {

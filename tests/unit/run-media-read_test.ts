@@ -9,12 +9,15 @@ import {
   reportedToolCostMicroUsd,
   toolCallReportedMicroUsd,
 } from "../../apps/server/src/modules/work/budget.ts";
+import { assertRejects } from "@std/assert";
+import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   clipDurationMs,
   CREDENTIAL_REVOKED_SCENE_REASON,
   mediaReadFor,
   mediaStages,
   plainReason,
+  readRunMedia,
   repeatedItems,
   sceneRows,
   sceneState,
@@ -22,6 +25,7 @@ import {
   storyboardTitles,
 } from "../../apps/server/src/modules/work/run-media-read.ts";
 import {
+  fileFailureAfterSend,
   mcpCallFailed,
   refusedByProvider,
   settleToolCallFailure,
@@ -35,6 +39,7 @@ const videoPreset = workflowPresetById("video-factory")!;
 
 const imagePreset: WorkflowPresetDefinition = {
   ...videoPreset,
+  id: "image-factory" as never,
   slug: "preset:image-factory",
   spec: {
     apiVersion: "bakery.dev/v1",
@@ -61,8 +66,10 @@ const imagePreset: WorkflowPresetDefinition = {
 
 const presets = [...WORKFLOW_PRESETS, imagePreset];
 
+const catalog = (catalogKey: string) => ({ kind: "catalog", catalogKey });
+
 Deno.test("a non-video preset that declares stages is read by the same code, grouped by its own declaration (#442)", () => {
-  const media = mediaReadFor("image-factory", presets);
+  const media = mediaReadFor(catalog("image-factory"), presets);
   assertEquals(media, imagePreset.media);
   const steps = [
     { step_key: "prompt", status: "completed" },
@@ -87,7 +94,7 @@ Deno.test("a non-video preset that declares stages is read by the same code, gro
 });
 
 Deno.test("the video preset still reads its six stages and its scene clips (#442)", () => {
-  const media = mediaReadFor("video-factory", presets)!;
+  const media = mediaReadFor(catalog("video-factory"), presets)!;
   const steps = [
     { step_key: "script", status: "completed" },
     { step_key: "storyboard", status: "completed" },
@@ -106,12 +113,12 @@ Deno.test("the video preset still reads its six stages and its scene clips (#442
 });
 
 Deno.test("a run whose preset declares no stages, or that no preset made, has no media read (#442)", () => {
-  assertEquals(mediaReadFor("content-factory", presets), null);
-  assertEquals(mediaReadFor("someone-elses-workflow", presets), null);
-  assertEquals(mediaReadFor(null, presets), null);
+  assertEquals(mediaReadFor(catalog("content-factory"), presets), null);
+  assertEquals(mediaReadFor(catalog("someone-elses-workflow"), presets), null);
+  assertEquals(mediaReadFor({ kind: null, catalogKey: null }, presets), null);
 });
 
-const videoMedia = mediaReadFor("video-factory")!;
+const videoMedia = mediaReadFor(catalog("video-factory"))!;
 const stageOf = (
   steps: readonly { step_key: string; status: string }[],
   key: string,
@@ -188,9 +195,7 @@ Deno.test("a scene's clip length is the probed video's when the clip step saved 
 
 Deno.test("a tool's settled cost is the cost the provider reported in its answer (#442)", () => {
   assertEquals(
-    reportedToolCostMicroUsd({
-      result: { state: "succeeded", result: { costUsd: 0.4 } },
-    }),
+    reportedToolCostMicroUsd({ costUsd: 0.4 }),
     400000n,
   );
   assertEquals(reportedToolCostMicroUsd({ costUsd: 0 }), 0n);
@@ -231,7 +236,7 @@ Deno.test("an invalid reported cost is charged the full hold", () => {
 Deno.test("a reported cost over the hold is charged the hold", () => {
   const reported = toolCallReportedMicroUsd({
     kind: "completed",
-    output: { costUsd: 2.5 },
+    output: { result: { costUsd: 2.5 } },
   });
   assertEquals(reported, 2_500_000n);
   assertEquals(chargedToolCostMicroUsd(hold, reported), hold);
@@ -301,7 +306,7 @@ Deno.test("a scene's reason carries no internal codes (#442)", () => {
     "The tool render_video rejected the edits.",
   );
   assertEquals(
-    plainReason("PROVIDER_FAILED: The tool render_video timed out"),
+    plainReason("TOOL_CALL_PROVIDER_FAILED: The tool render_video timed out"),
     "The tool render_video timed out",
   );
   assertEquals(
@@ -318,7 +323,15 @@ Deno.test("a scene's reason carries no internal codes (#442)", () => {
   );
   assertEquals(
     plainReason("The service refused the call (SOME_UPSTREAM_CODE)."),
-    "The service refused the call.",
+    "The service refused the call (SOME_UPSTREAM_CODE).",
+  );
+  assertEquals(
+    plainReason("The prompt was blocked (SAFETY_BLOCK)."),
+    "The prompt was blocked (SAFETY_BLOCK).",
+  );
+  assertEquals(
+    plainReason("CONTENT_POLICY: The prompt shows a real person."),
+    "CONTENT_POLICY: The prompt shows a real person.",
   );
   assertEquals(plainReason("aspect_ratio"), "aspect_ratio");
   assertEquals(plainReason("provider_not_sent"), null);
@@ -412,13 +425,184 @@ Deno.test("after a send a definite refusal charges its reported cost or nothing,
     assertEquals(unsent(result), 0n, name + " before send");
   }
   assertEquals(
-    chargedFor({ kind: "completed", output: { costUsd: 0.3 } }),
+    chargedFor({ kind: "completed", output: { result: { costUsd: 0.3 } } }),
     300_000n,
   );
-  assertEquals(chargedFor({ kind: "completed", output: { costUsd: 2 } }), hold);
+  assertEquals(
+    chargedFor({ kind: "completed", output: { result: { costUsd: 2 } } }),
+    hold,
+  );
   assertEquals(chargedFor({ kind: "completed", output: {} }), hold);
   assertEquals(
     chargedFor({ kind: "completed", output: { costUsd: "x" } }),
     hold,
+  );
+});
+
+Deno.test("a tool's cost is its answer's top-level costUsd on success and on refusal, never a nested scene's (#1349 R6)", () => {
+  const answer = { scenes: [{ costUsd: 0.1 }, { costUsd: 0.2 }] };
+  assertEquals(reportedToolCostMicroUsd(answer), null);
+  assertEquals(
+    chargedFor({ kind: "completed", output: { result: answer } }),
+    hold,
+  );
+  assertEquals(
+    chargedFor(
+      settleToolCallFailure(
+        refusedByProvider(toolCallEffectFailed("Refused."), answer) as never,
+        true,
+      ),
+    ),
+    0n,
+  );
+  const total = { costUsd: 0.5, scenes: [{ costUsd: 0.1 }] };
+  assertEquals(
+    chargedFor({ kind: "completed", output: { result: total } }),
+    500_000n,
+  );
+  assertEquals(
+    chargedFor(
+      settleToolCallFailure(
+        refusedByProvider(toolCallEffectFailed("Refused."), total) as never,
+        true,
+      ),
+    ),
+    500_000n,
+  );
+});
+
+Deno.test("a returned file that cannot be kept after a paid send charges the reported cost, capped at the hold (#1349 R5)", () => {
+  for (
+    const failure of [
+      "TOOL_CALL_FILE_MISSING",
+      "TOOL_CALL_FILE_REFUSED_SHAPE",
+      "TOOL_CALL_FILE_PROBE_REFUSED",
+      "TOOL_CALL_FILE_REFUSED",
+    ] as const
+  ) {
+    const failed = toolCallFailed(failure, "Not kept.");
+    const settled = (answer: unknown) =>
+      chargedFor(
+        settleToolCallFailure(fileFailureAfterSend(failed, answer), true),
+      );
+    assertEquals(settled({ costUsd: 0.25 }), 250_000n, failure);
+    assertEquals(settled({ costUsd: 4 }), hold, failure);
+    assertEquals(settled({ costUsd: 0 }), 0n, failure);
+    assertEquals(settled({ clip: "clip-1" }), hold, failure);
+  }
+});
+
+const ORG = "00000000-0000-4000-8000-0000000000a1";
+const RUN = "00000000-0000-4000-8000-0000000000b1";
+const ARTIFACT = "00000000-0000-4000-8000-0000000000c1";
+
+function fakeTransaction(rows: {
+  run: Record<string, unknown>;
+  cuts?: Record<string, unknown>[];
+  decisions?: Record<string, unknown>[];
+}) {
+  return {
+    query: (sql: string) => {
+      if (sql.includes("from bakery.workflow_runs")) {
+        return Promise.resolve({ rows: [rows.run] });
+      }
+      if (sql.includes("from bakery.questions")) {
+        return Promise.resolve({ rows: rows.decisions ?? [] });
+      }
+      if (sql.includes("publication_status in")) {
+        return Promise.resolve({ rows: rows.cuts ?? [] });
+      }
+      return Promise.resolve({ rows: [] });
+    },
+  } as never;
+}
+
+const videoRun = {
+  status: "running",
+  budget_limit_usd: "20",
+  name: "video-factory",
+  origin_kind: "catalog",
+  origin_catalog_key: "video-factory",
+  spec: videoPreset.spec,
+};
+
+Deno.test("a custom workflow named video-factory gets no media view (#1349 R11)", async () => {
+  const error = await assertRejects(
+    () =>
+      readRunMedia(
+        fakeTransaction({
+          run: {
+            ...videoRun,
+            origin_kind: "authored",
+            origin_catalog_key: null,
+          },
+        }),
+        ORG,
+        RUN,
+      ),
+    StandardError,
+  );
+  assertEquals(error.params?.reason, "run_has_no_media_stages");
+  const read = await readRunMedia(fakeTransaction({ run: videoRun }), ORG, RUN);
+  assertEquals(read.runId, RUN);
+});
+
+const at = (minute: number) => new Date(Date.UTC(2026, 11, 4, 10, minute));
+
+function cut(id: string, stepKey: string, minute: number, status = "current") {
+  return {
+    id,
+    step_key: stepKey,
+    artifact_id: ARTIFACT,
+    publication_status: status,
+    duration_ms: "30000",
+    size_bytes: "1000",
+    media_type: "video/mp4",
+    created_at: at(minute),
+  };
+}
+
+function decided(
+  stepKey: string,
+  decision: string,
+  minute: number,
+  note: string | null,
+) {
+  return {
+    step_key: stepKey,
+    decision,
+    decided_by: null,
+    decided_at: at(minute),
+    decision_comment: note,
+  };
+}
+
+Deno.test("each cut carries the decision on the step and version it gated, even when a retried render adds a version (#1349 R2)", async () => {
+  const v = (n: number) => "00000000-0000-4000-8000-00000000010" + n;
+  const read = await readRunMedia(
+    fakeTransaction({
+      run: videoRun,
+      cuts: [
+        cut(v(1), "render", 1, "refused"),
+        cut(v(2), "render", 2),
+        cut(v(3), "recut@1.rerender", 5),
+        cut(v(4), "recut@2.rerender", 8),
+      ],
+      decisions: [
+        decided("approve", "request_changes", 3, "Shorter intro"),
+        decided("recut@1.reapprove", "request_changes", 6, "Louder music"),
+      ],
+    }),
+    ORG,
+    RUN,
+  );
+  assertEquals(
+    read.cuts.map((c) => [c.artifactVersionId, c.decision, c.decisionNote]),
+    [
+      [v(4), null, null],
+      [v(3), "request_changes", "Louder music"],
+      [v(2), "request_changes", "Shorter intro"],
+      [v(1), null, null],
+    ],
   );
 });

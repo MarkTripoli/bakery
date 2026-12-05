@@ -58,7 +58,7 @@ import {
   approvalCopy,
   approvalSubject,
 } from "./task-step-approval/approval-copy.ts";
-import { useRunMedia } from "./task-media/RunMediaPanel.tsx";
+import { useRunMedia } from "./task-media/use-run-media.ts";
 import { recuttingCut, stoppedAtRecutLimit } from "./task-media/recut-limit.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";

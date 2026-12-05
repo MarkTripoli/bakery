@@ -27,7 +27,6 @@ export const DEFAULT_RETURNED_FILE_LIMITS: ReturnedFileLimits = {
 
 const RETURNED_FILE_FETCH_DEADLINE_MS = 120_000;
 const ANSWER_ENVELOPE_BYTES = 64 * 1024;
-const HELD_FILES_MAX = 8;
 
 const MediaTypeSchema = z.string().regex(/^[a-z]+\/[a-z0-9.+-]+$/).max(100)
   .describe("Media type of the returned bytes, such as video/mp4.");
@@ -99,25 +98,63 @@ type HeldBytes = Readonly<{
   sha256: string;
 }>;
 
-export type FileHold = Readonly<{
-  keep(bytes: HeldBytes): string;
-  find(organizationId: string, heldId: string): HeldBytes | undefined;
+export type HeldFileRef = Readonly<{
+  organizationId: string;
+  heldId: string;
+  sha256: string;
+  sizeBytes: number;
 }>;
 
-export function createFileHold(maxFiles = HELD_FILES_MAX): FileHold {
+export type FileHold = Readonly<{
+  keep(bytes: HeldBytes): Promise<string>;
+  find(ref: HeldFileRef): Promise<Uint8Array | null>;
+  release(heldId: string): void;
+}>;
+
+export function createFileHold(blobStore?: OrganizationBlobStore): FileHold {
   const held = new Map<string, HeldBytes>();
+  async function storedDurably(bytes: HeldBytes): Promise<boolean> {
+    if (blobStore === undefined) return false;
+    try {
+      await blobStore.putIfAbsent(
+        bytes.organizationId,
+        bytes.sha256,
+        bytes.content,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async function readDurable(ref: HeldFileRef): Promise<Uint8Array | null> {
+    if (blobStore === undefined) return null;
+    try {
+      return await blobStore.read(
+        ref.organizationId,
+        ref.sha256,
+        ref.sizeBytes,
+      );
+    } catch {
+      return null;
+    }
+  }
   return {
-    keep(bytes) {
+    async keep(bytes) {
       const heldId = crypto.randomUUID();
-      held.set(heldId, bytes);
-      while (held.size > maxFiles) {
-        held.delete(held.keys().next().value!);
-      }
+      if (!await storedDurably(bytes)) held.set(heldId, bytes);
       return heldId;
     },
-    find(organizationId, heldId) {
-      const bytes = held.get(heldId);
-      return bytes?.organizationId === organizationId ? bytes : undefined;
+    async find(ref) {
+      const bytes = held.get(ref.heldId);
+      if (bytes === undefined) return await readDurable(ref);
+      return bytes.organizationId === ref.organizationId &&
+          bytes.sha256 === ref.sha256 &&
+          bytes.content.byteLength === ref.sizeBytes
+        ? bytes.content
+        : null;
+    },
+    release(heldId) {
+      held.delete(heldId);
     },
   };
 }
@@ -167,6 +204,19 @@ function refused(reason: string): StandardError {
   return new StandardError({ code: "UNPROCESSABLE", params: { reason } });
 }
 
+function carriesServerFileMarker(record: Record<string, unknown>): boolean {
+  return HeldReturnedFileSchema.safeParse(record.file).success ||
+    OversizedReturnedFileSchema.safeParse(record.file).success;
+}
+
+export function withoutServerFileMarker(answer: unknown): unknown {
+  if (answer === null || typeof answer !== "object" || Array.isArray(answer)) {
+    return answer;
+  }
+  const record = answer as Record<string, unknown>;
+  return carriesServerFileMarker(record) ? { ...record, file: null } : answer;
+}
+
 export async function liftReturnedFile(
   answer: unknown,
   organizationId: string,
@@ -177,6 +227,7 @@ export async function liftReturnedFile(
     return answer;
   }
   const record = answer as Record<string, unknown>;
+  if (carriesServerFileMarker(record)) return { ...record, file: null };
   const inline = InlineReturnedFileSchema.safeParse(record.file);
   if (!inline.success) return answer;
   const content = decodeBase64(inline.data.contentBase64);
@@ -191,7 +242,7 @@ export async function liftReturnedFile(
     };
   }
   const sha256 = await sha256Bytes(content);
-  const heldId = hold.keep({
+  const heldId = await hold.keep({
     organizationId,
     mediaType: inline.data.mediaType,
     content,
@@ -253,7 +304,12 @@ async function fetchReturnedFile(
     await response.body?.cancel();
     throw refused("returned_file_fetch_failed");
   }
-  const content = new Uint8Array(await response.arrayBuffer());
+  let content: Uint8Array;
+  try {
+    content = new Uint8Array(await response.arrayBuffer());
+  } catch {
+    throw refused("returned_file_fetch_failed");
+  }
   if (content.byteLength > limits.fetchMaxBytes) {
     throw refused("returned_file_too_large");
   }
@@ -272,14 +328,16 @@ export async function readReturnedFile(
 ): Promise<ReturnedFileBytes> {
   if ("oversizedBytes" in file) throw refused("returned_file_too_large");
   if ("heldId" in file) {
-    const held = context.hold.find(context.organizationId, file.heldId);
-    const matches = held !== undefined && held.sha256 === file.sha256 &&
-      held.content.byteLength === file.sizeBytes;
     return {
       mediaType: file.mediaType,
       sha256: file.sha256,
       sizeBytes: file.sizeBytes,
-      content: matches ? held.content : null,
+      content: await context.hold.find({
+        organizationId: context.organizationId,
+        heldId: file.heldId,
+        sha256: file.sha256,
+        sizeBytes: file.sizeBytes,
+      }),
     };
   }
   const content = "url" in file

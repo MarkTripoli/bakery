@@ -96,6 +96,21 @@ const EMPTY: Values = {
   budget: "",
 };
 
+type RefusedTask = Readonly<{
+  taskId: string;
+  conversationId: string;
+  formKey: string;
+  attachmentVersionIds: readonly string[];
+}>;
+
+function refusalFormKey(submission: ComposerSubmission): string {
+  return JSON.stringify({
+    task: submission.task,
+    presetId: submission.run?.presetId ?? null,
+    attached: (submission.attachments ?? []).map((file) => file.blobId),
+  });
+}
+
 function briefOf(task: TaskCreate): string {
   const description = task.description?.trim() ?? "";
   return description === "" ? task.title : `${task.title}\n\n${description}`;
@@ -210,8 +225,7 @@ export function NewTaskComposer(
   const [briefMissing, setBriefMissing] = useState(false);
   const [mediaConnectionId, setMediaConnectionId] = useState("");
   const [mediaError, setMediaError] = useState<string | null>(null);
-  const refusedTaskId = useRef<string | null>(null);
-  const refusedConversationId = useRef<string | null>(null);
+  const refusedTask = useRef<RefusedTask | null>(null);
   const [uploads] = useState(() =>
     draft.current?.uploads ??
       attachmentUploads(api.files, organizationId ?? "")
@@ -392,15 +406,19 @@ export function NewTaskComposer(
     },
     taskId: string,
     conversationId: string,
+    alreadyPublished?: readonly string[],
   ) => {
     if (organizationId === null) return;
     const { brief, run, attachments = [] } = current.submission;
-    const published = await publishAttachments(api.files, {
-      organizationId,
-      taskId,
-      intent: current.intent,
-      attached: attachments,
-    });
+    const published: Awaited<ReturnType<typeof publishAttachments>> =
+      alreadyPublished === undefined
+        ? await publishAttachments(api.files, {
+          organizationId,
+          taskId,
+          intent: current.intent,
+          attached: attachments,
+        })
+        : { ok: true, data: alreadyPublished };
     if (!alive.current) return;
     if (!published.ok && classifyFailure(published.error) === "unknown") {
       return setPhase("unknown");
@@ -438,8 +456,12 @@ export function NewTaskComposer(
     if (refusedTools !== null && media !== undefined) {
       if (intentKey !== null) clearIntent(store, intentKey);
       record.current = null;
-      refusedTaskId.current = taskId;
-      refusedConversationId.current = conversationId;
+      refusedTask.current = {
+        taskId,
+        conversationId,
+        formKey: refusalFormKey(current.submission),
+        attachmentVersionIds: published.ok ? published.data : [],
+      };
       const chosen = mediaConnections.find((connection) =>
         connection.id === current.submission.run?.mediaConnectionId
       ) ?? (mediaConnections.length === 1 ? mediaConnections[0] : undefined);
@@ -572,12 +594,19 @@ export function NewTaskComposer(
     const next = { intent: fresh.intent, submission };
     record.current = next;
     saveIntent(store, intentKey, next);
-    const taskId = refusedTaskId.current;
-    const conversationId = refusedConversationId.current;
-    if (taskId !== null && conversationId !== null && submission.run) {
-      setPhase("submitting");
-      void start(next, taskId, conversationId);
-      return;
+    const earlier = refusedTask.current;
+    if (earlier !== null && submission.run) {
+      if (refusalFormKey(submission) === earlier.formKey) {
+        setPhase("submitting");
+        void start(
+          next,
+          earlier.taskId,
+          earlier.conversationId,
+          earlier.attachmentVersionIds,
+        );
+        return;
+      }
+      refusedTask.current = null;
     }
     void send(next);
   };
