@@ -98,11 +98,11 @@ import {
   type ArtifactVersionImportInput,
   type ArtifactVersionImportPreparation,
   type ArtifactVersionImportProof,
-  createTrustedRepositoryResolver,
   importArtifactVersion,
   prepareArtifactVersionImport,
   proveArtifactVersionImport,
 } from "./import.ts";
+import { createTrustedRepositoryResolver } from "./trusted-repositories.ts";
 import { artifactContentActionDefinition } from "./content-action.ts";
 import {
   createTaskArtifact,
