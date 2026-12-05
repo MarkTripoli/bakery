@@ -3,6 +3,7 @@ import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { stepPhrase } from "../task-timeline.ts";
+import { RunArtifactsLink } from "../RunArtifactsLink.tsx";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
 import { approvalCopy, approvalSubject } from "./approval-copy.ts";
 import { type Decision, decisionOf, refusalOf, stepName } from "./model.ts";
@@ -214,18 +215,7 @@ export function StepApprovalPane(
             />
           )
           : null}
-        <UI.Link
-          href="#task-run-artifacts"
-          variant="sentence"
-          onClick={(event) => {
-            event.preventDefault();
-            const target = document.getElementById("task-run-artifacts");
-            target?.scrollIntoView({ block: "start" });
-            target?.focus();
-          }}
-        >
-          {t("tasks.stepApproval.seeWrote")}
-        </UI.Link>
+        <RunArtifactsLink label={t("tasks.stepApproval.seeWrote")} />
         <div aria-atomic="true" aria-live="polite" role="status">
           {notice && (
             <UI.InlineNotice role="none" tone={notice.tone}>

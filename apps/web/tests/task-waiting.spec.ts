@@ -920,7 +920,8 @@ test("a seat stopped by its limit says why and what to do on its step", async ({
   await expect(page.locator('[data-placement="line"]')).toHaveText(
     "Raise the seat's limit, then send a message with Ask agent to start a new run.",
   );
-  await expect(page.getByText("Send a message to try again.")).toHaveCount(0);
+  await expect(page.getByText("Send a message with Ask agent to try again."))
+    .toHaveCount(0);
   await still(page, "team-seat-capped");
 });
 

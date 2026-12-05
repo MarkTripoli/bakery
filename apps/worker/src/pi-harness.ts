@@ -57,6 +57,7 @@ import {
   readRepairInput,
   recordHarnessRestoreTarget,
   repairCommitMessage,
+  repairDisputeResult,
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
   sha256Hex,
@@ -209,6 +210,7 @@ type PiStreamState = {
   turns: number;
   /** Text blocks of the assistant messages that ended, in order. */
   answerText: string[];
+  lastMessageText?: string;
   /** Dollars the provider reported across ended messages. */
   costUsd: number;
   /** Tokens reported by ended messages that carried no dollar cost. */
@@ -780,11 +782,16 @@ class PiRpcParser {
   /** Keeps what a freeform session needs from an ended assistant message. */
   private recordEndedMessage(message: JsonObject): void {
     if (message.role !== "assistant") return;
-    for (const block of messageContent(message)) {
-      if (
-        isRecord(block) && block.type === "text" &&
-        typeof block.text === "string" && this.state.answerText.length < 200
-      ) this.state.answerText.push(block.text);
+    const texts = messageContent(message).flatMap((block) =>
+      isRecord(block) && block.type === "text" && typeof block.text === "string"
+        ? [block.text]
+        : []
+    );
+    this.state.answerText.push(
+      ...texts.slice(0, Math.max(0, 200 - this.state.answerText.length)),
+    );
+    if (texts.some((text) => text.trim() !== "")) {
+      this.state.lastMessageText = texts.join("\n");
     }
     const usage = isRecord(message.usage) ? message.usage : undefined;
     if (usage === undefined) return;
@@ -1857,6 +1864,15 @@ async function executePiHarness(
         "The Pi harness could not complete the bounded task",
       );
     }
+    const patchSecrets = [
+      assignment.leaseToken,
+      ...(assignment.sessionCredential === undefined
+        ? []
+        : [assignment.sessionCredential]),
+      ...(options.redactionSecrets ?? []),
+      ...credentialSecrets,
+      ...refreshedSecrets,
+    ];
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -1872,18 +1888,7 @@ async function executePiHarness(
       commitFailureRetryable: false,
       digestMismatchCode: "PI_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "PI_HARNESS",
-      secrets: [
-        assignment.leaseToken,
-        // The session credential is a bearer for this attempt and reaches the
-        // child through a file it can read, so anything it prints must be
-        // redacted exactly as the lease token is.
-        ...(assignment.sessionCredential === undefined
-          ? []
-          : [assignment.sessionCredential]),
-        ...(options.redactionSecrets ?? []),
-        ...credentialSecrets,
-        ...refreshedSecrets,
-      ],
+      secrets: patchSecrets,
       faultTitle: "The Pi harness could not complete the bounded task",
     });
     if ("status" in publication) return publication;
@@ -1909,6 +1914,11 @@ async function executePiHarness(
         providerUsage: rpc.parser.state.providerUsage,
         costUsd: null,
       },
+      ...repairDisputeResult(
+        repair,
+        rpc.parser.state.lastMessageText ?? "",
+        patchSecrets,
+      ),
     };
     resultBase.events = boundedResultEvents(
       resultBase,

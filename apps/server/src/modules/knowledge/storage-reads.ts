@@ -867,8 +867,9 @@ export function createFileVersionLister(secret: string) {
       rows.map((row) => row.id),
     );
     const last = page.at(-1);
+    const listed = rows.map((row) => ({ row, saved: sourceOf(row.id) }));
     return {
-      items: rows.map((row) => ({
+      items: listed.map(({ row, saved }) => ({
         id: row.id,
         revision: Number(row.revision),
         isCurrent: row.id === current,
@@ -882,8 +883,8 @@ export function createFileVersionLister(secret: string) {
           : file.purged_at !== null
           ? iso(file.purged_at)
           : null,
-        ...versionMaker(row),
-        ...sourceOf(row.id),
+        ...versionMaker({ ...row, ...saved.writer }),
+        ...saved.source,
       })),
       nextCursor: found.rows.length > limit && last
         ? await encodeCursor(secret, binding, {

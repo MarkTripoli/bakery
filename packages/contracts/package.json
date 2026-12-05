@@ -16,6 +16,7 @@
     "./skill-md-rules": "./src/skill-md-rules.ts",
     "./skill-storage-reasons": "./src/skill-storage-reasons.ts",
     "./source-reasons": "./src/source-reasons.ts",
+    "./task-target-types": "./src/task-target-types.ts",
     "./client-manifest": "./generated/client-manifest.ts",
     "./contracts": "./src/contracts.ts",
     "./coding-agents": "./src/coding-agents.ts",

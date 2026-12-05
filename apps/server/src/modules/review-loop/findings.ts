@@ -56,7 +56,7 @@ const NUL = "\u0000";
  * but Postgres `jsonb` rejects it, so the report is refused here instead of
  * failing the result insert with a database error.
  */
-function isReportText(text: string, maxLength: number): boolean {
+export function isReportText(text: string, maxLength: number): boolean {
   return typeof text === "string" && text.length >= 1 &&
     text.length <= maxLength && text.trim().length > 0 &&
     !text.includes(NUL) && text.isWellFormed();

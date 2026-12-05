@@ -67,6 +67,7 @@ const STOP_REASONS = new Set([
   "stale_evidence",
   "checks_unavailable",
   "repeated_blocker",
+  "dispute_upheld",
   "repair_cycles_exhausted",
   "repair_time_exhausted",
   "repair_budget_exhausted",

@@ -32,6 +32,7 @@ import type {
 } from "../auth/application/authority.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { readRepairTries } from "./repair-tries.ts";
+import { type DeliveryDispute, loadDeliveryDispute } from "./dispute-read.ts";
 import {
   DECISION_REVIEW_STATUSES,
   type DecisionReviewStatus,
@@ -387,7 +388,10 @@ export function toReviewCycle(row: ReviewCycleRow) {
 }
 
 /** The `DeliveryDecision` projection. */
-export function toDeliveryDecision(row: DeliveryDecisionRow) {
+export function toDeliveryDecision(
+  row: DeliveryDecisionRow,
+  dispute: DeliveryDispute | null = null,
+) {
   if (
     !isDeliveryDecision(row.decision) ||
     !isDeliveryDecisionReason(row.reason) ||
@@ -409,6 +413,7 @@ export function toDeliveryDecision(row: DeliveryDecisionRow) {
     failedChecks: row.failed_checks,
     blockingFingerprints: row.blocking_fingerprints,
     limits: row.limits,
+    ...(dispute === null ? {} : { dispute }),
     createdAt,
     updatedAt: createdAt,
     version: 1,
@@ -584,8 +589,17 @@ export function createRunDeliveryDecisionsListHandler(secret: string) {
     );
     const visible = result.rows.slice(0, limit);
     const last = visible.at(-1);
+    const items = [];
+    for (const row of visible) {
+      items.push(toDeliveryDecision(
+        row,
+        row.reason === "dispute_upheld"
+          ? await loadDeliveryDispute(transaction, organizationId, row.id)
+          : null,
+      ));
+    }
     return {
-      items: visible.map(toDeliveryDecision),
+      items,
       nextCursor: result.rows.length > limit && last
         ? await encodeCursor(secret, binding, {
           position: last.ordinal,

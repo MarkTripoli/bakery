@@ -30,6 +30,7 @@ import {
   readRunsWaitingOnAgent,
 } from "../execution/worker-agents.ts";
 import { readRunReleaseStep } from "../workflow-adapter/release-step.ts";
+import { readRunStage } from "../workflow-adapter/run-stage.ts";
 import {
   readCurrentPhase,
   withStepPasses,
@@ -449,6 +450,10 @@ export function createRunQueryHandlers(secret: string) {
           ? await readWorkflowStop(transaction, organizationId, run.id)
           : null,
         ...await readCurrentPhase(transaction, {
+          organizationId,
+          runId: run.id,
+        }),
+        ...await readRunStage(transaction, {
           organizationId,
           runId: run.id,
         }),

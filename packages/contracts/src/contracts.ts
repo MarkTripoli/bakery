@@ -1961,8 +1961,17 @@ const actionSpecs: Record<
       capabilities: "string[]?",
       events: "json[]?",
       telemetry: "json?",
+      disputes: "RepairDispute[]?",
     },
-    bounds: { headSha: { minLength: 1 }, baseSha: { minLength: 1 } },
+    bounds: {
+      headSha: { minLength: 1 },
+      baseSha: { minLength: 1 },
+      disputes: { maxItems: REVIEW_LOOP_LIMITS.maxFindings },
+    },
+    meanings: {
+      disputes:
+        "Findings a repair disputes instead of fixing; every other finding it was given is claimed fixed. Read only for harness.repair.",
+    },
   },
   CheckOutput: {
     fields: {

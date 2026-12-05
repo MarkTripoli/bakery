@@ -214,6 +214,7 @@ export type LoopWorld = {
     iteration: number,
     headSha: string,
     host?: RegisteredWorker,
+    disputes?: ReadonlyArray<{ fingerprint: string; evidence: string }>,
   ): Promise<AdmittedStep & { sessionId: string }>;
   /** Admits `check@iteration`, seeds its rows and completes the step. */
   check(
@@ -416,6 +417,7 @@ export async function openLoopWorld(
     plan?: {
       readonly repairs: number;
       readonly phases?: boolean;
+      readonly documents?: boolean;
       readonly limits?: {
         readonly wallClock?: string;
         readonly maxCostUsd?: number;
@@ -445,6 +447,7 @@ export async function openLoopWorld(
         agents: bindings,
         repairs: options.plan?.repairs ?? 2,
         phases: options.plan?.phases,
+        documents: options.plan?.documents,
         limits: options.plan?.limits,
       }),
     );
@@ -619,6 +622,7 @@ export async function openLoopWorld(
     action: string,
     headSha: string,
     host?: RegisteredWorker,
+    claimed: Record<string, unknown> = {},
   ) => {
     // A host that can implement and also review, so one host may do both.
     const worker = host ?? await registeredWorker(fixture, {
@@ -641,6 +645,7 @@ export async function openLoopWorld(
           baseSha: BASE_SHA,
           sessionId,
           artifacts: [],
+          ...claimed,
         },
       }),
       crypto.randomUUID(),
@@ -685,13 +690,14 @@ export async function openLoopWorld(
       phase += 1;
       return await buildCandidate(headSha);
     },
-    async repair(iteration, headSha, host) {
+    async repair(iteration, headSha, host, disputes) {
       const repair = await admit("repair", iteration);
       const done = await harnessResult(
         repair.stepId,
         "harness.repair",
         headSha,
         host,
+        disputes === undefined ? {} : { disputes },
       );
       return { ...repair, sessionId: done.sessionId };
     },
@@ -1010,6 +1016,7 @@ export async function withReviewedRun<T>(
     plan?: {
       readonly repairs: number;
       readonly phases?: boolean;
+      readonly documents?: boolean;
       readonly limits?: { wallClock?: string; maxCostUsd?: number };
     };
     seed?: Readonly<Record<string, Outcome>>;

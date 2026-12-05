@@ -298,6 +298,7 @@ export async function finalizeReview(
       })),
     },
     priorDecisions: facts.priorDecisions,
+    disputedFingerprints: facts.disputedFingerprints,
     limits: {
       maxRepairCycles: limits.maxRepairCycles,
       maxLoopDurationMs: limits.maxLoopDurationMs,

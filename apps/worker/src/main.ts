@@ -554,6 +554,7 @@ export async function main(
         redactionSecrets: config.outputRedactionSecrets,
         credentialPaths,
         readModelKey,
+        readAttemptContext,
       })
       : undefined;
     const harnessExecutors = new Map<string, WorkerExecutor>();

@@ -14,6 +14,7 @@ import {
   type DeliveryReview,
   findingTitle,
   type ListedApproval,
+  namesNextStep,
   type NowCard,
 } from "../../apps/web/src/pages/task-delivery/model.ts";
 
@@ -1448,4 +1449,44 @@ Deno.test("a run stopped at its repeat limit asks for more tries, even with noth
   });
   assertEquals(full.visible, false);
   assert(full.now.kind !== "limit");
+});
+
+Deno.test("a run that ended turns a checking or fixing card into one that says it stopped", () => {
+  const fixing = {
+    reviews: [review({ status: "changes_requested" })],
+    decisions: [
+      decision({ ordinal: 0, decision: "repair", reason: "repair_selected" }),
+    ],
+  };
+  assertEquals(deliveryModel(input({ ...fixing, runEnded: "failed" })).now, {
+    kind: "ended",
+    ending: "failed",
+    fix: { attempt: 1, max: 2 },
+  });
+  assertEquals(deliveryModel(input({ runEnded: "canceled" })).now, {
+    kind: "ended",
+    ending: "canceled",
+    fix: null,
+  });
+  assert(namesNextStep(deliveryModel(input({ runEnded: "failed" })).now));
+});
+
+Deno.test("a run that needs a person stops claiming the checks are going on", () => {
+  const model = deliveryModel(input({ runEnded: "needsPerson" }));
+  assertEquals(model.now, { kind: "ended", ending: "needsPerson", fix: null });
+  assertEquals(model.runEnded, true);
+  assertEquals(deliveryModel(input()).runEnded, false);
+});
+
+Deno.test("a run that ended keeps a card that already says what happened", () => {
+  const stopped = {
+    reviews: [review({ status: "changes_requested" })],
+    decisions: [
+      decision({ ordinal: 0, decision: "stop", reason: "review_failed" }),
+    ],
+  };
+  assertEquals(
+    deliveryModel(input({ ...stopped, runEnded: "failed" })).now,
+    deliveryModel(input(stopped)).now,
+  );
 });

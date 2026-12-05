@@ -103,6 +103,7 @@ function registerVocabularyCases(): void {
       "stale_evidence",
       "checks_unavailable",
       "repeated_blocker",
+      "dispute_upheld",
       "repair_cycles_exhausted",
       "repair_time_exhausted",
       "repair_budget_exhausted",
@@ -172,7 +173,7 @@ function registerVocabularyCases(): void {
     const stops = DELIVERY_DECISION_REASONS.filter((reason) =>
       reason !== "clean" && reason !== "repair_selected"
     );
-    assertEquals(stops.length, 9);
+    assertEquals(stops.length, 10);
     for (const reason of stops) {
       assertEquals(DELIVERY_REASON_DECISIONS[reason], "stop", reason);
     }

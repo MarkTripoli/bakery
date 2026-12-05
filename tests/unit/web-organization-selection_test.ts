@@ -57,6 +57,7 @@ function fakeApi(
     readiness: rejecting,
     identity: rejecting,
     installationStatus: rejecting,
+    taskTargets: { read: rejecting },
     listOrganizations(cursor) {
       const index = cursor === undefined ? 0 : Number(cursor);
       const items = pages[index] ?? [];
