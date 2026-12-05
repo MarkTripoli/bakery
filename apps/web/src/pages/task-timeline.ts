@@ -385,9 +385,16 @@ function storedFaultText(error: unknown): string | undefined {
   return typeof fault?.detail === "string" ? fault.detail : undefined;
 }
 
+const QUOTA_FAULT_CODE = "quota_exceeded";
+
+function quotaFault(step: Pick<RunStep, "error">): boolean {
+  return faultCodeOf(step) === QUOTA_FAULT_CODE;
+}
+
 export function plainStepReason(
   step: Pick<RunStep, "error">,
 ): string | undefined {
+  if (quotaFault(step)) return undefined;
   const message = storedFaultText(step.error);
   if (message === undefined) return undefined;
   const plain = message.replace(RETRY_LOG, "").replace(RAW_FIELDS, "")
@@ -402,6 +409,7 @@ export type EndedRunLine =
   | Readonly<{ kind: "canceled" }>
   | Readonly<{ kind: "seatCapped" }>
   | Readonly<{ kind: "fileCheck"; line: FileCheckLine }>
+  | Readonly<{ kind: "quota" }>
   | Readonly<{ kind: "reason"; text: string }>
   | Readonly<{ kind: "none" }>;
 
@@ -417,6 +425,7 @@ export function endedRunLine(
   const failedStep = content
     ? steps.find((step) => step.status === "failed")
     : undefined;
+  if (failedStep && quotaFault(failedStep)) return { kind: "quota" };
   const text = failedStep
     ? publishRefusal(failedStep) ?? plainStepReason(failedStep)
     : undefined;
@@ -567,6 +576,8 @@ export function stepTimelineEvents(
         ? t(budgetKey)
         : fileLine
         ? undefined
+        : quotaFault(step)
+        ? t("tasks.run.outcome.quota.description")
         : publishRefusal(step) ?? plainStepReason(step),
       time: step.finishedAt ?? step.startedAt ?? step.createdAt,
       timeLabel: formatTime(

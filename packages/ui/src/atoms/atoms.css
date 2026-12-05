@@ -198,8 +198,13 @@
     flex-basis: 100%;
     order: 2;
   }
+}
+.ui-inline > [data-placement="detail"] {
+  flex-basis: 100%;
+}
+@media (min-width: 744px) {
   .ui-inline > [data-placement="detail"] {
-    flex-basis: 100%;
+    order: 1;
   }
 }
 .ui-stack--none {

@@ -526,15 +526,15 @@ test("a finished step whose session kept nothing shows its archived output (#442
   await page.goto(`/tasks/${taskId}`);
   await expect(thread(page)).toBeVisible({ timeout: 20_000 });
   const fold = thread(page).getByRole("button", {
-    name: /2 messages · 1 tool call · 4 s/,
+    name: /1 message · 1 tool call · 4 s/,
   });
   await expect(fold).toHaveAttribute("aria-expanded", "false");
   await fold.click();
-  await expect(
-    thread(page).getByText("Bakery now writes text content for tasks.")
-      .first(),
-  )
-    .toBeVisible();
+  const answer = thread(page).getByText(
+    "Bakery now writes text content for tasks.",
+  );
+  await expect(answer).toHaveCount(1);
+  await expect(answer).toBeVisible();
   await expect(thread(page).getByText("/work/brief.md")).toBeVisible();
   await expect(thread(page).getByText('"type"')).toHaveCount(0);
   await expect(thread(page).getByText("Nothing here yet")).toHaveCount(0);

@@ -542,7 +542,7 @@ export function TaskRunSection(
     failure.problem.status === 403;
   const timeOf = (iso: string) =>
     formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
-  // The run's state is written once, on one line, beside its badge (#57).
+  let seatWaitSentence: ReactNode = null;
   const runLine = (() => {
     if (!validRun || !run.data) return null;
     const current = run.data;
@@ -659,11 +659,12 @@ export function TaskRunSection(
         );
       case "waiting_capacity":
         if (current.seatWait !== null && current.seatWait !== undefined) {
-          return (
+          seatWaitSentence = (
             <UI.Text data-placement="detail">
               {seatWaitLine(t, current.seatWait, locale)}
             </UI.Text>
           );
+          return null;
         }
         return (
           <UI.Text data-placement="line">
@@ -713,6 +714,8 @@ export function TaskRunSection(
           ? undefined
           : ended.kind === "fileCheck"
           ? t(ended.line.key, ended.line.values)
+          : ended.kind === "quota"
+          ? t("tasks.run.outcome.quota.description")
           : ended.kind === "reason"
           ? ended.text
           : undefined;
@@ -1005,6 +1008,7 @@ export function TaskRunSection(
                 </UI.Badge>
               )
               : null}
+            {seatWaitSentence}
             {validRun && run.data && run.data.status !== "blocked" &&
                 outcome === null
               ? (

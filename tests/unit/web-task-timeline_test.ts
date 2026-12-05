@@ -6,6 +6,7 @@ import {
   artifactStepTitle,
   endedRunLine,
   mergeByTime,
+  plainStepReason,
   runFileCheckLine,
   stepLabels,
   stepTimelineEvents,
@@ -378,18 +379,29 @@ Deno.test("a real harness fault shows its detail without the retry log or raw fi
     "claude exited with code 1.",
   );
   assertEquals(
-    reason(harnessFault(
-      "quota_exceeded",
-      'The Claude Code provider reported exhausted quota or rate limit. rate_limit_type=five_hour resets_at=1764900000 api_retry_events=[{"attempt":1}]',
-      429,
-      false,
-    )),
-    "The Claude Code provider reported exhausted quota or rate limit.",
-  );
-  assertEquals(
     reason(harnessFault("CLAUDE_HARNESS_EXIT_NONZERO", "  ", 502, false)),
     undefined,
   );
+});
+
+Deno.test("a quota failure reads as Bakery's own sentence in the step row (#1020)", () => {
+  for (
+    const error of [
+      { code: "quota_exceeded", message: "stored free text" },
+      { code: "quota_exceeded", detail: "stored free text" },
+    ]
+  ) {
+    const failed = step("d", { stepKey: "draft", status: "failed", error });
+    assertEquals(
+      stepTimelineEvents([failed], t)[0]!.reason,
+      "tasks.run.outcome.quota.description",
+    );
+    assertEquals(plainStepReason(failed), undefined);
+    assertEquals(
+      endedRunLine({ status: "failed", seatLimitStop: false }, [failed], true),
+      { kind: "quota" },
+    );
+  }
 });
 
 Deno.test("a loop step the server did not place keeps its number, and the first attempt reads as the step", () => {
