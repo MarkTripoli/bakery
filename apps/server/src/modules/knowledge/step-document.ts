@@ -172,8 +172,15 @@ export async function unchangedStepVersion(
   >(
     `select replay.response
        from bakery.artifact_versions version
+       join bakery.jobs job
+         on job.organization_id = version.organization_id
+        and job.run_step_id = version.run_step_id
+       join bakery.job_attempts attempt
+         on attempt.organization_id = job.organization_id
+        and attempt.job_id = job.id
        join bakery.artifact_publication_replays replay
-         on replay.organization_id = version.organization_id
+         on replay.organization_id = attempt.organization_id
+        and replay.attempt_id = attempt.id
         and replay.response ->> 'id' = version.id::text
       where version.organization_id = $1 and version.id = $2
         and version.run_step_id = $3 and version.sha256 = $4
