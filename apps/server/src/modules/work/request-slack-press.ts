@@ -318,7 +318,9 @@ export async function decideSlackPress(
       : { kind: "decided", approvalId: pressed.approvalId };
   } catch (error) {
     if (!(error instanceof StandardError)) return { kind: "not_recorded" };
-    if (error.code === "RESOURCE_NOT_FOUND") return { kind: "no_permission" };
+    if (
+      error.code === "RESOURCE_NOT_FOUND" || error.code === "AUTH_FORBIDDEN"
+    ) return { kind: "no_permission" };
     if (error.code !== "STATE_CONFLICT") return { kind: "not_recorded" };
     const approvalId = await withPgTransaction(
       database,

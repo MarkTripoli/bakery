@@ -329,6 +329,7 @@ export const DRAFT_EDIT_REFUSAL_REASONS = Object.freeze(
       // A session asked for an operation only a person may call (O51): it is
       // registered, never offered to a session (#448).
       "session_operation_people_only",
+      "target_hidden",
       ACCOUNT_NOT_YOURS,
     ]),
   } as const,

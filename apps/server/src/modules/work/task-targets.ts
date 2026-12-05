@@ -980,6 +980,25 @@ export async function settleTaskTarget(
   );
 }
 
+export async function refuseDecisionWithoutTargetAccess(
+  context: ActionContext,
+  taskId: string,
+): Promise<void> {
+  const caller = callerOf(context);
+  const found = await caller.transaction.query<{ file_id: string }>(
+    `select file_id from bakery.task_targets
+      where organization_id = $1 and task_id = $2`,
+    [caller.organizationId, taskId],
+  );
+  const target = found.rows[0];
+  if (target && await seenTarget(caller, target.file_id) === "hidden") {
+    throw new StandardError({
+      code: "AUTH_FORBIDDEN",
+      params: { reason: "target_hidden" },
+    });
+  }
+}
+
 async function readableTask(
   caller: Caller,
   taskId: string | undefined,

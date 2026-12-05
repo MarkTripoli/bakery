@@ -690,6 +690,12 @@ const REFUSALS: [string, number, string | undefined, string][] = [
   ],
   ["forbidden", 403, undefined, "You are not allowed to decide on this."],
   [
+    "a target file no longer open",
+    403,
+    "target_hidden",
+    "Your decision wasn't recorded: you can no longer open the file this task changes. Ask for access to it, then decide again.",
+  ],
+  [
     "another failure",
     422,
     undefined,
@@ -713,6 +719,7 @@ for (const [name, status, reason, sentence] of REFUSALS) {
     await review(page);
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(page.getByText(sentence)).toBeVisible();
+    if (reason === "target_hidden") await still(page, "decision-file-not-open");
   });
 }
 

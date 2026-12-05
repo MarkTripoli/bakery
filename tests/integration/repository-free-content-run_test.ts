@@ -438,7 +438,7 @@ async function looseContentRun(fixture: WorkerFixture) {
   return { taskId: task.id, runId: run.id };
 }
 
-async function approveWait(
+async function openApproval(
   fixture: WorkerFixture,
   taskId: string,
   cookie?: string,
@@ -457,16 +457,27 @@ async function approveWait(
   );
   const open = listed.items.find((item) => item.status === "open");
   assert(open, JSON.stringify(listed));
-  await expectJson(
-    await apiCall(
-      fixture,
-      fixture,
-      "POST",
-      `/v1/approvals/${open.id}/decision`,
-      { body: { decision: "approve", expectedVersion: open.version }, cookie },
-    ),
-    200,
-  );
+  return open;
+}
+
+const decide = (
+  fixture: WorkerFixture,
+  approval: { id: string; version: number },
+  decision: "approve" | "request_changes" | "reject",
+  cookie?: string,
+) =>
+  apiCall(fixture, fixture, "POST", `/v1/approvals/${approval.id}/decision`, {
+    body: { decision, comment: "Seen.", expectedVersion: approval.version },
+    cookie,
+  });
+
+async function approveWait(
+  fixture: WorkerFixture,
+  taskId: string,
+  cookie?: string,
+) {
+  const open = await openApproval(fixture, taskId, cookie);
+  await expectJson(await decide(fixture, open, "approve", cookie), 200);
 }
 
 async function storagePathOf(fixture: WorkerFixture, versionId: string) {
@@ -666,6 +677,7 @@ async function runToPublish(
   taskId: string,
   beforeApproval: () => Promise<unknown> = () => Promise.resolve(),
   cookie?: string,
+  beforePublish: () => Promise<unknown> = () => Promise.resolve(),
 ) {
   const run = await expectJson<{ id: string }>(
     await startContentRun(fixture, taskId, cookie),
@@ -699,6 +711,7 @@ async function runToPublish(
   assertEquals(approval?.stepKey, "approve");
   await beforeApproval();
   await approveWait(fixture, taskId, cookie);
+  await beforePublish();
   assertEquals(await engine.completeApprovalWait(approval!, owner), true);
   await admitNext();
   assertEquals(await engine.findNext(run.id, owner), undefined);
@@ -1620,6 +1633,8 @@ Deno.test("what a run writes about a file follows that file's folder access (#44
     await runToPublish(
       fixture,
       task.id,
+      undefined,
+      dana.cookie,
       async () => {
         documents = await runDocumentsOf(fixture, task.id);
         const before = await seenBy(dana.cookie);
@@ -1636,7 +1651,6 @@ Deno.test("what a run writes about a file follows that file's folder access (#44
         );
         assertEquals(await seenBy(dana.cookie), all(before, false));
       },
-      dana.cookie,
     );
     const { resultVersionId } = await readTarget(fixture, task.id);
     assert(documents.some((item) => item.versionId === resultVersionId));
@@ -1659,7 +1673,58 @@ Deno.test("what a run writes about a file follows that file's folder access (#44
     assertEquals(await seenBy(eli.cookie), all(admin, false));
   }, { env: presetBudgetEnv }));
 
-Deno.test("an approver who can no longer open the target still learns the result was not saved (#446)", () =>
+Deno.test("a person who can no longer open the target cannot decide on its task (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folderId } = await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const dana = await addMember(fixture, "dana", "developer");
+    const task = await expectJson<{ id: string }>(
+      await targetTask(
+        fixture,
+        { fileId: plan.id, baseVersionId: plan.currentVersionId },
+        dana.cookie,
+      ),
+      201,
+    );
+    const post = async (path: string, body: unknown, status: number) =>
+      await expectJson(
+        await apiCall(
+          fixture,
+          fixture,
+          "POST",
+          `/v1/storage/folders/${folderId}/${path}`,
+          { body },
+        ),
+        status,
+      );
+    await runToPublish(
+      fixture,
+      task.id,
+      async () => {
+        await post("restriction", { restricted: true }, 200);
+        const open = await openApproval(fixture, task.id, dana.cookie);
+        const refusals = [];
+        for (
+          const decision of ["approve", "request_changes", "reject"] as const
+        ) {
+          const refused = await decide(fixture, open, decision, dana.cookie);
+          refusals.push([refused.status, (await refused.json()).reason]);
+        }
+        assertEquals(refusals, Array(3).fill([403, "target_hidden"]));
+        assertEquals(await openApproval(fixture, task.id, dana.cookie), open);
+        await post(
+          "grants",
+          { principalId: dana.principalId, level: "view" },
+          201,
+        );
+      },
+      dana.cookie,
+    );
+    const seen = await readTarget(fixture, task.id);
+    assertEquals(seen.state, "needs_choice");
+  }, { env: presetBudgetEnv }));
+
+Deno.test("access lost after approving still tells the person the result was not saved (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId } = await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
@@ -1675,6 +1740,8 @@ Deno.test("an approver who can no longer open the target still learns the result
     await runToPublish(
       fixture,
       task.id,
+      undefined,
+      developer.cookie,
       async () => {
         await expectJson(
           await apiCall(
@@ -1687,7 +1754,6 @@ Deno.test("an approver who can no longer open the target still learns the result
           200,
         );
       },
-      developer.cookie,
     );
     const seen = await expectJson<Target>(
       await apiCall(fixture, fixture, "GET", `/v1/tasks/${task.id}/target`, {

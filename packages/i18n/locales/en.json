@@ -4208,6 +4208,7 @@
   "tasks.stepApproval.refusal.outside": "This decision is for the people on this task. Ask one of them.",
   "tasks.stepApproval.refusal.failed": "Your decision was not recorded. Try again.",
   "tasks.stepApproval.refusal.forbidden": "You are not allowed to decide on this.",
+  "tasks.stepApproval.refusal.targetHidden": "Your decision wasn't recorded: you can no longer open the file this task changes. Ask for access to it, then decide again.",
   "tasks.stepApproval.refusal.unknown": "Your decision may not have been recorded. Retry sends the same decision once.",
   "tasks.conversation.question.heading": "Question from the agent",
   "tasks.conversation.question.resume": "Your answer will resume this task.",

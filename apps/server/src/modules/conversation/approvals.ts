@@ -21,6 +21,7 @@ import type { ApprovedPlanForInstructions } from "@bakery/contracts/workflow-pre
 import type { PlanRevisionBody } from "./plan-revisions.ts";
 import { lockConversationScope } from "./postgres.ts";
 import { decideHumanApproval } from "../work/human-approval-store.ts";
+import { refuseDecisionWithoutTargetAccess } from "../work/task-targets.ts";
 import {
   AgentPower,
   assertAgentMayExercise,
@@ -822,6 +823,7 @@ export async function decideApproval(
   // owns the extra work: the decisions ledger entry, closing the wait that keeps
   // the approval out of the active clock, and the run's named outcome.
   if (peek.subject_type === "run_step") {
+    await refuseDecisionWithoutTargetAccess(context, peek.task_id);
     // The event scope needs the task's application and repository, which the
     // approval row does not carry.
     const scope = await transaction.query<

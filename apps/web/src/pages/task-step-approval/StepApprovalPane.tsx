@@ -150,7 +150,11 @@ export function StepApprovalPane(
     : phase === "forbidden"
     ? {
       tone: "error" as const,
-      text: t("tasks.stepApproval.refusal.forbidden"),
+      text: t(
+        refusal?.reason === "target_hidden"
+          ? "tasks.stepApproval.refusal.targetHidden"
+          : "tasks.stepApproval.refusal.forbidden",
+      ),
     }
     : phase === "conflict" || phase === "error"
     ? { tone: "error" as const, text: refusalText() }
