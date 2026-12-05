@@ -66,6 +66,7 @@ export type ApprovalRoute = {
   deciding: boolean;
   fromSeat: string | null;
   fromSeatTitle: string | null;
+  fromSeatStuck?: true;
   fromSummary: string | null;
   fromStepKey: string | null;
   targets: { name: string; title: string; exit: boolean }[];
@@ -117,6 +118,9 @@ export function approvalRouteOf(
     fromSeatTitle: route.fromSeat === undefined
       ? null
       : seatTitle(route.fromSeat),
+    ...(route.stuckSeat !== undefined && route.stuckSeat === route.fromSeat
+      ? { fromSeatStuck: true as const }
+      : {}),
     fromSummary: route.fromSummary ?? null,
     fromStepKey: previousVisitKey(stepKey, route.fromSeat),
     targets: [

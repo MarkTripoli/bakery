@@ -53,6 +53,7 @@
     "./workflow-compiler/default-catalog": "./src/workflow-compiler/default-catalog.ts",
     "./workflow-compiler/limits": "./src/workflow-compiler/limits.ts",
     "./workflow-interpreter": "./src/workflow-interpreter/mod.ts",
+    "./route-stuck": "./src/workflow-interpreter/route-stuck.ts",
     "./workflow-presets": "./src/workflow-presets.ts",
     "./library-packages": "./src/library-packages.ts",
     "./workflow-starts": "./src/workflow-starts.ts",
