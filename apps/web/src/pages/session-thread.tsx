@@ -167,8 +167,13 @@ function stepView(
     case "result":
       return {
         ...common,
-        icon: "check",
-        sentence: translate("session.thread.archive.result"),
+        icon: step.failed ? "close" : "check",
+        tone: step.failed ? "danger" : "neutral",
+        sentence: translate(
+          step.failed
+            ? "session.thread.archive.resultFailed"
+            : "session.thread.archive.result",
+        ),
         body: <UI.MarkdownPreview text={step.text} labels={markdownLabels} />,
       };
     case "unreadable":

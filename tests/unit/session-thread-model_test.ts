@@ -507,6 +507,56 @@ Deno.test("a finished Claude thread shows its final answer once, as the result (
   }
 });
 
+Deno.test("a Claude result record with is_error is a failed result (#442)", async () => {
+  const stdout = await Deno.readTextFile(
+    new URL(
+      "../fixtures/claude-stream/quota-rate-limit.jsonl",
+      import.meta.url,
+    ),
+  );
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: stdout,
+    }]]),
+  ]);
+  const answer = steps.at(-1);
+  assertEquals(answer?.kind === "result" && answer.failed, true);
+});
+
+Deno.test("a Claude result record without is_error is a passed result (#442)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: JSON.stringify({ type: "result", is_error: false, result: "done" }),
+    }]]),
+  ]);
+  assertEquals(
+    steps.map((step) => step.kind === "result" && step.failed),
+    [false],
+  );
+});
+
+Deno.test("a Pi answer that ended on stopReason error is a failed result (#442)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: JSON.stringify({
+        type: "message_end",
+        message: {
+          role: "assistant",
+          content: [{ type: "text", text: "rate limited" }],
+          stopReason: "error",
+        },
+      }),
+    }]]),
+  ]);
+  assertEquals(
+    steps.map((step) => step.kind === "result" && step.failed),
+    [true],
+  );
+});
+
 Deno.test("consecutive stored stderr parts are one Output row and a blank one is dropped (#442 QA6)", () => {
   const steps = archivedOutputSteps([
     archivedRead("55555555-5555-4555-8555-555555555555", true, [

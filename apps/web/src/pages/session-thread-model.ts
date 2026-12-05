@@ -63,7 +63,13 @@ export type SessionStep =
     detail: string;
     occurredAt: string;
   }>
-  | Readonly<{ kind: "result"; id: string; text: string; occurredAt: string }>
+  | Readonly<{
+    kind: "result";
+    id: string;
+    text: string;
+    failed: boolean;
+    occurredAt: string;
+  }>
   | Readonly<{ kind: "unreadable"; id: string; occurredAt: string }>;
 
 export type SessionUsage = Readonly<{
@@ -370,7 +376,7 @@ type AgentStreamPart =
     target: string | null;
     input: string;
   }>
-  | Readonly<{ kind: "result"; text: string }>
+  | Readonly<{ kind: "result"; text: string; failed: boolean }>
   | Readonly<{ kind: "unreadable" }>;
 
 export type AgentStreamReading = Readonly<{
@@ -384,6 +390,7 @@ type StreamReader = {
   outputs: Map<string, string>;
   durationMs: number | null;
   answer: string | null;
+  answerFailed: boolean;
 };
 
 const textOf = (value: unknown): string =>
@@ -396,12 +403,16 @@ function lastAnswerAt(parts: readonly AgentStreamPart[], text: string): number {
   return parts.slice(at + 1).some((part) => part.kind === "used") ? -1 : at;
 }
 
-function settleResult(reader: StreamReader, text: string): void {
+function settleResult(
+  reader: StreamReader,
+  text: string,
+  failed: boolean,
+): void {
   const at = lastAnswerAt(reader.parts, text);
   if (at < 0) {
-    reader.parts.push({ kind: "result", text });
+    reader.parts.push({ kind: "result", text, failed });
   } else {
-    reader.parts[at] = { kind: "result", text };
+    reader.parts[at] = { kind: "result", text, failed };
   }
 }
 
@@ -432,7 +443,7 @@ function readClaudeRecord(record: StreamRecord, reader: StreamReader): void {
     }
   } else if (record.type === "result") {
     if (typeof record.result === "string" && record.result.trim() !== "") {
-      settleResult(reader, record.result);
+      settleResult(reader, record.result, record.is_error === true);
     }
     if (typeof record.duration_ms === "number") {
       reader.durationMs = record.duration_ms;
@@ -570,7 +581,10 @@ function readPiRecord(record: StreamRecord, reader: StreamReader): void {
       });
     }
   }
-  if (texts.length > 0) reader.answer = texts.join("\n");
+  if (texts.length > 0) {
+    reader.answer = texts.join("\n");
+    reader.answerFailed = message.stopReason === "error";
+  }
 }
 
 const CLAUDE_RECORDS = new Set(["system", "assistant", "user", "result"]);
@@ -589,7 +603,11 @@ function promoteAnswer(reader: StreamReader): void {
   if (reader.parts.some((part) => part.kind === "result")) return;
   const at = lastAnswerAt(reader.parts, reader.answer);
   if (at < 0) return;
-  reader.parts[at] = { kind: "result", text: reader.answer };
+  reader.parts[at] = {
+    kind: "result",
+    text: reader.answer,
+    failed: reader.answerFailed,
+  };
 }
 
 export function readAgentStream(stdout: string): AgentStreamReading {
@@ -598,6 +616,7 @@ export function readAgentStream(stdout: string): AgentStreamReading {
     outputs: new Map(),
     durationMs: null,
     answer: null,
+    answerFailed: false,
   };
   for (const line of stdout.split("\n")) {
     if (line.trim() === "") continue;
@@ -666,7 +685,13 @@ function stepsOfPart(
       case "said":
         return { kind: "said", id: key, text: read.text, occurredAt };
       case "result":
-        return { kind: "result", id: key, text: read.text, occurredAt };
+        return {
+          kind: "result",
+          id: key,
+          text: read.text,
+          failed: read.failed,
+          occurredAt,
+        };
       case "unreadable":
         return { kind: "unreadable", id: key, occurredAt };
       case "used": {
