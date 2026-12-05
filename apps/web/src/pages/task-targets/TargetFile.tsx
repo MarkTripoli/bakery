@@ -83,6 +83,18 @@ export function TargetFile(
               </UI.Text>
             )
             : null}
+          {typeRefused || (target.state === "ready" && !target.textual)
+            ? (
+              <div ref={errorRef} tabIndex={-1}>
+                <UI.Text
+                  variant={typeRefused ? "error" : "muted"}
+                  role={typeRefused ? "alert" : undefined}
+                >
+                  {t("tasks.composer.target.typeUnsupported")}
+                </UI.Text>
+              </div>
+            )
+            : null}
           {onRemove === null ? null : (
             <UI.Inline gap="compact">
               <UI.Button
@@ -98,18 +110,6 @@ export function TargetFile(
             </UI.Inline>
           )}
         </UI.StackedRow>
-        {typeRefused || (target.state === "ready" && !target.textual)
-          ? (
-            <div ref={errorRef} tabIndex={-1}>
-              <UI.Text
-                variant={typeRefused ? "error" : "muted"}
-                role={typeRefused ? "alert" : undefined}
-              >
-                {t("tasks.composer.target.typeUnsupported")}
-              </UI.Text>
-            </div>
-          )
-          : null}
       </div>
     </UI.Stack>
   );
