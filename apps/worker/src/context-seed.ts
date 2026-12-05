@@ -30,6 +30,7 @@ import {
   MAX_FETCHED_LARGE_INPUT_BYTES,
   readWholeByRange,
 } from "./large-inputs.ts";
+import { inputHeadings } from "./context-headings.ts";
 import {
   type ContextMaterializeFault,
   materializeContext,
@@ -217,7 +218,7 @@ async function filesOfSlot(pin: ContextPin): Promise<SlotFiles> {
       digest: file.digest,
       sizeBytes: file.sizeBytes,
       mediaType: file.mediaType,
-      kind: pin.kind,
+      kind: file.kind ?? null,
       versionId: file.versionId,
       ...(file.lazy ? { lazy: true as const } : {}),
     })),
@@ -254,6 +255,7 @@ export async function seedContext(
         digest: file.digest,
         sizeBytes: file.sizeBytes,
         mediaType: file.mediaType,
+        kind: file.kind,
         ...(slot.inFolder ? { inFolder: true } : {}),
       };
       if (file.lazy === true && file.versionId !== undefined) {
@@ -273,8 +275,11 @@ export async function seedContext(
           };
         }
       }
-      entries.push(entry);
-      inputs.push({ entry, bytes: await fetchBytes(file) });
+      const bytes = await fetchBytes(file);
+      const outline = inputHeadings(file.mediaType, bytes);
+      const written = outline ? { ...entry, outline } : entry;
+      entries.push(written);
+      inputs.push({ entry: written, bytes });
     }
   }
   const document: ContextDocument = {

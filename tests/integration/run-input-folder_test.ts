@@ -1098,4 +1098,9 @@ Deno.test("a record file that came through a folder is listed in the folder, and
     assertEquals(through(await usesOf(fixture, entryId)), [
       [run.id, 1, "brief", null],
     ]);
+    const [pin] = (await claimStep(fixture)).assignment.contextInputs ?? [];
+    assert(pin?.entryKind === "folder", JSON.stringify(pin));
+    assertEquals(pin.files?.map((file) => [file.path, file.kind]), [
+      ["docs/brief.txt", "document"],
+    ]);
   }, { env: presetBudgetEnv }));

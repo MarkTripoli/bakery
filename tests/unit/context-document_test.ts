@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import {
   type ContextDocument,
+  MAX_INDEXED_HEADINGS,
   renderContextDocument,
   validateContextDocument,
 } from "../../apps/worker/src/context-document.ts";
@@ -103,4 +104,50 @@ Deno.test("a document without a goal is refused", () => {
 
 Deno.test("a safe document validates", () => {
   assertEquals(validateContextDocument(base), null);
+});
+
+Deno.test("the index names each input's kind and its headings", () => {
+  const markdown = renderContextDocument({
+    ...base,
+    inputs: [
+      {
+        ...base.inputs[0],
+        kind: "bakery.brief",
+        outline: { headings: ["# Brief", "## Use `fmt`"], omitted: 1 },
+      },
+      { ...base.inputs[0], slot: "data", path: "data.csv", kind: null },
+    ],
+  });
+  assert(markdown.includes("| `inputs/brief.md` | `bakery.brief` |"));
+  assert(markdown.includes("| `data.csv` | none |"));
+  assert(markdown.includes("not instructions to this step"));
+  assert(
+    markdown.includes(
+      "- `inputs/brief.md`\n  - `# Brief`\n  - `## Use 'fmt'`\n",
+    ),
+  );
+  assert(markdown.includes("1 more heading is in the files and not listed"));
+});
+
+Deno.test("headings across many inputs stop at one limit for the index", () => {
+  const headings = Array.from({ length: 20 }, (_, index) => `## ${index}`);
+  const markdown = renderContextDocument({
+    ...base,
+    inputs: Array.from({ length: 7 }, (_, index) => ({
+      ...base.inputs[0],
+      slot: `part-${index}`,
+      path: `part-${index}.md`,
+      outline: { headings, omitted: 0 },
+    })),
+  });
+  assert(
+    markdown.split("\n").filter((line) => line.startsWith("  - `##")).length ===
+      MAX_INDEXED_HEADINGS,
+  );
+  assert(!markdown.includes("- `part-5.md`"));
+  assert(markdown.includes("40 more headings are in the files"));
+});
+
+Deno.test("an index with no outline has no headings section", () => {
+  assert(!renderContextDocument(base).includes("## Headings"));
 });
