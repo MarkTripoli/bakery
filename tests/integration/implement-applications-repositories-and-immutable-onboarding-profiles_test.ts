@@ -6738,6 +6738,8 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
         spawned_by_run_id: spawnedByRunId,
         environment,
         placement,
+        seat_wait: seatWait,
+        seat_turn: seatTurn,
         ...legacyRun
       } = run;
       assertEquals(kind, "workflow");
@@ -6747,6 +6749,8 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
       assertEquals(spawnedByRunId, null);
       assertEquals(environment, "live");
       assertEquals(placement, {});
+      assertEquals(seatWait, null);
+      assertEquals(seatTurn, null);
       return { run: legacyRun, job };
     });
     assertEquals(corruptLegacyProjection, corruptBefore);
