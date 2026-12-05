@@ -221,6 +221,7 @@ test.describe("workflow editor: what publishing changes", () => {
       "Draft and review: up to 5 handoffs between the same two seats. Before: 3.",
     );
     await expect(dialog).not.toContainText("Changed:");
+    await expect(dialog).toContainText("No problems found.");
     await still(page, "publish-team-ping-pong");
   });
 
@@ -252,6 +253,7 @@ test.describe("workflow editor: what publishing changes", () => {
       "Draft and review: done only after reviewer. Before: any time.",
     );
     await expect(dialog).not.toContainText("Changed:");
+    await expect(dialog).toContainText("No problems found.");
     await still(page, "publish-team-gates");
   });
 
