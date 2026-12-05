@@ -536,3 +536,55 @@ Deno.test("a large file inside a folder is listed by range and still counts in t
     await Deno.remove(dir, { recursive: true });
   }
 });
+
+Deno.test("each file of a folder shows its own kind in the index (#446)", async () => {
+  const dir = await scratch();
+  try {
+    const sha = await sha256Hex(encoder.encode("small"));
+    const member = (path: string, versionId: string) => ({
+      path,
+      digest: sha,
+      sizeBytes: 5,
+      mediaType: "text/plain",
+      versionId,
+    });
+    const members = [
+      {
+        ...member("pack/brief.txt", "55555555-5555-4555-8555-555555555555"),
+        kind: "plan",
+      },
+      member("pack/notes.txt", "66666666-6666-4666-8666-666666666666"),
+    ];
+    const revision = await filesWorkspaceRevision({
+      entries: members.map((file) => ({
+        path: file.path.slice("pack/".length),
+        fileVersionId: file.versionId,
+        sha256: file.digest,
+      })),
+    });
+    const result = await seedContext(
+      facts(dir),
+      [{
+        entryKind: "folder",
+        slot: "pack",
+        path: "pack",
+        digest: revision.slice(WORKSPACE_REVISION_PREFIX.length),
+        sizeBytes: 10,
+        mediaType: "inode/directory",
+        kind: null,
+        files: members,
+      }],
+      () => Promise.resolve(encoder.encode("small")),
+    );
+    assert(result.ok, JSON.stringify(result));
+    assertEquals(
+      result.document.inputs.map((input) => [input.path, input.kind]),
+      [["pack/brief.txt", "plan"], ["pack/notes.txt", null]],
+    );
+    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    assert(index.includes("| `pack/brief.txt` | `plan` |"), index);
+    assert(index.includes("| `pack/notes.txt` | none |"), index);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});

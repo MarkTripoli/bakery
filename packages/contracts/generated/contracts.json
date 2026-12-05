@@ -251521,7 +251521,7 @@
                       {
                         "type": "string",
                         "maxLength": 65536,
-                        "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, and on a job admitted before kinds were recorded."
+                        "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, whose files carry their own kind, and on a job admitted before kinds were recorded."
                       },
                       {
                         "type": "null",
@@ -251563,6 +251563,11 @@
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                           "description": "The immutable artifact version or working file version the bytes came from."
+                        },
+                        "kind": {
+                          "description": "Artifact kind of a file that is an artifact, shown in the step's context index. Absent for a working file, which has no kind, and on a job admitted before folder files recorded one.",
+                          "type": "string",
+                          "maxLength": 65536
                         },
                         "lazy": {
                           "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
@@ -261032,6 +261037,11 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
               "description": "The immutable artifact version or working file version the bytes came from."
             },
+            "kind": {
+              "description": "Artifact kind of a file that is an artifact, shown in the step's context index. Absent for a working file, which has no kind, and on a job admitted before folder files recorded one.",
+              "type": "string",
+              "maxLength": 65536
+            },
             "lazy": {
               "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
               "type": "boolean"
@@ -261093,7 +261103,7 @@
                 {
                   "type": "string",
                   "maxLength": 65536,
-                  "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, and on a job admitted before kinds were recorded."
+                  "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, whose files carry their own kind, and on a job admitted before kinds were recorded."
                 },
                 {
                   "type": "null",
@@ -261135,6 +261145,11 @@
                     "format": "uuid",
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "description": "The immutable artifact version or working file version the bytes came from."
+                  },
+                  "kind": {
+                    "description": "Artifact kind of a file that is an artifact, shown in the step's context index. Absent for a working file, which has no kind, and on a job admitted before folder files recorded one.",
+                    "type": "string",
+                    "maxLength": 65536
                   },
                   "lazy": {
                     "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
@@ -514402,7 +514417,7 @@
                   {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, and on a job admitted before kinds were recorded."
+                    "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, whose files carry their own kind, and on a job admitted before kinds were recorded."
                   },
                   {
                     "type": "null",
@@ -514444,6 +514459,11 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                       "description": "The immutable artifact version or working file version the bytes came from."
+                    },
+                    "kind": {
+                      "description": "Artifact kind of a file that is an artifact, shown in the step's context index. Absent for a working file, which has no kind, and on a job admitted before folder files recorded one.",
+                      "type": "string",
+                      "maxLength": 65536
                     },
                     "lazy": {
                       "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
@@ -523927,6 +523947,11 @@
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "description": "The immutable artifact version or working file version the bytes came from."
         },
+        "kind": {
+          "description": "Artifact kind of a file that is an artifact, shown in the step's context index. Absent for a working file, which has no kind, and on a job admitted before folder files recorded one.",
+          "type": "string",
+          "maxLength": 65536
+        },
         "lazy": {
           "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",
           "type": "boolean"
@@ -523988,7 +524013,7 @@
             {
               "type": "string",
               "maxLength": 65536,
-              "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, and on a job admitted before kinds were recorded."
+              "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, whose files carry their own kind, and on a job admitted before kinds were recorded."
             },
             {
               "type": "null",
@@ -524030,6 +524055,11 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "The immutable artifact version or working file version the bytes came from."
+              },
+              "kind": {
+                "description": "Artifact kind of a file that is an artifact, shown in the step's context index. Absent for a working file, which has no kind, and on a job admitted before folder files recorded one.",
+                "type": "string",
+                "maxLength": 65536
               },
               "lazy": {
                 "description": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise.",

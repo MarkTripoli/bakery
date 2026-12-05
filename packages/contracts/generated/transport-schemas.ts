@@ -31222,9 +31222,11 @@ const transportSchemas = {
         "sizeBytes",
         "mediaType",
         "versionId",
+        "kind",
         "lazy"
       ],
       "optionalFields": [
+        "kind",
         "lazy"
       ],
       "fieldTypes": {
@@ -31233,6 +31235,7 @@ const transportSchemas = {
         "sizeBytes": "nonnegativeInteger",
         "mediaType": "string",
         "versionId": "uuid",
+        "kind": "string",
         "lazy": "boolean"
       },
       "bounds": {
@@ -31245,6 +31248,7 @@ const transportSchemas = {
         "sizeBytes": "Size of the pinned bytes in bytes.",
         "mediaType": "Media type recorded for this version.",
         "versionId": "The immutable artifact version or working file version the bytes came from.",
+        "kind": "Artifact kind of a file that is an artifact, shown in the step's context index. Absent for a working file, which has no kind, and on a job admitted before folder files recorded one.",
         "lazy": "True when the file is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range from versionId. Absent otherwise."
       }
     },
@@ -31291,7 +31295,7 @@ const transportSchemas = {
         "digest": "For a file, the digest of the pinned bytes. For a folder, the digest of the canonical manifest of its files. The worker verifies it and refuses the attempt on a mismatch.",
         "sizeBytes": "Size of the pinned bytes in bytes; for a folder, the sum over its files.",
         "mediaType": "Media type of the pinned bytes, shown to the step so it knows how to read the file without guessing.",
-        "kind": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, and on a job admitted before kinds were recorded.",
+        "kind": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, whose files carry their own kind, and on a job admitted before kinds were recorded.",
         "files": "Every file of a folder slot's snapshot. Absent for a file slot.",
         "lazy": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
         "versionId": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true."

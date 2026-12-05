@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import {
   inputHeadings,
   MAX_HEADING_CHARACTERS,
@@ -63,3 +63,72 @@ Deno.test("a long outline is cut and says how much it left out", () => {
   const [long] = headingsOf(`# ${"é".repeat(500)}`)!;
   assertEquals([...long].length, MAX_HEADING_CHARACTERS + 2);
 });
+
+Deno.test("titles underlined with = or - are listed at their level", () => {
+  assertEquals(
+    headingsOf(
+      [
+        "The brief",
+        "=====",
+        "",
+        "A title over",
+        "two lines",
+        "---",
+        "",
+        "text",
+        "",
+        "---",
+        "- item",
+        "---",
+        "> quoted",
+        "===",
+        "| a | b |",
+        "|---|---|",
+        "    code",
+        "---",
+      ].join("\n"),
+    ),
+    ["# The brief", "## A title over two lines"],
+  );
+});
+
+Deno.test("a file that opens with a rule keeps its titles", () => {
+  assertEquals(
+    headingsOf("---\n\n# First\n\n---\n\n# Second\n"),
+    ["# First", "# Second"],
+  );
+  assertEquals(
+    headingsOf("---\n# First\nSome prose here.\n\n---\n# Second\n"),
+    ["# First", "# Second"],
+  );
+  assertEquals(
+    headingsOf("---\ntitle: Brief\ntags:\n- a\n---\n# Body\n"),
+    ["# Body"],
+  );
+});
+
+const LARGEST_WHOLE_INPUT_BYTES = 8 * 1024 * 1024;
+const READ_BOUND_MS = 4000;
+
+const filled = (before: string, fill: string, after: string) =>
+  before + fill.repeat(LARGEST_WHOLE_INPUT_BYTES - 16) + after;
+
+for (
+  const [shape, text] of [
+    ["spaces inside a title", filled("# a", " ", "b")],
+    ["tabs inside a title", filled("# a", "\t", "b")],
+    ["a line separator after spaces", filled("#", " ", "x\u2028")],
+    ["a run of fence marks", filled("", "`", "\u2028")],
+    ["closing marks that never close", filled("# a", "#", "b")],
+    ["one title per line", "# a\n".repeat(LARGEST_WHOLE_INPUT_BYTES / 4)],
+    ["one long underlined paragraph", `${"a\n".repeat(2_000_000)}===`],
+  ] as const
+) {
+  Deno.test(`the largest input is read in one pass: ${shape}`, () => {
+    const input = bytes(text);
+    const started = performance.now();
+    inputHeadings("text/markdown", input);
+    const elapsed = performance.now() - started;
+    assert(elapsed < READ_BOUND_MS, `took ${Math.round(elapsed)} ms`);
+  });
+}

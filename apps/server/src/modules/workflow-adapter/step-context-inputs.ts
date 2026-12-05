@@ -19,6 +19,7 @@ export type StepContextFile = Readonly<{
   sizeBytes: number;
   mediaType: string;
   versionId: string;
+  kind?: string;
   lazy?: true;
 }>;
 
@@ -63,10 +64,32 @@ function contextFolderPath(path: string): string {
   return path.split("/").map(contextFileName).join("/");
 }
 
+async function artifactKinds(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  artifactIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const found = await transaction.query<
+    { id: string; artifact_type: string }
+  >(
+    `select id, artifact_type from bakery.artifacts
+      where organization_id = $1 and id = any($2::uuid[])`,
+    [organizationId, artifactIds],
+  );
+  return new Map(found.rows.map((row) => [row.id, row.artifact_type]));
+}
+
 async function folderStepInput(
+  transaction: PgTransactionClient,
+  organizationId: string,
   slot: string,
   folder: RunInputFolder,
 ): Promise<PinnedStepInput> {
+  const kinds = await artifactKinds(
+    transaction,
+    organizationId,
+    folder.files.flatMap((file) => file.artifactId ?? []),
+  );
   const files = folder.files.map((file) => ({
     ...file,
     path: contextFolderPath(file.path),
@@ -90,6 +113,9 @@ async function folderStepInput(
       sizeBytes: file.sizeBytes,
       mediaType: file.mediaType,
       versionId: file.versionId,
+      ...(file.artifactId === null
+        ? {}
+        : { kind: kinds.get(file.artifactId)! }),
       ...(readsByRange(file.sizeBytes) ? { lazy: true as const } : {}),
     })),
   };
@@ -278,7 +304,14 @@ export async function pinStepContextInputs(
             folder.files.flatMap((file) => file.artifactId ?? []),
           )
         ) return refuseWriterOnly(slot);
-        pinned.push(await folderStepInput(slot, folder));
+        pinned.push(
+          await folderStepInput(
+            transaction,
+            options.organizationId,
+            slot,
+            folder,
+          ),
+        );
         continue;
       }
     }

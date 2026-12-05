@@ -218,7 +218,7 @@ async function filesOfSlot(pin: ContextPin): Promise<SlotFiles> {
       digest: file.digest,
       sizeBytes: file.sizeBytes,
       mediaType: file.mediaType,
-      kind: pin.kind,
+      kind: file.kind ?? null,
       versionId: file.versionId,
       ...(file.lazy ? { lazy: true as const } : {}),
     })),
