@@ -70,6 +70,7 @@ const step = {
   runId,
   stepKey: "implement",
   iteration: 1,
+  seatMemory: null,
   status: "completed",
   input: {},
   output: null,

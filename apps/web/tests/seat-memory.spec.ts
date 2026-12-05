@@ -112,13 +112,15 @@ async function open(page: Page, memory: Memory, path = PAGE) {
 
 const section = (page: Page) => page.getByTestId("workflow-seat-memory");
 const rows = (page: Page) => section(page).locator("[data-memory-entry]");
-const picker = (page: Page) => section(page).getByLabel("Seat");
+const picker = (page: Page) =>
+  section(page).getByLabel("Seat", { exact: true });
 const many = (count: number) =>
   Array.from({ length: count }, (_, index) => entry(index + 1));
 
 test.describe("seat memory on the workflow page (#423)", () => {
   test("shows what the first seat with entries remembers and where it came from", async ({ page }) => {
-    await open(page, { writer: many(3), asked: [] });
+    const memory: Memory = { writer: many(3), asked: [] };
+    await open(page, memory);
     await expect(picker(page)).toHaveValue("team.writer");
     await expect(picker(page).locator("option")).toHaveText([
       "Writer (3)",
@@ -143,6 +145,12 @@ test.describe("seat memory on the workflow page (#423)", () => {
     const results = await new AxeBuilder({ page })
       .include('[data-testid="workflow-seat-memory"]').analyze();
     expect(results.violations).toEqual([]);
+    await page.waitForLoadState("networkidle");
+    expect([...memory.asked].sort()).toEqual([
+      "team.reviewer 1 0",
+      "team.writer 1 0",
+      "team.writer 20 0",
+    ]);
   });
 
   test("a seat with no memory shows one sentence", async ({ page }) => {

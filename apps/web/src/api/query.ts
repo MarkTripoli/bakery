@@ -3375,14 +3375,13 @@ export function seatMemoryCountQueryOptions(
       seat,
       limit: 1,
     }),
-    queryFn: async ({ signal }) =>
+    queryFn: async () =>
       unwrap(
         await client.listSeatMemory({
           organizationId: requireOrganization(scope),
           workflowId,
           seat,
           limit: 1,
-          signal,
         }),
       ),
     enabled: Boolean(scope.organizationId),
@@ -3412,7 +3411,7 @@ export function seatMemoryQueryOptions(
     }),
     initialPageParam: null,
     getNextPageParam: (last) => last.nextCursor,
-    queryFn: async ({ signal, pageParam }) =>
+    queryFn: async ({ pageParam }) =>
       unwrap(
         await client.listSeatMemory({
           organizationId: requireOrganization(scope),
@@ -3420,7 +3419,6 @@ export function seatMemoryQueryOptions(
           seat,
           limit: SEAT_MEMORY_PAGE_SIZE,
           ...(pageParam === null ? {} : { cursor: pageParam }),
-          signal,
         }),
       ),
     enabled: Boolean(scope.organizationId),

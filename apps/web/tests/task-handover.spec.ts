@@ -221,6 +221,7 @@ function secondStep() {
     runId,
     stepKey: "review",
     iteration: 1,
+    seatMemory: null,
     status: "running",
     input: {},
     output: null,
