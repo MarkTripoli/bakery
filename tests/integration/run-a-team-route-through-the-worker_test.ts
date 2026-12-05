@@ -53,9 +53,14 @@ async function startTeam(
     maxPingPong?: number;
     gates?: { to: string; after: string[] }[];
     writerHandsTo?: string[];
+    personReviewer?: boolean;
   } = {},
 ) {
-  const { writerHandsTo = ["reviewer"], ...routeLimits } = limits;
+  const {
+    writerHandsTo = ["reviewer"],
+    personReviewer = false,
+    ...routeLimits
+  } = limits;
   const agent = await seedFundedCodingAgent(fixture, fixture, "team");
   const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
     agentVersionId: agent,
@@ -85,7 +90,14 @@ async function startTeam(
         exits: ["done"],
         seats: [
           seat("writer", agent, writerHandsTo),
-          seat("reviewer", agent, ["writer", "done"]),
+          personReviewer
+            ? {
+              id: "reviewer",
+              uses: "human.approval",
+              handsTo: ["writer", "done"],
+              with: { prompt: "Review the note." },
+            }
+            : seat("reviewer", agent, ["writer", "done"]),
         ],
       },
     }],
@@ -115,7 +127,7 @@ async function startTeam(
   const seeded = { job: { runId: run.id, taskId: task.id } } as Parameters<
     typeof rows
   >[1];
-  return { engine, owner, runId: run.id, seeded };
+  return { engine, owner, runId: run.id, taskId: task.id, seeded };
 }
 
 async function claudeWorker(fixture: WorkerFixture) {
@@ -587,4 +599,129 @@ Deno.test({
         await worker.close();
       }
     }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a person in a team seat sees what came in, must hand the work to a seat or exit it may, and their handoff finishes the run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeam(fixture, { personReviewer: true });
+      const worker = await claudeWorker(fixture);
+      try {
+        await dispatcher(team)("team@1.writer");
+        await worker.answerNext(handoff("reviewer", "Drafted the note."));
+        const turn = await team.engine.findNext(team.runId, team.owner);
+        assertEquals(turn?.stepKey, "team@2.reviewer");
+        const listed = await expectJson<{
+          items: {
+            id: string;
+            version: number;
+            route?: unknown;
+          }[];
+        }>(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/approvals?taskId=${team.taskId}&limit=100`,
+          ),
+          200,
+        );
+        assertEquals(listed.items.length, 1);
+        const approval = listed.items[0]!;
+        assertEquals(approval.route, {
+          seat: "reviewer",
+          seatTitle: "Reviewer",
+          deciding: false,
+          fromSeat: "writer",
+          fromSeatTitle: "Writer",
+          fromSummary: "Drafted the note.",
+          fromStepKey: "team@1.writer",
+          targets: [
+            { name: "writer", title: "Writer", exit: false },
+            { name: "escalate", title: "Escalate", exit: false },
+            { name: "done", title: "Done", exit: true },
+          ],
+          handoff: null,
+        });
+        const decide = (body: Record<string, unknown>) =>
+          apiCall(
+            fixture,
+            fixture,
+            "POST",
+            `/v1/approvals/${approval.id}/decision`,
+            { body: { expectedVersion: approval.version, ...body } },
+          );
+        for (
+          const [body, reason] of [
+            [{ decision: "approve" }, "handoff_required"],
+            [
+              { decision: "approve", handoff: { to: "qa", summary: "Go." } },
+              "handoff_target_invalid",
+            ],
+            [
+              {
+                decision: "reject",
+                comment: "No.",
+                handoff: { to: "done", summary: "No." },
+              },
+              "handoff_unexpected",
+            ],
+          ] as const
+        ) {
+          const refused = await decide(body);
+          const text = await refused.text();
+          assertEquals(refused.status, 422, text);
+          assert(text.includes(reason), text);
+        }
+        assertEquals(
+          await team.engine.completeApprovalWait(turn!, team.owner),
+          false,
+        );
+        const decided = await expectJson<{ route?: { handoff: unknown } }>(
+          await decide({
+            decision: "approve",
+            handoff: { to: "done", summary: "Ship the note." },
+          }),
+          200,
+        );
+        assertEquals(decided.route?.handoff, {
+          to: "done",
+          summary: "Ship the note.",
+        });
+        assertEquals(
+          await team.engine.completeApprovalWait(turn!, team.owner),
+          true,
+        );
+        assertEquals(
+          await team.engine.findNext(team.runId, team.owner),
+          undefined,
+        );
+        const stored = await fixture.pgDatabase.query<{
+          handoff: unknown;
+          deciding: unknown;
+        }>(
+          `select output -> 'handoff' as handoff,
+                  input -> 'route' -> 'deciding' as deciding
+             from bakery.run_steps
+            where run_id = $1 and step_key = 'team@2.reviewer'`,
+          [team.runId],
+        );
+        assertEquals(stored.rows[0]?.handoff, {
+          to: "done",
+          summary: "Ship the note.",
+        });
+        const run = await fixture.pgDatabase.query<{ status: string }>(
+          `select status from bakery.workflow_runs where id = $1`,
+          [team.runId],
+        );
+        assertEquals(run.rows[0]?.status, "completed");
+      } finally {
+        await worker.close();
+        await team.engine.releaseEngineOwner(team.owner);
+      }
+    }),
 });
