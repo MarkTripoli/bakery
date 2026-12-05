@@ -781,8 +781,88 @@ async function publishApprovedBy(
     "select 1 from bakery.artifacts where task_id = $1 and name = 'Newsletter.md'",
     [task.id],
   )).rows.length;
-  return { step, runStatus, documents };
+  return { step, runStatus, documents, taskId: task.id, runId: run.id };
 }
+
+async function failedContentTask(fixture: WorkerFixture) {
+  const approver = await contentDesk(fixture);
+  const roleId = crypto.randomUUID();
+  await fixture.pgDatabase.query(
+    `insert into bakery.organization_roles
+       (id, organization_id, key, name, permissions, created_by_principal_id)
+     values ($1, $2, 'no-saves', 'Developer without saves', $3::text[], $4)`,
+    [
+      roleId,
+      fixture.organizationId,
+      rolePermissions.developer.filter((permission) =>
+        permission !== "artifactVersion:write"
+      ),
+      fixture.principalId,
+    ],
+  );
+  await fixture.pgDatabase.query(
+    `update bakery.organization_memberships
+        set role = 'guest', custom_role_id = $3
+      where organization_id = $1 and principal_id = $2`,
+    [fixture.organizationId, approver.principalId, roleId],
+  );
+  const outcome = await publishApprovedBy(fixture, approver);
+  assertEquals(outcome.runStatus, "failed");
+  return outcome;
+}
+
+const taskRow = async (fixture: WorkerFixture, taskId: string) =>
+  (await fixture.pgDatabase.query<
+    { status: string; current_run_id: string | null }
+  >(
+    "select status, current_run_id from bakery.tasks where id = $1",
+    [taskId],
+  )).rows[0]!;
+
+Deno.test("a task whose current run failed starts a new run, and only once (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const failed = await failedContentTask(fixture);
+    assertEquals(
+      (await taskRow(fixture, failed.taskId)).current_run_id,
+      failed.runId,
+    );
+    const next = await expectJson<{ id: string; taskId: string }>(
+      await startContentRun(fixture, failed.taskId),
+      201,
+    );
+    assert(next.id !== failed.runId);
+    assertEquals(
+      (await taskRow(fixture, failed.taskId)).current_run_id,
+      next.id,
+    );
+    const again = await expectJson<{ reason: string }>(
+      await startContentRun(fixture, failed.taskId),
+      409,
+    );
+    assertEquals(again.reason, "task_not_startable");
+  }, { env: presetBudgetEnv }));
+
+Deno.test("only a member who may start runs starts a failed task again (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const failed = await failedContentTask(fixture);
+    const viewer = await addMember(fixture, "Vic Viewer", "viewer");
+    const refused = await startContentRun(
+      fixture,
+      failed.taskId,
+      viewer.cookie,
+    );
+    assert([403, 404].includes(refused.status), String(refused.status));
+    await refused.body?.cancel();
+    assertEquals(
+      (await taskRow(fixture, failed.taskId)).current_run_id,
+      failed.runId,
+    );
+    const outsider = await fixture.pgDatabase.query<{ count: string }>(
+      "select count(*) from bakery.workflow_runs where task_id = $1",
+      [failed.taskId],
+    );
+    assertEquals(outsider.rows[0]!.count, "1");
+  }, { env: presetBudgetEnv }));
 
 async function contentDesk(fixture: WorkerFixture) {
   await seedPresetRepository(fixture.pgDatabase, fixture, {});
