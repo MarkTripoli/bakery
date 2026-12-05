@@ -4,6 +4,7 @@ import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { appendAttemptEvent } from "./event-journal.ts";
 import type { AttemptRow, RequestMetadata } from "./types.ts";
 import { IDEMPOTENCY_REPLAY_TTL_SECONDS } from "./constants.ts";
+import { endSessionsOfEndedSteps } from "./agent-sessions.ts";
 
 export type LeaseRenewalReplay = {
   requestDigest: string;
@@ -354,6 +355,10 @@ async function finalizeRunStep(
   if (stepVersion === undefined) {
     throw new StandardError({ code: "STATE_CONFLICT" });
   }
+  await endSessionsOfEndedSteps(transaction, {
+    organizationId: attempt.organizationId,
+    runId: jobRow.run_id,
+  });
   const runState = await transaction.query<{
     status: string;
     version: number;
