@@ -857,7 +857,8 @@ export const clientManifest = {
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "IDEMPOTENCY_IN_FLIGHT",
         "INSTALLATION_QUIESCED",
-        "INSTALLATION_RESTORING"
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -7871,7 +7872,8 @@ export const clientManifest = {
         "RESOURCE_NOT_FOUND",
         "SCOPE_REQUIRED",
         "MALFORMED_REQUEST",
-        "ARTIFACT_CONTENT_EXPIRED"
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -7949,7 +7951,8 @@ export const clientManifest = {
         "SCOPE_REQUIRED",
         "UNPROCESSABLE",
         "MALFORMED_REQUEST",
-        "ARTIFACT_CONTENT_EXPIRED"
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -12170,6 +12173,7 @@ export const clientManifest = {
         "RESOURCE_NOT_FOUND",
         "UNPROCESSABLE",
         "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH",
         "RANGE_NOT_SATISFIABLE"
       ],
       "organizationContext": "required_authenticated_context",
@@ -106994,6 +106998,10 @@ export const clientManifest = {
                   }
                 ],
                 "description": "The preset's complete workflow definition in the published grammar, the document the digest covers: what the read-only page draws and what Make a copy keeps, approvals, repeats and limits included."
+              },
+              "acceptsTarget": {
+                "type": "boolean",
+                "description": "True when a task that names a file to change can start a run of this preset: it publishes its result exactly once, after an approval. Starting any other preset on such a task answers 422 target_needs_approved_publish."
               }
             },
             "required": [
@@ -107004,7 +107012,8 @@ export const clientManifest = {
               "steps",
               "defaultBudgetLimitUsd",
               "availability",
-              "definition"
+              "definition",
+              "acceptsTarget"
             ],
             "additionalProperties": false,
             "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and its availability."
@@ -141002,7 +141011,7 @@ export const clientManifest = {
             {
               "type": "string",
               "maxLength": 65536,
-              "description": "The target file's current name; null once the file has been permanently removed."
+              "description": "The target file's current name; null once the file has been permanently removed, or when the reader cannot view it."
             },
             {
               "type": "null",
@@ -141016,9 +141025,10 @@ export const clientManifest = {
           "enum": [
             "present",
             "trashed",
-            "removed"
+            "removed",
+            "hidden"
           ],
-          "description": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed."
+          "description": "present, trashed, removed or hidden. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed. hidden means the reader can see the task but not the file."
         },
         "baseVersionId": {
           "type": "string",
@@ -141047,7 +141057,7 @@ export const clientManifest = {
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "The version the file shows now; null when it has none or the file has been removed."
+              "description": "The version the file shows now; null when it has none, the file has been removed or the reader cannot view it."
             },
             {
               "type": "null",

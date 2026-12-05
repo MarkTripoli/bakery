@@ -18,6 +18,7 @@
     "./publish-refusals": "./src/publish-refusals.ts",
     "./freeform-tools": "./src/freeform-tools.ts",
     "./source-reasons": "./src/source-reasons.ts",
+    "./task-target-types": "./src/task-target-types.ts",
     "./client-manifest": "./generated/client-manifest.ts",
     "./contracts": "./src/contracts.ts",
     "./coding-agents": "./src/coding-agents.ts",

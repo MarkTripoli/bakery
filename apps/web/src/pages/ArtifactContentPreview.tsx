@@ -43,9 +43,24 @@ export type PreviewVersion = Pick<
   "id" | "mediaType" | "sha256" | "sizeBytes"
 >;
 
+export function ArtifactMismatchNotice(): ReactNode {
+  const t = useI18n().translate;
+  return (
+    <UI.Stack gap="compact">
+      <UI.AlertBanner tone="error">
+        {t("files.preview.state.mismatchTitle")}
+      </UI.AlertBanner>
+      <UI.Text variant="muted">
+        {t("files.preview.state.mismatchDescription")}
+      </UI.Text>
+    </UI.Stack>
+  );
+}
+
 /** The artifact page's own preview: the body of the viewer, with its title. */
 export function ArtifactContentPreview(
-  { version, onDownload, onViewDetails, onMismatch }: {
+  { version, onDownload, onViewDetails, onMismatch, refused }: {
+    readonly refused?: boolean | undefined;
     readonly version: ArtifactVersionResponse;
     readonly onDownload: () => void;
     readonly onViewDetails: () => void;
@@ -61,6 +76,7 @@ export function ArtifactContentPreview(
       onDownload={onDownload}
       onViewDetails={onViewDetails}
       onMismatch={onMismatch}
+      refused={refused}
     />
   );
 }
@@ -88,7 +104,9 @@ export function ArtifactPreviewBody(
     onMismatch,
     factsLine,
     onPlayFailed,
+    refused,
   }: {
+    readonly refused?: boolean | undefined;
     readonly version: PreviewVersion | null;
     readonly label: string;
     readonly factsLine?: string;
@@ -214,22 +232,8 @@ export function ArtifactPreviewBody(
     ? <UI.Text variant="muted">{shownFacts}</UI.Text>
     : undefined;
 
-  // The bytes are not the bytes the record describes. Design's answer is a
-  // danger Banner and no preview and no download, because here something really
-  // is wrong; the server refuses the content for such a version, so hiding a
-  // button is not what keeps the promise.
-  const mismatchNotice = (
-    <UI.Stack gap="compact">
-      <UI.AlertBanner tone="error">
-        {t("files.preview.state.mismatchTitle")}
-      </UI.AlertBanner>
-      <UI.Text variant="muted">
-        {t("files.preview.state.mismatchDescription")}
-      </UI.Text>
-    </UI.Stack>
-  );
-  if (state.kind === "mismatch" || mismatched) {
-    return mismatchNotice;
+  if (state.kind === "mismatch" || mismatched || refused) {
+    return <ArtifactMismatchNotice />;
   }
   if (expired) {
     return (

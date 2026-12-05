@@ -27,6 +27,7 @@ import {
   MAX_TEXT_PREVIEW_BYTES,
 } from "./artifact-media.ts";
 import { ArtifactPreviewBody } from "./ArtifactContentPreview.tsx";
+import { isArtifactContentMismatch } from "./artifact-mismatch.ts";
 import { FingerprintRow } from "./FingerprintRow.tsx";
 import { stepLabels } from "./task-timeline.ts";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
@@ -276,7 +277,7 @@ export function TaskArtifactPane(
     steps.error ?? artifacts.error ??
     pages.find((page) => page.error)?.error ??
     candidateError ??
-    read.error;
+    (isArtifactContentMismatch(read.error) ? null : read.error);
   const state: UI.ArtifactPaneState = failure
     ? (isForbidden(failure) ? "forbidden" : "error")
     : artifacts.isPending ||
@@ -290,7 +291,7 @@ export function TaskArtifactPane(
     // decided by `previewState` inside the body, which owns that table. Marking
     // anything else "unavailable" here hid every picture and every refusal the
     // pane could have shown (#437).
-    : !extractable
+    : !extractable || isArtifactContentMismatch(read.error)
     ? "ready"
     : extraction === undefined
     ? "error"
@@ -351,6 +352,7 @@ export function TaskArtifactPane(
   const preview = selected === undefined ? undefined : (
     <ArtifactPreviewBody
       version={selected}
+      refused={isArtifactContentMismatch(read.error)}
       label={t("tasks.artifactPane.preview")}
       // The pane caps the text and fades the cut, so its Download and Open stay above
       // the fold (#437).

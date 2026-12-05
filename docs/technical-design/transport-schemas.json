@@ -34158,7 +34158,8 @@
         "steps",
         "defaultBudgetLimitUsd",
         "availability",
-        "definition"
+        "definition",
+        "acceptsTarget"
       ],
       "fieldTypes": {
         "id": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)",
@@ -34168,7 +34169,8 @@
         "steps": "WorkflowPresetStep[]",
         "defaultBudgetLimitUsd": "decimal",
         "availability": "WorkflowPresetAvailability|null",
-        "definition": "json"
+        "definition": "json",
+        "acceptsTarget": "boolean"
       },
       "bounds": {
         "stepsMaxItems": 100
@@ -34185,7 +34187,8 @@
         "steps": "Ordered steps the preset runs.",
         "defaultBudgetLimitUsd": "Run budget the preset applies when the caller does not supply one, in US dollars.",
         "availability": "Availability verdict for the requested repository; a preset that needs no repository is judged without one, and others are null when no repository was supplied.",
-        "definition": "The preset's complete workflow definition in the published grammar, the document the digest covers: what the read-only page draws and what Make a copy keeps, approvals, repeats and limits included."
+        "definition": "The preset's complete workflow definition in the published grammar, the document the digest covers: what the read-only page draws and what Make a copy keeps, approvals, repeats and limits included.",
+        "acceptsTarget": "True when a task that names a file to change can start a run of this preset: it publishes its result exactly once, after an approval. Starting any other preset on such a task answers 422 target_needs_approved_publish."
       }
     },
     "Page<WorkflowPreset>": {
@@ -42880,7 +42883,7 @@
       "fieldTypes": {
         "fileId": "uuid",
         "fileName": "string|null",
-        "fileState": "enum(present|trashed|removed)",
+        "fileState": "enum(present|trashed|removed|hidden)",
         "baseVersionId": "uuid",
         "baseRevision": "integer|null",
         "currentVersionId": "uuid|null",
@@ -42906,11 +42909,11 @@
       "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved.",
       "fieldDescriptions": {
         "fileId": "The file the task is asked to change.",
-        "fileName": "The target file's current name; null once the file has been permanently removed.",
-        "fileState": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed.",
+        "fileName": "The target file's current name; null once the file has been permanently removed, or when the reader cannot view it.",
+        "fileState": "present, trashed, removed or hidden. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed. hidden means the reader can see the task but not the file.",
         "baseVersionId": "The version of the file the work started from.",
         "baseRevision": "Revision number of the base version; null when that version is no longer listed.",
-        "currentVersionId": "The version the file shows now; null when it has none or the file has been removed.",
+        "currentVersionId": "The version the file shows now; null when it has none, the file has been removed or the reader cannot view it.",
         "currentRevision": "Revision number of the current version; null with currentVersionId.",
         "state": "awaiting_result until an approved result is published; needs_choice when the file moved or could not be written, so a person decides; saved once the result is in a file.",
         "resultVersionId": "The published version this task offers for the target, readable as one of the task's documents; null until a result is published.",

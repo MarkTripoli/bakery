@@ -1487,6 +1487,9 @@
 .ui-data-table--ruled td:last-child {
   padding-inline-end: var(--space-3);
 }
+.ui-data-table--ruled [data-nowrap] {
+  white-space: nowrap;
+}
 .ui-data-table--ruled [data-align="end"] {
   text-align: end;
 }
