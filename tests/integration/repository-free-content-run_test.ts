@@ -1339,6 +1339,190 @@ Deno.test("a reader of a file who cannot read the task is not told which task wr
     assertEquals(await sourcesOf(fixture, plan.id), [[2, task], [1, null]]);
   }, { env: presetBudgetEnv }));
 
+type Reach = Readonly<Record<string, boolean>>;
+
+async function attachedCopyOf(fixture: WorkerFixture, taskId: string) {
+  const [copy] = (await expectJson<
+    { items: { id: string; currentVersionId: string }[] }
+  >(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/artifacts?taskId=${taskId}&artifactType=attachment&limit=50`,
+    ),
+    200,
+  )).items;
+  assert(copy);
+  const { file } = await expectJson<
+    { file: { id: string; parentId: string } }
+  >(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/storage/file-versions/${copy.currentVersionId}`,
+    ),
+    200,
+  );
+  return {
+    artifactId: copy.id,
+    versionId: copy.currentVersionId,
+    entryId: file.id,
+    folderId: file.parentId,
+  };
+}
+
+async function copyReach(
+  fixture: WorkerFixture,
+  taskId: string,
+  runId: string,
+  copy: Awaited<ReturnType<typeof attachedCopyOf>>,
+  cookie?: string,
+): Promise<Reach> {
+  const opens: Record<string, string> = {
+    artifact: `/v1/artifacts/${copy.artifactId}`,
+    versions: `/v1/artifacts/${copy.artifactId}/versions`,
+    comments: `/v1/artifacts/${copy.artifactId}/comments`,
+    content: `/v1/artifact-versions/${copy.versionId}/content`,
+    extract: `/v1/artifact-versions/${copy.versionId}/extract`,
+    probe: `/v1/artifact-versions/${copy.versionId}/probe`,
+    versionComments: `/v1/artifact-versions/${copy.versionId}/comments`,
+    fileVersion: `/v1/storage/file-versions/${copy.versionId}`,
+    fileContent: `/v1/storage/files/${copy.entryId}/content`,
+    fileVersions: `/v1/storage/files/${copy.entryId}/versions`,
+  };
+  const lists: Record<string, [string, string]> = {
+    taskList: [
+      `/v1/artifacts?taskId=${taskId}&artifactType=attachment&limit=50`,
+      copy.artifactId,
+    ],
+    allArtifacts: ["/v1/artifacts?limit=100", copy.artifactId],
+    folder: [
+      `/v1/storage/folders/${copy.folderId}/entries?limit=50`,
+      copy.entryId,
+    ],
+    fileSearch: ["/v1/files/search?query=plan&limit=50", copy.entryId],
+    librarySearch: [
+      "/v1/library/search?query=plan&kind=artifact&limit=50",
+      copy.artifactId,
+    ],
+  };
+  const reach: Record<string, boolean> = {};
+  const get = (path: string) =>
+    apiCall(fixture, fixture, "GET", path, { cookie });
+  for (const [name, path] of Object.entries(opens)) {
+    const response = await get(path);
+    await response.body?.cancel();
+    assert([200, 404].includes(response.status), `${name} ${response.status}`);
+    reach[name] = response.status === 200;
+  }
+  for (const [name, [path, id]] of Object.entries(lists)) {
+    const response = await get(path);
+    const text = await response.text();
+    assert([200, 404].includes(response.status), `${name} ${text}`);
+    reach[name] = response.status === 200 && text.includes(id);
+  }
+  const pack = await expectJson<{ omitted?: unknown }>(
+    await apiCall(fixture, fixture, "POST", "/v1/context-packs", {
+      cookie,
+      body: {
+        envelope: {
+          modelContextTokens: 200_000,
+          counts: {},
+          reserved: {
+            output: 8_000,
+            toolResults: 4_000,
+            compaction: 4_000,
+            safetyMargin: 2_000,
+          },
+        },
+        candidates: [{
+          itemId: "copy",
+          kind: "artifact",
+          artifactVersionId: copy.versionId,
+          startByte: 0,
+          maxBytes: 4_096,
+        }],
+      },
+    }),
+    200,
+  );
+  reach.contextPack = !JSON.stringify(pack).includes("not_found");
+  const given = await get(`/v1/runs/${runId}/steps/draft/given`);
+  const listed = await expectJson<{ documents: { name: string }[] }>(
+    given,
+    200,
+  );
+  reach.stepGiven = listed.documents.some((item) => item.name === "plan.md");
+  return reach;
+}
+
+const allReach = (reach: Reach, open: boolean) =>
+  Object.fromEntries(Object.keys(reach).map((name) => [name, open]));
+
+Deno.test("attached files follow folder access (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folderId } = await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const dana = await addMember(fixture, "dana", "developer");
+    const task = await expectJson<{ id: string }>(
+      await targetTask(
+        fixture,
+        { fileId: plan.id, baseVersionId: plan.currentVersionId },
+        dana.cookie,
+      ),
+      201,
+    );
+    let copy: Awaited<ReturnType<typeof attachedCopyOf>> | undefined;
+    let before: Reach = {};
+    let runId = "";
+    const run = await runToPublish(
+      fixture,
+      task.id,
+      async () => {
+        copy = await attachedCopyOf(fixture, task.id);
+        runId = (await fixture.pgDatabase.query<{ id: string }>(
+          "select id from bakery.workflow_runs where task_id = $1",
+          [task.id],
+        )).rows[0]!.id;
+        before = await copyReach(fixture, task.id, runId, copy, dana.cookie);
+        await expectJson(
+          await apiCall(
+            fixture,
+            fixture,
+            "POST",
+            `/v1/storage/folders/${folderId}/restriction`,
+            { body: { restricted: true } },
+          ),
+          200,
+        );
+      },
+      dana.cookie,
+    );
+    assertEquals(run.runId, runId);
+    assert(copy);
+    assertEquals(before, allReach(before, true));
+    const eli = await addMember(fixture, "eli", "developer");
+    const seenBy = (cookie?: string) =>
+      copyReach(fixture, task.id, runId, copy!, cookie);
+    assertEquals(await seenBy(dana.cookie), allReach(before, false));
+    assertEquals(await seenBy(eli.cookie), allReach(before, false));
+    assertEquals(await seenBy(), allReach(before, true));
+    await expectJson(
+      await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/storage/folders/${folderId}/grants`,
+        { body: { principalId: dana.principalId, level: "view" } },
+      ),
+      201,
+    );
+    assertEquals(await seenBy(dana.cookie), allReach(before, true));
+    assertEquals(await seenBy(eli.cookie), allReach(before, false));
+  }, { env: presetBudgetEnv }));
+
 Deno.test("an approver who can no longer open the target still learns the result was not saved (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const { folderId } = await targetDesk(fixture);
