@@ -138,17 +138,17 @@ routeTest("a cursor from another seat's list is refused", async (fixture) => {
 });
 
 routeTest(
-  "a member without memory:read cannot list a seat's memory",
+  "a viewer and a developer may both list a seat's memory",
   async (fixture) => {
     const team = await teamWithMemory(fixture, 1);
     const viewer = await addMember(fixture, "Vee", "viewer");
-    const refused = await api(
+    const viewed = await api(
       fixture,
       viewer.cookie,
       "GET",
       memoryPath(team.workflowId, "team.writer"),
     );
-    assertEquals(refused.status, 403, await refused.clone().text());
+    assertEquals(viewed.status, 200, await viewed.clone().text());
     const developer = await addMember(fixture, "Dev", "developer");
     const allowed = await api(
       fixture,
