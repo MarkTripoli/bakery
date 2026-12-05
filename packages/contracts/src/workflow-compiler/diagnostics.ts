@@ -324,7 +324,7 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
   route_gate_cycle:
     "Route gates make seats wait on each other, so no gate can need a seat whose own gate needs it, directly or through other gates.",
   route_limit_invalid:
-    "A route maxActiveItems is a whole number from 1 to 100, maxSessions is a whole number from 1 to 100, and counterLimits lists 1 to 8 entries of counter, max (1 to 1000) and seats (seats of the route, without repeats).",
+    "A route maxActiveItems and maxSessions are whole numbers 1 to 100; counterLimits lists 1 to 8 entries of counter, max (1 to 1000) and seats (seats of the route, without repeats).",
   route_counter_invalid:
     "A route counter limit names open_pull_requests, items_held or items_waiting_people, and each counter has at most one limit.",
   route_name_conflict: "A seat and an exit of one route share an id.",
