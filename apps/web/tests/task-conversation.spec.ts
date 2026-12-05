@@ -7329,6 +7329,41 @@ test.describe("a video task's approval", () => {
     await page.clock.runFor(30_000);
     await page.waitForTimeout(300);
     expect(mediaReads - settled).toBeLessThan(10);
+    await expect(
+      page.getByText("Check again in a few minutes.", { exact: true }),
+    )
+      .toHaveCount(0);
+    await page.getByRole("button", { name: "Close", exact: true }).first()
+      .click();
+    await expect(pane).toHaveCount(0);
+    const line = page.locator('[data-placement="line"][data-recut-slow="2"]');
+    await expect(line).toBeVisible();
+    await expect(
+      page.getByText("Check again in a few minutes.", { exact: true }),
+    )
+      .toBeVisible();
+    await page.mouse.move(5, 5);
+    await frame(page, "task-video-recut-slow-main");
+    const beforeMain = mediaReads;
+    await page.getByRole("button", { name: "Check again" }).click();
+    await expect.poll(() => mediaReads).toBeGreaterThan(beforeMain);
+    await expect(line).toBeVisible();
+  });
+
+  test("a re-cut that never arrives offers Check again in the pane (#442)", async ({ page }) => {
+    let mediaReads = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith(`/v1/runs/${runId}/media`)) mediaReads += 1;
+    });
+    await page.clock.install();
+    const pane = await openVideoApproval(page, [videoCut(1, true)]);
+    await expect.poll(() => mediaReads).toBeGreaterThan(1);
+    await page.clock.fastForward(10 * 60_000 + 1000);
+    const slow = pane.getByText(
+      "Cut 2 is taking longer than usual. Check again in a few minutes.",
+    );
+    await expect(slow).toBeVisible();
+    const settled = mediaReads;
     await pane.getByRole("button", { name: "Check again" }).click();
     await expect(pane.getByText("Making cut 2…")).toBeVisible();
     await expect(slow).toHaveCount(0);

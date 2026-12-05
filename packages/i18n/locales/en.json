@@ -4013,6 +4013,7 @@
   "tasks.video.recutSlow": "Cut {number} is taking longer than usual. Check again in a few minutes.",
   "tasks.video.checkAgain": "Check again",
   "tasks.video.recutSlowLine": "Cut {number} is taking longer than usual",
+  "tasks.video.recutSlowHint": "Check again in a few minutes.",
   "tasks.video.readFailedShort": "Couldn't load the video.",
   "tasks.video.readFailed": "The video's progress couldn't be loaded.",
   "tasks.video.scene.rendering": "Rendering",

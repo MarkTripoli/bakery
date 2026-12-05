@@ -36,6 +36,23 @@ export function markRecutSlow(runId: string, cut: number | null): void {
   for (const listener of slowListeners) listener();
 }
 
+const openPanes = new Set<string>();
+
+export function markPaneOpen(runId: string, open: boolean): void {
+  if (openPanes.has(runId) === open) return;
+  if (open) openPanes.add(runId);
+  else openPanes.delete(runId);
+  for (const listener of slowListeners) listener();
+}
+
+export function usePaneOpen(runId: string | null): boolean {
+  return useSyncExternalStore(
+    subscribeSlowRecuts,
+    () => runId !== null && openPanes.has(runId),
+    () => false,
+  );
+}
+
 function subscribeSlowRecuts(listener: () => void): () => void {
   slowListeners.add(listener);
   return () => slowListeners.delete(listener);

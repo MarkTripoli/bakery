@@ -63,6 +63,7 @@ import { useRunMedia } from "./task-media/use-run-media.ts";
 import {
   recuttingCut,
   stoppedAtRecutLimit,
+  usePaneOpen,
   useRecutSlow,
 } from "./task-media/recut-limit.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
@@ -304,7 +305,9 @@ export function TaskRunSection(
       repeated,
     )
     : stepName(null);
-  const videoRead = useRunMedia(content ? runId : null).data;
+  const videoMedia = useRunMedia(content ? runId : null);
+  const videoRead = videoMedia.data;
+  const paneOpen = usePaneOpen(content ? runId : null);
   const video = videoRead !== undefined;
   const recutting = recuttingCut(videoRead);
   const markedSlow = useRecutSlow(content ? runId : null);
@@ -502,9 +505,22 @@ export function TaskRunSection(
     if (stop !== null) return null;
     if (slowCut !== null) {
       return (
-        <UI.Text data-placement="line" data-recut-slow={slowCut}>
-          {t("tasks.video.recutSlowLine", { number: slowCut })}
-        </UI.Text>
+        <>
+          <UI.Text data-placement="line" data-recut-slow={slowCut}>
+            {t("tasks.video.recutSlowLine", { number: slowCut })}
+          </UI.Text>
+          {paneOpen ? null : (
+            <>
+              <UI.Text variant="hint">{t("tasks.video.recutSlowHint")}</UI.Text>
+              <UI.Button
+                variant="outline"
+                onClick={() => void videoMedia.refetch()}
+              >
+                {t("tasks.video.checkAgain")}
+              </UI.Button>
+            </>
+          )}
+        </>
       );
     }
     if (recutting !== null && current.status === "running") {

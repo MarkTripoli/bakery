@@ -9395,5 +9395,6 @@
   "tasks.publish.approverCannotSave": "⟦Ñôŧĥïñĝ ŵàš þûƀļïšĥëð: {approver}'š ŕôļë çàñ'ŧ šàṽë ðôçûɱëñŧš. Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô ļëŧ ŧĥàŧ ŕôļë šàṽë ðôçûɱëñŧš, ŧĥëñ šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.artifactPane.draft.revised": "⟦Ðŕàƒŧ 2 (ŕëṽïšëð) ŧëš⟧",
   "tasks.video.recutSlowLine": "⟦Çûŧ {number} ïš ŧàķïñĝ ļôñĝëŕ ŧĥàñ ûšûàļ ŧëšŧ çôþÿ ŧ⟧",
-  "tasks.video.readFailedShort": "⟦Çôûļðñ'ŧ ļôàð ŧĥë ṽïðëô. ŧëšŧ ç⟧"
+  "tasks.video.readFailedShort": "⟦Çôûļðñ'ŧ ļôàð ŧĥë ṽïðëô. ŧëšŧ ç⟧",
+  "tasks.video.recutSlowHint": "⟦Çĥëçķ àĝàïñ ïñ à ƒëŵ ɱïñûŧëš. ŧëšŧ çôþ⟧"
 }

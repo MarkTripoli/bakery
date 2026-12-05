@@ -9395,5 +9395,6 @@
   "tasks.publish.approverCannotSave": "⟪Nothing was published: {approver}'s role can't save documents. Ask an administrator to let that role save documents, then start a new run.⟫",
   "tasks.artifactPane.draft.revised": "⟪Draft 2 (revised)⟫",
   "tasks.video.recutSlowLine": "⟪Cut {number} is taking longer than usual⟫",
-  "tasks.video.readFailedShort": "⟪Couldn't load the video.⟫"
+  "tasks.video.readFailedShort": "⟪Couldn't load the video.⟫",
+  "tasks.video.recutSlowHint": "⟪Check again in a few minutes.⟫"
 }
