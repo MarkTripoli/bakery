@@ -1,5 +1,5 @@
 #!/bin/sh
-exec /usr/bin/node -e '
+exec "$(command -v node)" -e '
 const fs = require("node:fs");
 const net = require("node:net");
 const rl = require("node:readline").createInterface({ input: process.stdin });

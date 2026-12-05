@@ -21,10 +21,13 @@ import { useStepApproval } from "./use-step-approval.ts";
 import { MediaCutPlayer } from "../task-media/MediaCutPlayer.tsx";
 import {
   lastRecutRound,
+  markPaneOpen,
+  markRecutSlow,
   RECUT_POLL_LIMIT_MS,
   recuttingCut,
 } from "../task-media/recut-limit.ts";
 import { mediaUnreadable, useRunCut } from "../task-media/use-run-media.ts";
+import { useTargetChoice } from "../task-targets/use-target-choice.ts";
 
 type Asking = "request_changes" | "reject" | null;
 
@@ -52,6 +55,7 @@ export function StepApprovalPane(
   const { translate: t, locale, timeZone } = useI18n();
   const id = useId();
   const read = useStepApproval(taskId, runId);
+  const { choice: targeted } = useTargetChoice(taskId, true);
   const { phase, decide, refusal } = useApprovalDecision(
     read.approval,
     read.refresh,
@@ -82,6 +86,13 @@ export function StepApprovalPane(
   const refetchMedia = media.refetch;
   const [pollRound, setPollRound] = useState(0);
   const [pollGaveUp, setPollGaveUp] = useState(false);
+  useEffect(() => {
+    markPaneOpen(runId, true);
+    return () => markPaneOpen(runId, false);
+  }, [runId]);
+  useEffect(() => {
+    markRecutSlow(runId, staleCut && pollGaveUp ? recutting : null);
+  }, [runId, staleCut, pollGaveUp, recutting]);
   useEffect(() => {
     setPollGaveUp(false);
     if (!staleCut) return;
@@ -303,6 +314,25 @@ export function StepApprovalPane(
           )
           : null}
         <RunArtifactsLink label={t("tasks.stepApproval.seeWrote")} />
+        {open && targeted.kind === "movedBeforeApproval" && (
+          <UI.InlineNotice tone="warning">
+            <UI.Stack gap="compact">
+              <UI.Text>
+                {targeted.base === null
+                  ? t("tasks.target.movedUnlisted", {
+                    name: targeted.name,
+                    current: targeted.current,
+                  })
+                  : t("tasks.target.moved", {
+                    name: targeted.name,
+                    base: targeted.base,
+                    current: targeted.current,
+                  })}
+              </UI.Text>
+              <UI.Text>{t("tasks.target.chooseAfter")}</UI.Text>
+            </UI.Stack>
+          </UI.InlineNotice>
+        )}
         <div aria-atomic="true" aria-live="polite" role="status">
           {notice && (
             <UI.InlineNotice role="none" tone={notice.tone}>

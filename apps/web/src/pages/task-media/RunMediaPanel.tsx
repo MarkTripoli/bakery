@@ -4,6 +4,7 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { formatFileSize } from "../file-size.ts";
 import { durationText, moneyText } from "../media-format.ts";
 import { mediaUnreadable, useRunMedia } from "./use-run-media.ts";
+import { useShellViewport } from "../../app/responsive.ts";
 
 type Scene = RunMediaResponse["scenes"][number];
 
@@ -22,8 +23,9 @@ export function RunMediaPanel(
 ) {
   const { translate: t, locale, timeZone } = useI18n();
   const read = useRunMedia(runId);
+  const phone = useShellViewport() === "phone";
   if (read.data === undefined) {
-    return mediaUnreadable(read)
+    return mediaUnreadable(read) && !phone
       ? (
         <UI.PaneSection
           ruled
@@ -177,5 +179,26 @@ export function RunMediaPanel(
           : null}
       </UI.Stack>
     </UI.PaneSection>
+  );
+}
+
+export function VideoReadNotice({ runId }: { readonly runId: string }) {
+  const { translate: t } = useI18n();
+  const read = useRunMedia(runId);
+  if (!mediaUnreadable(read)) return null;
+  return (
+    <UI.InlineNotice
+      tone="error"
+      layout="bar"
+      role="alert"
+      data-video-read-failed={runId}
+      action={
+        <UI.Button variant="outline" onClick={() => void read.refetch()}>
+          {t("tasks.video.tryAgain")}
+        </UI.Button>
+      }
+    >
+      {t("tasks.video.readFailedShort")}
+    </UI.InlineNotice>
   );
 }

@@ -33811,7 +33811,7 @@ const transportSchemas = {
       "fieldTypes": {
         "sessionId": "uuid",
         "organizationId": "uuid",
-        "applicationId": "uuid",
+        "applicationId": "uuid|null",
         "jobId": "uuid",
         "taskId": "uuid|null",
         "runStepId": "uuid|null",
@@ -33880,7 +33880,7 @@ const transportSchemas = {
       "fieldTypes": {
         "streamId": "uuid",
         "organizationId": "uuid",
-        "applicationId": "uuid",
+        "applicationId": "uuid|null",
         "repositoryId": "uuid|null",
         "jobId": "uuid",
         "taskId": "uuid|null",
@@ -43114,7 +43114,8 @@ const transportSchemas = {
         "savedFileId",
         "savedFileName",
         "savedVersionId",
-        "savedRevision"
+        "savedRevision",
+        "maySave"
       ],
       "fieldTypes": {
         "fileId": "uuid",
@@ -43129,7 +43130,8 @@ const transportSchemas = {
         "savedFileId": "uuid|null",
         "savedFileName": "string|null",
         "savedVersionId": "uuid|null",
-        "savedRevision": "integer|null"
+        "savedRevision": "integer|null",
+        "maySave": "boolean"
       },
       "nullableFields": [
         "fileName",
@@ -43156,7 +43158,8 @@ const transportSchemas = {
         "savedFileId": "The file the result was saved to; null until saved, or when the reader cannot view it.",
         "savedFileName": "Name of the file the result was saved to; null with savedFileId.",
         "savedVersionId": "The version that holds the saved result; null with savedFileId.",
-        "savedRevision": "Revision number of the saved version; null with savedVersionId."
+        "savedRevision": "Revision number of the saved version; null with savedVersionId.",
+        "maySave": "Whether the reader can see the target file and may change it, so may save the result into it."
       }
     },
     "ApprovalRoute": {
