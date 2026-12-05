@@ -7801,6 +7801,8 @@
   "notifications.kind.comment": "{actor} commented",
   "notifications.kind.runCompleted": "Your task finished",
   "notifications.kind.runFailed": "Your task failed",
+  "notifications.kind.runStopped": "Your task stopped",
+  "notifications.kind.runStopped.sentence": "Your task stopped: {sentence}",
   "notifications.kind.stepFailed": "A step failed",
   "notifications.kind.approvalRequested": "Your approval is needed",
   "notifications.kind.questionAsked": "A question needs your answer",

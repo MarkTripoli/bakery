@@ -9,8 +9,8 @@ export type NotificationCopy = Readonly<{
   readonly lane: "person" | "event";
   /** The event tile when there is no person behind the notification. */
   readonly tile?: "check" | "warning" | "shield" | "question" | "document";
-  /** Line 1's message, with the arguments it needs. */
   readonly headline: MessageKey;
+  readonly stoppedBecause?: MessageKey;
   /**
    * Line 2's message when the generic destination title is wrong for the kind,
    * such as a document version that reads "Version 3 · Task title".
@@ -47,6 +47,12 @@ export const NOTIFICATION_COPY: Readonly<
     lane: "event",
     tile: "warning",
     headline: "notifications.kind.runFailed",
+  },
+  run_stopped: {
+    lane: "event",
+    tile: "warning",
+    headline: "notifications.kind.runStopped",
+    stoppedBecause: "notifications.kind.runStopped.sentence",
   },
   step_failed: {
     lane: "event",

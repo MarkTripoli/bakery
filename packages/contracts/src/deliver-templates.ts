@@ -1,6 +1,10 @@
 import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
 import { MAX_DOCUMENT_PHASES, VERDICT_LINE_RULE } from "./artifact-kinds.ts";
 import { FROM_DECISION_STOP_OUTCOME } from "./human-approval.ts";
+import {
+  reviewStopSentence,
+  SINGLE_PHASE_STOP_SENTENCE,
+} from "./review-evidence.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
 type Json = Readonly<Record<string, unknown>>;
@@ -115,8 +119,7 @@ function onePhaseOnly(planStep: string): Json {
           uses: "workflow.stop",
           with: Object.freeze({
             outcome: "needs_human",
-            reason:
-              "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.",
+            reason: SINGLE_PHASE_STOP_SENTENCE,
           }),
         }),
       ]),
@@ -141,8 +144,7 @@ function reviewVerdict(review: string, subject: "outline" | "plan"): Json {
           uses: "workflow.stop",
           with: Object.freeze({
             outcome: "needs_human",
-            reason:
-              `The ${subject} review asked for changes, so nothing was built. Read the review, then start a new run.`,
+            reason: reviewStopSentence(subject),
           }),
         }),
       ]),

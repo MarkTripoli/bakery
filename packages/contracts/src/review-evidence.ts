@@ -149,6 +149,24 @@ export function deliveryStopEnding(
     : undefined;
 }
 
+export const SINGLE_PHASE_STOP_SENTENCE =
+  "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.";
+
+export function reviewStopSentence(subject: "outline" | "plan"): string {
+  return `The ${subject} review asked for changes, so nothing was built. Read the review, then start a new run.`;
+}
+
+const DELIVER_STOP_SENTENCES: ReadonlySet<string> = new Set([
+  SINGLE_PHASE_STOP_SENTENCE,
+  reviewStopSentence("outline"),
+  reviewStopSentence("plan"),
+  ...Object.values(DELIVERY_STOP_ENDINGS).map((end) => end.sentence),
+]);
+
+export function isDeliverStopSentence(sentence: string): boolean {
+  return DELIVER_STOP_SENTENCES.has(sentence);
+}
+
 /** True when `reason` is a legal explanation for `decision`. */
 export function isCoherentDeliveryDecision(
   decision: DeliveryDecisionKind,

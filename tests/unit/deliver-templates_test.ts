@@ -12,6 +12,8 @@ import {
 } from "../../packages/contracts/src/artifact-kinds.ts";
 import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { FROM_DECISION_STOP_OUTCOME } from "../../packages/contracts/src/human-approval.ts";
+import { isDeliverStopSentence } from "../../packages/contracts/src/review-evidence.ts";
 import { VIDEO_FACTORY_STORYBOARD_KIND } from "../../packages/contracts/src/video-factory-template.ts";
 import { OUTPUT_SLOT_KIND } from "../../packages/contracts/src/workflow-compiler/schema.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -91,6 +93,34 @@ Deno.test("the template audit: only public primitives, no private engine path (#
     for (const unknown of ["call", "artifactKinds", "checkpoint", "allow"]) {
       assert(!keys.has(unknown), `${id} uses ${unknown}`);
     }
+  }
+});
+
+function stopsOf(
+  value: unknown,
+  found: Record<string, string>[] = [],
+): Record<string, string>[] {
+  if (Array.isArray(value)) {
+    for (const item of value) stopsOf(item, found);
+  } else if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (record.uses === "workflow.stop") {
+      found.push(record.with as Record<string, string>);
+    }
+    for (const child of Object.values(record)) stopsOf(child, found);
+  }
+  return found;
+}
+
+Deno.test("every stop a template makes short of done is one Bakery announces (#429)", () => {
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const silent = stopsOf(deliverTemplateDefinition(id))
+      .filter((stop) =>
+        stop.outcome !== "done" &&
+        stop.outcome !== FROM_DECISION_STOP_OUTCOME &&
+        !isDeliverStopSentence(stop.reason)
+      );
+    assertEquals(silent, [], id);
   }
 });
 

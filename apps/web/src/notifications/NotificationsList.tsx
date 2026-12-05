@@ -75,7 +75,9 @@ export function NotificationsList(
     const destinationTitle = row.destination.available
       ? row.destination.title ?? untitledLabel
       : unavailableLabel;
-    const headline = translate(copy.headline, { actor: actorName });
+    const headline = copy.stoppedBecause && row.stopSentence
+      ? translate(copy.stoppedBecause, { sentence: row.stopSentence })
+      : translate(copy.headline, { actor: actorName });
     const version = row.kind === "document_version"
       ? versionOfAnchor(row.targetAnchor)
       : null;
