@@ -422,8 +422,10 @@ async function queuedStepWithStartingSession(fixture: PresetFixture) {
      select job.organization_id, job.run_step_id, task.conversation_id,
             job.agent_version_id, 'codex', 'starting'
        from bakery.jobs job
+       join bakery.run_steps step
+         on step.organization_id = job.organization_id and step.id = job.run_step_id
        join bakery.workflow_runs run
-         on run.organization_id = job.organization_id and run.id = job.run_id
+         on run.organization_id = step.organization_id and run.id = step.run_id
        join bakery.tasks task
          on task.organization_id = run.organization_id and task.id = run.task_id
       where job.id = $1
@@ -442,8 +444,10 @@ async function queuedStepWithStartingSession(fixture: PresetFixture) {
        join bakery.agent_sessions session
          on session.organization_id = job.organization_id
         and session.run_step_id = job.run_step_id
+       join bakery.run_steps step
+         on step.organization_id = job.organization_id and step.id = job.run_step_id
        join bakery.workflow_runs run
-         on run.organization_id = job.organization_id and run.id = job.run_id
+         on run.organization_id = step.organization_id and run.id = step.run_id
       where job.id = $1`,
     [admission.jobId],
   );
