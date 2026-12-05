@@ -8,7 +8,8 @@ import {
   mayEdit,
   mayView,
 } from "./folder-access.ts";
-import { writeRefusal } from "./storage-areas.ts";
+import { isVisibleTo, writeRefusal } from "./storage-areas.ts";
+import type { StoragePolicy } from "./storage-tree.ts";
 
 export type EntryAccess = ReturnType<typeof folderAccess>;
 
@@ -186,4 +187,77 @@ export function deniedEntriesCte(
       join ${name} up on child.parent_id = up.id
      where child.organization_id = ${organization}::uuid
   )`;
+}
+
+export type PlacedEntry = {
+  id: string;
+  kind: string;
+  policy: StoragePolicy;
+  owner_id: string | null;
+  system_key: string | null;
+  purged: boolean;
+  trashed: boolean;
+  in_system: boolean;
+  denied: boolean;
+  current_version_id: string | null;
+};
+
+export async function placedEntries(
+  tx: Pick<PgTransactionClient, "query">,
+  organizationId: string,
+  principalId: string,
+  entryIds: readonly string[],
+): Promise<PlacedEntry[]> {
+  const found = await tx.query<PlacedEntry>(
+    `with recursive chain(seed, id, parent_id, trash_parent_id, system_key,
+                          trashed_at) as (
+       select id, id, parent_id, trash_parent_id, system_key, trashed_at
+         from bakery.storage_entries
+        where organization_id = $1::uuid and id = any($3::uuid[])
+       union all
+       select chain.seed, above.id, above.parent_id, above.trash_parent_id,
+              above.system_key, above.trashed_at
+         from bakery.storage_entries above
+         join chain on above.id = chain.parent_id
+        where above.organization_id = $1::uuid
+     ),
+     ${deniedEntriesCte("$1", "$2")},
+     standing as (
+       select chain.seed,
+              coalesce(bool_or(chain.system_key = 'system'), false)
+                as in_system,
+              bool_or(chain.trashed_at is not null) as trashed,
+              bool_or(
+                chain.seed in (select id from denied where not granted)
+                or coalesce(chain.trash_parent_id in
+                     (select id from denied where not granted), false)
+              ) as denied
+         from chain
+        group by chain.seed
+     )
+     select entry.id, entry.kind, entry.policy, entry.owner_id,
+            entry.system_key, entry.purged_at is not null as purged,
+            standing.trashed, standing.in_system, standing.denied,
+            coalesce(artifact.current_version_id, entry.current_version_id)
+              as current_version_id
+       from standing
+       join bakery.storage_entries entry
+         on entry.organization_id = $1::uuid and entry.id = standing.seed
+       left join bakery.artifacts artifact
+         on artifact.organization_id = entry.organization_id
+        and artifact.id = entry.artifact_id`,
+    [organizationId, principalId, entryIds],
+  );
+  return found.rows;
+}
+
+export function openToPerson(
+  row: PlacedEntry,
+  principalId: string,
+  isAdmin: boolean,
+): boolean {
+  return isVisibleTo(
+    { policy: row.policy, ownerId: row.owner_id, systemKey: row.system_key },
+    principalId,
+  ) && (isAdmin || (!row.in_system && !row.denied));
 }

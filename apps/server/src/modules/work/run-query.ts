@@ -38,6 +38,7 @@ import {
 import { withStepReviews } from "../workflow-adapter/step-reviews.ts";
 import { loadRepairAllowances } from "../delivery/repair-tries.ts";
 import { withSeatDeciders } from "./person-seat.ts";
+import { opensTaskTarget } from "../knowledge/derived-file-access.ts";
 import {
   readLimitStop,
   readSeatStops,
@@ -192,6 +193,55 @@ function cloneJson(value: unknown, code: string): JsonValue {
   } catch (error) {
     throw new Error(code, { cause: error });
   }
+}
+
+function withoutTexts(
+  value: JsonValue,
+  hidden: ReadonlySet<string>,
+): JsonValue {
+  if (Array.isArray(value)) {
+    return value.filter((item) => typeof item !== "string" || !hidden.has(item))
+      .map((item) => withoutTexts(item, hidden));
+  }
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, item]) =>
+      typeof item === "string" && hidden.has(item)
+        ? []
+        : [[key, withoutTexts(item as JsonValue, hidden)]]
+    ),
+  );
+}
+
+export async function readableRunSteps(
+  context: ActionContext,
+  run: Readonly<{ id: string; taskId: string | null }>,
+  steps: readonly RunStepOutput[],
+): Promise<RunStepOutput[]> {
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
+  const reader = { context, organizationId, principalId };
+  if (
+    run.taskId === null ||
+    await opensTaskTarget(transaction, reader, run.taskId)
+  ) return [...steps];
+  const noted = await transaction.query<{ note: string }>(
+    `select output #>> '{handoff,summary}' as note from bakery.run_steps
+      where organization_id = $1 and run_id = $2
+        and output #>> '{handoff,summary}' is not null
+     union
+     select input #>> '{route,fromSummary}' from bakery.run_steps
+      where organization_id = $1 and run_id = $2
+        and input #>> '{route,fromSummary}' is not null`,
+    [organizationId, run.id],
+  );
+  const hidden = new Set(noted.rows.map((row) => row.note));
+  return steps.map((step) => ({
+    ...step,
+    input: withoutTexts(step.input, hidden),
+    output: withoutTexts(step.output, hidden),
+  }));
 }
 
 export function toRunStep(row: RunStepRow): RunStepOutput {
@@ -548,6 +598,11 @@ export function createRunQueryHandlers(secret: string) {
           () => loadRepairAllowances(transaction, { organizationId, runId }),
         ),
       );
+      const readable = await readableRunSteps(
+        context,
+        { id: runId, taskId: run.task_id },
+        items,
+      );
       const terminalStep = items.find((step) =>
         terminalRunStepStatuses[step.status] === true
       );
@@ -574,7 +629,7 @@ export function createRunQueryHandlers(secret: string) {
         }
       }
       return {
-        items,
+        items: readable,
         nextCursor: result.rows.length > limit && last
           ? await encodeCursor(secret, binding, {
             position: last.position,

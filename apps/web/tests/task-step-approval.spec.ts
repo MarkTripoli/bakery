@@ -721,6 +721,18 @@ const REFUSALS: [string, number, string | undefined, string][] = [
   ],
   ["forbidden", 403, undefined, "You are not allowed to decide on this."],
   [
+    "a target file no longer open",
+    403,
+    "target_hidden",
+    "Your decision wasn't recorded: you can no longer open the file this task changes. Ask for access to it, then decide again.",
+  ],
+  [
+    "a target file deleted for good",
+    403,
+    "target_deleted",
+    "Your decision wasn't recorded: the file this task changes was deleted, so only an administrator can decide. Ask one to decide, or cancel the run.",
+  ],
+  [
     "another failure",
     422,
     undefined,
@@ -737,13 +749,19 @@ for (const [name, status, reason, sentence] of REFUSALS) {
         contentType: "application/problem+json",
         json: problem(
           status,
-          status === 409 ? "STATE_CONFLICT" : "REFUSED",
+          status === 409
+            ? "STATE_CONFLICT"
+            : status === 403
+            ? "AUTH_FORBIDDEN"
+            : "REFUSED",
           reason,
         ),
       });
     await review(page);
     await page.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(page.getByText(sentence)).toBeVisible();
+    if (reason === "target_hidden") await still(page, "decision-file-not-open");
+    if (reason === "target_deleted") await still(page, "decision-file-deleted");
   });
 }
 
@@ -929,6 +947,8 @@ test("after a seat got stuck, the person seat is told which one and offers only 
   ).toBeVisible();
   await expect(page.getByText(/handoff limit/)).toHaveCount(0);
   await expect(pane(page).getByRole("radio")).toHaveCount(1);
+  await expect(pane(page).getByRole("radio")).toBeEnabled();
+  await expect(page.getByText(/handed over is hidden/)).toHaveCount(0);
   await still(page, "step-approval-person-seat-stuck");
 });
 
@@ -1118,6 +1138,51 @@ test("a person seat links to what the previous seat wrote on that visit", async 
   await expect(page.getByRole("link", { name: "See what Writer wrote" }))
     .toHaveAttribute("href", `/tasks/${id}?at=step:${doneStepId}`);
 });
+
+for (
+  const [name, fileState, sentence, frame] of [
+    [
+      "closed to the person",
+      "hidden",
+      "What Writer handed over is hidden: you can no longer open the file this task changes. Ask for access to it.",
+      "step-approval-handover-hidden",
+    ],
+    [
+      "deleted for good",
+      "removed",
+      "What Writer handed over is hidden: the file this task changes was deleted. Ask an administrator to decide, or cancel the run.",
+      "step-approval-handover-deleted",
+    ],
+  ] as const
+) {
+  test(`a person seat says the handover is hidden once the task's file is ${name}`, async ({ page }) => {
+    await open(page, {
+      route: seatRoute({ fromSummary: null, fromStepKey: null }),
+      teamSteps: true,
+      target: (route) =>
+        route.fulfill({
+          json: {
+            ...unsaved(fileState, null),
+            state: "awaiting_result",
+            resultVersionId: null,
+          },
+        }),
+    });
+    await review(page, "Take your turn");
+    await expect(pane(page).getByText("From Writer")).toBeVisible();
+    await expect(pane(page).getByText(sentence)).toBeVisible();
+    await expect(page.getByRole("link", { name: "See what Writer wrote" }))
+      .toHaveCount(0);
+    await expect(pane(page).getByRole("radio").first()).toBeDisabled();
+    await expect(pane(page).locator('textarea[name="handover-summary"]'))
+      .toBeDisabled();
+    for (const name of ["Hand over", "Request changes", "Reject"]) {
+      await expect(page.getByRole("button", { name, exact: true }))
+        .toBeDisabled();
+    }
+    await still(page, frame);
+  });
+}
 
 const unsaved = (
   fileState: "present" | "trashed" | "removed" | "hidden",

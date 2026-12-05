@@ -2,6 +2,14 @@ import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { useQuery } from "@tanstack/react-query";
+import {
+  TARGET_DELETED_REASON,
+  TARGET_HIDDEN_REASON,
+} from "../../api/client.ts";
+import { useBakeryApi } from "../../api/context.tsx";
+import { taskTargetQueryOptions } from "../../api/query.ts";
+import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { stepPhrase } from "../task-timeline.ts";
 import { RunArtifactsLink } from "../RunArtifactsLink.tsx";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
@@ -117,6 +125,21 @@ export function StepApprovalPane(
     : t("tasks.seatHandover.title", { seat: route.seatTitle });
   const locked = phase === "deciding" || phase === "unknown";
   const mine = read.approval?.mayDecide === true;
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const handoverHidden = route !== null && route.fromSeatTitle !== null &&
+    route.fromSummary === null && route.fromStepKey === null;
+  const hiddenTarget = useQuery({
+    ...taskTargetQueryOptions(api, scope, taskId),
+    enabled: handoverHidden && scope.organizationId !== null,
+  });
+  const targetDeleted = !handoverHidden || hiddenTarget.isPending
+    ? undefined
+    : hiddenTarget.data?.fileState === "removed";
+  const refusedForTarget = handoverHidden &&
+    (hiddenTarget.isPending || hiddenTarget.data?.fileState === "hidden" ||
+      hiddenTarget.data?.fileState === "removed");
+  const unavailable = locked || !online || refusedForTarget;
   const timeOf = (iso: string) =>
     formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
   const dateOf = (iso: string) =>
@@ -209,7 +232,13 @@ export function StepApprovalPane(
     : phase === "forbidden"
     ? {
       tone: "error" as const,
-      text: t("tasks.stepApproval.refusal.forbidden"),
+      text: t(
+        refusal?.reason === TARGET_HIDDEN_REASON
+          ? "tasks.stepApproval.refusal.targetHidden"
+          : refusal?.reason === TARGET_DELETED_REASON
+          ? "tasks.stepApproval.refusal.targetDeleted"
+          : "tasks.stepApproval.refusal.forbidden",
+      ),
     }
     : phase === "conflict" || phase === "error"
     ? { tone: "error" as const, text: refusalText() }
@@ -246,6 +275,7 @@ export function StepApprovalPane(
             <SeatHandover
               id={id}
               route={route}
+              targetDeleted={targetDeleted}
               firstVisitText={description?.trim() ?? ""}
               instructions={approval.prompt}
               documentHref={(document) =>
@@ -259,7 +289,7 @@ export function StepApprovalPane(
               target={target}
               summary={summary}
               problems={problems}
-              disabled={locked || !online}
+              disabled={unavailable}
               t={t}
               onTarget={(name) => {
                 setTarget(name);
@@ -334,7 +364,7 @@ export function StepApprovalPane(
     : phase === "unknown"
     ? (
       <UI.Button
-        disabled={!online}
+        disabled={!online || refusedForTarget}
         onClick={() => route === null ? approve() : void handOver()}
       >
         {t("tasks.stepApproval.retry")}
@@ -344,7 +374,7 @@ export function StepApprovalPane(
       <>
         <UI.Button
           variant="primary"
-          disabled={locked || !online}
+          disabled={unavailable}
           loading={phase === "deciding"}
           onClick={route === null ? approve : () => void handOver()}
         >
@@ -356,14 +386,14 @@ export function StepApprovalPane(
         </UI.Button>
         <UI.Button
           variant="outline"
-          disabled={locked || !online}
+          disabled={unavailable}
           onClick={() => setAsking("request_changes")}
         >
           {t("tasks.stepApproval.requestChanges")}
         </UI.Button>
         <UI.Button
           variant="destructive-outline"
-          disabled={locked || !online}
+          disabled={unavailable}
           onClick={() => setAsking("reject")}
         >
           {t("tasks.stepApproval.reject")}

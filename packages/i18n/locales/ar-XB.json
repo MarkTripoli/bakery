@@ -9524,5 +9524,9 @@
   "tasks.run.stuck.deciding": "⟪Deciding how the run ends: {seat} got stuck twice.⟫",
   "tasks.seatHandover.decidingStuck": "⟪{seat} got stuck twice, so you decide how the run ends.⟫",
   "tasks.run.stuck.failed": "⟪{seat} got stuck twice, and no other seat can decide. Raise its limit or change its instructions, then start a new run. What it wrote is kept.⟫",
-  "session.thread.archive.resultFailed": "⟪Result: the run failed⟫"
+  "session.thread.archive.resultFailed": "⟪Result: the run failed⟫",
+  "tasks.seatHandover.hidden": "⟪What {seat} handed over is hidden: you can no longer open the file this task changes. Ask for access to it.⟫",
+  "tasks.seatHandover.deleted": "⟪What {seat} handed over is hidden: the file this task changes was deleted. Ask an administrator to decide, or cancel the run.⟫",
+  "tasks.stepApproval.refusal.targetHidden": "⟪Your decision wasn't recorded: you can no longer open the file this task changes. Ask for access to it, then decide again.⟫",
+  "tasks.stepApproval.refusal.targetDeleted": "⟪Your decision wasn't recorded: the file this task changes was deleted, so only an administrator can decide. Ask one to decide, or cancel the run.⟫"
 }

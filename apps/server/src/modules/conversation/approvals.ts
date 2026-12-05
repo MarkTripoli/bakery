@@ -21,6 +21,11 @@ import type { ApprovedPlanForInstructions } from "@bakery/contracts/workflow-pre
 import type { PlanRevisionBody } from "./plan-revisions.ts";
 import { lockConversationScope } from "./postgres.ts";
 import { decideHumanApproval } from "../work/human-approval-store.ts";
+import { refuseDecisionWithoutTargetAccess } from "../work/task-targets.ts";
+import {
+  opensTaskTarget,
+  withheldDerivedArtifactIds,
+} from "../knowledge/derived-file-access.ts";
 import {
   approvalRouteOf,
   decidersSql,
@@ -32,7 +37,11 @@ import {
   assertAgentMayTarget,
 } from "../auth/application/agent-power-grants.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
-import { mayActOnQuestion } from "../auth/application/run-grants.ts";
+import {
+  mayActOnApproval,
+  targetRemovedApprovalSql,
+} from "../work/approval-deciders.ts";
+import { isOrganizationAdmin } from "../knowledge/folder-access-store.ts";
 import { effectivePermissions } from "../auth/application/authorize.ts";
 import {
   approvalPolicyDigest,
@@ -481,6 +490,48 @@ async function loadApproval(
   return row;
 }
 
+async function readableApproval(
+  context: ActionContext,
+  transaction: PgTransactionClient,
+  organizationId: string,
+  principalId: string,
+  row: ApprovalRow,
+  mayDecide: boolean,
+) {
+  const approval = toApproval(row, mayDecide);
+  const route = approval.route;
+  if (!route || route.fromSeat === null && route.handoff === null) {
+    return approval;
+  }
+  const reader = { context, organizationId, principalId };
+  if (await opensTaskTarget(transaction, reader, row.task_id)) {
+    const withheld = await withheldDerivedArtifactIds(
+      transaction,
+      reader,
+      route.fromDocuments.map((document) => document.artifactId),
+    );
+    return {
+      ...approval,
+      route: {
+        ...route,
+        fromDocuments: route.fromDocuments.filter((document) =>
+          !withheld.has(document.artifactId)
+        ),
+      },
+    };
+  }
+  return {
+    ...approval,
+    route: {
+      ...route,
+      fromSummary: null,
+      fromStepKey: null,
+      fromDocuments: [],
+      handoff: null,
+    },
+  };
+}
+
 async function mapApprovals(
   context: ActionContext,
   transaction: PgTransactionClient,
@@ -491,7 +542,11 @@ async function mapApprovals(
   const items = [];
   for (const row of rows) {
     items.push(
-      toApproval(
+      await readableApproval(
+        context,
+        transaction,
+        organizationId,
+        principalId,
         row,
         await approvalMayDecide(
           context,
@@ -545,7 +600,8 @@ export function createApprovalsListHandler(secret: string) {
           and ($4::text is null or (${EFFECTIVE_STATUS}) = $4)
           and ($5::timestamptz is null or (q.created_at, q.id) < ($5, $6::uuid))
           and (q.audience ->> 'type' <> 'principals'
-               or q.audience -> 'principalIds' @> to_jsonb($8::text))
+               or q.audience -> 'principalIds' @> to_jsonb($8::text)
+               or ($9::boolean and ${targetRemovedApprovalSql("q")}))
         order by q.created_at desc, q.id desc
         limit $7`,
       [
@@ -557,6 +613,7 @@ export function createApprovalsListHandler(secret: string) {
         position?.id ?? null,
         limit + 1,
         principalId,
+        await isOrganizationAdmin(transaction, organizationId, principalId),
       ],
     );
     const visible = result.rows.slice(0, limit);
@@ -579,11 +636,6 @@ export function createApprovalsListHandler(secret: string) {
   };
 }
 
-/**
- * An approval private to named principals does not exist for anyone else,
- * unless they were given the right to decide exactly this one (#456): that
- * grant replaces the audience check for this row and reaches nothing else.
- */
 async function assertMayDecide(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -591,7 +643,7 @@ async function assertMayDecide(
   principalId: string,
 ): Promise<void> {
   if (
-    !await mayActOnQuestion(
+    !await mayActOnApproval(
       transaction,
       organizationId,
       principalId,
@@ -682,7 +734,7 @@ async function approvalMayDecide(
       return false;
     }
   } else if (row.status !== "open") return false;
-  return await mayActOnQuestion(
+  return await mayActOnApproval(
     transaction,
     organizationId,
     principalId,
@@ -765,7 +817,11 @@ export async function getApproval(context: ActionContext) {
   if (!id) notFound();
   const row = await loadApproval(transaction, organizationId, id);
   await assertMayDecide(transaction, organizationId, row, principalId);
-  return toApproval(
+  return await readableApproval(
+    context,
+    transaction,
+    organizationId,
+    principalId,
     row,
     await approvalMayDecide(
       context,
@@ -847,6 +903,7 @@ export async function decideApproval(
   // owns the extra work: the decisions ledger entry, closing the wait that keeps
   // the approval out of the active clock, and the run's named outcome.
   if (peek.subject_type === "run_step") {
+    await refuseDecisionWithoutTargetAccess(context, peek.task_id);
     // The event scope needs the task's application and repository, which the
     // approval row does not carry.
     const scope = await transaction.query<
@@ -875,7 +932,11 @@ export async function decideApproval(
       applicationId: scope.rows[0]!.application_id,
       repositoryId: scope.rows[0]!.repository_id,
     });
-    return toApproval(
+    return await readableApproval(
+      context,
+      transaction,
+      organizationId,
+      principalId,
       await loadApproval(transaction, organizationId, id),
       false,
     );
@@ -1103,7 +1164,16 @@ export async function revokeApproval(
   const row = revoked.rows[0];
   if (!row) {
     const current = await loadApproval(transaction, organizationId, id);
-    if (current.status === "revoked") return toApproval(current, false);
+    if (current.status === "revoked") {
+      return await readableApproval(
+        context,
+        transaction,
+        organizationId,
+        principalId,
+        current,
+        false,
+      );
+    }
     if (current.status === "consumed") conflict("approval_consumed");
     conflict(`approval_not_revocable`);
   }
@@ -1130,7 +1200,14 @@ export async function revokeApproval(
     traceId: context.traceId,
     details: { reason: input.reason ?? null },
   });
-  return toApproval(row, false);
+  return await readableApproval(
+    context,
+    transaction,
+    organizationId,
+    principalId,
+    row,
+    false,
+  );
 }
 
 async function refusedAdmissionReason(

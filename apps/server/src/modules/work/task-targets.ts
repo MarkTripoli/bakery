@@ -1161,6 +1161,35 @@ export async function settleTaskTarget(
   return { kind: "settled" };
 }
 
+export async function refuseDecisionWithoutTargetAccess(
+  context: ActionContext,
+  taskId: string,
+): Promise<void> {
+  const caller = callerOf(context);
+  const found = await caller.transaction.query<{ file_id: string }>(
+    `select file_id from bakery.task_targets
+      where organization_id = $1 and task_id = $2`,
+    [caller.organizationId, taskId],
+  );
+  const target = found.rows[0];
+  if (!target) return;
+  const seen = await seenTarget(caller, target.file_id);
+  if (typeof seen !== "string") return;
+  if (
+    seen === "removed" && await isOrganizationAdmin(
+      caller.transaction,
+      caller.organizationId,
+      caller.principalId,
+    )
+  ) return;
+  throw new StandardError({
+    code: "AUTH_FORBIDDEN",
+    params: {
+      reason: seen === "removed" ? "target_deleted" : "target_hidden",
+    },
+  });
+}
+
 async function readableTask(
   caller: Caller,
   taskId: string | undefined,

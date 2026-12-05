@@ -31,6 +31,7 @@ export function SeatHandover(
   {
     id,
     route,
+    targetDeleted,
     firstVisitText,
     instructions,
     previousHref,
@@ -45,6 +46,7 @@ export function SeatHandover(
   }: {
     id: string;
     route: SeatRoute;
+    targetDeleted: boolean | undefined;
     firstVisitText: string;
     instructions: string;
     previousHref: string | null;
@@ -108,7 +110,16 @@ export function SeatHandover(
       <UI.Stack gap="tight">
         <UI.Text variant="strong">{fromLabel}</UI.Text>
         {route.fromSeatTitle !== null && route.fromSummary === null
-          ? null
+          ? targetDeleted === undefined ? null : (
+            <UI.Text variant="hint">
+              {t(
+                targetDeleted
+                  ? "tasks.seatHandover.deleted"
+                  : "tasks.seatHandover.hidden",
+                { seat: route.fromSeatTitle },
+              )}
+            </UI.Text>
+          )
           : (
             <UI.Text>
               {route.fromSeatTitle === null

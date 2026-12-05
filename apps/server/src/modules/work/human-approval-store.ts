@@ -11,7 +11,7 @@ import { StandardError, unprocessable } from "@bakery/contracts/http";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
-import { mayActOnQuestion } from "../auth/application/run-grants.ts";
+import { mayActOnApproval } from "./approval-deciders.ts";
 import { internalContext, liveActor } from "../workflows/automations/start.ts";
 import type { OrganizationActor } from "../auth/application/authority.ts";
 import {
@@ -549,11 +549,8 @@ export async function decideHumanApproval(
   const row = loaded.rows[0];
   // A foreign or invented id answers identically: no oracle for existence.
   if (!row) notFound();
-  // The store is the writer, so it enforces who may answer rather than trusting
-  // every caller to check first. An approval addressed to named people does not
-  // exist for anybody else, which is the same refusal the route gives.
   if (
-    !await mayActOnQuestion(
+    !await mayActOnApproval(
       transaction,
       input.organizationId,
       input.principalId,
