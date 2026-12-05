@@ -842,6 +842,32 @@ Deno.test("a task whose current run failed starts a new run, and only once (#442
     assertEquals(again.reason, "task_not_startable");
   }, { env: presetBudgetEnv }));
 
+Deno.test("a task whose current run was canceled starts a new run, and only once (#442)", () =>
+  withWorkerFixture(async (fixture) => {
+    const failed = await failedContentTask(fixture);
+    await fixture.pgDatabase.query(
+      "update bakery.workflow_runs set status = 'canceled' where id = $1",
+      [failed.runId],
+    );
+    await fixture.pgDatabase.query(
+      "update bakery.tasks set status = 'canceled' where id = $1",
+      [failed.taskId],
+    );
+    const next = await expectJson<{ id: string }>(
+      await startContentRun(fixture, failed.taskId),
+      201,
+    );
+    assertEquals(
+      (await taskRow(fixture, failed.taskId)).current_run_id,
+      next.id,
+    );
+    const again = await expectJson<{ reason: string }>(
+      await startContentRun(fixture, failed.taskId),
+      409,
+    );
+    assertEquals(again.reason, "task_not_startable");
+  }, { env: presetBudgetEnv }));
+
 Deno.test("only a member who may start runs starts a failed task again (#442)", () =>
   withWorkerFixture(async (fixture) => {
     const failed = await failedContentTask(fixture);

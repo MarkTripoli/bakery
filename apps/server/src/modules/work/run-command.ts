@@ -960,19 +960,26 @@ function assertJobInputsFit(
   throw unprocessable(inputsPath, "inputs_too_large");
 }
 
-async function currentRunFailed(
+const RESTARTABLE_ENDINGS: ReadonlySet<string> = new Set([
+  "failed",
+  "canceled",
+]);
+
+async function currentRunEnded(
   transaction: PgTransactionClient,
   organizationId: string,
   task: { status: string; current_run_id: string | null },
 ): Promise<boolean> {
-  if (task.status !== "failed" || task.current_run_id === null) return false;
+  if (
+    !RESTARTABLE_ENDINGS.has(task.status) || task.current_run_id === null
+  ) return false;
   const current = await transaction.query<{ status: string }>(
     `select status from bakery.workflow_runs
       where organization_id = $1 and id = $2
       for update`,
     [organizationId, task.current_run_id],
   );
-  return current.rows[0]?.status === "failed";
+  return current.rows[0]?.status === task.status;
 }
 
 export async function createRunCommand(
@@ -1035,13 +1042,13 @@ export async function createRunCommand(
       params: { reason: "task_archived" },
     });
   }
-  const restartsFailedRun = await currentRunFailed(
+  const restartsEndedRun = await currentRunEnded(
     transaction,
     organizationId,
     task,
   );
   if (
-    !restartsFailedRun &&
+    !restartsEndedRun &&
     (task.status !== "draft" || task.current_run_id !== null)
   ) {
     throw new StandardError({
@@ -1534,7 +1541,7 @@ export async function createRunCommand(
             updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2
         and ((status = 'draft' and current_run_id is null)
-          or (status = 'failed' and current_run_id = $5))
+          or (status in ('failed', 'canceled') and current_run_id = $5))
       returning id, version`,
     [organizationId, task.id, status, run.id, task.current_run_id],
   );
