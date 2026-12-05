@@ -29,7 +29,12 @@ import {
 import { ArtifactPreviewBody } from "./ArtifactContentPreview.tsx";
 import { isArtifactContentMismatch } from "./artifact-mismatch.ts";
 import { FingerprintRow } from "./FingerprintRow.tsx";
-import { stepLabels } from "./task-timeline.ts";
+import {
+  artifactPaneTitle,
+  artifactStepTitle,
+  stepLabels,
+} from "./task-timeline.ts";
+import { useTaskStepNames } from "./use-task-step-names.ts";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 /** Preview window: bounded text, far below the 64 KiB extraction cap. */
@@ -42,10 +47,10 @@ function isForbidden(error: unknown): boolean {
 }
 
 export function TaskArtifactPane(
-  { taskId, runId, fromStepKey, connectivity = "online" }: {
+  { taskId, runId, drafts, connectivity = "online" }: {
     taskId: string;
     runId: string;
-    fromStepKey?: string;
+    drafts?: readonly Readonly<{ stepKey: string; label: string }>[];
     connectivity?: DurableSyncConnectivity;
   },
 ) {
@@ -88,6 +93,7 @@ export function TaskArtifactPane(
     }),
     enabled,
   });
+  const taskSteps = useTaskStepNames(taskId, enabled);
   // The server can only filter by type over the whole task, so page the task's
   // artifact list (no type filter) until one owns a version from this run;
   // versions are fetched in order so a task with many artifacts never fans out
@@ -114,12 +120,14 @@ export function TaskArtifactPane(
   ).sort((a, b) =>
     (a.artifactType === "patch" ? 0 : 1) - (b.artifactType === "patch" ? 0 : 1)
   );
-  const stepIds = fromStepKey === undefined
-    ? steps.data ?? []
-    : stepNames.data?.items.filter((item) => item.stepKey === fromStepKey)
+  const idsOf = (stepKey: string) =>
+    stepNames.data?.items.filter((item) => item.stepKey === stepKey)
       .map((item) => item.id) ?? [];
+  const stepIds = drafts !== undefined
+    ? drafts.flatMap((draft) => idsOf(draft.stepKey))
+    : steps.data ?? [];
   const stepsUnread = steps.data === undefined ||
-    (fromStepKey !== undefined && stepNames.isPending);
+    (drafts !== undefined && stepNames.isPending);
   // Candidates unlock one at a time, in list order.
   const [unlocked, setUnlocked] = useState(1);
   const versionQueries = useQueries({
@@ -149,45 +157,66 @@ export function TaskArtifactPane(
   const searched = pageSettled && unlockedSettled &&
     unlocked >= candidates.length &&
     (nextCursor === null || cursors.length >= 20);
-  const matchIndex = patchMatch >= 0
+  const draftEntries = drafts?.flatMap((draft) => {
+    const ids = idsOf(draft.stepKey);
+    for (const [index, query] of versionQueries.entries()) {
+      const version = query.data?.items.find((item) =>
+        item.runStepId !== null && ids.includes(item.runStepId)
+      );
+      if (version) {
+        return [{ index, version, label: draft.label }];
+      }
+    }
+    return [];
+  });
+  const draftEntry = draftEntries === undefined
+    ? undefined
+    : draftEntries.find((entry) => entry.version.id === picked?.versionId) ??
+      draftEntries.at(-1);
+  const matchIndex = draftEntries !== undefined
+    ? draftEntry?.index ?? -1
+    : patchMatch >= 0
     ? patchMatch
     : searched
     ? candidates.findIndex((_, index) => ownsRun(index))
     : -1;
+  const wantMore = draftEntries !== undefined
+    ? draftEntries.length < (drafts?.length ?? 0)
+    : matchIndex < 0;
   useEffect(() => {
-    if (matchIndex >= 0 || steps.data === undefined) return;
+    if (!wantMore || steps.data === undefined) return;
     if (unlockedSettled && unlocked < candidates.length) {
       setUnlocked(unlocked + 1);
     }
-  }, [matchIndex, steps.data, unlockedSettled, unlocked, candidates.length]);
+  }, [wantMore, steps.data, unlockedSettled, unlocked, candidates.length]);
   const allSettled = unlockedSettled && unlocked >= candidates.length &&
     pageSettled;
   useEffect(() => {
-    if (matchIndex < 0 && allSettled && nextCursor !== null) {
+    if (wantMore && allSettled && nextCursor !== null) {
       setCursors((current) =>
         current.at(-1) === nextCursor || current.length >= 20
           ? current
           : [...current, nextCursor]
       );
     }
-  }, [matchIndex, allSettled, nextCursor]);
+  }, [wantMore, allSettled, nextCursor]);
   const artifact = matchIndex >= 0 ? candidates[matchIndex] : undefined;
   const versions = matchIndex >= 0
     ? versionQueries[matchIndex]!
     : { data: undefined, error: null, isPending: false };
   const resolving = stepsUnread ||
-    (matchIndex < 0 && (versionQueries.some((q) => q.isPending) ||
+    (wantMore && (versionQueries.some((q) => q.isPending) ||
       !pageSettled || unlocked < candidates.length ||
       (nextCursor !== null && cursors.length < 20)));
   const list = [...(versions.data?.items ?? [])].sort((a, b) =>
     b.revision - a.revision
   );
-  const selected =
+  const selected = draftEntry?.version ??
     list.find((item) =>
       picked !== null && picked.artifactId === artifact?.id &&
       item.id === picked.versionId
     ) ?? list.find((item) => item.id === artifact?.currentVersionId) ??
-      list[0];
+    list[0];
   // A patch or diff is text too: its verified bytes are read the way the
   // revision card reads them (the server's extract does not serve diffs).
   const isDiff = selected !== undefined &&
@@ -308,16 +337,25 @@ export function TaskArtifactPane(
     open: t("tasks.artifactPane.open"),
     details: t("tasks.artifactPane.details"),
   };
-  // Who made the selected version: the name of the step that published it,
-  // the raw step id only when that step is not among the ones read.
-  const madeByStep = selected?.runStepId
-    ? stepNames.data?.items.find((item) => item.id === selected.runStepId)
-    : undefined;
+  const madeByName = artifactStepTitle(
+    selected?.runStepId ?? null,
+    [
+      ...(stepNames.data === undefined ? [] : [{
+        steps: stepNames.data.items,
+        labels: stepLabels(t, stepNames.data.items),
+      }]),
+      ...taskSteps,
+    ],
+    undefined,
+  ).stepName;
   const madeBy = selected === undefined
     ? undefined
-    : madeByStep
-    ? stepLabels(t, stepNames.data!.items).get(madeByStep.id)!
-    : selected.runStepId ?? t("tasks.artifact.unknown");
+    : madeByName ?? t("tasks.artifact.unknown");
+  const paneTitle = artifactPaneTitle({
+    draftLabel: draftEntry?.label,
+    name: artifact?.name,
+    stepName: madeByName,
+  });
   const openHref = artifact
     ? `/tasks/${taskId}/artifacts/${artifact.id}`
     : undefined;
@@ -395,17 +433,27 @@ export function TaskArtifactPane(
           mediaType: selected.mediaType,
         })
         : undefined}
-      onVersionChange={(versionId) =>
-        artifact && setPicked({ artifactId: artifact.id, versionId })}
+      onVersionChange={(versionId) => {
+        const owner = draftEntries?.find((entry) =>
+          entry.version.id === versionId
+        );
+        const chosen = owner ? candidates[owner.index] : artifact;
+        if (chosen) setPicked({ artifactId: chosen.id, versionId });
+      }}
       openHref={openHref}
       preview={preview ?? (unread ? <OfflineRead /> : undefined)}
       state={unread ? "ready" : state}
-      title={artifact?.name}
+      title={paneTitle}
       version={selected?.id ?? ""}
-      versions={list.map((item) => ({
-        value: item.id,
-        label: t("tasks.artifactPane.version", { version: item.revision }),
-      }))}
+      versions={draftEntries !== undefined
+        ? [...draftEntries].reverse().map((entry) => ({
+          value: entry.version.id,
+          label: entry.label,
+        }))
+        : list.map((item) => ({
+          value: item.id,
+          label: t("tasks.artifactPane.version", { version: item.revision }),
+        }))}
     />
   );
 }

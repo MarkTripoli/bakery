@@ -110,6 +110,8 @@ import type {
   OrganizationRepositoryRulePreviewResponse,
   OrganizationRepositoryRulesResponse,
   OrganizationRepositoryRuleVersionListResponse,
+  OutputStream,
+  OutputStreamPage,
   PlanRevisionListResponse,
   PluginAuthoringRunResponse,
   PluginInstallListResponse,
@@ -1604,24 +1606,44 @@ export function runQueryOptions(
   });
 }
 
+const settledAnswers = new Map<string, Readonly<{ answer: unknown }>>();
+
+function settledAnswer(key: readonly unknown[]) {
+  return settledAnswers.get(JSON.stringify(key));
+}
+
+function settle<T>(key: readonly unknown[], answer: T): T {
+  settledAnswers.set(JSON.stringify(key), { answer });
+  return answer;
+}
+
+function runHasNoMediaStages(error: ApiFailure): boolean {
+  return error.kind === "problem" && error.problem.status === 409 &&
+    error.problem.reason === "run_has_no_media_stages";
+}
+
 export function runMediaQueryOptions(
   client: Pick<BakeryApiClient, "readRunMedia">,
   scope: ApiScope,
   runId: string,
 ) {
+  const queryKey = protectedQueryKey(scope, "runs.media", { runId });
   return queryOptions<RunMediaResponse, ApiFailure>({
-    queryKey: protectedQueryKey(scope, "runs.media", { runId }),
-    queryFn: async ({ signal }) => {
+    queryKey,
+    queryFn: async () => {
       if (!scope.organizationId) {
         throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
       }
-      return unwrap(
-        await client.readRunMedia({
-          organizationId: scope.organizationId,
-          runId,
-          signal,
-        }),
-      );
+      const known = settledAnswer(queryKey);
+      if (known !== undefined) throw known.answer;
+      const read = await client.readRunMedia({
+        organizationId: scope.organizationId,
+        runId,
+      });
+      if (!read.ok && runHasNoMediaStages(read.error)) {
+        throw settle(queryKey, read.error);
+      }
+      return unwrap(read);
     },
     enabled: Boolean(scope.organizationId) && runId !== "",
     retry: retryNetworkOnce,
@@ -1752,6 +1774,30 @@ export function runControlCapabilitiesQueryOptions(
         throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
       }
       return capabilities;
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function allRunStepsQueryOptions(
+  client: Pick<BakeryApiClient, "listRunSteps">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<RunStepListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runSteps.listAll", { runId }),
+    queryFn: ({ signal }) => {
+      const organizationId = requireOrganization(scope);
+      return readAllPages((cursor) =>
+        client.listRunSteps({
+          organizationId,
+          runId,
+          cursor,
+          limit: 100,
+          signal,
+        })
+      );
     },
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
@@ -2038,18 +2084,21 @@ export function taskTargetQueryOptions(
   scope: ApiScope,
   taskId: string,
 ) {
+  const queryKey = protectedQueryKey(scope, "taskTargets.get", { taskId });
   return queryOptions<TaskTarget | null, ApiFailure>({
-    queryKey: protectedQueryKey(scope, "taskTargets.get", { taskId }),
+    queryKey,
     queryFn: async ({ signal }) => {
+      const organizationId = requireOrganization(scope);
+      if (settledAnswer(queryKey) !== undefined) return null;
       const result = await client.taskTargets.read(
-        requireOrganization(scope),
+        organizationId,
         taskId,
         signal,
       );
       if (
         !result.ok && result.error.kind === "problem" &&
         result.error.problem.status === 404
-      ) return null;
+      ) return settle(queryKey, null);
       return unwrap(result);
     },
     retry: retryNetworkOnce,
@@ -4383,6 +4432,46 @@ export function outputStreamsQueryOptions(
     },
     retry: retryNetworkOnce,
     refetchInterval: 5000,
+  });
+}
+
+export function archivedStepOutputQueryOptions(
+  client: Pick<BakeryApiClient, "output">,
+  scope: ApiScope,
+  taskId: string,
+  runStepId: string,
+) {
+  return queryOptions({
+    queryKey: protectedQueryKey(scope, "output.streams.archived", {
+      taskId,
+      runStepId,
+    }),
+    queryFn: async ({ signal }) => {
+      const organizationId = scope.organizationId;
+      if (!organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      const listed = await readAllPages<OutputStream, OutputStreamPage>((
+        cursor,
+      ) =>
+        client.output.list(organizationId, {
+          taskId,
+          runStepId,
+          cursor,
+          limit: 32,
+        }, signal)
+      );
+      const closed = listed.items.filter((stream) => stream.closed);
+      return await Promise.all(
+        closed.map(async (stream) =>
+          unwrap(
+            await client.output.read(organizationId, stream.streamId, signal),
+          )
+        ),
+      );
+    },
+    retry: retryNetworkOnce,
+    staleTime: Infinity,
   });
 }
 

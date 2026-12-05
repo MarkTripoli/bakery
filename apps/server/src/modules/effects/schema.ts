@@ -62,6 +62,7 @@ export const EFFECT_FAILURE_CODES = [
   "async_poll_failed",
   "async_poll_canceled",
   "async_poll_invalid",
+  "handshake_failed",
 ] as const;
 
 export const EffectFailureCodeSchema = z.enum(EFFECT_FAILURE_CODES).describe(

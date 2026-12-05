@@ -56,7 +56,10 @@ export type McpWriteResult =
     providerCostUsd?: number;
   }>
   /** Something may have reached the server (a timeout, a broken answer, a dropped line). */
-  | Readonly<{ kind: "unknown" }>;
+  | Readonly<{ kind: "unknown" }>
+  | Readonly<{ kind: "unreached" }>;
+
+export const MCP_HANDSHAKE_ATTEMPTS = 5;
 
 /** What the ledger asks of the MCP side. Every call is read or send; none writes the ledger. */
 export type McpEffectPort = Readonly<{
@@ -343,6 +346,16 @@ export async function dispatchMcpEffect(
   } else if (sent.value.kind === "done") {
     record = { ref, state: "fulfilled", retryable: false };
     end = { kind: "resolved", output: sent.value.output };
+  } else if (sent.value.kind === "unreached") {
+    const next = retryOrExhaust(
+      effect.dispatchGeneration,
+      MCP_HANDSHAKE_ATTEMPTS,
+    );
+    return none(
+      next.kind === "failed"
+        ? { kind: "failed", failureCode: "handshake_failed" }
+        : next,
+    );
   } else if (sent.value.kind === "unknown") {
     record = { ref, state: "unknown", retryable: false };
     end = { kind: "threw", timedOut: false };
