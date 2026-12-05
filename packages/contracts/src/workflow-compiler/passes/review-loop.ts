@@ -23,8 +23,7 @@ const isAction = (
 const isFixLoop = (node: WorkflowRepeatNode): boolean =>
   node.steps.some((step) => isAction(step, REPAIR_ACTION));
 
-/** Every child node, in authored order: seed steps before the body, lanes in order. */
-function childrenOf(node: WorkflowNode): readonly WorkflowNode[] {
+export function childrenOf(node: WorkflowNode): readonly WorkflowNode[] {
   switch (node.kind) {
     case "sequence":
       return node.steps;

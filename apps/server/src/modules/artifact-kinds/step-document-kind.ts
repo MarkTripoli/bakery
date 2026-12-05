@@ -25,5 +25,6 @@ export async function declaredDocumentKind(
   }
   const runtime = await planRuntimeFromSnapshot(row.snapshot);
   const { qualifiedId } = parseStepKey(row.step_key);
-  return documentOutputSlotsOf(runtime.document).get(qualifiedId)?.kind;
+  const declared = documentOutputSlotsOf(runtime.document).get(qualifiedId);
+  return declared?.action === "agent.freeform" ? declared.slot.kind : undefined;
 }

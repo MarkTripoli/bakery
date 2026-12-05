@@ -474,6 +474,73 @@ function registerRepairCases(): void {
 }
 
 function registerStopCases(): void {
+  loopTest(
+    "a dispute stop saves the review and the fix report where the workflow declares no document slot",
+    () =>
+      withReviewedRun(async (world) => {
+        const blocker = finding({
+          fingerprint: fingerprintOf(1),
+          severity: "blocker",
+          path: "src/upload.ts",
+          line: 12,
+        });
+        const evidence = "The retry is already bounded by the caller.";
+        const first = await world.review(0);
+        await accept(first, first.report([blocker]));
+        await world.repair(1, HEADS[0], undefined, [
+          { fingerprint: blocker.fingerprint, evidence },
+        ]);
+        await world.check(1, HEADS[0]);
+        const second = await world.review(1);
+        await accept(second, second.report([blocker]));
+
+        const { items } = await expectJson<{
+          items: {
+            reason: string;
+            dispute?: {
+              reviewArtifactId: string | null;
+              fixReportArtifactId: string | null;
+            };
+          }[];
+        }>(
+          await apiCall(
+            world.fixture,
+            world.fixture,
+            "GET",
+            `/v1/runs/${world.runId}/delivery-decisions`,
+          ),
+          200,
+        );
+        assertEquals(items.at(-1)?.reason, "dispute_upheld");
+        const saved = await world.fixture.pgDatabase.query<
+          { id: string; content: string }
+        >(
+          `select artifact.id, convert_from(version.content, 'UTF8') as content
+             from bakery.artifacts artifact
+             join bakery.artifact_versions version
+               on version.organization_id = artifact.organization_id
+              and version.id = artifact.current_version_id
+            where artifact.organization_id = $1
+              and (artifact.name like 'review-%'
+                or artifact.name like 'fix-report-%')`,
+          [world.fixture.organizationId],
+        );
+        const contentOf = new Map(
+          saved.rows.map((row) => [row.id, row.content]),
+        );
+        const dispute = items.at(-1)?.dispute;
+        assertEquals(saved.rows.length, 2);
+        assert(
+          contentOf.get(dispute?.reviewArtifactId ?? "")?.startsWith(
+            "## Review",
+          ),
+        );
+        assert(
+          contentOf.get(dispute?.fixReportArtifactId ?? "")?.includes(evidence),
+        );
+      }),
+  );
+
   /**
    * A plan run stops through its plan host: the run and its task end failed,
    * the run's own end records `delivery_loop_stopped`, and the latest decision
