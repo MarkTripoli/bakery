@@ -382,6 +382,7 @@ function counterChanges(
         ? translate("library.editor.team.waitAt", { amount: amount(held) })
         : translate("library.editor.team.seatsWaitAt", {
           seats: names(was, held),
+          count: held.seats.length,
           amount: amount(held),
         });
     };

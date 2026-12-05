@@ -402,7 +402,16 @@ Deno.test("a team's run, session and counter limits are said when added, changed
     }),
     [
       "Team: at most 4 runs at once. Before: at most 12.",
-      "Team: no wait on open pull requests. Before: Writer and reviewer at 5 open pull requests.",
+      "Team: no wait on open pull requests. Before: Writer and reviewer wait at 5 open pull requests.",
     ],
   );
+  const held = (max: number, seats: string[]) => ({
+    counterLimits: [{ counter: "items_held", max, seats }],
+  });
+  assertEquals(lines({}, held(1, ["writer"])), [
+    "Team: Writer waits at 1 other unfinished run. Before: no wait.",
+  ]);
+  assertEquals(lines(held(2, ["writer", "reviewer"]), {}), [
+    "Team: no wait on unfinished runs. Before: Writer and reviewer wait at 2 other unfinished runs.",
+  ]);
 });

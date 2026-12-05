@@ -555,7 +555,7 @@ export function TaskRunSection(
       case "waiting_capacity":
         if (current.seatWait !== null && current.seatWait !== undefined) {
           return (
-            <UI.Text data-placement="line">
+            <UI.Text data-placement="detail">
               {seatWaitLine(t, current.seatWait, locale)}
             </UI.Text>
           );

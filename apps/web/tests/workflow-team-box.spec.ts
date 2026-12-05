@@ -245,10 +245,19 @@ test("team limits and counter waits read on the panel and on the seats they hold
     ).locator("visible=true").first(),
   ).toBeVisible();
   await page.getByText("Team: Draft and review").first().click();
-  const writerLimits = page.locator("tr[data-seat='writer'] [data-hung-tip]");
-  await expect(writerLimits).toHaveCount(1);
-  await expect(writerLimits).toContainText("Up to 3 at once");
-  await expect(writerLimits).toContainText("· waits at 5 open pull requests");
+  await expect(page.locator("tr[data-seat='writer']")).toContainText(
+    "Up to 3 at once · waits at 5 open pull requests",
+  );
+  await expect(
+    page.locator("tr[data-seat]").getByRole("button", {
+      name: "About seat limits",
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "About seat limits" }).locator(
+      "visible=true",
+    ),
+  ).toHaveCount(1);
   await expect(page.locator("tr[data-seat='reviewer']")).toContainText(
     "Waits at 5 open pull requests",
   );

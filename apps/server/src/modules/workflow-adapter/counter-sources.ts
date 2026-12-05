@@ -41,7 +41,9 @@ async function countOtherRuns(
   transaction: PgTransactionClient,
   scope: CounterScope,
   statuses: readonly string[],
-  options: Readonly<{ admittedQueued?: true; reached?: string }> = {},
+  options: Readonly<
+    { admittedQueued?: true; waitingForPlace?: true; reached?: string }
+  > = {},
 ): Promise<number> {
   const counted = await transaction.query<{ total: number }>(
     `select count(*)::integer as total
@@ -56,7 +58,9 @@ async function countOtherRuns(
                select 1 from bakery.run_steps step
                 where step.organization_id = run.organization_id
                   and step.run_id = run.id
-                  and step.status in ('pending', 'running', 'waiting'))))
+                  and step.status in ('pending', 'running', 'waiting')))
+             or ($7 and run.status = 'waiting_capacity'
+                 and run.seat_wait ->> 'limit' in ('seat', 'sessions')))
         and ($6::text is null or exists (
                select 1 from bakery.run_steps step
                 where step.organization_id = run.organization_id
@@ -68,6 +72,7 @@ async function countOtherRuns(
       scope.runId,
       options.admittedQueued ?? false,
       options.reached ?? null,
+      options.waitingForPlace ?? false,
     ],
   );
   return counted.rows[0]?.total ?? 0;
@@ -81,7 +86,11 @@ const BUILT_IN_COUNTER_SOURCES: Readonly<
       transaction,
       scope,
       ["running", "waiting_input", "paused", "canceling"],
-      { admittedQueued: true, reached: scope.limitedSteps },
+      {
+        admittedQueued: true,
+        waitingForPlace: true,
+        reached: scope.limitedSteps,
+      },
     ),
   items_waiting_people: (transaction, scope) =>
     countOtherRuns(transaction, scope, ["waiting_input"]),

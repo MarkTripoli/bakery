@@ -347,7 +347,7 @@ test.describe("what agents did, in the run record", () => {
         "counter",
         "items_held",
         2,
-        "Waiting at Writer: 2 of 2 other runs at Writer or Reviewer. It starts when one frees up.",
+        "Waiting at Writer: 2 of 2 other runs that reached Writer or Reviewer are unfinished. It starts when one finishes.",
         "run-waiting-for-runs-at-seats",
       ],
     ] as const
@@ -374,6 +374,12 @@ test.describe("what agents did, in the run record", () => {
         },
       });
       await expect(page.getByText(line)).toBeVisible();
+      if (page.viewportSize()!.width < 744) {
+        const sentence = (await page.getByText(line).boundingBox())!;
+        const actions = (await page.getByRole("button", { name: "Run actions" })
+          .boundingBox())!;
+        expect(sentence.y + sentence.height).toBeLessThanOrEqual(actions.y + 1);
+      }
       await still(page, name);
     });
   }

@@ -360,15 +360,15 @@ Deno.test("an items held limit says which seats the other runs are at", () => {
   const writer = one.seats.find((seat) => seat.id === "writer")!;
   assertEquals(
     teamLimitLines(one, say, "en").at(-1),
-    "Writer waits while another run is at Writer.",
+    "Writer waits while another run that reached Writer is unfinished.",
   );
   assertEquals(
     teamLimitLines(held(2, ["writer", "reviewer"]), say, "en").at(-1),
-    "Writer and Reviewer wait while 2 or more other runs are at Writer or Reviewer.",
+    "Writer and Reviewer wait while 2 or more other runs that reached Writer or Reviewer are unfinished.",
   );
   assertEquals(
     seatLimitInline(held(2, ["writer"]), writer, say),
-    "waits at 2 other runs here",
+    "waits at 2 other unfinished runs",
   );
 });
 

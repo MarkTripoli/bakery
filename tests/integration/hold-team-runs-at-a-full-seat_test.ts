@@ -1392,6 +1392,11 @@ async function openRuns(
     );
     assert(owner !== undefined);
     const ask = async () => await engine.findNext(runId, owner);
+    const read = async () =>
+      await expectJson<{ status: string; seatWait?: SeatWaitRead | null }>(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`),
+        200,
+      );
     return {
       runId,
       ask: async () => (await ask())?.stepKey,
@@ -1404,11 +1409,8 @@ async function openRuns(
       },
       letGo: async () =>
         assertEquals(await engine.releaseEngineOwner(owner), true),
-      status: async () =>
-        (await expectJson<{ status: string }>(
-          await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`),
-          200,
-        )).status,
+      status: async () => (await read()).status,
+      wait: async () => (await read()).seatWait,
     };
   };
 }
@@ -1477,6 +1479,51 @@ Deno.test({
         assertEquals(await first.ask(), "team@2.reviewer");
         assertEquals(await second.ask(), undefined);
         assertEquals(await second.status(), "waiting_capacity");
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a run waiting for a place at the next seat still holds the items limit",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const open = await openRuns(fixture, (agent) => [
+        teamStep(agent, {
+          reviewerCapacity: 1,
+          counterLimits: [
+            { counter: "items_held", max: 2, seats: ["writer"] },
+          ],
+        }),
+      ]);
+      const worker = await claudeWorker(fixture);
+      try {
+        const first = await open("First note");
+        await first.start();
+        await worker.answerNext(handoff("reviewer", "Drafted."));
+        const second = await open("Second note");
+        await second.start();
+        await worker.answerNext(handoff("reviewer", "Drafted."));
+        assertEquals(await first.start(), "team@2.reviewer");
+        assertEquals(await second.ask(), undefined);
+        await second.letGo();
+
+        const third = await open("Third note");
+
+        assertEquals(await third.ask(), undefined);
+        await third.letGo();
+        assertEquals(
+          await third.wait(),
+          writerWait("counter", {
+            counter: "items_held",
+            capacity: 2,
+            inUse: 2,
+          }),
+        );
       } finally {
         await worker.close();
       }
