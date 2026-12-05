@@ -627,7 +627,6 @@ export async function presetAvailability(
   };
 }
 
-/** One preset as the list read returns it; the repair loop's steps name their repeat. */
 export async function presetAcceptsTarget(
   source: WorkflowPresetSource,
 ): Promise<boolean> {
