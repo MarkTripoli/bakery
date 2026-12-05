@@ -2667,7 +2667,7 @@ jobs:
             --property=DelegateSubgroup=runner \
             --unit="bakery-native-boundary-tests-${RUN_ID}-${RUN_ATTEMPT}" \
             env TMPDIR="$tmp" \
-            deno eval 'import { provisionDelegatedCgroupV2 } from "./scripts/lib/cgroup-v2.ts"; const lease = await provisionDelegatedCgroupV2("bakery-native-boundary-tests-"); const child = new Deno.Command(Deno.execPath(), { args: ["test", "--allow-all", "tests/native/native-worker-executor_test.ts"], env: { ...Deno.env.toObject(), BAKERY_TEST_CGROUP_ROOT: lease.root }, stdout: "inherit", stderr: "inherit" }).spawn(); const status = await child.status; await lease.release(); Deno.exit(status.success ? 0 : (status.code ?? 1));'
+            deno eval 'import { provisionDelegatedCgroupV2 } from "./scripts/lib/cgroup-v2.ts"; const lease = await provisionDelegatedCgroupV2("bakery-native-boundary-tests-"); const child = new Deno.Command(Deno.execPath(), { args: ["test", "--allow-all", "tests/native/native-worker-executor_test.ts", "tests/native/worker-starts-under-run-worker_test.ts"], env: { ...Deno.env.toObject(), BAKERY_TEST_CGROUP_ROOT: lease.root }, stdout: "inherit", stderr: "inherit" }).spawn(); const status = await child.status; await lease.release(); Deno.exit(status.success ? 0 : (status.code ?? 1));'
       - name: Write native worker evidence
         if: always()
         env:
@@ -2675,7 +2675,7 @@ jobs:
           CANDIDATE_SHA: ${{ env.CANDIDATE_SHA }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts native_worker "bwrap --version && deno eval probeNativeSandboxCapability && systemd-run production native worker smoke && systemd-run deno test tests/native/native-worker-executor_test.ts" "bwrap capability, production action/cancellation cleanup, and adversarial same-UID procfs descriptor isolation all pass; separate low-level child smoke also passes" artifacts/native-worker
+        run: deno run --allow-env --allow-read --allow-write scripts/ci/write-evidence.ts native_worker "bwrap --version && deno eval probeNativeSandboxCapability && systemd-run production native worker smoke && systemd-run deno test tests/native/native-worker-executor_test.ts tests/native/worker-starts-under-run-worker_test.ts" "bwrap capability, production action/cancellation cleanup, and adversarial same-UID procfs descriptor isolation all pass; separate low-level child smoke also passes" artifacts/native-worker
       - name: Emit native worker evidence handoff to job log
         if: always()
         env:
