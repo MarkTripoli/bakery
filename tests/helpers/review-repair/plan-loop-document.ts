@@ -139,7 +139,8 @@ function stoppingOnTheRuling(
             "$step.review",
           ),
         },
-        until: '$repeat.currentCandidate.decision != "repair"',
+        until:
+          '$repeat.currentCandidate.decision != "repair" && $repeat.currentCandidate.reason != "repair_cycles_exhausted"',
         steps: step.repeat.steps.filter(({ id }) =>
           id !== "candidate_evidence"
         ),
