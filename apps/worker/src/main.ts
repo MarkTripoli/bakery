@@ -1,10 +1,9 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
 import {
   AgentDetector,
   agentProbeTargets,
+  emptyAcpProbeDirectory,
   programOnPath,
 } from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
@@ -611,7 +610,7 @@ export async function main(
       placementTargets: (agentKey) => accountFolders.signInTargets(agentKey),
       acpLocations: {
         home: home ?? config.stateDir,
-        probeDirectory: mkdtempSync(join(tmpdir(), "bakery-acp-probe-")),
+        probeDirectory: emptyAcpProbeDirectory(config.stateDir),
         findProgram: programOnPath,
       },
     });
