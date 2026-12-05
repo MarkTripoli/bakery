@@ -97,7 +97,7 @@ function safeErrorCode(error: unknown): string {
  * exit, so the parent could not tell it from a hang.
  */
 async function settleWorker(
-  run: Promise<void> | undefined,
+  run: Promise<unknown> | undefined,
   label: string,
 ): Promise<void> {
   if (!run) return;
@@ -1103,7 +1103,7 @@ async function proveInspectionByteIdentity(
     prefix: "bakery-native-output-inspection-",
   });
   let supervisor: { requestStop(reason?: string): void } | undefined;
-  let run: Promise<void> | undefined;
+  let run: ReturnType<typeof workerMain> | undefined;
   try {
     const repository = await harness.createRepository(true);
     const onboarding = await harness.onboard(repository.repositoryId);

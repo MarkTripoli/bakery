@@ -42,6 +42,7 @@
     "@bakery/contracts/workflow-starts": "./packages/contracts/src/workflow-starts.ts",
     "@bakery/contracts/workflow-compiler/default-catalog": "./packages/contracts/src/workflow-compiler/default-catalog.ts",
     "@bakery/contracts/workflow-compiler/limits": "./packages/contracts/src/workflow-compiler/limits.ts",
+    "@bakery/contracts/workflow-compiler/counters": "./packages/contracts/src/workflow-compiler/counters.ts",
     "@bakery/contracts/worker-skill-read": "./packages/contracts/src/worker-skill-read.ts",
     "@bakery/contracts/workflow-action-registry": "./packages/contracts/src/workflow-action-registry.ts",
     "@bakery/contracts/mcp-capabilities": "./packages/contracts/src/mcp-capabilities.ts",

@@ -14,7 +14,7 @@ export const paperDestinations: readonly UI.ApplicationRailItem[] = [
   },
   {
     id: "applications",
-    label: "Applications",
+    label: "Applica\u00adtions",
     href: "/applications",
     icon: <UI.IconGlyph name="applications" />,
     disabled: true,
@@ -40,7 +40,7 @@ export const paperDestinations: readonly UI.ApplicationRailItem[] = [
   },
   {
     id: "automations",
-    label: "Automations",
+    label: "Automa\u00adtions",
     href: "/automations",
     icon: <UI.IconGlyph name="lightning" />,
   },

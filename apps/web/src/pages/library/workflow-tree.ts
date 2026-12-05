@@ -1,3 +1,7 @@
+import {
+  isWorkflowCounterKey,
+  type WorkflowCounterKey,
+} from "@bakery/contracts/workflow-compiler/counters";
 import { WORKFLOW_COMPILER_LIMITS } from "@bakery/contracts/workflow-compiler/limits";
 import { APPROVAL_ACTION, approvalOfNode } from "./approval-step.ts";
 import { NOTIFY_ACTION, notifyOfNode } from "./notify-step.ts";
@@ -84,12 +88,21 @@ export type TreeGate = {
   readonly after: readonly string[];
 };
 
+export type TreeCounterLimit = {
+  readonly counter: WorkflowCounterKey;
+  readonly max: number;
+  readonly seats: readonly string[];
+};
+
 export type TreeRoute = {
   readonly name: string | null;
   readonly entry: string;
   readonly escalation: string | null;
   readonly maxHops: number | null;
   readonly maxPingPong: number | null;
+  readonly maxActiveItems: number | null;
+  readonly maxSessions: number | null;
+  readonly counterLimits: readonly TreeCounterLimit[];
   readonly gates: readonly TreeGate[];
   readonly exits: readonly string[];
   readonly seats: readonly TreeSeat[];
@@ -170,6 +183,9 @@ function withKind(node: Record<string, unknown>): Record<string, unknown> {
       escalation: route.escalation,
       maxHops: route.maxHops,
       maxPingPong: route.maxPingPong,
+      maxActiveItems: route.maxActiveItems,
+      maxSessions: route.maxSessions,
+      counterLimits: route.counterLimits,
       gates: route.gates,
       exits: route.exits,
       seats: route.seats,
@@ -644,6 +660,19 @@ function routeOf(node: Record<string, unknown>): TreeRoute {
     maxPingPong: node.maxPingPong === undefined
       ? WORKFLOW_COMPILER_LIMITS.routePingPong
       : wholeOrNull(node.maxPingPong),
+    maxActiveItems: wholeOrNull(node.maxActiveItems),
+    maxSessions: wholeOrNull(node.maxSessions),
+    counterLimits: (Array.isArray(node.counterLimits) ? node.counterLimits : [])
+      .flatMap((raw): TreeCounterLimit[] => {
+        const limit = record(raw);
+        const counter = text(limit.counter);
+        const max = wholeOrNull(limit.max);
+        const held = names(limit.seats);
+        return !isWorkflowCounterKey(counter) || max === null ||
+            held.length === 0
+          ? []
+          : [{ counter, max, seats: held }];
+      }),
     gates: (Array.isArray(node.gates) ? node.gates : []).flatMap(
       (raw): TreeGate[] => {
         const gate = record(raw);

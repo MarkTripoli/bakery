@@ -63,10 +63,14 @@ Deno.test("AC: a session transcript published on close appears in the tree under
 
     // And it resolves by path under the project and the work item's folder.
     const where = (await fixture.pgDatabase.query<
-      { slug: string; folder: string }
+      { slug: string; folder: string; run_id: string; step_key: string }
     >(
-      `select application.slug, folder.name as folder
+      `select application.slug, folder.name as folder,
+              step.run_id, step.step_key
          from bakery.tasks task
+         join bakery.run_steps step
+           on step.organization_id = task.organization_id
+          and step.id = $3
          join bakery.applications application
            on application.organization_id = task.organization_id
           and application.id = task.application_id
@@ -74,7 +78,7 @@ Deno.test("AC: a session transcript published on close appears in the tree under
            on folder.organization_id = task.organization_id
           and folder.system_key = 'task:' || task.id::text
         where task.organization_id = $1 and task.id = $2`,
-      [fixture.organizationId, own.job.taskId],
+      [fixture.organizationId, own.job.taskId, own.job.runStepId],
     )).rows[0];
     const db: StorageQuery = {
       query: async <Row>(sql: string, params: unknown[] = []) => ({
@@ -85,7 +89,7 @@ Deno.test("AC: a session transcript published on close appears in the tree under
     const resolved = await resolveStoragePath(db, {
       organizationId: fixture.organizationId,
       path:
-        `/projects/${where.slug}/artifacts/${where.folder}/${transcript.name}`,
+        `/projects/${where.slug}/artifacts/${where.folder}/runs/${where.run_id}/${where.step_key}/${transcript.name}`,
     });
     assertEquals(resolved?.id, entry.id);
   }));

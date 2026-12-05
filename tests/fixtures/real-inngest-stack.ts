@@ -27,12 +27,9 @@ import {
   fundedModelPolicy,
   seedProviderPricingSnapshot,
 } from "../helpers/funded-model-job.ts";
+import { implement, plan } from "../helpers/real-inngest-plan.ts";
 import { registerLaneStack } from "../helpers/lane-stack-registry.ts";
 
-export type SeededStep = {
-  runStepId: string;
-  sessionId: string;
-};
 export type SeededWorkflow = {
   organizationId: string;
   taskId: string;
@@ -42,8 +39,6 @@ export type SeededWorkflow = {
   applicationId: string;
   repositoryId: string;
   requestDeliveryKey: string;
-  /** The two fixed steps; empty for a compiled plan run, whose steps the engine appends. */
-  steps: readonly SeededStep[];
   worker: {
     credential: string;
     workerHostId: string;
@@ -73,13 +68,6 @@ export type PlanSeed = Readonly<{
   inputs?: Readonly<Record<string, string | number | boolean>>;
 }>;
 export type SeedWorkflowOptions = Readonly<{
-  /**
-   * Seeds a compiled plan run instead of the two fixed steps. The builder is
-   * given the ids the seed creates (the repository the plan's `repo` input
-   * names, the agent its `harness.implement` steps run as); the fixture binds
-   * that agent to the action and writes the run's snapshot with admission's
-   * own `writePlanRun`, so the engine reads what production would write.
-   */
   plan?: (ids: { repositoryId: string; agentVersionId: string }) => PlanSeed;
   /** Worker slots (default 1): a claim per slot may be held at once. */
   slots?: number;
@@ -134,7 +122,10 @@ export type RealInngestStack = {
     runId: string,
     options?: SeedWorkflowOptions,
   ) => Promise<SeededWorkflow>;
-  readonly completeNextStep: (seed: SeededWorkflow) => Promise<void>;
+  readonly readClaimedStep: (
+    seed: SeededWorkflow,
+    attemptId: string,
+  ) => Promise<{ stepKey: string; sessionId: string | null }>;
   /** Claims the next queued job of a plan run and leaves it held. */
   readonly claimPlanJob: (seed: SeededWorkflow) => Promise<ClaimedPlanJob>;
   /** Reports a held job completed. */
@@ -445,14 +436,9 @@ export function createRealInngestStack(
       observationDigest: null,
       baseSha: null,
     });
-    const steps = [
-      { runStepId: crypto.randomUUID(), sessionId: crypto.randomUUID() },
-      { runStepId: crypto.randomUUID(), sessionId: crypto.randomUUID() },
-    ] as const;
     const enrollmentToken = `issue40-enrollment-${crypto.randomUUID()}`;
     const credential = workerCredential();
     const action = "harness.implement";
-    // Keep this caller-supplied, two-step seed unadmitted. Inngest owns admission.
     const agentId = crypto.randomUUID();
     const agentVersionId = crypto.randomUUID();
     const agentConfig = {
@@ -475,58 +461,39 @@ export function createRealInngestStack(
       config: agentConfig,
       skillRefs: [],
     };
-    const jobInputObject = {
-      repositoryId,
-      planArtifact: crypto.randomUUID(),
-    };
-    const workflowSteps = [
-      { id: "step_1", uses: action, with: jobInputObject },
-      { id: "step_2", uses: action, with: jobInputObject },
-    ];
-    const planSeed = options.plan?.({ repositoryId, agentVersionId });
-    const spec: Record<string, unknown> = planSeed === undefined
-      ? {
-        apiVersion: "bakery.dev/v1",
-        kind: "workflow",
-        name: `issue40-recovery-${workflowId.slice(0, 8)}`,
-        workflow: { kind: "fixed" },
-        agents: { [action]: agentVersionId },
-        steps: workflowSteps,
-      }
-      : { ...planSeed.definition, agents: { [action]: agentVersionId } };
-    // A plan run freezes its document, pin, task, inputs and agents beside the
-    // sections every run has: written by admission's own writer.
-    let planSections:
-      | Awaited<ReturnType<typeof writePlanRun>>
-      | undefined;
-    if (planSeed !== undefined) {
-      const compiled = await compileWorkflowDocument(spec);
-      if (!compiled.ok) {
-        throw new Error(
-          `PLAN_SEED_DEFINITION_INVALID ${
-            JSON.stringify(compiled.diagnostics)
-          }`,
-        );
-      }
-      planSections = await writePlanRun({
-        document: compiled.document,
-        task: {
-          id: taskId,
-          title: "Issue 40 recovery",
-          description: "",
-          status: "active",
-        },
-        inputs: planSeed.inputs ?? {},
-        agents: { [agentVersionId]: agent },
-        actionAgents: { [action]: agentVersionId },
+    const planSeed =
+      (options.plan ?? plan([implement("step_1"), implement("step_2")]))({
+        repositoryId,
+        agentVersionId,
       });
+    const spec: Record<string, unknown> = {
+      ...planSeed.definition,
+      agents: { [action]: agentVersionId },
+    };
+    const compiled = await compileWorkflowDocument(spec);
+    if (!compiled.ok) {
+      throw new Error(
+        `PLAN_SEED_DEFINITION_INVALID ${JSON.stringify(compiled.diagnostics)}`,
+      );
     }
+    const planSections = await writePlanRun({
+      document: compiled.document,
+      task: {
+        id: taskId,
+        title: "Issue 40 recovery",
+        description: "",
+        status: "active",
+      },
+      inputs: planSeed.inputs ?? {},
+      agents: { [agentVersionId]: agent },
+      actionAgents: { [action]: agentVersionId },
+    });
     const workflowSpec = JSON.stringify(spec);
     const workflowDigest = await sha256Hex(canonicalJson(spec));
     const snapshot = JSON.stringify({
       schemaVersion: 1,
       executionMode: "repository",
-      inputs: planSections?.inputs ?? {},
+      inputs: planSections.inputs,
       workflow: {
         id: workflowVersionId,
         revision: 1,
@@ -534,47 +501,15 @@ export function createRealInngestStack(
         normalizedSpec: spec,
       },
       repositoryProfile,
-      stepAgents: planSections === undefined
-        ? { step_1: agent, step_2: agent }
-        : {},
-      ...(planSections === undefined ? {} : {
-        stepActions: {},
-        runtime: planSections.runtime,
-        task: planSections.task,
-        planAgents: planSections.planAgents,
-        planActionAgents: planSections.planActionAgents,
-      }),
+      stepAgents: {},
+      stepActions: {},
+      runtime: planSections.runtime,
+      task: planSections.task,
+      planAgents: planSections.planAgents,
+      planActionAgents: planSections.planActionAgents,
       admission: { dependencies: [], status: "queued", reason: null },
     });
     const traceId = crypto.randomUUID();
-    // A plan run has no steps here: the engine appends each as the plan decides it.
-    const fixedStepsSql = planSections !== undefined ? "" : `
-      insert into bakery.run_steps (
-        id, organization_id, run_id, step_key, position, iteration, status, input
-      ) values
-        (
-          :'run_step_1_id'::uuid, :'organization_id'::uuid, :'run_id'::uuid,
-          'step_1', 1, 0, 'pending', :'step_input'::jsonb
-        ),
-        (
-          :'run_step_2_id'::uuid, :'organization_id'::uuid, :'run_id'::uuid,
-          'step_2', 2, 0, 'pending', :'step_input'::jsonb
-        );
-      insert into bakery.agent_sessions (
-        id, organization_id, run_step_id, conversation_id, agent_version_id,
-        harness, status
-      ) values
-        (
-          :'run_step_1_session_id'::uuid, :'organization_id'::uuid,
-          :'run_step_1_id'::uuid, :'conversation_id'::uuid,
-          :'agent_version_id'::uuid, 'codex', 'active'
-        ),
-        (
-          :'run_step_2_session_id'::uuid, :'organization_id'::uuid,
-          :'run_step_2_id'::uuid, :'conversation_id'::uuid,
-          :'agent_version_id'::uuid, 'codex', 'active'
-        );
-    `;
     // A seed without a run holds the organization, repository, agent and
     // workflow only: an automation starts its own runs from them.
     const runSql = options.run === false ? "" : `
@@ -593,7 +528,6 @@ export function createRealInngestStack(
          set current_run_id = :'run_id'::uuid, status = 'active'
        where organization_id = :'organization_id'::uuid
          and id = :'task_id'::uuid;
-      ${fixedStepsSql}
       insert into bakery.event_clock (organization_id, stream, next_seq)
       values (:'organization_id'::uuid, 'domain_events', 2);
       insert into bakery.domain_events (
@@ -734,26 +668,21 @@ export function createRealInngestStack(
         '-v workflow_id="$7"',
         '-v workflow_version_id="$8"',
         '-v run_id="$9"',
-        '-v run_step_1_id="${10}"',
-        '-v run_step_2_id="${11}"',
-        '-v run_step_1_session_id="${12}"',
-        '-v run_step_2_session_id="${13}"',
-        '-v workflow_spec="${14}"',
-        '-v snapshot="${15}"',
-        '-v trace_id="${16}"',
-        '-v enrollment_hash="${17}"',
-        '-v repository_id="${18}"',
-        '-v repository_profile_id="${19}"',
-        '-v profile_config="${20}"',
-        '-v profile_digest="${21}"',
-        '-v workflow_digest="${22}"',
-        '-v step_input="${23}"',
-        '-v capabilities="${24}"',
-        '-v agent_id="${25}"',
-        '-v agent_version_id="${26}"',
-        '-v agent_config="${27}"',
-        '-v agent_digest="${28}"',
-        '-v slots="${29}"',
+        '-v workflow_spec="${10}"',
+        '-v snapshot="${11}"',
+        '-v trace_id="${12}"',
+        '-v enrollment_hash="${13}"',
+        '-v repository_id="${14}"',
+        '-v repository_profile_id="${15}"',
+        '-v profile_config="${16}"',
+        '-v profile_digest="${17}"',
+        '-v workflow_digest="${18}"',
+        '-v capabilities="${19}"',
+        '-v agent_id="${20}"',
+        '-v agent_version_id="${21}"',
+        '-v agent_config="${22}"',
+        '-v agent_digest="${23}"',
+        '-v slots="${24}"',
         "-f -",
       ].join(" "),
       "--",
@@ -766,10 +695,6 @@ export function createRealInngestStack(
       workflowId,
       workflowVersionId,
       runId,
-      steps[0].runStepId,
-      steps[1].runStepId,
-      steps[0].sessionId,
-      steps[1].sessionId,
       workflowSpec,
       snapshot,
       traceId,
@@ -779,7 +704,6 @@ export function createRealInngestStack(
       JSON.stringify(repositoryProfile.config),
       profileDigest,
       workflowDigest,
-      JSON.stringify(jobInputObject),
       JSON.stringify(workerFixtureCapabilities),
       agentId,
       agentVersionId,
@@ -831,149 +755,8 @@ export function createRealInngestStack(
       applicationId,
       repositoryId,
       requestDeliveryKey,
-      steps,
       worker,
     };
-  };
-  const nextStepIndexByRun = new Map<string, number>();
-  const completeNextStep = async (seed: SeededWorkflow): Promise<void> => {
-    for (let attempt = 0; attempt < 120; attempt++) {
-      await heartbeatWorker(seed.worker);
-      const claimKey = crypto.randomUUID();
-      const claimResponse = await fetch(`${serverUrl}/v1/worker/claims`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${seed.worker.credential}`,
-          "content-type": "application/json",
-          "idempotency-key": claimKey,
-          "x-bakery-worker-protocol-version": "2",
-          "x-request-id": claimKey,
-          "x-trace-id": claimKey,
-        },
-        body: JSON.stringify({
-          claimKey,
-          workerHostId: seed.worker.workerHostId,
-          capabilities: workerFixtureCapabilities,
-          supportedActions: ["harness.implement"],
-          workerSessionId: seed.worker.workerSessionId,
-          workerSessionGeneration: seed.worker.workerSessionGeneration,
-        }),
-      });
-      if (claimResponse.status === 204) {
-        await claimResponse.arrayBuffer();
-        await delay(250);
-        continue;
-      }
-      const assignmentBody = await claimResponse.json().catch(() => ({}));
-      if (!claimResponse.ok) {
-        throw new Error(
-          `worker claim failed: ${claimResponse.status} ${
-            JSON.stringify(assignmentBody)
-          }`,
-        );
-      }
-      const assignment = assignmentBody as {
-        attemptId?: string;
-        leaseToken?: string;
-        fence?: string;
-      };
-      const nextStepIndex = nextStepIndexByRun.get(seed.runId) ?? 0;
-      const step = seed.steps[nextStepIndex];
-      if (!step) throw new Error("WORKER_STEP_INDEX_EXHAUSTED");
-      nextStepIndexByRun.set(seed.runId, nextStepIndex + 1);
-      if (
-        !assignment.attemptId || !assignment.leaseToken || !assignment.fence
-      ) {
-        throw new Error("WORKER_ASSIGNMENT_INCOMPLETE");
-      }
-      const startedEventId = crypto.randomUUID();
-      const eventResponse = await fetch(
-        `${serverUrl}/v1/worker/attempts/${
-          encodeURIComponent(assignment.attemptId)
-        }/events`,
-        {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${seed.worker.credential}`,
-            "content-type": "application/json",
-            "idempotency-key": startedEventId,
-            "x-bakery-worker-protocol-version": "2",
-            "x-request-id": crypto.randomUUID(),
-            "x-trace-id": crypto.randomUUID(),
-          },
-          body: JSON.stringify({
-            leaseToken: assignment.leaseToken,
-            fence: assignment.fence,
-            workerSessionId: seed.worker.workerSessionId,
-            workerSessionGeneration: seed.worker.workerSessionGeneration,
-            events: [{
-              eventId: startedEventId,
-              localSeq: "1",
-              eventType: "job.accepted",
-              payload: { acceptedAt: new Date().toISOString() },
-            }],
-          }),
-        },
-      );
-      const eventBody = await eventResponse.json().catch(() => ({}));
-      if (!eventResponse.ok) {
-        throw new Error(
-          `worker event failed: ${eventResponse.status} ${
-            JSON.stringify(eventBody)
-          }`,
-        );
-      }
-      const resultRequest = {
-        leaseToken: assignment.leaseToken,
-        fence: assignment.fence,
-        workerSessionId: seed.worker.workerSessionId,
-        workerSessionGeneration: seed.worker.workerSessionGeneration,
-        localSeq: "2",
-        status: "completed" as const,
-        result: {
-          headSha: "recovery-head",
-          baseSha: "recovery-base",
-          sessionId: step.sessionId,
-          artifacts: [],
-        },
-      };
-      const resultIdempotencyKey = crypto.randomUUID();
-      for (let resultAttempt = 0; resultAttempt < 20; resultAttempt++) {
-        const resultResponse = await fetch(
-          `${serverUrl}/v1/worker/attempts/${
-            encodeURIComponent(assignment.attemptId)
-          }/result`,
-          {
-            method: "POST",
-            headers: {
-              authorization: `Bearer ${seed.worker.credential}`,
-              "content-type": "application/json",
-              "idempotency-key": resultIdempotencyKey,
-              "x-bakery-worker-protocol-version": "2",
-              "x-request-id": crypto.randomUUID(),
-              "x-trace-id": crypto.randomUUID(),
-            },
-            body: JSON.stringify(resultRequest),
-          },
-        );
-        const resultBody = await resultResponse.json().catch(() => ({}));
-        if (resultResponse.ok) return;
-        if (
-          resultResponse.status === 404 &&
-          resultBody.code === "RESOURCE_NOT_FOUND"
-        ) {
-          await delay(250);
-          continue;
-        }
-        throw new Error(
-          `worker result failed: ${resultResponse.status} ${
-            JSON.stringify(resultBody)
-          }`,
-        );
-      }
-      throw new Error("WORKER_RESULT_RESOURCE_TIMEOUT");
-    }
-    throw new Error("WORKER_ASSIGNMENT_TIMEOUT");
   };
   const workerPost = (
     seed: SeededWorkflow,
@@ -993,7 +776,7 @@ export function createRealInngestStack(
       },
       body: JSON.stringify(body),
     });
-  /** The step a claimed attempt belongs to, and the session the server made for it. */
+
   const readClaimedStep = async (
     seed: SeededWorkflow,
     attemptId: string,
@@ -1500,7 +1283,13 @@ export function createRealInngestStack(
          set available_at = clock_timestamp() +
            (:'delay_ms'::int * interval '1 millisecond')
        where organization_id = :'organization_id'::uuid
-         and run_step_id = :'run_step_id'::uuid
+         and run_step_id = (
+           select id from bakery.run_steps
+            where organization_id = :'organization_id'::uuid
+              and run_id = :'run_id'::uuid
+            order by position
+           offset :'step_index'::int limit 1
+         )
          and status = 'queued'
       returning id;
     `;
@@ -1513,16 +1302,18 @@ export function createRealInngestStack(
       [
         "printf '%s' \"$1\" | psql -U postgres -d bakery -At",
         '-v organization_id="$2"',
-        '-v run_step_id="$3"',
+        '-v step_index="$3"',
         '-v delay_ms="$4"',
+        '-v run_id="$5"',
         "-v ON_ERROR_STOP=1",
         "-f -",
       ].join(" "),
       "--",
       sql,
       seed.organizationId,
-      seed.steps[index].runStepId,
+      String(index),
       String(delayMs),
+      seed.runId,
     ]);
     if (!output.trim()) throw new Error("WORKFLOW_RETRY_JOB_MISSING");
   };
@@ -1825,8 +1616,8 @@ export function createRealInngestStack(
       return serverUrl;
     },
     seedWorkflow,
-    completeNextStep,
     claimPlanJob,
+    readClaimedStep,
     finishPlanJob,
     completePlanJob,
     cancelRun,

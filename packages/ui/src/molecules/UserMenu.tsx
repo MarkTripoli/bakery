@@ -48,7 +48,7 @@ export function UserMenu(
         onOpenChange={setOpen}
         open={open}
         trigger={
-          <span className="bakery-user-menu__trigger">
+          <span className="bakery-user-menu__trigger" title={name}>
             <Avatar alt={name} aria-hidden="true" size="small" />
             <span
               className="bakery-user-menu__name"

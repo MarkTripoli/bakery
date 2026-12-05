@@ -521,8 +521,8 @@ function registerStopCases(): void {
                on version.organization_id = artifact.organization_id
               and version.id = artifact.current_version_id
             where artifact.organization_id = $1
-              and (artifact.name like 'review-%'
-                or artifact.name like 'fix-report-%')`,
+              and version.metadata ->> 'source'
+                in ('review.independent', 'harness.repair')`,
           [world.fixture.organizationId],
         );
         const contentOf = new Map(

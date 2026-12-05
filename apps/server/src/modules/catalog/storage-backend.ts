@@ -55,6 +55,7 @@ export function createSkillS3Client(
     region: "auto",
     endpoint: connection.endpoint,
     forcePathStyle: true,
+    responseChecksumValidation: "WHEN_REQUIRED",
     maxAttempts: timeouts.attempts,
     requestHandler: {
       connectionTimeout: 5000,
