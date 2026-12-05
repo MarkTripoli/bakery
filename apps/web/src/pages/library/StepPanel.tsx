@@ -933,7 +933,7 @@ export function TeamPanelBody(
                     ? null
                     : (
                       <UI.Text variant="muted" data-hung-tip>
-                        {row.capacity}
+                        {[row.capacity, row.waits].filter(Boolean).join(" · ")}
                         {row.capacity === undefined ? null : (
                           <UI.HelpTip
                             label={say(
@@ -943,10 +943,6 @@ export function TeamPanelBody(
                             {say("library.editor.team.panel.capacityHelp")}
                           </UI.HelpTip>
                         )}
-                        {row.capacity !== undefined && row.waits !== undefined
-                          ? " · "
-                          : null}
-                        {row.waits}
                       </UI.Text>
                     )}
                 </UI.Stack>
