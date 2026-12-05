@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { TARGET_HIDDEN_REASON } from "../../api/client.ts";
 import { stepPhrase } from "../task-timeline.ts";
 import { RunArtifactsLink } from "../RunArtifactsLink.tsx";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
@@ -201,7 +202,7 @@ export function StepApprovalPane(
     ? {
       tone: "error" as const,
       text: t(
-        refusal?.reason === "target_hidden"
+        refusal?.reason === TARGET_HIDDEN_REASON
           ? "tasks.stepApproval.refusal.targetHidden"
           : "tasks.stepApproval.refusal.forbidden",
       ),

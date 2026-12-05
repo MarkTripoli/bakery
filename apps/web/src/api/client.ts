@@ -54,6 +54,11 @@ export type ApiFailure =
   | { readonly kind: "invalid-response"; readonly status: number };
 
 export const ACCOUNT_NOT_YOURS_REASON = "account_not_yours";
+export const TARGET_HIDDEN_REASON = "target_hidden";
+const FORBIDDEN_REASONS: ReadonlySet<unknown> = new Set([
+  ACCOUNT_NOT_YOURS_REASON,
+  TARGET_HIDDEN_REASON,
+]);
 
 export function isAccountNotYours(failure: ApiFailure): boolean {
   return failure.kind === "problem" &&
@@ -3570,8 +3575,8 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
           (SOURCE_UNAVAILABLE_REASONS.has(problem.reason) ||
             problem.reason === SKILL_FILE_STORAGE_UNCONFIGURED) ||
         problem.code === "AUTH_FORBIDDEN" &&
-          problem.reason === ACCOUNT_NOT_YOURS_REASON
-      ? { reason: problem.reason }
+          FORBIDDEN_REASONS.has(problem.reason)
+      ? { reason: String(problem.reason) }
       : {}),
     ...(problem.code === "STATE_CONFLICT" &&
         typeof problem.existingResourceId === "string"

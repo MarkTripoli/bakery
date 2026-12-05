@@ -742,7 +742,11 @@ for (const [name, status, reason, sentence] of REFUSALS) {
         contentType: "application/problem+json",
         json: problem(
           status,
-          status === 409 ? "STATE_CONFLICT" : "REFUSED",
+          status === 409
+            ? "STATE_CONFLICT"
+            : status === 403
+            ? "AUTH_FORBIDDEN"
+            : "REFUSED",
           reason,
         ),
       });

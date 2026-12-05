@@ -314,6 +314,32 @@ Deno.test("run control preserves typed forbidden and conflict Problems", async (
   }
 });
 
+Deno.test("a decision refused for a file no longer open keeps its reason (#446)", async () => {
+  const failure = {
+    ...problem,
+    status: 403,
+    code: "AUTH_FORBIDDEN",
+    reason: "target_hidden",
+  };
+  const client = createBakeryApiClient({
+    fetchImpl: fetchReturning(() =>
+      Response.json(failure, {
+        status: 403,
+        headers: { "content-type": "application/problem+json" },
+      })
+    ),
+  });
+  assertEquals(
+    await client.decideApproval({
+      organizationId: "00000000-0000-4000-8000-000000000000",
+      approvalId: "00000000-0000-4000-8000-000000000008",
+      idempotencyKey: "k",
+      input: { decision: "approve", expectedVersion: 1 },
+    }),
+    { ok: false, error: { kind: "problem", problem: failure } },
+  );
+});
+
 Deno.test("auth.signOut reaches the sign-out endpoint through the injected baseUrl and fetchImpl", async () => {
   let captured: Request | undefined;
   const client = createBakeryApiClient({
