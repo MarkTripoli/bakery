@@ -18,7 +18,7 @@ export function MediaPoster({ label, ...props }: MediaPosterProps) {
       aria-label={label}
       aria-hidden={label ? undefined : true}
       data-ui-component="mediaPoster"
-      data-variant="placeholder"
+      data-variant="default"
       data-state="default"
     >
       <IconGlyph name="film" size="large" />
