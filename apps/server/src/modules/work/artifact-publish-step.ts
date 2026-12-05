@@ -7,6 +7,7 @@ import type {
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
 import { createTranslator } from "@bakery/i18n";
+import type { PublishRefusalCode } from "@bakery/contracts/publish-refusals";
 import { type RefusalReason, settleTaskTarget } from "./task-targets.ts";
 
 export const ARTIFACT_PUBLISH_ACTION = "artifact.publish";
@@ -15,7 +16,10 @@ const translate = createTranslator({ locale: "en", surface: "server" });
 const REFUSAL_COPY: Readonly<
   Record<
     RefusalReason,
-    Readonly<{ code: string; key: Parameters<typeof translate>[0] }>
+    Readonly<{
+      code: PublishRefusalCode;
+      key: Parameters<typeof translate>[0];
+    }>
   >
 > = {
   not_approved_by_person: {
@@ -35,10 +39,6 @@ const REFUSAL_COPY: Readonly<
     key: "tasks.publish.approverCannotSave",
   },
 };
-
-export const PUBLISH_REFUSAL_CODES: readonly string[] = Object.values(
-  REFUSAL_COPY,
-).map((copy) => copy.code);
 
 export function publishRefusal(
   reason: RefusalReason,

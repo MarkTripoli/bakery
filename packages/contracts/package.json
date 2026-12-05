@@ -15,6 +15,7 @@
     "./client": "./src/client.ts",
     "./skill-md-rules": "./src/skill-md-rules.ts",
     "./skill-storage-reasons": "./src/skill-storage-reasons.ts",
+    "./publish-refusals": "./src/publish-refusals.ts",
     "./source-reasons": "./src/source-reasons.ts",
     "./client-manifest": "./generated/client-manifest.ts",
     "./contracts": "./src/contracts.ts",

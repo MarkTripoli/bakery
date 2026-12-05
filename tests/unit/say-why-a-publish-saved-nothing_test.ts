@@ -1,5 +1,7 @@
 import { assertEquals } from "@std/assert";
 import { publishRefusal } from "../../apps/server/src/modules/work/artifact-publish-step.ts";
+import { publishRefusal as shownRefusal } from "../../apps/web/src/pages/task-timeline.ts";
+import { PUBLISH_REFUSAL_CODES } from "../../packages/contracts/src/publish-refusals.ts";
 import { approverStanding } from "../../apps/server/src/modules/work/task-targets.ts";
 
 Deno.test("a publish that saved nothing says why, with its own code for each reason (#442)", () => {
@@ -50,5 +52,26 @@ Deno.test("an approver who was deactivated or removed no longer stands as an app
   assertEquals(
     approverStanding({ enabled: false, status: "active" }),
     "inactive",
+  );
+});
+
+Deno.test("every reason a publish saved nothing has a contract code the task page shows (#442)", () => {
+  const reasons = [
+    "not_approved_by_person",
+    "approver_inactive",
+    "approver_cannot_see_task",
+    "approver_cannot_save",
+  ] as const;
+  const refusals = reasons.map((reason) => publishRefusal(reason, "Dana Reed"));
+  assertEquals(
+    refusals.map((refusal) => refusal.code).sort(),
+    [...PUBLISH_REFUSAL_CODES].sort(),
+  );
+  for (const refusal of refusals) {
+    assertEquals(shownRefusal({ error: refusal }), refusal.message);
+  }
+  assertEquals(
+    shownRefusal({ error: { code: "TOOL_CALL_FAILED", message: "No." } }),
+    undefined,
   );
 });

@@ -1,4 +1,5 @@
 import type { Translator } from "@bakery/i18n";
+import { PublishRefusalCodeSchema } from "@bakery/contracts/publish-refusals";
 import type { RunStepListResponse } from "../api/client.ts";
 import { capitalized, stepName } from "./task-step-approval/model.ts";
 
@@ -264,13 +265,6 @@ export function mergeByTime<Step extends Dated, Extra extends Dated>(
   return [...merged, ...waiting];
 }
 
-const PUBLISH_REFUSAL_CODES: readonly string[] = [
-  "PUBLISH_NOT_APPROVED_BY_PERSON",
-  "PUBLISH_APPROVER_INACTIVE",
-  "PUBLISH_APPROVER_CANNOT_SEE_TASK",
-  "ARTIFACT_PUBLISH_APPROVER_CANNOT_SAVE",
-];
-
 export function publishRefusal(
   step: Pick<RunStep, "error">,
 ): string | undefined {
@@ -278,7 +272,7 @@ export function publishRefusal(
     | { code?: unknown; message?: unknown }
     | null
     | undefined;
-  return PUBLISH_REFUSAL_CODES.includes(String(error?.code)) &&
+  return PublishRefusalCodeSchema.safeParse(error?.code).success &&
       typeof error?.message === "string"
     ? error.message
     : undefined;
