@@ -54,6 +54,7 @@ async function startTeam(
     gates?: { to: string; after: string[] }[];
     writerHandsTo?: string[];
     personReviewer?: boolean;
+    escalation?: string;
   } = {},
 ) {
   const {
@@ -278,6 +279,49 @@ async function teamTargetInSharedFolder(
   return { dana, post };
 }
 
+async function stepRead(fixture: WorkerFixture, runId: string) {
+  const steps = await expectJson<{
+    items: {
+      stepKey: string;
+      status: string;
+      error: { code?: string } | null;
+      passes?: unknown;
+    }[];
+  }>(
+    await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}/steps`),
+    200,
+  );
+  return steps.items.map((step) =>
+    [step.stepKey, step.status, step.error?.code, step.passes] as const
+  );
+}
+
+async function runStops(fixture: WorkerFixture, runId: string) {
+  const run = await expectJson<
+    { status: string; seatLimitStop?: boolean; seatStuckStop?: boolean }
+  >(await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`), 200);
+  return [run.status, run.seatLimitStop, run.seatStuckStop];
+}
+
+async function outcomeNotices(fixture: WorkerFixture, runId: string) {
+  const found = await fixture.pgDatabase.query<
+    { kind: string; stepKey: string | null }
+  >(
+    `select notification.kind, step.step_key as "stepKey"
+       from bakery.notifications notification
+       left join bakery.run_steps step
+         on step.organization_id = notification.organization_id
+        and step.id = notification.target_id
+      where notification.run_id = $1
+        and notification.kind in ('step_failed', 'run_failed', 'run_completed')
+      order by notification.kind, step.step_key`,
+    [runId],
+  );
+  return found.rows.map((row) =>
+    row.stepKey === null ? row.kind : `${row.kind} ${row.stepKey}`
+  );
+}
+
 const dispatcher =
   (team: Awaited<ReturnType<typeof startTeam>>) => async (stepKey: string) => {
     const key = await team.engine.findNext(team.runId, team.owner);
@@ -321,7 +365,13 @@ Deno.test({
           201,
         );
         const decidingTurn = [
-          { loop: "route", pass: 3, max: 3, deciding: true },
+          {
+            loop: "route",
+            pass: 3,
+            max: 5,
+            ifStuck: "extra_turn",
+            deciding: true,
+          },
         ];
         for (
           const asked of [
@@ -377,8 +427,8 @@ Deno.test({
         assertEquals(
           steps.items.map((step) => step.passes),
           [
-            [{ loop: "route", pass: 1, max: 3 }],
-            [{ loop: "route", pass: 2, max: 3 }],
+            [{ loop: "route", pass: 1, max: 5, ifStuck: "extra_turn" }],
+            [{ loop: "route", pass: 2, max: 5, ifStuck: "extra_turn" }],
             decidingTurn,
           ],
         );
@@ -388,6 +438,7 @@ Deno.test({
           {
             seat: "writer",
             handsTo: ["done"],
+            ifStuck: "extra_turn",
             deciding: true,
             fromSeat: "reviewer",
             fromSummary: "Fix the dates.",
@@ -454,13 +505,19 @@ Deno.test({
         assertEquals(
           steps.items.map((step) => [step.stepKey, step.passes]),
           [
-            ["team@1.writer", [{ loop: "route", pass: 1, max: 5 }]],
+            ["team@1.writer", [{
+              loop: "route",
+              pass: 1,
+              max: 7,
+              ifStuck: "extra_turn",
+            }]],
             [
               "team@2.reviewer",
               [{
                 loop: "route",
                 pass: 2,
-                max: 5,
+                max: 7,
+                ifStuck: "extra_turn",
                 gatedFor: "done",
                 gatedForExit: true,
               }],
@@ -530,12 +587,33 @@ Deno.test({
         assertEquals(
           steps.items.map((step) => [step.stepKey, step.passes]),
           [
-            ["team@1.writer", [{ loop: "route", pass: 1, max: 9 }]],
-            ["team@2.reviewer", [{ loop: "route", pass: 2, max: 9 }]],
-            ["team@3.writer", [{ loop: "route", pass: 3, max: 9 }]],
+            ["team@1.writer", [{
+              loop: "route",
+              pass: 1,
+              max: 11,
+              ifStuck: "extra_turn",
+            }]],
+            ["team@2.reviewer", [{
+              loop: "route",
+              pass: 2,
+              max: 11,
+              ifStuck: "extra_turn",
+            }]],
+            ["team@3.writer", [{
+              loop: "route",
+              pass: 3,
+              max: 11,
+              ifStuck: "extra_turn",
+            }]],
             [
               "team@4.writer",
-              [{ loop: "route", pass: 4, max: 9, deciding: true }],
+              [{
+                loop: "route",
+                pass: 4,
+                max: 11,
+                ifStuck: "extra_turn",
+                deciding: true,
+              }],
             ],
           ],
         );
@@ -551,7 +629,7 @@ Deno.test({
 
 Deno.test({
   name:
-    "a seat stopped by its cost limit before handing on fails its step with the code the run page explains",
+    "a seat stopped by its cost limit gets one more turn, and stopping again with nobody else to decide fails the run",
   sanitizeResources: false,
   sanitizeOps: false,
   fn: () =>
@@ -559,34 +637,56 @@ Deno.test({
       const team = await startTeam(fixture);
       const worker = await claudeWorker(fixture);
       try {
-        await dispatcher(team)("team@1.writer");
+        const dispatch = dispatcher(team);
+        await dispatch("team@1.writer");
         await worker.answerNext("Half a note.", "error_max_budget_usd");
+        await dispatch("team@2.writer");
+        const extra = await worker.answerNext(
+          "Still half.",
+          "error_max_budget_usd",
+        );
+        assert(
+          extra.prompt.includes(
+            "Your last turn was stopped: it reached its cost limit before handing the work on.",
+          ),
+          extra.prompt,
+        );
         assertEquals(
           await team.engine.findNext(team.runId, team.owner),
           undefined,
         );
-        const steps = await expectJson<
-          { items: { status: string; error: { code?: string } | null }[] }
-        >(
-          await apiCall(
-            fixture,
-            fixture,
-            "GET",
-            `/v1/runs/${team.runId}/steps`,
-          ),
-          200,
-        );
         assertEquals(
-          steps.items.map((step) => [step.status, step.error?.code]),
-          [["failed", "FREEFORM_HANDOFF_CAPPED"]],
+          await stepRead(fixture, team.runId),
+          [
+            [
+              "team@1.writer",
+              "failed",
+              "FREEFORM_HANDOFF_CAPPED_COST",
+              [{ loop: "route", pass: 1, max: 7, ifStuck: "extra_turn" }],
+            ],
+            [
+              "team@2.writer",
+              "failed",
+              "FREEFORM_HANDOFF_CAPPED_COST",
+              [{
+                loop: "route",
+                pass: 2,
+                max: 7,
+                extraTurn: true,
+                ifStuck: "fail",
+              }],
+            ],
+          ],
         );
-        const run = await expectJson<
-          { status: string; seatLimitStop?: boolean }
-        >(
-          await apiCall(fixture, fixture, "GET", `/v1/runs/${team.runId}`),
-          200,
-        );
-        assertEquals([run.status, run.seatLimitStop], ["failed", true]);
+        assertEquals(await runStops(fixture, team.runId), [
+          "failed",
+          false,
+          true,
+        ]);
+        assertEquals(await outcomeNotices(fixture, team.runId), [
+          "run_failed",
+          "step_failed team@2.writer",
+        ]);
       } finally {
         await worker.close();
       }
@@ -595,7 +695,67 @@ Deno.test({
 
 Deno.test({
   name:
-    "a team route runs through the worker: a visit with no handoff is retried, each handoff reaches the next seat, and an exit finishes the run",
+    "a seat that ends two turns without a handoff leaves the escalation seat to decide how the run ends",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeam(fixture);
+      const worker = await claudeWorker(fixture);
+      try {
+        const dispatch = dispatcher(team);
+        await dispatch("team@1.writer");
+        await worker.answerNext(handoff("reviewer", "Drafted the note."));
+        await dispatch("team@2.reviewer");
+        await worker.answerNext("Looks fine.");
+        await dispatch("team@3.reviewer");
+        await worker.answerNext("Still looks fine.");
+        await dispatch("team@4.writer");
+        const decided = await worker.answerNext(
+          handoff("done", "Kept the note as drafted."),
+        );
+        assert(
+          decided.prompt.includes(
+            '"writer" had handed this work to "reviewer":\nDrafted the note.',
+          ),
+          decided.prompt,
+        );
+        assert(
+          decided.prompt.includes('The "reviewer" seat got stuck twice'),
+          decided.prompt,
+        );
+        assertEquals(
+          await team.engine.findNext(team.runId, team.owner),
+          undefined,
+        );
+        assertEquals(
+          (await stepRead(fixture, team.runId)).map((
+            [key, status, code],
+          ) => [key, status, code]),
+          [
+            ["team@1.writer", "completed", undefined],
+            ["team@2.reviewer", "failed", "FREEFORM_HANDOFF_MISSING"],
+            ["team@3.reviewer", "failed", "FREEFORM_HANDOFF_MISSING"],
+            ["team@4.writer", "completed", undefined],
+          ],
+        );
+        assertEquals(await runStops(fixture, team.runId), [
+          "completed",
+          false,
+          false,
+        ]);
+        assertEquals(await outcomeNotices(fixture, team.runId), [
+          "run_completed",
+        ]);
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a team route runs through the worker: a visit with no handoff gets one more turn, each handoff reaches the next seat, and an exit finishes the run",
   sanitizeResources: false,
   sanitizeOps: false,
   fn: () =>
@@ -605,19 +765,23 @@ Deno.test({
       try {
         const dispatch = dispatcher(team);
 
-        const first = await dispatch("team@1.writer");
+        await dispatch("team@1.writer");
         const silent = await worker.answerNext("I wrote the note.");
         assertEquals(silent.outcome.status, "failed");
-        const retried = await worker.answerNext(
+        await dispatch("team@2.writer");
+        const extra = await worker.answerNext(
           handoff("reviewer", "Drafted the note; check the dates."),
         );
-        assertEquals([silent.jobId, retried.jobId], [first, first]);
-        assert(retried.prompt.includes('You are the "writer" seat'));
+        assert(extra.prompt.includes('You are the "writer" seat'));
+        assert(extra.prompt.includes("<name> is one of: reviewer, escalate."));
         assert(
-          retried.prompt.includes("<name> is one of: reviewer, escalate."),
+          extra.prompt.includes(
+            "Your last turn was stopped: it ended without a handoff block.",
+          ),
+          extra.prompt,
         );
 
-        await dispatch("team@2.reviewer");
+        await dispatch("team@3.reviewer");
         const reviewed = await worker.answerNext(
           handoff("done", "The dates are right."),
         );
@@ -636,14 +800,132 @@ Deno.test({
             row.stepKey,
             row.status,
           ]),
-          [["team@1.writer", "completed"], ["team@2.reviewer", "completed"]],
+          [
+            ["team@1.writer", "failed"],
+            ["team@2.writer", "completed"],
+            ["team@3.reviewer", "completed"],
+          ],
         );
         assertEquals(
           (await state(fixture, team.seeded)).run.status,
           "completed",
         );
+        assertEquals(await outcomeNotices(fixture, team.runId), [
+          "run_completed",
+        ]);
       } finally {
         await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a person escalation seat takes over a stuck seat, reads which one and what it wrote, and ends the run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeam(fixture, {
+        personReviewer: true,
+        escalation: "reviewer",
+      });
+      const worker = await claudeWorker(fixture);
+      try {
+        const dispatch = dispatcher(team);
+        await dispatch("team@1.writer");
+        await worker.answerNext("I wrote the note.");
+        await dispatch("team@2.writer");
+        await worker.answerNext("Still writing the note.");
+
+        const turn = await team.engine.findNext(team.runId, team.owner);
+        assertEquals(turn?.stepKey, "team@3.reviewer");
+        const listed = await expectJson<{
+          items: {
+            id: string;
+            version: number;
+            route: {
+              deciding: boolean;
+              fromSeat: string | null;
+              fromSeatStuck?: boolean;
+              fromSummary: string | null;
+              fromStepKey: string | null;
+              targets: { name: string; exit: boolean }[];
+              fromDocuments: unknown[];
+            };
+          }[];
+        }>(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/approvals?taskId=${team.taskId}&limit=100`,
+          ),
+          200,
+        );
+        const approval = listed.items[0]!;
+        assertEquals(
+          [
+            approval.route.deciding,
+            approval.route.fromSeat,
+            approval.route.fromSeatStuck,
+            approval.route.fromSummary,
+            approval.route.fromStepKey,
+          ],
+          [true, "writer", true, null, "team@2.writer"],
+        );
+        assertEquals(approval.route.targets.map((target) => target.name), [
+          "done",
+        ]);
+        assert(approval.route.fromDocuments.length > 0);
+        const steps = await expectJson<{
+          items: { stepKey: string; passes?: { stuckSeat?: string }[] }[];
+        }>(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/runs/${team.runId}/steps?limit=100`,
+          ),
+          200,
+        );
+        assertEquals(
+          steps.items.find((step) => step.stepKey === "team@3.reviewer")
+            ?.passes?.at(-1)?.stuckSeat,
+          "writer",
+        );
+        await expectJson(
+          await apiCall(
+            fixture,
+            fixture,
+            "POST",
+            `/v1/approvals/${approval.id}/decision`,
+            {
+              body: {
+                expectedVersion: approval.version,
+                decision: "approve",
+                handoff: { to: "done", summary: "Ship what is there." },
+              },
+            },
+          ),
+          200,
+        );
+        assertEquals(
+          await team.engine.completeApprovalWait(turn!, team.owner),
+          true,
+        );
+        assertEquals(
+          await team.engine.findNext(team.runId, team.owner),
+          undefined,
+        );
+        assertEquals(await runStops(fixture, team.runId), [
+          "completed",
+          false,
+          false,
+        ]);
+      } finally {
+        await worker.close();
+        await team.engine.releaseEngineOwner(team.owner);
       }
     }, { env: presetBudgetEnv }),
 });

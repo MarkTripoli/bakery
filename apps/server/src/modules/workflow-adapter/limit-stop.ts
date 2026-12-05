@@ -1,3 +1,8 @@
+import {
+  ROUTE_LIMIT_FAULT_CODES,
+  ROUTE_STUCK_CAUSES,
+  routeStuckFaultCode,
+} from "@bakery/contracts/workflow-interpreter";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { PLAN_LIMIT_REACHED_CODE } from "./bakery-postgres-store.ts";
 
@@ -41,18 +46,32 @@ export async function readLimitStop(
   };
 }
 
-export async function readSeatLimitStop(
+export async function readSeatStops(
   transaction: PgTransactionClient,
   organizationId: string,
-  runId: string,
-): Promise<boolean> {
-  const found = await transaction.query<{ stopped: boolean }>(
-    `select exists (
-       select 1 from bakery.run_steps
-        where organization_id = $1 and run_id = $2 and status = 'failed'
-          and error->>'code' = 'FREEFORM_HANDOFF_CAPPED'
-     ) as stopped`,
-    [organizationId, runId],
+  run: Readonly<{ id: string; status: string }>,
+): Promise<{ seatLimitStop: boolean; seatStuckStop: boolean }> {
+  if (run.status !== "failed") {
+    return { seatLimitStop: false, seatStuckStop: false };
+  }
+  const found = await transaction.query<
+    { seatLimitStop: boolean; seatStuckStop: boolean }
+  >(
+    `select
+       coalesce(bool_or(
+         input->'route'->>'ifStuck' is null and error->>'code' = any($3::text[])
+       ), false) as "seatLimitStop",
+       coalesce(bool_or(
+         input->'route'->>'ifStuck' = 'fail' and error->>'code' = any($4::text[])
+       ), false) as "seatStuckStop"
+      from bakery.run_steps
+     where organization_id = $1 and run_id = $2 and status = 'failed'`,
+    [
+      organizationId,
+      run.id,
+      ROUTE_LIMIT_FAULT_CODES,
+      ROUTE_STUCK_CAUSES.map(routeStuckFaultCode),
+    ],
   );
-  return found.rows[0]!.stopped;
+  return found.rows[0]!;
 }

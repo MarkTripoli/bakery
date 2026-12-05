@@ -11,6 +11,7 @@ import {
   nextStepWithRouteGates,
   nextStepWithRoutePingPong,
   nextStepWithRoutes,
+  nextStepWithStuckSeats,
   type RunState,
 } from "./interpret.ts";
 
@@ -31,9 +32,10 @@ export const INTERPRETER_REVISIONS: Readonly<
   "6": nextStepWithRoutes,
   "7": nextStepWithRoutePingPong,
   "8": nextStepWithRouteGates,
+  "9": nextStepWithStuckSeats,
 });
 
-export const CURRENT_INTERPRETER_REVISION = "8";
+export const CURRENT_INTERPRETER_REVISION = "9";
 
 /**
  * What a run freezes at admission so a later deploy cannot change how it runs:

@@ -145,7 +145,11 @@ export function SeatHandover(
       </UI.Stack>
       {route.deciding && (
         <UI.InlineNotice tone="information">
-          {t("tasks.seatHandover.deciding")}
+          {route.fromSeatStuck && route.fromSeatTitle !== null
+            ? t("tasks.seatHandover.decidingStuck", {
+              seat: route.fromSeatTitle,
+            })
+            : t("tasks.seatHandover.deciding")}
         </UI.InlineNotice>
       )}
       {choices.length > HANDOVER_RADIO_LIMIT

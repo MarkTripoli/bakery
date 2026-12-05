@@ -119,12 +119,12 @@ export function StepApprovalPane(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const handoverHidden = route !== null && route.fromSeatTitle !== null &&
-    route.fromSummary === null;
+    route.fromSummary === null && route.fromStepKey === null;
   const hiddenTarget = useQuery({
     ...taskTargetQueryOptions(api, scope, taskId),
     enabled: handoverHidden && scope.organizationId !== null,
   });
-  const targetDeleted = hiddenTarget.isPending
+  const targetDeleted = !handoverHidden || hiddenTarget.isPending
     ? undefined
     : hiddenTarget.data?.fileState === "removed";
   const refusedForTarget = handoverHidden &&
