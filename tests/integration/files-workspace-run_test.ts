@@ -564,25 +564,26 @@ Deno.test("a step finished by hand captures the files workspace (#450)", () =>
     assertEquals(described[1], { step: key.stepKey, files: ["by-hand.txt"] });
   }, { env: presetBudgetEnv }));
 
-async function publishingRun(fixture: WorkerFixture) {
+async function publishingRun(fixture: WorkerFixture, approved = true) {
   const { folder, folderId, applicationId } = await studio(fixture);
+  const approve = {
+    id: "approve",
+    needs: ["first"],
+    uses: "human.approval",
+    with: { prompt: "$workspace.raw_footage.revision" },
+  };
   const publishing = {
     ...definition,
     name: "files-publish",
     steps: [
       briefStep("first", []),
+      ...(approved ? [approve] : []),
       {
         id: "publish",
-        needs: ["first"],
+        needs: [approved ? "approve" : "first"],
         uses: "artifact.publish",
         workspace: { name: "raw_footage", access: "write" },
         with: { artifact: "$step.first.artifact" },
-      },
-      {
-        id: "approve",
-        needs: ["publish"],
-        uses: "human.approval",
-        with: { prompt: "$workspace.raw_footage.revision" },
       },
     ],
   };
@@ -626,7 +627,43 @@ async function publishingRun(fixture: WorkerFixture) {
   assert(first);
   assert((await engine.admit(first, owner)).jobId !== undefined);
   await writeThenCompleteBrief(fixture, worker, `${folder}/a.txt`);
+  if (approved) await approveAsPerson(fixture, task.id, run.id, engine, owner);
   return { folder, folderId, applicationId, run, engine, owner, worker };
+}
+
+async function approveAsPerson(
+  fixture: WorkerFixture,
+  taskId: string,
+  runId: string,
+  engine: Awaited<ReturnType<typeof engineFor>>["engine"],
+  owner: Awaited<ReturnType<typeof engineFor>>["owner"],
+) {
+  const approval = await engine.findNext(runId, owner);
+  assertEquals(approval?.stepKey, "approve");
+  const listed = await expectJson<
+    { items: { id: string; version: number; status: string }[] }
+  >(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/approvals?taskId=${taskId}&limit=100`,
+    ),
+    200,
+  );
+  const open = listed.items.find((item) => item.status === "open");
+  assert(open, JSON.stringify(listed));
+  await expectJson(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/approvals/${open.id}/decision`,
+      { body: { decision: "approve", expectedVersion: open.version } },
+    ),
+    200,
+  );
+  assertEquals(await engine.completeApprovalWait(approval!, owner), true);
 }
 
 Deno.test("a writing step the engine settles captures the files workspace (#450)", () =>
@@ -680,6 +717,26 @@ Deno.test("no run can take the folder while an engine-settled capture is open (#
     const described = await chainFiles(fixture, run.id);
     assertEquals(described.at(-1)!.step, publish.stepKey);
     assert(await claimStep(fixture, worker) !== null);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a publish with no person's approval fails and captures no files", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folder, run, engine, owner } = await publishingRun(fixture, false);
+    const before = await chainFiles(fixture, run.id);
+    await putFile(fixture, `${folder}/added-before-publish.txt`, "late");
+    const publish = await engine.findNext(run.id, owner);
+    assertEquals(publish?.stepKey, "publish");
+    await engine.admit(publish!, owner);
+    const step = await stepState(fixture, run.id, publish!.stepKey);
+    assertEquals(
+      { status: step.status, code: step.code, runStatus: step.runStatus },
+      {
+        status: "failed",
+        code: "PUBLISH_NOT_APPROVED_BY_PERSON",
+        runStatus: "failed",
+      },
+    );
+    assertEquals(await chainFiles(fixture, run.id), before);
   }, { env: presetBudgetEnv }));
 
 Deno.test("a writing step the engine settles fails once its workspace folder was trashed (#450)", () =>
