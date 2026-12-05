@@ -19,6 +19,7 @@ export type StepContextFile = Readonly<{
   sizeBytes: number;
   mediaType: string;
   versionId: string;
+  kind?: string;
   lazy?: true;
 }>;
 
@@ -63,10 +64,32 @@ function contextFolderPath(path: string): string {
   return path.split("/").map(contextFileName).join("/");
 }
 
+async function artifactKinds(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  artifactIds: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const found = await transaction.query<
+    { id: string; artifact_type: string }
+  >(
+    `select id, artifact_type from bakery.artifacts
+      where organization_id = $1 and id = any($2::uuid[])`,
+    [organizationId, artifactIds],
+  );
+  return new Map(found.rows.map((row) => [row.id, row.artifact_type]));
+}
+
 async function folderStepInput(
+  transaction: PgTransactionClient,
+  organizationId: string,
   slot: string,
   folder: RunInputFolder,
 ): Promise<PinnedStepInput> {
+  const kinds = await artifactKinds(
+    transaction,
+    organizationId,
+    folder.files.flatMap((file) => file.artifactId ?? []),
+  );
   const files = folder.files.map((file) => ({
     ...file,
     path: contextFolderPath(file.path),
@@ -90,6 +113,9 @@ async function folderStepInput(
       sizeBytes: file.sizeBytes,
       mediaType: file.mediaType,
       versionId: file.versionId,
+      ...(file.artifactId === null
+        ? {}
+        : { kind: kinds.get(file.artifactId)! }),
       ...(readsByRange(file.sizeBytes) ? { lazy: true as const } : {}),
     })),
   };
@@ -278,7 +304,14 @@ export async function pinStepContextInputs(
             folder.files.flatMap((file) => file.artifactId ?? []),
           )
         ) return refuseWriterOnly(slot);
-        pinned.push(await folderStepInput(slot, folder));
+        pinned.push(
+          await folderStepInput(
+            transaction,
+            options.organizationId,
+            slot,
+            folder,
+          ),
+        );
         continue;
       }
     }
@@ -289,10 +322,15 @@ export async function pinStepContextInputs(
       size_bytes: number | string;
       media_type: string;
       publication_status: string;
+      artifact_type: string;
     }>(
-      `select id, artifact_id, sha256, size_bytes, media_type, publication_status
-         from bakery.artifact_versions
-        where organization_id = $1 and id = $2::uuid`,
+      `select version.id, version.artifact_id, version.sha256, version.size_bytes,
+              version.media_type, version.publication_status, artifact.artifact_type
+         from bakery.artifact_versions version
+         join bakery.artifacts artifact
+           on artifact.organization_id = version.organization_id
+          and artifact.id = version.artifact_id
+        where version.organization_id = $1 and version.id = $2::uuid`,
       [options.organizationId, reference.versionId],
     );
     const version = found.rows[0];
@@ -339,7 +377,7 @@ export async function pinStepContextInputs(
       digest: version.sha256,
       sizeBytes,
       mediaType: version.media_type,
-      kind: null,
+      kind: version.artifact_type,
       ...(readsByRange(sizeBytes)
         ? { lazy: true as const, versionId: version.id }
         : {}),

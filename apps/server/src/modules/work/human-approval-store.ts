@@ -11,7 +11,7 @@ import { StandardError, unprocessable } from "@bakery/contracts/http";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
-import { mayActOnQuestion } from "../auth/application/run-grants.ts";
+import { mayActOnApproval } from "./approval-deciders.ts";
 import { internalContext, liveActor } from "../workflows/automations/start.ts";
 import type { OrganizationActor } from "../auth/application/authority.ts";
 import {
@@ -493,6 +493,54 @@ async function recordOutcome(
   );
 }
 
+async function wakeRunWaitingOnApproval(
+  transaction: PgTransactionClient,
+  input: {
+    organizationId: string;
+    applicationId: string;
+    repositoryId: string | null;
+    taskId: string;
+    conversationId: string | null;
+    runId: string;
+    approvalId: string;
+    traceId: string;
+  },
+): Promise<void> {
+  const live = await transaction.query<{ version: number }>(
+    `select version from bakery.workflow_runs
+      where organization_id = $1 and id = $2
+        and status in ('queued', 'running')
+      for update`,
+    [input.organizationId, input.runId],
+  );
+  const run = live.rows[0];
+  if (run === undefined) return;
+  const nextVersion = run.version + 1;
+  await appendDomainEvent(transaction, {
+    organizationId: input.organizationId,
+    applicationId: input.applicationId,
+    repositoryId: input.repositoryId,
+    taskId: input.taskId,
+    conversationId: input.conversationId,
+    eventType: "run.requested",
+    aggregateId: input.runId,
+    aggregateVersion: nextVersion,
+    payload: { runId: input.runId },
+    traceId: input.traceId,
+    outboxDeliveryKey: `run:${input.runId}:approval:${input.approvalId}`,
+  });
+  const bumped = await transaction.query<{ version: number }>(
+    `update bakery.workflow_runs
+        set updated_at = clock_timestamp(), version = version + 1
+      where organization_id = $1 and id = $2
+      returning version`,
+    [input.organizationId, input.runId],
+  );
+  if (bumped.rows[0]?.version !== nextVersion) {
+    throw new Error("WORKFLOW_APPROVAL_WAKE_CONFLICT");
+  }
+}
+
 async function stepContinuesOnRequestChanges(
   transaction: PgTransactionClient,
   input: Readonly<
@@ -549,11 +597,8 @@ export async function decideHumanApproval(
   const row = loaded.rows[0];
   // A foreign or invented id answers identically: no oracle for existence.
   if (!row) notFound();
-  // The store is the writer, so it enforces who may answer rather than trusting
-  // every caller to check first. An approval addressed to named people does not
-  // exist for anybody else, which is the same refusal the route gives.
   if (
-    !await mayActOnQuestion(
+    !await mayActOnApproval(
       transaction,
       input.organizationId,
       input.principalId,
@@ -699,6 +744,16 @@ export async function decideHumanApproval(
       runId: row.run_id,
       outcome,
       ...(input.note === undefined ? {} : { reason: input.note }),
+    });
+    await wakeRunWaitingOnApproval(transaction, {
+      organizationId: input.organizationId,
+      applicationId: input.applicationId,
+      repositoryId: input.repositoryId,
+      taskId: row.task_id,
+      conversationId: row.conversation_id,
+      runId: row.run_id,
+      approvalId: input.approvalId,
+      traceId: input.traceId,
     });
     await appendDomainEvent(transaction, {
       organizationId: input.organizationId,

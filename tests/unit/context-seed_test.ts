@@ -14,6 +14,7 @@ import {
 } from "@bakery/contracts/workspace-contract";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
+import { verifyContextTree } from "../../apps/worker/src/context-digest.ts";
 import {
   type ContextDocumentFacts,
   describeSeedingFault,
@@ -156,6 +157,34 @@ Deno.test("the index describes the same bytes that were written", async () => {
   }
 });
 
+Deno.test("a markdown pin is indexed with its kind and headings", async () => {
+  const dir = await scratch();
+  try {
+    const text = "# The brief\n\n## Acceptance\n";
+    const brief: Pin = {
+      ...await pin("brief", "brief.md", text),
+      mediaType: "text/markdown",
+      kind: "plan",
+    };
+    const result = await seedContext(
+      facts(dir),
+      [brief],
+      () => Promise.resolve(encoder.encode(text)),
+    );
+    assert(result.ok);
+    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    assert(index.includes("| `brief.md` | `plan` |"));
+    assert(
+      index.includes(
+        "- `brief.md`\n  - `# The brief`\n  - `## Acceptance`\n",
+      ),
+    );
+    assertEquals(await verifyContextTree(dir, result.document), []);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
 Deno.test("a fault says which input and what disagreed", () => {
   // An operator reading this needs to know whether the pin or the write is
   // wrong, so both digests appear rather than just the word mismatch.
@@ -274,6 +303,7 @@ Deno.test("a lazy pin is listed in the context but its bytes are never fetched o
       digest: "c".repeat(64),
       sizeBytes: 64 * 1024 * 1024,
       mediaType: "application/octet-stream",
+      kind: "dataset",
       lazy: true,
       versionId: "33333333-3333-4333-8333-333333333333",
     };
@@ -307,7 +337,7 @@ Deno.test("a lazy pin is listed in the context but its bytes are never fetched o
     assert(index.includes("## Large inputs, read by range"));
     assert(
       index.includes(
-        "| `dataset` | `33333333-3333-4333-8333-333333333333` | `" +
+        "| `dataset` | `33333333-3333-4333-8333-333333333333` | `dataset` | `" +
           "c".repeat(64) + "` | 67108864 bytes | `application/octet-stream` |",
       ),
     );
@@ -502,6 +532,58 @@ Deno.test("a large file inside a folder is listed by range and still counts in t
       [["data/large.bin", "66666666-6666-4666-8666-666666666666"]],
     );
     assertEquals(await Deno.readTextFile(`${dir}/data/small.txt`), "small");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("each file of a folder shows its own kind in the index (#446)", async () => {
+  const dir = await scratch();
+  try {
+    const sha = await sha256Hex(encoder.encode("small"));
+    const member = (path: string, versionId: string) => ({
+      path,
+      digest: sha,
+      sizeBytes: 5,
+      mediaType: "text/plain",
+      versionId,
+    });
+    const members = [
+      {
+        ...member("pack/brief.txt", "55555555-5555-4555-8555-555555555555"),
+        kind: "plan",
+      },
+      member("pack/notes.txt", "66666666-6666-4666-8666-666666666666"),
+    ];
+    const revision = await filesWorkspaceRevision({
+      entries: members.map((file) => ({
+        path: file.path.slice("pack/".length),
+        fileVersionId: file.versionId,
+        sha256: file.digest,
+      })),
+    });
+    const result = await seedContext(
+      facts(dir),
+      [{
+        entryKind: "folder",
+        slot: "pack",
+        path: "pack",
+        digest: revision.slice(WORKSPACE_REVISION_PREFIX.length),
+        sizeBytes: 10,
+        mediaType: "inode/directory",
+        kind: null,
+        files: members,
+      }],
+      () => Promise.resolve(encoder.encode("small")),
+    );
+    assert(result.ok, JSON.stringify(result));
+    assertEquals(
+      result.document.inputs.map((input) => [input.path, input.kind]),
+      [["pack/brief.txt", "plan"], ["pack/notes.txt", null]],
+    );
+    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    assert(index.includes("| `pack/brief.txt` | `plan` |"), index);
+    assert(index.includes("| `pack/notes.txt` | none |"), index);
   } finally {
     await Deno.remove(dir, { recursive: true });
   }

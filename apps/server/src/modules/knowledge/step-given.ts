@@ -223,6 +223,8 @@ async function readGivenDocuments(
 
   const sources = await resolveMemorySources(transaction, {
     organizationId: input.organizationId,
+    context: input.context,
+    principalId: input.principalId,
     readerMayRead: input.readerMayRead,
     versionIds: pins.map((pin) => pin.artifactVersionId),
   });

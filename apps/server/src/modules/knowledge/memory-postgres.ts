@@ -197,6 +197,8 @@ async function revisionsForReader(
 ): Promise<MemoryRevision[]> {
   const sources = await resolveMemorySources(transaction, {
     organizationId,
+    context,
+    principalId: requireWorkTransaction(context).principalId,
     readerMayRead: readerMayReadArtifactVersions(context),
     versionIds: rows.map((row) => row.source_artifact_version_id),
   });

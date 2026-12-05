@@ -61,6 +61,7 @@ import {
   hiddenVersionIds,
   reviewerIsolationOf,
 } from "./reviewer-isolation.ts";
+import { withheldDerivedEntryIds } from "./derived-file-access.ts";
 import { readEntryStandings } from "./entry-standing.ts";
 import { declaredArtifactVersionIds } from "../work/declared-input-versions.ts";
 import { type StoragePolicy, storageQueryOf } from "./storage-tree.ts";
@@ -289,6 +290,8 @@ export async function readableEntry(
   if ((await hiddenEntryIds(tx, isolation, organizationId, [row.id])).size) {
     hiddenFromReviewer();
   }
+  const reading = { context, organizationId, principalId };
+  if ((await withheldDerivedEntryIds(tx, reading, [row.id])).size) notFound();
   return { ...row, path: above.rows[0].path };
 }
 
@@ -715,8 +718,14 @@ export function createFolderLister(secret: string) {
       organizationId,
       entryIds: page.map((row) => row.id),
     });
+    const derived = await withheldDerivedEntryIds(
+      tx,
+      { context, organizationId, principalId },
+      page.map((row) => row.id),
+    );
     const rows = page.filter((row) =>
       !hidden.has(row.id) &&
+      !derived.has(row.id) &&
       !later.has(row.id) &&
       (bound === null ||
         (row.system_key !== null && bound.has(row.system_key)) ||
