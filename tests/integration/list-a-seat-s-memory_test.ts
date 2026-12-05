@@ -20,8 +20,24 @@ type Page = {
     seat: string;
     body: string;
     sourceStepKey: string | null;
+    source: { taskId: string; artifactName: string; versionNumber: number };
+    run: { label: string; stepName: string; stepId: string | null } | null;
   }[];
   nextCursor: string | null;
+  totalCurrent: number;
+  maxCurrent: number;
+};
+
+type StepPage = {
+  items: {
+    id: string;
+    seatMemory: {
+      given: number;
+      leftOut: number;
+      workflowId: string;
+      seatKey: string;
+    } | null;
+  }[];
 };
 
 const routeTest = (
@@ -195,6 +211,114 @@ routeTest(
       assertEquals(missing.status, 404, await missing.clone().text());
     } finally {
       await closeWorkerOrganization(fixture.pgDatabase, created.id);
+    }
+  },
+);
+
+routeTest(
+  "a seat memory page counts every current entry and names each source and run",
+  async (fixture) => {
+    const team = await teamWithMemory(fixture, 3);
+    const page = await expectJson<Page>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        memoryPath(team.workflowId, "team.writer", "?limit=1"),
+      ),
+      200,
+    );
+    assertEquals(page.items.length, 1);
+    assertEquals(page.totalCurrent, 3);
+    assertEquals(page.maxCurrent, 100);
+    const [item] = page.items;
+    assert(item !== undefined);
+    const stepId = (await fixture.pgDatabase.query<{ id: string }>(
+      `select id from bakery.run_steps
+        where organization_id = $1 and run_id = $2 and step_key = $3
+        order by iteration desc, id desc limit 1`,
+      [fixture.organizationId, team.runId, "team@1.writer"],
+    )).rows[0]?.id ?? null;
+    assertEquals(item.source.taskId, team.taskId);
+    assert(
+      item.source.artifactName.startsWith("seat memory source "),
+      item.source.artifactName,
+    );
+    assertEquals(item.source.versionNumber, 1);
+    assertEquals(item.run, {
+      label: "Run 1",
+      stepName: "team@1.writer",
+      stepId,
+    });
+    const reviewer = await expectJson<Page>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        memoryPath(team.workflowId, "team.reviewer"),
+      ),
+      200,
+    );
+    assertEquals(reviewer.totalCurrent, 1);
+  },
+);
+
+routeTest(
+  "a run step says how much seat memory it was given, and null when it got none",
+  async (fixture) => {
+    const team = await teamWithMemory(fixture, 1);
+    const given = (await fixture.pgDatabase.query<{ id: string }>(
+      `update bakery.run_steps
+          set dispatch = coalesce(dispatch, '{}'::jsonb)
+            || jsonb_build_object('seatMemory', $3::jsonb)
+        where organization_id = $1 and id = (
+          select id from bakery.run_steps
+           where organization_id = $1 and run_id = $2
+           order by position, iteration, id limit 1
+        )
+        returning id`,
+      [
+        fixture.organizationId,
+        team.runId,
+        JSON.stringify({
+          seat: "team.writer",
+          entries: [
+            { entryId: crypto.randomUUID(), wording: "One." },
+            { entryId: crypto.randomUUID(), wording: "Two." },
+          ],
+          omitted: 3,
+        }),
+      ],
+    )).rows[0]?.id;
+    assert(given !== undefined, "the run has no step to give memory to");
+    const steps = await expectJson<StepPage>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        `/v1/runs/${team.runId}/steps?limit=100`,
+      ),
+      200,
+    );
+    const without = new Set(
+      (await fixture.pgDatabase.query<{ id: string }>(
+        `select id from bakery.run_steps
+          where organization_id = $1 and run_id = $2
+            and not coalesce(dispatch ? 'seatMemory', false)`,
+        [fixture.organizationId, team.runId],
+      )).rows.map((row) => row.id),
+    );
+    assertEquals(
+      steps.items.find((step) => step.id === given)?.seatMemory,
+      {
+        given: 2,
+        leftOut: 3,
+        workflowId: team.workflowId,
+        seatKey: "team.writer",
+      },
+    );
+    for (const step of steps.items) {
+      if (without.has(step.id)) assertEquals(step.seatMemory, null);
     }
   },
 );

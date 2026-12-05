@@ -444,6 +444,7 @@ function fakeApi(
     getRepositoryProfileObservation: rejecting,
     listWorkflowPresets: rejecting,
     getWorkflow: rejecting,
+    listSeatMemory: rejecting,
     listWorkflows: rejecting,
     listAgents: rejecting,
     listMemories: rejecting,

@@ -9,7 +9,9 @@ import {
   type SeatMemoryRow,
   seatOfStepKey,
   type SeatPromotionSource,
+  toSeatMemoryEntry,
 } from "../../apps/server/src/modules/knowledge/seat-memory.ts";
+import { toRunStep } from "../../apps/server/src/modules/work/run-query.ts";
 import {
   isEngineSettledStepAction,
   workflowRuntimeImplementedActions,
@@ -301,4 +303,86 @@ Deno.test("memory.promote is run by the engine, not sent to a worker", () => {
     ),
   );
   assert(isEngineSettledStepAction("memory.promote"));
+});
+
+const ENTRY_ROW = {
+  id: "00000000-0000-4000-8000-000000000010",
+  seat: "team.dev",
+  revision: "2",
+  body: "Name the release in the first line.",
+  sourceArtifactId: ARTIFACT,
+  sourceArtifactVersionId: VERSION,
+  sourceRevision: "abc123",
+  sourceRunId: RUN,
+  sourceStepKey: "team@1.dev",
+  promotedByRunId: RUN,
+  supersedesId: null,
+  createdAt: "2026-02-01T00:00:00.000000Z",
+  sourceTaskId: TASK,
+  sourceArtifactName: "plan.md",
+  sourceVersionNumber: "3",
+  runNumber: "12",
+  sourceRunStepId: "00000000-0000-4000-8000-000000000011",
+};
+
+Deno.test("a listed entry names its source version and labels the run that made it", () => {
+  const entry = toSeatMemoryEntry(ENTRY_ROW);
+  assertEquals(entry.revision, 2);
+  assertEquals(entry.source, {
+    taskId: TASK,
+    artifactName: "plan.md",
+    versionNumber: 3,
+  });
+  assertEquals(entry.run, {
+    label: "Run 12",
+    stepName: "team@1.dev",
+    stepId: "00000000-0000-4000-8000-000000000011",
+  });
+  assert(!("runNumber" in entry) && !("sourceTaskId" in entry));
+});
+
+Deno.test("an entry whose run is gone has no run line, and a missing step record leaves stepId null", () => {
+  assertEquals(
+    toSeatMemoryEntry({ ...ENTRY_ROW, runNumber: null, sourceRunId: null }).run,
+    null,
+  );
+  assertEquals(
+    toSeatMemoryEntry({ ...ENTRY_ROW, sourceRunStepId: null }).run?.stepId,
+    null,
+  );
+});
+
+const STEP_ROW = {
+  id: "00000000-0000-4000-8000-000000000020",
+  run_id: RUN,
+  step_key: "team@1.dev",
+  position: 1,
+  iteration: 1,
+  status: "completed",
+  input: {},
+  output: null,
+  error: null,
+  started_at: null,
+  finished_at: null,
+  created_at: "2026-02-01T00:00:00.000Z",
+  updated_at: "2026-02-01T00:00:00.000Z",
+  version: 1,
+  handoff_manifest: null,
+};
+
+Deno.test("a run step reads how much seat memory it was given, or null when it got none", () => {
+  assertEquals(
+    toRunStep({
+      ...STEP_ROW,
+      seat_memory: {
+        given: 12,
+        leftOut: 25,
+        workflowId: TASK,
+        seatKey: "team.dev",
+      },
+    }).seatMemory,
+    { given: 12, leftOut: 25, workflowId: TASK, seatKey: "team.dev" },
+  );
+  assertEquals(toRunStep({ ...STEP_ROW, seat_memory: null }).seatMemory, null);
+  assertEquals(toRunStep(STEP_ROW).seatMemory, null);
 });

@@ -464,9 +464,66 @@ export type SeatMemoryEntry = Readonly<{
   promotedByRunId: string | null;
   supersedesId: string | null;
   createdAt: string;
+  source: Readonly<{
+    taskId: string;
+    artifactName: string;
+    versionNumber: number;
+  }>;
+  run: SeatMemoryRunLabel | null;
 }>;
 
-type SeatMemoryEntryRow = SeatMemoryEntry;
+export type SeatMemoryRunLabel = Readonly<{
+  label: string;
+  stepName: string;
+  stepId: string | null;
+}>;
+
+export type SeatMemoryPage = Readonly<{
+  items: SeatMemoryEntry[];
+  nextCursor: string | null;
+  totalCurrent: number;
+  maxCurrent: number;
+}>;
+
+type SeatMemoryEntryRow =
+  & Omit<SeatMemoryEntry, "source" | "run" | "revision">
+  & Readonly<{
+    revision: number | string;
+    sourceTaskId: string;
+    sourceArtifactName: string;
+    sourceVersionNumber: number | string;
+    runNumber: number | string | null;
+    sourceRunStepId: string | null;
+  }>;
+
+export function runLabel(runNumber: number): string {
+  return `Run ${runNumber}`;
+}
+
+export function toSeatMemoryEntry(row: SeatMemoryEntryRow): SeatMemoryEntry {
+  const {
+    sourceTaskId,
+    sourceArtifactName,
+    sourceVersionNumber,
+    runNumber,
+    sourceRunStepId,
+    ...entry
+  } = row;
+  return {
+    ...entry,
+    revision: Number(row.revision),
+    source: {
+      taskId: sourceTaskId,
+      artifactName: sourceArtifactName,
+      versionNumber: Number(sourceVersionNumber),
+    },
+    run: runNumber === null || row.sourceStepKey === null ? null : {
+      label: runLabel(Number(runNumber)),
+      stepName: row.sourceStepKey,
+      stepId: sourceRunStepId,
+    },
+  };
+}
 
 const SEAT_MEMORY_ORDERING = "createdAt:desc,id:desc";
 
@@ -474,7 +531,7 @@ export function createSeatMemoryListHandler(secret: string) {
   return async (
     context: ActionContext,
     input: Readonly<{ cursor?: string; limit?: number }>,
-  ): Promise<{ items: SeatMemoryEntry[]; nextCursor: string | null }> => {
+  ): Promise<SeatMemoryPage> => {
     const { transaction, organizationId, principalId } = requireWorkTransaction(
       context,
     );
@@ -510,11 +567,33 @@ export function createSeatMemoryListHandler(secret: string) {
               version.step_key as "sourceStepKey",
               entry.promoted_by_run_id as "promotedByRunId",
               entry.supersedes_id as "supersedesId",
-              ${RECORDED_AT} as "createdAt"
+              ${RECORDED_AT} as "createdAt",
+              artifact.task_id as "sourceTaskId",
+              artifact.name as "sourceArtifactName",
+              version.revision as "sourceVersionNumber",
+              (select count(*)::int from bakery.workflow_runs earlier
+                where earlier.organization_id = run.organization_id
+                  and earlier.task_id = run.task_id
+                  and (earlier.created_at, earlier.id) <= (run.created_at, run.id))
+                as "runNumber",
+              coalesce(version.run_step_id, (
+                select step.id from bakery.run_steps step
+                 where step.organization_id = version.organization_id
+                   and step.run_id = version.run_id
+                   and step.step_key = version.step_key
+                 order by step.iteration desc, step.id desc
+                 limit 1
+              )) as "sourceRunStepId"
          from bakery.seat_memory_entries entry
          join bakery.artifact_versions version
            on version.organization_id = entry.organization_id
           and version.id = entry.source_artifact_version_id
+         join bakery.artifacts artifact
+           on artifact.organization_id = version.organization_id
+          and artifact.id = version.artifact_id
+         left join bakery.workflow_runs run
+           on run.organization_id = version.organization_id
+          and run.id = version.run_id
         where entry.organization_id = $1
           and entry.workflow_id = $2
           and entry.seat = $3
@@ -532,13 +611,21 @@ export function createSeatMemoryListHandler(secret: string) {
         limit + 1,
       ],
     );
-    const items = rows.rows.slice(0, limit).map((row) => ({
-      ...row,
-      revision: Number(row.revision),
-    }));
+    const total = await transaction.query<{ total: number | string }>(
+      `select count(*)::int as total
+         from bakery.seat_memory_entries entry
+        where entry.organization_id = $1
+          and entry.workflow_id = $2
+          and entry.seat = $3
+          and ${CURRENT_ENTRY}`,
+      [organizationId, workflowId, seat],
+    );
+    const items = rows.rows.slice(0, limit).map(toSeatMemoryEntry);
     const last = items.at(-1);
     return {
       items,
+      totalCurrent: Number(total.rows[0]?.total ?? 0),
+      maxCurrent: SEAT_MEMORY_SEAT_MAX_CURRENT,
       nextCursor: rows.rows.length > limit && last
         ? await encodeCursor(secret, binding, {
           createdAt: last.createdAt,

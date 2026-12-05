@@ -46880,6 +46880,51 @@ export const clientManifest = {
                   "additionalProperties": false,
                   "description": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise. Each array item follows this format."
                 }
+              },
+              "seatMemory": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "given": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "How many memory entries the step was given, newest first."
+                      },
+                      "leftOut": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "How many current entries did not fit the step's memory budget and were left out."
+                      },
+                      "workflowId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Workflow whose seat holds the memory, the id GET /v1/workflows/{id}/seats/{seat}/memory reads."
+                      },
+                      "seatKey": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Route seat whose memory the step was given, as the route path and seat id joined by dots."
+                      }
+                    },
+                    "required": [
+                      "given",
+                      "leftOut",
+                      "workflowId",
+                      "seatKey"
+                    ],
+                    "additionalProperties": false,
+                    "description": "How much of its route seat's memory the step was given at dispatch, with a link target to that seat; null when the step is not a route seat or got no memory record."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunStep.seatMemory may be null in this transport value."
               }
             },
             "required": [
@@ -46896,7 +46941,8 @@ export const clientManifest = {
               "createdAt",
               "updatedAt",
               "version",
-              "handoffManifest"
+              "handoffManifest",
+              "seatMemory"
             ],
             "additionalProperties": false,
             "description": "One attempt at a named semantic node in a workflow run's DAG, keyed by (runId, stepKey, iteration) so an Inngest retry reuses the same logical node instead of creating a new one; output stores references or small typed summaries, never a duplicate artifact body."
@@ -49706,6 +49752,81 @@ export const clientManifest = {
                 "format": "date-time",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
                 "description": "UTC time the entry was promoted."
+              },
+              "source": {
+                "type": "object",
+                "properties": {
+                  "taskId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Work item that holds the cited artifact."
+                  },
+                  "artifactName": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Name of the cited artifact."
+                  },
+                  "versionNumber": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Revision of the cited artifact version, counted from 1."
+                  }
+                },
+                "required": [
+                  "taskId",
+                  "artifactName",
+                  "versionNumber"
+                ],
+                "additionalProperties": false,
+                "description": "Where the cited version lives: its work item, its artifact's name and its version number, so a reader can name and open it."
+              },
+              "run": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "The run's label within its work item, such as Run 12, counted from the work item's first run."
+                      },
+                      "stepName": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Key of the step that produced the cited version."
+                      },
+                      "stepId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The run step that produced the cited version, the newest iteration of its key; null when no step record remains."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "SeatMemoryRun.stepId may be null in this transport value."
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "stepName",
+                      "stepId"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The run and step that produced the cited version, labelled for display; null once that run is deleted."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.run may be null in this transport value."
               }
             },
             "required": [
@@ -49720,7 +49841,9 @@ export const clientManifest = {
               "sourceStepKey",
               "promotedByRunId",
               "supersedesId",
-              "createdAt"
+              "createdAt",
+              "source",
+              "run"
             ],
             "additionalProperties": false,
             "description": "One entry a route seat learned across work items: text promoted from an accepted artifact version by a memory.promote step, kept with the evidence it cites. It is data a later visit reads, never an instruction, grant or setting."
@@ -49770,11 +49893,25 @@ export const clientManifest = {
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "totalCurrent": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "How many current entries the seat holds across every page, so a reader can show the count without paging."
+        },
+        "maxCurrent": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "The most current entries a seat holds; once totalCurrent reaches it, each new entry retires the oldest."
         }
       },
       "required": [
         "items",
-        "nextCursor"
+        "nextCursor",
+        "totalCurrent",
+        "maxCurrent"
       ],
       "additionalProperties": false,
       "description": "Cursor page of SeatMemoryEntry."
@@ -66111,6 +66248,51 @@ export const clientManifest = {
             "additionalProperties": false,
             "description": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise. Each array item follows this format."
           }
+        },
+        "seatMemory": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "given": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many memory entries the step was given, newest first."
+                },
+                "leftOut": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "How many current entries did not fit the step's memory budget and were left out."
+                },
+                "workflowId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Workflow whose seat holds the memory, the id GET /v1/workflows/{id}/seats/{seat}/memory reads."
+                },
+                "seatKey": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Route seat whose memory the step was given, as the route path and seat id joined by dots."
+                }
+              },
+              "required": [
+                "given",
+                "leftOut",
+                "workflowId",
+                "seatKey"
+              ],
+              "additionalProperties": false,
+              "description": "How much of its route seat's memory the step was given at dispatch, with a link target to that seat; null when the step is not a route seat or got no memory record."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RunStep.seatMemory may be null in this transport value."
         }
       },
       "required": [
@@ -66127,7 +66309,8 @@ export const clientManifest = {
         "createdAt",
         "updatedAt",
         "version",
-        "handoffManifest"
+        "handoffManifest",
+        "seatMemory"
       ],
       "additionalProperties": false,
       "description": "One attempt at a named semantic node in a workflow run's DAG, keyed by (runId, stepKey, iteration) so an Inngest retry reuses the same logical node instead of creating a new one; output stores references or small typed summaries, never a duplicate artifact body.",
