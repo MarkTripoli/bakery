@@ -1035,6 +1035,7 @@
   "tasks.run.line.paused": "Nothing runs until it is resumed.",
   "tasks.run.startNew": "Start a new run",
   "tasks.run.line.seatCapped": "Raise the seat's limit, then start a new run.",
+  "tasks.run.line.stepFailed": "This step failed, and Bakery couldn't tell why. Open Raw output on the step to see what it wrote, then start a new run.",
   "tasks.run.line.canceled": "Canceled {time}.",
   "tasks.run.stopped.badge": "Stopped",
   "tasks.run.stopped.step": "Stopped the run",

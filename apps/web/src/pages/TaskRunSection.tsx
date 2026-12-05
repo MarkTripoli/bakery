@@ -691,6 +691,7 @@ export function TaskRunSection(
       case "failed":
       case "canceled": {
         const ended = endedRunLine(
+          t,
           {
             status: current.status,
             seatLimitStop: current.seatLimitStop === true,
@@ -714,8 +715,6 @@ export function TaskRunSection(
           ? undefined
           : ended.kind === "fileCheck"
           ? t(ended.line.key, ended.line.values)
-          : ended.kind === "quota"
-          ? t("tasks.run.outcome.quota.description")
           : ended.kind === "reason"
           ? ended.text
           : undefined;

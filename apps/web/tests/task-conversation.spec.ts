@@ -19,6 +19,9 @@ import { shot } from "./helpers/real-api.ts";
 import { still, windowStill } from "./helpers/stills.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 
+const UNEXPLAINED =
+  "This step failed, and Bakery couldn't tell why. Open Raw output on the step to see what it wrote, then start a new run.";
+
 registerPageHealth(test);
 
 const organizationId = "00000000-0000-4000-8000-000000000003";
@@ -6647,9 +6650,8 @@ test.describe("a written content task", () => {
     await still(page, "content-task-publish-refused");
   });
 
-  test("a failed draft says why under the step and how to try again (#442)", async ({ page }) => {
-    const reason =
-      "The agent stopped before it wrote the draft. Try again in a few minutes.";
+  test("a failed draft says once under the heading that Bakery couldn't tell why (#1020)", async ({ page }) => {
+    const recorded = "fatal: could not read from remote repository";
     await openContentRun(
       page,
       [
@@ -6659,7 +6661,7 @@ test.describe("a written content task", () => {
           title: "The Claude Code harness could not complete the bounded task",
           status: 502,
           detail:
-            `${reason} api_retry_events=[{"attempt":1,"error":"overloaded"}]`,
+            `${recorded} api_retry_events=[{"attempt":1,"error":"overloaded"}]`,
           code: "CLAUDE_HARNESS_EXIT_NONZERO",
           requestId: "00000000-0000-4000-8000-000000000442",
           retryable: false,
@@ -6669,9 +6671,11 @@ test.describe("a written content task", () => {
       null,
       "failed",
     );
-    await expect(
-      page.locator(".ui-run-timeline__reason", { hasText: reason }),
-    ).toBeVisible();
+    await expect(page.locator('[data-placement="line"]'))
+      .toHaveText(UNEXPLAINED);
+    await expect(page.getByText(UNEXPLAINED)).toHaveCount(1);
+    await expect(page.locator(".ui-run-timeline__reason")).toHaveCount(0);
+    await expect(page.getByText(recorded)).toHaveCount(0);
     await expect(page.getByText("CLAUDE_HARNESS_EXIT_NONZERO")).toHaveCount(0);
     await expect(page.getByText("api_retry_events")).toHaveCount(0);
     await expect(
@@ -6730,7 +6734,7 @@ test.describe("a written content task", () => {
       });
     });
     const line = page.locator('[data-placement="line"]', {
-      hasText: "claude exited with code 1.",
+      hasText: UNEXPLAINED,
     });
     await expect(line).toBeVisible();
     await page.getByRole("button", { name: "Start a new run" }).click();

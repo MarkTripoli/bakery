@@ -6,7 +6,6 @@ import {
   artifactStepTitle,
   endedRunLine,
   mergeByTime,
-  plainStepReason,
   runFileCheckLine,
   stepLabels,
   stepTimelineEvents,
@@ -250,41 +249,6 @@ Deno.test("only a seat stopped by its limit is told to raise it", () => {
   assertEquals(reason("FREEFORM_HANDOFF_INVALID"), undefined);
 });
 
-Deno.test("a failed step says why in plain words, without the error code (#442)", () => {
-  const reason = (error: Record<string, unknown>) =>
-    stepTimelineEvents([step("s1", { status: "failed", error })], t)[0]!
-      .reason;
-  assertEquals(
-    reason({
-      code: "CLAUDE_HARNESS_FREEFORM_TOOL_REFUSED",
-      message:
-        "CLAUDE_HARNESS_FREEFORM_TOOL_REFUSED: This harness offers only Read, Glob, Grep to a freeform step; it was asked for read.",
-    }),
-    "This harness offers only Read, Glob, Grep to a freeform step; it was asked for read.",
-  );
-  assertEquals(
-    reason({
-      code: "STEP_FAILED",
-      message: "The agent stopped before it wrote the draft (agent_exited).",
-    }),
-    "The agent stopped before it wrote the draft.",
-  );
-  assertEquals(
-    reason({ code: "STEP_FAILED", message: "STEP_FAILED" }),
-    undefined,
-  );
-  assertEquals(
-    stepTimelineEvents(
-      [step("s1", {
-        status: "completed",
-        error: { code: "X_Y", message: "Old words." },
-      })],
-      t,
-    )[0]!.reason,
-    undefined,
-  );
-});
-
 Deno.test("the artifact pane is headed by the draft, else the step, never the worker's file name (#442)", () => {
   const fileName = "freeform-0b9f3f3e-6c3e-4c8e-9d7f-1a2b3c4d5e6f-1.md";
   assertEquals(
@@ -360,48 +324,51 @@ Deno.test("a run artifact card is named by its draft, else its step, from any ru
   });
 });
 
-Deno.test("a real harness fault shows its detail without the retry log or raw fields (#442)", () => {
-  const reason = (outcome: ReturnType<typeof harnessFault>) =>
-    stepTimelineEvents(
-      [step("s1", {
-        status: "failed",
-        error: (outcome as { fault: unknown }).fault,
-      })],
-      t,
-    )[0]!.reason;
-  assertEquals(
-    reason(harnessFault(
-      "CLAUDE_HARNESS_EXIT_NONZERO",
-      'claude exited with code 1. api_retry_events=[{"attempt":1,"error":"overloaded"}];truncated',
-      502,
-      false,
-    )),
-    "claude exited with code 1.",
-  );
-  assertEquals(
-    reason(harnessFault("CLAUDE_HARNESS_EXIT_NONZERO", "  ", 502, false)),
-    undefined,
-  );
-});
-
-Deno.test("a quota failure reads as Bakery's own sentence in the step row (#1020)", () => {
+Deno.test("a failed step reads as one of Bakery's sentences (#1020)", () => {
+  const recorded = "fatal: could not read from remote repository";
+  const said = (error: unknown) => {
+    const failed = step("d", { stepKey: "draft", status: "failed", error });
+    return [
+      stepTimelineEvents([failed], t)[0]!.reason,
+      endedRunLine(
+        t,
+        { status: "failed", seatLimitStop: false },
+        [failed],
+        true,
+      ),
+    ];
+  };
+  const reasonLine = (text: string) => ({ kind: "reason" as const, text });
   for (
     const error of [
-      { code: "quota_exceeded", message: "stored free text" },
-      { code: "quota_exceeded", detail: "stored free text" },
+      (harnessFault("CLAUDE_HARNESS_EXIT_NONZERO", recorded, 502, false) as {
+        fault: unknown;
+      }).fault,
+      { code: "WORKFLOW_ENGINE_FAILURE", message: recorded },
+      { message: recorded },
+      { detail: recorded },
+      null,
     ]
   ) {
-    const failed = step("d", { stepKey: "draft", status: "failed", error });
-    assertEquals(
-      stepTimelineEvents([failed], t)[0]!.reason,
-      "tasks.run.outcome.quota.description",
-    );
-    assertEquals(plainStepReason(failed), undefined);
-    assertEquals(
-      endedRunLine({ status: "failed", seatLimitStop: false }, [failed], true),
-      { kind: "quota" },
-    );
+    assertEquals(said(error), [
+      undefined,
+      reasonLine("tasks.run.line.stepFailed"),
+    ]);
   }
+  for (
+    const [code, key] of [
+      ["quota_exceeded", "tasks.run.outcome.quota.description"],
+      ["BUDGET_CAP_EXCEEDED", "tasks.timeline.budgetCapExceeded"],
+      ["DETERMINISTIC_EVIDENCE_UNAVAILABLE", "tasks.timeline.stepFault"],
+      ["FREEFORM_HANDOFF_CAPPED", "tasks.timeline.seatCapped"],
+    ]
+  ) {
+    assertEquals(said({ code, message: recorded }), [key, reasonLine(key)]);
+  }
+  assertEquals(
+    said({ code: "PUBLISH_APPROVER_INACTIVE", message: "Nothing published." }),
+    ["Nothing published.", reasonLine("Nothing published.")],
+  );
 });
 
 Deno.test("a loop step the server did not place keeps its number, and the first attempt reads as the step", () => {
@@ -480,11 +447,12 @@ Deno.test("an ended run says why, else what to do first, before its Start a new 
     },
   });
   assertEquals(
-    endedRunLine({ status: "canceled", seatLimitStop: false }, [], false),
+    endedRunLine(t, { status: "canceled", seatLimitStop: false }, [], false),
     { kind: "canceled" },
   );
   assertEquals(
     endedRunLine(
+      t,
       { status: "failed", seatLimitStop: true },
       [failedDraft],
       true,
@@ -493,14 +461,16 @@ Deno.test("an ended run says why, else what to do first, before its Start a new 
   );
   assertEquals(
     endedRunLine(
+      t,
       { status: "failed", seatLimitStop: false },
       [failedDraft],
       true,
     ),
-    { kind: "reason", text: "claude exited with code 1." },
+    { kind: "reason", text: "tasks.run.line.stepFailed" },
   );
   assertEquals(
     endedRunLine(
+      t,
       { status: "failed", seatLimitStop: false },
       [failedDraft],
       false,
@@ -508,7 +478,7 @@ Deno.test("an ended run says why, else what to do first, before its Start a new 
     { kind: "none" },
   );
   assertEquals(
-    endedRunLine({ status: "failed", seatLimitStop: false }, [], true),
+    endedRunLine(t, { status: "failed", seatLimitStop: false }, [], true),
     { kind: "none" },
   );
 });

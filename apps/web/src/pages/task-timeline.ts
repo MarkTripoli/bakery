@@ -370,50 +370,34 @@ export function artifactStepTitle(
   return { draftLabel: undefined, stepName: undefined };
 }
 
-const LEADING_CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+:\s*/;
-const TRAILING_CODE = /\s*\([A-Za-z0-9]+_[A-Za-z0-9_]+\)(?=[.!?]?\s*$)/;
-const BARE_CODE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;
-const RAW_FIELDS = /(?:\s+[a-z][a-z0-9]*(?:_[a-z0-9]+)+=\S*)+\s*$/;
-const RETRY_LOG = /\s*api_retry_events=[\s\S]*$/;
-
-function storedFaultText(error: unknown): string | undefined {
-  const fault = error as
-    | { message?: unknown; detail?: unknown }
-    | null
-    | undefined;
-  if (typeof fault?.message === "string") return fault.message;
-  return typeof fault?.detail === "string" ? fault.detail : undefined;
-}
-
 const QUOTA_FAULT_CODE = "quota_exceeded";
 
 function quotaFault(step: Pick<RunStep, "error">): boolean {
   return faultCodeOf(step) === QUOTA_FAULT_CODE;
 }
 
-export function plainStepReason(
+export function knownFailureWords(
+  t: Translator,
   step: Pick<RunStep, "error">,
 ): string | undefined {
-  if (quotaFault(step)) return undefined;
-  const message = storedFaultText(step.error);
-  if (message === undefined) return undefined;
-  const plain = message.replace(RETRY_LOG, "").replace(RAW_FIELDS, "")
-    .replace(LEADING_CODE, "").replace(TRAILING_CODE, "")
-    .trim();
-  return plain.length === 0 || BARE_CODE.test(plain)
-    ? undefined
-    : plain.slice(0, 2000);
+  if (step.error === null || step.error === undefined) return undefined;
+  if (hasHarnessFault(step)) return t("tasks.timeline.stepFault");
+  if (reachedSeatLimit(step)) return t("tasks.timeline.seatCapped");
+  const budgetKey = budgetFaultReason(step);
+  if (budgetKey) return t(budgetKey);
+  if (quotaFault(step)) return t("tasks.run.outcome.quota.description");
+  return publishRefusal(step);
 }
 
 export type EndedRunLine =
   | Readonly<{ kind: "canceled" }>
   | Readonly<{ kind: "seatCapped" }>
   | Readonly<{ kind: "fileCheck"; line: FileCheckLine }>
-  | Readonly<{ kind: "quota" }>
   | Readonly<{ kind: "reason"; text: string }>
   | Readonly<{ kind: "none" }>;
 
 export function endedRunLine(
+  t: Translator,
   run: Readonly<{ status: "failed" | "canceled"; seatLimitStop: boolean }>,
   steps: readonly Pick<RunStep, "status" | "error">[],
   content: boolean,
@@ -425,11 +409,10 @@ export function endedRunLine(
   const failedStep = content
     ? steps.find((step) => step.status === "failed")
     : undefined;
-  if (failedStep && quotaFault(failedStep)) return { kind: "quota" };
-  const text = failedStep
-    ? publishRefusal(failedStep) ?? plainStepReason(failedStep)
-    : undefined;
-  return text === undefined ? { kind: "none" } : { kind: "reason", text };
+  return failedStep === undefined ? { kind: "none" } : {
+    kind: "reason",
+    text: knownFailureWords(t, failedStep) ?? t("tasks.run.line.stepFailed"),
+  };
 }
 
 function faultCodeOf(step: Pick<RunStep, "error">): string {
@@ -540,7 +523,6 @@ export function stepTimelineEvents(
 ): TimelineRow[] {
   const labels = stepLabels(t, steps, true);
   return steps.map((step) => {
-    const budgetKey = budgetFaultReason(step);
     const fileLine = fileCheckLine(step);
     const waitingText = waiting.get(step.id);
     const stoppedTheRun = step.id === stoppedStepId;
@@ -568,17 +550,9 @@ export function stepTimelineEvents(
         ? undefined
         : stuck.failure !== undefined
         ? stuck.failure
-        : hasHarnessFault(step)
-        ? t("tasks.timeline.stepFault")
-        : reachedSeatLimit(step)
-        ? t("tasks.timeline.seatCapped")
-        : budgetKey
-        ? t(budgetKey)
         : fileLine
         ? undefined
-        : quotaFault(step)
-        ? t("tasks.run.outcome.quota.description")
-        : publishRefusal(step) ?? plainStepReason(step),
+        : knownFailureWords(t, step),
       time: step.finishedAt ?? step.startedAt ?? step.createdAt,
       timeLabel: formatTime(
         step.finishedAt ?? step.startedAt ?? step.createdAt,
