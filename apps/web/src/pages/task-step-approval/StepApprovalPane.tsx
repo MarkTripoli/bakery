@@ -5,7 +5,16 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { stepPhrase } from "../task-timeline.ts";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
 import { approvalCopy } from "./approval-copy.ts";
-import { type Decision, decisionOf, refusalOf, stepName } from "./model.ts";
+import {
+  type Decision,
+  decisionOf,
+  handoverChoices,
+  type HandoverProblem,
+  handoverProblems,
+  refusalOf,
+  stepName,
+} from "./model.ts";
+import { SeatHandover } from "./SeatHandover.tsx";
 import { useStepApproval } from "./use-step-approval.ts";
 
 type Asking = "request_changes" | "reject" | null;
@@ -31,13 +40,19 @@ export function StepApprovalPane(
   const [asking, setAsking] = useState<Asking>(null);
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
+  const [target, setTarget] = useState<string | null>(null);
+  const [summary, setSummary] = useState("");
+  const [problems, setProblems] = useState<readonly HandoverProblem[]>([]);
   const approval = read.approval ?? read.latest;
+  const route = read.approval?.route ?? null;
   const copy = approvalCopy(
     t,
     content,
     read.step ? stepPhrase(t, read.step) : stepName(null),
   );
-  const title = copy.title;
+  const title = route === null
+    ? copy.title
+    : t("tasks.seatHandover.title", { seat: route.seatTitle });
   const locked = phase === "deciding" || phase === "unknown";
   const open = read.approval !== null;
   const mine = read.approval?.mayDecide === true;
@@ -49,6 +64,21 @@ export function StepApprovalPane(
     const result = await decide(choice, comment);
     if (result === "idle") onDecided(choice);
   };
+  const handOver = async () => {
+    if (route === null) return;
+    const found = handoverProblems(route, target, summary);
+    setProblems(found);
+    if (found.length > 0 || target === null) return;
+    const result = await decide("approve", "", {
+      to: target,
+      summary: summary.trim(),
+    });
+    if (result === "idle") onDecided("approve");
+  };
+  const endsRun = route !== null &&
+    handoverChoices(route).some((choice) =>
+      choice.name === target && choice.exit
+    );
   const confirmAsk = async () => {
     if (asking === null) return;
     const text = note.trim();
@@ -131,7 +161,32 @@ export function StepApprovalPane(
             })}
           </UI.Text>
         )}
-        {approval && <UI.Text>{approval.prompt}</UI.Text>}
+        {approval && route !== null && mine
+          ? (
+            <SeatHandover
+              id={id}
+              route={route}
+              prompt={approval.prompt}
+              target={target}
+              summary={summary}
+              problems={problems}
+              disabled={locked || !online}
+              t={t}
+              onTarget={(name) => {
+                setTarget(name);
+                setProblems((current) =>
+                  current.filter((item) => item !== "target")
+                );
+              }}
+              onSummary={(text) => {
+                setSummary(text);
+                setProblems((current) =>
+                  current.filter((item) => item !== "summary")
+                );
+              }}
+            />
+          )
+          : approval && <UI.Text>{approval.prompt}</UI.Text>}
         <UI.Link
           href="#task-run-artifacts"
           variant="sentence"
@@ -158,7 +213,7 @@ export function StepApprovalPane(
     ? (
       <UI.Button
         disabled={!online}
-        onClick={() => void send("approve", "")}
+        onClick={() => void (route === null ? send("approve", "") : handOver())}
       >
         {t("tasks.stepApproval.retry")}
       </UI.Button>
@@ -169,9 +224,14 @@ export function StepApprovalPane(
           variant="primary"
           disabled={locked || !online}
           loading={phase === "deciding"}
-          onClick={() => void send("approve", "")}
+          onClick={() =>
+            void (route === null ? send("approve", "") : handOver())}
         >
-          {t("tasks.stepApproval.approve")}
+          {route === null
+            ? t("tasks.stepApproval.approve")
+            : endsRun
+            ? t("tasks.seatHandover.endRunButton")
+            : t("tasks.seatHandover.handOver")}
         </UI.Button>
         <UI.Button
           variant="outline"

@@ -3,6 +3,8 @@ import {
   approvalStep,
   capitalized,
   decisionOf,
+  handoverChoices,
+  handoverProblems,
   latestStepApproval,
   openStepApproval,
   refusalOf,
@@ -120,4 +122,37 @@ Deno.test("each refusal gets its own sentence key", () => {
   assertEquals(of(404, null), "outside");
   assertEquals(of(500, null), "failed");
   assertEquals(of(null, null), "failed");
+});
+
+function seatRoute(deciding: boolean) {
+  return {
+    seat: "reviewer",
+    seatTitle: "Reviewer",
+    deciding,
+    fromSeat: "writer",
+    fromSeatTitle: "Writer",
+    fromSummary: "Draft is ready.",
+    fromStepKey: "team@1.writer",
+    targets: [
+      { name: "done", title: "Done", exit: true },
+      { name: "writer", title: "Writer", exit: false },
+    ],
+    handoff: null,
+  };
+}
+
+Deno.test("a person seat lists seats before exits, and only exits on the deciding visit", () => {
+  assertEquals(handoverChoices(seatRoute(false)).map((c) => c.name), [
+    "writer",
+    "done",
+  ]);
+  assertEquals(handoverChoices(seatRoute(true)).map((c) => c.name), ["done"]);
+});
+
+Deno.test("a handover needs a listed target and a written summary", () => {
+  const route = seatRoute(false);
+  assertEquals(handoverProblems(route, null, " "), ["target", "summary"]);
+  assertEquals(handoverProblems(route, "qa", "ok"), ["target"]);
+  assertEquals(handoverProblems(seatRoute(true), "writer", "ok"), ["target"]);
+  assertEquals(handoverProblems(route, "writer", "Fix the intro."), []);
 });

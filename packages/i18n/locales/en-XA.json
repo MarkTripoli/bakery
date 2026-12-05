@@ -9281,5 +9281,20 @@
   "library.editor.team.panel.noGate": "⟦—⟧",
   "library.editor.team.panel.gateNote": "⟦Ïƒ à šëàŧ ĥàñðš ŵôŕķ ôñ ŧôô ëàŕļÿ, Ɓàķëŕÿ šëñðš ïŧ ŧô ŧĥë ƒïŕšŧ šëàŧ šŧïļļ ôŵëð à ŧûŕñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "library.editor.publish.teamExitGate": "⟦{name}: {to} {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ⟧",
-  "library.editor.publish.teamSeatGate": "⟦{name}: {to} ĝëŧš ŵôŕķ {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧"
+  "library.editor.publish.teamSeatGate": "⟦{name}: {to} ĝëŧš ŵôŕķ {now}. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧",
+  "tasks.seatHandover.title": "⟦Ÿôûŕ ŧûŕñ àš {seat} ŧëšŧ⟧",
+  "tasks.seatHandover.from": "⟦Ƒŕôɱ {seat} ŧ⟧",
+  "tasks.seatHandover.fromTask": "⟦Ƒŕôɱ ŧĥë ŧàšķ ŧë⟧",
+  "tasks.seatHandover.deciding": "⟦Ŧĥë ŧëàɱ ŕëàçĥëð ïŧš ĥàñðôƒƒ ļïɱïŧ, šô ÿôû ðëçïðë ĥôŵ ŧĥë ŕûñ ëñðš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.seatHandover.sendTo": "⟦Šëñð ŧĥë ŵôŕķ ŧô ŧëš⟧",
+  "tasks.seatHandover.choose": "⟦Çĥôôšë ŵĥëŕë ŧĥë ŵôŕķ ĝôëš ŧëšŧ çô⟧",
+  "tasks.seatHandover.endRun": "⟦Ëñð ŧĥë ŕûñ: {exit} ŧëšŧ⟧",
+  "tasks.seatHandover.summary": "⟦Ŵĥàŧ ÿôû'ŕë ĥàñðïñĝ ôṽëŕ ŧëšŧ ç⟧",
+  "tasks.seatHandover.helpSeat": "⟦{seat} ŕëàðš ŧĥïš ƒïŕšŧ. ŧëšŧ ç⟧",
+  "tasks.seatHandover.helpExit": "⟦Šàṽëð ŵïŧĥ ŧĥë ŕûñ'š ŕëšûļŧ. ŧëšŧ çô⟧",
+  "tasks.seatHandover.handOver": "⟦Ĥàñð ôṽëŕ ŧ⟧",
+  "tasks.seatHandover.endRunButton": "⟦Ëñð ŧĥë ŕûñ ŧ⟧",
+  "tasks.seatHandover.endsRun": "⟦Ŕëǫûëšŧ çĥàñĝëš àñð Ŕëĵëçŧ ëñð ŧĥë ŕûñ. ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.seatHandover.targetRequired": "⟦Çĥôôšë ŵĥëŕë ŧĥë ŵôŕķ ĝôëš ñëẋŧ. ŧëšŧ çôþÿ⟧",
+  "tasks.seatHandover.summaryRequired": "⟦Ŵŕïŧë ŵĥàŧ ÿôû'ŕë ĥàñðïñĝ ôṽëŕ. ŧëšŧ çôþ⟧"
 }

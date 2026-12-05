@@ -81,7 +81,7 @@ Deno.test("the team box says its name, its limit and who decides", () => {
   assertEquals(exitsLine(route, say, "en"), "Ends when: done, dropped");
 });
 
-Deno.test("only a team with a seat that is not an agent session cannot be started", () => {
+Deno.test("only a team with a seat that is neither an agent session nor a person cannot be started", () => {
   const agent = { id: "writer", uses: "agent.freeform", handsTo: ["done"] };
   const team = (...seats: Record<string, unknown>[]) =>
     routeOf({ ...authored, seats });
@@ -89,9 +89,14 @@ Deno.test("only a team with a seat that is not an agent session cannot be starte
     holdsSeatRunsCannotStart(team(agent, { ...agent, id: "reviewer" })),
     false,
   );
+  assertEquals(
+    holdsSeatRunsCannotStart(
+      team(agent, { id: "lead", uses: "human.approval", handsTo: [] }),
+    ),
+    false,
+  );
   for (
     const other of [
-      { id: "lead", uses: "human.approval", handsTo: [] },
       { id: "lead", uses: "task.brief", handsTo: [] },
       { id: "lead", call: { workflow: "release-check" }, handsTo: [] },
     ]
