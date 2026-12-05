@@ -51,30 +51,109 @@ const seat = (
   },
 });
 
-async function publishTeam(fixture: WorkerFixture, writerCapacity: number) {
+const teamStep = (agent: string, writerCapacity?: number) => ({
+  id: "team",
+  route: {
+    entry: "writer",
+    maxHops: 4,
+    exits: ["done"],
+    seats: [
+      seat("writer", agent, ["reviewer"], writerCapacity),
+      seat("reviewer", agent, ["writer", "done"]),
+    ],
+  },
+});
+
+const workflowOf = (steps: readonly unknown[]) => ({
+  apiVersion: "bakery.dev/v1",
+  kind: "workflow",
+  name: "seat-team",
+  description: "A writer with limited places and a reviewer.",
+  steps,
+});
+
+async function publishSteps(
+  fixture: WorkerFixture,
+  stepsFor: (agent: string) => readonly unknown[],
+) {
   const agent = await seedFundedCodingAgent(fixture, fixture, "seat");
   const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
     agentVersionId: agent,
   });
-  const { versionId } = await publishWorkflow(fixture, fixture, "seat-team", {
-    apiVersion: "bakery.dev/v1",
-    kind: "workflow",
-    name: "seat-team",
-    description: "A writer with limited places and a reviewer.",
-    steps: [{
-      id: "team",
-      route: {
-        entry: "writer",
-        maxHops: 4,
-        exits: ["done"],
-        seats: [
-          seat("writer", agent, ["reviewer"], writerCapacity),
-          seat("reviewer", agent, ["writer", "done"]),
+  const published = await publishWorkflow(
+    fixture,
+    fixture,
+    "seat-team",
+    workflowOf(stepsFor(agent)),
+  );
+  return { ...published, agent, applicationId: repository.applicationId };
+}
+
+const publishTeam = (fixture: WorkerFixture, writerCapacity: number) =>
+  publishSteps(fixture, (agent) => [teamStep(agent, writerCapacity)]);
+
+const publishFanOutTeam = (fixture: WorkerFixture) =>
+  publishSteps(fixture, (agent) => {
+    const note = seat("note", agent, []);
+    return [{
+      id: "fan",
+      parallel: {
+        maxConcurrency: 2,
+        join: "all-required",
+        failurePolicy: "stop-dependent",
+        branches: [
+          {
+            id: "side",
+            steps: [{
+              id: note.id,
+              uses: note.uses,
+              agentVersionId: agent,
+              with: note.with,
+              files: { write: [] },
+            }],
+          },
+          { id: "main", steps: [teamStep(agent, 1)] },
         ],
       },
-    }],
+    }];
   });
-  return { applicationId: repository.applicationId, versionId };
+
+async function activateNextTeam(
+  fixture: WorkerFixture,
+  team: Awaited<ReturnType<typeof publishTeam>>,
+  writerCapacity?: number,
+) {
+  const path = `/v1/workflows/${team.workflowId}`;
+  const draft = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `${path}/versions`, {
+      body: {
+        definition: workflowOf([teamStep(team.agent, writerCapacity)]),
+      },
+    }),
+    201,
+  );
+  await expectJson(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `${path}/versions/${draft.id}/publish`,
+      { body: {}, headers: { "If-Match": '"1"' } },
+    ),
+    200,
+  );
+  const current = await expectJson<{ version: number }>(
+    await apiCall(fixture, fixture, "GET", path),
+    200,
+  );
+  await expectJson(
+    await apiCall(fixture, fixture, "POST", `${path}/activations`, {
+      body: { versionId: draft.id },
+      headers: { "If-Match": `"${current.version}"` },
+    }),
+    200,
+  );
+  return { ...team, versionId: draft.id };
 }
 
 async function startRun(
@@ -757,5 +836,141 @@ Deno.test({
         (await engine.findNext(waiters[1]!.runId, fourth))?.stepKey,
         "team@1.writer",
       );
+    }, { env: presetBudgetEnv }),
+});
+
+for (
+  const [change, capacity] of [["raised", 2], ["removed", undefined]] as const
+) {
+  Deno.test({
+    name:
+      `a run waiting at a seat whose limit was ${change} starts ahead of runs on the new version`,
+    sanitizeResources: false,
+    sanitizeOps: false,
+    fn: () =>
+      withWorkerFixture(async (fixture) => {
+        const held = await holdTheSeat(fixture);
+        await held.engine.releaseEngineOwner(
+          held.owners.get(held.waitingRun)!,
+        );
+        const team = await activateNextTeam(fixture, held.team, capacity);
+        const newcomer = capacity === undefined
+          ? []
+          : [(await joinLine(fixture, { ...held, team }, "Newcomer")).runId];
+
+        await coordinateExecutionOnce(fixture.runtimePgDatabase);
+
+        assertEquals(
+          await statusesOf(held, [held.waitingRun, ...newcomer]),
+          ["queued", ...newcomer.map(() => "waiting_capacity")],
+        );
+        assertEquals(
+          await nextStepOf(held, held.waitingRun),
+          "team@1.writer",
+        );
+      }, { env: presetBudgetEnv }),
+  });
+}
+
+async function fanOutBehindHolder(fixture: WorkerFixture) {
+  const team = await publishFanOutTeam(fixture);
+  const engine = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 3,
+    budgetPolicy: presetBudgetPolicy,
+  });
+  const worker = await claudeWorker(fixture);
+  const open = async (title: string) => {
+    const runId = await startRun(fixture, team, title);
+    const owner = await engine.acquireEngineOwner(
+      runId,
+      crypto.randomUUID(),
+      300_000,
+    );
+    assert(owner !== undefined);
+    const keys = await engine.findNextSet(runId, owner) ?? [];
+    const finishSideLane = async () => {
+      const side = keys.find((key) => key.stepKey === "fan.side.note")!;
+      const admission = await engine.admit(side, owner);
+      assert(admission.jobId !== undefined, JSON.stringify(admission));
+      await worker.answerNext("Noted.");
+      const next = await engine.findNextSet(runId, owner) ?? [];
+      return next.map((key) => key.stepKey);
+    };
+    return {
+      runId,
+      owner,
+      stepKeys: keys.map((key) => key.stepKey),
+      finishSideLane,
+    };
+  };
+  const holder = await open("Holder note");
+  const older = await open("Older note");
+  const newer = await open("Newer note");
+  assertEquals(
+    [holder, older, newer].map((run) => run.stepKeys),
+    [
+      ["fan.side.note", "fan.main.team@1.writer"],
+      ["fan.side.note"],
+      ["fan.side.note"],
+    ],
+  );
+  const statuses = () =>
+    Promise.all(
+      [older, newer].map(async ({ runId }) =>
+        (await expectJson<{ status: string }>(
+          await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`),
+          200,
+        )).status
+      ),
+    );
+  const endHolder = async () => {
+    await engine.finishPlanRun(holder.runId, "completed", holder.owner);
+    await coordinateExecutionOnce(fixture.runtimePgDatabase);
+  };
+  return { engine, worker, older, newer, statuses, endHolder };
+}
+
+Deno.test({
+  name:
+    "a run that waits at a seat while another lane runs keeps its turn ahead of newer runs",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const fan = await fanOutBehindHolder(fixture);
+      try {
+        assertEquals(await fan.newer.finishSideLane(), []);
+        await fan.engine.releaseEngineOwner(fan.newer.owner);
+        assertEquals(await fan.older.finishSideLane(), []);
+        await fan.engine.releaseEngineOwner(fan.older.owner);
+
+        await fan.endHolder();
+
+        assertEquals(await fan.statuses(), ["queued", "waiting_capacity"]);
+      } finally {
+        await fan.worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a run whose other lane is still running does not hold a freed place idle",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const fan = await fanOutBehindHolder(fixture);
+      try {
+        assertEquals(await fan.newer.finishSideLane(), []);
+        await fan.engine.releaseEngineOwner(fan.newer.owner);
+
+        await fan.endHolder();
+
+        assertEquals(await fan.statuses(), ["queued", "queued"]);
+      } finally {
+        await fan.worker.close();
+      }
     }, { env: presetBudgetEnv }),
 });
