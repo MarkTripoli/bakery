@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "775421a64e228a200054e8bdd045b72f63bb6602"
+    "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9",
-  "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 775421a6. The earlier approval for 46dcc492 is displaced.",
+  "targetCompatibilityDigest": "sha256:93bdff439f0c5d27e4a57e6b585967697c6cb201765c54f90ff1b622d7c50fba",
+  "reason": "Output without an application (#442): a worker output binding and an output stream may carry no applicationId, for a task made without one, onto main 66ea4ee2. The earlier approval for 775421a6 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "775421a64e228a200054e8bdd045b72f63bb6602"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9",
+      "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 775421a6. The earlier approval for 46dcc492 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
