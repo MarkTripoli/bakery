@@ -74,7 +74,7 @@ test.describe("Storybook assertion contracts", () => {
       .toBeVisible();
     await expect(page.getByRole("img", { name: "Named medium icon" }))
       .toBeVisible();
-    const decorative = page.locator("svg[aria-hidden=true]");
+    const decorative = page.locator(".storybook-story svg[aria-hidden=true]");
     await expect(decorative).toHaveCount(1);
     await expect(decorative).not.toHaveAttribute("role", "img");
   });
