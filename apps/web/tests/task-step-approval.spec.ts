@@ -155,6 +155,7 @@ type State = {
 
 type OpenOptions = {
   stepsBefore?: number;
+  prepare?: (page: Page, state: State) => Promise<void>;
   route?: Record<string, unknown>;
   teamSteps?: boolean;
   mayDecide?: boolean;
@@ -182,11 +183,6 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     stepStatus: "waiting",
     push: () => {},
   };
-  if (options.finished) {
-    state.approvals = [answered("approve")];
-    state.runStatus = "completed";
-    state.stepStatus = "completed";
-  }
   await mockAuthenticatedSession(page);
   await page.route(`**/v1/tasks/${id}`, (r) => r.fulfill({ json: task }));
   await page.route(
@@ -355,6 +351,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
         resetRequired: false,
       },
     }));
+  await options.prepare?.(page, state);
   await page.goto(`/tasks/${id}`);
   return state;
 }
@@ -1119,95 +1116,429 @@ test("a person seat links to what the previous seat wrote on that visit", async 
     .toHaveAttribute("href", `/tasks/${id}?at=step:${doneStepId}`);
 });
 
-const unsaved = (
-  fileState: "present" | "trashed" | "removed" | "hidden",
-  fileName: string | null = "plan.md",
-) => {
-  const unseen = fileState === "removed" || fileState === "hidden";
-  return {
-    fileId: uuid(60),
-    fileName,
-    fileState,
-    baseVersionId: uuid(61),
-    baseRevision: unseen ? null : 1,
-    currentVersionId: unseen ? null : uuid(63),
-    currentRevision: unseen ? null : 2,
-    state: "needs_choice",
-    resultVersionId: uuid(62),
-    savedFileId: null,
-    savedFileName: null,
-    savedVersionId: null,
-    savedRevision: null,
+const targetFileId = uuid(60);
+const baseVersionId = uuid(61);
+const currentVersionId = uuid(62);
+const resultVersionId = uuid(63);
+const savedVersionId = uuid(64);
+const newerVersionId = uuid(65);
+const publishStepRowId = uuid(66);
+
+const target = (over: Record<string, unknown> = {}) => ({
+  fileId: targetFileId,
+  fileName: "report.md",
+  fileState: "present",
+  baseVersionId,
+  baseRevision: 1,
+  currentVersionId,
+  currentRevision: 3,
+  state: "needs_choice",
+  resultVersionId,
+  savedFileId: null,
+  savedFileName: null,
+  savedVersionId: null,
+  savedRevision: null,
+  maySave: true,
+  ...over,
+});
+const savedTarget = target({
+  state: "saved",
+  currentVersionId: savedVersionId,
+  currentRevision: 4,
+  savedFileId: targetFileId,
+  savedFileName: "report.md",
+  savedVersionId,
+  savedRevision: 4,
+});
+
+type Saves = {
+  reread: () => void;
+  target: ReturnType<typeof target>;
+  sent: { key: string | undefined; body: unknown }[];
+  reply: (route: Route) => Promise<void>;
+};
+
+async function openChoice(
+  page: Page,
+  over: Record<string, unknown> = {},
+): Promise<Saves> {
+  const saves: Saves = {
+    reread: () => {},
+    target: target(over),
+    sent: [],
+    reply: async (route) => {
+      saves.target = savedTarget;
+      await route.fulfill({ json: saves.target });
+    },
+  };
+  const opened = await open(page, {
+    prepare: async (page, state) => {
+      state.approvals = [];
+      state.runStatus = "completed";
+      await page.route(`**/v1/runs/${runId}/steps*`, (r) =>
+        r.fulfill({
+          json: list([
+            stepRow(doneStepId, "design", "completed"),
+            {
+              ...stepRow(publishStepRowId, "publish", "completed"),
+              output: { artifact: { versionId: resultVersionId } },
+            },
+          ]),
+        }));
+      await page.route(
+        (url) => url.pathname.startsWith(`/v1/tasks/${id}/target`),
+        async (route) => {
+          const request = route.request();
+          if (request.method() === "GET") {
+            return await route.fulfill({ json: saves.target });
+          }
+          saves.sent.push({
+            key: request.headers()["idempotency-key"],
+            body: request.postDataJSON(),
+          });
+          await saves.reply(route);
+        },
+      );
+    },
+  });
+  saves.reread = () => opened.push();
+  return saves;
+}
+
+const result = (page: Page) => page.locator('[data-ui-region="target-result"]');
+const choice = (page: Page, name: string) =>
+  result(page).getByRole("button", { name, exact: true });
+const WAITING_ROW = "Waiting for you to choose where to save";
+const UNSAVED_ROW = "Result not saved";
+const MOVED =
+  "report.md changed since this task started. This result was made from version 1; the latest is version 3.";
+
+test("an approved run whose file moved asks where to save, then names the saved version (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  await expect(page.getByRole("region", { name: "Save the result" }))
+    .toBeVisible();
+  await expect(result(page)).toContainText(
+    "Approved. Choose where to save the result.",
+  );
+  await expect(result(page).getByRole("status")).toHaveText(MOVED);
+  await expect(page.getByText(WAITING_ROW)).toBeVisible();
+  await expect(choice(page, "Save as a new file")).toBeEnabled();
+  await expect(choice(page, "Start again from version 3")).toBeEnabled();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.mouse.move(5, 5);
+  await still(page, "task-target-save-choose");
+  await choice(page, "Save as version 4 anyway").click();
+  const outcome = page.locator('[data-ui-region="target-outcome"]');
+  await expect(outcome).toBeFocused();
+  const saved = outcome.getByRole("link", {
+    name: "Saved as version 4 of report.md.",
+  });
+  await expect(saved).toHaveAttribute(
+    "href",
+    new RegExp(`/files/versions/${savedVersionId}$`),
+  );
+  await expect(page.getByText(WAITING_ROW)).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Save the result" }))
+    .toHaveCount(0);
+  expect(saves.sent.map((sent) => sent.body)).toEqual([
+    { saveAs: "next_version_anyway", currentVersionId },
+  ]);
+  await still(page, "task-target-saved");
+});
+
+test("a save refused because the file moved again keeps the choices with the new number (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  saves.reply = async (route) => {
+    saves.target = target({
+      currentVersionId: newerVersionId,
+      currentRevision: 4,
+    });
+    await route.fulfill({
+      status: 409,
+      contentType: "application/problem+json",
+      json: problem(409, "STATE_CONFLICT", "target_version_moved"),
+    });
+  };
+  await choice(page, "Save as version 4 anyway").click();
+  await expect(result(page).getByRole("status")).toHaveText(
+    "report.md changed again. The latest is version 4.",
+  );
+  await expect(result(page).getByRole("status")).toBeFocused();
+  await expect(choice(page, "Save as version 5 anyway")).toBeEnabled();
+  await expect(choice(page, "Start again from version 4")).toBeEnabled();
+  await page.mouse.move(5, 5);
+  await still(page, "task-target-save-moved-again");
+});
+
+test("a lost save holds the choices and Try again sends the same request (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  const answer = saves.reply;
+  saves.reply = (route) => route.abort("failed");
+  await choice(page, "Save as a new file").click();
+  await expect(result(page).getByRole("status")).toContainText(
+    "Bakery couldn't confirm the save. Try again.",
+  );
+  await expect(result(page).getByRole("status")).toBeFocused();
+  await expect(choice(page, "Save as a new file")).toBeDisabled();
+  await expect(choice(page, "Save as version 4 anyway")).toBeDisabled();
+  await still(page, "task-target-save-unknown");
+  const lost = saves.sent.length;
+  saves.reply = answer;
+  await choice(page, "Try again").click();
+  await expect(page.getByRole("link", { name: /^Saved as/ })).toBeVisible();
+  expect(saves.sent).toHaveLength(lost + 1);
+  expect(new Set(saves.sent.map((sent) => sent.key)).size).toBe(1);
+  expect(saves.sent.at(-1)?.body).toEqual({
+    saveAs: "new_file",
+    currentVersionId,
+  });
+});
+
+test("a lost save that landed moves focus to the saved line and announces it (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  saves.reply = (route) => route.abort("failed");
+  await choice(page, "Save as version 4 anyway").click();
+  await expect(result(page).getByRole("status")).toBeFocused();
+  saves.target = savedTarget;
+  saves.reread();
+  const line = page.locator('[data-ui-region="target-outcome"]');
+  await expect(line).toHaveText("Saved as version 4 of report.md.");
+  await expect(line).toBeFocused();
+  await expect(line).toHaveAttribute("role", "status");
+  await expect(line).toHaveAttribute("aria-live", "polite");
+  await still(page, "task-target-save-landed");
+});
+
+const composer = (page: Page) =>
+  page.getByRole("textbox", { name: "Message this task" });
+
+const framesToSettle = (page: Page) =>
+  page.evaluate(async () => {
+    for (let frame = 0; frame < 6; frame += 1) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+  });
+
+async function keepsTyping(page: Page, answerArrives: () => Promise<void>) {
+  await composer(page).click();
+  await page.keyboard.type("half a ");
+  await answerArrives();
+  await framesToSettle(page);
+  await expect(composer(page)).toBeFocused();
+  await page.keyboard.type("thought");
+  await expect(composer(page)).toHaveValue("half a thought");
+}
+
+test("a lost save found while the person types leaves focus in the message box (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  saves.reply = (route) => route.abort("failed");
+  await choice(page, "Save as version 4 anyway").click();
+  await expect(result(page).getByRole("status")).toBeFocused();
+  const line = page.locator('[data-ui-region="target-outcome"]');
+  await keepsTyping(page, async () => {
+    saves.target = savedTarget;
+    saves.reread();
+    await expect(line).toHaveText("Saved as version 4 of report.md.");
+  });
+  await expect(line).toHaveAttribute("aria-live", "polite");
+});
+
+test("a slow save answered while the person types leaves focus in the message box (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  const answer = saves.reply;
+  let release = () => {};
+  const held = new Promise<void>((done) => release = done);
+  saves.reply = async (route) => {
+    await held;
+    await answer(route);
+  };
+  await choice(page, "Save as version 4 anyway").click();
+  await keepsTyping(page, async () => {
+    release();
+    await expect(page.getByRole("link", { name: /^Saved as/ })).toBeVisible();
+  });
+});
+
+const refuseForAccess = async (page: Page) => {
+  const saves = await openChoice(page);
+  saves.reply = (route) => {
+    saves.target = target({ maySave: false });
+    return route.fulfill({
+      status: 403,
+      contentType: "application/problem+json",
+      json: problem(403, "AUTH_FORBIDDEN"),
+    });
+  };
+  await choice(page, "Save as version 4 anyway").click();
+  await expect(result(page).getByRole("button")).toHaveCount(0);
+  await expect(page.locator('[data-ui-region="target-outcome"]'))
+    .toBeFocused();
+  await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
+  return async () => {
+    saves.target = target();
+    saves.reread();
+    await expect(choice(page, "Save as a new file")).toBeEnabled();
   };
 };
 
-const MOVED = "The file changed since the version this task started from.";
+test("edit access granted after a refused save brings the choices back and focuses them (#446)", async ({ page }) => {
+  const allow = await refuseForAccess(page);
+  await allow();
+  await expect(choice(page, "Save as version 4 anyway")).toBeFocused();
+  await expect(page.getByText(WAITING_ROW)).toBeVisible();
+});
+
+test("edit access granted while the person types leaves focus in the message box (#446)", async ({ page }) => {
+  const allow = await refuseForAccess(page);
+  await keepsTyping(page, allow);
+});
+
+test("a save refused for access says so and keeps the result reachable (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  saves.reply = (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: "application/problem+json",
+      json: problem(403, "AUTH_FORBIDDEN"),
+    });
+  await choice(page, "Save as version 4 anyway").click();
+  await expect(result(page)).toContainText(
+    "You can't change report.md. Ask for edit access to it. The result stays in this task.",
+  );
+  await expect(result(page).getByRole("button")).toHaveCount(0);
+  await expect(page.locator('[data-ui-region="target-outcome"]'))
+    .toBeFocused();
+  await expect(result(page).getByRole("link", { name: "See the result" }))
+    .toBeVisible();
+  await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
+  await expect(page.getByText(WAITING_ROW)).toHaveCount(0);
+  await still(page, "task-target-save-forbidden");
+});
+
+test("a person who may only view the file gets no save choices until they may edit it (#446)", async ({ page }) => {
+  const saves = await openChoice(page, { maySave: false });
+  await expect(result(page)).toContainText(
+    "You can't change report.md. Ask for edit access to it. The result stays in this task.",
+  );
+  await expect(result(page).getByRole("button")).toHaveCount(0);
+  await expect(result(page).getByRole("link", { name: "See the result" }))
+    .toBeVisible();
+  await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
+  await expect(page.getByText(WAITING_ROW)).toHaveCount(0);
+  await still(page, "task-target-save-view-only");
+  saves.target = target();
+  await page.reload();
+  await expect(choice(page, "Save as a new file")).toBeEnabled();
+});
+
+test("after Approve the save choice appears with the finished run, without a reload (#446)", async ({ page }) => {
+  let saved = target({ state: "awaiting_result", resultVersionId: null });
+  const state = await open(page, {
+    target: (route) => route.fulfill({ json: saved }),
+  });
+  decideAs(state, "approve");
+  await review(page);
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(pane(page)).toHaveCount(0);
+  const card = page.locator("#task-run-heading").locator("..");
+  await expect(card.getByText("Running", { exact: true })).toBeVisible();
+  saved = target();
+  state.runStatus = "completed";
+  state.stepStatus = "completed";
+  state.push();
+  await expect(card.getByText("Completed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Save the result" }))
+    .toBeVisible({ timeout: 1500 });
+});
+
+test("a save that failed on an unmoved file offers the next version without starting again (#446)", async ({ page }) => {
+  await openChoice(page, {
+    currentVersionId: baseVersionId,
+    currentRevision: 1,
+  });
+  await expect(result(page).getByRole("status")).toHaveText(
+    "Bakery couldn't save the result to report.md.",
+  );
+  await expect(choice(page, "Save as version 2")).toBeEnabled();
+  await expect(choice(page, "Save as a new file")).toBeEnabled();
+  await expect(result(page).getByRole("button")).toHaveCount(2);
+});
 
 for (
-  const [name, target, said, moved] of [
-    [
-      "moved",
-      unsaved("present"),
-      "Bakery didn't save the result to plan.md.",
-      true,
-    ],
-    [
-      "trashed",
-      unsaved("trashed"),
-      "Bakery didn't save the result to plan.md.",
-      false,
-    ],
-    [
-      "deleted",
-      unsaved("removed", null),
-      "Bakery didn't save the result to the file.",
-      false,
-    ],
-    [
-      "hidden",
-      unsaved("hidden", null),
-      "Bakery didn't save the result to the file.",
-      false,
-    ],
-  ] as const
+  const { name, over, said, links } of [
+    {
+      name: "in Trash",
+      over: { fileState: "trashed" },
+      said:
+        "report.md is in Trash, so the result isn't saved. The result stays in this task.",
+      links: ["See the result"],
+    },
+    {
+      name: "deleted",
+      over: {
+        fileState: "removed",
+        fileName: null,
+        currentVersionId: null,
+        currentRevision: null,
+        baseRevision: null,
+      },
+      said:
+        "The file this task changed was deleted. The result stays in this task.",
+      links: ["See the result"],
+    },
+    {
+      name: "no longer open to the approver",
+      over: {
+        fileState: "hidden",
+        fileName: null,
+        currentVersionId: null,
+        currentRevision: null,
+        baseRevision: null,
+      },
+      said:
+        "Bakery didn't save the result: you can no longer open the file this task changes. Ask for access to it to see the result.",
+      links: [],
+    },
+  ]
 ) {
-  test(`a result that was not saved to a ${name} file says so and links to it (#446)`, async ({ page }) => {
-    await open(page, {
-      finished: true,
-      target: (route) => route.fulfill({ json: target }),
-    });
-    await expect(page.getByRole("button", { name: /^Review the/ }))
-      .toHaveCount(0);
-    const result = page.getByRole("region", { name: "Save the result" });
-    await expect(result).toContainText(said);
-    await expect(result.getByText(MOVED, { exact: false }))
-      .toHaveCount(moved ? 1 : 0);
-    await expect(result.getByRole("link", { name: "See the result" }))
-      .toBeVisible();
-    await still(page, `task-target-unsaved-${name}`);
+  test(`a result whose file is ${name} says where it is (#446)`, async ({ page }) => {
+    await openChoice(page, over);
+    await expect(result(page)).toContainText(said);
+    await expect(result(page).getByRole("link")).toHaveText(links);
+    await expect(result(page).getByRole("button")).toHaveCount(0);
+    await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
+    await expect(page.getByText(WAITING_ROW)).toHaveCount(0);
+    await still(
+      page,
+      `task-target-save-${
+        name === "in Trash"
+          ? "trashed"
+          : name === "deleted"
+          ? "deleted"
+          : "hidden"
+      }`,
+    );
   });
 }
 
 test("a save state that cannot be read says so and Try again reads it (#446)", async ({ page }) => {
   const outage = { on: true };
   await open(page, {
-    target: (route) =>
-      outage.on
-        ? route.fulfill({
-          status: 500,
-          contentType: "application/problem+json",
-          json: {
-            type: "about:blank",
-            title: "INTERNAL",
-            status: 500,
-            code: "INTERNAL",
-            detail: "failed",
-            requestId: uuid(110),
-            traceId: uuid(111),
-            retryable: false,
-          },
-        })
-        : route.fulfill({ json: unsaved("present") }),
+    prepare: async (page, state) => {
+      state.approvals = [];
+      state.runStatus = "completed";
+      await page.route(
+        `**/v1/tasks/${id}/target`,
+        (r) =>
+          outage.on
+            ? r.fulfill({
+              status: 500,
+              contentType: "application/problem+json",
+              json: problem(500, "INTERNAL"),
+            })
+            : r.fulfill({ json: target() }),
+      );
+    },
   });
   const failed = page.getByText("Couldn't check where this result was saved.");
   await expect(failed).toBeVisible();
@@ -1226,4 +1557,27 @@ test("a save state that cannot be read says so and Try again reads it (#446)", a
   await expect(page.getByRole("region", { name: "Save the result" }))
     .toBeVisible();
   await expect(failed).toHaveCount(0);
+});
+
+test("the approval pane warns that the file moved before Approve (#446)", async ({ page }) => {
+  const state = await open(page, {
+    prepare: async (page) => {
+      await page.route(`**/v1/tasks/${id}/target`, (r) =>
+        r.fulfill({
+          json: target({ state: "awaiting_result", resultVersionId: null }),
+        }));
+    },
+  });
+  decideAs(state, "approve");
+  await review(page);
+  await expect(pane(page).first()).toContainText(MOVED);
+  await expect(pane(page).first()).toContainText(
+    "You choose where to save it after you approve.",
+  );
+  await expect(result(page)).toHaveCount(0);
+  await page.mouse.move(5, 5);
+  await still(page, "task-target-approval-moved");
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(pane(page)).toHaveCount(0);
+  expect(state.decisions).toHaveLength(1);
 });

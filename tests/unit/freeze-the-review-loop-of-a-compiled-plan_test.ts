@@ -3,6 +3,7 @@ import { REVIEW_LOOP_LIMITS } from "../../packages/contracts/src/review-evidence
 import {
   planReviewLoopLimits,
   planReviewRepeatKey,
+  reviewRepairLoopMembership,
 } from "../../apps/server/src/modules/review-loop/limits.ts";
 import { compiled, workflow } from "../helpers/workflow-interpreter.ts";
 import { compileWorkflowDocument } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -151,6 +152,32 @@ Deno.test("a review inside a forEach is not in a repair loop: the list's bound i
   ], INPUTS);
   assertEquals(planReviewLoopLimits(document)?.maxRepairCycles, 0);
   assertEquals(planReviewRepeatKey(document), null);
+});
+
+Deno.test("every review's repair loop counts, not only the one with the largest bound (#429)", async () => {
+  const again = {
+    ...JSON.parse(
+      JSON.stringify(repairLoop(1))
+        .replaceAll("$step.repair.", "$step.again.")
+        .replaceAll("repair_", "again_"),
+    ),
+    id: "again",
+    needs: ["repair"],
+  };
+  const document = await compiled(
+    [implement, test, review, repairLoop(3), again],
+    INPUTS,
+  );
+  const inRepairLoop = reviewRepairLoopMembership(document);
+  assertEquals(
+    [
+      "implement",
+      "review",
+      "repair@2.repair_implement",
+      "again@1.again_implement",
+    ].map(inRepairLoop),
+    [false, false, true, true],
+  );
 });
 
 async function declared(wallClock: string) {

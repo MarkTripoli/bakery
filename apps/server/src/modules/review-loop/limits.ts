@@ -1,5 +1,6 @@
 import {
   buildWorkflowPlan,
+  parseStepKey,
   type WorkflowPlan,
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
@@ -42,6 +43,21 @@ export function planReviewLoopLimits(
   };
 }
 
+const reviewRepairLoops = (document: WorkflowSemanticDocument) =>
+  buildWorkflowPlan(document).steps.filter((step) =>
+    step.kind === "action" && step.action === REVIEW_ACTION
+  ).flatMap(repairLoops);
+
+export function reviewRepairLoopMembership(
+  document: WorkflowSemanticDocument,
+): (stepKey: string) => boolean {
+  const prefixes = reviewRepairLoops(document).map((loop) => `${loop.repeat}.`);
+  return (stepKey) => {
+    const { qualifiedId } = parseStepKey(stepKey);
+    return prefixes.some((prefix) => qualifiedId.startsWith(prefix));
+  };
+}
+
 /**
  * The step key of the repeat a plan's review sits in (the one with the largest
  * bound, as in {@link planReviewLoopLimits}), or `null` when the review sits in
@@ -50,9 +66,7 @@ export function planReviewLoopLimits(
 export function planReviewRepeatKey(
   document: WorkflowSemanticDocument,
 ): string | null {
-  const loops = buildWorkflowPlan(document).steps.filter((step) =>
-    step.kind === "action" && step.action === REVIEW_ACTION
-  ).flatMap(repairLoops);
+  const loops = reviewRepairLoops(document);
   if (loops.length === 0) return null;
   return loops.reduce((best, loop) => loop.max > best.max ? loop : best).repeat;
 }
