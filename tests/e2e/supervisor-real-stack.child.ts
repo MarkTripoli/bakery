@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import { createAuthProvider } from "../../apps/server/src/modules/auth/index.ts";
 import {
   createPostgresAuthPersistence,
@@ -552,7 +552,6 @@ Deno.test("real stack restarts recover one continuation and reject terminal clai
 
     const resumedStores = await newStores(stateDir);
     const resumedAttempts = new Map<string, number>();
-    let resumedStepIndex = 0;
     const resumedSupervisor = new WorkerSupervisor({
       config: {
         ...supervisorConfig(stateDir),
@@ -563,21 +562,25 @@ Deno.test("real stack restarts recover one continuation and reject terminal clai
       spool: resumedStores.spool,
       executor: {
         supportedActions: ["harness.implement"],
-        execute: (assignment) => {
+        execute: async (assignment) => {
           resumedAttempts.set(
             assignment.attemptId,
             (resumedAttempts.get(assignment.attemptId) ?? 0) + 1,
           );
-          const step = seed.steps[Math.min(resumedStepIndex++, 1)];
-          return Promise.resolve({
+          const { sessionId } = await stack.readClaimedStep(
+            seed,
+            assignment.attemptId,
+          );
+          assert(sessionId);
+          return {
             status: "completed" as const,
             result: {
               headSha: "issue42-head",
               baseSha: "issue42-base",
-              sessionId: step.sessionId,
+              sessionId,
               artifacts: [],
             },
-          });
+          };
         },
       },
       sleep: fastSleep,
@@ -628,7 +631,7 @@ Deno.test("real stack restarts recover one continuation and reject terminal clai
       client: terminalClient,
       registrationStore: terminalStores.registrationStore,
       spool: terminalStores.spool,
-      executor: completedExecutor(seed.steps[0].sessionId, terminalExecutions),
+      executor: completedExecutor(crypto.randomUUID(), terminalExecutions),
       sleep: fastSleep,
     });
     const terminalRun = terminalSupervisor.run();

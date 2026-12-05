@@ -50,7 +50,7 @@ Deno.test("engine restart resumes an active wait without redispatch", async () =
     // Complete a durable step while dispatch is down and let its wait expire.
     await stack.stopDispatch();
     await stack.stopEngine();
-    await stack.completeNextStep(seed);
+    await stack.completePlanJob(seed);
     const waitingState = await waitForSuppressedWakeupWithinLease(
       stack,
       seed,
@@ -72,7 +72,7 @@ Deno.test("engine restart resumes an active wait without redispatch", async () =
     assertEquals(await stack.requestEventCount(seed), 1);
 
     await stack.restartDispatch();
-    await stack.completeNextStep(seed);
+    await stack.completePlanJob(seed);
     const terminalState = await waitForTerminal(stack, seed);
     assertEquals(terminalState.runStatus, "completed");
     assertEquals(terminalState.taskStatus, "completed");
@@ -132,9 +132,9 @@ Deno.test("bounded wait handoff survives an Inngest restart", async () => {
     }
     assertEquals(await stack.requestEventCount(seed), 2);
 
-    await stack.completeNextStep(seed);
+    await stack.completePlanJob(seed);
     await waitForStepAdmission(stack, seed, 1);
-    await stack.completeNextStep(seed);
+    await stack.completePlanJob(seed);
     const terminalState = await waitForTerminal(stack, seed);
     assertEquals(terminalState.runStatus, "completed");
     assertEquals(terminalState.taskStatus, "completed");
@@ -182,9 +182,9 @@ Deno.test("retry exhaustion rearms the same persisted action", async () => {
     await assertInvocationCount(stack, seed, 2);
     assertEquals(await stack.requestEventCount(seed), 2);
 
-    await stack.completeNextStep(seed);
+    await stack.completePlanJob(seed);
     await waitForStepAdmission(stack, seed, 1);
-    await stack.completeNextStep(seed);
+    await stack.completePlanJob(seed);
     const terminalState = await waitForTerminal(stack, seed);
     assertEquals(terminalState.runStatus, "completed");
     assertEquals(terminalState.taskStatus, "completed");

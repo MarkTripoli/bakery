@@ -189,6 +189,8 @@ Deno.test("lost S3 publication response leaves bytes inaccessible; retry publish
         throw new Error("LOST_RESPONSE");
       }
     },
+    readRange: (key: string, size: number, offset: number, length: number) =>
+      database!.store.readRange(key, size, offset, length),
     stat: (key: string) => database!.store.stat(key),
   };
   let context:
