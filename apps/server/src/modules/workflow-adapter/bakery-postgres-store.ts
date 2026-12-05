@@ -447,12 +447,20 @@ export type PlanRunOutcome =
   | "canceled"
   | "needs_human";
 
+function awaitsFileProbe(
+  row: Pick<LogicalRow, "runStatus" | "stepStatus" | "jobStatus">,
+): boolean {
+  return row.jobStatus === "completed" && row.stepStatus === "waiting" &&
+    terminalStatuses[row.runStatus] !== true;
+}
+
 function isTerminal(
   row: Pick<
     LogicalRow,
     "runStatus" | "stepStatus" | "jobStatus" | "lastAttemptStatus"
   >,
 ): boolean {
+  if (awaitsFileProbe(row)) return false;
   return terminalStatuses[row.runStatus] === true ||
     terminalStatuses[row.stepStatus] === true ||
     (row.jobStatus !== null && terminalStatuses[row.jobStatus] === true) ||
@@ -501,6 +509,15 @@ function stateFromRow(
         persistedActionVersion: row.workflowVersionId,
       },
     });
+  }
+  if (awaitsFileProbe(row) && row.jobId !== null) {
+    return {
+      key,
+      admission: { key, terminal: false, jobId: row.jobId },
+      attempts: 0,
+      liveAttempts: 0,
+      maxAttempts: persistedMaxAttempts(row, configuredMaxAttempts),
+    };
   }
   const terminal = isTerminal(row);
   // An engine-settled step has no job. While its next look is not due it reads as
@@ -1569,9 +1586,15 @@ async function projectFailure(
   row: AdmissionStepRow,
   reason: string,
   owner?: EngineOwner,
+  facts?: Readonly<Record<string, string>>,
 ): Promise<void> {
   await requireEngineOwner(transaction, row.runId, owner);
   const failure = failureProjection(reason);
+  const stepError = JSON.stringify({
+    ...facts,
+    code: failure.code,
+    message: failure.message,
+  });
   const ownerPredicate = owner
     ? `and exists (
          select 1
@@ -1635,12 +1658,12 @@ async function projectFailure(
         row.runId,
         owner.token,
         owner.generation,
-        JSON.stringify({ code: failure.code, message: failure.message }),
+        stepError,
       ]
       : [
         row.organizationId,
         row.runStepId,
-        JSON.stringify({ code: failure.code, message: failure.message }),
+        stepError,
       ],
   );
   await projectRunEnd(
@@ -1973,6 +1996,7 @@ async function admitEngineStep(
         row,
         `${result.code}:${result.message}`,
         owner,
+        result.facts,
       );
       return { key, terminal: true };
     }
@@ -2562,6 +2586,9 @@ export function createBakeryPostgresWorkflowRepository(options: {
           throw new StandardError({ code: "STATE_CONFLICT" });
         }
         if (row.jobId !== null) {
+          if (awaitsFileProbe(row)) {
+            return { key, terminal: false, jobId: row.jobId };
+          }
           await admitRepositoryExecutionJob(
             transaction,
             row.organizationId,

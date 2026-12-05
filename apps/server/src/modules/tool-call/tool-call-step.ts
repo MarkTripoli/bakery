@@ -42,6 +42,7 @@ import {
   withoutServerFileMarker,
 } from "./returned-file.ts";
 import { reportedToolCostMicroUsd } from "../work/budget.ts";
+import { type FileRefusal, refusedFile } from "../execution/refused-file.ts";
 
 /**
  * The `tool.call` step (#435, docs/technical-design/25-one-engine.md 15.4): one
@@ -769,17 +770,16 @@ export function createToolCallStepRunner(
   async function probeVerdictOf(
     organizationId: string,
     versionId: string,
-  ): Promise<{ status: string; reason: string | null }> {
+  ): Promise<{ status: string } & FileRefusal> {
     return await withPgTransaction(deps.database, async (tx) => {
-      const found = await tx.query<
-        { status: string; reason: string | null }
-      >(
-        `select publication_status as status, refused_reason as reason
+      const found = await tx.query<{ status: string } & FileRefusal>(
+        `select publication_status as status, refused_reason as reason,
+                refused_rule_type as rule
            from bakery.artifact_versions
           where organization_id = $1 and id = $2`,
         [organizationId, versionId],
       );
-      return found.rows[0] ?? { status: "refused", reason: null };
+      return found.rows[0] ?? { status: "refused", reason: null, rule: null };
     });
   }
 
@@ -833,10 +833,11 @@ export function createToolCallStepRunner(
       );
       if (verdict.status === "staged") return { kind: "pending" };
       if (verdict.status === "refused") {
-        return afterPaidSend(toolCallFailed(
-          "TOOL_CALL_FILE_PROBE_REFUSED",
-          verdict.reason ?? "The probe refused the file the tool returned.",
-        ));
+        return afterPaidSend({
+          kind: "failed",
+          code: "TOOL_CALL_FILE_PROBE_REFUSED",
+          ...refusedFile(verdict),
+        });
       }
       return {
         kind: "completed",

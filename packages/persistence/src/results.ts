@@ -5,6 +5,8 @@ import { appendAttemptEvent } from "./event-journal.ts";
 import type { AttemptRow, RequestMetadata } from "./types.ts";
 import { IDEMPOTENCY_REPLAY_TTL_SECONDS } from "./constants.ts";
 
+type FinishedAttempt = Pick<AttemptRow, "organizationId" | "id" | "jobId">;
+
 export type LeaseRenewalReplay = {
   requestDigest: string;
   response: unknown;
@@ -102,7 +104,7 @@ export type ResultsRepository = {
     status: "completed" | "failed" | "canceled";
   }): Promise<boolean>;
   finalizeRunStep(options: {
-    attempt: AttemptRow;
+    attempt: FinishedAttempt;
     status: "completed" | "failed" | "canceled";
     input: Record<string, unknown>;
     principalId: string;
@@ -292,7 +294,7 @@ export function carriesPlanRuntime(snapshot: unknown): boolean {
 async function finalizeRunStep(
   transaction: PgTransactionClient,
   options: {
-    attempt: AttemptRow;
+    attempt: FinishedAttempt;
     status: "completed" | "failed" | "canceled";
     input: Record<string, unknown>;
     principalId: string;
