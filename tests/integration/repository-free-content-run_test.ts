@@ -1767,26 +1767,43 @@ Deno.test("permanently deleting the target does not open its decision to a perso
     const { folderId } = await targetDesk(fixture);
     const plan = await putPlan(fixture, "The old plan.");
     const dana = await addMember(fixture, "dana", "developer");
-    const task = await targetedTask(fixture, plan);
-    await runToPublish(fixture, task, async () => {
-      await expectJson(
-        await apiCall(
-          fixture,
-          fixture,
-          "POST",
-          `/v1/storage/folders/${folderId}/restriction`,
-          { body: { restricted: true } },
-        ),
-        200,
-      );
-      await removeForGood(fixture, plan);
-      const open = await openApproval(fixture, task, dana.cookie);
-      assertEquals(
-        await refusalsOf(fixture, open, dana.cookie),
-        Array(3).fill([403, "target_hidden"]),
-      );
-      assertEquals(await openApproval(fixture, task, dana.cookie), open);
-    });
+    const task = (await expectJson<{ id: string }>(
+      await targetTask(
+        fixture,
+        { fileId: plan.id, baseVersionId: plan.currentVersionId },
+        dana.cookie,
+      ),
+      201,
+    )).id;
+    await runToPublish(
+      fixture,
+      task,
+      async () => {
+        await expectJson(
+          await apiCall(
+            fixture,
+            fixture,
+            "POST",
+            `/v1/storage/folders/${folderId}/restriction`,
+            { body: { restricted: true } },
+          ),
+          200,
+        );
+        await removeForGood(fixture, plan);
+        const open = await openApproval(fixture, task, dana.cookie);
+        assertEquals(
+          await refusalsOf(fixture, open, dana.cookie),
+          Array(3).fill([403, "target_hidden"]),
+        );
+        assertEquals(await openApproval(fixture, task, dana.cookie), open);
+        await fixture.pgDatabase.query(
+          `update bakery.organization_memberships set role = 'admin'
+            where organization_id = $1 and principal_id = $2`,
+          [fixture.organizationId, dana.principalId],
+        );
+      },
+      dana.cookie,
+    );
     assertEquals((await readTarget(fixture, task)).fileState, "removed");
   }, { env: presetBudgetEnv }));
 
