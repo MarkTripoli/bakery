@@ -1,3 +1,4 @@
+import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
 import { MAX_DOCUMENT_PHASES, VERDICT_LINE_RULE } from "./artifact-kinds.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
@@ -54,8 +55,6 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
 const PHASE_HEADINGS =
   'Start each phase with a heading written "## Phase 1: Title", numbered from 1 with no gaps, at most twelve phases.';
 
-const READ_ONLY_TOOLS = Object.freeze(["read", "grep", "glob"]);
-
 export const DELIVER_OUTPUT_KINDS = Object.freeze(
   {
     questions: "bakery-research-questions",
@@ -93,7 +92,7 @@ function writer(
       prompt: role === "reviewer" ? `${prompt} ${VERDICT_LINE_RULE}` : prompt,
       ...reads,
       ...budget,
-      allowedTools: READ_ONLY_TOOLS,
+      allowedTools: FREEFORM_READ_ONLY_TOOLS,
     }),
   });
 }

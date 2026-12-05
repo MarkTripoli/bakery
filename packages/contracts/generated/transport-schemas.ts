@@ -842,7 +842,7 @@ const transportSchemas = {
           "description": "Complete definition of the new kind version: its key, name, description, whether it is text, the facts the engine may read and the platform rule types it composes. It contains declarations only; there is no field that accepts code, a script or a URL, which is what keeps customer logic out of the publication path."
         }
       ],
-      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, readableBy?: any|writers (writers documents are never given to a reviewer step), facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
+      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, readableBy?: any|writers (writers documents are never given to a reviewer step), facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|numberedScenes|statedVerdict|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
       "rules": [
         "Idempotency-Key required. Admin only. The server assigns revision = expectedRevision + 1 and never accepts a client revision. The path organization and kind key must be the caller's own, otherwise the answer is RESOURCE_NOT_FOUND; a key that does not exist yet is created by the first publication at revision 1. A stale expectedRevision is PRECONDITION_FAILED and writes nothing. Publication is audited as artifactKindVersions.create and announced as artifactKinds.published. A definition must stay within 65,536 canonical bytes so every publisher reports the same digest for the same definition."
       ],
@@ -10445,6 +10445,36 @@ const transportSchemas = {
             "maxLength": 1200
           },
           "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit."
+        },
+        {
+          "name": "extraTurnAfter",
+          "type": "enum(turns|cost|time|missing|unreadable|off_path)",
+          "required": false,
+          "description": "On the one extra turn a stopped seat gets, why its previous turn stopped without a valid handoff."
+        },
+        {
+          "name": "ifStuck",
+          "type": "enum(extra_turn|escalate|fail)",
+          "required": false,
+          "description": "What the team does if this turn stops without a valid handoff; absent on runs admitted before teams handled stuck seats."
+        },
+        {
+          "name": "escalation",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 64
+          },
+          "description": "When ifStuck is escalate, the seat that would then decide how the run ends."
+        },
+        {
+          "name": "stuckSeat",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 64
+          },
+          "description": "On a deciding visit reached because a seat got stuck twice, that seat."
         }
       ]
     },
@@ -24045,7 +24075,11 @@ const transportSchemas = {
         "deciding",
         "gatedFor",
         "gatedForExit",
-        "phase"
+        "phase",
+        "extraTurn",
+        "ifStuck",
+        "escalation",
+        "stuckSeat"
       ],
       "fieldTypes": {
         "loop": "enum(repeat|forEach|route)",
@@ -24054,13 +24088,21 @@ const transportSchemas = {
         "deciding": "boolean",
         "gatedFor": "string",
         "gatedForExit": "boolean",
-        "phase": "DocumentPhase"
+        "phase": "DocumentPhase",
+        "extraTurn": "boolean",
+        "ifStuck": "enum(extra_turn|escalate|fail)",
+        "escalation": "string",
+        "stuckSeat": "string"
       },
       "optionalFields": [
         "deciding",
         "gatedFor",
         "gatedForExit",
-        "phase"
+        "phase",
+        "extraTurn",
+        "ifStuck",
+        "escalation",
+        "stuckSeat"
       ],
       "nullableFields": [],
       "description": "One loop a run step sits in and which time round it this is.",
@@ -24071,7 +24113,11 @@ const transportSchemas = {
         "deciding": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
         "gatedFor": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
         "gatedForExit": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
-        "phase": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop."
+        "phase": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+        "extraTurn": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+        "ifStuck": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+        "escalation": "When ifStuck is escalate, the seat that would then decide.",
+        "stuckSeat": "On a deciding turn reached because a seat got stuck twice, that seat."
       }
     },
     "RunStepHandoffManifest": {
@@ -25632,6 +25678,7 @@ const transportSchemas = {
         "limitStop",
         "seatWait",
         "seatLimitStop",
+        "seatStuckStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
         "currentPhase",
@@ -25672,6 +25719,7 @@ const transportSchemas = {
         "limitStop": "RunLimitStop|null",
         "seatWait": "RunSeatWait|null",
         "seatLimitStop": "boolean",
+        "seatStuckStop": "boolean",
         "agentWaitReason": "enum(agent_not_enabled)",
         "agentWaitAgentKey": "string|null",
         "agentWaitMachines": "AgentWaitMachine[]"
@@ -25710,6 +25758,7 @@ const transportSchemas = {
         "limitStop",
         "seatWait",
         "seatLimitStop",
+        "seatStuckStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
         "currentPhase",
@@ -25721,6 +25770,7 @@ const transportSchemas = {
         "workflowStop": "The stop ledger entry of a canceled run that a workflow.stop step ended: that step's id and the stop's reason; null otherwise. Served on the run read.",
         "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
+        "seatStuckStop": "True when this failed run ended because a team seat got stuck twice and no other seat could decide. Served on the run read.",
         "budgetSummary": "Join budget_accounts + outstanding reservations for this run and the applicable installation period under one consistent read snapshot.",
         "workspaceBaseSha": "Base commit reported by the first completed harness step of this run: the step's output baseSha when it is a git SHA, else null. Read from run_steps joined to jobs by harness action; never written to workflow_runs.",
         "blockedReason": "snapshot.admission.reason of the run while status is blocked; null otherwise.",
@@ -25735,6 +25785,7 @@ const transportSchemas = {
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
         "stage": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
         "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+        "seatStuckStop": "Whether the run failed because a team seat got stuck twice and no other seat could decide. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",
         "taskId": "Task UUID for workflow runs; null for skill import runs.",
         "workflowVersionId": "Workflow version UUID for workflow runs; null for skill import runs.",
@@ -33781,7 +33832,7 @@ const transportSchemas = {
       "fieldTypes": {
         "sessionId": "uuid",
         "organizationId": "uuid",
-        "applicationId": "uuid",
+        "applicationId": "uuid|null",
         "jobId": "uuid",
         "taskId": "uuid|null",
         "runStepId": "uuid|null",
@@ -33850,7 +33901,7 @@ const transportSchemas = {
       "fieldTypes": {
         "streamId": "uuid",
         "organizationId": "uuid",
-        "applicationId": "uuid",
+        "applicationId": "uuid|null",
         "repositoryId": "uuid|null",
         "jobId": "uuid",
         "taskId": "uuid|null",
@@ -43084,7 +43135,8 @@ const transportSchemas = {
         "savedFileId",
         "savedFileName",
         "savedVersionId",
-        "savedRevision"
+        "savedRevision",
+        "maySave"
       ],
       "fieldTypes": {
         "fileId": "uuid",
@@ -43099,7 +43151,8 @@ const transportSchemas = {
         "savedFileId": "uuid|null",
         "savedFileName": "string|null",
         "savedVersionId": "uuid|null",
-        "savedRevision": "integer|null"
+        "savedRevision": "integer|null",
+        "maySave": "boolean"
       },
       "nullableFields": [
         "fileName",
@@ -43126,7 +43179,8 @@ const transportSchemas = {
         "savedFileId": "The file the result was saved to; null until saved, or when the reader cannot view it.",
         "savedFileName": "Name of the file the result was saved to; null with savedFileId.",
         "savedVersionId": "The version that holds the saved result; null with savedFileId.",
-        "savedRevision": "Revision number of the saved version; null with savedVersionId."
+        "savedRevision": "Revision number of the saved version; null with savedVersionId.",
+        "maySave": "Whether the reader can see the target file and may change it, so may save the result into it."
       }
     },
     "ApprovalRoute": {
@@ -43136,6 +43190,7 @@ const transportSchemas = {
         "deciding",
         "fromSeat",
         "fromSeatTitle",
+        "fromSeatStuck",
         "fromSummary",
         "fromStepKey",
         "targets",
@@ -43149,6 +43204,7 @@ const transportSchemas = {
         "deciding": "boolean",
         "fromSeat": "string|null",
         "fromSeatTitle": "string|null",
+        "fromSeatStuck": "boolean",
         "fromSummary": "string|null",
         "fromStepKey": "string|null",
         "targets": "ApprovalRouteTarget[]",
@@ -43156,7 +43212,9 @@ const transportSchemas = {
         "deciders": "ApprovalDecider[]",
         "fromDocuments": "ApprovalRouteDocument[]"
       },
-      "optionalFields": [],
+      "optionalFields": [
+        "fromSeatStuck"
+      ],
       "nullableFields": [
         "fromSeat",
         "fromSeatTitle",
@@ -43168,9 +43226,10 @@ const transportSchemas = {
       "fieldDescriptions": {
         "seat": "Identifier of the seat the person answers as.",
         "seatTitle": "The seat's plain name: its id with the first letter capitalized and hyphens and underscores as spaces.",
-        "deciding": "True on the visit after the team used up its handoffs, when only exits are offered.",
+        "deciding": "True on the visit where the team has to end, because its handoffs are used up or a seat got stuck; only exits are offered.",
         "fromSeat": "Seat that handed the work in; null on the first visit, when the work comes from the task.",
         "fromSeatTitle": "Plain name of fromSeat; null on the first visit.",
+        "fromSeatStuck": "True on a deciding visit reached because fromSeat got stuck twice and handed nothing on.",
         "fromSummary": "The previous seat's handover note, in full; null on the first visit.",
         "fromStepKey": "Run step key of the previous seat's visit, so a reader can list its documents; null on the first visit.",
         "targets": "Where the person may send the work, seats first in route order and then exits.",

@@ -539,13 +539,13 @@ export const FIXED_CODING_REVIEWED_PRESET: WorkflowPresetDefinition = Object
 const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
   Object.freeze({
     "deliver-oneshot":
-      "91e0b7a99fc6ece68dcb22537ac0eb21c40470b5efc0aadc009171a66d65b1c4",
+      "f90169a2e1cc79dea07714ad94aa52eb10713b580ab21068adf6ca60d7222332",
     "deliver-lean":
-      "3aa5c035284c5b575ead35c2082731831bf0cda8701973b3ef375d36a430380f",
+      "012d40847cb08f92c5883b9935219935e88db5adeef721feaf5ef240b579dcd1",
     "deliver-full":
-      "487966debe3f577a48a8246f2aba7a90f770766f49161c0740ca380aecb60d8a",
+      "1fae1e8f6e9e2d8d5a7538ac3663b32f280a9211f0b0b4b79de5b81662d4a34c",
     "deliver-prd":
-      "05b255f2a506aa42e091a4fe4df1c568de895df11a0524a928dc8cb7102fb3c0",
+      "47fd7ea4659f20e81ceccd3d0c7ed68a30f131253590f8dc964087c0f9814d63",
   });
 
 const DELIVER_NAME_KEYS: Readonly<Record<DeliverTemplateId, string>> = Object
@@ -560,7 +560,7 @@ function deliverPreset(id: DeliverTemplateId): WorkflowPresetDefinition {
   const spec = deliverTemplateDefinition(id);
   return Object.freeze({
     id,
-    revision: 3,
+    revision: 4,
     slug: `preset:${id}`,
     nameKey: DELIVER_NAME_KEYS[id],
     defaultBudgetLimitUsd: "60.00",
@@ -574,11 +574,11 @@ function deliverPreset(id: DeliverTemplateId): WorkflowPresetDefinition {
 function contentFactoryPreset(): WorkflowPresetDefinition {
   return Object.freeze({
     id: "content-factory",
-    revision: 2,
+    revision: 4,
     slug: "preset:content-factory",
     nameKey: "workflowPresets.contentFactory.name",
     defaultBudgetLimitUsd: "10.00",
-    digest: "ad5fe1e616f678a90cf4ad751b9f80d9c386f7dd3ec32742e26cc354abcfe4f2",
+    digest: "6f6bd5e023e1810e216254c4fa4b6d29a7a734069ac3f48d2e9ca7c58f78be81",
     sourceYaml: JSON.stringify(CONTENT_FACTORY_DEFINITION, null, 2),
     spec: CONTENT_FACTORY_DEFINITION,
     stages: Object.freeze([]),
@@ -588,11 +588,11 @@ function contentFactoryPreset(): WorkflowPresetDefinition {
 function videoFactoryPreset(): WorkflowPresetDefinition {
   return Object.freeze({
     id: "video-factory",
-    revision: 1,
+    revision: 2,
     slug: "preset:video-factory",
     nameKey: "workflowPresets.videoFactory.name",
     defaultBudgetLimitUsd: "20.00",
-    digest: "3115f999aaa09498ee7d1ccb814d78c96488e456474f1c4ab90749387c23298e",
+    digest: "3c03160440e5bc745096a5fc6ec1118f117d4a186aa532905fc27a937498f45a",
     sourceYaml: JSON.stringify(VIDEO_FACTORY_DEFINITION, null, 2),
     spec: VIDEO_FACTORY_DEFINITION,
     stages: Object.freeze([]),

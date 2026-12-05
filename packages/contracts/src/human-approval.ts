@@ -94,7 +94,10 @@ export const HumanApprovalRouteSchema = z.object({
     "Every name this visit may hand the work to; only exits on a deciding visit.",
   ),
   deciding: z.boolean().optional().describe(
-    "True on the visit after the team used up its handoffs; it has to pick an exit.",
+    "True on the visit where the team has to end: its handoffs are used up or a seat got stuck. It has to pick an exit.",
+  ),
+  stuckSeat: z.string().max(64).optional().describe(
+    "On a deciding visit reached because a seat got stuck twice, that seat.",
   ),
   pingPongWith: z.string().max(64).optional().describe(
     "On a deciding visit reached through a pair passing work back and forth, the seat the refused handoff named.",

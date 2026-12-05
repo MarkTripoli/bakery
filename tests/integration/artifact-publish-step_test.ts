@@ -1,5 +1,8 @@
 import { assertEquals } from "@std/assert";
-import { createArtifactPublishStepRunner } from "../../apps/server/src/modules/work/artifact-publish-step.ts";
+import {
+  createArtifactPublishStepRunner,
+  judgePublication,
+} from "../../apps/server/src/modules/work/artifact-publish-step.ts";
 import type { EngineStepRequest } from "../../apps/server/src/modules/workflow-adapter/engine-steps.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { openSocketFixture } from "../helpers/events-socket.ts";
@@ -49,14 +52,21 @@ Deno.test("a publish step finishes on its own work item's stored version and ref
     };
 
     const reference = await referenceTo(own);
-    assertEquals(await runner.run(step(reference)), {
-      kind: "completed",
-      output: { artifact: reference },
-    });
-    assertEquals(await runner.run(step(reference)), {
-      kind: "completed",
-      output: { artifact: reference },
-    });
+    assertEquals(
+      judgePublication(run.taskId, reference, {
+        ...await stored(own),
+        task_id: run.taskId,
+      }),
+      { kind: "completed", output: { artifact: reference } },
+    );
+    assertEquals(
+      await outcome(reference),
+      "PUBLISH_NOT_APPROVED_BY_PERSON",
+    );
+    assertEquals(
+      await outcome(reference),
+      "PUBLISH_NOT_APPROVED_BY_PERSON",
+    );
     assertEquals(
       await outcome({ ...reference, sha256: "f".repeat(64) }),
       "PUBLISH_ARTIFACT_MISMATCH",

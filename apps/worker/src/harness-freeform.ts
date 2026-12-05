@@ -17,6 +17,11 @@ import {
   type WorkflowRouteHandoff,
   WorkflowRouteHandoffSchema,
 } from "../../../packages/contracts/src/workflow-compiler/mod.ts";
+import {
+  type RouteStuckCause,
+  routeStuckFaultCode,
+  UNJUDGED_LIMIT_FAULT_CODE,
+} from "../../../packages/contracts/src/workflow-interpreter/route-stuck.ts";
 import { type ArtifactRef, WorkerRequestError } from "./client.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import { harnessFault, sha256Hex } from "./harness-common.ts";
@@ -51,11 +56,34 @@ export type FreeformRoute = Readonly<{
   gatedFor?: string;
   fromSeat?: string;
   fromSummary?: string;
+  extraTurnAfter?: RouteStuckCause;
+  ifStuck?: "extra_turn" | "escalate" | "fail";
+  escalation?: string;
+  stuckSeat?: string;
 }>;
+
+const STOPPED_TURN: Readonly<Record<RouteStuckCause, string>> = {
+  turns: "it reached its turn limit before handing the work on",
+  cost: "it reached its cost limit before handing the work on",
+  time: "it reached its time limit before handing the work on",
+  missing: "it ended without a handoff block",
+  unreadable: "its handoff block could not be read",
+  off_path: "its handoff named a path this seat does not have",
+};
+
+function stoppedBefore(route: FreeformRoute): string {
+  return route.extraTurnAfter === undefined
+    ? ""
+    : `\n\nYour last turn was stopped: ${
+      STOPPED_TURN[route.extraTurnAfter]
+    }. This is one more turn. Finish the work or hand it on now.`;
+}
 
 function receivedFrom(route: FreeformRoute): string {
   if (route.fromSeat === undefined) return "";
-  const handed = route.gatedFor !== undefined
+  const handed = route.stuckSeat !== undefined
+    ? `had handed this work to "${route.stuckSeat}"`
+    : route.gatedFor !== undefined
     ? `tried to hand this work to "${route.gatedFor}", which only opens once you have had your turn`
     : route.pingPongWith === undefined
     ? "handed this work to you"
@@ -65,7 +93,9 @@ function receivedFrom(route: FreeformRoute): string {
 
 function turnTaken(route: FreeformRoute): string {
   if (!route.deciding) return "Hand the work on by ending";
-  const spent = route.pingPongWith === undefined
+  const spent = route.stuckSeat !== undefined
+    ? `The "${route.stuckSeat}" seat got stuck twice`
+    : route.pingPongWith === undefined
     ? "The team has used all its handoffs"
     : "Those two seats have passed the work between them as often as the team allows";
   return `${spent}, so you decide how this ends. End`;
@@ -77,7 +107,7 @@ function withRoutePrompt(
 ): string {
   if (route === undefined) return prompt;
   return [
-    `${prompt}${receivedFrom(route)}`,
+    `${prompt}${receivedFrom(route)}${stoppedBefore(route)}`,
     "",
     `You are the "${route.seat}" seat of a team. ${
       turnTaken(route)
@@ -93,22 +123,24 @@ function withRoutePrompt(
 
 const HANDOFF_BLOCK = /^```handoff[ \t]*\r?\n([\s\S]*?)\r?\n```[ \t]*$/gm;
 
-function readHandoff(
-  answer: string,
-  route: FreeformRoute,
-): WorkflowRouteHandoff | undefined {
+type ReadHandoff =
+  | Readonly<{ handoff: WorkflowRouteHandoff }>
+  | Readonly<{ cause: "missing" | "unreadable" | "off_path" }>;
+
+function readHandoff(answer: string, route: FreeformRoute): ReadHandoff {
   const block = [...answer.matchAll(HANDOFF_BLOCK)].at(-1)?.[1];
-  if (block === undefined) return undefined;
+  if (block === undefined) return { cause: "missing" };
   let value: unknown;
   try {
     value = JSON.parse(block);
   } catch {
-    return undefined;
+    return { cause: "unreadable" };
   }
   const parsed = WorkflowRouteHandoffSchema.safeParse(value);
-  return parsed.success && route.handsTo.includes(parsed.data.to)
-    ? parsed.data
-    : undefined;
+  if (!parsed.success) return { cause: "unreadable" };
+  return route.handsTo.includes(parsed.data.to)
+    ? { handoff: parsed.data }
+    : { cause: "off_path" };
 }
 
 /** The most time one freeform session may be given, whatever the step asks. */
@@ -302,26 +334,40 @@ function seatName(seat: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+const LIMIT_CAUSE = {
+  max_turns: "turns",
+  max_cost: "cost",
+  timeout: "time",
+} as const;
+
 function unhandedFault(
   route: FreeformRoute,
   stop: FreeformStop | undefined,
+  read: ReadHandoff | undefined,
   limits: FreeformLimits,
 ): ExecutionOutcome {
   const paths = route.handsTo.join(", ");
   const kept = "What it wrote is kept.";
+  const judged = route.ifStuck !== undefined;
   if (stop === undefined || stop === "canceled") {
+    const cause = judged && read !== undefined && "cause" in read
+      ? read.cause
+      : undefined;
     return harnessFault(
-      "FREEFORM_HANDOFF_INVALID",
+      cause === undefined
+        ? "FREEFORM_HANDOFF_INVALID"
+        : routeStuckFaultCode(cause),
       `The "${route.seat}" seat did not hand the work to one of: ${paths}. ${kept}`,
       500,
-      true,
+      cause === undefined,
     );
   }
+  const next = judged ? "" : " Raise the seat's limit, then start a new run.";
   return harnessFault(
-    "FREEFORM_HANDOFF_CAPPED",
+    judged ? routeStuckFaultCode(LIMIT_CAUSE[stop]) : UNJUDGED_LIMIT_FAULT_CODE,
     `Bakery stopped the ${seatName(route.seat)} seat: ${
       stopReason(stop, limits)
-    } before handing the work on. Raise the seat's limit, then start a new run. ${kept}`,
+    } before handing the work on.${next} ${kept}`,
     500,
     false,
   );
@@ -422,11 +468,14 @@ export async function freeformOutcome(options: {
     );
   }
   const { route } = options;
-  const handoff = route === undefined || options.stop === "canceled"
+  const read = route === undefined || options.stop === "canceled"
     ? undefined
     : readHandoff(options.answer, route);
+  const handoff = read !== undefined && "handoff" in read
+    ? read.handoff
+    : undefined;
   if (route !== undefined && handoff === undefined) {
-    return unhandedFault(route, options.stop, options.limits);
+    return unhandedFault(route, options.stop, read, options.limits);
   }
   const result: JsonValue = {
     sessionId: options.assignment.agentSessionId!,

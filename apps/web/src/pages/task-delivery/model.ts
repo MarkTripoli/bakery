@@ -1,3 +1,5 @@
+import { REVIEW_LOOP_LIMITS } from "@bakery/contracts/review-evidence";
+import type { MoreTriesPhase } from "./use-more-tries.ts";
 // The delivery section's view model: what the four delivery reads (checks,
 // review cycles, review findings, delivery decisions) and the revision's commit
 // say, as plain data. No copy and no React, so one unit test proves the rules.
@@ -1329,6 +1331,23 @@ function mergeNow(
         mayMerge: merge.startable,
       };
   }
+}
+
+export function moreTriesRoom(now: NowCard): number {
+  if (now.kind === "limit") return now.room;
+  if (now.kind === "stopped" && now.reason === "repair_cycles_exhausted") {
+    return REVIEW_LOOP_LIMITS.maxRepairCyclesCeiling - now.max;
+  }
+  return 0;
+}
+
+export function offersMoreTries(
+  now: NowCard,
+  mayGiveMoreTries: boolean,
+  phase: MoreTriesPhase,
+): boolean {
+  return mayGiveMoreTries && moreTriesRoom(now) >= 1 &&
+    phase !== "notStopped" && phase !== "forbidden";
 }
 
 export const stoppedAtLimit = (stop: DeliveryInput["limitStop"]): boolean =>

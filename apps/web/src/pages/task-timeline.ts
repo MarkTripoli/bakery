@@ -1,4 +1,10 @@
+import {
+  ROUTE_LIMIT_FAULT_CODES,
+  type RouteStuckCause,
+  routeStuckCause,
+} from "@bakery/contracts/route-stuck";
 import type { Translator } from "@bakery/i18n";
+import { PublishRefusalCodeSchema } from "@bakery/contracts/publish-refusals";
 import type { RunStepListResponse } from "../api/client.ts";
 import { capitalized, stepName } from "./task-step-approval/model.ts";
 
@@ -14,6 +20,7 @@ export type TimelineRow = {
   description?: string;
   phaseTitle?: string;
   gateNote?: string;
+  turnNote?: string;
   id: string;
   status?:
     | "queued"
@@ -268,9 +275,209 @@ export function mergeByTime<Step extends Dated, Extra extends Dated>(
   return [...merged, ...waiting];
 }
 
+export function publishRefusal(
+  step: Pick<RunStep, "error">,
+): string | undefined {
+  const error = step.error as
+    | { code?: unknown; message?: unknown }
+    | null
+    | undefined;
+  return PublishRefusalCodeSchema.safeParse(error?.code).success &&
+      typeof error?.message === "string"
+    ? error.message
+    : undefined;
+}
+
+const WORKER_FILE_NAME = /^freeform-[0-9a-f-]{36}-\d+\.md$/;
+
+export function artifactPaneTitle(
+  pane: Readonly<{ draftLabel?: string; name?: string; stepName?: string }>,
+): string | undefined {
+  if (pane.draftLabel !== undefined) return pane.draftLabel;
+  return pane.name === undefined || WORKER_FILE_NAME.test(pane.name)
+    ? pane.stepName
+    : pane.name;
+}
+
+const TRANSCRIPT_NAME = /^output-transcript\//;
+const BRIEF_NAME = /^task-brief-.+\.json$/;
+
+export function runArtifactsInStepOrder<
+  Artifact extends Readonly<{ name: string; createdAt: string }>,
+>(artifacts: readonly Artifact[]): Artifact[] {
+  const ordered = artifacts.filter((artifact) =>
+    !TRANSCRIPT_NAME.test(artifact.name)
+  ).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const newestBrief = ordered.filter((artifact) =>
+    BRIEF_NAME.test(artifact.name)
+  ).at(-1);
+  return ordered.filter((artifact) =>
+    !BRIEF_NAME.test(artifact.name) || artifact === newestBrief
+  );
+}
+
+export type RunArtifactCard = Readonly<{
+  hidden: boolean;
+  name: string | undefined;
+  published: boolean;
+}>;
+
+export function runArtifactCard(
+  artifact: Readonly<{ name: string }>,
+  version:
+    | Readonly<{ runStepId: string | null; metadata?: unknown }>
+    | undefined,
+  runs: readonly NamedRunSteps[],
+  stepNames:
+    | readonly Readonly<{ stepKey: string; label: string }>[]
+    | undefined,
+): RunArtifactCard {
+  if (TRANSCRIPT_NAME.test(artifact.name)) {
+    return { hidden: true, name: undefined, published: false };
+  }
+  const source = (version?.metadata as
+    | { publishedFromVersionId?: unknown }
+    | null
+    | undefined)?.publishedFromVersionId;
+  if (typeof source === "string") {
+    return { hidden: false, name: artifact.name, published: true };
+  }
+  return {
+    hidden: false,
+    name: artifactPaneTitle({
+      ...artifactStepTitle(version?.runStepId ?? null, runs, stepNames),
+      name: artifact.name,
+    }),
+    published: false,
+  };
+}
+
+export type NamedRunSteps = Readonly<{
+  steps: readonly Pick<RunStep, "id" | "stepKey">[];
+  labels: ReadonlyMap<string, string>;
+}>;
+
+export function artifactStepTitle(
+  runStepId: string | null,
+  runs: readonly NamedRunSteps[],
+  drafts: readonly Readonly<{ stepKey: string; label: string }>[] | undefined,
+): { draftLabel: string | undefined; stepName: string | undefined } {
+  for (const run of runStepId === null ? [] : runs) {
+    const made = run.steps.find((step) => step.id === runStepId);
+    if (made === undefined) continue;
+    return {
+      draftLabel: drafts?.find((draft) => draft.stepKey === made.stepKey)
+        ?.label,
+      stepName: run.labels.get(made.id),
+    };
+  }
+  return { draftLabel: undefined, stepName: undefined };
+}
+
+const LEADING_CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+:\s*/;
+const TRAILING_CODE = /\s*\([A-Za-z0-9]+_[A-Za-z0-9_]+\)(?=[.!?]?\s*$)/;
+const BARE_CODE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;
+const RAW_FIELDS = /(?:\s+[a-z][a-z0-9]*(?:_[a-z0-9]+)+=\S*)+\s*$/;
+const RETRY_LOG = /\s*api_retry_events=[\s\S]*$/;
+
+function storedFaultText(error: unknown): string | undefined {
+  const fault = error as
+    | { message?: unknown; detail?: unknown }
+    | null
+    | undefined;
+  if (typeof fault?.message === "string") return fault.message;
+  return typeof fault?.detail === "string" ? fault.detail : undefined;
+}
+
+export function plainStepReason(
+  step: Pick<RunStep, "error">,
+): string | undefined {
+  const message = storedFaultText(step.error);
+  if (message === undefined) return undefined;
+  const plain = message.replace(RETRY_LOG, "").replace(RAW_FIELDS, "")
+    .replace(LEADING_CODE, "").replace(TRAILING_CODE, "")
+    .trim();
+  return plain.length === 0 || BARE_CODE.test(plain)
+    ? undefined
+    : plain.slice(0, 2000);
+}
+
+export type EndedRunLine =
+  | Readonly<{ kind: "canceled" }>
+  | Readonly<{ kind: "seatCapped" }>
+  | Readonly<{ kind: "reason"; text: string }>
+  | Readonly<{ kind: "none" }>;
+
+export function endedRunLine(
+  run: Readonly<{ status: "failed" | "canceled"; seatLimitStop: boolean }>,
+  steps: readonly Pick<RunStep, "status" | "error">[],
+  content: boolean,
+): EndedRunLine {
+  if (run.status === "canceled") return { kind: "canceled" };
+  if (run.seatLimitStop) return { kind: "seatCapped" };
+  const failedStep = content
+    ? steps.find((step) => step.status === "failed")
+    : undefined;
+  const text = failedStep
+    ? publishRefusal(failedStep) ?? plainStepReason(failedStep)
+    : undefined;
+  return text === undefined ? { kind: "none" } : { kind: "reason", text };
+}
+
+function faultCodeOf(step: Pick<RunStep, "error">): string {
+  const code = (step.error as { code?: unknown } | null | undefined)?.code;
+  return typeof code === "string" ? code : "";
+}
+
 function reachedSeatLimit(step: Pick<RunStep, "error">): boolean {
-  return (step.error as { code?: unknown } | null | undefined)?.code ===
-    "FREEFORM_HANDOFF_CAPPED";
+  return ROUTE_LIMIT_FAULT_CODES.includes(faultCodeOf(step));
+}
+
+function stoppedTurnLine(t: Translator, cause: RouteStuckCause): string {
+  return cause === "turns" || cause === "cost" || cause === "time"
+    ? t("tasks.run.stuck.limit", { limit: cause })
+    : t("tasks.run.stuck.handoff", { reason: cause });
+}
+
+export type StuckTurn = Readonly<{
+  badge?: string;
+  note?: string;
+  failure?: string;
+}>;
+
+export function stuckTurnOf(t: Translator, step: RunStep): StuckTurn {
+  const turn = step.passes?.filter((pass) => pass.loop === "route").at(-1);
+  const looped = loopedStep(step.stepKey);
+  if (turn === undefined || looped === null) return {};
+  const seat = unplacedStepTitle(t, looped.leaf);
+  const cause = step.status === "failed"
+    ? routeStuckCause(faultCodeOf(step))
+    : undefined;
+  if (cause !== undefined && turn.ifStuck !== undefined) {
+    if (turn.ifStuck === "fail") {
+      return {
+        badge: t("tasks.run.stuck.badge.stuck"),
+        failure: t("tasks.run.stuck.failed", { seat }),
+      };
+    }
+    return turn.ifStuck === "escalate" && turn.escalation !== undefined
+      ? {
+        badge: t("tasks.run.stuck.badge.stuck"),
+        note: t("tasks.run.stuck.again", {
+          seat: unplacedStepTitle(t, turn.escalation),
+        }),
+      }
+      : {
+        badge: t("tasks.run.stuck.badge.stopped"),
+        note: stoppedTurnLine(t, cause),
+      };
+  }
+  if (turn.extraTurn === true) return { note: t("tasks.run.stuck.extraTurn") };
+  return turn.stuckSeat === undefined ? {} : {
+    note: t("tasks.run.stuck.deciding", {
+      seat: unplacedStepTitle(t, turn.stuckSeat),
+    }),
+  };
 }
 
 export function stepTimelineEvents(
@@ -287,15 +494,16 @@ export function stepTimelineEvents(
     const budgetKey = budgetFaultReason(step);
     const waitingText = waiting.get(step.id);
     const stoppedTheRun = step.id === stoppedStepId;
-    const badgeSaysRunning = step.status === "running" &&
-      step.review?.phaseRound !== undefined;
+    const stuck = stuckTurnOf(t, step);
+    const badgeSays = stuck.badge !== undefined ||
+      step.status === "running" && step.review?.phaseRound !== undefined;
     return {
       id: step.id,
       title: labels.get(step.id)!,
       description: waitingText ??
         (stoppedTheRun
           ? t("tasks.run.stopped.step")
-          : badgeSaysRunning
+          : badgeSays
           ? ""
           : t(`tasks.run.step.${step.status}`)),
       ...(phaseOf(step) === undefined
@@ -304,22 +512,27 @@ export function stepTimelineEvents(
       ...(gateNoteOf(t, step) === undefined
         ? {}
         : { gateNote: gateNoteOf(t, step)! }),
-      reason: step.status !== "failed"
+      ...(stuck.note === undefined ? {} : { turnNote: stuck.note }),
+      reason: step.status !== "failed" || stuck.note !== undefined &&
+          stuck.badge !== undefined
         ? undefined
+        : stuck.failure !== undefined
+        ? stuck.failure
         : hasHarnessFault(step)
         ? t("tasks.timeline.stepFault")
         : reachedSeatLimit(step)
         ? t("tasks.timeline.seatCapped")
         : budgetKey
         ? t(budgetKey)
-        : undefined,
+        : publishRefusal(step) ?? plainStepReason(step),
       time: step.finishedAt ?? step.startedAt ?? step.createdAt,
       timeLabel: formatTime(
         step.finishedAt ?? step.startedAt ?? step.createdAt,
       ),
       status: waitingText !== undefined
         ? "waiting"
-        : stoppedTheRun
+        : stoppedTheRun || stuck.badge !== undefined &&
+            stuck.failure === undefined
         ? "blocked"
         : STEP_STATUS[step.status],
     };
