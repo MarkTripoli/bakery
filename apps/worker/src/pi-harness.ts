@@ -1044,7 +1044,7 @@ async function createPiRpcRun(options: {
   const stdoutPump = pumpHarnessOutput(
     child.stdout,
     "stdout",
-    undefined,
+    options.output,
     kills.cutLiveLeader,
     (channel, chunk) => {
       if (channel === "stdout") parser.feed(chunk);

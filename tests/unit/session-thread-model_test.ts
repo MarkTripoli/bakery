@@ -583,6 +583,13 @@ const piStdout = [
   { type: "response", id: "prompt-1", command: "prompt", success: true },
   { type: "agent_start" },
   { type: "turn_start" },
+  {
+    type: "message_end",
+    message: {
+      role: "user",
+      content: [{ type: "text", text: "What do the notes say?" }],
+    },
+  },
   { type: "message_start", message: { role: "assistant", content: [] } },
   {
     type: "message_update",
