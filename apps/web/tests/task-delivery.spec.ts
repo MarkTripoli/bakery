@@ -1038,6 +1038,9 @@ for (
       `The review of the built work asked for changes, so it can't merge. ${next}`,
     );
     await expect(now).toHaveAttribute("data-variant", "warning");
+    await expect(page.getByTestId("delivery-settled-checks"))
+      .toContainText("2 checks passed");
+    await expect(page.getByTestId("delivery-settled-review")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toBeVisible();
     await expect(page.getByRole("button", { name: "Merge", exact: true }))

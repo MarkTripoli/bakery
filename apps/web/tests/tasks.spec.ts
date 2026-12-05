@@ -2190,6 +2190,7 @@ for (const subject of ["plan", "outline"] as const) {
       createdAt: "2026-01-01T00:00:04.000Z",
       finishedAt: "2026-01-01T00:00:05.000Z",
     });
+    await quietTaskReads(page);
     await mockSession(page, {
       runStatus: "canceled",
       finishedAt: "2026-01-01T00:01:00.000Z",
