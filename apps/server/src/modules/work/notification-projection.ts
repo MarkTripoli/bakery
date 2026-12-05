@@ -4,6 +4,10 @@ import {
   type PgTransactionClient,
   registerDomainEventProjection,
 } from "@bakery/persistence";
+import {
+  ROUTE_STUCK_CAUSES,
+  routeStuckFaultCode,
+} from "@bakery/contracts/workflow-interpreter";
 import { signalInboxChanged } from "./notification-signal.ts";
 
 /**
@@ -175,6 +179,39 @@ async function write(
   }
 }
 
+async function hasLaterIteration(
+  transaction: PgTransactionClient,
+  event: DomainEventFacts,
+  stepId: string,
+): Promise<boolean> {
+  const found = await transaction.query(
+    `select 1 from bakery.run_steps as step
+       join bakery.run_steps as later
+         on later.organization_id = step.organization_id
+        and later.run_id = step.run_id and later.step_key = step.step_key
+        and later.iteration > step.iteration
+      where step.organization_id = $1 and step.id = $2
+      limit 1`,
+    [event.organizationId, stepId],
+  );
+  return found.rows.length > 0;
+}
+
+async function runGoesOnPastStoppedTurn(
+  transaction: PgTransactionClient,
+  event: DomainEventFacts,
+  stepId: string,
+): Promise<boolean> {
+  const found = await transaction.query(
+    `select 1 from bakery.run_steps
+      where organization_id = $1 and id = $2
+        and input->'route'->>'ifStuck' in ('extra_turn', 'escalate')
+        and error->>'code' = any($3::text[])`,
+    [event.organizationId, stepId, ROUTE_STUCK_CAUSES.map(routeStuckFaultCode)],
+  );
+  return found.rows.length > 0;
+}
+
 /** A step ended in failure: tell the person who started the task, on that step. */
 async function stepFailed(
   transaction: PgTransactionClient,
@@ -196,19 +233,10 @@ async function stepFailed(
   if (!(await isTopLevelTask(transaction, event.organizationId, taskId))) {
     return;
   }
-  // One notification per step, on its final failure: a failed attempt that has
-  // a later iteration of the same step is being retried, which is not news.
-  const retried = await transaction.query(
-    `select 1 from bakery.run_steps as step
-       join bakery.run_steps as later
-         on later.organization_id = step.organization_id
-        and later.run_id = step.run_id and later.step_key = step.step_key
-        and later.iteration > step.iteration
-      where step.organization_id = $1 and step.id = $2
-      limit 1`,
-    [event.organizationId, payload.stepId],
-  );
-  if (retried.rows.length > 0) return;
+  if (await hasLaterIteration(transaction, event, payload.stepId)) return;
+  if (await runGoesOnPastStoppedTurn(transaction, event, payload.stepId)) {
+    return;
+  }
   const recipients = await initiatingHuman(
     transaction,
     event.organizationId,

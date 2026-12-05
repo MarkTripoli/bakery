@@ -256,6 +256,23 @@ async function runStops(fixture: WorkerFixture, runId: string) {
   return [run.status, run.seatLimitStop, run.seatStuckStop];
 }
 
+async function outcomeNotices(fixture: WorkerFixture, runId: string) {
+  const found = await fixture.pgDatabase.query<
+    { kind: string; stepKey: string | null }
+  >(
+    `select notification.kind, step.step_key as "stepKey"
+       from bakery.notifications notification
+       left join bakery.run_steps step
+         on step.organization_id = notification.organization_id
+        and step.id = notification.target_id
+      where notification.run_id = $1
+        and notification.kind in ('step_failed', 'run_failed', 'run_completed')
+      order by notification.kind, step.step_key`,
+    [runId],
+  );
+  return found.rows.map((row) => `${row.kind} ${row.stepKey}`);
+}
+
 const dispatcher =
   (team: Awaited<ReturnType<typeof startTeam>>) => async (stepKey: string) => {
     const key = await team.engine.findNext(team.runId, team.owner);
@@ -617,6 +634,10 @@ Deno.test({
           false,
           true,
         ]);
+        assertEquals(await outcomeNotices(fixture, team.runId), [
+          "run_failed team@2.writer",
+          "step_failed team@2.writer",
+        ]);
       } finally {
         await worker.close();
       }
@@ -673,6 +694,9 @@ Deno.test({
           "completed",
           false,
           false,
+        ]);
+        assertEquals(await outcomeNotices(fixture, team.runId), [
+          "run_completed team@4.writer",
         ]);
       } finally {
         await worker.close();
@@ -737,6 +761,9 @@ Deno.test({
           (await state(fixture, team.seeded)).run.status,
           "completed",
         );
+        assertEquals(await outcomeNotices(fixture, team.runId), [
+          "run_completed team@3.reviewer",
+        ]);
       } finally {
         await worker.close();
       }
