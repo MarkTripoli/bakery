@@ -4,7 +4,9 @@ import {
   type ReactNode,
   useContext,
   useId,
+  useRef,
 } from "react";
+import { useOverflowClip } from "../use-overflow-clip.ts";
 import "../artifacts.css";
 import type { CodeLanguage } from "../code-language.ts";
 import { CodeDiff, HighlightedCode } from "../code-diff-view.tsx";
@@ -66,19 +68,30 @@ export type ArtifactViewerProps = {
   readonly "data-testid"?: string;
 };
 
-function plain(
-  content: TextContent,
-  children: ReactNode = content.text,
-): ReactNode {
+function PlainText(
+  { content, children }: { content: TextContent; children: ReactNode },
+) {
+  const box = useRef<HTMLPreElement>(null);
+  const cut = content.cut === true;
+  const clipped = useOverflowClip(box, cut, content.text);
   return (
     <pre
       dir="ltr"
+      ref={box}
       data-ui-overflow="wrap"
-      data-cut={content.cut === true ? "panel" : undefined}
+      data-cut={cut ? "panel" : undefined}
+      data-clipped={clipped ? "true" : undefined}
     >
       <code>{children}</code>
     </pre>
   );
+}
+
+function plain(
+  content: TextContent,
+  children: ReactNode = content.text,
+): ReactNode {
+  return <PlainText content={content}>{children}</PlainText>;
 }
 
 function preview(content: ArtifactViewerContent, label: string): ReactNode {

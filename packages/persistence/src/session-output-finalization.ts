@@ -58,7 +58,7 @@ export const TRANSCRIPT_LIMITS = Object.freeze({
 export type OutputFinalizationGrant = {
   id: string;
   organization_id: string;
-  application_id: string;
+  application_id: string | null;
   repository_id: string | null;
   task_id: string;
   conversation_id: string;
@@ -101,7 +101,7 @@ export type OutputFinalizationSegment = {
 };
 
 type Scope = {
-  applicationId: string;
+  applicationId: string | null;
   repositoryId: string | null;
   taskId: string;
   conversationId: string;
@@ -211,7 +211,6 @@ async function loadScope(
        join bakery.worker_hosts host
          on host.organization_id = $1 and host.id = $2
       where job.organization_id = $1 and job.id = $3
-        and coalesce(job.application_id, task.application_id) is not null
         and (job.application_id is null
           or task.application_id = job.application_id)
         and task.repository_id is not distinct from job.repository_id`,

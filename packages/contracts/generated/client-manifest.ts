@@ -105728,10 +105728,19 @@ export const clientManifest = {
                 "description": "Authoritative owning organization; reader authorization is still required."
               },
               "applicationId": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "Frozen owning application, checked for current active visibility."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Frozen owning application, checked for current active visibility."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "OutputStream.applicationId may be null in this transport value."
               },
               "repositoryId": {
                 "anyOf": [
@@ -106085,10 +106094,19 @@ export const clientManifest = {
               "description": "Authoritative owning organization; reader authorization is still required."
             },
             "applicationId": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "Frozen owning application, checked for current active visibility."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Frozen owning application, checked for current active visibility."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "OutputStream.applicationId may be null in this transport value."
             },
             "repositoryId": {
               "anyOf": [
@@ -142437,6 +142455,10 @@ export const clientManifest = {
             }
           ],
           "description": "TaskTarget.savedRevision may be null in this transport value."
+        },
+        "maySave": {
+          "type": "boolean",
+          "description": "Whether the reader can see the target file and may change it, so may save the result into it."
         }
       },
       "required": [
@@ -142452,7 +142474,8 @@ export const clientManifest = {
         "savedFileId",
         "savedFileName",
         "savedVersionId",
-        "savedRevision"
+        "savedRevision",
+        "maySave"
       ],
       "additionalProperties": false,
       "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved."

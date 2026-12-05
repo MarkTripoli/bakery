@@ -2515,7 +2515,7 @@ test("an older version says which version it starts from and which is current", 
   ).toBeVisible();
   await expect(
     page.getByText(
-      "This starts from version 1 of report.md, so approving won't save to the file. The result stays on the task.",
+      "This starts from version 1 of report.md. When you approve the result, you choose where to save it.",
     ),
   ).toBeVisible();
   await expect(page.getByText(/it's saved as version/)).toHaveCount(0);
@@ -2756,6 +2756,51 @@ test("a server refusal because the person can't change the file keeps the draft 
   await expect(field.start(page)).toBeEnabled();
   expect(seen.tasks).toHaveLength(1);
   await still(page, "task-composer-target-refused");
+});
+
+test("starting again carries the earlier brief to the current version (#446)", async ({ page }) => {
+  const earlierId = "00000000-0000-4000-8000-0000000000f4";
+  await mockComposer(page, { presets: TARGET_PRESETS });
+  await mockTargetFile(page);
+  const outage = { on: true };
+  await page.route(
+    `**/v1/tasks/${earlierId}`,
+    (route) =>
+      outage.on
+        ? route.fulfill({
+          status: 503,
+          contentType: "application/problem+json",
+          json: problem(503, "DEPENDENCY_UNAVAILABLE"),
+        })
+        : route.fulfill({
+          json: {
+            ...task,
+            id: earlierId,
+            title: "Tighten the summary",
+            description: "Shorten the summary to three lines.",
+          },
+        }),
+  );
+  await page.goto(`${targetUrl(targetCurrentId)}&from=${earlierId}`);
+  await expect(targetRow(page)).toContainText("report.md, version 3");
+  const unread = page.getByRole("alert").filter({
+    hasText: "Couldn't copy the brief from the earlier task.",
+  });
+  await expect(unread).toBeVisible();
+  await expect(field.title(page)).toHaveValue("");
+  outage.on = false;
+  await unread.getByRole("button", { name: "Try again" }).click();
+  await expect(field.title(page)).toHaveValue("Tighten the summary");
+  await expect(whatToChange(page)).toHaveValue(
+    "Shorten the summary to three lines.",
+  );
+  await expect(unread).toHaveCount(0);
+  await field.title(page).fill("Tighten it harder");
+  const width = page.viewportSize()!.width;
+  await page.setViewportSize({ width: width > 600 ? 390 : 1440, height: 844 });
+  await expect(targetRow(page)).toContainText("report.md, version 3");
+  await expect(field.title(page)).toHaveValue("Tighten it harder");
+  await still(page, "task-composer-target-start-again");
 });
 
 const refuseMediaConnection = (route: Route) =>
