@@ -401,6 +401,7 @@ type ScanResult = {
   readonly pages: readonly EventsPage[];
   /** Checkpoint once every page is delivered: the highwater when the scan is complete. */
   readonly checkpoint: bigint;
+  readonly stoppedAtPageLimit?: true;
   /** Sequence of an event that cannot fit in one frame on its own. */
   readonly oversized?: bigint;
 };
@@ -1264,6 +1265,7 @@ export function createEventsSocketHandler(
     state: ConnectionState,
     subscription: Subscription,
     clock: ClockRow,
+    pageLimit = limits.maxReplayFramesPerTick,
   ): Promise<ScanResult> {
     const { requestId, scopes } = subscription;
     const envelopeBytes = utf8Length(JSON.stringify({
@@ -1320,8 +1322,8 @@ export function createEventsSocketHandler(
           bytes + size + (events.length > 0 ? 1 : 0) > budget
         ) {
           flush();
-          if (pages.length >= limits.maxReplayFramesPerTick) {
-            return { pages, checkpoint: position };
+          if (pages.length >= pageLimit) {
+            return { pages, checkpoint: position, stoppedAtPageLimit: true };
           }
         }
         bytes += size + (events.length > 0 ? 1 : 0);
@@ -1373,7 +1375,7 @@ export function createEventsSocketHandler(
           kind: "scan",
           clock,
           subscription,
-          scan: await scanEvents(transaction, state, subscription, clock),
+          scan: await scanEvents(transaction, state, subscription, clock, 1),
         };
       },
       undefined,
@@ -1386,7 +1388,13 @@ export function createEventsSocketHandler(
     }
     state.outputSubscription = undefined;
     state.subscription = outcome.subscription;
-    await deliver(state, outcome.subscription, outcome.scan, outcome.clock);
+    await deliver(
+      state,
+      outcome.subscription,
+      outcome.scan,
+      outcome.clock,
+      limits.maxReplayFramesPerTick - 1,
+    );
     schedulePoll(state);
   }
 
@@ -1396,6 +1404,7 @@ export function createEventsSocketHandler(
     subscription: Subscription,
     scan: ScanResult,
     clock: ClockRow,
+    laterPages = 0,
   ): Promise<void> {
     const sendCursor = async (): Promise<void> => {
       const cursor = await encodeSequenceCursor(
@@ -1453,9 +1462,47 @@ export function createEventsSocketHandler(
         );
         if (!sent) return;
       }
-      await sendCursor();
+      if (!scan.stoppedAtPageLimit || laterPages === 0) {
+        await sendCursor();
+        return;
+      }
+      const rest = await scanLaterPages(state, subscription, clock, laterPages);
+      if (rest) await deliver(state, subscription, rest, clock);
     };
     await sendPages(0);
+  }
+
+  async function scanLaterPages(
+    state: ConnectionState,
+    subscription: Subscription,
+    clock: ClockRow,
+    pageLimit: number,
+  ): Promise<ScanResult | undefined> {
+    const outcome = await withPgTransaction(
+      options.database,
+      async (transaction) => {
+        const current = await readEventClock(transaction, state.organizationId);
+        await authorizeLive(transaction, state, subscription.scopes, current);
+        if (isOutsideRetention(subscription.checkpoint, current)) {
+          return { kind: "reset" as const, clock: current };
+        }
+        return {
+          kind: "scan" as const,
+          scan: await scanEvents(
+            transaction,
+            state,
+            subscription,
+            clock,
+            pageLimit,
+          ),
+        };
+      },
+      undefined,
+      "repeatable read",
+    );
+    if (state.closed || state.subscription !== subscription) return;
+    if (outcome.kind === "scan") return outcome.scan;
+    sendReset(state, subscription.requestId, "cursor_expired", outcome.clock);
   }
 
   async function startOutputSubscription(
