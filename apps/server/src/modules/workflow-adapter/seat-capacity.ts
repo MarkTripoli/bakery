@@ -40,6 +40,8 @@ const ENDED_RUN_STATUSES = [
 ] as const;
 const IN_LINE_STATUSES = ["queued", "running", "waiting_capacity"] as const;
 
+const NO_RUN_ID = "00000000-0000-0000-0000-000000000000";
+
 const REGEX_META = /[.*+?^${}()|[\]\\]/g;
 
 export function seatKeyPattern(stepKey: string): string {
@@ -352,6 +354,35 @@ async function limitsToTake(
   return limits.filter((limit) => limit !== places);
 }
 
+async function isAlreadyCounted(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  limit: TeamLimit,
+  countedForOthers: number,
+): Promise<boolean> {
+  if (limit.limit !== "counter") return false;
+  const countedForAll = await readCounter(transaction, limit.counter!, {
+    ...run,
+    runId: NO_RUN_ID,
+  });
+  return countedForAll > countedForOthers;
+}
+
+async function countPlaces(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  limit: TeamLimit,
+  turn: string | null,
+  alongside = 0,
+): Promise<{ used: number; owedAhead: number }> {
+  const used = await measureLimit(transaction, run, limit);
+  if (await isAlreadyCounted(transaction, run, limit, used)) {
+    return { used, owedAhead: 0 };
+  }
+  const waiting = await countAheadInLine(transaction, run, limit, turn);
+  return { used, owedAhead: waiting + alongside };
+}
+
 async function firstFullLimit(
   transaction: PgTransactionClient,
   run: TeamRun,
@@ -360,10 +391,14 @@ async function firstFullLimit(
   turn: string | null,
 ): Promise<TeamLimit | undefined> {
   for (const limit of limits) {
-    const spokenFor = await measureLimit(transaction, run, limit) +
-      await countAheadInLine(transaction, run, limit, turn) +
-      (reserved.get(reservationKey(limit)) ?? 0);
-    if (spokenFor >= limit.capacity) return limit;
+    const { used, owedAhead } = await countPlaces(
+      transaction,
+      run,
+      limit,
+      turn,
+      reserved.get(reservationKey(limit)),
+    );
+    if (used + owedAhead >= limit.capacity) return limit;
   }
   return undefined;
 }
@@ -532,8 +567,7 @@ export async function readSeatWait(
   const [limit] = await limitsInForce(transaction, run, [row.seatWait]);
   if (!limit) return null;
   const { stepKey, ...wait } = limit;
-  const used = await measureLimit(transaction, run, limit);
-  const ahead = await countAheadInLine(
+  const { used, owedAhead } = await countPlaces(
     transaction,
     run,
     limit,
@@ -541,7 +575,7 @@ export async function readSeatWait(
   );
   return {
     ...wait,
-    inUse: Math.max(used, Math.min(used + ahead, wait.capacity)),
+    inUse: Math.max(used, Math.min(used + owedAhead, wait.capacity)),
   };
 }
 

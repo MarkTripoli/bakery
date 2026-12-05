@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "775421a64e228a200054e8bdd045b72f63bb6602"
+    "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9",
-  "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 775421a6. The earlier approval for 46dcc492 is displaced.",
+  "targetCompatibilityDigest": "sha256:7998a4bf566106550ef93268c37b127228b8b9bea5a1048434090a5db99b4f18",
+  "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run, with a capacity up to 1000, onto main 66ea4ee2. The earlier approval for 775421a6 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "775421a64e228a200054e8bdd045b72f63bb6602"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9",
+      "reason": "Given folders (#446): what a step was given and a file's uses list the working files a pinned folder contributed, onto main 775421a6. The earlier approval for 46dcc492 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

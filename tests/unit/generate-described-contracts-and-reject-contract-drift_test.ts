@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "775421a64e228a200054e8bdd045b72f63bb6602",
+    "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1",
   ];
+  const givenFoldersBase = "775421a64e228a200054e8bdd045b72f63bb6602";
+  const givenFoldersDigest =
+    "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9";
   const givenFoldersOntoTargetBase = "46dcc4928dcad3592a9c44de22a0ed5dc6cdd18b";
   const givenFoldersOntoTargetDigest =
     "sha256:579555fbbb3bc87a5114b9080d6cf0def94acd394ff61168c213e7d8f7a93fd3";
@@ -1010,7 +1013,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:fdacec12dcef4b1b8cb0787add54897bc67bdbf578b850b7f1abd63ba57e40a9";
+    "sha256:7998a4bf566106550ef93268c37b127228b8b9bea5a1048434090a5db99b4f18";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1458,6 +1461,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    givenFolders,
     givenFoldersOntoTarget,
     targetOntoUpload,
     uploadOntoDeliver,
@@ -1504,6 +1508,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      givenFolders,
       givenFoldersOntoTarget,
       targetOntoUpload,
       uploadOntoDeliver,
@@ -1553,6 +1558,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[givenFoldersBase], givenFoldersDigest],
       [[givenFoldersOntoTargetBase], givenFoldersOntoTargetDigest],
       [[targetOntoUploadBase], targetOntoUploadDigest],
       [[uploadOntoDeliverBase], uploadOntoDeliverDigest],

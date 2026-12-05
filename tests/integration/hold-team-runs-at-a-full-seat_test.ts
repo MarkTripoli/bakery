@@ -1336,3 +1336,34 @@ for (
       }, { env: presetBudgetEnv }),
   });
 }
+
+Deno.test({
+  name:
+    "a run the items limit already counts visits its seat again past the run waiting for it",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const race = await seatRace(fixture, {
+        counterLimits: [{ counter: "items_held", max: 1, seats: ["writer"] }],
+      });
+      const { engine, owners, statusOf, startedRun, waitingRun } = race;
+      const owner = owners.get(startedRun)!;
+      const worker = await claudeWorker(fixture);
+      try {
+        await startHolderAndParkWaiter(race);
+        await worker.answerNext(handoff("reviewer", "Drafted the note."));
+        const review = await engine.findNext(startedRun, owner);
+        assertEquals(review?.stepKey, "team@2.reviewer");
+        await engine.admit(review!, owner);
+        await worker.answerNext(handoff("writer", "Needs one more pass."));
+
+        const again = await engine.findNext(startedRun, owner);
+
+        assertEquals(again?.stepKey, "team@3.writer");
+        assertEquals((await statusOf(waitingRun)).status, "waiting_capacity");
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
