@@ -6,14 +6,14 @@ import {
   readLatestDecision,
 } from "./review-store.ts";
 import {
+  isInLoopItem,
   loopItemOf,
   loopSnapshotOf,
   planDeliveryFrom,
 } from "./plan-run-view.ts";
-import { planReviewRepeatKey } from "../review-loop/limits.ts";
+import { reviewRepairLoopMembership } from "../review-loop/limits.ts";
 import type { PlanHostFacts } from "../workflow-adapter/bakery-postgres-store.ts";
 import { planRuntimeFromSnapshot } from "../workflow-adapter/plan-state.ts";
-import { repeatKeyInLoopItem } from "../workflow-adapter/step-passes.ts";
 
 /** The failure code a plan run ends with when its review loop recorded a stop. */
 export const PLAN_DELIVERY_STOPPED_CODE = "delivery_loop_stopped";
@@ -59,8 +59,7 @@ async function repairRoundFailed(
 ): Promise<boolean> {
   const { organizationId, runId } = run;
   const { document } = await planRuntimeFromSnapshot(run.runSnapshot);
-  const declared = planReviewRepeatKey(document);
-  if (declared === null) return false;
+  const inRepairLoop = reviewRepairLoopMembership(document);
   const reviewed = await transaction.query<{ step_key: string }>(
     `select step.step_key from bakery.review_cycles cycle
        join bakery.run_steps step
@@ -70,14 +69,15 @@ async function repairRoundFailed(
     [organizationId, reviewCycleId],
   );
   const item = loopItemOf(run.runSnapshot, reviewed.rows[0]?.step_key ?? null);
-  const failed = await transaction.query(
-    `select 1 from bakery.run_steps
+  const failed = await transaction.query<{ step_key: string }>(
+    `select step_key from bakery.run_steps
       where organization_id = $1 and run_id = $2
-        and status in ('failed', 'timed_out') and starts_with(step_key, $3)
-      limit 1`,
-    [organizationId, runId, `${repeatKeyInLoopItem(item, declared)}@`],
+        and status in ('failed', 'timed_out')`,
+    [organizationId, runId],
   );
-  return failed.rows.length > 0;
+  return failed.rows.some(({ step_key }) =>
+    isInLoopItem(item, step_key) && inRepairLoop(step_key)
+  );
 }
 
 /** The host's facts about one plan run, for the engine's next decision. */
