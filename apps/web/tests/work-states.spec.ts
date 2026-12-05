@@ -422,9 +422,9 @@ test("a task page that is offline and not loaded says it loads later", async ({ 
     history.pushState({}, "", `/tasks/${id}`);
     dispatchEvent(new PopStateEvent("popstate"));
   }, taskId);
-  await expect(page.getByTestId("offline-read")).toHaveText(
+  await expect(page.getByTestId("offline-read")).toHaveText([
     "You’re offline. This task loads when the connection is back.",
-  );
+  ]);
   await expect(page.getByTestId("status-offline")).toHaveCount(0);
   await context.setOffline(false);
 });
