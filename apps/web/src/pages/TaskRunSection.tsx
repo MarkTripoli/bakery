@@ -49,8 +49,8 @@ import {
   stepTitle,
   stepTitleAmong,
   type TimelineRow,
-  unplacedStepTitle,
 } from "./task-timeline.ts";
+import { seatWaitLine } from "./seat-wait-line.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { GivenPanel } from "./task-given/GivenPanel.tsx";
 import { useStepGiven } from "./task-given/use-step-given.ts";
@@ -611,12 +611,8 @@ export function TaskRunSection(
       case "waiting_capacity":
         if (current.seatWait !== null && current.seatWait !== undefined) {
           return (
-            <UI.Text data-placement="line">
-              {t("tasks.run.line.seatWait", {
-                seat: unplacedStepTitle(t, current.seatWait.seat),
-                inUse: current.seatWait.inUse,
-                capacity: current.seatWait.capacity,
-              })}
+            <UI.Text data-placement="detail">
+              {seatWaitLine(t, current.seatWait, locale)}
             </UI.Text>
           );
         }
