@@ -40,9 +40,11 @@ import {
 } from "./RunRules.tsx";
 import {
   durationText,
+  type FileCheckLine,
   mergeByTime,
   passName,
   repeatedStepKeys,
+  runFileCheckLine,
   stepLabels,
   stepPhrase,
   stepTimelineEvents,
@@ -206,11 +208,13 @@ function BlockedNotice(
 
 function runEnding(
   run: Readonly<{ status: string; seatLimitStop?: unknown }>,
+  fileCheck: FileCheckLine | undefined,
 ): RunEnding | null {
   if (run.status === "canceled") return "canceled";
   if (run.status === "needs_human") return "needsPerson";
   if (run.status !== "failed") return null;
-  return run.seatLimitStop ? "seatCapped" : "failed";
+  if (run.seatLimitStop) return "seatCapped";
+  return fileCheck === undefined ? "failed" : { fileCheck };
 }
 
 export function TaskRunSection(
@@ -419,6 +423,9 @@ export function TaskRunSection(
   }, [activeRun, cursor, runId, steps.data, steps.isError, t]);
   const mismatch = !!run.data && run.data.taskId !== taskId;
   const invalidSteps = steps.data?.items.some((step) => step.runId !== runId);
+  const fileCheck = invalidSteps
+    ? undefined
+    : runFileCheckLine(steps.data?.items ?? []);
   const selectedStepId = resolveOutputStepId(steps.data?.items, outputStepId);
   const itemParam = typeof globalThis.location === "undefined"
     ? null
@@ -637,7 +644,7 @@ export function TaskRunSection(
               {t(
                 current.seatLimitStop
                   ? "tasks.run.line.seatCapped"
-                  : "tasks.run.line.failed",
+                  : fileCheck ?? "tasks.run.line.failed",
               )}
             </UI.Text>
           );
@@ -1166,7 +1173,7 @@ export function TaskRunSection(
             limitStop={run.data.limitStop}
             phase={run.data.currentPhase}
             paused={run.data.status === "paused"}
-            runEnded={runEnding(run.data)}
+            runEnded={runEnding(run.data, fileCheck)}
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}
             onTellBakery={() => void focusMessageField()}

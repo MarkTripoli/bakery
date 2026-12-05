@@ -10,6 +10,7 @@ import {
   captureStepWorkspace,
   workspaceRefusalError,
 } from "../work/files-workspaces.ts";
+import { refusedFile } from "./refused-file.ts";
 import type { RequestMetadata } from "./shared.ts";
 
 const SELF_PUBLISHING_ACTION = "agent.freeform";
@@ -79,6 +80,7 @@ async function savedFileVerdict(
   organizationId: string,
   runStepId: string,
   result: unknown,
+  versionRead: "held" | "current",
 ): Promise<SavedFileVerdict> {
   const found = await transaction.query<
     { status: string; reason: string | null }
@@ -87,7 +89,7 @@ async function savedFileVerdict(
        from bakery.artifact_versions
       where organization_id = $1 and run_step_id = $2 and id = any($3::uuid[])
       order by id
-        for share`,
+      ${versionRead === "held" ? "for share" : ""}`,
     [organizationId, runStepId, savedVersionIds(result)],
   );
   const refused = found.rows.find((row) => row.status === "refused");
@@ -100,7 +102,7 @@ async function savedFileVerdict(
 function refusedFileFault(reason: string | null) {
   return {
     code: "FREEFORM_FILE_PROBE_REFUSED",
-    message: reason ?? "The probe refused the file the step saved.",
+    ...refusedFile(reason),
     retryable: false,
   };
 }
@@ -209,12 +211,33 @@ export async function closeWorkerStep(
     step.finished.organizationId,
     runStepId,
     step.input.result,
+    "held",
   );
   if (verdict.kind === "unanswered") {
     await waitForProbe(transaction, { ...step, runStepId });
     return;
   }
   await finishCheckedStep(transaction, step, verdict);
+}
+
+async function lockJobsAwaitingProbe(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  versionIds: readonly string[],
+): Promise<void> {
+  await transaction.query(
+    `select job.id
+       from bakery.jobs job
+      where job.organization_id = $1
+        and job.status = 'completed' and job.action = $3
+        and job.run_step_id in (
+          select version.run_step_id from bakery.artifact_versions version
+           where version.organization_id = $1 and version.id = any($2::uuid[])
+        )
+      order by job.run_step_id
+        for update of job`,
+    [organizationId, versionIds, SELF_PUBLISHING_ACTION],
+  );
 }
 
 export async function closeStepsAwaitingProbe(
@@ -226,6 +249,11 @@ export async function closeStepsAwaitingProbe(
   }>,
 ): Promise<void> {
   if (input.versionIds.length === 0) return;
+  await lockJobsAwaitingProbe(
+    transaction,
+    input.organizationId,
+    input.versionIds,
+  );
   const awaiting = await transaction.query<{
     run_step_id: string;
     job_id: string;
@@ -253,8 +281,7 @@ export async function closeStepsAwaitingProbe(
           select version.run_step_id from bakery.artifact_versions version
            where version.organization_id = $1 and version.id = any($2::uuid[])
         )
-      order by step.id
-        for update of job`,
+      order by step.id`,
     [input.organizationId, input.versionIds, SELF_PUBLISHING_ACTION],
   );
   for (const row of awaiting.rows) {
@@ -263,6 +290,7 @@ export async function closeStepsAwaitingProbe(
       input.organizationId,
       row.run_step_id,
       row.payload.result,
+      "current",
     );
     if (verdict.kind === "unanswered") continue;
     await finishCheckedStep(transaction, {

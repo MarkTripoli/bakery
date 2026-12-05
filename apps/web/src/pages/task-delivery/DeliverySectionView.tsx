@@ -127,7 +127,11 @@ function nowCopy(
             attempt: now.fix.attempt,
             max: now.fix.max,
           }),
-        body: t(`tasks.delivery.now.ended.body.${now.ending}`),
+        body: t(
+          typeof now.ending === "string"
+            ? `tasks.delivery.now.ended.body.${now.ending}`
+            : now.ending.fileCheck,
+        ),
         action: null,
       };
     case "checking":

@@ -14,6 +14,8 @@
 //    delivery decision; an approval about an earlier decision is not shown;
 //  - nothing is shown that the server did not report.
 
+import type { FileCheckLine } from "../task-timeline.ts";
+
 export type CheckResult =
   | "pending"
   | "passed"
@@ -430,7 +432,12 @@ export type DeliveryInput = Readonly<{
   runEnded?: RunEnding | null;
 }>;
 
-export type RunEnding = "failed" | "seatCapped" | "canceled" | "needsPerson";
+export type RunEnding =
+  | "failed"
+  | "seatCapped"
+  | "canceled"
+  | "needsPerson"
+  | Readonly<{ fileCheck: FileCheckLine }>;
 
 export type CheckRow = Readonly<{
   id: string;

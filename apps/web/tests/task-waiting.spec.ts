@@ -925,6 +925,31 @@ test("a seat stopped by its limit says why and what to do on its step", async ({
   await still(page, "team-seat-capped");
 });
 
+test("a step whose saved file failed its check says why on the run line and the step (#446)", async ({ page }) => {
+  const sentence =
+    "The file this step saved is too large to check, so the step failed. Change the step's instructions to make it smaller, then send a message with Ask agent to start a new run.";
+  await openWaiting(page, [], {
+    runOver: { status: "failed", finishedAt: "2026-01-01T00:03:00.000Z" },
+    steps: [{
+      ...step,
+      stepKey: "draft",
+      status: "failed",
+      finishedAt: "2026-01-01T00:03:00.000Z",
+      error: {
+        code: "FREEFORM_FILE_PROBE_REFUSED",
+        fileCheck: "too-large",
+        message: sentence,
+        retryable: false,
+      },
+    }],
+  });
+  await expect(page.getByRole("list", { name: "Run steps" }))
+    .toContainText(sentence);
+  await expect(page.locator('[data-placement="line"]')).toHaveText(sentence);
+  await expect(page.getByText("too-large")).toHaveCount(0);
+  await still(page, "file-check-failed");
+});
+
 test("requests from two turns of a team name the turn each is on", async ({ page }) => {
   await openWaiting(page, [], {
     steps: [

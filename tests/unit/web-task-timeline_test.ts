@@ -3,6 +3,7 @@ import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
 import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
   mergeByTime,
+  runFileCheckLine,
   stepLabels,
   stepTimelineEvents,
   stepTitle,
@@ -262,5 +263,31 @@ Deno.test("requests from two turns of a team read apart", () => {
   assertEquals(
     stepWords(named, { stepKey: null } as RunRequestResponse),
     null,
+  );
+});
+
+Deno.test("a step whose saved file failed its check says why, and the run takes that line (#446)", () => {
+  const failed = (fileCheck: string) =>
+    step("s1", { status: "failed", error: { fileCheck, message: "raw" } });
+  const reasons = [
+    ["probe-abandoned", "abandoned"],
+    ["bytes-missing", "missing"],
+    ["too-large", "tooLarge"],
+    ["malformed", "malformed"],
+    ["unreadable", "unreadable"],
+    ["refused", "refused"],
+    ["a-check-added-later", "refused"],
+  ];
+  for (const [fileCheck, name] of reasons) {
+    const key = `tasks.timeline.fileCheck.${name}`;
+    assertEquals(stepTimelineEvents([failed(fileCheck)], t)[0].reason, key);
+    assertEquals(runFileCheckLine([step("s0"), failed(fileCheck)]), key);
+  }
+  assertEquals(
+    runFileCheckLine([
+      step("s0", { status: "failed", error: { code: "OTHER" } }),
+      step("s1", { error: { fileCheck: "malformed" } }),
+    ]),
+    undefined,
   );
 });

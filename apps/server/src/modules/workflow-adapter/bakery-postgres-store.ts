@@ -1585,9 +1585,15 @@ async function projectFailure(
   row: AdmissionStepRow,
   reason: string,
   owner?: EngineOwner,
+  facts?: Readonly<Record<string, string>>,
 ): Promise<void> {
   await requireEngineOwner(transaction, row.runId, owner);
   const failure = failureProjection(reason);
+  const stepError = JSON.stringify({
+    ...facts,
+    code: failure.code,
+    message: failure.message,
+  });
   const ownerPredicate = owner
     ? `and exists (
          select 1
@@ -1651,12 +1657,12 @@ async function projectFailure(
         row.runId,
         owner.token,
         owner.generation,
-        JSON.stringify({ code: failure.code, message: failure.message }),
+        stepError,
       ]
       : [
         row.organizationId,
         row.runStepId,
-        JSON.stringify({ code: failure.code, message: failure.message }),
+        stepError,
       ],
   );
   await projectRunEnd(
@@ -1989,6 +1995,7 @@ async function admitEngineStep(
         row,
         `${result.code}:${result.message}`,
         owner,
+        result.facts,
       );
       return { key, terminal: true };
     }

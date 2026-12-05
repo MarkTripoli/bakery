@@ -42,6 +42,7 @@ import {
   withoutServerFileMarker,
 } from "./returned-file.ts";
 import { reportedToolCostMicroUsd } from "../work/budget.ts";
+import { refusedFile } from "../execution/refused-file.ts";
 
 /**
  * The `tool.call` step (#435, docs/technical-design/25-one-engine.md 15.4): one
@@ -826,10 +827,13 @@ export function createToolCallStepRunner(
       );
       if (verdict.status === "staged") return { kind: "pending" };
       if (verdict.status === "refused") {
-        return afterPaidSend(toolCallFailed(
-          "TOOL_CALL_FILE_PROBE_REFUSED",
-          verdict.reason ?? "The probe refused the file the tool returned.",
-        ));
+        const { fileCheck, message } = refusedFile(verdict.reason);
+        return afterPaidSend({
+          kind: "failed",
+          code: "TOOL_CALL_FILE_PROBE_REFUSED",
+          message,
+          facts: { fileCheck },
+        });
       }
       return {
         kind: "completed",

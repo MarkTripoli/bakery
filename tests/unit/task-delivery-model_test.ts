@@ -1469,6 +1469,12 @@ Deno.test("a run that ended turns a checking or fixing card into one that says i
     fix: null,
   });
   assert(namesNextStep(deliveryModel(input({ runEnded: "failed" })).now));
+  const fileCheck = "tasks.timeline.fileCheck.refused" as const;
+  assertEquals(deliveryModel(input({ runEnded: { fileCheck } })).now, {
+    kind: "ended",
+    ending: { fileCheck },
+    fix: null,
+  });
 });
 
 Deno.test("a run that needs a person stops claiming the checks are going on", () => {

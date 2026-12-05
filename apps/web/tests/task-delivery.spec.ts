@@ -14,6 +14,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { expectReferenceCardUsable } from "./helpers/reference-card.ts";
 import { still } from "./helpers/stills.ts";
+import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 
 registerPageHealth(test);
 
@@ -3575,6 +3576,36 @@ for (const [ending, over] of RUN_ENDINGS) {
     await expect(page.getByTestId("delivery-settled-checks")).toHaveCount(0);
   });
 }
+
+test("a run whose saved file failed its check says why on the card, once (#446)", async ({ page }) => {
+  const sentence =
+    "Bakery couldn't check the file this step saved, so the step failed. Send a message with Ask agent to start a new run.";
+  await mockRun(page, FAILED_RUN);
+  await quietTaskReads(page);
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) =>
+      route.fulfill({
+        json: page_([{
+          ...step,
+          status: "failed",
+          error: {
+            code: "FREEFORM_FILE_PROBE_REFUSED",
+            fileCheck: "probe-abandoned",
+            message: sentence,
+            retryable: false,
+          },
+        }]),
+      }),
+  );
+  await mockDelivery(page, CHECKING);
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByTestId("delivery-now")).toContainText(sentence);
+  await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Run steps" }))
+    .toContainText(sentence);
+  await still(page, "file-check-failed-delivery");
+});
 
 test("a run stopped by a seat limit keeps its line and the card gives no second instruction (#429)", async ({ page }) => {
   await mockRun(page, {
