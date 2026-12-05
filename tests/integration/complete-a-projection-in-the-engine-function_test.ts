@@ -66,11 +66,18 @@ function engineFor(fixture: WorkerFixture): Handler {
   return captured.handler;
 }
 
-function recordingStep(record: string[]): FakeStep {
+function recordingStep(
+  record: string[],
+  thrown: string[] = [],
+): FakeStep {
   return {
     run: async (id, work) => {
       record.push(id);
-      return JSON.parse(JSON.stringify((await work()) ?? null));
+      const value = await work().catch((error: Error) => {
+        thrown.push(`${id}: ${error.message}`);
+        throw error;
+      });
+      return JSON.parse(JSON.stringify(value ?? null));
     },
     sleep: (id) => {
       record.push(id);
@@ -131,3 +138,30 @@ Deno.test("the engine function completes a projection step itself, never waits f
     assertEquals(jobs.rows[0].count, "0");
     assertEquals((await state(fixture, seeded)).run.status, "completed");
   }));
+
+for (
+  const [status, firstStep] of [
+    ["completed", "completed"],
+    ["failed", "failed"],
+  ] as const
+) {
+  Deno.test(`a plan run the engine ends as ${status} throws in none of its durable steps (#454)`, () =>
+    withWorkerFixture(async (fixture) => {
+      const seeded = await seedPlanRun(fixture, await plan());
+      await setRow(fixture, seeded, seeded.firstKey, firstStep, { n: 1 });
+      await seeded.repository.releaseEngineOwner(seeded.owner);
+
+      const record: string[] = [];
+      const thrown: string[] = [];
+      const result = await engineFor(fixture)({
+        event: {
+          id: `ended-${crypto.randomUUID()}`,
+          data: { payload: { runId: seeded.job.runId } },
+        },
+        step: recordingStep(record, thrown),
+      });
+      assertEquals(thrown, []);
+      assertEquals(result, { status });
+      assertEquals((await state(fixture, seeded)).run.status, status);
+    }));
+}

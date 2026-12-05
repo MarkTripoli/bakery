@@ -714,6 +714,10 @@ async function loadRunStatus(
   return result.rows[0]?.status;
 }
 
+function hasEnded(runStatus: string | undefined): boolean {
+  return runStatus !== undefined && terminalStatuses[runStatus] === true;
+}
+
 function originalTraceId(row: Pick<LogicalRow, "originalTraceId">): string {
   if (!row.originalTraceId) throw new Error("WORKFLOW_ORIGINAL_TRACE_MISSING");
   return row.originalTraceId;
@@ -2464,8 +2468,11 @@ export function createBakeryPostgresWorkflowRepository(options: {
     },
     async readRunStatus(runId, owner) {
       return await withPgTransaction(options.database, async (transaction) => {
-        await requireEngineOwner(transaction, runId, owner);
-        return await loadRunStatus(transaction, runId);
+        const status = await loadRunStatus(transaction, runId);
+        if (!hasEnded(status)) {
+          await requireEngineOwner(transaction, runId, owner);
+        }
+        return status;
       });
     },
     async read(key, owner) {
