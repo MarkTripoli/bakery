@@ -164,7 +164,7 @@ async function assertLiveStoredGrantIntegrity(
   grant: OutputFinalizationGrant,
 ): Promise<void> {
   const scope = (await transaction.query<{
-    application_id: string;
+    application_id: string | null;
     repository_id: string | null;
     task_id: string;
     conversation_id: string;
