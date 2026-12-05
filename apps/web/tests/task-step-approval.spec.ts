@@ -156,6 +156,7 @@ type State = {
 type OpenOptions = {
   stepsBefore?: number;
   target?: (route: Route) => Promise<void>;
+  finished?: boolean;
 };
 
 async function open(page: Page, options: OpenOptions = {}): Promise<State> {
@@ -166,6 +167,11 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     stepStatus: "waiting",
     push: () => {},
   };
+  if (options.finished) {
+    state.approvals = [answered("approve")];
+    state.runStatus = "completed";
+    state.stepStatus = "completed";
+  }
   await mockAuthenticatedSession(page);
   await page.route(`**/v1/tasks/${id}`, (r) => r.fulfill({ json: task }));
   await page.route(
@@ -757,23 +763,26 @@ test("the review as a phone shows it: the sheet, Approve there, then the run lin
 });
 
 const unsaved = (
-  fileState: "present" | "trashed" | "removed",
+  fileState: "present" | "trashed" | "removed" | "hidden",
   fileName: string | null = "plan.md",
-) => ({
-  fileId: uuid(60),
-  fileName,
-  fileState,
-  baseVersionId: uuid(61),
-  baseRevision: 1,
-  currentVersionId: fileState === "removed" ? null : uuid(63),
-  currentRevision: fileState === "removed" ? null : 2,
-  state: "needs_choice",
-  resultVersionId: uuid(62),
-  savedFileId: null,
-  savedFileName: null,
-  savedVersionId: null,
-  savedRevision: null,
-});
+) => {
+  const unseen = fileState === "removed" || fileState === "hidden";
+  return {
+    fileId: uuid(60),
+    fileName,
+    fileState,
+    baseVersionId: uuid(61),
+    baseRevision: unseen ? null : 1,
+    currentVersionId: unseen ? null : uuid(63),
+    currentRevision: unseen ? null : 2,
+    state: "needs_choice",
+    resultVersionId: uuid(62),
+    savedFileId: null,
+    savedFileName: null,
+    savedVersionId: null,
+    savedRevision: null,
+  };
+};
 
 const MOVED = "The file changed since the version this task started from.";
 
@@ -797,10 +806,21 @@ for (
       "Bakery didn't save the result to the file.",
       false,
     ],
+    [
+      "hidden",
+      unsaved("hidden", null),
+      "Bakery didn't save the result to the file.",
+      false,
+    ],
   ] as const
 ) {
   test(`a result that was not saved to a ${name} file says so and links to it (#446)`, async ({ page }) => {
-    await open(page, { target: (route) => route.fulfill({ json: target }) });
+    await open(page, {
+      finished: true,
+      target: (route) => route.fulfill({ json: target }),
+    });
+    await expect(page.getByRole("button", { name: /^Review the/ }))
+      .toHaveCount(0);
     const result = page.getByRole("region", { name: "Save the result" });
     await expect(result).toContainText(said);
     await expect(result.getByText(MOVED, { exact: false }))

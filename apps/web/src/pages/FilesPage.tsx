@@ -726,6 +726,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                           },
                           {
                             id: "changed",
+                            width: "9rem",
                             header: translate("files.table.changed"),
                             cell: (row) =>
                               formatDate(new Date(row.updatedAt), locale, {
