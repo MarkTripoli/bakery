@@ -9,6 +9,7 @@ import {
   SLACK_PRESS_NO_PERMISSION,
   SLACK_PRESS_NOT_LINKED,
   SLACK_PRESS_TAKE_TURN,
+  SLACK_PRESS_TARGET_DELETED,
 } from "../../apps/server/src/modules/work/request-slack-press.ts";
 import { linkSlackIdentity } from "../../apps/server/src/modules/integrations/slack-identity-links.ts";
 import {
@@ -416,6 +417,66 @@ Deno.test("a press with a missing, wrong or old signature is refused and decides
     await w.finish();
   }
 });
+
+for (
+  const [title, exists, reply] of [
+    [
+      "a press from someone who can no longer open the target file decides nothing",
+      true,
+      SLACK_PRESS_NO_PERMISSION,
+    ],
+    [
+      "a press after the target file is deleted for good says only an administrator can decide",
+      false,
+      SLACK_PRESS_TARGET_DELETED,
+    ],
+  ] as const
+) {
+  Deno.test(title, async () => {
+    const w = await world();
+    const owner = [w.f.organizationId];
+    try {
+      assert((await w.link(w.recipientId, RECIPIENT)).ok);
+      const asked = await w.ask();
+      const name = `plan-${crypto.randomUUID()}.md`;
+      const fileId = exists
+        ? (await w.pg.query<{ id: string }>(
+          `insert into bakery.storage_entries
+             (organization_id, parent_id, name, name_key, kind, policy,
+              owner_id)
+           values ($1, null, $2, $2, 'file', 'personal', $3) returning id`,
+          [...owner, name, w.f.adminId],
+        )).rows[0]!.id
+        : crypto.randomUUID();
+      await w.pg.query(
+        `insert into bakery.task_targets
+           (organization_id, task_id, file_id, base_version_id)
+         select organization_id, task_id, $3, $4 from bakery.questions
+          where organization_id = $1 and id = $2`,
+        [...owner, asked.approvalId, fileId, crypto.randomUUID()],
+      );
+      await w.press({
+        requestId: w.requestOf(asked),
+        action: "approve",
+        userId: RECIPIENT,
+      });
+      assertEquals((await w.approval(asked.approvalId)).status, "open");
+      assertEquals(await w.decisions(asked.approvalId), []);
+      const [note] = w.sentTo("/api/chat.postEphemeral");
+      assertEquals((note!.body as Ephemeral).text, reply);
+    } finally {
+      await w.pg.query(
+        "delete from bakery.task_targets where organization_id = $1",
+        owner,
+      );
+      await w.pg.query(
+        "delete from bakery.storage_entries where organization_id = $1",
+        owner,
+      );
+      await w.finish();
+    }
+  });
+}
 
 Deno.test("an unlinked Slack user gets the not-linked note and nothing is decided", async () => {
   const w = await world();

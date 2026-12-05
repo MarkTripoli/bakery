@@ -11,6 +11,7 @@ import {
   appendAudit,
   appendDomainEvent,
   carriesPlanRuntime,
+  endSessionsOfEndedSteps,
   takeStepFilesFolder,
 } from "@bakery/persistence";
 import { executionJobInputFitsTransport } from "@bakery/persistence/repository-admission";
@@ -19,6 +20,7 @@ import { appendDecision } from "../work/human-approval-store.ts";
 import { captureStepWorkspace } from "../work/files-workspaces.ts";
 import { MAX_NOTES_PER_STEP } from "./step-notes.ts";
 import {
+  readableRunSteps,
   RUN_STEP_COLUMNS,
   type RunStepRow,
   toRunStep,
@@ -227,6 +229,7 @@ export async function takeOverRunStep(
   );
   const completed = settled.rows[0];
   if (!completed) conflict("step_finished");
+  await endSessionsOfEndedSteps(transaction, { organizationId, runId });
   const captured = await captureStepWorkspace(transaction, {
     organizationId,
     runStepId: stepRow.id,
@@ -306,7 +309,12 @@ export async function takeOverRunStep(
     traceId: context.traceId,
     details: { stepKey, jobId: jobRow.id, mode: input.mode },
   });
-  return toRunStep(completed);
+  const [readable] = await readableRunSteps(
+    context,
+    { id: runId, taskId: runRow.task_id },
+    [toRunStep(completed)],
+  );
+  return readable!;
 }
 
 /**
@@ -443,5 +451,10 @@ async function restartStep(
     traceId: context.traceId,
     details: { stepKey, jobId: job.id, mode: "restart", maxAttempts },
   });
-  return toRunStep(step);
+  const [readable] = await readableRunSteps(
+    context,
+    { id: runId, taskId: args.taskId },
+    [toRunStep(step)],
+  );
+  return readable!;
 }

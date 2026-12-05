@@ -38,6 +38,7 @@ import {
 import { withStepReviews } from "../workflow-adapter/step-reviews.ts";
 import { loadRepairAllowances } from "../delivery/repair-tries.ts";
 import { withSeatDeciders } from "./person-seat.ts";
+import { opensTaskTarget } from "../knowledge/derived-file-access.ts";
 import {
   readLimitStop,
   readSeatStops,
@@ -192,6 +193,44 @@ function cloneJson(value: unknown, code: string): JsonValue {
   } catch (error) {
     throw new Error(code, { cause: error });
   }
+}
+
+function withoutPath(
+  value: JsonValue,
+  [key, ...rest]: readonly string[],
+): JsonValue {
+  if (
+    key === undefined || value === null || typeof value !== "object" ||
+    Array.isArray(value) || !Object.hasOwn(value, key)
+  ) return value;
+  const { [key]: held, ...others } = value;
+  return rest.length === 0
+    ? others
+    : { ...value, [key]: withoutPath(held!, rest) };
+}
+
+export function withoutHandoverNotes(step: RunStepOutput): RunStepOutput {
+  return {
+    ...step,
+    input: withoutPath(step.input, ["route", "fromSummary"]),
+    output: withoutPath(step.output, ["handoff", "summary"]),
+  };
+}
+
+export async function readableRunSteps(
+  context: ActionContext,
+  run: Readonly<{ id: string; taskId: string | null }>,
+  steps: readonly RunStepOutput[],
+): Promise<RunStepOutput[]> {
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
+  const reader = { context, organizationId, principalId };
+  if (
+    run.taskId === null ||
+    await opensTaskTarget(transaction, reader, run.taskId)
+  ) return [...steps];
+  return steps.map(withoutHandoverNotes);
 }
 
 export function toRunStep(row: RunStepRow): RunStepOutput {
@@ -548,6 +587,11 @@ export function createRunQueryHandlers(secret: string) {
           () => loadRepairAllowances(transaction, { organizationId, runId }),
         ),
       );
+      const readable = await readableRunSteps(
+        context,
+        { id: runId, taskId: run.task_id },
+        items,
+      );
       const terminalStep = items.find((step) =>
         terminalRunStepStatuses[step.status] === true
       );
@@ -574,7 +618,7 @@ export function createRunQueryHandlers(secret: string) {
         }
       }
       return {
-        items,
+        items: readable,
         nextCursor: result.rows.length > limit && last
           ? await encodeCursor(secret, binding, {
             position: last.position,

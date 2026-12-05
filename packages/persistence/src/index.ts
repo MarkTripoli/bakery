@@ -109,6 +109,7 @@ export {
   loadWorkerIdentity,
 } from "./worker-session.ts";
 export { carriesPlanRuntime, createResultsRepository } from "./results.ts";
+export { endSessionsOfEndedSteps } from "./agent-sessions.ts";
 export {
   beginPreparedIdentityInvocation,
   completePreparedIdentityInvocation,
