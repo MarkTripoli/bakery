@@ -42,6 +42,7 @@ import {
   durationText,
   mergeByTime,
   passName,
+  publishRefusal,
   repeatedStepKeys,
   stepLabels,
   stepPhrase,
@@ -518,7 +519,10 @@ export function TaskRunSection(
       case "blocked":
         return <BlockedNotice run={current} />;
       case "failed":
-        return stoppedAtLimit(current.limitStop)
+        return stoppedAtLimit(current.limitStop) ||
+            (steps.data?.items ?? []).some((step) =>
+              publishRefusal(step) !== undefined
+            )
           ? null
           : (
             <UI.Text data-placement="line">

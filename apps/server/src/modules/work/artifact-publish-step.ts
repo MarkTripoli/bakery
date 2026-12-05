@@ -115,6 +115,12 @@ export function createArtifactPublishStepRunner(
         approverCannotSave(publication.approver),
       );
     }
+    if (publication.kind === "not_current") {
+      return failed(
+        "PUBLISH_ARTIFACT_NOT_CURRENT",
+        "The approved version was withdrawn or purged, so nothing was published.",
+      );
+    }
     return publication.kind === "published"
       ? { kind: "completed", output: { artifact: publication.document } }
       : judged;

@@ -264,7 +264,9 @@ export function mergeByTime<Step extends Dated, Extra extends Dated>(
   return [...merged, ...waiting];
 }
 
-function publishRefusal(step: Pick<RunStep, "error">): string | undefined {
+export function publishRefusal(
+  step: Pick<RunStep, "error">,
+): string | undefined {
   const error = step.error as
     | { code?: unknown; message?: unknown }
     | null

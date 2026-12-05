@@ -6449,6 +6449,7 @@ test.describe("a written content task", () => {
       "failed",
     );
     await expect(page.getByText(reason).first()).toBeVisible();
+    await expect(page.getByText("Send a message to try again.")).toHaveCount(0);
     await still(page, "content-task-publish-refused");
   });
 });

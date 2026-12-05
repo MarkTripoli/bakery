@@ -897,6 +897,7 @@ export type PublishedDocument = Readonly<{
 export type Publication =
   | Readonly<{ kind: "published"; document: PublishedDocument }>
   | Readonly<{ kind: "refused"; approver: string }>
+  | Readonly<{ kind: "not_current" }>
   | Readonly<{ kind: "settled" }>;
 
 type Settlement = Readonly<{
@@ -947,6 +948,12 @@ async function publishDocument(
 ): Promise<Publication> {
   const earlier = await documentPublishedFrom(transaction, input);
   if (earlier) return { kind: "published", document: earlier };
+  const result = await resultVersion(
+    { transaction, organizationId: input.organizationId },
+    input.taskId,
+    input.resultVersionId,
+  );
+  if (!result) return { kind: "not_current" };
   const approval = await approvalOf(
     transaction,
     input.organizationId,
@@ -961,11 +968,10 @@ async function publishDocument(
     { requestId: input.runId, traceId: input.traceId },
     { id: input.taskId },
   ));
+  const task = await orNothing(() => readableTask(caller, input.taskId));
+  if (!task) return refused;
   await transaction.query("savepoint task_document_save");
   try {
-    const task = await readableTask(caller, input.taskId);
-    const result = await resultVersion(caller, task.id, input.resultVersionId);
-    if (!result) return refused;
     const record = await createOwnedArtifact(caller, {
       taskId: task.id,
       artifactType: "other",
@@ -990,7 +996,9 @@ async function publishDocument(
       },
     };
   } catch (error) {
-    if (!(error instanceof StandardError)) throw error;
+    if (!(error instanceof StandardError) || error.code !== "AUTH_FORBIDDEN") {
+      throw error;
+    }
     await transaction.query("rollback to savepoint task_document_save");
     return refused;
   }
