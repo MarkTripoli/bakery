@@ -44,6 +44,8 @@ const LINK_ACCOUNT_ACTION = "link_account";
 const LINK_ACCOUNT_BLOCK = "link";
 export const SLACK_PRESS_NO_PERMISSION =
   "Nothing was decided. You do not have permission to approve or reject this work.";
+export const SLACK_PRESS_TARGET_DELETED =
+  "Your decision wasn't recorded: the file this task changes was deleted, so only an administrator can decide. Ask one to decide, or cancel the run.";
 export const SLACK_PRESS_NOT_RECORDED =
   "Your decision was not recorded. Try again.";
 export const SLACK_PRESS_TAKE_TURN =
@@ -176,6 +178,7 @@ export type SlackPressOutcome =
   | Readonly<{ kind: "not_linked" }>
   | Readonly<{ kind: "no_permission" }>
   | Readonly<{ kind: "not_recorded" }>
+  | Readonly<{ kind: "target_deleted" }>
   | Readonly<{ kind: "take_turn" }>;
 
 type Approval = {
@@ -332,7 +335,12 @@ export async function decideSlackPress(
       : { kind: "decided", approvalId: pressed.approvalId };
   } catch (error) {
     if (!(error instanceof StandardError)) return { kind: "not_recorded" };
-    if (error.code === "RESOURCE_NOT_FOUND") return { kind: "no_permission" };
+    if (error.params?.reason === "target_deleted") {
+      return { kind: "target_deleted" };
+    }
+    if (
+      error.code === "RESOURCE_NOT_FOUND" || error.code === "AUTH_FORBIDDEN"
+    ) return { kind: "no_permission" };
     if (error.code !== "STATE_CONFLICT") return { kind: "not_recorded" };
     const approvalId = await withPgTransaction(
       database,
@@ -390,6 +398,8 @@ export function slackPressReply(
       return { text: SLACK_PRESS_NOT_RECORDED };
     case "take_turn":
       return { text: SLACK_PRESS_TAKE_TURN };
+    case "target_deleted":
+      return { text: SLACK_PRESS_TARGET_DELETED };
     case "not_linked":
       return slackLinkAccountReply(
         publicBaseUrl,

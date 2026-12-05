@@ -6,6 +6,7 @@ import type {
   OrganizationActor,
 } from "../auth/application/authority.ts";
 import { effectivePermissions } from "../auth/application/authorize.ts";
+import { withheldDerivedVersionIds } from "./derived-file-access.ts";
 
 /**
  * Reader-relative state of the artifact version a memory revision cites (#72).
@@ -74,6 +75,8 @@ export async function resolveMemorySources(
   transaction: PgTransactionClient,
   input: {
     organizationId: string;
+    context: Pick<ActionContext, "agentSession">;
+    principalId: string;
     readerMayRead: boolean;
     versionIds: readonly (string | null)[];
   },
@@ -132,9 +135,10 @@ export async function resolveMemorySources(
       where v.organization_id = $1 and v.id = any($2::uuid[])`,
     [input.organizationId, ids],
   );
+  const withheld = await withheldDerivedVersionIds(transaction, input, ids);
   for (const id of ids) sources.set(id, NO_SOURCE);
   for (const row of rows.rows) {
-    const state: MemorySourceState = !row.reachable
+    const state: MemorySourceState = !row.reachable || withheld.has(row.id)
       ? "no_access"
       : row.purged
       ? "deleted"

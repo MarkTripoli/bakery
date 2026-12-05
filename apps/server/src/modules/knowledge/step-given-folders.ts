@@ -142,6 +142,8 @@ export async function readGivenFolders(
     revisions: await readRevisions(transaction, organizationId, versionIds),
     sources: await resolveMemorySources(transaction, {
       organizationId,
+      context,
+      principalId,
       readerMayRead: input.readerMayRead,
       versionIds: [...recordVersionIds],
     }),

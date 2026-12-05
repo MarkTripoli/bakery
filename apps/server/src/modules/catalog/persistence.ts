@@ -18,6 +18,7 @@ import {
   hiddenArtifactIds,
   reviewerIsolationOf,
 } from "../knowledge/reviewer-isolation.ts";
+import { withheldDerivedArtifactIds } from "../knowledge/derived-file-access.ts";
 import { assertMayAuthorSkill, SKILL_VISIBLE_TO } from "./skill-scope-guard.ts";
 import { insertLocalSkillIdentity } from "./skill-identity.ts";
 import {
@@ -1080,10 +1081,18 @@ export function createCatalogHandlers(
           item.id
         ),
       );
+      const derived = await withheldDerivedArtifactIds(
+        transaction,
+        { context, organizationId, principalId },
+        page.items.filter((item) => item.kind === "artifact").map((item) =>
+          item.id
+        ),
+      );
       return {
         ...page,
         items: page.items.filter((item) =>
-          item.kind !== "artifact" || !hidden.has(item.id)
+          item.kind !== "artifact" ||
+          (!hidden.has(item.id) && !derived.has(item.id))
         ),
       };
     },
