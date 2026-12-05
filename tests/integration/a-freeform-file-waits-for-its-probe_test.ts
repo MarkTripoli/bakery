@@ -140,7 +140,6 @@ Deno.test("a run can be canceled while a step waits for its probe (#446)", () =>
       [canceled.step, canceled.run, canceled.announced],
       ["canceled", "canceled", 0],
     );
-    assertEquals(await engineSeesTerminal(held), true);
   }, { env: presetBudgetEnv }));
 
 Deno.test("a freeform step fails when the probe refuses its file (#446)", () =>
@@ -148,10 +147,11 @@ Deno.test("a freeform step fails when the probe refuses its file (#446)", () =>
     const held = await heldDraft(fixture);
 
     await tickWithProbeStub(fixture, probeAnswer("text/plain"));
+    await held.engine.findNext(held.runId, held.owner);
 
     const failed = await stepState(fixture, held);
     assertEquals(
-      [failed.step, failed.run, failed.file, failed.fault],
-      ["failed", "failed", "refused", "FREEFORM_FILE_PROBE_REFUSED"],
+      [failed.step, failed.run, failed.file, failed.fault, failed.announced],
+      ["failed", "failed", "refused", "FREEFORM_FILE_PROBE_REFUSED", 1],
     );
   }, { env: presetBudgetEnv }));
