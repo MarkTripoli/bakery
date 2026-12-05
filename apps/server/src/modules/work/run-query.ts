@@ -195,22 +195,26 @@ function cloneJson(value: unknown, code: string): JsonValue {
   }
 }
 
-function withoutTexts(
+function withoutPath(
   value: JsonValue,
-  hidden: ReadonlySet<string>,
+  [key, ...rest]: readonly string[],
 ): JsonValue {
-  if (Array.isArray(value)) {
-    return value.filter((item) => typeof item !== "string" || !hidden.has(item))
-      .map((item) => withoutTexts(item, hidden));
-  }
-  if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value).flatMap(([key, item]) =>
-      typeof item === "string" && hidden.has(item)
-        ? []
-        : [[key, withoutTexts(item as JsonValue, hidden)]]
-    ),
-  );
+  if (
+    key === undefined || value === null || typeof value !== "object" ||
+    Array.isArray(value) || !Object.hasOwn(value, key)
+  ) return value;
+  const { [key]: held, ...others } = value;
+  return rest.length === 0
+    ? others
+    : { ...value, [key]: withoutPath(held!, rest) };
+}
+
+export function withoutHandoverNotes(step: RunStepOutput): RunStepOutput {
+  return {
+    ...step,
+    input: withoutPath(step.input, ["route", "fromSummary"]),
+    output: withoutPath(step.output, ["handoff", "summary"]),
+  };
 }
 
 export async function readableRunSteps(
@@ -226,22 +230,7 @@ export async function readableRunSteps(
     run.taskId === null ||
     await opensTaskTarget(transaction, reader, run.taskId)
   ) return [...steps];
-  const noted = await transaction.query<{ note: string }>(
-    `select output #>> '{handoff,summary}' as note from bakery.run_steps
-      where organization_id = $1 and run_id = $2
-        and output #>> '{handoff,summary}' is not null
-     union
-     select input #>> '{route,fromSummary}' from bakery.run_steps
-      where organization_id = $1 and run_id = $2
-        and input #>> '{route,fromSummary}' is not null`,
-    [organizationId, run.id],
-  );
-  const hidden = new Set(noted.rows.map((row) => row.note));
-  return steps.map((step) => ({
-    ...step,
-    input: withoutTexts(step.input, hidden),
-    output: withoutTexts(step.output, hidden),
-  }));
+  return steps.map(withoutHandoverNotes);
 }
 
 export function toRunStep(row: RunStepRow): RunStepOutput {

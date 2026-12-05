@@ -82,17 +82,65 @@ export async function withheldDerivedArtifactIds(
   );
 }
 
+async function openedSourceFiles(
+  tx: Query,
+  reader: DerivedReader,
+  fileIds: readonly string[],
+): Promise<Set<string>> {
+  const { organizationId, principalId } = reader;
+  const isAdmin = await isOrganizationAdmin(tx, organizationId, principalId);
+  const placed = new Map(
+    (await placedEntries(tx, organizationId, principalId, [...fileIds]))
+      .map((row) => [row.id, row]),
+  );
+  const kept = (fileId: string) => {
+    const row = placed.get(fileId);
+    return row && !row.purged ? row : undefined;
+  };
+  const reached = fileIds.filter((fileId) => {
+    const row = kept(fileId);
+    return row ? openToPerson(row, principalId, isAdmin) : isAdmin;
+  });
+  const withheld = await withheldDerivedEntryIds(
+    tx,
+    reader,
+    reached.filter((fileId) => kept(fileId) !== undefined),
+  );
+  return new Set(reached.filter((fileId) => !withheld.has(fileId)));
+}
+
 export async function opensSourceFile(
   tx: Query,
   reader: DerivedReader,
   fileId: string,
 ): Promise<boolean> {
-  const { organizationId, principalId } = reader;
-  const isAdmin = await isOrganizationAdmin(tx, organizationId, principalId);
-  const [row] = await placedEntries(tx, organizationId, principalId, [fileId]);
-  if (!row || row.purged) return isAdmin;
-  if (!openToPerson(row, principalId, isAdmin)) return false;
-  return (await withheldDerivedEntryIds(tx, reader, [fileId])).size === 0;
+  return (await openedSourceFiles(tx, reader, [fileId])).has(fileId);
+}
+
+export async function tasksWithClosedTargets(
+  tx: Query,
+  reader: DerivedReader,
+  taskIds: readonly string[],
+): Promise<Set<string>> {
+  if (reader.context.agentSession !== undefined || taskIds.length === 0) {
+    return new Set();
+  }
+  const targets = (await tx.query<{ task_id: string; file_id: string }>(
+    `select task_id, file_id from bakery.task_targets
+      where organization_id = $1 and task_id = any($2::uuid[])`,
+    [reader.organizationId, [...new Set(taskIds)]],
+  )).rows;
+  if (targets.length === 0) return new Set();
+  const opened = await openedSourceFiles(
+    tx,
+    reader,
+    [...new Set(targets.map((target) => target.file_id))],
+  );
+  return new Set(
+    targets.filter((target) => !opened.has(target.file_id)).map((target) =>
+      target.task_id
+    ),
+  );
 }
 
 export async function opensTaskTarget(
@@ -100,14 +148,7 @@ export async function opensTaskTarget(
   reader: DerivedReader,
   taskId: string,
 ): Promise<boolean> {
-  if (reader.context.agentSession !== undefined) return true;
-  const target = (await tx.query<{ file_id: string }>(
-    `select file_id from bakery.task_targets
-      where organization_id = $1 and task_id = $2`,
-    [reader.organizationId, taskId],
-  )).rows[0];
-  return target === undefined ||
-    await opensSourceFile(tx, reader, target.file_id);
+  return !(await tasksWithClosedTargets(tx, reader, [taskId])).has(taskId);
 }
 
 async function withheldAmong(

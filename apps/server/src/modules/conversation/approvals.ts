@@ -23,7 +23,7 @@ import { lockConversationScope } from "./postgres.ts";
 import { decideHumanApproval } from "../work/human-approval-store.ts";
 import { refuseDecisionWithoutTargetAccess } from "../work/task-targets.ts";
 import {
-  opensTaskTarget,
+  tasksWithClosedTargets,
   withheldDerivedArtifactIds,
 } from "../knowledge/derived-file-access.ts";
 import {
@@ -490,6 +490,58 @@ async function loadApproval(
   return row;
 }
 
+function handedOver(route: ReturnType<typeof toApproval>["route"]) {
+  return Boolean(route && (route.fromSeat !== null || route.handoff !== null));
+}
+
+async function readableApprovals(
+  context: ActionContext,
+  transaction: PgTransactionClient,
+  organizationId: string,
+  principalId: string,
+  asked: readonly Readonly<{ row: ApprovalRow; mayDecide: boolean }>[],
+) {
+  const reader = { context, organizationId, principalId };
+  const approvals = asked.map(({ row, mayDecide }) => ({
+    taskId: row.task_id,
+    approval: toApproval(row, mayDecide),
+  }));
+  const handed = approvals.filter(({ approval }) => handedOver(approval.route));
+  const closed = await tasksWithClosedTargets(
+    transaction,
+    reader,
+    handed.map(({ taskId }) => taskId),
+  );
+  const withheld = await withheldDerivedArtifactIds(
+    transaction,
+    reader,
+    handed.filter(({ taskId }) => !closed.has(taskId)).flatMap((
+      { approval },
+    ) => approval.route!.fromDocuments.map((document) => document.artifactId)),
+  );
+  return approvals.map(({ taskId, approval }) => {
+    const route = approval.route;
+    if (!route || !handedOver(route)) return approval;
+    return {
+      ...approval,
+      route: closed.has(taskId)
+        ? {
+          ...route,
+          fromSummary: null,
+          fromStepKey: null,
+          fromDocuments: [],
+          handoff: null,
+        }
+        : {
+          ...route,
+          fromDocuments: route.fromDocuments.filter((document) =>
+            !withheld.has(document.artifactId)
+          ),
+        },
+    };
+  });
+}
+
 async function readableApproval(
   context: ActionContext,
   transaction: PgTransactionClient,
@@ -498,38 +550,14 @@ async function readableApproval(
   row: ApprovalRow,
   mayDecide: boolean,
 ) {
-  const approval = toApproval(row, mayDecide);
-  const route = approval.route;
-  if (!route || route.fromSeat === null && route.handoff === null) {
-    return approval;
-  }
-  const reader = { context, organizationId, principalId };
-  if (await opensTaskTarget(transaction, reader, row.task_id)) {
-    const withheld = await withheldDerivedArtifactIds(
-      transaction,
-      reader,
-      route.fromDocuments.map((document) => document.artifactId),
-    );
-    return {
-      ...approval,
-      route: {
-        ...route,
-        fromDocuments: route.fromDocuments.filter((document) =>
-          !withheld.has(document.artifactId)
-        ),
-      },
-    };
-  }
-  return {
-    ...approval,
-    route: {
-      ...route,
-      fromSummary: null,
-      fromStepKey: null,
-      fromDocuments: [],
-      handoff: null,
-    },
-  };
+  const [approval] = await readableApprovals(
+    context,
+    transaction,
+    organizationId,
+    principalId,
+    [{ row, mayDecide }],
+  );
+  return approval!;
 }
 
 async function mapApprovals(
@@ -539,26 +567,26 @@ async function mapApprovals(
   principalId: string,
   rows: readonly ApprovalRow[],
 ) {
-  const items = [];
+  const asked = [];
   for (const row of rows) {
-    items.push(
-      await readableApproval(
+    asked.push({
+      row,
+      mayDecide: await approvalMayDecide(
         context,
         transaction,
         organizationId,
         principalId,
         row,
-        await approvalMayDecide(
-          context,
-          transaction,
-          organizationId,
-          principalId,
-          row,
-        ),
       ),
-    );
+    });
   }
-  return items;
+  return await readableApprovals(
+    context,
+    transaction,
+    organizationId,
+    principalId,
+    asked,
+  );
 }
 
 export function createApprovalsListHandler(secret: string) {
