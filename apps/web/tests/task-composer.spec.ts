@@ -1568,6 +1568,269 @@ test("Written content asks only for the brief and starts a task with no reposito
   expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
 });
 
+const video = () =>
+  presetRead({
+    id: "video-factory",
+    revision: 1,
+    digest: "d".repeat(64),
+    nameKey: "workflowPresets.videoFactory.name",
+    steps: [{ id: "brief", uses: "task.brief" }, {
+      id: "script",
+      uses: "agent.freeform",
+    }],
+    defaultBudgetLimitUsd: "20.00",
+    availability: { minimumBudgetLimitUsd: null, status: "ready", reasons: [] },
+  });
+const videoBrief = (page: Page) =>
+  page.getByRole("textbox", { name: /^What the video is about/ });
+
+test("Video asks what the video is about, shows the most it can cost and starts with no repository (#442)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: [preset(), writtenContent(), video()],
+    runReply: startWritten,
+  });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption({ label: "Video" });
+  await expect(field.repository(page)).toHaveCount(0);
+  await expect(field.type(page)).toHaveCount(0);
+  await expect(videoBrief(page)).toHaveAccessibleDescription(
+    "Say who it's for, how long it should be and the tone.",
+  );
+  await expect(
+    form(page).getByText(
+      "The most this can cost is $20.00. The run stops before going over.",
+    ),
+  ).toBeVisible();
+  await expect(
+    form(page).getByText(
+      "You approve the video on the task page before it's published.",
+    ),
+  ).toBeVisible();
+  await field.title(page).fill("Launch video");
+  await field.start(page).click();
+  await expect(form(page).getByText("Describe the video.")).toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
+  await videoBrief(page).fill("A 30 second launch video for operators.");
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-video");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toEqual({
+    taskType: "content",
+    title: "Launch video",
+    description: "A 30 second launch video for operators.",
+  });
+  expect(seen.runs[0].body).toEqual({
+    presetId: "video-factory",
+    executionMode: "cloud_only",
+    budgetLimitUsd: "20.00",
+  });
+});
+
+const studio = { id: "00000000-0000-4000-8000-0000000002a1", name: "Studio" };
+const backup = { id: "00000000-0000-4000-8000-0000000002a2", name: "Backup" };
+const VIDEO_TOOLS = ["generate_clip", "render", "voiceover"];
+const videoWithMedia = (
+  connections: readonly { id: string; name: string }[],
+  missingToolCount = 0,
+) =>
+  presetRead({
+    id: "video-factory",
+    revision: 1,
+    digest: "d".repeat(64),
+    nameKey: "workflowPresets.videoFactory.name",
+    steps: [{ id: "brief", uses: "task.brief" }, {
+      id: "script",
+      uses: "agent.freeform",
+    }],
+    defaultBudgetLimitUsd: "20.00",
+    availability: {
+      minimumBudgetLimitUsd: null,
+      status: connections.length === 1 ? "ready" : "setup_required",
+      reasons: connections.length === 0
+        ? ["media_connection_missing"]
+        : connections.length > 1
+        ? ["media_connection_ambiguous"]
+        : [],
+      media: { connections, missingToolCount, tools: VIDEO_TOOLS },
+    },
+  });
+const mediaField = (page: Page) =>
+  page.getByRole("combobox", { name: /^Media connection/ });
+
+async function openVideo(
+  page: Page,
+  connections: readonly { id: string; name: string }[],
+  options: {
+    missingToolCount?: number;
+    role?: "admin" | "developer";
+    runReply?: (route: Route, attempt: number) => Promise<void> | void;
+    prepare?: (page: Page) => Promise<unknown>;
+  } = {},
+) {
+  const seen = await mockComposer(page, {
+    presets: [
+      preset(),
+      writtenContent(),
+      videoWithMedia(
+        connections,
+        options.missingToolCount,
+      ),
+    ],
+    runReply: options.runReply ?? startWritten,
+  });
+  await options.prepare?.(page);
+  await page.route(
+    "**/v1/organizations/*/effective-access",
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId,
+          role: options.role ?? "developer",
+          capabilities: [],
+        },
+      }),
+  );
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption({ label: "Video" });
+  await field.title(page).fill("Launch video");
+  await videoBrief(page).fill("A 30 second launch video for operators.");
+  return seen;
+}
+
+test("one media connection makes the video without asking which (#442)", async ({ page }) => {
+  const seen = await openVideo(page, [studio]);
+  await expect(mediaField(page)).toHaveCount(0);
+  await expect(form(page).getByText("Makes media with Studio.")).toBeVisible();
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-media-connection-one");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[0].body).toEqual({
+    presetId: "video-factory",
+    executionMode: "cloud_only",
+    budgetLimitUsd: "20.00",
+  });
+});
+
+test("two media connections ask which to use and send the choice (#442)", async ({ page }) => {
+  const seen = await openVideo(page, [backup, studio]);
+  await expect(mediaField(page)).toHaveValue("");
+  await expect(mediaField(page)).toHaveAccessibleDescription(
+    "The connection that makes the images, clips and voiceover.",
+  );
+  await expect(mediaField(page).locator("option")).toHaveText([
+    "Choose a connection",
+    "Backup",
+    "Studio",
+  ]);
+  await expect(form(page).getByRole("alert")).toHaveCount(0);
+  await field.start(page).click();
+  await expect(form(page).getByText("Choose a media connection."))
+    .toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-media-connection-choose");
+  await mediaField(page).selectOption({ label: "Studio" });
+  await expect(form(page).getByText("Choose a media connection."))
+    .toHaveCount(0);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[0].body).toEqual({
+    presetId: "video-factory",
+    executionMode: "cloud_only",
+    budgetLimitUsd: "20.00",
+    mediaConnectionId: studio.id,
+  });
+});
+
+test("a media connection missing a tool is not listed and is counted (#442)", async ({ page }) => {
+  await openVideo(page, [backup, studio], { missingToolCount: 2 });
+  await expect(mediaField(page).locator("option")).toHaveCount(3);
+  await expect(
+    form(page).getByText(
+      "2 more connections are missing a tool this workflow needs.",
+    ),
+  ).toBeVisible();
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-media-connection-missing-tool");
+});
+
+test("with no media connection the composer names the tools and an administrator can add one (#442)", async ({ page }) => {
+  const seen = await openVideo(page, [], { role: "admin" });
+  const line =
+    "No media connection can make videos yet. It needs generate_clip, render, and voiceover.";
+  await expect(form(page).getByText(line)).toBeVisible();
+  await expect(form(page).getByRole("link", { name: "Add a connection" }))
+    .toHaveAttribute("href", "/settings/organization/integrations");
+  await expect(mediaField(page)).toHaveCount(0);
+  await expect(field.start(page)).toBeEnabled();
+  await field.start(page).click();
+  await expect(form(page).getByRole("alert")).toContainText(line);
+  expect(seen.tasks).toHaveLength(0);
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-media-connection-none");
+});
+
+test("with no media connection a developer sees no Add a connection link (#442)", async ({ page }) => {
+  await openVideo(page, []);
+  await expect(
+    form(page).getByText(/^No media connection can make videos yet\./),
+  ).toBeVisible();
+  await expect(form(page).getByRole("link", { name: "Add a connection" }))
+    .toHaveCount(0);
+});
+
+test("a media connection the server refuses shows its reason under the field and keeps the choice (#442)", async ({ page }) => {
+  const seen = await openVideo(page, [backup, studio], {
+    runReply: (route, attempt) =>
+      attempt === 1
+        ? route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          json: {
+            ...problem(409, "STATE_CONFLICT"),
+            reason: "media_connection_unusable",
+            issues: [{
+              path: ["mediaTools", "render"],
+              code: "media_tool_required",
+              message: "A media connection must offer the tool render",
+            }, {
+              path: ["mediaConnectionId", backup.id],
+              code: "media_connection_candidate",
+              message: backup.name,
+            }],
+          },
+        })
+        : startWritten(route),
+  });
+  await mediaField(page).selectOption({ label: "Studio" });
+  await field.start(page).click();
+  await expect(
+    form(page).getByText(
+      "Studio can't make videos right now. It needs render.",
+    ),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/tasks\/new$/);
+  await expect(mediaField(page)).toHaveValue(studio.id);
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-media-connection-refused");
+  await mediaField(page).selectOption({ label: "Backup" });
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+  expect(
+    seen.runs.map((run) =>
+      (run.body as { mediaConnectionId?: string }).mediaConnectionId
+    ),
+  ).toEqual([
+    studio.id,
+    backup.id,
+  ]);
+});
+
 test("going back to a coding workflow shows an empty Repository again (#442)", async ({ page }) => {
   await mockComposer(page, { presets: [preset(), writtenContent()] });
   await page.goto("/tasks/new");
@@ -2082,4 +2345,100 @@ test("Start run on a task page gives the run the files attached to the task (#44
   expect(seen.runs[0].body).toMatchObject({
     attachmentVersionIds: [attachmentVersionId],
   });
+});
+
+const refuseMediaConnection = (route: Route) =>
+  route.fulfill({
+    status: 409,
+    contentType: "application/problem+json",
+    json: {
+      ...problem(409, "STATE_CONFLICT"),
+      reason: "media_connection_unusable",
+      issues: [{
+        path: ["mediaTools", "render"],
+        code: "media_tool_required",
+        message: "A media connection must offer the tool render",
+      }],
+    },
+  });
+
+async function refuseThenStartAfter(
+  page: Page,
+  change: (page: Page) => Promise<void>,
+  refusals: number,
+) {
+  let attaching: Awaited<ReturnType<typeof mockAttaching>> | undefined;
+  const seen = await openVideo(page, [backup, studio], {
+    runReply: (route, attempt) =>
+      attempt <= refusals ? refuseMediaConnection(route) : startWritten(route),
+    prepare: async (target) => {
+      attaching = await mockAttaching(target);
+    },
+  });
+  await attach(page, textFile("notes.txt"));
+  await expect(attachedList(page).getByText("Attached", { exact: true }))
+    .toBeVisible();
+  await mediaField(page).selectOption({ label: "Studio" });
+  await field.start(page).click();
+  await expect(
+    form(page).getByText(
+      "Studio can't make videos right now. It needs render.",
+    ),
+  ).toBeVisible();
+  expect(seen.tasks).toHaveLength(1);
+  expect(attaching!.seen.artifacts).toHaveLength(1);
+  await change(page);
+  return { seen, attaching: attaching! };
+}
+
+test("after a media refusal the same form starts the same task and does not publish the files again (#442)", async ({ page }) => {
+  const { seen, attaching } = await refuseThenStartAfter(
+    page,
+    async (target) => {
+      await mediaField(target).selectOption({ label: "Backup" });
+    },
+    1,
+  );
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+  expect(attaching.seen.artifacts).toHaveLength(1);
+  expect(seen.runs).toHaveLength(2);
+  expect(seen.runs[1]!.body).toMatchObject({
+    attachmentVersionIds: [attachmentVersionId],
+  });
+});
+
+test("after a media refusal a changed title starts a new task with its own files (#442)", async ({ page }) => {
+  const { seen, attaching } = await refuseThenStartAfter(
+    page,
+    async (target) => {
+      await field.title(target).fill("Launch video, second try");
+    },
+    1,
+  );
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(2);
+  expect(
+    seen.tasks.map((created) => (created.body as { title: string }).title),
+  ).toEqual(["Launch video", "Launch video, second try"]);
+  expect(attaching.seen.artifacts).toHaveLength(2);
+  expect(seen.runs).toHaveLength(2);
+});
+
+test("after a media refusal a changed workflow starts a new task (#442)", async ({ page }) => {
+  const { seen } = await refuseThenStartAfter(
+    page,
+    async (target) => {
+      await field.preset(target).selectOption({ label: "Written content" });
+    },
+    1,
+  );
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(2);
+  expect(
+    seen.runs.map((started) => (started.body as { presetId: string }).presetId),
+  ).toEqual(["video-factory", "content-factory"]);
 });

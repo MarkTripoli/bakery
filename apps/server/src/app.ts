@@ -2,6 +2,11 @@ import type { ExecutionTelemetry } from "./modules/execution/telemetry.ts";
 import { createDeliveryStepRunner } from "./modules/delivery/delivery-steps.ts";
 import { createOpenPullRequestStepRunner } from "./modules/delivery/open-pull-request-step.ts";
 import { createToolCallStepRunner } from "./modules/tool-call/tool-call-step.ts";
+import {
+  DEFAULT_RETURNED_FILE_LIMITS,
+  returnedFileAnswerMaxBytes,
+  returnedFileResponseMaxBytes,
+} from "./modules/tool-call/returned-file.ts";
 import { createPostgresMcpPinnedStatePort } from "./modules/mcp/postgres.ts";
 import { createRemoteMcpToolTransport } from "./modules/mcp/tool-transport.ts";
 import { httpsMcpTransport } from "./modules/mcp/discovery-transport.ts";
@@ -337,6 +342,8 @@ export function createApp(options: {
   };
 }) {
   assertRuntimeConfig(options.config);
+  const returnedFileLimits = options.config.returnedFile ??
+    DEFAULT_RETURNED_FILE_LIMITS;
   // Fails startup closed when a deployed native violates manifest, profile or handler parity.
   //
   // The result is BOUND, not discarded. Discarding it was a real defect: every
@@ -875,6 +882,10 @@ export function createApp(options: {
           database: options.pgDatabase,
           registry: integrationRegistry,
           providerRequests,
+          returnedFile: returnedFileLimits,
+          ...(skillFileStore
+            ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+            : {}),
           // A remote MCP tool is called by this server's own broker, through the
           // pinned-tool door; the credential never leaves the server.
           mcp: {
@@ -882,7 +893,11 @@ export function createApp(options: {
             transport: createRemoteMcpToolTransport({
               database: options.pgDatabase,
               secretsKey: options.config.secretsKey,
-              transport: options.mcpToolTransport ?? httpsMcpTransport(),
+              transport: options.mcpToolTransport ??
+                httpsMcpTransport({
+                  maxBytes: returnedFileResponseMaxBytes(returnedFileLimits),
+                }),
+              maxResultBytes: returnedFileAnswerMaxBytes(returnedFileLimits),
             }),
           },
         }),

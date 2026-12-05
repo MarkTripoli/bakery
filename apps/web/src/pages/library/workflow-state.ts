@@ -184,6 +184,7 @@ export const ACTION_ICONS: Readonly<Record<string, string>> = {
   "human.approval": "person",
   "people.tag": "person",
   "workflow.stop": "close",
+  "tool.call": "integration",
 };
 
 export const ACTION_LINES: Readonly<Record<string, string>> = {

@@ -116,6 +116,7 @@ export type McpToolTransport = {
      * passes it so the send cannot outlive that deadline and land afterwards.
      */
     signal?: AbortSignal;
+    onSend?: () => Promise<void>;
   }): Promise<unknown>;
 };
 
@@ -164,6 +165,7 @@ export type McpInvokeInput =
     startedByPrincipalId?: string | null;
     /** The caller's deadline: aborting it aborts the call to the server. */
     signal?: AbortSignal;
+    onSend?: () => Promise<void>;
   }>;
 
 export type McpInvokeResult = Readonly<{
@@ -425,6 +427,7 @@ export async function invokeMcpTool(
     toolName: input.toolName,
     arguments: input.arguments,
     signal: rawInput.signal,
+    ...(rawInput.onSend === undefined ? {} : { onSend: rawInput.onSend }),
   });
   return {
     toolName: input.toolName,

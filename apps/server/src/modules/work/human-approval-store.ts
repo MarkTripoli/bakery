@@ -490,6 +490,23 @@ async function recordOutcome(
   );
 }
 
+async function stepContinuesOnRequestChanges(
+  transaction: PgTransactionClient,
+  input: Readonly<
+    { organizationId: string; runId: string; approvalId: string }
+  >,
+): Promise<boolean> {
+  const step = await transaction.query<{ on_request_changes: string | null }>(
+    `select input ->> 'onRequestChanges' as on_request_changes
+       from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and status = 'waiting'
+        and dispatch ->> 'kind' = 'wait'
+        and dispatch #>> '{wait,approvalId}' = $3::text`,
+    [input.organizationId, input.runId, input.approvalId],
+  );
+  return step.rows[0]?.on_request_changes === "continue";
+}
+
 /**
  * Apply a person's decision to an open approval step.
  *
@@ -585,7 +602,15 @@ export async function decideHumanApproval(
     "handled",
   );
 
-  const outcome = outcomeForDecision(input.decision);
+  const outcome = input.decision === "request_changes" &&
+      row.run_id !== null &&
+      await stepContinuesOnRequestChanges(transaction, {
+        organizationId: input.organizationId,
+        runId: row.run_id,
+        approvalId: input.approvalId,
+      })
+    ? null
+    : outcomeForDecision(input.decision);
   // The ledger kind is the decision's own word, so a reader filters on the same
   // vocabulary the approver saw.
   const kind: DecisionLedgerKind = input.decision === "approve"
