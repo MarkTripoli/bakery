@@ -855,7 +855,7 @@ Deno.test({
       try {
         await dispatcher(team)("team@1.writer");
         await worker.answerNext(handoff("reviewer", "Drafted the note."));
-        await team.engine.findNext(team.runId, team.owner);
+        const turn = await team.engine.findNext(team.runId, team.owner);
         type Turn = {
           id: string;
           route: {
@@ -906,33 +906,31 @@ Deno.test({
             ]),
           };
         };
-        const [waiting] = (await expectJson<
+        const [waiting] = (await asDana<
           { items: { id: string; version: number }[] }
-        >(
-          await apiCall(
-            fixture,
-            fixture,
-            "GET",
-            `/v1/approvals?taskId=${team.taskId}&limit=100`,
-          ),
-          200,
-        )).items;
+        >(`/v1/approvals?taskId=${team.taskId}&limit=100`)).items;
+        assert(waiting);
         const checked = { to: "done", summary: "Checked the note." };
         await expectJson(
           await apiCall(
             fixture,
             fixture,
             "POST",
-            `/v1/approvals/${waiting!.id}/decision`,
+            `/v1/approvals/${waiting.id}/decision`,
             {
+              cookie: dana.cookie,
               body: {
-                expectedVersion: waiting!.version,
+                expectedVersion: waiting.version,
                 decision: "approve",
                 handoff: checked,
               },
             },
           ),
           200,
+        );
+        assertEquals(
+          await team.engine.completeApprovalWait(turn!, team.owner),
+          true,
         );
         const open = await handedOver();
         assertEquals(
