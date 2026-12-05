@@ -28,6 +28,7 @@ export type EngineStepResult =
       kind: "failed";
       code: string;
       message: string;
+      facts?: Readonly<Record<string, string>>;
       freesHold?: boolean;
       providerRefused?: Readonly<{ reported: unknown }>;
     }
