@@ -2377,6 +2377,7 @@ async function mockTargetFile(
     found?: boolean;
     currentRevision?: number;
     outage?: { on: boolean };
+    mediaType?: string;
   } = {},
 ) {
   const currentRevision = options.currentRevision ?? 3;
@@ -2389,7 +2390,7 @@ async function mockTargetFile(
     kind: "file",
     policy: "record",
     kindName: null,
-    mediaType: "text/markdown",
+    mediaType: options.mediaType ?? "text/markdown",
     sizeBytes: 900,
     artifactId: null,
     pinned: false,
@@ -2477,7 +2478,6 @@ test("a task started from the current version of a file lists it, asks what to c
   await expect(targetRow(page).getByText(/You're starting from version/))
     .toHaveCount(0);
   await expect(field.preset(page).locator("option")).toHaveText([
-    "No workflow",
     "Written content",
   ]);
   await expect(field.preset(page)).toHaveValue("content-factory");
@@ -2515,11 +2515,50 @@ test("an older version says which version it starts from and which is current", 
   ).toBeVisible();
   await expect(
     page.getByText(
-      "When you approve the result, it's saved as version 4 of report.md.",
+      "This starts from version 1 of report.md, so approving won't save to the file. The result stays on the task.",
     ),
   ).toBeVisible();
+  await expect(page.getByText(/it's saved as version/)).toHaveCount(0);
   await page.mouse.move(5, 5);
   await still(page, "task-composer-target-older");
+});
+
+const textOnly =
+  "Bakery can only change text and Markdown files. Remove the file to start an ordinary task.";
+
+test("a file that is not text says so, and Start task refuses it under the file and sends nothing (#446)", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: TARGET_PRESETS });
+  await mockTargetFile(page, { mediaType: "image/png" });
+  await page.goto(targetUrl(targetCurrentId));
+  await expect(page.getByText(textOnly)).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await field.title(page).fill("Brighten the photo");
+  await expect(field.start(page)).toBeEnabled();
+  await field.start(page).click();
+  await expect(page.getByRole("alert").getByText(textOnly)).toBeVisible();
+  await expect(page.getByText(textOnly)).toHaveCount(1);
+  expect(seen.tasks).toHaveLength(0);
+  await still(page, "task-composer-target-not-text");
+});
+
+test("a server refusal of the file's type shows the same line under the file (#446)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: TARGET_PRESETS,
+    taskReply: (route) =>
+      route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        json: targetRefusal("target_type_unsupported"),
+      }),
+  });
+  await mockTargetFile(page);
+  await page.goto(targetUrl(targetCurrentId));
+  await field.title(page).fill("Tighten the summary");
+  await whatToChange(page).fill("Shorten the summary to three lines.");
+  await field.start(page).click();
+  await expect(page.getByRole("alert").getByText(textOnly)).toBeVisible();
+  await expect(field.title(page)).toHaveValue("Tighten the summary");
+  expect(seen.tasks).toHaveLength(1);
 });
 
 test("a missing description in a file task asks what to change and sends nothing", async ({ page }) => {

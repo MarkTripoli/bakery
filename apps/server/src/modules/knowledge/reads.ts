@@ -450,7 +450,10 @@ async function showsDamage(
   stored: StoredVersion,
 ): Promise<boolean> {
   if (!(error instanceof SkillFileStoreError)) return false;
-  if (error.code === "SKILL_CONTENT_INTEGRITY_FAILED") return true;
+  if (
+    error.code === "SKILL_CONTENT_INTEGRITY_FAILED" ||
+    error.code === "SKILL_FILE_NOT_FOUND"
+  ) return true;
   if (error.code !== "SKILL_FILE_OBJECT_UNSAFE") return false;
   const held = await store.stat(organizationId, stored.sha256);
   return held !== null && held.sizeBytes !== Number(stored.size_bytes);

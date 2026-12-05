@@ -77,7 +77,7 @@ import {
 import { attachmentUploads } from "./files/use-uploads.ts";
 import { TargetFile } from "./task-targets/TargetFile.tsx";
 import type { TaskTargetFile } from "./task-targets/target-search.ts";
-import { useTargetFile } from "./task-targets/use-task-target.ts";
+import { savesTo, useTargetFile } from "./task-targets/use-task-target.ts";
 
 type Values = UI.TaskComposerValues;
 
@@ -271,6 +271,12 @@ export function NewTaskComposer(
   const [targetProblem, setTargetProblem] = useState<
     "target_unavailable" | "target_needs_approved_publish" | null
   >(null);
+  const [typeRefusals, setTypeRefusals] = useState(0);
+  const typeError = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (typeRefusals > 0) focusAfterPaint(() => typeError.current);
+  }, [typeRefusals]);
+  const refuseType = () => setTypeRefusals((count) => count + 1);
   const requestedTarget = targetRemoved ? undefined : target;
   const targeting = requestedTarget !== undefined;
   const targetFile = useTargetFile(requestedTarget);
@@ -375,13 +381,7 @@ export function NewTaskComposer(
         .format(Number(minimumBudget))
       : minimumBudget,
     repositoryFree,
-    targeting
-      ? {
-        saves: targetFile.state === "ready"
-          ? { name: targetFile.name, next: targetFile.currentRevision + 1 }
-          : null,
-      }
-      : null,
+    targeting ? { saves: savesTo(targetFile) } : null,
     preset?.id === VIDEO_PRESET_ID
       ? validBudget(values.budget)
         ? new Intl.NumberFormat(locale, { style: "currency", currency: "USD" })
@@ -442,12 +442,17 @@ export function NewTaskComposer(
         setBranchChangedFor(current.submission.task.repositoryId ?? null);
         return setPhase("idle");
       }
-      const refusal = (created.error.kind === "problem"
+      const issues = created.error.kind === "problem"
         ? created.error.problem.issueCodes ?? []
-        : []).find((code) =>
-          code === "target_unavailable" ||
-          code === "target_needs_approved_publish"
-        );
+        : [];
+      if (issues.includes("target_type_unsupported")) {
+        refuseType();
+        return setPhase("idle");
+      }
+      const refusal = issues.find((code) =>
+        code === "target_unavailable" ||
+        code === "target_needs_approved_publish"
+      );
       if (refusal !== undefined) {
         setTargetProblem(refusal);
         return setPhase("idle");
@@ -631,6 +636,9 @@ export function NewTaskComposer(
       setDescriptionRefusals((count) => count + 1);
       return setDescriptionCount(values.description.length);
     }
+    if (targetFile.state === "ready" && !targetFile.textual) {
+      return refuseType();
+    }
     if (repositoryFree && values.description.trim() === "") {
       setDescriptionRefusals((count) => count + 1);
       return setBriefMissing(true);
@@ -804,6 +812,8 @@ export function NewTaskComposer(
           attachments={
             <>
               <TargetFile
+                typeRefused={typeRefusals > 0}
+                errorRef={typeError}
                 target={targetFile}
                 reasonId={targetReasonId}
                 onRemove={sent === null ? removeTarget : null}
@@ -843,6 +853,7 @@ export function NewTaskComposer(
             checked: planFirst,
             onChange: setPlanFirst,
           }}
+          workflowRequired={targeting}
           presets={offered.map((item) => {
             const copy = presetCopy(t, item.id);
             const free = isRepositoryFreePreset(item.id);

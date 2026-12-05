@@ -434,6 +434,25 @@ for (
       );
     });
 
+    test("a file that is not text offers no Change this (#446)", async ({ page }) => {
+      await filesFixture(page, {
+        versions: [{
+          revision: 1,
+          isCurrent: true,
+          sizeBytes: 90,
+          mediaType: "image/png",
+        }],
+      });
+      await page.goto(`/files/projects/web-app/media?file=${uuid(43)}`);
+      const panel = page.getByTestId("file-details");
+      await expect(panel.getByRole("button", { name: "Download" }))
+        .toBeVisible();
+      await expect(panel.getByRole("button", { name: "Change this" }))
+        .toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "files-change-this-hidden");
+    });
+
     test("a version a task made names that task, linked to it (#446)", async ({ page }) => {
       await filesFixture(page, {
         versions: [
@@ -1210,6 +1229,8 @@ for (
       await expect(page.getByText(/The contents were removed on/))
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Download" }))
+        .toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Change this" }))
         .toHaveCount(0);
       // Nothing waits on a person, so the notice is not in the warning tone.
       await expect(

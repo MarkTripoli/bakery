@@ -155,6 +155,7 @@ type State = {
 
 type OpenOptions = {
   stepsBefore?: number;
+  target?: (route: Route) => Promise<void>;
 };
 
 async function open(page: Page, options: OpenOptions = {}): Promise<State> {
@@ -266,6 +267,9 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     ];
     await r.fulfill({ json: state.approvals[0] });
   });
+  if (options.target) {
+    await page.route(`**/v1/tasks/${id}/target`, options.target);
+  }
   const sockets: WebSocketRoute[] = [];
   const requests = new Map<WebSocketRoute, string>();
   let sequence = 1;
@@ -750,4 +754,89 @@ test("the review as a phone shows it: the sheet, Approve there, then the run lin
   await expect(page.locator('[data-ui-region="step-approval-announcement"]'))
     .toHaveText("Approved. The run goes on.");
   expect(state.decisions).toHaveLength(1);
+});
+
+const unsaved = (
+  fileState: "present" | "trashed" | "removed",
+  fileName: string | null = "plan.md",
+) => ({
+  fileId: uuid(60),
+  fileName,
+  fileState,
+  baseVersionId: uuid(61),
+  baseRevision: 1,
+  currentVersionId: fileState === "removed" ? null : uuid(63),
+  currentRevision: fileState === "removed" ? null : 2,
+  state: "needs_choice",
+  resultVersionId: uuid(62),
+  savedFileId: null,
+  savedFileName: null,
+  savedVersionId: null,
+  savedRevision: null,
+});
+
+const MOVED = "The file changed since the version this task started from.";
+
+for (
+  const [name, target, said, moved] of [
+    [
+      "moved",
+      unsaved("present"),
+      "Bakery didn't save the result to plan.md.",
+      true,
+    ],
+    [
+      "trashed",
+      unsaved("trashed"),
+      "Bakery didn't save the result to plan.md.",
+      false,
+    ],
+    [
+      "deleted",
+      unsaved("removed", null),
+      "Bakery didn't save the result to the file.",
+      false,
+    ],
+  ] as const
+) {
+  test(`a result that was not saved to a ${name} file says so and links to it (#446)`, async ({ page }) => {
+    await open(page, { target: (route) => route.fulfill({ json: target }) });
+    const result = page.getByRole("region", { name: "Save the result" });
+    await expect(result).toContainText(said);
+    await expect(result.getByText(MOVED, { exact: false }))
+      .toHaveCount(moved ? 1 : 0);
+    await expect(result.getByRole("link", { name: "See the result" }))
+      .toBeVisible();
+    await still(page, `task-target-unsaved-${name}`);
+  });
+}
+
+test("a save state that cannot be read says so and Try again reads it (#446)", async ({ page }) => {
+  const outage = { on: true };
+  await open(page, {
+    target: (route) =>
+      outage.on
+        ? route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: {
+            type: "about:blank",
+            title: "INTERNAL",
+            status: 500,
+            code: "INTERNAL",
+            detail: "failed",
+            requestId: uuid(110),
+            traceId: uuid(111),
+            retryable: false,
+          },
+        })
+        : route.fulfill({ json: unsaved("present") }),
+  });
+  const failed = page.getByText("Couldn't check where this result was saved.");
+  await expect(failed).toBeVisible();
+  outage.on = false;
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Save the result" }))
+    .toBeVisible();
+  await expect(failed).toHaveCount(0);
 });

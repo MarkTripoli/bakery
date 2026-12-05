@@ -977,6 +977,86 @@ Deno.test("a target is refused unless the person can edit the file and the workf
     );
   }, { env: presetBudgetEnv }));
 
+async function versionsOf(fixture: WorkerFixture, fileId: string) {
+  return (await expectJson<
+    {
+      items: {
+        revision: number;
+        mediaType: string;
+        makerKind: string;
+        agentName: string | null;
+      }[];
+    }
+  >(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/storage/files/${fileId}/versions`,
+    ),
+    200,
+  )).items;
+}
+
+async function putAs(
+  fixture: WorkerFixture,
+  name: string,
+  mediaType: string,
+) {
+  return await expectJson<Entry>(
+    await apiCall(fixture, fixture, "PUT", "/v1/storage/files", {
+      body: {
+        path: `${planFolder}/${name}`,
+        mediaType,
+        content: btoa("The old notes."),
+      },
+    }),
+    200,
+  );
+}
+
+Deno.test("a target takes only text files, keeps the file's type and names the agent that wrote the version (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    await targetDesk(fixture);
+    const photo = await putAs(fixture, "photo.png", "image/png");
+    const refused = await refusal(
+      await targetTask(fixture, {
+        fileId: photo.id,
+        baseVersionId: photo.currentVersionId,
+      }),
+      422,
+    );
+    assert(refused.includes("target_type_unsupported"), refused);
+
+    const notes = await putAs(fixture, "notes.txt", "text/plain");
+    const { jobs } = await runToPublish(
+      fixture,
+      await targetedTask(fixture, notes),
+    );
+    const [saved] = await versionsOf(fixture, notes.id);
+    assertEquals(
+      [saved!.revision, saved!.mediaType, saved!.makerKind],
+      [2, "text/plain", "agent"],
+    );
+    assert(saved!.agentName);
+
+    const record = await fileHolding(fixture, jobs[2]!.versionId);
+    const follow = await targetedTask(fixture, record);
+    const damaged = await fixture.pgDatabase.query<{ id: string }>(
+      `update bakery.artifact_versions
+          set content = overlay(content placing '\\x00'::bytea from 1 for 1)
+        where id = $1 and content is not null
+        returning id`,
+      [record.currentVersionId],
+    );
+    assertEquals(damaged.rows.length, 1);
+    const unstarted = await refusal(
+      await startContentRun(fixture, follow),
+      409,
+    );
+    assert(unstarted.includes("ARTIFACT_CONTENT_MISMATCH"), unstarted);
+  }, { env: presetBudgetEnv }));
+
 const targetedTask = async (
   fixture: WorkerFixture,
   file: { id: string; currentVersionId: string },

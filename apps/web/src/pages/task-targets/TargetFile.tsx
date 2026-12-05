@@ -1,11 +1,14 @@
+import type { Ref } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { TargetFileState } from "./use-task-target.ts";
 
 export function TargetFile(
-  { target, reasonId, onRemove }: {
+  { target, reasonId, typeRefused, errorRef, onRemove }: {
     readonly target: TargetFileState;
     readonly reasonId: string;
+    readonly typeRefused: boolean;
+    readonly errorRef: Ref<HTMLDivElement>;
     readonly onRemove: (() => void) | null;
   },
 ) {
@@ -46,7 +49,7 @@ export function TargetFile(
         </div>
         {onRemove === null ? null : (
           <UI.Inline gap="compact">
-            <UI.Button variant="quiet" type="button" onClick={onRemove}>
+            <UI.Button variant="secondary" type="button" onClick={onRemove}>
               {t("tasks.composer.target.remove")}
             </UI.Button>
           </UI.Inline>
@@ -63,6 +66,7 @@ export function TargetFile(
     >
       <div role="listitem">
         <UI.StackedRow
+          flush
           title={t("tasks.composer.target.row", {
             name: target.name,
             number: target.revision,
@@ -82,7 +86,7 @@ export function TargetFile(
           {onRemove === null ? null : (
             <UI.Inline gap="compact">
               <UI.Button
-                variant="quiet"
+                variant="secondary"
                 type="button"
                 aria-label={t("tasks.composer.target.removeNamed", {
                   name: target.name,
@@ -94,6 +98,18 @@ export function TargetFile(
             </UI.Inline>
           )}
         </UI.StackedRow>
+        {typeRefused || (target.state === "ready" && !target.textual)
+          ? (
+            <div ref={errorRef} tabIndex={-1}>
+              <UI.Text
+                variant={typeRefused ? "error" : "muted"}
+                role={typeRefused ? "alert" : undefined}
+              >
+                {t("tasks.composer.target.typeUnsupported")}
+              </UI.Text>
+            </div>
+          )
+          : null}
       </div>
     </UI.Stack>
   );

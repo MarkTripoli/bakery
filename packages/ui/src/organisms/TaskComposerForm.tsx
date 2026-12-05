@@ -158,6 +158,7 @@ export type TaskComposerFormProps = {
   /** Heading level, so a full-page phone composer can own the h1. */
   headingLevel?: 1 | 2 | 3;
   submitBlock?: Readonly<{ describedBy?: string }>;
+  workflowRequired?: boolean;
   submitState?: TaskComposerSubmitState;
   view?: TaskComposerView;
   waitingLine?: ReactNode;
@@ -180,6 +181,7 @@ export function TaskComposerForm(
     repositoryNeeded,
     setupReasons = [],
     submitBlock,
+    workflowRequired = false,
     submitState = "idle",
     titleError,
     titleRefusals = 0,
@@ -316,11 +318,11 @@ export function TaskComposerForm(
             label={labels.preset}
             onChange={(event) => onChange("presetId", event.target.value)}
             options={[
-              {
+              ...(workflowRequired ? [] : [{
                 disabled: repositoryNeeded !== undefined,
                 label: labels.presetNone,
                 value: "",
-              },
+              }]),
               ...presets.map((preset) => ({
                 disabled: preset.disabled,
                 label: preset.title,

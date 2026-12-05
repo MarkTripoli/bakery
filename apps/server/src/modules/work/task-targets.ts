@@ -5,6 +5,7 @@ import {
   principalId as toPrincipalId,
 } from "@bakery/contracts/contracts";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
+import { takesTextChange } from "@bakery/contracts/task-target-types";
 import type {
   WorkflowNode,
   WorkflowSemanticDocument,
@@ -24,6 +25,7 @@ import {
 } from "../knowledge/folder-access-store.ts";
 import { commitArtifactVersion } from "../knowledge/persistence.ts";
 import { readBlobBytes } from "../knowledge/reads.ts";
+import { assertStoredBytes } from "../knowledge/stored-bytes.ts";
 import { readableEntry } from "../knowledge/storage-reads.ts";
 import {
   type FileBytes,
@@ -316,13 +318,30 @@ async function bytesOf(
   version: FileVersion,
   blobStore: OrganizationBlobStore | undefined,
 ): Promise<Uint8Array> {
-  if (version.content !== null) return new Uint8Array(version.content);
-  return await withWholeFileSlot(() =>
-    readBlobBytes(blobStore, organizationId, {
-      sha256: version.sha256,
-      size_bytes: version.sizeBytes,
-    })
-  );
+  const stored = { sha256: version.sha256, size_bytes: version.sizeBytes };
+  if (version.content === null) {
+    return await withWholeFileSlot(() =>
+      readBlobBytes(blobStore, organizationId, stored)
+    );
+  }
+  const content = new Uint8Array(version.content);
+  if (content.byteLength !== version.sizeBytes) {
+    throw new StandardError({ code: "ARTIFACT_CONTENT_MISMATCH" });
+  }
+  await assertStoredBytes(stored, content, { mismatch: "content-mismatch" });
+  return content;
+}
+
+async function takesChanges(
+  caller: Caller,
+  file: TargetFile,
+  base: FileVersion,
+): Promise<boolean> {
+  const current = file.currentVersionId === null
+    ? null
+    : await fileVersion(caller, file, file.currentVersionId);
+  return takesTextChange(base.mediaType) &&
+    (current === null || takesTextChange(current.mediaType));
 }
 
 function wholeCharacters(text: string, units: number, bytes: number): string {
@@ -474,8 +493,12 @@ export async function recordTaskTarget(
   const file = isPerson(caller)
     ? await targetFile(caller, target.fileId, "edit")
     : null;
-  if (!file || !await fileVersion(caller, file, target.baseVersionId)) {
-    throw unprocessable(["target"], "target_unavailable");
+  const base = file
+    ? await fileVersion(caller, file, target.baseVersionId)
+    : null;
+  if (!file || !base) throw unprocessable(["target"], "target_unavailable");
+  if (!await takesChanges(caller, file, base)) {
+    throw unprocessable(["target"], "target_type_unsupported");
   }
   await caller.transaction.query(
     `insert into bakery.task_targets
@@ -647,6 +670,9 @@ export async function resolveRunTarget(
     ? await fileVersion(caller, file, target.base_version_id)
     : null;
   if (!file || !base) throw unprocessable(["target"], "target_unavailable");
+  if (!await takesChanges(caller, file, base)) {
+    throw unprocessable(["target"], "target_type_unsupported");
+  }
   const limit = await attachmentByteLimit(
     caller.transaction,
     caller.organizationId,
@@ -673,6 +699,7 @@ export async function resolveRunTarget(
     [caller.organizationId, base.id],
   );
   assertPinnableVersion(["target"], pinned.rows[0]!);
+  await bytesOf(caller.organizationId, base, input.blobStore);
   return [{
     versionId: base.id,
     artifactId: file.record.artifactId,
@@ -690,7 +717,8 @@ async function saveAsNextVersion(
     blobStore: OrganizationBlobStore | undefined;
   }>,
 ): Promise<Readonly<{ fileId: string; versionId: string }>> {
-  const { file, result } = input;
+  const { file } = input;
+  const result = await keepingType(caller, file, input.result);
   if (file.record !== null) {
     const versionId = await commitOntoArtifact(caller, {
       record: file.record,
@@ -706,6 +734,24 @@ async function saveAsNextVersion(
     expectedVersion: file.entryVersion,
     result,
   });
+}
+
+async function keepingType(
+  caller: Caller,
+  file: TargetFile,
+  result: FileVersion,
+): Promise<FileVersion> {
+  const current = file.currentVersionId === null
+    ? null
+    : await fileVersion(caller, file, file.currentVersionId);
+  const mediaType = current?.mediaType ?? result.mediaType;
+  if (!takesTextChange(mediaType) || !takesTextChange(result.mediaType)) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "target_type_unsupported" },
+    });
+  }
+  return { ...result, mediaType };
 }
 
 async function saveWorkingFile(

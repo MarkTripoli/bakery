@@ -13,6 +13,7 @@ import {
   storageFileUsesQueryOptions,
   storageFileVersionsQueryOptions,
 } from "../../api/query.ts";
+import { takesTextChange } from "@bakery/contracts/task-target-types";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -164,7 +165,13 @@ export function FileDetails(
     contentRemoved: shown?.contentRemoved ?? file.contentRemoved,
   });
 
-  const changeFrom = shown ?? current;
+  const changeable = [current, shown ?? current].every((version) =>
+    version !== null && !version.contentRemoved &&
+    takesTextChange(version.mediaType)
+  );
+  const changeFrom = changeable && !file.contentRemoved
+    ? shown ?? current
+    : null;
   const moreShown = onNewVersion !== undefined ||
     (phone && !downloadWithheld);
 
