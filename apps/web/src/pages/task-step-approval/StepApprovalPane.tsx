@@ -7,6 +7,8 @@ import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
 import { approvalCopy } from "./approval-copy.ts";
 import { type Decision, decisionOf, refusalOf, stepName } from "./model.ts";
 import { useStepApproval } from "./use-step-approval.ts";
+import { RunArtifactsLink } from "../RunArtifactsLink.tsx";
+import { useTargetChoice } from "../task-targets/use-target-choice.ts";
 
 type Asking = "request_changes" | "reject" | null;
 
@@ -24,6 +26,7 @@ export function StepApprovalPane(
   const { translate: t, locale, timeZone } = useI18n();
   const id = useId();
   const read = useStepApproval(taskId, runId);
+  const { choice: targeted } = useTargetChoice(taskId, true);
   const { phase, decide, refusal } = useApprovalDecision(
     read.approval,
     read.refresh,
@@ -132,18 +135,26 @@ export function StepApprovalPane(
           </UI.Text>
         )}
         {approval && <UI.Text>{approval.prompt}</UI.Text>}
-        <UI.Link
-          href="#task-run-artifacts"
-          variant="sentence"
-          onClick={(event) => {
-            event.preventDefault();
-            const target = document.getElementById("task-run-artifacts");
-            target?.scrollIntoView({ block: "start" });
-            target?.focus();
-          }}
-        >
-          {t("tasks.stepApproval.seeWrote")}
-        </UI.Link>
+        <RunArtifactsLink label={t("tasks.stepApproval.seeWrote")} />
+        {open && targeted.kind === "movedBeforeApproval" && (
+          <UI.InlineNotice tone="warning">
+            <UI.Stack gap="compact">
+              <UI.Text>
+                {targeted.base === null
+                  ? t("tasks.target.movedUnlisted", {
+                    name: targeted.name,
+                    current: targeted.current,
+                  })
+                  : t("tasks.target.moved", {
+                    name: targeted.name,
+                    base: targeted.base,
+                    current: targeted.current,
+                  })}
+              </UI.Text>
+              <UI.Text>{t("tasks.target.chooseAfter")}</UI.Text>
+            </UI.Stack>
+          </UI.InlineNotice>
+        )}
         <div aria-atomic="true" aria-live="polite" role="status">
           {notice && (
             <UI.InlineNotice role="none" tone={notice.tone}>

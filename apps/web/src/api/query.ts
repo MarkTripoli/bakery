@@ -172,6 +172,7 @@ import type {
   TaskListResponse,
   TaskRepositoryListResponse,
   TaskResponse,
+  TaskTarget,
   TelemetryDestinationDetail,
   TelemetryDestinationList,
   TelemetryDestinationListQuery,
@@ -1998,6 +1999,29 @@ export function taskQueryOptions(
           signal,
         }),
       );
+    },
+    retry: retryNetworkOnce,
+  });
+}
+
+export function taskTargetQueryOptions(
+  client: Pick<BakeryApiClient, "taskTargets">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<TaskTarget | null, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "taskTargets.get", { taskId }),
+    queryFn: async ({ signal }) => {
+      const result = await client.taskTargets.read(
+        requireOrganization(scope),
+        taskId,
+        signal,
+      );
+      if (
+        !result.ok && result.error.kind === "problem" &&
+        result.error.problem.status === 404
+      ) return null;
+      return unwrap(result);
     },
     retry: retryNetworkOnce,
   });

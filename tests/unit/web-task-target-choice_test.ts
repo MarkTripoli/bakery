@@ -1,0 +1,126 @@
+import { assertEquals } from "@std/assert";
+import {
+  publishStepId,
+  targetChoice,
+} from "../../apps/web/src/pages/task-targets/choice.ts";
+
+const base = "00000000-0000-4000-8000-000000000001";
+const moved = "00000000-0000-4000-8000-000000000002";
+const file = "00000000-0000-4000-8000-000000000003";
+const copy = "00000000-0000-4000-8000-000000000004";
+
+const target = {
+  fileId: file,
+  fileName: "report.md",
+  fileState: "present" as const,
+  baseVersionId: base,
+  baseRevision: 2,
+  currentVersionId: base,
+  currentRevision: 2,
+  state: "awaiting_result" as const,
+  resultVersionId: null,
+  savedFileId: null,
+  savedFileName: null,
+  savedVersionId: null,
+  savedRevision: null,
+};
+const changed = { ...target, currentVersionId: moved, currentRevision: 3 };
+
+Deno.test("an unchanged file asks nothing before approval", () => {
+  assertEquals(targetChoice(null), { kind: "quiet" });
+  assertEquals(targetChoice(target), { kind: "quiet" });
+  assertEquals(targetChoice({ ...changed, fileState: "trashed" }), {
+    kind: "quiet",
+  });
+});
+
+Deno.test("a file that moved warns before approval", () => {
+  assertEquals(targetChoice(changed), {
+    kind: "movedBeforeApproval",
+    name: "report.md",
+    base: 2,
+    current: 3,
+  });
+});
+
+Deno.test("an approved result waits for a choice and says whether the file moved", () => {
+  assertEquals(targetChoice({ ...changed, state: "needs_choice" }), {
+    kind: "choose",
+    name: "report.md",
+    base: 2,
+    current: 3,
+    currentVersionId: moved,
+    moved: true,
+  });
+  assertEquals(targetChoice({ ...target, state: "needs_choice" }), {
+    kind: "choose",
+    name: "report.md",
+    base: 2,
+    current: 2,
+    currentVersionId: base,
+    moved: false,
+  });
+});
+
+Deno.test("a trashed or deleted file offers no save", () => {
+  assertEquals(
+    targetChoice({ ...target, state: "needs_choice", fileState: "trashed" }),
+    { kind: "trashed", name: "report.md" },
+  );
+  assertEquals(
+    targetChoice({
+      ...target,
+      state: "needs_choice",
+      fileState: "removed",
+      fileName: null,
+      currentVersionId: null,
+      currentRevision: null,
+    }),
+    { kind: "removed" },
+  );
+});
+
+Deno.test("the step that published the result is the one that waits", () => {
+  const waiting = {
+    ...changed,
+    state: "needs_choice" as const,
+    resultVersionId: copy,
+  };
+  const steps = [
+    { id: "draft", output: { outputs: {} } },
+    { id: "publish", output: { artifact: { versionId: copy } } },
+    { id: "after", output: null },
+  ];
+  assertEquals(publishStepId(waiting, steps), "publish");
+  assertEquals(publishStepId({ ...waiting, state: "saved" }, steps), null);
+  assertEquals(
+    publishStepId({ ...waiting, fileState: "removed" }, steps),
+    null,
+  );
+  assertEquals(publishStepId(null, steps), null);
+});
+
+Deno.test("a saved result names the version or the new file", () => {
+  const saved = { ...target, state: "saved" as const, savedVersionId: moved };
+  assertEquals(
+    targetChoice({
+      ...saved,
+      savedFileId: file,
+      savedFileName: "report.md",
+      savedRevision: 3,
+    }),
+    { kind: "savedVersion", name: "report.md", number: 3, versionId: moved },
+  );
+  assertEquals(
+    targetChoice({
+      ...saved,
+      savedFileId: copy,
+      savedFileName: "report (from Tighten).md",
+      savedRevision: 1,
+    }),
+    { kind: "savedFile", name: "report (from Tighten).md", versionId: moved },
+  );
+  assertEquals(targetChoice({ ...saved, savedVersionId: null }), {
+    kind: "savedUnseen",
+  });
+});

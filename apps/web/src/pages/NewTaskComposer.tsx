@@ -70,6 +70,7 @@ import { attachmentUploads } from "./files/use-uploads.ts";
 import { TargetFile } from "./task-targets/TargetFile.tsx";
 import type { TaskTargetFile } from "./task-targets/target-search.ts";
 import { useTargetFile } from "./task-targets/use-task-target.ts";
+import { useEarlierBrief } from "./task-targets/use-earlier-brief.ts";
 
 type Values = UI.TaskComposerValues;
 
@@ -78,6 +79,7 @@ export type ComposerDraft = Readonly<{
   planFirst: boolean;
   approval: boolean;
   budgetTyped: boolean;
+  briefFrom?: string;
   uploads: Uploads;
 }>;
 
@@ -275,9 +277,29 @@ export function NewTaskComposer(
     presets.data?.items.some((item) => isRepositoryFreePreset(item.id)) ===
       true;
   const [budgetTyped, setBudgetTyped] = useState(kept?.budgetTyped ?? false);
+  const earlier = useEarlierBrief(
+    initial?.submission ? undefined : target?.from,
+    kept?.briefFrom,
+    (brief) => setValues((current) => ({ ...current, ...brief })),
+  );
   useEffect(() => {
-    draft.current = { values, planFirst, approval, budgetTyped, uploads };
-  }, [draft, values, planFirst, approval, budgetTyped, uploads]);
+    draft.current = {
+      values,
+      planFirst,
+      approval,
+      budgetTyped,
+      uploads,
+      ...(earlier.copied === undefined ? {} : { briefFrom: earlier.copied }),
+    };
+  }, [
+    draft,
+    values,
+    planFirst,
+    approval,
+    budgetTyped,
+    uploads,
+    earlier.copied,
+  ]);
   const change = (field: keyof Values, value: string) => {
     if (field === "budget") setBudgetTyped(true);
     if (field === "title") setTitleCount(null);
@@ -676,6 +698,24 @@ export function NewTaskComposer(
                 name: targetFile.state === "ready" ? targetFile.name : "",
               })
               : t("tasks.composer.target.needsApproval")}
+          </UI.InlineNotice>
+        </div>
+      )}
+      {earlier.failed && (
+        <div role="alert">
+          <UI.InlineNotice
+            tone="error"
+            action={
+              <UI.Button
+                variant="secondary"
+                type="button"
+                onClick={earlier.retry}
+              >
+                {t("core.actions.retry")}
+              </UI.Button>
+            }
+          >
+            {t("tasks.target.briefUnread")}
           </UI.InlineNotice>
         </div>
       )}

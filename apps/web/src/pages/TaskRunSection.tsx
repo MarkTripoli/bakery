@@ -57,6 +57,9 @@ import { TaskRunSectionView } from "./task-run-section-view.tsx";
 import { approvalCopy } from "./task-step-approval/approval-copy.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
+import { publishStepId } from "./task-targets/choice.ts";
+import { TargetResult } from "./task-targets/TargetResult.tsx";
+import { useTargetChoice } from "./task-targets/use-target-choice.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
 import { stoppedAtLimit } from "./task-delivery/model.ts";
@@ -286,6 +289,11 @@ export function TaskRunSection(
   const agentWait = agentWaitOf(run.data);
   const waitingStep = waitingStepOf(steps.data?.items ?? []);
   const stepApproval = useStepApproval(taskId, runId);
+  const targeted = useTargetChoice(taskId, activeRun);
+  const choiceStepId = publishStepId(
+    targeted.target,
+    steps.data?.items ?? [],
+  );
   const waitingOnYou = enabled && stepApproval.approval?.mayDecide === true;
   const waitingOnOthers = enabled && stepApproval.approval !== null &&
     !waitingOnYou;
@@ -708,6 +716,9 @@ export function TaskRunSection(
                 ...waitingOffers.map((offer) =>
                   [offer.runStepId, stepRowCopy(offer, t)] as const
                 ),
+                ...(choiceStepId === null
+                  ? []
+                  : [[choiceStepId, t("tasks.target.stepRow")] as const]),
               ],
             ),
             formatRowTime,
@@ -816,6 +827,9 @@ export function TaskRunSection(
                 title: phase.title,
               })}
             </UI.Text>
+          )}
+          {activeRun && (
+            <TargetResult online={online} read={targeted} taskId={taskId} />
           )}
           {activeRun && run.data !== undefined &&
               !["completed", "canceled"].includes(run.data.status)
