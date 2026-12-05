@@ -660,10 +660,11 @@ new session: nothing resumes an earlier one. A
 run starts only a team whose seats are all `agent.freeform`. A route's
 `counterLimits` hold the listed seats while a counter over the workflow's other
 runs is at its `max`: `items_held` counts the unfinished runs that have reached
-one of those seats, including one waiting for a free place at a seat, so a run
-still on an earlier step neither holds the limit nor passes a run waiting on it.
-A run waiting on another counter or on the team's run limit is not counted until
-it starts again, so two limits cannot hold each other.
+one of those seats, including one waiting for a free place at a seat and one
+woken from a wait but not yet started, so a run still on an earlier step neither
+holds the limit nor passes a run waiting on it. A run waiting on another counter
+or on the team's run limit is not counted until it is woken, so two limits cannot
+hold each other.
 
 `CheckOutput.failedCheckIds` is empty when all required checks pass and
 otherwise lists the check run IDs of the required observations that did not

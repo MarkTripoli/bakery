@@ -388,6 +388,21 @@ async function isAlreadyCounted(
   return countedForAll > countedForOthers;
 }
 
+async function placesTaken(
+  transaction: PgTransactionClient,
+  run: TeamRun,
+  limits: readonly TeamLimit[],
+): Promise<readonly TeamLimit[]> {
+  const taken: TeamLimit[] = [];
+  for (const limit of limits) {
+    const used = await measureLimit(transaction, run, limit);
+    if (!await isAlreadyCounted(transaction, run, limit, used)) {
+      taken.push(limit);
+    }
+  }
+  return taken;
+}
+
 async function countPlaces(
   transaction: PgTransactionClient,
   run: TeamRun,
@@ -751,7 +766,11 @@ export async function wakeSeatWaiters(
     }
     reserve(
       reserved,
-      wanted.filter((limit) => reservationKey(limit) !== lineKey),
+      await placesTaken(
+        transaction,
+        teamRun,
+        wanted.filter((limit) => reservationKey(limit) !== lineKey),
+      ),
     );
     await wakeRun(transaction, input.organizationId, {
       runId: row.runId,

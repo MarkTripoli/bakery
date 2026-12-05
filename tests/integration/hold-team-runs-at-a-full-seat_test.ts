@@ -1409,6 +1409,7 @@ async function openRuns(
       },
       letGo: async () =>
         assertEquals(await engine.releaseEngineOwner(owner), true),
+      finish: async () => await engine.finishPlanRun(runId, "completed", owner),
       status: async () => (await read()).status,
       wait: async () => (await read()).seatWait,
     };
@@ -1523,6 +1524,100 @@ Deno.test({
             capacity: 2,
             inUse: 2,
           }),
+        );
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+const itemsHeldAcrossSeats = (agent: string) => [
+  teamStep(agent, {
+    reviewerCapacity: 1,
+    counterLimits: [
+      { counter: "items_held", max: 2, seats: ["writer", "reviewer"] },
+    ],
+  }),
+];
+
+async function twoRunsAtTheReviewerAndOneBehind(
+  fixture: WorkerFixture,
+  worker: Awaited<ReturnType<typeof claudeWorker>>,
+  stepsFor: (agent: string) => readonly unknown[],
+) {
+  const open = await openRuns(fixture, stepsFor);
+  const first = await open("First note");
+  await first.start();
+  await worker.answerNext(handoff("reviewer", "Drafted."));
+  const second = await open("Second note");
+  await second.start();
+  await worker.answerNext(handoff("reviewer", "Drafted."));
+  assertEquals(await first.start(), "team@2.reviewer");
+  assertEquals(await second.ask(), undefined);
+  await second.letGo();
+  const third = await open("Third note");
+  assertEquals(await third.ask(), undefined);
+  await third.letGo();
+  return { first, second, third };
+}
+
+Deno.test({
+  name:
+    "a woken run holds the items limit before it starts, so a third run keeps waiting",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const worker = await claudeWorker(fixture);
+      try {
+        const { first, second, third } = await twoRunsAtTheReviewerAndOneBehind(
+          fixture,
+          worker,
+          (agent) => [
+            teamStep(agent, {
+              reviewerCapacity: 1,
+              counterLimits: [
+                { counter: "items_held", max: 2, seats: ["writer"] },
+              ],
+            }),
+          ],
+        );
+
+        await worker.answerNext(handoff("writer", "One more pass."));
+        await first.letGo();
+        await coordinateExecutionOnce(fixture.runtimePgDatabase);
+
+        assertEquals(
+          [await second.status(), await third.status()],
+          ["queued", "waiting_capacity"],
+        );
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "one wake pass starts the seat waiter and the run behind it when a run ends",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const worker = await claudeWorker(fixture);
+      try {
+        const { first, second, third } = await twoRunsAtTheReviewerAndOneBehind(
+          fixture,
+          worker,
+          itemsHeldAcrossSeats,
+        );
+
+        await worker.answerNext(handoff("done", "Reviewed."));
+        await first.finish();
+
+        assertEquals(
+          [await second.status(), await third.status()],
+          ["queued", "queued"],
         );
       } finally {
         await worker.close();
