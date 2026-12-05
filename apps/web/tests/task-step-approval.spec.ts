@@ -982,6 +982,18 @@ for (
         "The file this task changed was deleted. The result stays in this task.",
       files: 0,
     },
+    {
+      name: "no longer open to the approver",
+      over: {
+        fileState: "hidden",
+        fileName: null,
+        currentVersionId: null,
+        currentRevision: null,
+        baseRevision: null,
+      },
+      said: "Bakery didn't save the result to the file.",
+      files: 0,
+    },
   ]
 ) {
   test(`a result whose file is ${name} says where it is (#446)`, async ({ page }) => {
@@ -995,10 +1007,54 @@ for (
     await expect(page.getByText(WAITING_ROW)).toHaveCount(files);
     await still(
       page,
-      `task-target-save-${name === "deleted" ? "deleted" : "trashed"}`,
+      `task-target-save-${
+        name === "in Trash"
+          ? "trashed"
+          : name === "deleted"
+          ? "deleted"
+          : "hidden"
+      }`,
     );
   });
 }
+
+test("a save state that cannot be read says so and Try again reads it (#446)", async ({ page }) => {
+  const outage = { on: true };
+  await open(page, {
+    prepare: async (page, state) => {
+      state.approvals = [];
+      state.runStatus = "completed";
+      await page.route(
+        `**/v1/tasks/${id}/target`,
+        (r) =>
+          outage.on
+            ? r.fulfill({
+              status: 500,
+              contentType: "application/problem+json",
+              json: problem(500, "INTERNAL"),
+            })
+            : r.fulfill({ json: target() }),
+      );
+    },
+  });
+  const failed = page.getByText("Couldn't check where this result was saved.");
+  await expect(failed).toBeVisible();
+  await page.exposeFunction("endOutage", () => {
+    outage.on = false;
+  });
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await retry.evaluate((button) =>
+    button.addEventListener(
+      "click",
+      () => (globalThis as unknown as { endOutage: () => void }).endOutage(),
+      { capture: true },
+    )
+  );
+  await retry.click();
+  await expect(page.getByRole("region", { name: "Save the result" }))
+    .toBeVisible();
+  await expect(failed).toHaveCount(0);
+});
 
 test("the approval pane warns that the file moved before Approve (#446)", async ({ page }) => {
   const state = await open(page, {

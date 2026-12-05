@@ -5,9 +5,19 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:4b0846ab5807d8101185570d04a828060ef9212a8ff46f13539856a274b50f26",
-  "reason": "Workflow presets now say whether they accept a file to change (acceptsTarget, required), and the artifact content, extract, storage content and run start reads declare ARTIFACT_CONTENT_MISMATCH (#446), onto main 66ea4ee2. The earlier approval for 2441f797 is displaced.",
+  "targetCompatibilityDigest": "sha256:5f4ee0bcc9c6cfc3a656024243d5ec3fbaa186db2945b4ba030572423a40df17",
+  "reason": "Workflow presets say whether they accept a file to change (acceptsTarget, required), the artifact content, extract, storage content and run start reads declare ARTIFACT_CONTENT_MISMATCH, and a task's target read answers fileState hidden to a reader who cannot view the file (#446).",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:4b0846ab5807d8101185570d04a828060ef9212a8ff46f13539856a274b50f26",
+      "reason": "Workflow presets now say whether they accept a file to change (acceptsTarget, required), and the artifact content, extract, storage content and run start reads declare ARTIFACT_CONTENT_MISMATCH (#446), onto main 66ea4ee2. The earlier approval for 2441f797 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

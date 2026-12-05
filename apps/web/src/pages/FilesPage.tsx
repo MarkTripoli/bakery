@@ -674,7 +674,6 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                         : [
                           {
                             id: "name",
-                            width: "46%",
                             header: translate("files.table.name"),
                             cell: (row) => (
                               <UI.Inline gap="compact">
@@ -685,6 +684,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                           },
                           {
                             id: "kind",
+                            width: rows.some(isVideo) ? "14%" : "20%",
                             header: translate("files.table.kind"),
                             cell: (row) =>
                               row.kind === "folder"
@@ -697,6 +697,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                             ? [
                               {
                                 id: "duration",
+                                width: "11%",
                                 header: translate("files.table.duration"),
                                 cell: (row: StorageFolderItem) =>
                                   row.durationMs === null ||
@@ -706,6 +707,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                               },
                               {
                                 id: "madeBy",
+                                width: "18%",
                                 header: translate("files.table.madeBy"),
                                 cell: (row: StorageFolderItem) =>
                                   row.madeByStepKey === null ||
@@ -720,12 +722,15 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                             : []),
                           {
                             id: "size",
+                            width: rows.some(isVideo) ? "11%" : "14%",
                             align: "end",
                             header: translate("files.table.size"),
                             cell: size,
                           },
                           {
                             id: "changed",
+                            width: "9rem",
+                            nowrap: true,
                             header: translate("files.table.changed"),
                             cell: (row) =>
                               formatDate(new Date(row.updatedAt), locale, {

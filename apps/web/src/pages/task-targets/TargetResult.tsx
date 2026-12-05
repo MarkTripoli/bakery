@@ -192,6 +192,8 @@ export function TargetResult(
               <UI.InlineNotice tone="warning">
                 {choice.kind === "trashed"
                   ? t("tasks.target.trashed", { name: choice.name })
+                  : choice.kind === "unseen"
+                  ? t("tasks.target.unseen")
                   : t("tasks.target.removed")}
               </UI.InlineNotice>
             </div>

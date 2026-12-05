@@ -22,6 +22,7 @@ export type TargetChoice =
   >
   | Readonly<{ kind: "trashed"; name: string }>
   | Readonly<{ kind: "removed" }>
+  | Readonly<{ kind: "unseen" }>
   | Readonly<
     { kind: "savedVersion"; name: string; number: number; versionId: string }
   >
@@ -42,7 +43,7 @@ export function publishStepId(
 ): string | null {
   if (
     target === null || target.state !== "needs_choice" ||
-    target.fileState === "removed"
+    target.fileState === "removed" || target.fileState === "hidden"
   ) return null;
   const published = steps.filter((step) => {
     const output = step.output as
@@ -70,6 +71,7 @@ export function targetChoice(target: TaskTarget | null): TargetChoice {
       }
       : { kind: "quiet" };
   }
+  if (target.fileState === "hidden") return { kind: "unseen" };
   if (target.fileState === "trashed" && name !== null) {
     return { kind: "trashed", name };
   }

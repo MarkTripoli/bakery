@@ -80,6 +80,28 @@ Deno.test("a trashed or deleted file offers no save", () => {
   );
 });
 
+Deno.test("a file the approver can no longer open offers no save and is not called deleted", () => {
+  const hidden = {
+    ...target,
+    fileState: "hidden" as const,
+    fileName: null,
+    currentVersionId: null,
+    currentRevision: null,
+    baseRevision: null,
+  };
+  assertEquals(targetChoice(hidden), { kind: "quiet" });
+  assertEquals(targetChoice({ ...hidden, state: "needs_choice" }), {
+    kind: "unseen",
+  });
+  assertEquals(
+    publishStepId(
+      { ...hidden, state: "needs_choice", resultVersionId: copy },
+      [{ id: "publish", output: { artifact: { versionId: copy } } }],
+    ),
+    null,
+  );
+});
+
 Deno.test("the step that published the result is the one that waits", () => {
   const waiting = {
     ...changed,

@@ -9438,5 +9438,6 @@
   "library.editor.team.panel.capacityHelpLabel": "⟦Àƀôûŧ šëàŧ ļïɱïŧš ŧëš⟧",
   "library.editor.team.panel.capacityHelp": "⟦Àçŕôšš ëṽëŕÿ ŕûñ ôƒ ŧĥïš ŧëàɱ. Ŕûñš ŵàïŧ ƒôŕ à ƒŕëë þļàçë. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "library.editor.publish.teamSeatCapacity": "⟦{name}: {seat} ŧàķëš ûþ ŧô {max, number} àŧ ôñçë. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "library.editor.publish.teamSeatNoCapacity": "⟦{name}: {seat} ĥàš ñô ļïɱïŧ. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧"
+  "library.editor.publish.teamSeatNoCapacity": "⟦{name}: {seat} ĥàš ñô ļïɱïŧ. Ɓëƒôŕë: {was}. ŧëšŧ çôþÿ ŧëš⟧",
+  "tasks.target.unseen": "⟦Ɓàķëŕÿ ðïðñ'ŧ šàṽë ŧĥë ŕëšûļŧ ŧô ŧĥë ƒïļë. ŧëšŧ çôþÿ ŧë⟧"
 }

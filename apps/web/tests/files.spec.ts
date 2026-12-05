@@ -421,6 +421,30 @@ for (
       );
     });
 
+    for (const width of [1440, 1280]) {
+      test(`with a file's panel open the Changed date stays on one line in its column at ${width}px (#446)`, async ({ page }) => {
+        test.skip(
+          viewport.name === "phone",
+          "a phone shows the file as a page",
+        );
+        await page.setViewportSize({ width, height: 900 });
+        await filesFixture(page);
+        await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+        await expect(page.getByTestId("file-details")).toBeVisible();
+        const date = await page.getByRole("row").filter({ hasText: "plan.md" })
+          .getByRole("cell").last().evaluate((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const rects = [...range.getClientRects()];
+            return {
+              lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+              spills: cell.scrollWidth > cell.clientWidth,
+            };
+          });
+        expect(date).toEqual({ lines: 1, spills: false });
+      });
+    }
+
     test("Change this on an older version names that version, not the current one (#446)", async ({ page }) => {
       await filesFixture(page);
       await page.goto(
