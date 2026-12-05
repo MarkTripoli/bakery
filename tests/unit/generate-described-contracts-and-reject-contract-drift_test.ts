@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "8188d3c87a25308f3891352e0e95720c39b8d2cd",
+    "ed424e7dc771c66bb5493ca4133d2f39bb9af226",
   ];
+  const textContentBase = "8188d3c87a25308f3891352e0e95720c39b8d2cd";
+  const textContentDigest =
+    "sha256:cb7de1302675cb512ae70dd600e1342f30c405fce36919edc724db8a9cda3a1a";
   const mainHiddenTargetBase = "1b6fd9ac833246cfef528b6b8ac064399576f199";
   const mainHiddenTargetDigest =
     "sha256:2fb1c51517142d15f11c34413764d7cb369581f888799bd88f924b1f96dcfe8e";
@@ -1025,7 +1028,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:cb7de1302675cb512ae70dd600e1342f30c405fce36919edc724db8a9cda3a1a";
+    "sha256:e3fbf4499d0c7ea5585af945973349acd72ec0658931f53794889ebdf1deba32";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1473,6 +1476,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    textContent,
     mainHiddenTarget,
     hiddenTarget,
     targetAccept,
@@ -1524,6 +1528,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      textContent,
       mainHiddenTarget,
       hiddenTarget,
       targetAccept,
@@ -1578,6 +1583,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[textContentBase], textContentDigest],
       [[mainHiddenTargetBase], mainHiddenTargetDigest],
       [[hiddenTargetBase], hiddenTargetDigest],
       [[targetAcceptBase], targetAcceptDigest],
