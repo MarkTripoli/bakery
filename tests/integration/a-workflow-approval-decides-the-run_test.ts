@@ -1,5 +1,10 @@
 import { assert, assertEquals } from "@std/assert";
-import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
+import type { Inngest } from "inngest";
+import {
+  createBakeryFixedWorkflow,
+  createBakeryPostgresWorkflowRepository,
+  createBakeryWorkflowRecovery,
+} from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
   type CoordinationFixture,
   openCoordinationFixture,
@@ -133,6 +138,7 @@ async function startAtTheSignOff(
        where organization_id = ${fx.organizationId} and run_id = ${run.id}
          and step_key = ${signoff.stepKey}`)[0];
   return {
+    call,
     engine,
     owner,
     run,
@@ -210,6 +216,75 @@ Deno.test("a sign-off waiting inside a run survives a server restart, and the sa
   }
 });
 
+Deno.test("a run with two sign-offs takes both approvals and goes on past each", async () => {
+  const fx = await openCoordinationFixture();
+  try {
+    const twoSignOffs = {
+      ...spec,
+      name: "two-sign-offs",
+      steps: [{
+        id: "flow",
+        steps: [
+          { id: "first", uses: "workflow.noop", with: {} },
+          {
+            id: "signoff",
+            uses: "human.approval",
+            with: { prompt: "Ship it?" },
+          },
+          {
+            id: "second",
+            uses: "human.approval",
+            with: { prompt: "Really ship it?" },
+          },
+          { id: "after", uses: "workflow.noop", with: {} },
+        ],
+      }],
+    };
+    const { workflowVersionId } = await fx.publishWorkflowVersion(twoSignOffs);
+    const at = await startAtTheSignOff(fx, workflowVersionId);
+    await at.decide("approve");
+    assertEquals(
+      await at.engine.completeApprovalWait(at.signoff, at.owner),
+      true,
+    );
+    const second = await at.engine.findNext(at.run.id, at.owner);
+    assert(second, "the run reaches the second sign-off");
+    assert(second.stepKey.endsWith("second"), second.stepKey);
+    const waiting = await fx.owner`
+      select dispatch #>> '{wait,approvalId}' as approval_id
+        from bakery.run_steps
+       where organization_id = ${fx.organizationId} and run_id = ${at.run.id}
+         and step_key = ${second.stepKey}`;
+    const secondApprovalId = waiting[0].approval_id as string;
+    assert(secondApprovalId, "the second wait pins its own approval");
+    const listed = await at.call(
+      "GET",
+      `/v1/approvals?taskId=${at.taskId}&limit=100`,
+    );
+    const listText = await listed.text();
+    assertEquals(listed.status, 200, listText);
+    const approval = (JSON.parse(listText) as { items: Approval[] }).items
+      .find((item) => item.id === secondApprovalId);
+    assert(approval, "the second sign-off is in the task's approvals");
+    const decided = await at.call(
+      "POST",
+      `/v1/approvals/${secondApprovalId}/decision`,
+      { decision: "approve", expectedVersion: approval.version },
+    );
+    assertEquals(decided.status, 200, await decided.text());
+    assertEquals(
+      await at.engine.completeApprovalWait(second, at.owner),
+      true,
+    );
+    const next = await at.engine.findNext(at.run.id, at.owner);
+    assert(next, "the run goes on past both sign-offs");
+    assert(next.stepKey.endsWith("after"), next.stepKey);
+    await at.engine.releaseEngineOwner(at.owner);
+  } finally {
+    await fx.close();
+  }
+});
+
 for (
   const [decision, outcome, comment] of [
     ["request_changes", "changes_requested", "Split the migration."],
@@ -235,3 +310,236 @@ for (
     }
   });
 }
+
+type EngineStep = {
+  run<T>(id: string, work: () => Promise<T>): Promise<T>;
+  sleep(id: string, duration: string): Promise<void>;
+  waitForEvent(
+    id: string,
+    options: { event: string; timeout: string; if?: string },
+  ): Promise<unknown>;
+  sendEvent(id: string, event: unknown): Promise<void>;
+};
+type EngineHandler = (
+  context: { event: unknown; step: EngineStep },
+) => Promise<unknown>;
+
+class PastTheSignOff extends Error {}
+
+function captureHandler<T>(
+  create: (client: Inngest) => unknown,
+): (context: { event: unknown; step: T }) => Promise<unknown> {
+  const captured: {
+    handler?: (context: { event: unknown; step: T }) => Promise<unknown>;
+  } = {};
+  create(
+    {
+      createFunction(
+        _config: unknown,
+        handler: (context: { event: unknown; step: T }) => Promise<unknown>,
+      ) {
+        captured.handler = handler;
+        return {};
+      },
+    } as unknown as Inngest,
+  );
+  assert(captured.handler !== undefined);
+  return captured.handler;
+}
+
+function engineHandler(fx: CoordinationFixture): EngineHandler {
+  return captureHandler<EngineStep>((client) =>
+    createBakeryFixedWorkflow({
+      client,
+      database: fx.appPg,
+      maxAttempts: 1,
+      waitMs: 10,
+      jobCompletionTimeout: "1m",
+      engineRetries: 3,
+    })
+  );
+}
+
+const millis = (duration: string) => {
+  const ms = Number(/^(\d+)ms$/.exec(duration)?.[1]);
+  assert(Number.isSafeInteger(ms), duration);
+  return ms;
+};
+
+const runRequestedSequence = async (fx: CoordinationFixture, runId: string) =>
+  Number(
+    (await fx.owner`
+      select coalesce(max(event.organization_sequence), 0)::bigint as seq
+        from bakery.domain_events event
+        join bakery.outbox delivery
+          on delivery.organization_id = event.organization_id
+         and delivery.event_id = event.id
+       where event.organization_id = ${fx.organizationId}
+         and event.aggregate_id = ${runId}
+         and event.event_type = 'run.requested'
+         and delivery.destination = 'inngest'`)[0].seq,
+  );
+
+function engineStep(
+  fx: CoordinationFixture,
+  runId: string,
+  hooks: {
+    passedSignOff: () => void;
+    deliverWake: boolean;
+  },
+): EngineStep {
+  return {
+    run: async (id, work) => {
+      if (id === "load-next-workflow-step-1") {
+        hooks.passedSignOff();
+        throw new PastTheSignOff();
+      }
+      return JSON.parse(JSON.stringify((await work()) ?? null));
+    },
+    sleep: async (_id, duration) => {
+      await new Promise((resolve) => setTimeout(resolve, millis(duration)));
+    },
+    waitForEvent: async (_id, options) => {
+      assertEquals(options.event, "bakery/run.requested.v1");
+      assert(options.if?.includes(runId), options.if);
+      if (!hooks.deliverWake) return null;
+      const since = await runRequestedSequence(fx, runId);
+      const deadline = Date.now() + millis(options.timeout);
+      while (Date.now() < deadline) {
+        if (await runRequestedSequence(fx, runId) > since) {
+          return {
+            name: "bakery/run.requested.v1",
+            data: { payload: { runId } },
+          };
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      return null;
+    },
+    sendEvent: () => Promise.resolve(),
+  };
+}
+
+const OLD_APPROVAL_RESUME_MS = 44_000;
+const DIRECT_WAKE_BOUND_MS = 5_000;
+
+Deno.test("a decision wakes the run waiting at its sign-off at once, not after the poll, lease and recovery cron", async () => {
+  const fx = await openCoordinationFixture();
+  try {
+    const { workflowVersionId } = await fx.publishWorkflowVersion(spec);
+    const at = await startAtTheSignOff(fx, workflowVersionId);
+    await at.engine.releaseEngineOwner(at.owner);
+    let resumedAt: number | undefined;
+    const engineRun = engineHandler(fx)({
+      event: {
+        id: `wake-${crypto.randomUUID()}`,
+        data: { payload: { runId: at.run.id } },
+      },
+      step: engineStep(fx, at.run.id, {
+        passedSignOff: () => {
+          resumedAt ??= performance.now();
+        },
+        deliverWake: true,
+      }),
+    });
+    const settled = engineRun.then(() => undefined, (error) => error);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assertEquals(resumedAt, undefined, "the run waits for the decision");
+    const decidedAt = performance.now();
+    await at.decide("approve");
+    const outcome = await settled;
+    assert(outcome instanceof PastTheSignOff, String(outcome));
+    assert(resumedAt !== undefined, "the run went past the sign-off");
+    const resumeMs = resumedAt - decidedAt;
+    assert(
+      resumeMs < DIRECT_WAKE_BOUND_MS && resumeMs < OLD_APPROVAL_RESUME_MS,
+      `resumed ${Math.round(resumeMs)} ms after the decision`,
+    );
+    assertEquals(await at.stepStatus(), "completed");
+    assertEquals((await at.stepOutput()).decision, "approve");
+  } finally {
+    await fx.close();
+  }
+});
+
+Deno.test("recovery still resumes a run whose decision wake was lost", async () => {
+  const fx = await openCoordinationFixture();
+  try {
+    const { workflowVersionId } = await fx.publishWorkflowVersion(spec);
+    const at = await startAtTheSignOff(fx, workflowVersionId);
+    await at.engine.releaseEngineOwner(at.owner);
+    const handler = engineHandler(fx);
+    let passed = false;
+    const firstEvent = {
+      id: `lost-${crypto.randomUUID()}`,
+      data: { payload: { runId: at.run.id } },
+    };
+    assertEquals(
+      await handler({
+        event: firstEvent,
+        step: engineStep(fx, at.run.id, {
+          passedSignOff: () => {
+            passed = true;
+          },
+          deliverWake: false,
+        }),
+      }),
+      { status: "waiting" },
+    );
+    assertEquals(passed, false);
+    await at.decide("approve");
+    await fx.owner`
+      update bakery.outbox delivery
+         set status = 'delivered',
+             delivered_at = clock_timestamp() - interval '1 minute'
+        from bakery.domain_events event
+       where delivery.organization_id = event.organization_id
+         and delivery.event_id = event.id
+         and event.organization_id = ${fx.organizationId}
+         and event.aggregate_id = ${at.run.id}
+         and event.event_type = 'run.requested'
+         and delivery.destination = 'inngest'`;
+    await fx.owner`
+      update bakery.workflow_runs
+         set updated_at = clock_timestamp() - interval '5 seconds'
+       where organization_id = ${fx.organizationId} and id = ${at.run.id}`;
+    const rearmed: unknown[] = [];
+    const recovery = captureHandler<{
+      run<T>(id: string, work: () => Promise<T>): Promise<T>;
+      sendEvent(id: string, event: unknown): Promise<void>;
+    }>((client) =>
+      createBakeryWorkflowRecovery({ client, database: fx.appPg })
+    );
+    await recovery({
+      event: { name: "bakery/workflow.reconcile.v1", data: {} },
+      step: {
+        run: async (_id, work) => JSON.parse(JSON.stringify(await work())),
+        sendEvent: (_id, event) => {
+          rearmed.push(event);
+          return Promise.resolve();
+        },
+      },
+    });
+    assert(
+      rearmed.some((event) => JSON.stringify(event).includes(at.run.id)),
+      JSON.stringify(rearmed),
+    );
+    const resumed = await handler({
+      event: {
+        id: `rearmed-${crypto.randomUUID()}`,
+        data: { payload: { runId: at.run.id } },
+      },
+      step: engineStep(fx, at.run.id, {
+        passedSignOff: () => {
+          passed = true;
+        },
+        deliverWake: false,
+      }),
+    }).then(() => undefined, (error) => error);
+    assert(resumed instanceof PastTheSignOff, String(resumed));
+    assertEquals(passed, true);
+    assertEquals(await at.stepStatus(), "completed");
+  } finally {
+    await fx.close();
+  }
+});

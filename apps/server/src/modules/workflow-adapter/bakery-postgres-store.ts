@@ -3301,14 +3301,23 @@ export function createBakeryFixedWorkflow(options: {
                 },
               };
             }
-            await step.sleep(
+            const decidedBeforeWait = await step.run(
+              `check-approval-${checkpoint}-${key.stepKey}-${key.iteration}`,
+              () => repository.completeApprovalWait(key, owner),
+            );
+            if (decidedBeforeWait) return undefined;
+            await step.waitForEvent(
               `wait-for-approval-${checkpoint}-${key.stepKey}-${key.iteration}`,
-              `${
-                Math.max(
-                  1,
-                  Math.min(APPROVAL_POLL_MS, durationWait.remainingMs),
-                )
-              }ms`,
+              {
+                event: "bakery/run.requested.v1",
+                timeout: `${
+                  Math.max(
+                    1,
+                    Math.min(APPROVAL_POLL_MS, durationWait.remainingMs),
+                  )
+                }ms`,
+                if: `async.data.payload.runId == '${runId}'`,
+              },
             );
             const decided = await step.run(
               `complete-approval-${checkpoint}-${key.stepKey}-${key.iteration}`,
