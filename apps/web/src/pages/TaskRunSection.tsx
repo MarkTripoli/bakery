@@ -506,22 +506,24 @@ export function TaskRunSection(
     if (stop !== null) return null;
     if (slowCut !== null) {
       return (
-        <>
+        <UI.Stack gap="tight" data-placement="line">
           <UI.Text data-placement="line" data-recut-slow={slowCut}>
             {t("tasks.video.recutSlowLine", { number: slowCut })}
           </UI.Text>
           {paneOpen ? null : (
             <>
               <UI.Text variant="hint">{t("tasks.video.recutSlowHint")}</UI.Text>
-              <UI.Button
-                variant="outline"
-                onClick={() => void videoMedia.refetch()}
-              >
-                {t("tasks.video.checkAgain")}
-              </UI.Button>
+              <UI.Inline>
+                <UI.Button
+                  variant="outline"
+                  onClick={() => void videoMedia.refetch()}
+                >
+                  {t("tasks.video.checkAgain")}
+                </UI.Button>
+              </UI.Inline>
             </>
           )}
-        </>
+        </UI.Stack>
       );
     }
     if (recutting !== null && current.status === "running") {

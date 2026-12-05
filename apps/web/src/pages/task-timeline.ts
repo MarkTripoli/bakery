@@ -278,6 +278,23 @@ export function publishRefusal(
     : undefined;
 }
 
+const LEADING_CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+:\s*/;
+const TRAILING_CODE = /\s*\([A-Za-z0-9]+_[A-Za-z0-9_]+\)(?=[.!?]?\s*$)/;
+const BARE_CODE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;
+
+export function plainStepReason(
+  step: Pick<RunStep, "error">,
+): string | undefined {
+  const message = (step.error as { message?: unknown } | null | undefined)
+    ?.message;
+  if (typeof message !== "string") return undefined;
+  const plain = message.replace(LEADING_CODE, "").replace(TRAILING_CODE, "")
+    .trim();
+  return plain.length === 0 || BARE_CODE.test(plain)
+    ? undefined
+    : plain.slice(0, 2000);
+}
+
 function reachedSeatLimit(step: Pick<RunStep, "error">): boolean {
   return (step.error as { code?: unknown } | null | undefined)?.code ===
     "FREEFORM_HANDOFF_CAPPED";
@@ -322,7 +339,7 @@ export function stepTimelineEvents(
         ? t("tasks.timeline.seatCapped")
         : budgetKey
         ? t(budgetKey)
-        : publishRefusal(step),
+        : publishRefusal(step) ?? plainStepReason(step),
       time: step.finishedAt ?? step.startedAt ?? step.createdAt,
       timeLabel: formatTime(
         step.finishedAt ?? step.startedAt ?? step.createdAt,

@@ -6077,7 +6077,6 @@
   "tasks.run.line.queued": "⟪Waiting for a machine to pick it up.⟫",
   "tasks.run.line.started": "⟪Started {time}⟫",
   "tasks.run.line.paused": "⟪Nothing runs until it is resumed.⟫",
-  "tasks.run.line.failed": "⟪Send a message to try again.⟫",
   "tasks.run.line.canceled": "⟪Canceled {time}.⟫",
   "tasks.run.line.finished": "⟪{steps, plural, one {# step} other {# steps}} in {duration}⟫",
   "tasks.run.line.finishedAt": "⟪Finished {time}⟫",
@@ -9404,5 +9403,6 @@
   "tasks.artifactPane.draft.revised": "⟪Draft 2 (revised)⟫",
   "tasks.video.recutSlowLine": "⟪Cut {number} is taking longer than usual⟫",
   "tasks.video.recutSlowHint": "⟪Check again in a few minutes.⟫",
-  "tasks.video.readFailedShort": "⟪Couldn't load the video.⟫"
+  "tasks.video.readFailedShort": "⟪Couldn't load the video.⟫",
+  "tasks.run.line.failed": "⟪Send a message with Ask agent to try again.⟫"
 }

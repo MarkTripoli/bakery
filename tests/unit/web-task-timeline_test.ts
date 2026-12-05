@@ -239,6 +239,41 @@ Deno.test("only a seat stopped by its limit is told to raise it", () => {
   assertEquals(reason("FREEFORM_HANDOFF_INVALID"), undefined);
 });
 
+Deno.test("a failed step says why in plain words, without the error code (#442)", () => {
+  const reason = (error: Record<string, unknown>) =>
+    stepTimelineEvents([step("s1", { status: "failed", error })], t)[0]!
+      .reason;
+  assertEquals(
+    reason({
+      code: "CLAUDE_HARNESS_FREEFORM_TOOL_REFUSED",
+      message:
+        "CLAUDE_HARNESS_FREEFORM_TOOL_REFUSED: This harness offers only Read, Glob, Grep to a freeform step; it was asked for read.",
+    }),
+    "This harness offers only Read, Glob, Grep to a freeform step; it was asked for read.",
+  );
+  assertEquals(
+    reason({
+      code: "STEP_FAILED",
+      message: "The agent stopped before it wrote the draft (agent_exited).",
+    }),
+    "The agent stopped before it wrote the draft.",
+  );
+  assertEquals(
+    reason({ code: "STEP_FAILED", message: "STEP_FAILED" }),
+    undefined,
+  );
+  assertEquals(
+    stepTimelineEvents(
+      [step("s1", {
+        status: "completed",
+        error: { code: "X_Y", message: "Old words." },
+      })],
+      t,
+    )[0]!.reason,
+    undefined,
+  );
+});
+
 Deno.test("a loop step the server did not place keeps its number, and the first attempt reads as the step", () => {
   assertEquals(
     stepTitle(named, { stepKey: "fixes@2.repair" }),

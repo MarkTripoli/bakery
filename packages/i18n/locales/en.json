@@ -1033,7 +1033,7 @@
   "tasks.run.line.seatWait": "Waiting for a place at {seat}: {inUse, number} of {capacity, number} in use. It starts when one frees up.",
   "tasks.run.line.started": "Started {time}",
   "tasks.run.line.paused": "Nothing runs until it is resumed.",
-  "tasks.run.line.failed": "Send a message to try again.",
+  "tasks.run.line.failed": "Send a message with Ask agent to try again.",
   "tasks.run.line.seatCapped": "Raise the seat's limit, then send a message with Ask agent to start a new run.",
   "tasks.run.line.canceled": "Canceled {time}.",
   "tasks.run.stopped.badge": "Stopped",

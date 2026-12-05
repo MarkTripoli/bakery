@@ -6077,7 +6077,6 @@
   "tasks.run.line.queued": "⟦Ŵàïŧïñĝ ƒôŕ à ɱàçĥïñë ŧô þïçķ ïŧ ûþ. ŧëšŧ çôþÿŧ⟧",
   "tasks.run.line.started": "⟦Šŧàŕŧëð {time} ŧë⟧",
   "tasks.run.line.paused": "⟦Ñôŧĥïñĝ ŕûñš ûñŧïļ ïŧ ïš ŕëšûɱëð. ŧëšŧ çôþÿ⟧",
-  "tasks.run.line.failed": "⟦Šëñð à ɱëššàĝë ŧô ŧŕÿ àĝàïñ. ŧëšŧ çô⟧",
   "tasks.run.line.canceled": "⟦Çàñçëļëð {time}. ŧëš⟧",
   "tasks.run.line.finished": "⟦{steps, plural, one {# step} other {# steps}} ïñ {duration} ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.run.line.finishedAt": "⟦Ƒïñïšĥëð {time} ŧëš⟧",
@@ -9404,5 +9403,6 @@
   "tasks.artifactPane.draft.revised": "⟦Ðŕàƒŧ 2 (ŕëṽïšëð) ŧëš⟧",
   "tasks.video.recutSlowLine": "⟦Çûŧ {number} ïš ŧàķïñĝ ļôñĝëŕ ŧĥàñ ûšûàļ ŧëšŧ çôþÿ ŧ⟧",
   "tasks.video.recutSlowHint": "⟦Çĥëçķ àĝàïñ ïñ à ƒëŵ ɱïñûŧëš. ŧëšŧ çôþ⟧",
-  "tasks.video.readFailedShort": "⟦Çôûļðñ'ŧ ļôàð ŧĥë ṽïðëô. ŧëšŧ ç⟧"
+  "tasks.video.readFailedShort": "⟦Çôûļðñ'ŧ ļôàð ŧĥë ṽïðëô. ŧëšŧ ç⟧",
+  "tasks.run.line.failed": "⟦Šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëš⟧"
 }

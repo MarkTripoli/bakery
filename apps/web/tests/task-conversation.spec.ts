@@ -6534,8 +6534,39 @@ test.describe("a written content task", () => {
       "failed",
     );
     await expect(page.getByText(reason).first()).toBeVisible();
-    await expect(page.getByText("Send a message to try again.")).toHaveCount(0);
+    await expect(page.getByText("Send a message with Ask agent to try again."))
+      .toHaveCount(0);
     await still(page, "content-task-publish-refused");
+  });
+
+  test("a failed draft says why under the step and how to try again (#442)", async ({ page }) => {
+    const reason =
+      "The agent stopped before it wrote the draft. Try again in a few minutes.";
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", {
+          code: "CLAUDE_HARNESS_FREEFORM_FAILED",
+          message: `CLAUDE_HARNESS_FREEFORM_FAILED: ${reason}`,
+        }],
+      ],
+      {},
+      null,
+      "failed",
+    );
+    await expect(
+      page.locator(".ui-run-timeline__reason", { hasText: reason }),
+    ).toBeVisible();
+    await expect(page.getByText("CLAUDE_HARNESS_FREEFORM_FAILED")).toHaveCount(
+      0,
+    );
+    await expect(
+      page.getByText("Send a message with Ask agent to try again.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    await still(page, "content-task-draft-failed");
   });
 
   for (
@@ -6569,7 +6600,9 @@ test.describe("a written content task", () => {
         "failed",
       );
       await expect(page.getByText(reason).first()).toBeVisible();
-      await expect(page.getByText("Send a message to try again.")).toHaveCount(
+      await expect(
+        page.getByText("Send a message with Ask agent to try again."),
+      ).toHaveCount(
         0,
       );
     });
@@ -7342,6 +7375,25 @@ test.describe("a video task's approval", () => {
       page.getByText("Check again in a few minutes.", { exact: true }),
     )
       .toBeVisible();
+    const checkAgain = page.getByRole("button", { name: "Check again" });
+    await expect(line).toBeInViewport();
+    const lineBox = await line.boundingBox();
+    const hintBox = await page.getByText("Check again in a few minutes.", {
+      exact: true,
+    }).boundingBox();
+    const checkBox = await checkAgain.boundingBox();
+    expect(lineBox!.y + lineBox!.height).toBeLessThanOrEqual(hintBox!.y);
+    expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(checkBox!.y);
+    expect(
+      await line.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.x + 2,
+          box.y + box.height / 2,
+        );
+        return hit === element || element.contains(hit);
+      }),
+    ).toBe(true);
     await page.mouse.move(5, 5);
     await frame(page, "task-video-recut-slow-main");
     const beforeMain = mediaReads;

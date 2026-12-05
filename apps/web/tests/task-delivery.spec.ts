@@ -1063,7 +1063,8 @@ test("a repeat limit with nothing delivered shows only the banner and one next s
     "It tried 3 times. This workflow allows up to 5 tries, so it can try 2 more.",
   );
   await expect(section).not.toContainText("No check results yet");
-  await expect(page.getByText("Send a message to try again.")).toHaveCount(0);
+  await expect(page.getByText("Send a message with Ask agent to try again."))
+    .toHaveCount(0);
 });
 
 test("someone who cannot give tries at a repeat limit is told who can", async ({ page }) => {
