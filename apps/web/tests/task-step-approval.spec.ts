@@ -854,8 +854,18 @@ test("a save state that cannot be read says so and Try again reads it (#446)", a
   });
   const failed = page.getByText("Couldn't check where this result was saved.");
   await expect(failed).toBeVisible();
-  outage.on = false;
-  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await page.exposeFunction("endOutage", () => {
+    outage.on = false;
+  });
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await retry.evaluate((button) =>
+    button.addEventListener(
+      "click",
+      () => (globalThis as unknown as { endOutage: () => void }).endOutage(),
+      { capture: true },
+    )
+  );
+  await retry.click();
   await expect(page.getByRole("region", { name: "Save the result" }))
     .toBeVisible();
   await expect(failed).toHaveCount(0);
