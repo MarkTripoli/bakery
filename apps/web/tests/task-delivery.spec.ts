@@ -3547,7 +3547,13 @@ for (const [ending, over, body] of RUN_ENDINGS) {
 
 const FIXED_AFTER_REVIEW: Scenario = {
   checks: [{ name: "tests", head: NEW, result: "pending", minute: 3 }],
-  reviews: [{ status: "changes_requested", head: OLD, minute: 1 }],
+  review: {
+    head: OLD,
+    status: "changes_requested",
+    findings: 0,
+    blocking: 0,
+    minute: 1,
+  },
 };
 
 test("a running run says its review is in progress after a new head (#429)", async ({ page }) => {
