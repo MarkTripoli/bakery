@@ -110,6 +110,8 @@ import type {
   OrganizationRepositoryRulePreviewResponse,
   OrganizationRepositoryRulesResponse,
   OrganizationRepositoryRuleVersionListResponse,
+  OutputStream,
+  OutputStreamPage,
   PlanRevisionListResponse,
   PluginAuthoringRunResponse,
   PluginInstallListResponse,
@@ -1772,6 +1774,30 @@ export function runControlCapabilitiesQueryOptions(
         throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
       }
       return capabilities;
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function allRunStepsQueryOptions(
+  client: Pick<BakeryApiClient, "listRunSteps">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<RunStepListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runSteps.listAll", { runId }),
+    queryFn: ({ signal }) => {
+      const organizationId = requireOrganization(scope);
+      return readAllPages((cursor) =>
+        client.listRunSteps({
+          organizationId,
+          runId,
+          cursor,
+          limit: 100,
+          signal,
+        })
+      );
     },
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
@@ -4425,12 +4451,15 @@ export function archivedStepOutputQueryOptions(
       if (!organizationId) {
         throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
       }
-      const listed = unwrap(
-        await client.output.list(organizationId, {
+      const listed = await readAllPages<OutputStream, OutputStreamPage>((
+        cursor,
+      ) =>
+        client.output.list(organizationId, {
           taskId,
           runStepId,
+          cursor,
           limit: 32,
-        }, signal),
+        }, signal)
       );
       const closed = listed.items.filter((stream) => stream.closed);
       return await Promise.all(

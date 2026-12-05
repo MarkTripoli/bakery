@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import {
-  runStepsListQueryOptions,
+  allRunStepsQueryOptions,
   taskRunIdsQueryOptions,
 } from "../api/query.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -21,10 +21,7 @@ export function useTaskStepNames(
   });
   const reads = useQueries({
     queries: (runIds.data ?? []).map((runId) => ({
-      ...runStepsListQueryOptions(api, scope, runId, {
-        cursor: undefined,
-        limit: 25,
-      }),
+      ...allRunStepsQueryOptions(api, scope, runId),
       enabled: enabled && scope.organizationId !== null,
     })),
   });
