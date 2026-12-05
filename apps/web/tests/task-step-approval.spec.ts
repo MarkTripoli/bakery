@@ -340,8 +340,8 @@ const pane = (page: Page) =>
     '[data-ui-region="step-approval"], [data-ui-region="step-approval-sheet"]',
   );
 
-async function review(page: Page) {
-  await page.getByRole("button", { name: "Review the signoff" }).click();
+async function review(page: Page, name = "Review the signoff") {
+  await page.getByRole("button", { name }).click();
   await expect(pane(page).first()).toBeVisible();
 }
 
@@ -761,7 +761,7 @@ const seatRoute = (over: Record<string, unknown> = {}) => ({
 test("a person seat shows what came in and hands the work to a seat", async ({ page }) => {
   const state = await open(page, { route: seatRoute() });
   decideAs(state, "approve");
-  await review(page);
+  await review(page, "Take your turn");
   await expect(page.getByText("Your turn as Reviewer").first()).toBeVisible();
   await expect(page.getByText("From Writer")).toBeVisible();
   await expect(
@@ -780,8 +780,8 @@ test("a person seat shows what came in and hands the work to a seat", async ({ p
     .toBeVisible();
   expect(state.decisions).toHaveLength(0);
   await page.getByRole("radio", { name: "Writer" }).check();
-  await expect(page.getByText("Writer reads this first.")).toBeVisible();
   await page.getByLabel("What you're handing over").fill("Tighten the intro.");
+  await expect(page.getByText("Writer reads this first.")).toBeVisible();
   await still(page, "step-approval-person-seat");
   await page.getByRole("button", { name: "Hand over" }).click();
   await expect(pane(page)).toHaveCount(0);
@@ -795,13 +795,13 @@ test("a person seat shows what came in and hands the work to a seat", async ({ p
 test("on the deciding visit a person seat offers only the exits", async ({ page }) => {
   const state = await open(page, { route: seatRoute({ deciding: true }) });
   decideAs(state, "approve");
-  await review(page);
+  await review(page, "Take your turn");
   await expect(
     page.getByText(
       "The team reached its handoff limit, so you decide how the run ends.",
     ),
   ).toBeVisible();
-  await expect(page.getByRole("radio")).toHaveCount(1);
+  await expect(pane(page).getByRole("radio")).toHaveCount(1);
   await page.getByRole("radio", { name: "End the run: Done" }).check();
   await expect(page.getByText("Saved with the run's result.")).toBeVisible();
   await page.getByLabel("What you're handing over").fill("Ship it.");
@@ -851,7 +851,7 @@ test("on the first visit a person seat shows the task description", async ({ pag
       fromStepKey: null,
     }),
   });
-  await review(page);
+  await review(page, "Take your turn");
   await expect(page.getByText("From the task")).toBeVisible();
   await expect(pane(page).getByText("Persisted description")).toBeVisible();
   await expect(pane(page).getByText("Approve the design before Bakery builds."))
@@ -860,7 +860,7 @@ test("on the first visit a person seat shows the task description", async ({ pag
 
 test("a person seat links to what the previous seat wrote on that visit", async ({ page }) => {
   await open(page, { route: seatRoute(), teamSteps: true });
-  await review(page);
+  await review(page, "Take your turn");
   await expect(page.getByRole("link", { name: "See what Writer wrote" }))
     .toHaveAttribute("href", `/tasks/${id}?at=step:${doneStepId}`);
 });

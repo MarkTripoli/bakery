@@ -648,7 +648,8 @@ Deno.test({
                on definition.organization_id = version.organization_id
               and definition.id = version.workflow_id
              join bakery.principals principal
-               on principal.id = definition.owner_principal_id
+               on principal.id = coalesce(definition.owner_principal_id,
+                                          run.requested_by)
             where run.id = $1`,
           [team.runId],
         );
