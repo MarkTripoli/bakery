@@ -6078,7 +6078,7 @@
   "tasks.run.line.queued": "⟦Ŵàïŧïñĝ ƒôŕ à ɱàçĥïñë ŧô þïçķ ïŧ ûþ. ŧëšŧ çôþÿŧ⟧",
   "tasks.run.line.started": "⟦Šŧàŕŧëð {time} ŧë⟧",
   "tasks.run.line.paused": "⟦Ñôŧĥïñĝ ŕûñš ûñŧïļ ïŧ ïš ŕëšûɱëð. ŧëšŧ çôþÿ⟧",
-  "tasks.run.line.failed": "⟦Šëñð à ɱëššàĝë ŧô ŧŕÿ àĝàïñ. ŧëšŧ çô⟧",
+  "tasks.run.line.failed": "⟦Šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.run.line.canceled": "⟦Çàñçëļëð {time}. ŧëš⟧",
   "tasks.run.line.finished": "⟦{steps, plural, one {# step} other {# steps}} ïñ {duration} ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.run.line.finishedAt": "⟦Ƒïñïšĥëð {time} ŧëš⟧",

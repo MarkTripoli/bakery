@@ -2078,7 +2078,8 @@ test("a failed implement step shows the honest no-harness copy", async ({ page }
     "No coding agent is installed on this machine yet.",
   );
   await expect(timeline(page).getByText("Run failed")).toHaveCount(0);
-  await expect(page.getByText("Send a message to try again.")).toBeVisible();
+  await expect(page.getByText("Send a message with Ask agent to try again."))
+    .toBeVisible();
   await expect(page.getByText("Run completed")).toHaveCount(0);
 });
 
@@ -2509,7 +2510,8 @@ test("still: the run line after a failure, with the reason on the failed step", 
   });
   await quietTaskReads(page);
   await page.goto(`/tasks/${id}`);
-  await expect(page.getByText("Send a message to try again.")).toBeVisible();
+  await expect(page.getByText("Send a message with Ask agent to try again."))
+    .toBeVisible();
   await expect(runActionsTrigger(page)).toHaveCount(0);
   await still(page, "run-line-failed");
 });
