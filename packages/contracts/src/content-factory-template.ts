@@ -1,14 +1,41 @@
+import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
 type Json = Readonly<Record<string, unknown>>;
-
-const READ_ONLY_TOOLS = Object.freeze(["read", "grep", "glob"]);
 
 const BRIEF_REF = "$step.brief.artifact.versionId";
 const DRAFT_BUDGET = { maxTurns: 40, timeout: "30m", maxCostUsd: 3 } as const;
 const REVIEW_BUDGET = { maxTurns: 30, timeout: "20m", maxCostUsd: 2 } as const;
 
 type StepWords = Readonly<{ name: string; description: string }>;
+
+export const CONTENT_FACTORY_STEP_WORDS = Object.freeze(
+  {
+    draft: {
+      name: "Write the draft",
+      description: "An agent writes the piece from the brief.",
+    },
+    review: {
+      name: "Review the draft",
+      description: "A second agent reads the draft and asks for changes.",
+    },
+    revise: {
+      name: "Revise the draft",
+      description:
+        "The writing agent rewrites the draft using the review's findings.",
+    },
+    approve: {
+      name: "Approve the draft",
+      description: "The run waits until someone approves the draft.",
+    },
+    publish: {
+      name: "Publish a document",
+      description: "Saves the approved draft as a document.",
+    },
+  } satisfies Record<string, StepWords>,
+);
+
+const WORDS = CONTENT_FACTORY_STEP_WORDS;
 
 function agentStep(
   id: string,
@@ -32,7 +59,7 @@ function agentStep(
     with: Object.freeze({
       prompt,
       ...budget,
-      allowedTools: READ_ONLY_TOOLS,
+      allowedTools: FREEFORM_READ_ONLY_TOOLS,
     }),
   });
 }
@@ -55,10 +82,7 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
       }),
       agentStep(
         "draft",
-        {
-          name: "Write the draft",
-          description: "An agent writes the piece from the brief.",
-        },
+        WORDS.draft,
         ["brief"],
         "Write the document the brief asks for. Follow its audience, length and tone.",
         [["brief", BRIEF_REF]],
@@ -67,21 +91,30 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
       ),
       agentStep(
         "review",
-        {
-          name: "Review the draft",
-          description: "A second agent reads the draft and asks for changes.",
-        },
+        WORDS.review,
         ["draft"],
         "Review the draft against the brief. List every blocking finding with the passage it concerns.",
         [["brief", BRIEF_REF], ["draft", "$step.draft.outputs.draft"]],
         REVIEW_BUDGET,
         "reviewer",
       ),
+      agentStep(
+        "revise",
+        WORDS.revise,
+        ["review"],
+        "Rewrite the draft so it resolves every finding in the review. Keep what the review did not question, and follow the brief's audience, length and tone.",
+        [
+          ["brief", BRIEF_REF],
+          ["draft", "$step.draft.outputs.draft"],
+          ["review", "$step.review.outputs.review"],
+        ],
+        DRAFT_BUDGET,
+        "writer",
+      ),
       Object.freeze({
         id: "approve",
-        name: "Approve the draft",
-        description: "The run waits until someone approves the draft.",
-        needs: Object.freeze(["review"]),
+        ...WORDS.approve,
+        needs: Object.freeze(["revise"]),
         uses: "human.approval",
         with: Object.freeze({
           prompt: "Approve the reviewed draft.",
@@ -89,11 +122,10 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
       }),
       Object.freeze({
         id: "publish",
-        name: "Publish a document",
-        description: "Saves the approved draft as a document.",
+        ...WORDS.publish,
         needs: Object.freeze(["approve"]),
         uses: "artifact.publish",
-        with: Object.freeze({ artifact: "$step.draft.outputs.draft" }),
+        with: Object.freeze({ artifact: "$step.revise.outputs.revise" }),
       }),
     ]),
   });

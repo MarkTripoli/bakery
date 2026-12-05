@@ -134,6 +134,92 @@ const streamFor = (runStepId: string) => ({
   producers: [{ writerGeneration: "1", attemptId, attemptNo: 1 }],
   createdAt: stamp,
 });
+const archivedStreamFor = (runStepId: string) => ({
+  ...streamFor(runStepId),
+  applicationId: null,
+  repositoryId: null,
+  logicalActor: "native:harness.content",
+  highwater: "2",
+  closed: true,
+  capture: "complete",
+  reason: "clean-end",
+  archive: "archived",
+  archivedAt: stamp,
+});
+const archivedStdout = [
+  {
+    type: "system",
+    subtype: "init",
+    session_id: streamId,
+    model: "claude-opus-5-5",
+  },
+  {
+    type: "assistant",
+    message: {
+      id: "msg-1",
+      role: "assistant",
+      content: [
+        { type: "text", text: "# Release note" },
+        {
+          type: "tool_use",
+          id: "toolu_1",
+          name: "Read",
+          input: { file_path: "/work/brief.md" },
+        },
+      ],
+    },
+    session_id: streamId,
+  },
+  {
+    type: "user",
+    message: {
+      role: "user",
+      content: [{
+        type: "tool_result",
+        tool_use_id: "toolu_1",
+        content: "Write a release note.",
+      }],
+    },
+    session_id: streamId,
+  },
+  {
+    type: "assistant",
+    message: {
+      id: "msg-2",
+      role: "assistant",
+      content: [{
+        type: "text",
+        text: "Bakery now writes text content for tasks.",
+      }],
+    },
+    session_id: streamId,
+  },
+  {
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    duration_ms: 4200,
+    result: "Bakery now writes text content for tasks.",
+    session_id: streamId,
+  },
+].map((record) => JSON.stringify(record)).join("\n") + "\n";
+const archivedBatches = [
+  [archivedStdout.slice(0, 200)],
+  [archivedStdout.slice(200)],
+].map((texts, index) => ({
+  sessionId: streamId,
+  writerGeneration: "1",
+  batchId: `00000000-0000-4000-8000-00000000005${index}`,
+  sequence: String(index + 1),
+  parts: texts.map((text, at) => ({
+    itemId: `00000000-0000-4000-8000-0000000006${index}${at}`,
+    channel: "stdout",
+    text,
+  })),
+  capture: "capturing",
+  reason: index === 1 ? "clean-end" : null,
+  digest: "b".repeat(64),
+}));
 const attemptFor = (runStepId: string) => ({
   id: attemptId,
   jobId,
@@ -225,10 +311,13 @@ type Options = {
   twoPasses?: boolean;
   sessionsByStep?: Record<string, ReturnType<typeof session>[]>;
   feedStatus?: number;
+  feedItems?: unknown[];
+  archivedStream?: boolean;
   streamStatus?: number | "pending";
 };
 
 async function prepare(page: Page, options: Options = {}) {
+  const reads: string[] = [];
   const [runningStatus, doneStatus] = options.stepStatuses ??
     ["running", "completed"];
   const sessionsByStep = options.sessionsByStep ?? {
@@ -275,9 +364,28 @@ async function prepare(page: Page, options: Options = {}) {
       new URL(route.request().url()).searchParams.get("runStepId") ?? "";
     return route.fulfill({
       json: {
-        items: [streamFor(runStepId)],
+        items: [
+          options.archivedStream
+            ? archivedStreamFor(runStepId)
+            : streamFor(runStepId),
+        ],
         nextCursor: null,
         encodedBytes: 1000,
+      },
+    });
+  });
+  await page.route(`**/v1/output-streams/${streamId}*`, (route) => {
+    reads.push(new URL(route.request().url()).pathname);
+    return route.fulfill({
+      json: {
+        disposition: "page",
+        stream: archivedStreamFor(doneStepId),
+        batches: archivedBatches,
+        cursor: "2",
+        highwater: "2",
+        retainedFrom: "1",
+        resumeAfter: null,
+        encodedBytes: 2048,
       },
     });
   });
@@ -348,7 +456,9 @@ async function prepare(page: Page, options: Options = {}) {
             code: "INTERNAL_ERROR",
           }),
         })
-        : route.fulfill({ json: { items: feed, nextCursor: null } }),
+        : route.fulfill({
+          json: { items: options.feedItems ?? feed, nextCursor: null },
+        }),
   );
   await page.route(`**/v1/sessions/${sessionId}/feed/stream`, (route) => {
     if (
@@ -366,6 +476,7 @@ async function prepare(page: Page, options: Options = {}) {
       }),
     });
   });
+  return reads;
 }
 
 const thread = (page: Page) =>
@@ -401,6 +512,34 @@ test(
     });
   },
 );
+
+test("a finished step whose session kept nothing shows its archived output (#442 F6)", async ({ page }) => {
+  const reads = await prepare(page, {
+    stepStatuses: ["completed", "completed"],
+    sessionsByStep: {
+      [runningStepId]: [session(runningStepId, "active")],
+      [doneStepId]: [session(doneStepId, "active")],
+    },
+    feedItems: [],
+    archivedStream: true,
+  });
+  await page.goto(`/tasks/${taskId}`);
+  await expect(thread(page)).toBeVisible({ timeout: 20_000 });
+  const fold = thread(page).getByRole("button", {
+    name: /2 messages · 1 tool call · 4 s/,
+  });
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await fold.click();
+  await expect(
+    thread(page).getByText("Bakery now writes text content for tasks.")
+      .first(),
+  )
+    .toBeVisible();
+  await expect(thread(page).getByText("/work/brief.md")).toBeVisible();
+  await expect(thread(page).getByText('"type"')).toHaveCount(0);
+  await expect(thread(page).getByText("Nothing here yet")).toHaveCount(0);
+  expect(reads).toContain(`/v1/output-streams/${streamId}`);
+});
 
 test("another pass selected: the line names the running pass", async ({ page }) => {
   await prepare(page, { twoPasses: true });

@@ -124,6 +124,7 @@ export function SandboxProviderScreen(props: SandboxProviderScreenProps) {
           }
           align="start"
           description={translate(copy.body)}
+          headingLevel={1}
           layout="centered"
           title={translate(copy.title)}
           titleStyle="heading"

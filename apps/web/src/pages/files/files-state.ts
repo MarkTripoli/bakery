@@ -1,4 +1,6 @@
+import type { Translator } from "@bakery/i18n";
 import type { FileSearchHit, StorageFolderItem } from "../../api/client.ts";
+import { stepTitle } from "../task-timeline.ts";
 
 /** The files page's address for a folder path: `/files` at the top, else `/files/projects/web`. */
 export function filesHref(path: string): string {
@@ -79,24 +81,43 @@ export function sizeParts(bytes: number): {
   return { value: bytes / 1024 ** 3, unit: "gigabytes" };
 }
 
-type PlaceKey =
-  | NonNullable<ReturnType<typeof topNameKey>>
-  | "files.root.yoursName"
-  | "files.breadcrumb.root";
+type RunFolderPlace = Pick<
+  StorageFolderItem,
+  "runFolder" | "runNumber" | "runStepKey" | "runStepPasses" | "runStepReview"
+>;
+
+export function runFolderName(
+  t: Translator,
+  folder: RunFolderPlace,
+  name: string,
+): string {
+  if (folder.runFolder === "runs") return t("files.runs.all");
+  if (folder.runFolder === "run") {
+    return t("files.runs.one", { number: folder.runNumber ?? 0 });
+  }
+  if (folder.runFolder !== "step") return name;
+  return stepTitle(t, {
+    stepKey: folder.runStepKey ?? name,
+    passes: folder.runStepPasses,
+    review: folder.runStepReview,
+  });
+}
 
 export function searchPlace(
-  hit: Pick<FileSearchHit, "path" | "folderNames">,
-  say: (key: PlaceKey) => string,
+  hit: Pick<FileSearchHit, "path" | "folderNames" | "folderRuns">,
+  t: Translator,
 ): string {
+  const folders = hit.folderNames.map((name, index) => {
+    const run = hit.folderRuns?.find((folder) => folder.index === index);
+    return run === undefined ? name : runFolderName(t, run, name);
+  });
   if (/^\/users\/[^/]+\//.test(hit.path)) {
-    return [say("files.root.yoursName"), ...hit.folderNames.slice(2)].join(
-      " / ",
-    );
+    return [t("files.root.yoursName"), ...folders.slice(2)].join(" / ");
   }
-  const [top, ...below] = hit.folderNames;
-  if (top === undefined) return say("files.breadcrumb.root");
+  const [top, ...below] = folders;
+  if (top === undefined) return t("files.breadcrumb.root");
   const key = topNameKey(top);
-  return [key === null ? top : say(key), ...below].join(" / ");
+  return [key === null ? top : t(key), ...below].join(" / ");
 }
 
 const ARTIFACT_KINDS = [

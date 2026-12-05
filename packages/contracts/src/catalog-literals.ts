@@ -1578,6 +1578,7 @@ export type ContractOutputName =
   | "ExternalTicket"
   | "FileFact"
   | "FileSearchHit"
+  | "FileSearchRunFolder"
   | "FolderGrant"
   | "FolderGrantList"
   | "FolderRestriction"

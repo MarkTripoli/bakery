@@ -10158,8 +10158,29 @@ const transportSchemas = {
       ]
     },
     "RunSeatWait": {
-      "description": "The team seat a run waits at because every place is taken: the seat, its capacity, and the visits that hold a place across every run of the workflow now.",
+      "description": "The limit that holds a run: the team and seat where its next visit waits, which limit is full, its maximum, and how much of it is in use across every run of the workflow now.",
       "fields": [
+        {
+          "name": "limit",
+          "type": "enum",
+          "required": true,
+          "enum": [
+            "seat",
+            "runs",
+            "sessions",
+            "counter"
+          ],
+          "description": "Which limit is full: the seat's own places, the team's runs at once, the team's seats working at once, or a counter limit."
+        },
+        {
+          "name": "team",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1
+          },
+          "description": "Identifier of the team step the run waits in."
+        },
         {
           "name": "seat",
           "type": "string",
@@ -10167,7 +10188,28 @@ const transportSchemas = {
           "bounds": {
             "minLength": 1
           },
-          "description": "Identifier of the seat the run waits at."
+          "description": "Identifier of the seat the run's next visit is for."
+        },
+        {
+          "name": "counter",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "open_pull_requests",
+            "items_held",
+            "items_waiting_people"
+          ],
+          "description": "The counter that is full; present only when limit is counter."
+        },
+        {
+          "name": "counterSeats",
+          "type": "string[]",
+          "required": false,
+          "bounds": {
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter."
         },
         {
           "name": "capacity",
@@ -10175,9 +10217,9 @@ const transportSchemas = {
           "required": true,
           "bounds": {
             "min": 1,
-            "max": 8
+            "max": 1000
           },
-          "description": "Most visits to the seat that may be live at once."
+          "description": "The most the full limit allows."
         },
         {
           "name": "inUse",
@@ -10186,7 +10228,7 @@ const transportSchemas = {
           "bounds": {
             "min": 0
           },
-          "description": "Visits that hold a place at the seat now."
+          "description": "How much of the full limit is in use now."
         }
       ]
     },
@@ -10387,6 +10429,36 @@ const transportSchemas = {
             "maxLength": 1200
           },
           "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit."
+        },
+        {
+          "name": "extraTurnAfter",
+          "type": "enum(turns|cost|time|missing|unreadable|off_path)",
+          "required": false,
+          "description": "On the one extra turn a stopped seat gets, why its previous turn stopped without a valid handoff."
+        },
+        {
+          "name": "ifStuck",
+          "type": "enum(extra_turn|escalate|fail)",
+          "required": false,
+          "description": "What the team does if this turn stops without a valid handoff; absent on runs admitted before teams handled stuck seats."
+        },
+        {
+          "name": "escalation",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 64
+          },
+          "description": "When ifStuck is escalate, the seat that would then decide how the run ends."
+        },
+        {
+          "name": "stuckSeat",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 64
+          },
+          "description": "On a deciding visit reached because a seat got stuck twice, that seat."
         }
       ]
     },
@@ -23987,7 +24059,11 @@ const transportSchemas = {
         "deciding",
         "gatedFor",
         "gatedForExit",
-        "phase"
+        "phase",
+        "extraTurn",
+        "ifStuck",
+        "escalation",
+        "stuckSeat"
       ],
       "fieldTypes": {
         "loop": "enum(repeat|forEach|route)",
@@ -23996,13 +24072,21 @@ const transportSchemas = {
         "deciding": "boolean",
         "gatedFor": "string",
         "gatedForExit": "boolean",
-        "phase": "DocumentPhase"
+        "phase": "DocumentPhase",
+        "extraTurn": "boolean",
+        "ifStuck": "enum(extra_turn|escalate|fail)",
+        "escalation": "string",
+        "stuckSeat": "string"
       },
       "optionalFields": [
         "deciding",
         "gatedFor",
         "gatedForExit",
-        "phase"
+        "phase",
+        "extraTurn",
+        "ifStuck",
+        "escalation",
+        "stuckSeat"
       ],
       "nullableFields": [],
       "description": "One loop a run step sits in and which time round it this is.",
@@ -24013,7 +24097,11 @@ const transportSchemas = {
         "deciding": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
         "gatedFor": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
         "gatedForExit": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
-        "phase": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop."
+        "phase": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+        "extraTurn": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+        "ifStuck": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+        "escalation": "When ifStuck is escalate, the seat that would then decide.",
+        "stuckSeat": "On a deciding turn reached because a seat got stuck twice, that seat."
       }
     },
     "RunStepHandoffManifest": {
@@ -25569,6 +25657,7 @@ const transportSchemas = {
         "limitStop",
         "seatWait",
         "seatLimitStop",
+        "seatStuckStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
         "currentPhase",
@@ -25609,6 +25698,7 @@ const transportSchemas = {
         "limitStop": "RunLimitStop|null",
         "seatWait": "RunSeatWait|null",
         "seatLimitStop": "boolean",
+        "seatStuckStop": "boolean",
         "agentWaitReason": "enum(agent_not_enabled)",
         "agentWaitAgentKey": "string|null",
         "agentWaitMachines": "AgentWaitMachine[]"
@@ -25647,6 +25737,7 @@ const transportSchemas = {
         "limitStop",
         "seatWait",
         "seatLimitStop",
+        "seatStuckStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
         "currentPhase",
@@ -25658,6 +25749,7 @@ const transportSchemas = {
         "workflowStop": "The stop ledger entry of a canceled run that a workflow.stop step ended: that step's id and the stop's reason; null otherwise. Served on the run read.",
         "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
+        "seatStuckStop": "True when this failed run ended because a team seat got stuck twice and no other seat could decide. Served on the run read.",
         "budgetSummary": "Join budget_accounts + outstanding reservations for this run and the applicable installation period under one consistent read snapshot.",
         "workspaceBaseSha": "Base commit reported by the first completed harness step of this run: the step's output baseSha when it is a git SHA, else null. Read from run_steps joined to jobs by harness action; never written to workflow_runs.",
         "blockedReason": "snapshot.admission.reason of the run while status is blocked; null otherwise.",
@@ -25665,13 +25757,14 @@ const transportSchemas = {
         "waitingOnModel": "True when a live job of a non-terminal run is pinned to an active provider route with an open incident that the step has not been continued past; the same rule as routeContinuations.list.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step (delivery.deploy) after its merge step (delivery.merge): yes when one follows, no when none follows or the plan has no merge step, unknown when the plan cannot be read. Served on the run read.",
         "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read.",
-        "seatWait": "The team seat a waiting_capacity run waits for, with its capacity and the visits in use now; null otherwise. Served on the run read."
+        "seatWait": "The team limit a waiting_capacity run waits on, with its maximum and how much is in use now; null otherwise. Served on the run read."
       },
       "fieldDescriptions": {
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
         "stage": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
         "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+        "seatStuckStop": "Whether the run failed because a team seat got stuck twice and no other seat could decide. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",
         "taskId": "Task UUID for workflow runs; null for skill import runs.",
         "workflowVersionId": "Workflow version UUID for workflow runs; null for skill import runs.",
@@ -25700,7 +25793,7 @@ const transportSchemas = {
         "waitingOnModel": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
         "limitStop": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses.",
-        "seatWait": "The seat a run in waiting_capacity waits for a place at, with the seat's capacity and how many visits hold a place now; null in every other status. Served by runs.get; omitted by other run responses.",
+        "seatWait": "The limit a run in waiting_capacity waits on: which limit is full, the seat its next visit is for, the limit's maximum and how much of it is in use now; null in every other status. Served by runs.get; omitted by other run responses.",
         "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
         "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
         "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null."
@@ -33718,7 +33811,7 @@ const transportSchemas = {
       "fieldTypes": {
         "sessionId": "uuid",
         "organizationId": "uuid",
-        "applicationId": "uuid",
+        "applicationId": "uuid|null",
         "jobId": "uuid",
         "taskId": "uuid|null",
         "runStepId": "uuid|null",
@@ -33787,7 +33880,7 @@ const transportSchemas = {
       "fieldTypes": {
         "streamId": "uuid",
         "organizationId": "uuid",
-        "applicationId": "uuid",
+        "applicationId": "uuid|null",
         "repositoryId": "uuid|null",
         "jobId": "uuid",
         "taskId": "uuid|null",
@@ -37884,6 +37977,52 @@ const transportSchemas = {
         "expiresAt": "UTC timestamp one hour after issue, after which the link no longer works."
       }
     },
+    "FileSearchRunFolder": {
+      "fields": [
+        "index",
+        "runFolder",
+        "runNumber",
+        "runStepKey",
+        "runStepPasses",
+        "runStepReview"
+      ],
+      "fieldTypes": {
+        "index": "integer",
+        "runFolder": "enum(runs|run|step)",
+        "runNumber": "integer|null",
+        "runStepKey": "string|null",
+        "runStepPasses": "StepPass[]",
+        "runStepReview": "StepReview"
+      },
+      "nullableFields": [
+        "runNumber",
+        "runStepKey"
+      ],
+      "optionalFields": [
+        "runStepPasses",
+        "runStepReview"
+      ],
+      "description": "One folder above a file hit that holds a work item's run output.",
+      "fieldDescriptions": {
+        "index": "Zero-based position of the folder in the hit's folderNames.",
+        "runFolder": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved.",
+        "runNumber": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other folder.",
+        "runStepKey": "For a step folder, the key of the run step whose output it holds. Null for every other folder.",
+        "runStepPasses": "For a step folder inside loops, which round, item or turn it was, as the run page counts it. Absent outside loops and for every other entry.",
+        "runStepReview": "For a step folder holding a reviewer's step, what it ran as, as the run page reads it. Absent for every other entry."
+      },
+      "fieldBounds": {
+        "index": {
+          "min": 0
+        },
+        "runNumber": {
+          "min": 1
+        },
+        "runStepKey": {
+          "maxLength": 200
+        }
+      }
+    },
     "FileSearchHit": {
       "fields": [
         "source",
@@ -37891,6 +38030,7 @@ const transportSchemas = {
         "itemId",
         "path",
         "folderNames",
+        "folderRuns",
         "name",
         "kind",
         "mediaType",
@@ -37919,6 +38059,7 @@ const transportSchemas = {
         "itemId": "uuid|null",
         "path": "string",
         "folderNames": "string[]",
+        "folderRuns": "FileSearchRunFolder[]",
         "name": "string",
         "kind": "string",
         "mediaType": "string|null",
@@ -37963,6 +38104,9 @@ const transportSchemas = {
         "nameMatchStart",
         "nameMatchLength"
       ],
+      "optionalFields": [
+        "folderRuns"
+      ],
       "description": "One file or library item matched by files.search, with its absolute path, so a caller can open it by path or by the ids shown.",
       "fieldDescriptions": {
         "source": "Where the hit lives: the organization's file tree, or the read-only library mirror.",
@@ -37970,6 +38114,7 @@ const transportSchemas = {
         "itemId": "Id of the catalog item a library hit mirrors, the same id its Library page and its catalog reads use; null for a file.",
         "path": "Absolute path of the hit in the tree, for example /projects/<project>/artifacts/<work item>/plan.md or /library/skills/<slug>.",
         "folderNames": "Names of the folders above a file hit, top first, as the folder listing shows them, so a work item folder reads as its title; empty for a library item.",
+        "folderRuns": "The folders in folderNames that hold a work item's run output, so a page can name them as the folder listing does; absent for a library item.",
         "name": "Name of the file or library item.",
         "kind": "The artifact type of a file, or the library kind of a library item.",
         "mediaType": "Media type of the file's current version; null for a library item or a file with no current version.",
@@ -39227,7 +39372,12 @@ const transportSchemas = {
         "updatedAt",
         "durationMs",
         "madeByStepKey",
-        "canAddFiles"
+        "canAddFiles",
+        "runFolder",
+        "runNumber",
+        "runStepKey",
+        "runStepPasses",
+        "runStepReview"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -39247,7 +39397,12 @@ const transportSchemas = {
         "updatedAt": "timestamp",
         "durationMs": "integer|null",
         "madeByStepKey": "string|null",
-        "canAddFiles": "boolean"
+        "canAddFiles": "boolean",
+        "runFolder": "enum(runs|run|step)|null",
+        "runNumber": "integer|null",
+        "runStepKey": "string|null",
+        "runStepPasses": "StepPass[]",
+        "runStepReview": "StepReview"
       },
       "nullableFields": [
         "parentId",
@@ -39257,12 +39412,20 @@ const transportSchemas = {
         "sizeBytes",
         "artifactId",
         "durationMs",
-        "madeByStepKey"
+        "madeByStepKey",
+        "runFolder",
+        "runNumber",
+        "runStepKey"
       ],
       "optionalFields": [
         "version",
         "durationMs",
-        "madeByStepKey"
+        "madeByStepKey",
+        "runFolder",
+        "runNumber",
+        "runStepKey",
+        "runStepPasses",
+        "runStepReview"
       ],
       "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document.",
       "fieldDescriptions": {
@@ -39283,9 +39446,20 @@ const transportSchemas = {
         "version": "The entry's optimistic concurrency version; send it as If-Match (bakery_files_write's version) to replace, move, delete or restore it.",
         "updatedAt": "When the entry or its current version last changed.",
         "durationMs": "How long the current version plays, in milliseconds, when the probe measured it; null for anything without a duration.",
-        "madeByStepKey": "The key of the run step that made the current version; null when no run step made it."
+        "madeByStepKey": "The key of the run step that made the current version; null when no run step made it.",
+        "runFolder": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved. Null for every other entry.",
+        "runNumber": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other entry.",
+        "runStepKey": "For a step folder, the key of the run step whose output it holds. Null for every other entry.",
+        "runStepPasses": "For a step folder inside loops, which round, item or turn it was, as the run page counts it. Absent outside loops and for every other entry.",
+        "runStepReview": "For a step folder holding a reviewer's step, what it ran as, as the run page reads it. Absent for every other entry."
       },
       "fieldBounds": {
+        "runNumber": {
+          "min": 1
+        },
+        "runStepKey": {
+          "maxLength": 200
+        },
         "durationMs": {
           "min": 0
         },
@@ -39296,7 +39470,7 @@ const transportSchemas = {
     },
     "Page<StorageFolderItem>": {
       "pageOf": "StorageFolderItem",
-      "description": "Cursor page of storage-tree entries the caller may see. For a folder: folders first, then files, each by name. For the top of the tree: the caller's top-level folders in display order on one page (nextCursor always null). items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, offsets or totals."
+      "description": "Cursor page of storage-tree entries the caller may see. For a folder: folders first, then files, each by name; a work item's runs folder follows its files, and the runs in it list newest first. For the top of the tree: the caller's top-level folders in display order on one page (nextCursor always null). items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, offsets or totals."
     },
     "StorageFileVersion": {
       "fields": [
@@ -42992,6 +43166,7 @@ const transportSchemas = {
         "deciding",
         "fromSeat",
         "fromSeatTitle",
+        "fromSeatStuck",
         "fromSummary",
         "fromStepKey",
         "targets",
@@ -43005,6 +43180,7 @@ const transportSchemas = {
         "deciding": "boolean",
         "fromSeat": "string|null",
         "fromSeatTitle": "string|null",
+        "fromSeatStuck": "boolean",
         "fromSummary": "string|null",
         "fromStepKey": "string|null",
         "targets": "ApprovalRouteTarget[]",
@@ -43012,7 +43188,9 @@ const transportSchemas = {
         "deciders": "ApprovalDecider[]",
         "fromDocuments": "ApprovalRouteDocument[]"
       },
-      "optionalFields": [],
+      "optionalFields": [
+        "fromSeatStuck"
+      ],
       "nullableFields": [
         "fromSeat",
         "fromSeatTitle",
@@ -43024,9 +43202,10 @@ const transportSchemas = {
       "fieldDescriptions": {
         "seat": "Identifier of the seat the person answers as.",
         "seatTitle": "The seat's plain name: its id with the first letter capitalized and hyphens and underscores as spaces.",
-        "deciding": "True on the visit after the team used up its handoffs, when only exits are offered.",
+        "deciding": "True on the visit where the team has to end, because its handoffs are used up or a seat got stuck; only exits are offered.",
         "fromSeat": "Seat that handed the work in; null on the first visit, when the work comes from the task.",
         "fromSeatTitle": "Plain name of fromSeat; null on the first visit.",
+        "fromSeatStuck": "True on a deciding visit reached because fromSeat got stuck twice and handed nothing on.",
         "fromSummary": "The previous seat's handover note, in full; null on the first visit.",
         "fromStepKey": "Run step key of the previous seat's visit, so a reader can list its documents; null on the first visit.",
         "targets": "Where the person may send the work, seats first in route order and then exits.",

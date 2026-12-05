@@ -15,6 +15,15 @@ below. Everything here lives in `scripts/runner-host/`; the hosts run copies.
 | `/usr/local/sbin/runner-git-guard.sh` + `/etc/cron.d/runner-git-guard` (hourly)                             | `runner-git-guard.sh`   | prunes pull refs and collects garbage in the runner checkout when no job runs.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `/etc/logrotate.d/rsyslog`, `logrotate.timer` drop-in, `journald.conf.d/size.conf`                          | (edited on the host)    | rotates syslog at 100 MB, hourly, with `su root syslog` (without it logrotate skips every log because `/var/log` is group-writable); the journal is capped at 500 MB.                                                                                                                                                                                                                                                                                                                                                     |
 
+## Checkout size
+
+Every CI checkout that needs full history uses `filter: blob:none`, so a runner
+holds history without the files of other branches. Most of the repository's
+bytes are on the `pr-evidence` branch, which no job reads. A checkout made
+before this change keeps its old objects: delete
+`/opt/actions-runner/_work/bakery/bakery` once while the runner is stopped and
+the next job makes a small one.
+
 ## Install or update
 
 Copy the scripts to `/usr/local/sbin` (mode 0755, owner root), keep the

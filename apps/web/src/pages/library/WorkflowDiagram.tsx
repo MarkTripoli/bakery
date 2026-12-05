@@ -33,7 +33,6 @@ import type { SuggestionMark } from "./suggested-edit.ts";
 import {
   type AgentName,
   cannotRunLine,
-  capacityInline,
   exitsLine,
   filledBy,
   handsToLine,
@@ -41,6 +40,7 @@ import {
   onlyAfter,
   type Say,
   seatGateLine,
+  seatLimitInline,
   seatName,
   teamSubtitle,
   teamTitle,
@@ -843,9 +843,9 @@ export function WorkflowDiagram(
                   {onlyAfter(route, seat.id, say, locale) === undefined
                     ? null
                     : ` · ${onlyAfter(route, seat.id, say, locale)}`}
-                  {capacityInline(seat, say) === undefined
+                  {seatLimitInline(route, seat, say) === undefined
                     ? null
-                    : ` · ${capacityInline(seat, say)}`}
+                    : ` · ${seatLimitInline(route, seat, say)}`}
                   {cannotRunText(seat, say)}
                 </>
               }

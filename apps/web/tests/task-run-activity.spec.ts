@@ -162,6 +162,7 @@ async function open(
     steps?: unknown[];
     activity?: "failing" | unknown[];
     run?: Record<string, unknown>;
+    actions?: unknown[];
   }> = {},
 ) {
   const shown = { ...run, ...over.run };
@@ -222,7 +223,7 @@ async function open(
     }));
   await page.route(
     `**/v1/runs/${runId}/controls`,
-    (r) => r.fulfill({ json: { runId, actions: [] } }),
+    (r) => r.fulfill({ json: { runId, actions: over.actions ?? [] } }),
   );
   await page.route(
     `**/v1/runs/${runId}/activity*`,
@@ -293,6 +294,100 @@ test.describe("what agents did, in the run record", () => {
     await still(page, "run-gated-turn");
   });
 
+  const turnOf = (
+    n: number,
+    stepKey: string,
+    status: string,
+    route: Record<string, unknown>,
+    code?: string,
+  ) => ({
+    ...step(n, stepKey, status),
+    error: code === undefined ? null : { code, message: "Stopped." },
+    passes: [{ loop: "route", pass: n - 20, max: 7, ...route }],
+  });
+
+  test("a stuck seat reads as one more turn and then someone else deciding", async ({ page }) => {
+    await open(page, {
+      steps: [
+        turnOf(21, "team@1.writer", "failed", {
+          ifStuck: "extra_turn",
+        }, "FREEFORM_HANDOFF_CAPPED_TURNS"),
+        turnOf(22, "team@2.writer", "failed", {
+          extraTurn: true,
+          ifStuck: "escalate",
+          escalation: "lead",
+        }, "FREEFORM_HANDOFF_MISSING"),
+        turnOf(23, "team@3.lead", "running", {
+          deciding: true,
+          stuckSeat: "writer",
+        }),
+      ],
+      activity: [],
+    });
+    await expect(row(page, "Writer · turn 1")).toContainText(
+      "Reached its turn limit before handing the work on. Bakery gives it one more turn. What it wrote is kept.",
+    );
+    await expect(row(page, "Writer · turn 2")).toContainText(
+      "Stopped again, so Lead decides how the run ends.",
+    );
+    await expect(row(page, "Writer · turn 2")).not.toContainText(
+      "One more turn",
+    );
+    await expect(row(page, "Lead · decides")).toContainText(
+      "Deciding how the run ends: Writer got stuck twice.",
+    );
+    await still(page, "run-stuck-seat-escalated");
+  });
+
+  test("the extra turn a stuck seat gets says why it is there", async ({ page }) => {
+    await open(page, {
+      steps: [
+        turnOf(21, "team@1.writer", "failed", {
+          ifStuck: "extra_turn",
+        }, "FREEFORM_HANDOFF_CAPPED_TIME"),
+        turnOf(22, "team@2.writer", "running", {
+          extraTurn: true,
+          ifStuck: "escalate",
+          escalation: "lead",
+        }),
+      ],
+      activity: [],
+    });
+    await expect(row(page, "Writer · turn 1")).toContainText(
+      "Reached its time limit before handing the work on.",
+    );
+    await expect(row(page, "Writer · turn 2")).toContainText(
+      "One more turn to finish or hand the work on.",
+    );
+    await still(page, "run-stuck-seat-extra-turn");
+  });
+
+  test("a stuck seat with nobody left to decide fails the run and says what to do", async ({ page }) => {
+    await open(page, {
+      steps: [
+        turnOf(21, "team@1.writer", "failed", {
+          ifStuck: "extra_turn",
+        }, "FREEFORM_HANDOFF_OFF_PATH"),
+        turnOf(22, "team@2.writer", "failed", {
+          extraTurn: true,
+          ifStuck: "fail",
+        }, "FREEFORM_HANDOFF_UNREADABLE"),
+      ],
+      activity: [],
+      run: { status: "failed", finishedAt: stamp(30), seatStuckStop: true },
+    });
+    await expect(row(page, "Writer · turn 1")).toContainText(
+      "Didn't hand the work on correctly: it chose a path it doesn't have. Bakery gives it one more turn.",
+    );
+    await expect(row(page, "Writer · turn 2")).toContainText(
+      "Writer got stuck twice, and no other seat can decide. Raise its limit or change its instructions, then start a new run.",
+    );
+    await expect(rows(page).filter({ hasText: /Ask agent/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toBeVisible();
+    await still(page, "run-stuck-seat-failed");
+  });
+
   test("a run waiting for a full seat says which seat and how full it is", async ({ page }) => {
     await open(page, {
       steps: [{
@@ -302,7 +397,13 @@ test.describe("what agents did, in the run record", () => {
       activity: [],
       run: {
         status: "waiting_capacity",
-        seatWait: { seat: "writer", capacity: 3, inUse: 3 },
+        seatWait: {
+          limit: "seat",
+          team: "team",
+          seat: "writer",
+          capacity: 3,
+          inUse: 3,
+        },
       },
     });
     await expect(
@@ -313,6 +414,71 @@ test.describe("what agents did, in the run record", () => {
     await expect(page.getByText("Waiting for capacity").first()).toBeVisible();
     await still(page, "run-waiting-for-seat");
   });
+
+  for (
+    const [limit, counter, capacity, line, name] of [
+      [
+        "runs",
+        undefined,
+        12,
+        "Waiting for a place in Team: 12 of 12 runs going. It starts when one frees up.",
+        "run-waiting-for-team",
+      ],
+      [
+        "sessions",
+        undefined,
+        8,
+        "Waiting for a free seat: 8 of 8 seats working. It starts when one frees up.",
+        "run-waiting-for-session",
+      ],
+      [
+        "counter",
+        "open_pull_requests",
+        5,
+        "Waiting at Writer: 5 of 5 open pull requests. It starts when one frees up.",
+        "run-waiting-for-counter",
+      ],
+      [
+        "counter",
+        "items_held",
+        2,
+        "Waiting at Writer: 2 of 2 other runs that reached Writer or Reviewer are unfinished. It starts when one finishes.",
+        "run-waiting-for-runs-at-seats",
+      ],
+    ] as const
+  ) {
+    test(`a run waiting on a team ${counter ?? limit} limit says what is full`, async ({ page }) => {
+      await open(page, {
+        steps: [{
+          ...step(21, "team@1.writer", "completed"),
+          passes: [{ loop: "route", pass: 1, max: 5 }],
+        }],
+        activity: [],
+        actions: [{ action: "cancel", canRequest: true, reason: "allowed" }],
+        run: {
+          status: "waiting_capacity",
+          seatWait: {
+            limit,
+            team: "team",
+            seat: "writer",
+            ...(counter === undefined
+              ? {}
+              : { counter, counterSeats: ["writer", "reviewer"] }),
+            capacity,
+            inUse: capacity,
+          },
+        },
+      });
+      await expect(page.getByText(line)).toBeVisible();
+      if (page.viewportSize()!.width < 744) {
+        const sentence = (await page.getByText(line).boundingBox())!;
+        const actions = (await page.getByRole("button", { name: "Run actions" })
+          .boundingBox())!;
+        expect(sentence.y + sentence.height).toBeLessThanOrEqual(actions.y + 1);
+      }
+      await still(page, name);
+    });
+  }
 
   test("a run waiting for capacity with no seat named still says when it started", async ({ page }) => {
     await open(page, {

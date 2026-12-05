@@ -33,6 +33,10 @@
   padding: var(--space-0);
 }
 
+.bakery-application-rail__list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .bakery-application-rail__link {
   align-items: center;
   border-radius: var(--radius-control);
@@ -84,10 +88,29 @@
   flex: none;
 }
 
+.bakery-application-rail__lead {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-0-5) var(--space-3);
+  min-inline-size: 0;
+}
+
+.bakery-application-rail--compact .bakery-application-rail__lead {
+  display: contents;
+}
+
 .bakery-application-rail__label {
   flex: 1 1 min-content;
   min-inline-size: 0;
   overflow-wrap: break-word;
+}
+
+.bakery-application-rail__label,
+.bakery-application-rail__heading,
+.bakery-sidebar__section-label {
+  hyphens: auto;
 }
 
 a.bakery-application-rail__link:hover {
@@ -189,10 +212,56 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar__product {
   font: var(--type-brand-small);
+  white-space: nowrap;
+}
+
+.bakery-sidebar--labelled .bakery-sidebar__brand,
+.bakery-sidebar--drawer .bakery-sidebar__brand {
+  container: bakery-brand / inline-size;
+}
+
+@container bakery-brand (max-width: 104px) {
+  .bakery-sidebar__product {
+    display: none;
+  }
 }
 
 .bakery-sidebar__workspace {
   padding-block: var(--space-1);
+}
+
+.bakery-sidebar--labelled .bakery-sidebar__workspace,
+.bakery-sidebar--labelled .bakery-sidebar__footer,
+.bakery-sidebar--drawer .bakery-sidebar__workspace,
+.bakery-sidebar--drawer .bakery-sidebar__footer {
+  container: bakery-account / inline-size;
+}
+
+.bakery-workspace-switcher__narrow-glyph {
+  display: none;
+  flex: none;
+}
+
+@container bakery-account (max-width: 104px) {
+  .bakery-user-menu__name,
+  .bakery-workspace-switcher__name {
+    block-size: 1px;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+  }
+
+  .bakery-workspace-switcher__narrow-glyph {
+    display: flex;
+  }
+
+  .bakery-user-menu__trigger,
+  .bakery-workspace-switcher__trigger {
+    justify-content: center;
+  }
 }
 
 .bakery-sidebar__spacer {
@@ -202,6 +271,7 @@ a.bakery-application-rail__link:hover {
 .bakery-sidebar__recent {
   display: grid;
   gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .bakery-sidebar__section-label {
@@ -213,7 +283,8 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar__recent-list {
   display: grid;
-  gap: var(--space-1); /* 5J-0 sidebar rows share the column's 4px gap */
+  gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
   list-style: none;
   margin: var(--space-0);
   padding: var(--space-0);
@@ -234,6 +305,17 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar__recent-link:hover {
   background: var(--color-surface-subtle);
+}
+
+.bakery-sidebar__recent-link .ui-icon {
+  flex: none;
+}
+
+.bakery-sidebar__recent-title {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .bakery-sidebar__note {

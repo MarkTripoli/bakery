@@ -3,7 +3,6 @@ import { OutputsNoAccess } from "../../app/no-access.tsx";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import * as UI from "@bakery/ui";
-import { REVIEW_LOOP_LIMITS } from "@bakery/contracts/review-evidence";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
@@ -16,6 +15,7 @@ import {
   type ApprovalChoice,
   type DeliveryModel,
   type MergeView,
+  moreTriesRoom,
   type NowCard,
 } from "./model.ts";
 import type { DecisionPhase } from "./use-approval-decision.ts";
@@ -616,12 +616,7 @@ function ReadyView(
   const release = model.release;
   const goingBack = goBackPhase === "working";
   const deciding = decisionPhase === "deciding";
-  const triesRoom = model.now.kind === "limit"
-    ? model.now.room
-    : model.now.kind === "stopped" &&
-        model.now.reason === "repair_cycles_exhausted"
-    ? REVIEW_LOOP_LIMITS.maxRepairCyclesCeiling - model.now.max
-    : 0;
+  const triesRoom = moreTriesRoom(model.now);
   const triesSpent = model.now.kind === "limit"
     ? model.now.tried
     : model.now.kind === "stopped"

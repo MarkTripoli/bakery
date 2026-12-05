@@ -190,7 +190,7 @@ Deno.test("every seat and some exit must be reachable from the entry", async () 
   })]);
 });
 
-Deno.test("seats times maxHops plus the deciding visit may not exceed the expanded step limit", async () => {
+Deno.test("seats times maxHops, an extra turn each and the deciding visit may not exceed the expanded step limit", async () => {
   const seats = Array.from(
     { length: 20 },
     (_, index) =>
@@ -198,9 +198,9 @@ Deno.test("seats times maxHops plus the deciding visit may not exceed the expand
         timeout: "1s",
       }),
   );
-  await compiled([team({ entry: "seat_0", maxHops: 49, seats })]);
+  await compiled([team({ entry: "seat_0", maxHops: 29, seats })]);
   assertEquals(
-    await diagnose([team({ entry: "seat_0", maxHops: 50, seats })]),
+    await diagnose([team({ entry: "seat_0", maxHops: 30, seats })]),
     [["route_expansion_exceeded", "/steps/0/route/maxHops"]],
   );
 });
@@ -258,7 +258,7 @@ Deno.test("a seat reads what the route reads but never another seat, and later s
   assertEquals(inside.map(([code]) => code), ["reference_route_scope"]);
 });
 
-Deno.test("a route's worst case counts maxHops and the deciding visit at the largest seat, and every seat is in the plan per visit", async () => {
+Deno.test("a route's worst case counts maxHops, an extra turn per seat and the deciding visit at the largest seat, and every seat is in the plan per visit", async () => {
   const result = await compileWorkflowDocument(workflow([team()]));
   assert(result.ok);
   const plan = result.plan.steps.map((step) => ({
@@ -268,16 +268,16 @@ Deno.test("a route's worst case counts maxHops and the deciding visit at the lar
   assertEquals(plan, [
     {
       key: "team@n.writer",
-      loops: [{ kind: "route", repeat: "team", max: 5, seed: false }],
+      loops: [{ kind: "route", repeat: "team", max: 7, seed: false }],
     },
     {
       key: "team@n.reviewer",
-      loops: [{ kind: "route", repeat: "team", max: 5, seed: false }],
+      loops: [{ kind: "route", repeat: "team", max: 7, seed: false }],
     },
   ]);
   const node = result.document.steps[0]!;
   const slow = nodeWorstCase(node);
-  assertEquals(slow.steps, 5);
+  assertEquals(slow.steps, 7);
   const heavier = await compiled([team({
     seats: [
       seat("writer", ["reviewer"], { limits: { maxCostUsd: 2 } }),
@@ -285,8 +285,8 @@ Deno.test("a route's worst case counts maxHops and the deciding visit at the lar
     ],
   })]);
   const worst = nodeWorstCase(heavier.steps[0]!);
-  assertEquals(worst.steps, 5);
-  assertEquals(worst.costUsd, 10);
+  assertEquals(worst.steps, 7);
+  assertEquals(worst.costUsd, 14);
   assertEquals(result.plan.worstCase, workflowWorstCase(result.document));
 });
 
@@ -534,6 +534,70 @@ Deno.test("a seat refuses a capacity that is not a whole number from 1 to 8", as
       "route_shape_invalid",
       "/steps/0/route/seats/0/capacity",
     ], JSON.stringify(capacity));
+  }
+});
+
+Deno.test("a route keeps its team limits and counter limits and leaves them out when absent", async () => {
+  const [limited] = (await compiled([team({
+    maxActiveItems: 12,
+    maxSessions: 8,
+    counterLimits: [{
+      counter: "open_pull_requests",
+      max: 8,
+      seats: [
+        "writer",
+      ],
+    }],
+  })])).steps;
+  assert(limited?.kind === "route");
+  assertEquals(limited.maxActiveItems, 12);
+  assertEquals(limited.maxSessions, 8);
+  assertEquals(limited.counterLimits, [{
+    counter: "open_pull_requests",
+    max: 8,
+    seats: ["writer"],
+  }]);
+  const [open] = (await compiled([team()])).steps;
+  assert(open?.kind === "route");
+  for (const key of ["maxActiveItems", "maxSessions", "counterLimits"]) {
+    assertEquals(key in open, false, key);
+  }
+});
+
+Deno.test("a route refuses team limits outside their bounds", async () => {
+  for (const key of ["maxActiveItems", "maxSessions"]) {
+    for (const value of [0, 101, 1.5, "3", null]) {
+      assertEquals(await diagnose([team({ [key]: value })]), [[
+        "route_limit_invalid",
+        `/steps/0/route/${key}`,
+      ]]);
+    }
+  }
+});
+
+Deno.test("a route refuses a counter limit with an unknown counter, bad max or seat", async () => {
+  const limit = (extra: Raw = {}) => ({
+    counter: "items_held",
+    max: 2,
+    seats: ["writer"],
+    ...extra,
+  });
+  const cases: [unknown, string, string][] = [
+    [[], "route_limit_invalid", ""],
+    [[limit({ counter: "stars" })], "route_counter_invalid", "/0/counter"],
+    [[limit({ max: 0 })], "route_limit_invalid", "/0"],
+    [[limit({ max: 1001 })], "route_limit_invalid", "/0"],
+    [[limit({ seats: [] })], "route_limit_invalid", "/0"],
+    [[limit({ seats: ["writer", "writer"] })], "route_limit_invalid", "/0"],
+    [[limit({ seats: ["nobody"] })], "route_limit_invalid", "/0/seats"],
+    [[limit(), limit({ max: 3 })], "route_counter_invalid", ""],
+  ];
+  for (const [counterLimits, code, suffix] of cases) {
+    assertEquals(
+      await diagnose([team({ counterLimits })]),
+      [[code, `/steps/0/route/counterLimits${suffix}`]],
+      JSON.stringify(counterLimits),
+    );
   }
 });
 

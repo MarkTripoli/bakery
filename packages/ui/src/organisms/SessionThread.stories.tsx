@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   EmptyState,
+  MarkdownPreview,
   SessionThread,
   type SessionThreadTurn,
   Stack,
@@ -138,6 +139,63 @@ const turns: readonly SessionThreadTurn[] = [
   },
 ];
 
+const markdownLabels = {
+  htmlAsText: "HTML is shown as text",
+  image: (alt: string) => `Image: ${alt}`,
+  code: "Code",
+  name: "Name",
+  description: "Description",
+};
+
+const finishedStep: SessionThreadTurn = {
+  key: "finished-step",
+  startedLabel: "Session started",
+  summary: "2 messages · 1 tool call · 4 s",
+  reason: "The step failed: the brief was empty.",
+  defaultOpen: true,
+  steps: [
+    {
+      key: "a1",
+      itemId: "a1",
+      icon: "person",
+      sentence: "Agent",
+      body: (
+        <MarkdownPreview
+          labels={markdownLabels}
+          text={`# Release note
+I will read the **brief** first.`}
+        />
+      ),
+    },
+    {
+      key: "a2",
+      itemId: "a2",
+      icon: "terminal",
+      sentence: {
+        before: "Used ",
+        after: " /work/brief.md",
+        value: { kind: "name", text: "Read" },
+      },
+      output: {
+        text: '{\n  "file_path": "/work/brief.md"\n}\n\nWrite a release note.',
+        defaultOpen: false,
+      },
+    },
+    {
+      key: "a3",
+      itemId: "a3",
+      icon: "check",
+      sentence: "Result",
+      body: (
+        <MarkdownPreview
+          labels={markdownLabels}
+          text="Bakery now writes text content for tasks."
+        />
+      ),
+    },
+  ],
+};
+
 const rest = {
   labels,
   showMore: (hidden: number) => `Show ${hidden} more`,
@@ -165,6 +223,11 @@ export const Contract: StoryObj = {
       <SessionThread
         turns={turns.slice(2)}
         end={{ outcome: "completed", label: "Session finished" }}
+        {...rest}
+      />
+      <SessionThread turns={[finishedStep]} {...rest} />
+      <SessionThread
+        turns={[{ ...finishedStep, key: "folded-step", defaultOpen: false }]}
         {...rest}
       />
       <SessionThread

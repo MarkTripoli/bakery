@@ -2,11 +2,16 @@ import { assertEquals } from "@std/assert";
 import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
 import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
+  artifactPaneTitle,
+  artifactStepTitle,
+  endedRunLine,
   mergeByTime,
   stepLabels,
   stepTimelineEvents,
   stepTitle,
+  stuckTurnOf,
 } from "../../apps/web/src/pages/task-timeline.ts";
+import { harnessFault } from "../../apps/worker/src/harness-common.ts";
 
 // deno-lint-ignore no-explicit-any
 const t = ((key: string) => key) as any;
@@ -236,7 +241,154 @@ Deno.test("only a seat stopped by its limit is told to raise it", () => {
       t,
     )[0]!.reason;
   assertEquals(reason("FREEFORM_HANDOFF_CAPPED"), "tasks.timeline.seatCapped");
+  assertEquals(
+    reason("FREEFORM_HANDOFF_CAPPED_TIME"),
+    "tasks.timeline.seatCapped",
+  );
   assertEquals(reason("FREEFORM_HANDOFF_INVALID"), undefined);
+});
+
+Deno.test("a failed step says why in plain words, without the error code (#442)", () => {
+  const reason = (error: Record<string, unknown>) =>
+    stepTimelineEvents([step("s1", { status: "failed", error })], t)[0]!
+      .reason;
+  assertEquals(
+    reason({
+      code: "CLAUDE_HARNESS_FREEFORM_TOOL_REFUSED",
+      message:
+        "CLAUDE_HARNESS_FREEFORM_TOOL_REFUSED: This harness offers only Read, Glob, Grep to a freeform step; it was asked for read.",
+    }),
+    "This harness offers only Read, Glob, Grep to a freeform step; it was asked for read.",
+  );
+  assertEquals(
+    reason({
+      code: "STEP_FAILED",
+      message: "The agent stopped before it wrote the draft (agent_exited).",
+    }),
+    "The agent stopped before it wrote the draft.",
+  );
+  assertEquals(
+    reason({ code: "STEP_FAILED", message: "STEP_FAILED" }),
+    undefined,
+  );
+  assertEquals(
+    stepTimelineEvents(
+      [step("s1", {
+        status: "completed",
+        error: { code: "X_Y", message: "Old words." },
+      })],
+      t,
+    )[0]!.reason,
+    undefined,
+  );
+});
+
+Deno.test("the artifact pane is headed by the draft, else the step, never the worker's file name (#442)", () => {
+  const fileName = "freeform-0b9f3f3e-6c3e-4c8e-9d7f-1a2b3c4d5e6f-1.md";
+  assertEquals(
+    artifactPaneTitle({
+      draftLabel: "Draft 2 (revised)",
+      name: fileName,
+      stepName: "Revise",
+    }),
+    "Draft 2 (revised)",
+  );
+  assertEquals(
+    artifactPaneTitle({ name: fileName, stepName: "Draft" }),
+    "Draft",
+  );
+  assertEquals(
+    artifactPaneTitle({ name: "release-notes.md", stepName: "Draft" }),
+    "release-notes.md",
+  );
+  assertEquals(artifactPaneTitle({ name: fileName }), undefined);
+});
+
+Deno.test("a run artifact card is named by its draft, else its step, from any run of the task (#442)", () => {
+  const current = {
+    steps: [
+      step("d", { stepKey: "draft" }),
+      step("r", { stepKey: "review" }),
+      step("v", { stepKey: "revise" }),
+    ],
+    labels: new Map([["d", "Draft"], ["r", "Review"], ["v", "Revise"]]),
+  };
+  const earlier = {
+    steps: [
+      step("old-d", { stepKey: "draft" }),
+      step("old-b", { stepKey: "brief" }),
+    ],
+    labels: new Map([["old-d", "Draft"], ["old-b", "Brief"]]),
+  };
+  const runs = [current, earlier];
+  const drafts = [
+    { stepKey: "draft", label: "Draft 1" },
+    { stepKey: "revise", label: "Draft 2 (revised)" },
+  ];
+  assertEquals(artifactStepTitle("v", runs, drafts), {
+    draftLabel: "Draft 2 (revised)",
+    stepName: "Revise",
+  });
+  assertEquals(artifactStepTitle("r", runs, drafts), {
+    draftLabel: undefined,
+    stepName: "Review",
+  });
+  assertEquals(artifactStepTitle("old-d", runs, drafts), {
+    draftLabel: "Draft 1",
+    stepName: "Draft",
+  });
+  assertEquals(artifactStepTitle("old-b", runs, drafts), {
+    draftLabel: undefined,
+    stepName: "Brief",
+  });
+  assertEquals(
+    artifactPaneTitle({
+      ...artifactStepTitle("old-d", runs, drafts),
+      name: `freeform-${crypto.randomUUID()}-1.md`,
+    }),
+    "Draft 1",
+  );
+  assertEquals(artifactStepTitle("x", runs, drafts), {
+    draftLabel: undefined,
+    stepName: undefined,
+  });
+  assertEquals(artifactStepTitle(null, runs, undefined), {
+    draftLabel: undefined,
+    stepName: undefined,
+  });
+});
+
+Deno.test("a real harness fault shows its detail without the retry log or raw fields (#442)", () => {
+  const reason = (outcome: ReturnType<typeof harnessFault>) =>
+    stepTimelineEvents(
+      [step("s1", {
+        status: "failed",
+        error: (outcome as { fault: unknown }).fault,
+      })],
+      t,
+    )[0]!.reason;
+  assertEquals(
+    reason(harnessFault(
+      "CLAUDE_HARNESS_EXIT_NONZERO",
+      'claude exited with code 1. api_retry_events=[{"attempt":1,"error":"overloaded"}];truncated',
+      502,
+      false,
+    )),
+    "claude exited with code 1.",
+  );
+  assertEquals(
+    reason(harnessFault(
+      "quota_exceeded",
+      'The Claude Code provider reported exhausted quota or rate limit. rate_limit_type=five_hour resets_at=1764900000 api_retry_events=[{"attempt":1}]',
+      429,
+      false,
+    )),
+    "The Claude Code provider reported exhausted quota or rate limit.",
+  );
+  assertEquals(
+    reason(harnessFault("CLAUDE_HARNESS_EXIT_NONZERO", "  ", 502, false)),
+    undefined,
+  );
 });
 
 Deno.test("a loop step the server did not place keeps its number, and the first attempt reads as the step", () => {
@@ -263,4 +415,146 @@ Deno.test("requests from two turns of a team read apart", () => {
     stepWords(named, { stepKey: null } as RunRequestResponse),
     null,
   );
+});
+
+Deno.test("an ended run says why, else what to do first, before its Start a new run button (#442)", () => {
+  const failedDraft = step("d", {
+    stepKey: "draft",
+    status: "failed",
+    error: {
+      code: "CLAUDE_HARNESS_EXIT_NONZERO",
+      detail: "claude exited with code 1.",
+    },
+  });
+  assertEquals(
+    endedRunLine({ status: "canceled", seatLimitStop: false }, [], false),
+    { kind: "canceled" },
+  );
+  assertEquals(
+    endedRunLine(
+      { status: "failed", seatLimitStop: true },
+      [failedDraft],
+      true,
+    ),
+    { kind: "seatCapped" },
+  );
+  assertEquals(
+    endedRunLine(
+      { status: "failed", seatLimitStop: false },
+      [failedDraft],
+      true,
+    ),
+    { kind: "reason", text: "claude exited with code 1." },
+  );
+  assertEquals(
+    endedRunLine(
+      { status: "failed", seatLimitStop: false },
+      [failedDraft],
+      false,
+    ),
+    { kind: "none" },
+  );
+  assertEquals(
+    endedRunLine({ status: "failed", seatLimitStop: false }, [], true),
+    { kind: "none" },
+  );
+});
+
+Deno.test("no ended run tells the person to ask the agent for a new run (#442)", async () => {
+  const catalog = JSON.parse(
+    await Deno.readTextFile(
+      new URL("../../packages/i18n/locales/en.json", import.meta.url),
+    ),
+  ) as Record<string, string>;
+  const askAgain = Object.entries(catalog).filter(([, text]) =>
+    /Ask agent to (try again|start a new run)/.test(text)
+  ).map(([key]) => key);
+  assertEquals(askAgain, []);
+  assertEquals(
+    catalog["tasks.run.line.seatCapped"],
+    "Raise the seat's limit, then start a new run.",
+  );
+});
+
+const turn = (
+  status: string,
+  pass: Record<string, unknown>,
+  code?: string,
+) =>
+  step("s1", {
+    stepKey: "team@2.writer",
+    status,
+    error: code === undefined ? null : { code },
+    passes: [{ loop: "route", pass: 2, max: 9, ...pass }],
+  });
+
+Deno.test("a stopped team turn says why and that one more turn follows", () => {
+  const stopped = turn(
+    "failed",
+    { ifStuck: "extra_turn" },
+    "FREEFORM_HANDOFF_CAPPED_COST",
+  );
+  assertEquals(stuckTurnOf(spoken, stopped), {
+    badge: "tasks.run.stuck.badge.stopped()",
+    note: "tasks.run.stuck.limit(cost)",
+  });
+  const [row] = stepTimelineEvents([stopped], spoken);
+  assertEquals(
+    [row.status, row.description, row.reason, row.turnNote],
+    ["blocked", "", undefined, "tasks.run.stuck.limit(cost)"],
+  );
+  assertEquals(
+    stuckTurnOf(
+      spoken,
+      turn(
+        "failed",
+        { ifStuck: "extra_turn" },
+        "FREEFORM_HANDOFF_OFF_PATH",
+      ),
+    ).note,
+    "tasks.run.stuck.handoff(off_path)",
+  );
+});
+
+Deno.test("a second stop names who decides, and the last one says what to do next", () => {
+  assertEquals(
+    stuckTurnOf(
+      spoken,
+      turn(
+        "failed",
+        { ifStuck: "escalate", escalation: "lead", extraTurn: true },
+        "FREEFORM_HANDOFF_MISSING",
+      ),
+    ),
+    {
+      badge: "tasks.run.stuck.badge.stuck()",
+      note: "tasks.run.stuck.again(Lead)",
+    },
+  );
+  const [row] = stepTimelineEvents([
+    turn(
+      "failed",
+      { ifStuck: "fail", extraTurn: true },
+      "FREEFORM_HANDOFF_CAPPED_TIME",
+    ),
+  ], spoken);
+  assertEquals(
+    [row.status, row.reason, row.turnNote],
+    ["failed", "tasks.run.stuck.failed(Writer)", undefined],
+  );
+});
+
+Deno.test("an extra turn and a deciding turn say why they exist", () => {
+  assertEquals(
+    stuckTurnOf(
+      spoken,
+      turn("running", { extraTurn: true, ifStuck: "escalate" }),
+    ),
+    { note: "tasks.run.stuck.extraTurn()" },
+  );
+  assertEquals(
+    stuckTurnOf(spoken, turn("running", { stuckSeat: "writer" })),
+    { note: "tasks.run.stuck.deciding(Writer)" },
+  );
+  assertEquals(stuckTurnOf(spoken, step("s2")), {});
 });

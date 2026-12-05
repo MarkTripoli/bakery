@@ -1,13 +1,63 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "1b6fd9ac833246cfef528b6b8ac064399576f199"
+    "323016afb25960581c1cd3d5814d057050361984"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:2fb1c51517142d15f11c34413764d7cb369581f888799bd88f924b1f96dcfe8e",
-  "reason": "Workflow presets say whether they accept a file to change (acceptsTarget, required), the artifact content, extract, storage content and run start reads declare ARTIFACT_CONTENT_MISMATCH, and a task's target read answers fileState hidden to a reader who cannot view the file (#446), onto main 1b6fd9ac. The earlier approval for 66ea4ee2 is displaced.",
+  "targetCompatibilityDigest": "sha256:c3792da320d1cbc63b27510f945c99d1a59c714bfdc9e7762e9a7ff4cfb1ddd8",
+  "reason": "Text content for tasks (#442): a run's output stream may have no application (applicationId nullable), onto main 323016af. The earlier approval for 39c99858 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "39c99858767b09e034ef13bf71e7d91416540ff8"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:75d3f3e68ddf9375d8b58e61cd2267bb05332bbc77153f9c48489b8209b0791d",
+      "reason": "Text content for tasks (#442): a run's output stream may have no application (applicationId nullable), onto main 39c99858. The earlier approval for 9fa468fa is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "9fa468fa6d9599570d28119f728d712099506098"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:8f9c32c6285b99172709520e8c4373d97008279d173f6da79e10cfa107e876ee",
+      "reason": "Text content for tasks (#442): a run's output stream may have no application (applicationId nullable), onto main 9fa468fa. The earlier approval for ed424e7d is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "ed424e7dc771c66bb5493ca4133d2f39bb9af226"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:002a8f891a5dde6b2c33167cb710ca2651a50f39d18807cf4dd0c6d686aa1434",
+      "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run and the seats a counter holds, with a capacity up to 1000, onto main ed424e7d. The earlier approval for 8188d3c8 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "8188d3c87a25308f3891352e0e95720c39b8d2cd"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:928e2d816dd9fdeafbe0376291a94434ff26b72efb1204d0371a4189bb265541",
+      "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run and the seats a counter holds, with a capacity up to 1000, onto main 8188d3c8. The earlier approval for 1b6fd9ac is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "1b6fd9ac833246cfef528b6b8ac064399576f199"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:2fb1c51517142d15f11c34413764d7cb369581f888799bd88f924b1f96dcfe8e",
+      "reason": "Workflow presets say whether they accept a file to change (acceptsTarget, required), the artifact content, extract, storage content and run start reads declare ARTIFACT_CONTENT_MISMATCH, and a task's target read answers fileState hidden to a reader who cannot view the file (#446), onto main 1b6fd9ac. The earlier approval for 66ea4ee2 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

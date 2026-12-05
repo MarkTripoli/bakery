@@ -1615,7 +1615,7 @@ export function WorkflowEditorPage(
           name: teamTitle(group.route, say),
           seats: teamSeatRows(group.route, say, locale),
           exits: teamExitRows(group.route, say, locale),
-          limits: teamLimitLines(group.route, say),
+          limits: teamLimitLines(group.route, say, locale),
         };
       }
       if (group.loop !== undefined) {

@@ -37,6 +37,7 @@ jobs:
           ref: ${{ env.RELEASE_SHA }}
           fetch-depth: 0
           persist-credentials: false
+          filter: blob:none
       - name: Verify successful main candidate
         env:
           GH_TOKEN: ${{ github.token }}

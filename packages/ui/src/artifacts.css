@@ -563,6 +563,9 @@
 .ui-artifact-viewer > pre[data-cut="panel"] {
   max-block-size: calc(var(--space-16) * 5);
   overflow: clip;
+}
+.ui-markdown[data-cut="panel"][data-clipped="true"],
+.ui-artifact-viewer > pre[data-cut="panel"][data-clipped="true"] {
   mask-image: linear-gradient(
     to bottom,
     var(--color-fg) calc(100% - var(--space-12)),

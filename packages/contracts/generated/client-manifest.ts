@@ -45934,32 +45934,70 @@ export const clientManifest = {
                   {
                     "type": "object",
                     "properties": {
+                      "limit": {
+                        "type": "string",
+                        "enum": [
+                          "seat",
+                          "runs",
+                          "sessions",
+                          "counter"
+                        ],
+                        "description": "Which limit is full: the seat's own places, the team's runs at once, the team's seats working at once, or a counter limit."
+                      },
+                      "team": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 65536,
+                        "description": "Identifier of the team step the run waits in. RunSeatWait.team must contain at least 1 characters."
+                      },
                       "seat": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 65536,
-                        "description": "Identifier of the seat the run waits at. RunSeatWait.seat must contain at least 1 characters."
+                        "description": "Identifier of the seat the run's next visit is for. RunSeatWait.seat must contain at least 1 characters."
+                      },
+                      "counter": {
+                        "description": "The counter that is full; present only when limit is counter.",
+                        "type": "string",
+                        "enum": [
+                          "open_pull_requests",
+                          "items_held",
+                          "items_waiting_people"
+                        ]
+                      },
+                      "counterSeats": {
+                        "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. RunSeatWait.counterSeats must contain at least 1 items. RunSeatWait.counterSeats must contain at most 64 items.",
+                        "minItems": 1,
+                        "maxItems": 64,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. Each array item follows this format."
+                        }
                       },
                       "capacity": {
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 8,
-                        "description": "Most visits to the seat that may be live at once. RunSeatWait.capacity must be at least 1. RunSeatWait.capacity must be at most 8."
+                        "maximum": 1000,
+                        "description": "The most the full limit allows. RunSeatWait.capacity must be at least 1. RunSeatWait.capacity must be at most 1000."
                       },
                       "inUse": {
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991,
-                        "description": "Visits that hold a place at the seat now. RunSeatWait.inUse must be at least 0."
+                        "description": "How much of the full limit is in use now. RunSeatWait.inUse must be at least 0."
                       }
                     },
                     "required": [
+                      "limit",
+                      "team",
                       "seat",
                       "capacity",
                       "inUse"
                     ],
                     "additionalProperties": false,
-                    "description": "The seat a run in waiting_capacity waits for a place at, with the seat's capacity and how many visits hold a place now; null in every other status. Served by runs.get; omitted by other run responses."
+                    "description": "The limit a run in waiting_capacity waits on: which limit is full, the seat its next visit is for, the limit's maximum and how much of it is in use now; null in every other status. Served by runs.get; omitted by other run responses."
                   },
                   {
                     "type": "null",
@@ -45969,6 +46007,10 @@ export const clientManifest = {
               },
               "seatLimitStop": {
                 "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+                "type": "boolean"
+              },
+              "seatStuckStop": {
+                "description": "Whether the run failed because a team seat got stuck twice and no other seat could decide. Served by runs.get; omitted by other run responses.",
                 "type": "boolean"
               },
               "agentWaitAgentKey": {
@@ -46731,6 +46773,29 @@ export const clientManifest = {
                         "title"
                       ],
                       "additionalProperties": false
+                    },
+                    "extraTurn": {
+                      "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "ifStuck": {
+                      "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                      "type": "string",
+                      "enum": [
+                        "extra_turn",
+                        "escalate",
+                        "fail"
+                      ]
+                    },
+                    "escalation": {
+                      "description": "When ifStuck is escalate, the seat that would then decide.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "stuckSeat": {
+                      "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                      "type": "string",
+                      "maxLength": 65536
                     }
                   },
                   "required": [
@@ -65775,6 +65840,29 @@ export const clientManifest = {
                   "title"
                 ],
                 "additionalProperties": false
+              },
+              "extraTurn": {
+                "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                "type": "boolean"
+              },
+              "ifStuck": {
+                "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                "type": "string",
+                "enum": [
+                  "extra_turn",
+                  "escalate",
+                  "fail"
+                ]
+              },
+              "escalation": {
+                "description": "When ifStuck is escalate, the seat that would then decide.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "stuckSeat": {
+                "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                "type": "string",
+                "maxLength": 65536
               }
             },
             "required": [
@@ -69688,32 +69776,70 @@ export const clientManifest = {
             {
               "type": "object",
               "properties": {
+                "limit": {
+                  "type": "string",
+                  "enum": [
+                    "seat",
+                    "runs",
+                    "sessions",
+                    "counter"
+                  ],
+                  "description": "Which limit is full: the seat's own places, the team's runs at once, the team's seats working at once, or a counter limit."
+                },
+                "team": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536,
+                  "description": "Identifier of the team step the run waits in. RunSeatWait.team must contain at least 1 characters."
+                },
                 "seat": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 65536,
-                  "description": "Identifier of the seat the run waits at. RunSeatWait.seat must contain at least 1 characters."
+                  "description": "Identifier of the seat the run's next visit is for. RunSeatWait.seat must contain at least 1 characters."
+                },
+                "counter": {
+                  "description": "The counter that is full; present only when limit is counter.",
+                  "type": "string",
+                  "enum": [
+                    "open_pull_requests",
+                    "items_held",
+                    "items_waiting_people"
+                  ]
+                },
+                "counterSeats": {
+                  "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. RunSeatWait.counterSeats must contain at least 1 items. RunSeatWait.counterSeats must contain at most 64 items.",
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. Each array item follows this format."
+                  }
                 },
                 "capacity": {
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 8,
-                  "description": "Most visits to the seat that may be live at once. RunSeatWait.capacity must be at least 1. RunSeatWait.capacity must be at most 8."
+                  "maximum": 1000,
+                  "description": "The most the full limit allows. RunSeatWait.capacity must be at least 1. RunSeatWait.capacity must be at most 1000."
                 },
                 "inUse": {
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991,
-                  "description": "Visits that hold a place at the seat now. RunSeatWait.inUse must be at least 0."
+                  "description": "How much of the full limit is in use now. RunSeatWait.inUse must be at least 0."
                 }
               },
               "required": [
+                "limit",
+                "team",
                 "seat",
                 "capacity",
                 "inUse"
               ],
               "additionalProperties": false,
-              "description": "The seat a run in waiting_capacity waits for a place at, with the seat's capacity and how many visits hold a place now; null in every other status. Served by runs.get; omitted by other run responses."
+              "description": "The limit a run in waiting_capacity waits on: which limit is full, the seat its next visit is for, the limit's maximum and how much of it is in use now; null in every other status. Served by runs.get; omitted by other run responses."
             },
             {
               "type": "null",
@@ -69723,6 +69849,10 @@ export const clientManifest = {
         },
         "seatLimitStop": {
           "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+          "type": "boolean"
+        },
+        "seatStuckStop": {
+          "description": "Whether the run failed because a team seat got stuck twice and no other seat could decide. Served by runs.get; omitted by other run responses.",
           "type": "boolean"
         },
         "agentWaitAgentKey": {
@@ -105598,10 +105728,19 @@ export const clientManifest = {
                 "description": "Authoritative owning organization; reader authorization is still required."
               },
               "applicationId": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "Frozen owning application, checked for current active visibility."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Frozen owning application, checked for current active visibility."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "OutputStream.applicationId may be null in this transport value."
               },
               "repositoryId": {
                 "anyOf": [
@@ -105955,10 +106094,19 @@ export const clientManifest = {
               "description": "Authoritative owning organization; reader authorization is still required."
             },
             "applicationId": {
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "Frozen owning application, checked for current active visibility."
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Frozen owning application, checked for current active visibility."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "OutputStream.applicationId may be null in this transport value."
             },
             "repositoryId": {
               "anyOf": [
@@ -109159,7 +109307,7 @@ export const clientManifest = {
             },
             "deciding": {
               "type": "boolean",
-              "description": "True on the visit after the team used up its handoffs, when only exits are offered."
+              "description": "True on the visit where the team has to end, because its handoffs are used up or a seat got stuck; only exits are offered."
             },
             "fromSeat": {
               "anyOf": [
@@ -109188,6 +109336,10 @@ export const clientManifest = {
                 }
               ],
               "description": "ApprovalRoute.fromSeatTitle may be null in this transport value."
+            },
+            "fromSeatStuck": {
+              "description": "True on a deciding visit reached because fromSeat got stuck twice and handed nothing on.",
+              "type": "boolean"
             },
             "fromSummary": {
               "anyOf": [
@@ -110143,7 +110295,7 @@ export const clientManifest = {
                   },
                   "deciding": {
                     "type": "boolean",
-                    "description": "True on the visit after the team used up its handoffs, when only exits are offered."
+                    "description": "True on the visit where the team has to end, because its handoffs are used up or a seat got stuck; only exits are offered."
                   },
                   "fromSeat": {
                     "anyOf": [
@@ -110172,6 +110324,10 @@ export const clientManifest = {
                       }
                     ],
                     "description": "ApprovalRoute.fromSeatTitle may be null in this transport value."
+                  },
+                  "fromSeatStuck": {
+                    "description": "True on a deciding visit reached because fromSeat got stuck twice and handed nothing on.",
+                    "type": "boolean"
                   },
                   "fromSummary": {
                     "anyOf": [
@@ -122186,6 +122342,221 @@ export const clientManifest = {
                 },
                 "description": "Names of the folders above a file hit, top first, as the folder listing shows them, so a work item folder reads as its title; empty for a library item."
               },
+              "folderRuns": {
+                "description": "The folders in folderNames that hold a work item's run output, so a page can name them as the folder listing does; absent for a library item.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "index": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Zero-based position of the folder in the hit's folderNames. FileSearchRunFolder.index must be at least 0."
+                    },
+                    "runFolder": {
+                      "type": "string",
+                      "enum": [
+                        "runs",
+                        "run",
+                        "step"
+                      ],
+                      "description": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved."
+                    },
+                    "runNumber": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other folder. FileSearchRunFolder.runNumber must be at least 1."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "FileSearchRunFolder.runNumber may be null in this transport value."
+                    },
+                    "runStepKey": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "For a step folder, the key of the run step whose output it holds. Null for every other folder. FileSearchRunFolder.runStepKey must contain at most 200 characters."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "FileSearchRunFolder.runStepKey may be null in this transport value."
+                    },
+                    "runStepPasses": {
+                      "description": "For a step folder inside loops, which round, item or turn it was, as the run page counts it. Absent outside loops and for every other entry.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "loop": {
+                            "type": "string",
+                            "enum": [
+                              "repeat",
+                              "forEach",
+                              "route"
+                            ],
+                            "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                          },
+                          "pass": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Which round, item or turn this is, counted from 1."
+                          },
+                          "max": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The most turns, rounds or items this loop can run."
+                          },
+                          "deciding": {
+                            "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                            "type": "boolean"
+                          },
+                          "gatedFor": {
+                            "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                            "type": "string",
+                            "maxLength": 65536
+                          },
+                          "gatedForExit": {
+                            "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                            "type": "boolean"
+                          },
+                          "phase": {
+                            "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                            "type": "object",
+                            "properties": {
+                              "number": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 12,
+                                "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                              },
+                              "total": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 12,
+                                "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                              },
+                              "title": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200,
+                                "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                              }
+                            },
+                            "required": [
+                              "number",
+                              "total",
+                              "title"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "extraTurn": {
+                            "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                            "type": "boolean"
+                          },
+                          "ifStuck": {
+                            "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                            "type": "string",
+                            "enum": [
+                              "extra_turn",
+                              "escalate",
+                              "fail"
+                            ]
+                          },
+                          "escalation": {
+                            "description": "When ifStuck is escalate, the seat that would then decide.",
+                            "type": "string",
+                            "maxLength": 65536
+                          },
+                          "stuckSeat": {
+                            "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                            "type": "string",
+                            "maxLength": 65536
+                          }
+                        },
+                        "required": [
+                          "loop",
+                          "pass",
+                          "max"
+                        ],
+                        "additionalProperties": false,
+                        "description": "For a step folder inside loops, which round, item or turn it was, as the run page counts it. Absent outside loops and for every other entry. Each array item follows this format."
+                      }
+                    },
+                    "runStepReview": {
+                      "description": "For a step folder holding a reviewer's step, what it ran as, as the run page reads it. Absent for every other entry.",
+                      "type": "object",
+                      "properties": {
+                        "phaseRound": {
+                          "description": "For the code review of one plan phase, its round and how it ended; absent for any other reviewer step.",
+                          "type": "object",
+                          "properties": {
+                            "round": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Which review of the phase this is, counted from 1; each repair adds one."
+                            },
+                            "maxRounds": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The most reviews the phase may have: the first and one after each allowed repair."
+                            },
+                            "startedAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                                  "description": "UTC timestamp when the first step of the phase started, or null before any started."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "Null indicates that the value is unavailable."
+                                }
+                              ],
+                              "description": "StepPhaseRound.startedAt may be null in this transport value."
+                            },
+                            "passed": {
+                              "type": "boolean",
+                              "description": "Whether the delivery decision on this review let the phase proceed."
+                            }
+                          },
+                          "required": [
+                            "round",
+                            "maxRounds",
+                            "startedAt",
+                            "passed"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "index",
+                    "runFolder",
+                    "runNumber",
+                    "runStepKey"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The folders in folderNames that hold a work item's run output, so a page can name them as the folder listing does; absent for a library item. Each array item follows this format."
+                }
+              },
               "name": {
                 "type": "string",
                 "maxLength": 65536,
@@ -126812,6 +127183,29 @@ export const clientManifest = {
                   "title"
                 ],
                 "additionalProperties": false
+              },
+              "extraTurn": {
+                "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                "type": "boolean"
+              },
+              "ifStuck": {
+                "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                "type": "string",
+                "enum": [
+                  "extra_turn",
+                  "escalate",
+                  "fail"
+                ]
+              },
+              "escalation": {
+                "description": "When ifStuck is escalate, the seat that would then decide.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "stuckSeat": {
+                "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                "type": "string",
+                "maxLength": 65536
               }
             },
             "required": [
@@ -127252,6 +127646,29 @@ export const clientManifest = {
                         "title"
                       ],
                       "additionalProperties": false
+                    },
+                    "extraTurn": {
+                      "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "ifStuck": {
+                      "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                      "type": "string",
+                      "enum": [
+                        "extra_turn",
+                        "escalate",
+                        "fail"
+                      ]
+                    },
+                    "escalation": {
+                      "description": "When ifStuck is escalate, the seat that would then decide.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "stuckSeat": {
+                      "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                      "type": "string",
+                      "maxLength": 65536
                     }
                   },
                   "required": [
@@ -127742,6 +128159,207 @@ export const clientManifest = {
               "canAddFiles": {
                 "type": "boolean",
                 "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
+              },
+              "runFolder": {
+                "description": "StorageFolderItem.runFolder may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "runs",
+                      "run",
+                      "step"
+                    ],
+                    "description": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved. Null for every other entry."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "runNumber": {
+                "description": "StorageFolderItem.runNumber may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other entry. StorageFolderItem.runNumber must be at least 1."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "runStepKey": {
+                "description": "StorageFolderItem.runStepKey may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "For a step folder, the key of the run step whose output it holds. Null for every other entry. StorageFolderItem.runStepKey must contain at most 200 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "runStepPasses": {
+                "description": "For a step folder inside loops, which round, item or turn it was, as the run page counts it. Absent outside loops and for every other entry.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "loop": {
+                      "type": "string",
+                      "enum": [
+                        "repeat",
+                        "forEach",
+                        "route"
+                      ],
+                      "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                    },
+                    "pass": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which round, item or turn this is, counted from 1."
+                    },
+                    "max": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most turns, rounds or items this loop can run."
+                    },
+                    "deciding": {
+                      "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "gatedFor": {
+                      "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "gatedForExit": {
+                      "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                      "type": "boolean"
+                    },
+                    "phase": {
+                      "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "extraTurn": {
+                      "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "ifStuck": {
+                      "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                      "type": "string",
+                      "enum": [
+                        "extra_turn",
+                        "escalate",
+                        "fail"
+                      ]
+                    },
+                    "escalation": {
+                      "description": "When ifStuck is escalate, the seat that would then decide.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "stuckSeat": {
+                      "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                      "type": "string",
+                      "maxLength": 65536
+                    }
+                  },
+                  "required": [
+                    "loop",
+                    "pass",
+                    "max"
+                  ],
+                  "additionalProperties": false,
+                  "description": "For a step folder inside loops, which round, item or turn it was, as the run page counts it. Absent outside loops and for every other entry. Each array item follows this format."
+                }
+              },
+              "runStepReview": {
+                "description": "For a step folder holding a reviewer's step, what it ran as, as the run page reads it. Absent for every other entry.",
+                "type": "object",
+                "properties": {
+                  "phaseRound": {
+                    "description": "For the code review of one plan phase, its round and how it ended; absent for any other reviewer step.",
+                    "type": "object",
+                    "properties": {
+                      "round": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "Which review of the phase this is, counted from 1; each repair adds one."
+                      },
+                      "maxRounds": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The most reviews the phase may have: the first and one after each allowed repair."
+                      },
+                      "startedAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "UTC timestamp when the first step of the phase started, or null before any started."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "StepPhaseRound.startedAt may be null in this transport value."
+                      },
+                      "passed": {
+                        "type": "boolean",
+                        "description": "Whether the delivery decision on this review let the phase proceed."
+                      }
+                    },
+                    "required": [
+                      "round",
+                      "maxRounds",
+                      "startedAt",
+                      "passed"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "required": [
@@ -128355,6 +128973,207 @@ export const clientManifest = {
             "canAddFiles": {
               "type": "boolean",
               "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
+            },
+            "runFolder": {
+              "description": "StorageFolderItem.runFolder may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "runs",
+                    "run",
+                    "step"
+                  ],
+                  "description": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved. Null for every other entry."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "runNumber": {
+              "description": "StorageFolderItem.runNumber may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other entry. StorageFolderItem.runNumber must be at least 1."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "runStepKey": {
+              "description": "StorageFolderItem.runStepKey may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "For a step folder, the key of the run step whose output it holds. Null for every other entry. StorageFolderItem.runStepKey must contain at most 200 characters."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "runStepPasses": {
+              "description": "For a step folder inside loops, which round, item or turn it was, as the run page counts it. Absent outside loops and for every other entry.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "loop": {
+                    "type": "string",
+                    "enum": [
+                      "repeat",
+                      "forEach",
+                      "route"
+                    ],
+                    "description": "repeat for a repeated block, forEach for one item of a list, route for one turn in a team of seats."
+                  },
+                  "pass": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Which round, item or turn this is, counted from 1."
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "The most turns, rounds or items this loop can run."
+                  },
+                  "deciding": {
+                    "description": "True on the one turn of a team where the escalation seat has to pick an exit; absent on every other pass.",
+                    "type": "boolean"
+                  },
+                  "gatedFor": {
+                    "description": "On a team turn the route's gates sent the work to, the seat or exit the previous seat tried to hand it to; absent on every other pass.",
+                    "type": "string",
+                    "maxLength": 65536
+                  },
+                  "gatedForExit": {
+                    "description": "True when gatedFor names an exit of the team, not a seat; absent otherwise.",
+                    "type": "boolean"
+                  },
+                  "phase": {
+                    "description": "For a forEach over a plan's phases, the phase this time round builds; absent for any other loop.",
+                    "type": "object",
+                    "properties": {
+                      "number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                      },
+                      "total": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 12,
+                        "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                      }
+                    },
+                    "required": [
+                      "number",
+                      "total",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "extraTurn": {
+                    "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                    "type": "boolean"
+                  },
+                  "ifStuck": {
+                    "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                    "type": "string",
+                    "enum": [
+                      "extra_turn",
+                      "escalate",
+                      "fail"
+                    ]
+                  },
+                  "escalation": {
+                    "description": "When ifStuck is escalate, the seat that would then decide.",
+                    "type": "string",
+                    "maxLength": 65536
+                  },
+                  "stuckSeat": {
+                    "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                    "type": "string",
+                    "maxLength": 65536
+                  }
+                },
+                "required": [
+                  "loop",
+                  "pass",
+                  "max"
+                ],
+                "additionalProperties": false,
+                "description": "For a step folder inside loops, which round, item or turn it was, as the run page counts it. Absent outside loops and for every other entry. Each array item follows this format."
+              }
+            },
+            "runStepReview": {
+              "description": "For a step folder holding a reviewer's step, what it ran as, as the run page reads it. Absent for every other entry.",
+              "type": "object",
+              "properties": {
+                "phaseRound": {
+                  "description": "For the code review of one plan phase, its round and how it ended; absent for any other reviewer step.",
+                  "type": "object",
+                  "properties": {
+                    "round": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Which review of the phase this is, counted from 1; each repair adds one."
+                    },
+                    "maxRounds": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The most reviews the phase may have: the first and one after each allowed repair."
+                    },
+                    "startedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                          "description": "UTC timestamp when the first step of the phase started, or null before any started."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "StepPhaseRound.startedAt may be null in this transport value."
+                    },
+                    "passed": {
+                      "type": "boolean",
+                      "description": "Whether the delivery decision on this review let the phase proceed."
+                    }
+                  },
+                  "required": [
+                    "round",
+                    "maxRounds",
+                    "startedAt",
+                    "passed"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
             }
           },
           "required": [

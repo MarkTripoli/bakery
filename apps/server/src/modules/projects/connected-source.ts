@@ -6,7 +6,7 @@ import {
   makeRepositoryCheckDirectory,
   SERVER_GIT_LAUNCHER,
 } from "../../platform/server-exec.ts";
-import type { TrustedRepositorySource } from "../knowledge/import.ts";
+import type { TrustedRepositorySource } from "../knowledge/trusted-repositories.ts";
 import { approveAddress } from "../catalog/source-adapters.ts";
 import { nodeResolver } from "../../platform/telemetry-destinations/address-policy.ts";
 

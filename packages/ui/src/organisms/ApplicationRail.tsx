@@ -76,9 +76,11 @@ export function ApplicationRail({
             className="bakery-application-rail__link"
             data-icon-only={iconOnly}
           >
-            {item.icon}
-            <span className="bakery-application-rail__label">
-              {item.label}
+            <span className="bakery-application-rail__lead">
+              {item.icon}
+              <span className="bakery-application-rail__label">
+                {item.label}
+              </span>
             </span>
             {item.disabledHint
               ? (
