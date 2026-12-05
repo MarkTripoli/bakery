@@ -29,7 +29,7 @@ import {
 import { ArtifactPreviewBody } from "./ArtifactContentPreview.tsx";
 import { isArtifactContentMismatch } from "./artifact-mismatch.ts";
 import { FingerprintRow } from "./FingerprintRow.tsx";
-import { stepLabels } from "./task-timeline.ts";
+import { artifactPaneTitle, stepLabels } from "./task-timeline.ts";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 /** Preview window: bounded text, far below the 64 KiB extraction cap. */
@@ -336,11 +336,17 @@ export function TaskArtifactPane(
   const madeByStep = selected?.runStepId
     ? stepNames.data?.items.find((item) => item.id === selected.runStepId)
     : undefined;
+  const madeByName = madeByStep
+    ? stepLabels(t, stepNames.data!.items).get(madeByStep.id)
+    : undefined;
   const madeBy = selected === undefined
     ? undefined
-    : madeByStep
-    ? stepLabels(t, stepNames.data!.items).get(madeByStep.id)!
-    : selected.runStepId ?? t("tasks.artifact.unknown");
+    : madeByName ?? selected.runStepId ?? t("tasks.artifact.unknown");
+  const paneTitle = artifactPaneTitle({
+    draftLabel: draftEntry?.label,
+    name: artifact?.name,
+    stepName: madeByName,
+  });
   const openHref = artifact
     ? `/tasks/${taskId}/artifacts/${artifact.id}`
     : undefined;
@@ -428,7 +434,7 @@ export function TaskArtifactPane(
       openHref={openHref}
       preview={preview ?? (unread ? <OfflineRead /> : undefined)}
       state={unread ? "ready" : state}
-      title={artifact?.name}
+      title={paneTitle}
       version={selected?.id ?? ""}
       versions={draftEntries !== undefined
         ? [...draftEntries].reverse().map((entry) => ({

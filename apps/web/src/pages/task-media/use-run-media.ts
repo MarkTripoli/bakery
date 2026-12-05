@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ApiFailure } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -25,9 +25,14 @@ function retryMediaRead(failureCount: number, error: ApiFailure): boolean {
 export function useRunMedia(runId: string | null) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
+  const options = runMediaQueryOptions(api, scope, runId ?? "");
+  const knownWithoutMedia = runHasNoMedia(
+    useQueryClient().getQueryState(options.queryKey)?.error ?? null,
+  );
   return useQuery({
-    ...runMediaQueryOptions(api, scope, runId ?? ""),
-    enabled: runId !== null && Boolean(scope.organizationId),
+    ...options,
+    enabled: runId !== null && Boolean(scope.organizationId) &&
+      !knownWithoutMedia,
     retry: retryMediaRead,
     retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 2000),
   });

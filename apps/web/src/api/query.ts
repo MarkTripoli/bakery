@@ -1611,7 +1611,7 @@ export function runMediaQueryOptions(
 ) {
   return queryOptions<RunMediaResponse, ApiFailure>({
     queryKey: protectedQueryKey(scope, "runs.media", { runId }),
-    queryFn: async ({ signal }) => {
+    queryFn: async () => {
       if (!scope.organizationId) {
         throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
       }
@@ -1619,7 +1619,6 @@ export function runMediaQueryOptions(
         await client.readRunMedia({
           organizationId: scope.organizationId,
           runId,
-          signal,
         }),
       );
     },

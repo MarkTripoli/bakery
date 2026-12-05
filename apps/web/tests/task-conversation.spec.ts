@@ -6096,21 +6096,21 @@ const contentPieces = [
   {
     key: "revise",
     type: "other",
-    name: "freeform-revise.md",
+    name: "freeform-5f0c2a1e-7b3d-4e8f-9a6b-2c4d6e8f0a13-1.md",
     text: "Operators do nothing: an upload picks up from the last saved byte.",
     n: 4,
   },
   {
     key: "review",
     type: "other",
-    name: "freeform-review.md",
+    name: "freeform-5f0c2a1e-7b3d-4e8f-9a6b-2c4d6e8f0a12-1.md",
     text: "Review notes: say who has to act.",
     n: 3,
   },
   {
     key: "draft",
     type: "other",
-    name: "freeform-draft.md",
+    name: "freeform-5f0c2a1e-7b3d-4e8f-9a6b-2c4d6e8f0a11-1.md",
     text: "Upload retry now resumes where it stopped.",
     n: 2,
   },
@@ -6478,6 +6478,9 @@ test.describe("a written content task", () => {
       "Draft 2 (revised)",
       "Draft 1",
     ]);
+    await expect(
+      page.getByRole("heading", { name: "Draft 2 (revised)", exact: true }),
+    ).toBeVisible();
     await still(page, "content-task-revised-draft");
     await versions.selectOption({ label: "Draft 1" });
     await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
@@ -6567,8 +6570,14 @@ test.describe("a written content task", () => {
       [
         ["brief", "completed"],
         ["draft", "failed", {
-          code: "CLAUDE_HARNESS_FREEFORM_FAILED",
-          message: `CLAUDE_HARNESS_FREEFORM_FAILED: ${reason}`,
+          type: "about:blank",
+          title: "The Claude Code harness could not complete the bounded task",
+          status: 502,
+          detail:
+            `${reason} api_retry_events=[{"attempt":1,"error":"overloaded"}]`,
+          code: "CLAUDE_HARNESS_EXIT_NONZERO",
+          requestId: "00000000-0000-4000-8000-000000000442",
+          retryable: false,
         }],
       ],
       {},
@@ -6578,15 +6587,53 @@ test.describe("a written content task", () => {
     await expect(
       page.locator(".ui-run-timeline__reason", { hasText: reason }),
     ).toBeVisible();
-    await expect(page.getByText("CLAUDE_HARNESS_FREEFORM_FAILED")).toHaveCount(
-      0,
-    );
+    await expect(page.getByText("CLAUDE_HARNESS_EXIT_NONZERO")).toHaveCount(0);
+    await expect(page.getByText("api_retry_events")).toHaveCount(0);
     await expect(
       page.getByText("Send a message with Ask agent to try again.", {
         exact: true,
       }),
     ).toBeVisible();
     await still(page, "content-task-draft-failed");
+  });
+
+  test("a content run reads its media once and keeps the answer (#442)", async ({ page }) => {
+    let mediaReads = 0;
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "completed"],
+        ["review", "running"],
+      ],
+      {},
+      (route) => {
+        mediaReads += 1;
+        return route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          json: problem(
+            409,
+            "STATE_CONFLICT",
+            false,
+            "run_has_no_media_stages",
+          ),
+        });
+      },
+    );
+    await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
+    await expect.poll(() => mediaReads).toBeGreaterThan(0);
+    for (let turn = 0; turn < 3; turn += 1) {
+      await page.evaluate(() => {
+        globalThis.dispatchEvent(new Event("visibilitychange"));
+        globalThis.dispatchEvent(new Event("focus"));
+        globalThis.dispatchEvent(new Event("online"));
+      });
+      await page.waitForTimeout(400);
+    }
+    await page.getByLabel("Artifact version").first().focus();
+    await page.waitForTimeout(1500);
+    expect(mediaReads).toBe(1);
   });
 
   for (

@@ -278,17 +278,39 @@ export function publishRefusal(
     : undefined;
 }
 
+const WORKER_FILE_NAME = /^freeform-[0-9a-f-]{36}-\d+\.md$/;
+
+export function artifactPaneTitle(
+  pane: Readonly<{ draftLabel?: string; name?: string; stepName?: string }>,
+): string | undefined {
+  if (pane.draftLabel !== undefined) return pane.draftLabel;
+  return pane.name === undefined || WORKER_FILE_NAME.test(pane.name)
+    ? pane.stepName
+    : pane.name;
+}
+
 const LEADING_CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+:\s*/;
 const TRAILING_CODE = /\s*\([A-Za-z0-9]+_[A-Za-z0-9_]+\)(?=[.!?]?\s*$)/;
 const BARE_CODE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;
+const RAW_FIELDS = /(?:\s+[a-z][a-z0-9]*(?:_[a-z0-9]+)+=\S*)+\s*$/;
+const RETRY_LOG = /\s*api_retry_events=[\s\S]*$/;
+
+function storedFaultText(error: unknown): string | undefined {
+  const fault = error as
+    | { message?: unknown; detail?: unknown }
+    | null
+    | undefined;
+  if (typeof fault?.message === "string") return fault.message;
+  return typeof fault?.detail === "string" ? fault.detail : undefined;
+}
 
 export function plainStepReason(
   step: Pick<RunStep, "error">,
 ): string | undefined {
-  const message = (step.error as { message?: unknown } | null | undefined)
-    ?.message;
-  if (typeof message !== "string") return undefined;
-  const plain = message.replace(LEADING_CODE, "").replace(TRAILING_CODE, "")
+  const message = storedFaultText(step.error);
+  if (message === undefined) return undefined;
+  const plain = message.replace(RETRY_LOG, "").replace(RAW_FIELDS, "")
+    .replace(LEADING_CODE, "").replace(TRAILING_CODE, "")
     .trim();
   return plain.length === 0 || BARE_CODE.test(plain)
     ? undefined

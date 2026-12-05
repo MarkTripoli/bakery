@@ -2,11 +2,13 @@ import { assertEquals } from "@std/assert";
 import type { RunRequestResponse } from "../../apps/web/src/api/client.ts";
 import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
+  artifactPaneTitle,
   mergeByTime,
   stepLabels,
   stepTimelineEvents,
   stepTitle,
 } from "../../apps/web/src/pages/task-timeline.ts";
+import { harnessFault } from "../../apps/worker/src/harness-common.ts";
 
 // deno-lint-ignore no-explicit-any
 const t = ((key: string) => key) as any;
@@ -270,6 +272,60 @@ Deno.test("a failed step says why in plain words, without the error code (#442)"
       })],
       t,
     )[0]!.reason,
+    undefined,
+  );
+});
+
+Deno.test("the artifact pane is headed by the draft, else the step, never the worker's file name (#442)", () => {
+  const fileName = "freeform-0b9f3f3e-6c3e-4c8e-9d7f-1a2b3c4d5e6f-1.md";
+  assertEquals(
+    artifactPaneTitle({
+      draftLabel: "Draft 2 (revised)",
+      name: fileName,
+      stepName: "Revise",
+    }),
+    "Draft 2 (revised)",
+  );
+  assertEquals(
+    artifactPaneTitle({ name: fileName, stepName: "Draft" }),
+    "Draft",
+  );
+  assertEquals(
+    artifactPaneTitle({ name: "release-notes.md", stepName: "Draft" }),
+    "release-notes.md",
+  );
+  assertEquals(artifactPaneTitle({ name: fileName }), undefined);
+});
+
+Deno.test("a real harness fault shows its detail without the retry log or raw fields (#442)", () => {
+  const reason = (outcome: ReturnType<typeof harnessFault>) =>
+    stepTimelineEvents(
+      [step("s1", {
+        status: "failed",
+        error: (outcome as { fault: unknown }).fault,
+      })],
+      t,
+    )[0]!.reason;
+  assertEquals(
+    reason(harnessFault(
+      "CLAUDE_HARNESS_EXIT_NONZERO",
+      'claude exited with code 1. api_retry_events=[{"attempt":1,"error":"overloaded"}];truncated',
+      502,
+      false,
+    )),
+    "claude exited with code 1.",
+  );
+  assertEquals(
+    reason(harnessFault(
+      "quota_exceeded",
+      'The Claude Code provider reported exhausted quota or rate limit. rate_limit_type=five_hour resets_at=1764900000 api_retry_events=[{"attempt":1}]',
+      429,
+      false,
+    )),
+    "The Claude Code provider reported exhausted quota or rate limit.",
+  );
+  assertEquals(
+    reason(harnessFault("CLAUDE_HARNESS_EXIT_NONZERO", "  ", 502, false)),
     undefined,
   );
 });
