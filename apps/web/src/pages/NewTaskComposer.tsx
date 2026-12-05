@@ -702,22 +702,20 @@ export function NewTaskComposer(
         </div>
       )}
       {earlier.failed && (
-        <div role="alert">
-          <UI.InlineNotice
-            tone="error"
-            action={
-              <UI.Button
-                variant="secondary"
-                type="button"
-                onClick={earlier.retry}
-              >
-                {t("core.actions.retry")}
-              </UI.Button>
-            }
-          >
-            {t("tasks.target.briefUnread")}
-          </UI.InlineNotice>
-        </div>
+        <UI.InlineNotice
+          tone="error"
+          action={
+            <UI.Button
+              variant="secondary"
+              type="button"
+              onClick={earlier.retry}
+            >
+              {t("core.actions.retry")}
+            </UI.Button>
+          }
+        >
+          {t("tasks.target.briefUnread")}
+        </UI.InlineNotice>
       )}
       {noWorkflow && (
         <div id={noWorkflowReasonId}>

@@ -34,9 +34,24 @@ export type SavePhase =
 
 type Held = Readonly<{ key: string; input: TaskTargetSave }>;
 
-const readOutcome = () =>
+function refusedPhase(
+  failure: ReturnType<typeof commandFailure>,
+  reason: string | undefined,
+): SavePhase {
+  if (reason === "target_version_moved") return "movedAgain";
+  if (failure === "forbidden") return "forbidden";
+  return reason?.startsWith("target_") ? "idle" : "failed";
+}
+
+const OUTCOME = '[data-ui-region="target-outcome"]';
+
+const focusOutcome = (kind: "announced" | "replaced") =>
   focusAfterPaint(() =>
-    document.querySelector<HTMLElement>('[data-ui-region="target-outcome"]')
+    document.querySelector<HTMLElement>(
+      kind === "announced"
+        ? `${OUTCOME}[role="status"]`
+        : `${OUTCOME}:not([role="status"])`,
+    )
   );
 
 export function useTargetSave(taskId: string) {
@@ -63,7 +78,7 @@ export function useTargetSave(taskId: string) {
         held.current = null;
         cache.setQueryData(queryKey, result.data);
         setPhase("idle");
-        readOutcome();
+        focusOutcome("replaced");
         await cache.invalidateQueries({
           predicate: ({ queryKey: key }) =>
             key[0] === "protected" && key[2] === organizationId,
@@ -73,23 +88,20 @@ export function useTargetSave(taskId: string) {
       const failure = commandFailure(result.error);
       if (failure === "unknown") {
         setPhase("unknown");
-        return readOutcome();
+        return focusOutcome("announced");
       }
       held.current = null;
       await cache.invalidateQueries({ queryKey });
       const reason = result.error.kind === "problem"
         ? result.error.problem.reason
         : undefined;
-      setPhase(
-        reason === "target_version_moved"
-          ? "movedAgain"
-          : failure === "forbidden"
-          ? "forbidden"
-          : reason === undefined || !reason.startsWith("target_")
-          ? "failed"
-          : "idle",
+      const refused = refusedPhase(failure, reason);
+      setPhase(refused);
+      focusOutcome(
+        refused === "movedAgain" || refused === "failed"
+          ? "announced"
+          : "replaced",
       );
-      readOutcome();
     },
     [api, cache, scope, taskId],
   );

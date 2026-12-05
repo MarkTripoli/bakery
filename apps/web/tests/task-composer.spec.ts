@@ -2494,8 +2494,9 @@ test("starting again carries the earlier brief to the current version (#446)", a
   );
   await expect(unread).toHaveCount(0);
   await field.title(page).fill("Tighten it harder");
-  await page.getByRole("link", { name: "Work", exact: true }).first().click();
-  await page.goBack();
+  const width = page.viewportSize()!.width;
+  await page.setViewportSize({ width: width > 600 ? 390 : 1440, height: 844 });
+  await expect(targetRow(page)).toContainText("report.md, version 3");
   await expect(field.title(page)).toHaveValue("Tighten it harder");
   await still(page, "task-composer-target-start-again");
 });
