@@ -962,6 +962,14 @@ function requestContext(
     ...extra,
   };
 }
+const CALLER_CLOSED_REQUEST = 499;
+
+function endedByAbort(error: unknown): boolean {
+  return error instanceof StandardError
+    ? error.code === "DEPENDENCY_TIMEOUT"
+    : error instanceof Error && error.name === "AbortError";
+}
+
 export function createApiRouter(
   options: {
     registry: ActionRegistry;
@@ -983,7 +991,11 @@ export function createApiRouter(
         suppliedCorrelationId(context.req.header("x-request-id")) ??
           crypto.randomUUID();
       const traceId = getTraceId(request);
-      const abort = () => controller.abort(request.signal.reason);
+      let cancelledByCaller = false;
+      const abort = () => {
+        cancelledByCaller ||= !controller.signal.aborted;
+        controller.abort(request.signal.reason);
+      };
       if (request.signal.aborted) abort();
       else request.signal.addEventListener("abort", abort, { once: true });
       const timer = setTimeout(
@@ -1142,6 +1154,9 @@ export function createApiRouter(
         ]);
         return emitSuccess(context, action, result);
       } catch (error) {
+        if (cancelledByCaller && endedByAbort(error)) {
+          return new Response(null, { status: CALLER_CLOSED_REQUEST });
+        }
         return problemResponse(
           context,
           normalizeActionValidationError(action.name, error),

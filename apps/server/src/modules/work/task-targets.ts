@@ -1264,6 +1264,8 @@ async function targetView(
     savedFileName: savedFile?.name ?? null,
     savedVersionId: savedVersion?.id ?? null,
     savedRevision: savedVersion?.revision ?? null,
+    maySave: file !== null &&
+      await targetFile(caller, target.file_id, "edit") !== null,
   });
 }
 
