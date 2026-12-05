@@ -10,6 +10,7 @@ export type DataTableColumn<Row> = {
   width?: string;
   /** `ruled` layout: align the column's content to the end. */
   align?: "start" | "end";
+  nowrap?: boolean;
   rowHeader?: boolean;
 };
 export type DataTableProps<Row> = {
@@ -178,6 +179,7 @@ export function DataTable<Row>(
                   return (
                     <Cell
                       data-align={column.align}
+                      data-nowrap={column.nowrap || undefined}
                       key={column.id}
                       scope={column.rowHeader ? "row" : undefined}
                     >

@@ -28,6 +28,7 @@ export function presetRead<Item extends { id: string; steps: FlatStep[] }>(
     open.steps.push(node);
   }
   return {
+    acceptsTarget: false,
     ...item,
     definition: {
       apiVersion: "bakery.dev/v1",
