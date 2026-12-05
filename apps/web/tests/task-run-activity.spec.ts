@@ -332,7 +332,7 @@ test.describe("what agents did, in the run record", () => {
     await expect(row(page, "Writer · turn 2")).not.toContainText(
       "One more turn",
     );
-    await expect(row(page, "Lead · turn 3")).toContainText(
+    await expect(row(page, "Lead · decides")).toContainText(
       "Deciding how the run ends: Writer got stuck twice.",
     );
     await still(page, "run-stuck-seat-escalated");
