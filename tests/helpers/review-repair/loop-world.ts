@@ -248,6 +248,7 @@ export type LoopWorld = {
   /** The input the engine recorded for one step's dispatch. */
   dispatchInput(stepKey: string): Promise<Record<string, unknown>>;
   runStatus(): Promise<string>;
+  failStep(key: "repair" | "check", iteration: number): Promise<void>;
   taskStatus(): Promise<string>;
   cycles(): Promise<CycleRow[]>;
   findings(cycleId: string): Promise<FindingRow[]>;
@@ -838,6 +839,37 @@ export async function openLoopWorld(
       return await turn();
     },
     steps: stepRows,
+    async failStep(key, iteration) {
+      await admit(key, iteration);
+      const action = key === "repair" ? "harness.repair" : "quality.check";
+      const worker = await registeredWorker(fixture, {
+        name: `loop-fail-${crypto.randomUUID().slice(0, 6)}`,
+        capabilities: reviewerCapabilities,
+      });
+      const assignment = await claimAssignment(fixture, worker, {
+        capabilities: reviewerCapabilities,
+        supportedActions: [action],
+      });
+      const response = await postWorkerResult(
+        fixture,
+        worker,
+        assignment,
+        resultBody(assignment, {
+          status: "failed",
+          fault: {
+            type: "about:blank",
+            title: "Step failed",
+            status: 500,
+            detail: "The step could not run.",
+            code: "STEP_FAILED",
+            requestId: crypto.randomUUID(),
+            retryable: false,
+          },
+        }),
+        crypto.randomUUID(),
+      );
+      assertEquals(response.status, 200, await response.clone().text());
+    },
     async nextKey() {
       return (await settle())?.stepKey;
     },
