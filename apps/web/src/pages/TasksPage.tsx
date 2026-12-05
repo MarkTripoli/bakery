@@ -689,6 +689,7 @@ function Detail(
               <StepApprovalPane
                 key={task.currentRunId}
                 content={isContentTask(task)}
+                description={task.description}
                 taskId={id}
                 runId={task.currentRunId}
                 layout={layout}

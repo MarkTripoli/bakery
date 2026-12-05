@@ -155,13 +155,27 @@ type State = {
 
 type OpenOptions = {
   stepsBefore?: number;
+  route?: Record<string, unknown>;
+  teamSteps?: boolean;
+  mayDecide?: boolean;
+  unreadable?: boolean;
+  waitingFor?: { principalId: string; displayName: string }[];
   target?: (route: Route) => Promise<void>;
   finished?: boolean;
 };
 
 async function open(page: Page, options: OpenOptions = {}): Promise<State> {
+  const teamSteps = options.teamSteps ?? (options.route !== undefined ||
+    options.unreadable === true);
   const state: State = {
-    approvals: [approval()],
+    approvals: options.unreadable ? [] : [
+      approval({
+        ...(options.route === undefined ? {} : { route: options.route }),
+        ...(options.mayDecide === undefined
+          ? {}
+          : { mayDecide: options.mayDecide }),
+      }),
+    ],
     decisions: [],
     runStatus: "running",
     stepStatus: "waiting",
@@ -196,10 +210,26 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
         });
       }
       return r.fulfill({
-        json: list([
-          stepRow(doneStepId, "design", "completed"),
-          stepRow(waitingStepId, "signoff", state.stepStatus),
-        ]),
+        json: list(
+          teamSteps
+            ? [
+              {
+                ...stepRow(doneStepId, "team@1.writer", "completed"),
+                passes: [{ loop: "route", pass: 1, max: 5 }],
+              },
+              {
+                ...stepRow(waitingStepId, "team@2.reviewer", state.stepStatus),
+                passes: [{ loop: "route", pass: 2, max: 5 }],
+                ...(options.waitingFor === undefined
+                  ? {}
+                  : { waitingFor: options.waitingFor }),
+              },
+            ]
+            : [
+              stepRow(doneStepId, "design", "completed"),
+              stepRow(waitingStepId, "signoff", state.stepStatus),
+            ],
+        ),
       });
     },
   );
@@ -333,8 +363,8 @@ const pane = (page: Page) =>
     '[data-ui-region="step-approval"], [data-ui-region="step-approval-sheet"]',
   );
 
-async function review(page: Page) {
-  await page.getByRole("button", { name: "Review the signoff" }).click();
+async function review(page: Page, name = "Review the signoff") {
+  await page.getByRole("button", { name }).click();
   await expect(pane(page).first()).toBeVisible();
 }
 
@@ -760,6 +790,271 @@ test("the review as a phone shows it: the sheet, Approve there, then the run lin
   await expect(page.locator('[data-ui-region="step-approval-announcement"]'))
     .toHaveText("Approved. The run goes on.");
   expect(state.decisions).toHaveLength(1);
+});
+
+const seatRoute = (over: Record<string, unknown> = {}) => ({
+  seat: "reviewer",
+  seatTitle: "Reviewer",
+  deciding: false,
+  fromSeat: "writer",
+  fromSeatTitle: "Writer",
+  fromSummary: "The draft covers export and the error states.",
+  fromStepKey: "team@1.writer",
+  targets: [
+    { name: "done", title: "Done", exit: true },
+    { name: "writer", title: "Writer", exit: false },
+  ],
+  handoff: null,
+  deciders: [],
+  fromDocuments: [],
+  ...over,
+});
+
+test("a person seat shows what came in and hands the work to a seat", async ({ page }) => {
+  const state = await open(page, { route: seatRoute() });
+  decideAs(state, "approve");
+  await review(page, "Take your turn");
+  await expect(page.getByText("Your turn as Reviewer").first()).toBeVisible();
+  await expect(page.getByText("From Writer")).toBeVisible();
+  await expect(
+    page.getByText("The draft covers export and the error states."),
+  ).toBeVisible();
+  const choices = page.getByRole("radiogroup", { name: "Send the work to" })
+    .getByRole("radio");
+  await expect(choices).toHaveCount(2);
+  await expect(choices.nth(0)).not.toBeChecked();
+  await expect(page.getByText("Request changes and Reject end the run."))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Hand over" }).click();
+  await expect(page.getByText("Choose where the work goes next."))
+    .toBeVisible();
+  await expect(page.getByText("Write what you're handing over."))
+    .toBeVisible();
+  expect(state.decisions).toHaveLength(0);
+  await page.getByRole("radio", { name: "Writer" }).check();
+  await page.getByLabel("What you're handing over").fill("Tighten the intro.");
+  await expect(page.getByText("Writer reads this first.")).toBeVisible();
+  await still(page, "step-approval-person-seat");
+  await page.getByRole("button", { name: "Hand over" }).click();
+  await expect(pane(page)).toHaveCount(0);
+  expect(state.decisions[0].body).toEqual({
+    decision: "approve",
+    expectedVersion: 1,
+    handoff: { to: "writer", summary: "Tighten the intro." },
+  });
+  await expect(page.locator('[data-ui-region="step-approval-announcement"]'))
+    .toHaveText("Handed over to Writer.");
+});
+
+test("on the deciding visit a person seat offers only the exits", async ({ page }) => {
+  const state = await open(page, { route: seatRoute({ deciding: true }) });
+  decideAs(state, "approve");
+  await review(page, "Take your turn");
+  await expect(
+    page.getByText(
+      "The team reached its handoff limit, so you decide how the run ends.",
+    ),
+  ).toBeVisible();
+  await expect(pane(page).getByRole("radio")).toHaveCount(1);
+  await page.getByRole("radio", { name: "End the run: Done" }).check();
+  await expect(page.getByText("Saved with the run's result.")).toBeVisible();
+  await page.getByLabel("What you're handing over").fill("Ship it.");
+  await page.getByRole("button", { name: "End the run" }).click();
+  await expect(pane(page)).toHaveCount(0);
+  expect(state.decisions[0].body).toEqual({
+    decision: "approve",
+    expectedVersion: 1,
+    handoff: { to: "done", summary: "Ship it." },
+  });
+  await expect(page.locator('[data-ui-region="step-approval-announcement"]'))
+    .toHaveText("The run ended.");
+});
+
+test("the run line names the person seat's turn and opens it", async ({ page }) => {
+  await open(page, { route: seatRoute(), teamSteps: true });
+  await expect(page.getByText(/^Reviewer.*: waiting for you$/)).toBeVisible();
+  await page.getByRole("button", { name: "Take your turn" }).click();
+  await expect(page.getByText("Your turn as Reviewer").first()).toBeVisible();
+});
+
+test("someone else's person seat reads as waiting for a person", async ({ page }) => {
+  await open(page, { route: seatRoute(), teamSteps: true, mayDecide: false });
+  await expect(
+    page.getByText(/^Reviewer.*: waiting for a person on this task$/),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Take your turn" }))
+    .toHaveCount(0);
+});
+
+test("someone else's person seat names who it is waiting for, without reading the approval", async ({ page }) => {
+  const state = await open(page, {
+    unreadable: true,
+    waitingFor: [{ principalId: uuid(70), displayName: "Dana Reyes" }],
+  });
+  await page.route(
+    new RegExp(`/v1/runs/${runId}/requests(\\?.*)?$`),
+    (r) =>
+      r.fulfill({
+        json: {
+          requests: [{
+            id: uuid(401),
+            runId,
+            stepKey: "team@2.reviewer",
+            intent: "approve",
+            recipient: { principalId: uuid(70), displayName: "Dana Reyes" },
+            askedBy: { principalId: uuid(2), displayName: "Sam Rivera" },
+            askedByKind: "person",
+            note: null,
+            neededBy: null,
+            status: "open",
+            expiresAt: "2027-01-01T00:00:00.000Z",
+            ownerFallback: false,
+            fallbackForName: null,
+            createdAt: "2026-01-01T00:01:00.000Z",
+            updatedAt: "2026-01-01T00:01:00.000Z",
+            version: 1,
+            questionId: null,
+            audience: null,
+            artifactVersionId: null,
+            nextAsk: null,
+            passedOn: false,
+            passes: [{ loop: "route", pass: 2, max: 5 }],
+          }],
+        },
+      }),
+  );
+  await page.reload();
+  await expect(page.getByText(/^Reviewer.*: waiting for Dana Reyes$/))
+    .toBeVisible();
+  await expect(page.locator('[data-ui-region="waiting-for"]'))
+    .toContainText("Expires");
+  await expect(page.getByText("Waiting for Dana Reyes.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Take your turn" }))
+    .toHaveCount(0);
+  expect(state.approvals).toHaveLength(0);
+});
+
+test("a person seat with more than five places to send the work uses a list", async ({ page }) => {
+  const seats = ["writer", "editor", "designer", "legal", "support"];
+  const state = await open(page, {
+    route: seatRoute({
+      targets: [
+        ...seats.map((name) => ({
+          name,
+          title: name[0]!.toUpperCase() + name.slice(1),
+          exit: false,
+        })),
+        { name: "done", title: "Done", exit: true },
+      ],
+    }),
+  });
+  decideAs(state, "approve");
+  await review(page, "Take your turn");
+  await expect(pane(page).getByRole("radio")).toHaveCount(0);
+  const list = pane(page).getByLabel("Send the work to");
+  await expect(list.locator("option")).toHaveCount(7);
+  await list.selectOption("legal");
+  await expect(page.getByText("Legal reads this first.")).toBeVisible();
+  await page.getByLabel("What you're handing over").fill("Check the terms.");
+  await page.getByRole("button", { name: "Hand over" }).click();
+  await expect(pane(page)).toHaveCount(0);
+  expect(state.decisions[0].body).toEqual({
+    decision: "approve",
+    expectedVersion: 1,
+    handoff: { to: "legal", summary: "Check the terms." },
+  });
+  await expect(page.locator('[data-ui-region="step-approval-announcement"]'))
+    .toHaveText("Handed over to Legal.");
+});
+
+test("on the first visit a person seat shows the task description", async ({ page }) => {
+  await open(page, {
+    route: seatRoute({
+      fromSeat: null,
+      fromSeatTitle: null,
+      fromSummary: null,
+      fromStepKey: null,
+    }),
+  });
+  await review(page, "Take your turn");
+  await expect(page.getByText("From the task")).toBeVisible();
+  await expect(pane(page).getByText("Persisted description")).toBeVisible();
+});
+
+test("a person seat shows the seat's instructions and opens long ones on request", async ({ page }) => {
+  const long = Array.from(
+    { length: 9 },
+    (_, line) => `Step ${line + 1}: check the export.`,
+  ).join("\n");
+  const state = await open(page, { route: seatRoute() });
+  state.approvals[0] = { ...state.approvals[0]!, prompt: long };
+  await review(page, "Take your turn");
+  const instructions = pane(page).locator(
+    '[data-ui-region="seat-instructions"]',
+  );
+  await expect(instructions.getByText("Your instructions")).toBeVisible();
+  const text = instructions.getByText("Step 1: check the export.", {
+    exact: false,
+  });
+  const shownLines = () =>
+    text.evaluate((element) =>
+      Math.round(
+        element.getBoundingClientRect().height /
+          parseFloat(getComputedStyle(element).lineHeight),
+      )
+    );
+  await expect(text).toHaveAttribute("data-lines", "6");
+  expect(await shownLines()).toBe(6);
+  const toggle = instructions.getByRole("button", { name: "Show all" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(instructions.getByRole("button", { name: "Show less" }))
+    .toHaveAttribute("aria-expanded", "true");
+  await expect(instructions.locator("[data-lines]")).toHaveCount(0);
+  expect(await shownLines()).toBe(9);
+});
+
+test("a short instruction shows in full with no toggle", async ({ page }) => {
+  await open(page, { route: seatRoute() });
+  await review(page, "Take your turn");
+  const instructions = pane(page).locator(
+    '[data-ui-region="seat-instructions"]',
+  );
+  await expect(
+    instructions.getByText("Approve the design before Bakery builds."),
+  ).toBeVisible();
+  await expect(instructions.getByRole("button")).toHaveCount(0);
+});
+
+test("a person seat links each document the previous seat saved", async ({ page }) => {
+  await open(page, {
+    route: seatRoute({
+      fromDocuments: [
+        { artifactId: uuid(80), versionId: uuid(81), name: "Export plan" },
+        { artifactId: uuid(82), versionId: uuid(83), name: "Error states" },
+      ],
+    }),
+  });
+  await review(page, "Take your turn");
+  await expect(pane(page).getByRole("link", { name: "Export plan" }))
+    .toHaveAttribute(
+      "href",
+      `/tasks/${id}/artifacts/${uuid(80)}?version=${uuid(81)}`,
+    );
+  await expect(pane(page).getByRole("link", { name: "Error states" }))
+    .toHaveAttribute(
+      "href",
+      `/tasks/${id}/artifacts/${uuid(82)}?version=${uuid(83)}`,
+    );
+  await expect(page.getByRole("link", { name: "See what Writer wrote" }))
+    .toHaveCount(0);
+});
+
+test("a person seat links to what the previous seat wrote on that visit", async ({ page }) => {
+  await open(page, { route: seatRoute(), teamSteps: true });
+  await review(page, "Take your turn");
+  await expect(page.getByRole("link", { name: "See what Writer wrote" }))
+    .toHaveAttribute("href", `/tasks/${id}?at=step:${doneStepId}`);
 });
 
 const unsaved = (
