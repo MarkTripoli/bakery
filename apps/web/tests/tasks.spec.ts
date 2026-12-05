@@ -619,6 +619,35 @@ async function stillQueue(page: Page, items: unknown[]) {
   await page.goto("/tasks");
 }
 
+test("the Work list files a stopped task under Stopped, ahead of the ones a person canceled (#429)", async ({ page }) => {
+  await stillQueue(page, [
+    {
+      ...stillTasks[0],
+      title: "Dropped by a person",
+      status: "canceled",
+      stopped: false,
+    },
+    {
+      ...stillTasks[1],
+      title: "Ended by its review",
+      status: "canceled",
+      stopped: true,
+    },
+    {
+      ...stillTasks[2],
+      title: "Nobody signed off",
+      status: "failed",
+      stopped: true,
+    },
+  ]);
+  const queue = page.locator('[data-ui-component="taskQueue"]');
+  await expect(queue).toContainText(
+    /Stopped[\s\S]*Ended by its review[\s\S]*Nobody signed off[\s\S]*Canceled[\s\S]*Dropped by a person/,
+  );
+  await expect(queue).not.toContainText("Failed");
+  await still(page, "work-list-stopped");
+});
+
 test("still: the Work list with tasks", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await stillQueue(page, stillTasks);
@@ -2253,6 +2282,25 @@ for (
     await expect(strip.getByText(words)).toHaveCSS("color", ink);
   });
 }
+
+test("a stopped task's failed run reads Stopped on the stage strip (#429)", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed")],
+    stage: "plan",
+  });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) =>
+      route.fulfill({
+        json: { ...task, currentRunId: runId, status: "failed", stopped: true },
+      }),
+  );
+  await page.goto(`/tasks/${id}`);
+  await expect(page.locator('[data-ui-region="stage-strip"]'))
+    .toContainText("Plan · Stopped here");
+});
 
 test("a phase review's row says its round and time, and every reviewer's row says it was reviewed fresh (#429)", async ({ page, isMobile }) => {
   const ago = (seconds: number) =>

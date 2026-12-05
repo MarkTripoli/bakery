@@ -43778,6 +43778,10 @@ export const clientManifest = {
               "planningOnly": {
                 "description": "Whether the task is planning only and run admission is refused.",
                 "type": "boolean"
+              },
+              "stopped": {
+                "description": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it.",
+                "type": "boolean"
               }
             },
             "required": [
@@ -68923,6 +68927,10 @@ export const clientManifest = {
         },
         "planningOnly": {
           "description": "Whether the task is planning only and run admission is refused.",
+          "type": "boolean"
+        },
+        "stopped": {
+          "description": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it.",
           "type": "boolean"
         }
       },

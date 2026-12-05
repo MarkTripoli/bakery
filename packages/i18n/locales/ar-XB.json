@@ -9561,5 +9561,7 @@
   "tasks.stepApproval.refusal.targetDeleted": "⟪Your decision wasn't recorded: the file this task changes was deleted, so only an administrator can decide. Ask one to decide, or cancel the run.⟫",
   "tasks.delivery.now.stopped.verdict.title": "⟪The review asked for changes⟫",
   "tasks.delivery.now.stopped.verdict.body": "⟪The review of the built work asked for changes, so it can't merge.⟫",
-  "tasks.delivery.now.stopped.verdict.next": "⟪Read the review, then start a new run.⟫"
+  "tasks.delivery.now.stopped.verdict.next": "⟪Read the review, then start a new run.⟫",
+  "tasks.queue.stage.stopped": "⟪Stopped⟫",
+  "tasks.stepApproval.outcome.lapsed": "⟪Nobody answered the {step} sign-off in time, so the run stopped.⟫"
 }

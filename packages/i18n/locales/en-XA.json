@@ -9561,5 +9561,7 @@
   "tasks.stepApproval.refusal.targetDeleted": "⟦Ÿôûŕ ðëçïšïôñ ŵàšñ'ŧ ŕëçôŕðëð: ŧĥë ƒïļë ŧĥïš ŧàšķ çĥàñĝëš ŵàš ðëļëŧëð, šô ôñļÿ àñ àðɱïñïšŧŕàŧôŕ çàñ ðëçïðë. Àšķ ôñë ŧô ðëçïðë, ôŕ çàñçëļ ŧĥë ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.delivery.now.stopped.verdict.title": "⟦Ŧĥë ŕëṽïëŵ àšķëð ƒôŕ çĥàñĝëš ŧëšŧ çô⟧",
   "tasks.delivery.now.stopped.verdict.body": "⟦Ŧĥë ŕëṽïëŵ ôƒ ŧĥë ƀûïļŧ ŵôŕķ àšķëð ƒôŕ çĥàñĝëš, šô ïŧ çàñ'ŧ ɱëŕĝë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "tasks.delivery.now.stopped.verdict.next": "⟦Ŕëàð ŧĥë ŕëṽïëŵ, ŧĥëñ šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧ⟧"
+  "tasks.delivery.now.stopped.verdict.next": "⟦Ŕëàð ŧĥë ŕëṽïëŵ, ŧĥëñ šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.queue.stage.stopped": "⟦Šŧôþþëð…⟧",
+  "tasks.stepApproval.outcome.lapsed": "⟦Ñôƀôðÿ àñšŵëŕëð ŧĥë {step} šïĝñ-ôƒƒ ïñ ŧïɱë, šô ŧĥë ŕûñ šŧôþþëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
 }

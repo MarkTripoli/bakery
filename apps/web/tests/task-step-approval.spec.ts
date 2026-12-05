@@ -629,6 +629,8 @@ test("Request changes confirms, needs a note, and shows the run's outcome", asyn
     .toBeVisible();
   await expect(page.getByText("asked for changes: “Cover refunds too.”"))
     .toBeVisible();
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
   await expect(
     page.locator('[data-placement="line"]').filter({ hasText: "Ana Ruiz" }),
   ).toBeVisible();
@@ -664,12 +666,44 @@ test("Reject confirms, its reason is optional, and the run reads Rejected", asyn
   });
   await expect(page.getByText("Rejected", { exact: true })).toBeVisible();
   await expect(page.getByText(/rejected signoff\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
   await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("status", { name: "Run updates" })).not
     .toContainText("Canceled");
   await expect(page.getByRole("button", { name: "Run actions" })).toHaveCount(
     0,
   );
+});
+
+test("a sign-off nobody answered reads Stopped, says why and offers a new run (#429)", async ({ page }) => {
+  await open(page, {
+    teamRows: () => [
+      stepRow(doneStepId, "design", "completed"),
+      {
+        ...stepRow(waitingStepId, "signoff", "failed"),
+        error: {
+          code: "APPROVAL_EXPIRED",
+          message: "The approval window closed with no decision.",
+        },
+      },
+    ],
+    prepare: (_, state) => {
+      state.runStatus = "failed";
+      state.approvals = [approval({ status: "expired", mayDecide: false })];
+      return Promise.resolve();
+    },
+  });
+  await expect(
+    page.getByText(
+      "Nobody answered the signoff sign-off in time, so the run stopped.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("status", { name: "Run updates" }))
+    .toContainText("Stopped");
+  await expect(page.getByText("Failed", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
 });
 
 test("a reason typed for Reject is sent", async ({ page }) => {

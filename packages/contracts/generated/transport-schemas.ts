@@ -17412,7 +17412,8 @@ const transportSchemas = {
         "observationDigest",
         "baseSha",
         "approvalPolicy",
-        "planningOnly"
+        "planningOnly",
+        "stopped"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -17438,7 +17439,8 @@ const transportSchemas = {
         "observationDigest": "sha256|null",
         "baseSha": "gitSha|null",
         "approvalPolicy": "json|null",
-        "planningOnly": "boolean"
+        "planningOnly": "boolean",
+        "stopped": "boolean"
       },
       "nullableFields": [
         "repositoryId",
@@ -17504,7 +17506,8 @@ const transportSchemas = {
         "observationDigest": "Canonical digest of the pinned observation; never repinned by task updates.",
         "baseSha": "Exact inspected commit pinned at task creation; null for strict-v1 or no repository.",
         "approvalPolicy": "Stage policy snapshot chosen at creation; null reads as the legacy policy where the plan stage is automatic.",
-        "planningOnly": "Whether the task is planning only and run admission is refused."
+        "planningOnly": "Whether the task is planning only and run admission is refused.",
+        "stopped": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it."
       },
       "optionalFields": [
         "repositoryProfileId",
@@ -17514,8 +17517,12 @@ const transportSchemas = {
         "observationDigest",
         "baseSha",
         "approvalPolicy",
-        "planningOnly"
-      ]
+        "planningOnly",
+        "stopped"
+      ],
+      "computedFields": {
+        "stopped": "True when the current run is canceled with a recorded outcome, or failed on a sign-off nobody answered."
+      }
     },
     "task_dependencies": {
       "fields": [
@@ -25498,7 +25505,8 @@ const transportSchemas = {
         "observationDigest",
         "baseSha",
         "approvalPolicy",
-        "planningOnly"
+        "planningOnly",
+        "stopped"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -25524,7 +25532,8 @@ const transportSchemas = {
         "observationDigest": "sha256|null",
         "baseSha": "gitSha|null",
         "approvalPolicy": "json|null",
-        "planningOnly": "boolean"
+        "planningOnly": "boolean",
+        "stopped": "boolean"
       },
       "nullableFields": [
         "repositoryId",
@@ -25564,7 +25573,8 @@ const transportSchemas = {
         "observationDigest": "Canonical digest of the task-pinned observation; task edits never repin it.",
         "baseSha": "Exact inspected commit frozen at task creation.",
         "approvalPolicy": "Stage policy snapshot chosen at creation; null reads as the legacy policy where the plan stage is automatic.",
-        "planningOnly": "Whether the task is planning only and run admission is refused."
+        "planningOnly": "Whether the task is planning only and run admission is refused.",
+        "stopped": "True when the current run ended because a workflow stopped it or a sign-off was rejected, sent back or left unanswered, and no person canceled it."
       },
       "optionalFields": [
         "repositoryProfileId",
@@ -25574,7 +25584,8 @@ const transportSchemas = {
         "observationDigest",
         "baseSha",
         "approvalPolicy",
-        "planningOnly"
+        "planningOnly",
+        "stopped"
       ]
     },
     "TaskDependency": {

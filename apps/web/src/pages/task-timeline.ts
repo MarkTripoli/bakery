@@ -427,6 +427,15 @@ export function endedRunLine(
   return text === undefined ? { kind: "none" } : { kind: "reason", text };
 }
 
+export function lapsedSignOff<
+  Step extends Pick<RunStep, "status" | "error">,
+>(runStatus: string | undefined, steps: readonly Step[]): Step | null {
+  if (runStatus !== "failed") return null;
+  return steps.find((step) =>
+    step.status === "failed" && faultCodeOf(step) === "APPROVAL_EXPIRED"
+  ) ?? null;
+}
+
 function faultCodeOf(step: Pick<RunStep, "error">): string {
   const code = (step.error as { code?: unknown } | null | undefined)?.code;
   return typeof code === "string" ? code : "";

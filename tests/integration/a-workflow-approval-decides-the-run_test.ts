@@ -103,6 +103,13 @@ async function startAtTheSecondStep(
   return { engine, owner, run, second };
 }
 
+async function taskStopped(fx: CoordinationFixture, taskId: string) {
+  const read = await fx.sendTask(fx.developer, "GET", `/v1/tasks/${taskId}`);
+  const text = await read.text();
+  assertEquals(read.status, 200, text);
+  return (JSON.parse(text) as { stopped?: boolean }).stopped;
+}
+
 const taskStatus = async (fx: CoordinationFixture, taskId: string) =>
   (await fx.owner`
     select status from bakery.tasks
@@ -351,6 +358,7 @@ for (
         [decision, comment ?? null, fx.developer.principalId],
       );
       assertEquals(await taskStatus(fx, at.taskId), "canceled");
+      assertEquals(await taskStopped(fx, at.taskId), true);
       const again = await postRun(fx, at.taskId, workflowVersionId);
       assertEquals(again.status, 201, again.text);
     } finally {
@@ -367,8 +375,10 @@ Deno.test("a task whose run a workflow stop ended can start a new run (#429)", a
     const at = await startAtTheSecondStep(fx, taskId, workflowVersionId);
     await at.engine.admit(at.second, at.owner);
     assertEquals(await taskStatus(fx, taskId), "canceled");
+    assertEquals(await taskStopped(fx, taskId), true);
     const again = await postRun(fx, taskId, workflowVersionId);
     assertEquals(again.status, 201, again.text);
+    assertEquals(await taskStopped(fx, taskId), false);
   } finally {
     await fx.close();
   }

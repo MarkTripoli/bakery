@@ -42,6 +42,7 @@ import {
   durationText,
   endedRunLine,
   type FileCheckLine,
+  lapsedSignOff,
   mergeByTime,
   passName,
   publishRefusal,
@@ -385,6 +386,7 @@ export function TaskRunSection(
   const stop = run.data?.status === "canceled"
     ? run.data.workflowStop ?? null
     : null;
+  const lapsed = lapsedSignOff(run.data?.status, stepApproval.steps);
   const outcomePerson = outcome === null
     ? null
     : stepApproval.nameOf(outcome.decidedBy) ??
@@ -567,18 +569,26 @@ export function TaskRunSection(
         <UI.Text data-placement="line">{t("tasks.video.recutStopped")}</UI.Text>
       );
     }
-    if (outcome !== null && outcomePerson !== null) {
+    const signOffEnding = lapsed !== null
+      ? t("tasks.stepApproval.outcome.lapsed", {
+        step: passName(t, stepPhrase(t, lapsed), lapsed, repeated),
+      })
+      : outcome === null || outcomePerson === null
+      ? null
+      : outcome.decision === "reject"
+      ? copy.rejected(outcomePerson)
+      : outcome.note === ""
+      ? t("tasks.stepApproval.outcome.changes", { name: outcomePerson })
+      : t("tasks.stepApproval.outcome.changesNote", {
+        name: outcomePerson,
+        note: outcome.note,
+      });
+    if (signOffEnding !== null) {
       return (
-        <UI.Text data-placement="line">
-          {outcome.decision === "reject"
-            ? copy.rejected(outcomePerson)
-            : outcome.note === ""
-            ? t("tasks.stepApproval.outcome.changes", { name: outcomePerson })
-            : t("tasks.stepApproval.outcome.changesNote", {
-              name: outcomePerson,
-              note: outcome.note,
-            })}
-        </UI.Text>
+        <UI.Stack gap="compact">
+          <UI.Text data-placement="line">{signOffEnding}</UI.Text>
+          {restartOffer}
+        </UI.Stack>
       );
     }
     if (stop !== null) return null;
@@ -982,7 +992,7 @@ export function TaskRunSection(
                     ? RUN_TONES.canceled
                     : outcome !== null
                     ? outcome.decision === "reject" ? "danger" : "warning"
-                    : stop !== null
+                    : stop !== null || lapsed !== null
                     ? "neutral"
                     : agentWait !== null || waitingOnModel ||
                         (waitingOnYou && slowCut === null)
@@ -993,7 +1003,7 @@ export function TaskRunSection(
                     ? t("tasks.run.status.canceled")
                     : outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
-                    : stop !== null
+                    : stop !== null || lapsed !== null
                     ? t("tasks.run.stopped.badge")
                     : waitingOnYou && slowCut === null
                     ? t("tasks.stepApproval.badge")
@@ -1121,7 +1131,7 @@ export function TaskRunSection(
                     ? t("tasks.run.status.canceled")
                     : outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
-                    : stop !== null
+                    : stop !== null || lapsed !== null
                     ? t("tasks.run.stopped.badge")
                     : agentWait !== null
                     ? t("tasks.agentWait.badge")
