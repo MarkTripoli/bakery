@@ -9407,5 +9407,10 @@
   "tasks.delivery.now.stopped.dispute.openReview": "⟪Open the review⟫",
   "tasks.delivery.now.stopped.dispute.openFixReport": "⟪Open the fix report⟫",
   "tasks.delivery.now.stopped.dispute.nextOne": "⟪Read it, then send a message with Ask agent to start a new run.⟫",
-  "tasks.delivery.now.stopped.dispute.nextNone": "⟪Send a message with Ask agent to start a new run.⟫"
+  "tasks.delivery.now.stopped.dispute.nextNone": "⟪Send a message with Ask agent to start a new run.⟫",
+  "tasks.delivery.now.ended.body.canceled": "⟪The run was canceled, so nothing is working on this now. Send a message with Ask agent to try again.⟫",
+  "tasks.delivery.now.ended.body.failed": "⟪The run failed, so nothing is working on this now. Send a message with Ask agent to try again.⟫",
+  "tasks.delivery.now.ended.body.seatCapped": "⟪The run failed, so nothing is working on this now.⟫",
+  "tasks.delivery.now.ended.checking.title": "⟪Stopped before the checks finished⟫",
+  "tasks.delivery.now.ended.fixing.title": "⟪Stopped during fix try {attempt} of {max}⟫"
 }

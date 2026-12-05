@@ -3496,6 +3496,67 @@ test("the fixing headline names what the running try was asked to fix", async ({
   );
 });
 
+const CHECKING: Scenario = {
+  checks: [{ name: "tests", head: NEW, result: "pending", minute: 1 }],
+};
+
+const RUN_ENDINGS = [
+  [
+    "failed",
+    FAILED_RUN,
+    "The run failed, so nothing is working on this now. Send a message with Ask agent to try again.",
+  ],
+  [
+    "canceled",
+    { ...FAILED_RUN, status: "canceled" },
+    "The run was canceled, so nothing is working on this now. Send a message with Ask agent to try again.",
+  ],
+] as const;
+
+for (const [ending, over, body] of RUN_ENDINGS) {
+  for (
+    const [during, scenario, title] of [
+      ["checking", CHECKING, "Stopped before the checks finished"],
+      ["fixing", FIXING_ONE, "Stopped during fix try 1 of 2"],
+    ] as const
+  ) {
+    test(`a ${ending} run does not claim work is going on while ${during} (#429)`, async ({ page }) => {
+      await mockRun(page, over);
+      await mockDelivery(page, scenario);
+      await page.goto(`/tasks/${id}`);
+      const now = page.getByTestId("delivery-now");
+      await expect(now.getByRole("heading")).toHaveText(title);
+      await expect(now).toContainText(body);
+      await expect(now).toHaveAttribute("data-variant", "warning");
+      await expect(page.getByTestId("delivery-section")).not.toContainText(
+        "Nothing for you to do",
+      );
+      await expect(
+        page.getByText("Send a message with Ask agent to try again.", {
+          exact: true,
+        }),
+      ).toHaveCount(0);
+    });
+  }
+}
+
+test("a run stopped by a seat limit keeps its line and the card gives no second instruction (#429)", async ({ page }) => {
+  await mockRun(page, {
+    ...FAILED_RUN,
+    seatLimitStop: true,
+  });
+  await mockDelivery(page, CHECKING);
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-now");
+  await expect(now).toContainText(
+    "The run failed, so nothing is working on this now.",
+  );
+  await expect(now).not.toContainText("Ask agent");
+  await expect(page.locator('[data-placement="line"]')).toHaveText(
+    "Raise the seat's limit, then send a message with Ask agent to start a new run.",
+  );
+});
+
 test(
   "the reason takes the width the name does not, in the body colour, and the link ends the row",
   async ({ page }, testInfo) => {

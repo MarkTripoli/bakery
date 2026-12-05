@@ -427,7 +427,10 @@ export type DeliveryInput = Readonly<{
   mayDeploy?: boolean;
   phase?: DeliveryPhase;
   paused: boolean;
+  runEnded?: RunEnding | null;
 }>;
+
+export type RunEnding = "failed" | "seatCapped" | "canceled";
 
 export type CheckRow = Readonly<{
   id: string;
@@ -492,6 +495,13 @@ export type ReleaseView = Readonly<{
 export type NowCard =
   | Readonly<{ kind: "checking" }>
   | Readonly<{ kind: "fixing"; attempt: number; max: number }>
+  | Readonly<
+    {
+      kind: "ended";
+      ending: RunEnding;
+      fix: Readonly<{ attempt: number; max: number }> | null;
+    }
+  >
   | Readonly<{ kind: "paused" }>
   | Readonly<{ kind: "clean" }>
   | Readonly<{ kind: "approval" }>
@@ -1162,17 +1172,20 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     merge,
     now: release === null
       ? mergeNow(
-        nowCard({
-          input,
-          latestDecision,
-          repairs,
-          maxRepairs,
-          checks,
-          review,
-          open,
-          approval,
-          outOfDate,
-        }),
+        whenRunEnded(
+          nowCard({
+            input,
+            latestDecision,
+            repairs,
+            maxRepairs,
+            checks,
+            review,
+            open,
+            approval,
+            outOfDate,
+          }),
+          input.runEnded,
+        ),
         merge,
         input.paused,
       )
@@ -1307,7 +1320,22 @@ export const stoppedAtLimit = (stop: DeliveryInput["limitStop"]): boolean =>
   !!stop && stop.allowed < stop.max;
 
 export const namesNextStep = (now: NowCard): boolean =>
-  now.kind === "stopped" || now.kind === "limit" || now.kind === "checksFailed";
+  now.kind === "stopped" || now.kind === "limit" ||
+  now.kind === "checksFailed" || now.kind === "ended";
+
+function whenRunEnded(
+  now: NowCard,
+  ending: RunEnding | null | undefined,
+): NowCard {
+  if (!ending) return now;
+  if (now.kind === "checking") return { kind: "ended", ending, fix: null };
+  if (now.kind !== "fixing") return now;
+  return {
+    kind: "ended",
+    ending,
+    fix: { attempt: now.attempt, max: now.max },
+  };
+}
 
 function nowCard(
   {

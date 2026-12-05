@@ -29,6 +29,7 @@ import {
   type DeliveryModel,
   deliveryModel,
   namesNextStep,
+  type RunEnding,
 } from "./model.ts";
 import { useMerge } from "./use-merge.ts";
 import { useApprovalDecision } from "./use-approval-decision.ts";
@@ -125,6 +126,7 @@ export function DeliverySection(
     onTellBakery,
     paused,
     phase,
+    runEnded,
     runId,
     taskId,
   }: Readonly<{
@@ -135,6 +137,7 @@ export function DeliverySection(
     limitStop?: RunResponse["limitStop"];
     phase?: RunResponse["currentPhase"];
     paused: boolean;
+    runEnded: RunEnding | null;
     offline: boolean;
     onTellBakery: () => void;
     onOpenRules: () => void;
@@ -284,6 +287,7 @@ export function DeliverySection(
       limitStop,
       phase,
       paused,
+      runEnded,
     })
     : null;
   const refreshDecision = useCallback(async () => {

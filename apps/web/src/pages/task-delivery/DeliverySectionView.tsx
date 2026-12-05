@@ -119,6 +119,17 @@ function nowCopy(
 ): NowCopy {
   const next = t("tasks.delivery.now.nextStep");
   switch (now.kind) {
+    case "ended":
+      return {
+        title: now.fix === null
+          ? t("tasks.delivery.now.ended.checking.title")
+          : t("tasks.delivery.now.ended.fixing.title", {
+            attempt: now.fix.attempt,
+            max: now.fix.max,
+          }),
+        body: t(`tasks.delivery.now.ended.body.${now.ending}`),
+        action: null,
+      };
     case "checking":
       // Results for an older commit: one sentence here says so, and no second
       // banner repeats it (#57 redesign).
@@ -412,6 +423,7 @@ function nowTone(
     case "approval":
     case "approvalUnknown":
     case "paused":
+    case "ended":
     case "checksFailed":
     case "stopped":
     case "limit":

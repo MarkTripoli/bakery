@@ -2342,6 +2342,8 @@ async function quietTaskReads(page: Page) {
       "**/v1/conversations/*/messages*",
       "**/v1/conversations/*/turns*",
       "**/v1/conversations/*/participants*",
+      "**/v1/conversations/*/workflow-definition-proposals*",
+      "**/v1/tasks/*/runs*",
     ]
   ) {
     await page.route(
@@ -2349,6 +2351,10 @@ async function quietTaskReads(page: Page) {
       (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
     );
   }
+  await page.route(
+    "**/v1/runs/*/requests/mine*",
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
 }
 
 /** What the server lets this person do to the run; the rest is not listed. */
