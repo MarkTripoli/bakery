@@ -25,18 +25,6 @@ function SaveChoices(
   const { phase, save, retry } = saving;
   const locked = !online || phase === "saving" || phase === "unknown";
   const next = choice.current + 1;
-  if (phase === "forbidden") {
-    return (
-      <>
-        <div data-ui-region="target-outcome">
-          <UI.InlineNotice tone="error">
-            {t("tasks.target.forbidden", { name: choice.name })}
-          </UI.InlineNotice>
-        </div>
-        <RunArtifactsLink label={t("tasks.target.seeResult")} />
-      </>
-    );
-  }
   const reason = phase === "movedAgain"
     ? t("tasks.target.movedAgain", {
       name: choice.name,
@@ -174,6 +162,10 @@ export function TargetResult(
       </div>
     );
   }
+  const refusedName = choice.kind === "readOnly" ||
+      (choice.kind === "choose" && saving.phase === "forbidden")
+    ? choice.name
+    : null;
   return (
     <UI.Stack
       aria-labelledby={headingId}
@@ -184,7 +176,7 @@ export function TargetResult(
       <UI.Heading id={headingId} level="section">
         {t("tasks.target.heading")}
       </UI.Heading>
-      {choice.kind === "choose"
+      {choice.kind === "choose" && refusedName === null
         ? (
           <SaveChoices
             choice={choice}
@@ -198,10 +190,10 @@ export function TargetResult(
           <>
             <div data-ui-region="target-outcome">
               <UI.InlineNotice
-                tone={choice.kind === "readOnly" ? "error" : "warning"}
+                tone={refusedName === null ? "warning" : "error"}
               >
-                {choice.kind === "readOnly"
-                  ? t("tasks.target.forbidden", { name: choice.name })
+                {refusedName !== null
+                  ? t("tasks.target.forbidden", { name: refusedName })
                   : choice.kind === "trashed"
                   ? t("tasks.target.trashed", { name: choice.name })
                   : choice.kind === "unseen"

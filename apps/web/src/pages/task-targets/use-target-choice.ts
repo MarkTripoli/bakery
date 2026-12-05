@@ -46,14 +46,26 @@ function refusedPhase(
 }
 
 const OUTCOME = '[data-ui-region="target-outcome"]';
+const RESULT = '[data-ui-region="target-result"]';
+
+function isFocusTakenElsewhere() {
+  const focused = document.activeElement;
+  return focused !== null && focused !== document.body &&
+    focused.closest(`${RESULT}, ${OUTCOME}`) === null;
+}
+
+const focusUnlessTakenElsewhere = (selector: string) =>
+  focusAfterPaint(() =>
+    isFocusTakenElsewhere()
+      ? null
+      : document.querySelector<HTMLElement>(selector)
+  );
 
 const focusOutcome = (kind: "announced" | "replaced") =>
-  focusAfterPaint(() =>
-    document.querySelector<HTMLElement>(
-      kind === "announced"
-        ? `${OUTCOME}[role="status"]`
-        : `${OUTCOME}:not([role="status"])`,
-    )
+  focusUnlessTakenElsewhere(
+    kind === "announced"
+      ? `${OUTCOME}[role="status"]`
+      : `${OUTCOME}:not([role="status"])`,
   );
 
 export function useTargetSave(
@@ -78,8 +90,11 @@ export function useTargetSave(
 
   useEffect(() => {
     if (
-      phase === "forbidden" && maySaveAgain && read.readAt > refusedAt.current
-    ) setPhase("idle");
+      phase !== "forbidden" || !maySaveAgain || read.readAt <= refusedAt.current
+    ) return;
+    const wasOnRefusal = document.activeElement?.closest(RESULT) != null;
+    setPhase("idle");
+    if (wasOnRefusal) focusUnlessTakenElsewhere(`${RESULT} button`);
   }, [phase, maySaveAgain, read.readAt]);
 
   const send = useCallback(

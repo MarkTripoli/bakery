@@ -1309,7 +1309,57 @@ test("a lost save that landed moves focus to the saved line and announces it (#4
   await still(page, "task-target-save-landed");
 });
 
-test("edit access granted after a refused save brings the choices back (#446)", async ({ page }) => {
+const composer = (page: Page) =>
+  page.getByRole("textbox", { name: "Message this task" });
+
+const framesToSettle = (page: Page) =>
+  page.evaluate(async () => {
+    for (let frame = 0; frame < 6; frame += 1) {
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+  });
+
+async function keepsTyping(page: Page, answerArrives: () => Promise<void>) {
+  await composer(page).click();
+  await page.keyboard.type("half a ");
+  await answerArrives();
+  await framesToSettle(page);
+  await expect(composer(page)).toBeFocused();
+  await page.keyboard.type("thought");
+  await expect(composer(page)).toHaveValue("half a thought");
+}
+
+test("a lost save found while the person types leaves focus in the message box (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  saves.reply = (route) => route.abort("failed");
+  await choice(page, "Save as version 4 anyway").click();
+  await expect(result(page).getByRole("status")).toBeFocused();
+  const line = page.locator('[data-ui-region="target-outcome"]');
+  await keepsTyping(page, async () => {
+    saves.target = savedTarget;
+    saves.reread();
+    await expect(line).toHaveText("Saved as version 4 of report.md.");
+  });
+  await expect(line).toHaveAttribute("aria-live", "polite");
+});
+
+test("a slow save answered while the person types leaves focus in the message box (#446)", async ({ page }) => {
+  const saves = await openChoice(page);
+  const answer = saves.reply;
+  let release = () => {};
+  const held = new Promise<void>((done) => release = done);
+  saves.reply = async (route) => {
+    await held;
+    await answer(route);
+  };
+  await choice(page, "Save as version 4 anyway").click();
+  await keepsTyping(page, async () => {
+    release();
+    await expect(page.getByRole("link", { name: /^Saved as/ })).toBeVisible();
+  });
+});
+
+const refuseForAccess = async (page: Page) => {
   const saves = await openChoice(page);
   saves.reply = (route) => {
     saves.target = target({ maySave: false });
@@ -1321,11 +1371,26 @@ test("edit access granted after a refused save brings the choices back (#446)", 
   };
   await choice(page, "Save as version 4 anyway").click();
   await expect(result(page).getByRole("button")).toHaveCount(0);
+  await expect(page.locator('[data-ui-region="target-outcome"]'))
+    .toBeFocused();
   await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
-  saves.target = target();
-  saves.reread();
-  await expect(choice(page, "Save as a new file")).toBeEnabled();
+  return async () => {
+    saves.target = target();
+    saves.reread();
+    await expect(choice(page, "Save as a new file")).toBeEnabled();
+  };
+};
+
+test("edit access granted after a refused save brings the choices back and focuses them (#446)", async ({ page }) => {
+  const allow = await refuseForAccess(page);
+  await allow();
+  await expect(choice(page, "Save as version 4 anyway")).toBeFocused();
   await expect(page.getByText(WAITING_ROW)).toBeVisible();
+});
+
+test("edit access granted while the person types leaves focus in the message box (#446)", async ({ page }) => {
+  const allow = await refuseForAccess(page);
+  await keepsTyping(page, allow);
 });
 
 test("a save refused for access says so and keeps the result reachable (#446)", async ({ page }) => {
