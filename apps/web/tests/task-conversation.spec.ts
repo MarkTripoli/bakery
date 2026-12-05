@@ -6983,16 +6983,30 @@ test.describe("a video task", () => {
       },
     );
     const panel = videoPanel(page);
-    const failed = panel.getByText("The video's progress couldn't be loaded.");
+    const notice = page.locator("[data-video-read-failed]");
+    const failed = isPhone(page)
+      ? notice.getByText("Couldn't load the video.", { exact: true })
+      : panel.getByText("The video's progress couldn't be loaded.");
     await expect(failed).toBeVisible({ timeout: 15_000 });
     expect(reads).toBeGreaterThan(1);
     await expect(stageStrip(page)).toHaveCount(0);
     await expect(videoSpend(page)).toHaveCount(0);
+    if (isPhone(page)) {
+      await expect(panel).toHaveCount(0);
+      const top = await notice.boundingBox();
+      const heading = await page.locator("#task-run-heading").boundingBox();
+      expect(top !== null && heading !== null && top.y < heading.y).toBe(true);
+    } else {
+      await expect(notice).toHaveCount(0);
+    }
     await page.mouse.move(5, 5);
     await frame(page, "task-video-progress-failed");
     failing = false;
-    await panel.getByRole("button", { name: "Try again" }).click();
+    await (isPhone(page) ? notice : panel).getByRole("button", {
+      name: "Try again",
+    }).click();
     await expect(failed).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
     await expect(panel.getByText("1 of 4 scenes ready")).toBeVisible();
     await expect(stageStrip(page)).toContainText("Scenes");
     await expect(stageStrip(page)).not.toContainText("Draft");
@@ -7296,6 +7310,14 @@ test.describe("a video task's approval", () => {
     );
     await expect(slow).toBeVisible();
     await expect(pane.getByText("Making cut 2…")).toHaveCount(0);
+    await expect(page.locator('[data-placement="line"][data-recut-slow="2"]'))
+      .toHaveText("Cut 2 is taking longer than usual");
+    await expect(page.getByRole("button", { name: "Review the video" }))
+      .toHaveCount(0);
+    await expect(page.getByText("Waiting for you", { exact: true }))
+      .toHaveCount(0);
+    await expect(pane.getByRole("button", { name: "Check again" }))
+      .toBeVisible();
     for (const name of ["Approve", "Request changes"]) {
       await expect(page.getByRole("button", { name, exact: true }))
         .toHaveCount(0);

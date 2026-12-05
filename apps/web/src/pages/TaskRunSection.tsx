@@ -60,7 +60,11 @@ import {
   approvalSubject,
 } from "./task-step-approval/approval-copy.ts";
 import { useRunMedia } from "./task-media/use-run-media.ts";
-import { recuttingCut, stoppedAtRecutLimit } from "./task-media/recut-limit.ts";
+import {
+  recuttingCut,
+  stoppedAtRecutLimit,
+  useRecutSlow,
+} from "./task-media/recut-limit.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
@@ -303,6 +307,11 @@ export function TaskRunSection(
   const videoRead = useRunMedia(content ? runId : null).data;
   const video = videoRead !== undefined;
   const recutting = recuttingCut(videoRead);
+  const markedSlow = useRecutSlow(content ? runId : null);
+  const slowCut = markedSlow !== null &&
+      videoRead?.cuts[0]?.number === markedSlow - 1
+    ? markedSlow
+    : null;
   const copy = approvalCopy(
     t,
     approvalSubject(content, video),
@@ -491,6 +500,13 @@ export function TaskRunSection(
       );
     }
     if (stop !== null) return null;
+    if (slowCut !== null) {
+      return (
+        <UI.Text data-placement="line" data-recut-slow={slowCut}>
+          {t("tasks.video.recutSlowLine", { number: slowCut })}
+        </UI.Text>
+      );
+    }
     if (recutting !== null && current.status === "running") {
       return (
         <>
@@ -790,7 +806,8 @@ export function TaskRunSection(
                     ? outcome.decision === "reject" ? "danger" : "warning"
                     : stop !== null
                     ? "neutral"
-                    : agentWait !== null || waitingOnModel || waitingOnYou
+                    : agentWait !== null || waitingOnModel ||
+                        (waitingOnYou && slowCut === null)
                     ? "warning"
                     : RUN_TONES[run.data.status]}
                 >
@@ -800,7 +817,7 @@ export function TaskRunSection(
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
                     : stop !== null
                     ? t("tasks.run.stopped.badge")
-                    : waitingOnYou
+                    : waitingOnYou && slowCut === null
                     ? t("tasks.stepApproval.badge")
                     : agentWait !== null
                     ? t("tasks.agentWait.badge")

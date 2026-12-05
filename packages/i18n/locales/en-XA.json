@@ -9393,5 +9393,7 @@
   "tasks.publish.unnamedApprover": "⟦ŧĥë àþþŕôṽëŕ ŧë⟧",
   "tasks.publish.approverInactive": "⟦Ñôŧĥïñĝ ŵàš þûƀļïšĥëð: {approver} ñô ļôñĝëŕ ĥàš àççëšš. Šŧàŕŧ à ñëŵ ŕûñ, àñð ĥàṽë šôɱëôñë ŵĥô çàñ šàṽë ðôçûɱëñŧš àþþŕôṽë ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "tasks.publish.approverCannotSave": "⟦Ñôŧĥïñĝ ŵàš þûƀļïšĥëð: {approver}'š ŕôļë çàñ'ŧ šàṽë ðôçûɱëñŧš. Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô ļëŧ ŧĥàŧ ŕôļë šàṽë ðôçûɱëñŧš, ŧĥëñ šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "tasks.artifactPane.draft.revised": "⟦Ðŕàƒŧ 2 (ŕëṽïšëð) ŧëš⟧"
+  "tasks.artifactPane.draft.revised": "⟦Ðŕàƒŧ 2 (ŕëṽïšëð) ŧëš⟧",
+  "tasks.video.recutSlowLine": "⟦Çûŧ {number} ïš ŧàķïñĝ ļôñĝëŕ ŧĥàñ ûšûàļ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.video.readFailedShort": "⟦Çôûļðñ'ŧ ļôàð ŧĥë ṽïðëô. ŧëšŧ ç⟧"
 }

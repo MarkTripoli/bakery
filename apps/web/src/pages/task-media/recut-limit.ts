@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { RunMediaResponse } from "../../api/client.ts";
 
 export const RECUT_POLL_LIMIT_MS = 10 * 60_000;
@@ -23,4 +24,27 @@ export function recuttingCut(
   if (read === undefined || cut === undefined) return null;
   if (cut.decision !== "request_changes" || lastRecutRound(read)) return null;
   return cut.number + 1;
+}
+
+const slowRecuts = new Map<string, number>();
+const slowListeners = new Set<() => void>();
+
+export function markRecutSlow(runId: string, cut: number | null): void {
+  if ((slowRecuts.get(runId) ?? null) === cut) return;
+  if (cut === null) slowRecuts.delete(runId);
+  else slowRecuts.set(runId, cut);
+  for (const listener of slowListeners) listener();
+}
+
+function subscribeSlowRecuts(listener: () => void): () => void {
+  slowListeners.add(listener);
+  return () => slowListeners.delete(listener);
+}
+
+export function useRecutSlow(runId: string | null): number | null {
+  return useSyncExternalStore(
+    subscribeSlowRecuts,
+    () => runId === null ? null : slowRecuts.get(runId) ?? null,
+    () => null,
+  );
 }

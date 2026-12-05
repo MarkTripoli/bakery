@@ -53,7 +53,7 @@ import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
-import { RunMediaPanel } from "./task-media/RunMediaPanel.tsx";
+import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { AttachedFiles } from "./task-attachments/AttachedFiles.tsx";
 import {
@@ -652,13 +652,22 @@ function Detail(
         task={task}
         references={references}
         questionDefaults={questionDefaults}
-        banner={partGone
-          ? (
-            <UI.InlineNotice tone="information">
-              {t("notifications.landing.partGone")}
-            </UI.InlineNotice>
-          )
-          : undefined}
+        banner={
+          <>
+            {viewport === "phone" && isContentTask(task) &&
+              task.currentRunId && (
+              <VideoReadNotice
+                key={`video-read-${task.currentRunId}`}
+                runId={task.currentRunId}
+              />
+            )}
+            {partGone && (
+              <UI.InlineNotice tone="information">
+                {t("notifications.landing.partGone")}
+              </UI.InlineNotice>
+            )}
+          </>
+        }
         onReviewStep={() => setReviewingStep(true)}
         state={syncConnectivity === "reconnecting" ? "reconnecting" : "ready"}
         renderStepReview={(layout) =>

@@ -9393,5 +9393,7 @@
   "tasks.publish.unnamedApprover": "⟪the approver⟫",
   "tasks.publish.approverInactive": "⟪Nothing was published: {approver} no longer has access. Start a new run, and have someone who can save documents approve it.⟫",
   "tasks.publish.approverCannotSave": "⟪Nothing was published: {approver}'s role can't save documents. Ask an administrator to let that role save documents, then start a new run.⟫",
-  "tasks.artifactPane.draft.revised": "⟪Draft 2 (revised)⟫"
+  "tasks.artifactPane.draft.revised": "⟪Draft 2 (revised)⟫",
+  "tasks.video.recutSlowLine": "⟪Cut {number} is taking longer than usual⟫",
+  "tasks.video.readFailedShort": "⟪Couldn't load the video.⟫"
 }
