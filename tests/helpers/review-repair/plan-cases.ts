@@ -191,6 +191,23 @@ function registerDisputeCases(): void {
           report.text,
         );
         assert(report.text.includes("No new commit."), report.text);
+        const named = await world.fixture.pgDatabase.query<
+          { name: string; versions: number }
+        >(
+          `select artifact.name, count(*)::int as versions
+             from bakery.artifact_versions version
+             join bakery.artifacts artifact on artifact.id = version.artifact_id
+            where version.organization_id = $1
+              and version.metadata ->> 'source'
+                in ('review.independent', 'harness.repair')
+            group by artifact.id, artifact.name
+            order by artifact.name`,
+          [world.fixture.organizationId],
+        );
+        assertEquals(
+          named.rows.map((row) => [row.name, row.versions]),
+          [["fix_report.md", 1], ["review.md", 2]],
+        );
 
         const listed = await expectJson<{
           items: Array<{

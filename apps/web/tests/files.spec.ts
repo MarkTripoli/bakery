@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   AGENT_NO_PERSON_VERSIONS,
+  type Entry,
   filesFixture,
   TREE,
 } from "./helpers/files-fixture.ts";
@@ -1679,5 +1680,56 @@ test.describe("a video in Files", () => {
     await expect(details.getByText("Duration", { exact: true }))
       .toBeVisible();
     await expect(details.getByText("0:30", { exact: true })).toBeVisible();
+  });
+});
+
+const RUN_ID = "7f0c2a4e-1d2b-4c3a-9e8f-5a6b7c8d9e0f";
+const RUNS_PATH = "/projects/web-app/runs";
+const RUN_PATH = `${RUNS_PATH}/${RUN_ID}`;
+
+const RUN_OUTPUT: Entry[] = [
+  ...TREE,
+  {
+    id: 90,
+    parent: 20,
+    path: RUNS_PATH,
+    name: "runs",
+    kind: "folder",
+    runFolder: "runs",
+  },
+  {
+    id: 91,
+    parent: 90,
+    path: RUN_PATH,
+    name: RUN_ID,
+    kind: "folder",
+    runFolder: "run",
+    runNumber: 3,
+  },
+  {
+    id: 92,
+    parent: 91,
+    path: `${RUN_PATH}/check_the_work`,
+    name: "check_the_work",
+    kind: "folder",
+    runFolder: "step",
+    runStepKey: "check_the_work",
+  },
+];
+
+test.describe("a work item's run output in Files", () => {
+  test("its folders read as Runs, the run's number and the step's name (#446)", async ({ page }) => {
+    await filesFixture(page, { tree: RUN_OUTPUT });
+    await page.goto(`/files${RUNS_PATH}`);
+    const run = page.locator(`[data-entry-id="${uuid(91)}"]`);
+    await expect(run).toContainText("Run 3");
+    await expect(run).not.toContainText(RUN_ID);
+    await still(page, "files-runs");
+
+    await page.goto(`/files${RUN_PATH}`);
+    const step = page.locator(`[data-entry-id="${uuid(92)}"]`);
+    await expect(step).toContainText("Check the work");
+    await expect(page.getByRole("main")).not.toContainText(RUN_ID);
+    await still(page, "files-run-steps");
   });
 });

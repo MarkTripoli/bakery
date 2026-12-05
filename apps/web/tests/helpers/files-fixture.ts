@@ -94,6 +94,9 @@ export type Entry = {
   pinned?: boolean;
   durationMs?: number | null;
   madeByStepKey?: string | null;
+  runFolder?: "runs" | "run" | "step";
+  runNumber?: number;
+  runStepKey?: string;
   canAddFiles?: boolean;
   version?: number;
 };
@@ -370,6 +373,9 @@ const item = (entry: Entry) => ({
   updatedAt: entry.updatedAt ?? STAMP,
   durationMs: entry.durationMs ?? null,
   madeByStepKey: entry.madeByStepKey ?? null,
+  runFolder: entry.runFolder ?? null,
+  runNumber: entry.runNumber ?? null,
+  runStepKey: entry.runStepKey ?? null,
 });
 
 /** Stubs the session and the four files reads; returns what was asked. */
