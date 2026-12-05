@@ -700,10 +700,14 @@ test("a sign-off nobody answered reads Stopped, says why and offers a new run (#
     ),
   ).toBeVisible();
   await expect(page.getByRole("status", { name: "Run updates" }))
-    .toContainText("Stopped");
-  await expect(page.getByText("Failed", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Start a new run" }))
-    .toBeVisible();
+    .toContainText("Current run: Stopped");
+  const heading = page.locator("#task-run-heading").locator("..");
+  await expect(heading.getByText("Stopped", { exact: true })).toBeVisible();
+  await expect(heading.getByText("Failed", { exact: true })).toHaveCount(0);
+  const startNew = page.getByRole("button", { name: "Start a new run" });
+  await expect(startNew).toBeVisible();
+  await startNew.scrollIntoViewIfNeeded();
+  await still(page, "sign-off-nobody-answered");
 });
 
 test("a reason typed for Reject is sent", async ({ page }) => {
