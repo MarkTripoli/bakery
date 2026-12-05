@@ -289,6 +289,45 @@ test.describe("workflow editor: what publishing changes", () => {
     await still(page, "publish-team-seat-limits");
   });
 
+  test("a team's run, session and counter limits are said in words", async ({ page }) => {
+    const team = (extra: Record<string, unknown>) => ({
+      id: "team",
+      name: "Draft and review",
+      route: {
+        entry: "writer",
+        maxHops: 8,
+        exits: ["done"],
+        seats: ["writer", "reviewer"].map((id) => ({
+          id,
+          uses: "agent.freeform",
+          handsTo: ["done"],
+        })),
+        ...extra,
+      },
+    });
+    const waits = (max: number) => [{
+      counter: "open_pull_requests",
+      max,
+      seats: ["writer", "reviewer"],
+    }];
+    await editor(page, {
+      inUseSteps: [team({ maxSessions: 8, counterLimits: waits(3) })],
+      draftSteps: [team({ maxActiveItems: 12, counterLimits: waits(5) })],
+    });
+    const dialog = await openPublish(page);
+    await expect(dialog).toContainText(
+      "Draft and review: at most 12 runs at once. Before: no limit.",
+    );
+    await expect(dialog).toContainText(
+      "Draft and review: no limit on seats working. Before: at most 8.",
+    );
+    await expect(dialog).toContainText(
+      "Draft and review: writer and reviewer wait at 5 open pull requests. Before: at 3 open pull requests.",
+    );
+    await expect(dialog).not.toContainText("Changed:");
+    await still(page, "publish-team-limits");
+  });
+
   test("new and removed steps are named", async ({ page }) => {
     await editor(page, {
       draftSteps: [repeat(3), { id: "check", uses: "review.independent" }],

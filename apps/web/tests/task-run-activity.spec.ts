@@ -302,7 +302,13 @@ test.describe("what agents did, in the run record", () => {
       activity: [],
       run: {
         status: "waiting_capacity",
-        seatWait: { seat: "writer", capacity: 3, inUse: 3 },
+        seatWait: {
+          limit: "seat",
+          team: "team",
+          seat: "writer",
+          capacity: 3,
+          inUse: 3,
+        },
       },
     });
     await expect(
@@ -313,6 +319,55 @@ test.describe("what agents did, in the run record", () => {
     await expect(page.getByText("Waiting for capacity").first()).toBeVisible();
     await still(page, "run-waiting-for-seat");
   });
+
+  for (
+    const [limit, counter, capacity, line, name] of [
+      [
+        "runs",
+        undefined,
+        12,
+        "Waiting for a place in Team: 12 of 12 runs going. It starts when one frees up.",
+        "run-waiting-for-team",
+      ],
+      [
+        "sessions",
+        undefined,
+        8,
+        "Waiting for a free seat: 8 of 8 seats working. It starts when one frees up.",
+        "run-waiting-for-session",
+      ],
+      [
+        "counter",
+        "open_pull_requests",
+        5,
+        "Waiting at Writer: 5 of 5 open pull requests. It starts when one frees up.",
+        "run-waiting-for-counter",
+      ],
+    ] as const
+  ) {
+    test(`a run waiting on a team ${limit} limit says what is full`, async ({ page }) => {
+      await open(page, {
+        steps: [{
+          ...step(21, "team@1.writer", "completed"),
+          passes: [{ loop: "route", pass: 1, max: 5 }],
+        }],
+        activity: [],
+        run: {
+          status: "waiting_capacity",
+          seatWait: {
+            limit,
+            team: "team",
+            seat: "writer",
+            ...(counter === undefined ? {} : { counter }),
+            capacity,
+            inUse: capacity,
+          },
+        },
+      });
+      await expect(page.getByText(line)).toBeVisible();
+      await still(page, name);
+    });
+  }
 
   test("a run waiting for capacity with no seat named still says when it started", async ({ page }) => {
     await open(page, {

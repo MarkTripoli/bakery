@@ -21,8 +21,8 @@ export type TeamSeatRow = {
   readonly filledBy: string;
   readonly handsTo: string;
   readonly onlyAfter: string;
-  readonly limits: string | undefined;
-  readonly capped: boolean;
+  readonly capacity: string | undefined;
+  readonly waits: string | undefined;
   readonly entry: boolean;
 };
 
@@ -145,28 +145,37 @@ export function seatLimitInline(
   return parts.length === 0 ? undefined : parts.join(" · ");
 }
 
-export function seatLimitLine(
+export function seatWaitsLine(
   route: TreeRoute,
   seat: TreeSeat,
   translate: Say,
 ): string | undefined {
-  const capacity = capacityLine(seat, translate);
-  const waits = seatWaits(
-    route,
-    seat,
-    translate,
-    "library.editor.team.waitsInline",
-  );
-  if (capacity !== undefined) return [capacity, ...waits].join(" · ");
   const [first] = seatWaits(
     route,
     seat,
     translate,
     "library.editor.team.waitsLine",
   );
-  return first === undefined
-    ? undefined
-    : [first, ...waits.slice(1)].join(" · ");
+  const [, ...rest] = seatWaits(
+    route,
+    seat,
+    translate,
+    "library.editor.team.waitsInline",
+  );
+  return first === undefined ? undefined : [first, ...rest].join(" · ");
+}
+
+export function seatLimitLine(
+  route: TreeRoute,
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  const capacity = capacityLine(seat, translate);
+  if (capacity === undefined) return seatWaitsLine(route, seat, translate);
+  return [
+    capacity,
+    ...seatWaits(route, seat, translate, "library.editor.team.waitsInline"),
+  ].join(" · ");
 }
 
 export function seatGateLine(
@@ -291,8 +300,8 @@ export function teamSeatRows(
       : seat.handsTo.map((target) => targetName(route, target, translate))
         .join(", "),
     onlyAfter: gateCell(route, seat.id, translate, locale),
-    limits: seatLimitLine(route, seat, translate),
-    capped: seat.capacity !== undefined,
+    capacity: capacityLine(seat, translate),
+    waits: seatWaitsLine(route, seat, translate),
     entry: seat.id === route.entry,
   }));
 }

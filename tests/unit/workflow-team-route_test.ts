@@ -159,8 +159,8 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       filledBy: "Agent: Ada",
       handsTo: "Reviewer",
       onlyAfter: "—",
-      limits: undefined,
-      capped: false,
+      capacity: undefined,
+      waits: undefined,
       entry: true,
     },
     {
@@ -169,8 +169,8 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       filledBy: "Agent: Reviewer",
       handsTo: "Writer, done",
       onlyAfter: "—",
-      limits: undefined,
-      capped: false,
+      capacity: undefined,
+      waits: undefined,
       entry: false,
     },
     {
@@ -179,8 +179,8 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       filledBy: "Person: Editor",
       handsTo: "dropped",
       onlyAfter: "—",
-      limits: undefined,
-      capped: false,
+      capacity: undefined,
+      waits: undefined,
       entry: false,
     },
     {
@@ -189,8 +189,8 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       filledBy: "Agent: Helper",
       handsTo: "Doesn't hand on",
       onlyAfter: "—",
-      limits: undefined,
-      capped: false,
+      capacity: undefined,
+      waits: undefined,
       entry: false,
     },
   ]);
@@ -323,7 +323,7 @@ Deno.test("a seat's limit reads up to n at once, alone or beside its gate", () =
   assertEquals(capacityLine(seat("lead"), say), undefined);
   assertEquals(seatGateLine(route, seat("lead"), say, "en"), undefined);
   assertEquals(
-    teamSeatRows(route, say, "en").map((row) => [row.id, row.limits]),
+    teamSeatRows(route, say, "en").map((row) => [row.id, row.capacity]),
     [
       ["writer", "Up to 3 at once"],
       ["reviewer", "Up to 2 at once"],
@@ -384,7 +384,12 @@ Deno.test("team limits and counter waits are said in the limits list and on the 
   );
   assertEquals(seatLimitLine(route, seat("lead"), say), undefined);
   assertEquals(
-    teamSeatRows(route, say, "en").map((row) => [row.id, row.capped]),
-    [["writer", true], ["reviewer", false], ["lead", false], ["spare", false]],
+    teamSeatRows(route, say, "en").map((row) => [row.capacity, row.waits]),
+    [
+      ["Up to 3 at\u00a0once", "Waits at 5 open pull requests"],
+      [undefined, "Waits at 5 open pull requests"],
+      [undefined, undefined],
+      [undefined, undefined],
+    ],
   );
 });
