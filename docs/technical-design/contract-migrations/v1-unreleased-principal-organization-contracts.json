@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "ed424e7dc771c66bb5493ca4133d2f39bb9af226"
+    "323016afb25960581c1cd3d5814d057050361984"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:002a8f891a5dde6b2c33167cb710ca2651a50f39d18807cf4dd0c6d686aa1434",
-  "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run and the seats a counter holds, with a capacity up to 1000, onto main ed424e7d. The earlier approval for 8188d3c8 is displaced.",
+  "targetCompatibilityDigest": "sha256:0cd3a230cf5b7e1e99a7867763f9e21b8671e5dbd837c2bdc406adecc59e226d",
+  "reason": "A task target read says whether the reader may save the result into the file (TaskTarget.maySave, required) (#446), onto main 323016af. The earlier approval for ed424e7d is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "ed424e7dc771c66bb5493ca4133d2f39bb9af226"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:002a8f891a5dde6b2c33167cb710ca2651a50f39d18807cf4dd0c6d686aa1434",
+      "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run and the seats a counter holds, with a capacity up to 1000, onto main ed424e7d. The earlier approval for 8188d3c8 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -1,11 +1,13 @@
 export type TaskTargetFile = Readonly<{
   fileId: string;
   versionId: string;
+  from?: string;
 }>;
 
 export type TaskTargetSearch = Readonly<{
   file?: string;
   version?: string;
+  from?: string;
 }>;
 
 const UUID =
@@ -20,13 +22,19 @@ export function taskTargetSearch(
 ): TaskTargetSearch {
   const file = uuid(search.file);
   const version = uuid(search.version);
-  return file !== undefined && version !== undefined ? { file, version } : {};
+  const from = uuid(search.from);
+  if (file === undefined || version === undefined) return {};
+  return from === undefined ? { file, version } : { file, version, from };
 }
 
 export function taskTargetOf(
   search: TaskTargetSearch,
 ): TaskTargetFile | undefined {
   return search.file !== undefined && search.version !== undefined
-    ? { fileId: search.file, versionId: search.version }
+    ? {
+      fileId: search.file,
+      versionId: search.version,
+      ...(search.from === undefined ? {} : { from: search.from }),
+    }
     : undefined;
 }

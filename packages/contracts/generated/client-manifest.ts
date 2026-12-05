@@ -142437,6 +142437,10 @@ export const clientManifest = {
             }
           ],
           "description": "TaskTarget.savedRevision may be null in this transport value."
+        },
+        "maySave": {
+          "type": "boolean",
+          "description": "Whether the reader can see the target file and may change it, so may save the result into it."
         }
       },
       "required": [
@@ -142452,7 +142456,8 @@ export const clientManifest = {
         "savedFileId",
         "savedFileName",
         "savedVersionId",
-        "savedRevision"
+        "savedRevision",
+        "maySave"
       ],
       "additionalProperties": false,
       "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved."
