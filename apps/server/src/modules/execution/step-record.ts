@@ -198,7 +198,9 @@ export async function withServerWrittenDocument(
       currentVersionId: parent.current_version_id,
     },
     version: {
-      parentVersionId: parent.current_version_id,
+      parentVersionId: parent.current_version_id === null
+        ? null
+        : `"${parent.current_version_id}"`,
       runStepId: step.run_step_id,
       authorId: identity.host.principal_id,
       subjectHeadSha: document.headSha,
