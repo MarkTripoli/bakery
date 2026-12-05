@@ -642,11 +642,11 @@ export function TaskRunSection(
           ? null
           : (
             <UI.Text data-placement="line">
-              {t(
-                current.seatLimitStop
-                  ? "tasks.run.line.seatCapped"
-                  : fileCheck ?? "tasks.run.line.failed",
-              )}
+              {current.seatLimitStop
+                ? t("tasks.run.line.seatCapped")
+                : fileCheck
+                ? t(fileCheck.key, fileCheck.values)
+                : t("tasks.run.line.failed")}
             </UI.Text>
           );
       case "canceled":

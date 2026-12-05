@@ -3577,35 +3577,56 @@ for (const [ending, over] of RUN_ENDINGS) {
   });
 }
 
-test("a run whose saved file failed its check says why on the card, once (#446)", async ({ page }) => {
-  const sentence =
-    "Bakery couldn't check the file this step saved, so the step failed. Send a message with Ask agent to start a new run.";
-  await mockRun(page, FAILED_RUN);
-  await quietTaskReads(page);
-  await page.route(
-    `**/v1/runs/${runId}/steps*`,
-    (route) =>
-      route.fulfill({
-        json: page_([{
-          ...step,
-          status: "failed",
-          error: {
-            code: "FREEFORM_FILE_PROBE_REFUSED",
-            fileCheck: "probe-abandoned",
-            message: sentence,
-            retryable: false,
-          },
-        }]),
-      }),
-  );
-  await mockDelivery(page, CHECKING);
-  await page.goto(`/tasks/${id}`);
-  await expect(page.getByTestId("delivery-now")).toContainText(sentence);
-  await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "Run steps" }))
-    .toContainText(sentence);
-  await still(page, "file-check-failed-delivery");
-});
+const REFUSED_FILES = [
+  {
+    broke: "could not be checked",
+    still: "file-check-failed-delivery",
+    facts: { fileCheck: "probe-abandoned" },
+    sentence:
+      "Bakery couldn't check the file this step saved, so the step failed. Send a message with Ask agent to start a new run.",
+  },
+  {
+    broke: "broke its kind's rule",
+    still: "file-rule-failed-delivery",
+    facts: {
+      fileCheck: "refused",
+      fileRule: "A render can last at most 1 second, and this file lasts 2.",
+    },
+    sentence:
+      "The file this step saved didn't pass Bakery's file check: A render can last at most 1 second, and this file lasts 2. Change the step's instructions, then send a message with Ask agent to start a new run.",
+  },
+] as const;
+
+for (const refused of REFUSED_FILES) {
+  test(`a run whose saved file failed its check says why on the card, once: it ${refused.broke} (#446)`, async ({ page }) => {
+    await mockRun(page, FAILED_RUN);
+    await quietTaskReads(page);
+    await page.route(
+      `**/v1/runs/${runId}/steps*`,
+      (route) =>
+        route.fulfill({
+          json: page_([{
+            ...step,
+            status: "failed",
+            error: {
+              code: "FREEFORM_FILE_PROBE_REFUSED",
+              ...refused.facts,
+              message: refused.sentence,
+              retryable: false,
+            },
+          }]),
+        }),
+    );
+    await mockDelivery(page, CHECKING);
+    await page.goto(`/tasks/${id}`);
+    await expect(page.getByTestId("delivery-now"))
+      .toContainText(refused.sentence);
+    await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Run steps" }))
+      .toContainText(refused.sentence);
+    await still(page, refused.still);
+  });
+}
 
 test("a run stopped by a seat limit keeps its line and the card gives no second instruction (#429)", async ({ page }) => {
   await mockRun(page, {

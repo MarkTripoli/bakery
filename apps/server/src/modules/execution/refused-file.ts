@@ -17,8 +17,15 @@ const CHECK_SENTENCES = Object.freeze({
     "The file this step saved didn't pass Bakery's file check, so the step failed. Send a message with Ask agent to start a new run.",
 });
 
+const ruleRefusal = (sentence: string) =>
+  `The file this step saved didn't pass Bakery's file check: ${sentence} Change the step's instructions, then send a message with Ask agent to start a new run.`;
+
+export type FileRefusal = Readonly<
+  { reason: string | null; rule: string | null }
+>;
+
 export type RefusedFile = Readonly<
-  { fileCheck: keyof typeof CHECK_SENTENCES; message: string }
+  { message: string; facts: Readonly<Record<string, string>> }
 >;
 
 const namesACheck = (
@@ -26,9 +33,15 @@ const namesACheck = (
 ): reason is keyof typeof CHECK_SENTENCES =>
   Object.hasOwn(CHECK_SENTENCES, reason);
 
-export function refusedFile(reason: string | null): RefusedFile {
+export function refusedFile({ reason, rule }: FileRefusal): RefusedFile {
   if (reason !== null && namesACheck(reason)) {
-    return { fileCheck: reason, message: CHECK_SENTENCES[reason] };
+    return { message: CHECK_SENTENCES[reason], facts: { fileCheck: reason } };
   }
-  return { fileCheck: "refused", message: reason ?? CHECK_SENTENCES.refused };
+  if (reason !== null && rule !== null) {
+    return {
+      message: ruleRefusal(reason),
+      facts: { fileCheck: "refused", fileRule: reason },
+    };
+  }
+  return { message: CHECK_SENTENCES.refused, facts: { fileCheck: "refused" } };
 }

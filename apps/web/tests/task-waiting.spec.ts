@@ -925,30 +925,52 @@ test("a seat stopped by its limit says why and what to do on its step", async ({
   await still(page, "team-seat-capped");
 });
 
-test("a step whose saved file failed its check says why on the run line and the step (#446)", async ({ page }) => {
-  const sentence =
-    "The file this step saved is too large to check, so the step failed. Change the step's instructions to make it smaller, then send a message with Ask agent to start a new run.";
-  await openWaiting(page, [], {
-    runOver: { status: "failed", finishedAt: "2026-01-01T00:03:00.000Z" },
-    steps: [{
-      ...step,
-      stepKey: "draft",
-      status: "failed",
-      finishedAt: "2026-01-01T00:03:00.000Z",
-      error: {
-        code: "FREEFORM_FILE_PROBE_REFUSED",
-        fileCheck: "too-large",
-        message: sentence,
-        retryable: false,
-      },
-    }],
+const REFUSED_FILES = [
+  {
+    broke: "was too large to check",
+    still: "file-check-failed",
+    facts: { fileCheck: "too-large" },
+    sentence:
+      "The file this step saved is too large to check, so the step failed. Change the step's instructions to make it smaller, then send a message with Ask agent to start a new run.",
+  },
+  {
+    broke: "broke its kind's rule",
+    still: "file-rule-failed",
+    facts: {
+      fileCheck: "refused",
+      fileRule: "A render can last at most 1 second, and this file lasts 2.",
+    },
+    sentence:
+      "The file this step saved didn't pass Bakery's file check: A render can last at most 1 second, and this file lasts 2. Change the step's instructions, then send a message with Ask agent to start a new run.",
+  },
+] as const;
+
+for (const refused of REFUSED_FILES) {
+  test(`a step whose saved file failed its check says why on the run line and the step: it ${refused.broke} (#446)`, async ({ page }) => {
+    await openWaiting(page, [], {
+      runOver: { status: "failed", finishedAt: "2026-01-01T00:03:00.000Z" },
+      steps: [{
+        ...step,
+        stepKey: "draft",
+        status: "failed",
+        finishedAt: "2026-01-01T00:03:00.000Z",
+        error: {
+          code: "FREEFORM_FILE_PROBE_REFUSED",
+          ...refused.facts,
+          message: refused.sentence,
+          retryable: false,
+        },
+      }],
+    });
+    await expect(page.getByRole("list", { name: "Run steps" }))
+      .toContainText(refused.sentence);
+    await expect(page.locator('[data-placement="line"]'))
+      .toHaveText(refused.sentence);
+    await expect(page.getByText(refused.facts.fileCheck, { exact: true }))
+      .toHaveCount(0);
+    await still(page, refused.still);
   });
-  await expect(page.getByRole("list", { name: "Run steps" }))
-    .toContainText(sentence);
-  await expect(page.locator('[data-placement="line"]')).toHaveText(sentence);
-  await expect(page.getByText("too-large")).toHaveCount(0);
-  await still(page, "file-check-failed");
-});
+}
 
 test("requests from two turns of a team name the turn each is on", async ({ page }) => {
   await openWaiting(page, [], {

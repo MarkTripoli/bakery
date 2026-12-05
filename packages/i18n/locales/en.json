@@ -1837,6 +1837,7 @@
   "tasks.timeline.fileCheck.malformed": "The file this step saved isn't in the format the step promised, so the step failed. Change the step's instructions, then send a message with Ask agent to start a new run.",
   "tasks.timeline.fileCheck.unreadable": "Bakery couldn't read the file this step saved, so the step failed. Send a message with Ask agent to start a new run.",
   "tasks.timeline.fileCheck.refused": "The file this step saved didn't pass Bakery's file check, so the step failed. Send a message with Ask agent to start a new run.",
+  "tasks.timeline.fileCheck.rule": "The file this step saved didn't pass Bakery's file check: {sentence} Change the step's instructions, then send a message with Ask agent to start a new run.",
   "tasks.timeline.budgetCapExceeded": "The run budget cannot cover this step's model reservation. Start a new run with a higher budget limit.",
   "tasks.timeline.budgetUnavailable": "This run could not start: no budget is set up for it. Ask an organization administrator or whoever runs your Bakery server.",
   "tasks.timeline.connectivity.unknown": "Connection unknown. Showing the last confirmed record.",

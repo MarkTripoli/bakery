@@ -10,7 +10,7 @@ import {
   captureStepWorkspace,
   workspaceRefusalError,
 } from "../work/files-workspaces.ts";
-import { refusedFile } from "./refused-file.ts";
+import { type FileRefusal, refusedFile } from "./refused-file.ts";
 import type { RequestMetadata } from "./shared.ts";
 
 const SELF_PUBLISHING_ACTION = "agent.freeform";
@@ -34,7 +34,7 @@ type FinalizedRun = Readonly<
 
 type AnsweredFileVerdict =
   | Readonly<{ kind: "passed" }>
-  | Readonly<{ kind: "refused"; reason: string | null }>;
+  | Readonly<{ kind: "refused" } & FileRefusal>;
 
 type SavedFileVerdict = AnsweredFileVerdict | Readonly<{ kind: "unanswered" }>;
 
@@ -82,10 +82,9 @@ async function savedFileVerdict(
   result: unknown,
   versionRead: "held" | "current",
 ): Promise<SavedFileVerdict> {
-  const found = await transaction.query<
-    { status: string; reason: string | null }
-  >(
-    `select publication_status as status, refused_reason as reason
+  const found = await transaction.query<{ status: string } & FileRefusal>(
+    `select publication_status as status, refused_reason as reason,
+            refused_rule_type as rule
        from bakery.artifact_versions
       where organization_id = $1 and run_step_id = $2 and id = any($3::uuid[])
       order by id
@@ -93,16 +92,20 @@ async function savedFileVerdict(
     [organizationId, runStepId, savedVersionIds(result)],
   );
   const refused = found.rows.find((row) => row.status === "refused");
-  if (refused) return { kind: "refused", reason: refused.reason };
+  if (refused) {
+    return { kind: "refused", reason: refused.reason, rule: refused.rule };
+  }
   return found.rows.some((row) => row.status === "staged")
     ? { kind: "unanswered" }
     : { kind: "passed" };
 }
 
-function refusedFileFault(reason: string | null) {
+function refusedFileFault(refusal: FileRefusal) {
+  const { message, facts } = refusedFile(refusal);
   return {
     code: "FREEFORM_FILE_PROBE_REFUSED",
-    ...refusedFile(reason),
+    ...facts,
+    message,
     retryable: false,
   };
 }
@@ -188,7 +191,7 @@ async function finishCheckedStep(
     verdict.kind === "passed" ? step : {
       ...step,
       status: "failed",
-      input: { ...step.input, fault: refusedFileFault(verdict.reason) },
+      input: { ...step.input, fault: refusedFileFault(verdict) },
     },
   );
 }

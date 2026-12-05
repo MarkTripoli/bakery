@@ -286,8 +286,20 @@ Deno.test("a step whose saved file failed its check says why, and the run takes 
   for (const [fileCheck, name] of reasons) {
     const key = `tasks.timeline.fileCheck.${name}`;
     assertEquals(stepTimelineEvents([failed(fileCheck)], t)[0].reason, key);
-    assertEquals(runFileCheckLine([step("s0"), failed(fileCheck)]), key);
+    assertEquals<unknown>(runFileCheckLine([step("s0"), failed(fileCheck)]), {
+      key,
+    });
   }
+  const sentence = "A render can last at most 1 second, and this file lasts 2.";
+  assertEquals(
+    runFileCheckLine([
+      step("s1", {
+        status: "failed",
+        error: { fileCheck: "refused", fileRule: sentence },
+      }),
+    ]),
+    { key: "tasks.timeline.fileCheck.rule", values: { sentence } },
+  );
   assertEquals(
     runFileCheckLine([
       step("s0", { status: "failed", error: { code: "OTHER" } }),
