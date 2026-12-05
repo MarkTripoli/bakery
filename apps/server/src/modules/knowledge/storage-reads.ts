@@ -23,6 +23,7 @@ import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { taskTargetSources } from "../work/task-target-sources.ts";
+import { readRunStepPlaces, type RunStepPlace } from "./run-step-places.ts";
 import {
   type CursorBinding,
   decodeCursor,
@@ -144,12 +145,13 @@ const RUN_PLACE_JOINS = " left join bakery.storage_entries parent" +
   " and e.kind = 'folder' and pg_input_is_valid(e.name, 'uuid')" +
   " then e.name::uuid end" +
   " left join lateral (" +
-  " select step.step_key from bakery.run_steps step" +
+  " select step.id, step.run_id, step.step_key from bakery.run_steps step" +
   " where step.organization_id = e.organization_id" +
   ` and step.run_id = case when above.system_key like '${RUNS_FOLDER_KEY}'` +
   " and e.kind = 'folder' and pg_input_is_valid(parent.name, 'uuid')" +
   " then parent.name::uuid end" +
   " and replace(step.step_key, '/', '_') = e.name" +
+  " order by step.iteration desc" +
   " limit 1) ran on true";
 
 const RUN_PLACE_COLUMNS =
@@ -162,7 +164,8 @@ const RUN_PLACE_COLUMNS =
   " and earlier.task_id = run.task_id" +
   " and (earlier.created_at, earlier.id) <= (run.created_at, run.id)) end" +
   " as run_number," +
-  " ran.step_key as run_step_key,";
+  " ran.step_key as run_step_key," +
+  " ran.id as run_step_id, ran.run_id as run_step_run_id,";
 
 /**
  * The top-level folders a caller sees, in the order the page shows them:
@@ -302,6 +305,8 @@ type ListedRow = EntryRow & {
   run_folder: "runs" | "run" | "step" | null;
   run_number: number | null;
   run_step_key: string | null;
+  run_step_id: string | null;
+  run_step_run_id: string | null;
   restricted: boolean;
 };
 
@@ -372,6 +377,7 @@ function listed(
   row: ListedRow,
   path: string,
   takingFiles: ReadonlySet<string>,
+  stepPlaces: ReadonlyMap<string, RunStepPlace> = new Map(),
 ) {
   return {
     id: row.id,
@@ -396,10 +402,67 @@ function listed(
       : null,
     madeByStepKey: row.kind === "file" ? row.made_by_step_key ?? null : null,
     canAddFiles: takingFiles.has(row.id),
+    ...runFolderOf(row, stepPlaces),
+  };
+}
+
+type RunFolderRow = Pick<
+  ListedRow,
+  | "id"
+  | "run_folder"
+  | "run_number"
+  | "run_step_key"
+  | "run_step_id"
+  | "run_step_run_id"
+>;
+
+function readStepPlacesOf(
+  tx: PgTransactionClient,
+  organizationId: string,
+  rows: readonly RunFolderRow[],
+) {
+  return readRunStepPlaces(
+    tx,
+    organizationId,
+    rows.flatMap((row) =>
+      row.run_step_id === null || row.run_step_run_id === null ||
+        row.run_step_key === null
+        ? []
+        : [{
+          id: row.run_step_id,
+          runId: row.run_step_run_id,
+          stepKey: row.run_step_key,
+        }]
+    ),
+  );
+}
+
+function runFolderOf(
+  row: RunFolderRow,
+  stepPlaces: ReadonlyMap<string, RunStepPlace>,
+) {
+  return {
     runFolder: row.run_folder,
     runNumber: row.run_number,
     runStepKey: row.run_step_key,
+    ...stepPlaces.get(row.run_step_id ?? ""),
   };
+}
+
+export async function readRunFolders(
+  tx: PgTransactionClient,
+  organizationId: string,
+  entryIds: readonly string[],
+) {
+  const found = await tx.query<RunFolderRow>(
+    "select " + RUN_PLACE_COLUMNS + " e.id from bakery.storage_entries e" +
+      RUN_PLACE_JOINS +
+      " where e.organization_id = $1 and e.id = any($2::uuid[])",
+    [organizationId, entryIds],
+  );
+  const rows = found.rows.filter((row) => row.run_folder !== null);
+  const stepPlaces = await readStepPlacesOf(tx, organizationId, rows);
+  return new Map(rows.map((row) => [row.id, runFolderOf(row, stepPlaces)]));
 }
 
 /**
@@ -683,9 +746,10 @@ export function createFolderLister(secret: string) {
     });
     const prefix = folder.path === "/" ? "" : folder.path;
     const last = page.at(-1);
+    const stepPlaces = await readStepPlacesOf(tx, organizationId, rows);
     return {
       items: rows.map((row) =>
-        listed(row, prefix + "/" + row.name, takingFiles)
+        listed(row, prefix + "/" + row.name, takingFiles, stepPlaces)
       ),
       nextCursor: found.rows.length > limit && last
         ? await encodeCursor(secret, binding, {

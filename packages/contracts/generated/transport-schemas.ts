@@ -37884,6 +37884,52 @@ const transportSchemas = {
         "expiresAt": "UTC timestamp one hour after issue, after which the link no longer works."
       }
     },
+    "FileSearchRunFolder": {
+      "fields": [
+        "index",
+        "runFolder",
+        "runNumber",
+        "runStepKey",
+        "runStepPasses",
+        "runStepReview"
+      ],
+      "fieldTypes": {
+        "index": "integer",
+        "runFolder": "enum(runs|run|step)",
+        "runNumber": "integer|null",
+        "runStepKey": "string|null",
+        "runStepPasses": "StepPass[]",
+        "runStepReview": "StepReview"
+      },
+      "nullableFields": [
+        "runNumber",
+        "runStepKey"
+      ],
+      "optionalFields": [
+        "runStepPasses",
+        "runStepReview"
+      ],
+      "description": "One folder above a file hit that holds a work item's run output.",
+      "fieldDescriptions": {
+        "index": "Zero-based position of the folder in the hit's folderNames.",
+        "runFolder": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved.",
+        "runNumber": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other folder.",
+        "runStepKey": "For a step folder, the key of the run step whose output it holds. Null for every other folder.",
+        "runStepPasses": "For a step folder inside loops, which round, item or turn it was, as the run page counts it. Absent outside loops and for every other entry.",
+        "runStepReview": "For a step folder holding a reviewer's step, what it ran as, as the run page reads it. Absent for every other entry."
+      },
+      "fieldBounds": {
+        "index": {
+          "min": 0
+        },
+        "runNumber": {
+          "min": 1
+        },
+        "runStepKey": {
+          "maxLength": 200
+        }
+      }
+    },
     "FileSearchHit": {
       "fields": [
         "source",
@@ -37891,6 +37937,7 @@ const transportSchemas = {
         "itemId",
         "path",
         "folderNames",
+        "folderRuns",
         "name",
         "kind",
         "mediaType",
@@ -37919,6 +37966,7 @@ const transportSchemas = {
         "itemId": "uuid|null",
         "path": "string",
         "folderNames": "string[]",
+        "folderRuns": "FileSearchRunFolder[]",
         "name": "string",
         "kind": "string",
         "mediaType": "string|null",
@@ -37963,6 +38011,9 @@ const transportSchemas = {
         "nameMatchStart",
         "nameMatchLength"
       ],
+      "optionalFields": [
+        "folderRuns"
+      ],
       "description": "One file or library item matched by files.search, with its absolute path, so a caller can open it by path or by the ids shown.",
       "fieldDescriptions": {
         "source": "Where the hit lives: the organization's file tree, or the read-only library mirror.",
@@ -37970,6 +38021,7 @@ const transportSchemas = {
         "itemId": "Id of the catalog item a library hit mirrors, the same id its Library page and its catalog reads use; null for a file.",
         "path": "Absolute path of the hit in the tree, for example /projects/<project>/artifacts/<work item>/plan.md or /library/skills/<slug>.",
         "folderNames": "Names of the folders above a file hit, top first, as the folder listing shows them, so a work item folder reads as its title; empty for a library item.",
+        "folderRuns": "The folders in folderNames that hold a work item's run output, so a page can name them as the folder listing does; absent for a library item.",
         "name": "Name of the file or library item.",
         "kind": "The artifact type of a file, or the library kind of a library item.",
         "mediaType": "Media type of the file's current version; null for a library item or a file with no current version.",
@@ -39230,7 +39282,9 @@ const transportSchemas = {
         "canAddFiles",
         "runFolder",
         "runNumber",
-        "runStepKey"
+        "runStepKey",
+        "runStepPasses",
+        "runStepReview"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -39253,7 +39307,9 @@ const transportSchemas = {
         "canAddFiles": "boolean",
         "runFolder": "enum(runs|run|step)|null",
         "runNumber": "integer|null",
-        "runStepKey": "string|null"
+        "runStepKey": "string|null",
+        "runStepPasses": "StepPass[]",
+        "runStepReview": "StepReview"
       },
       "nullableFields": [
         "parentId",
@@ -39274,7 +39330,9 @@ const transportSchemas = {
         "madeByStepKey",
         "runFolder",
         "runNumber",
-        "runStepKey"
+        "runStepKey",
+        "runStepPasses",
+        "runStepReview"
       ],
       "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document.",
       "fieldDescriptions": {
@@ -39298,7 +39356,9 @@ const transportSchemas = {
         "madeByStepKey": "The key of the run step that made the current version; null when no run step made it.",
         "runFolder": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved. Null for every other entry.",
         "runNumber": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other entry.",
-        "runStepKey": "For a step folder, the key of the run step whose output it holds. Null for every other entry."
+        "runStepKey": "For a step folder, the key of the run step whose output it holds. Null for every other entry.",
+        "runStepPasses": "For a step folder inside loops, which round, item or turn it was, as the run page counts it. Absent outside loops and for every other entry.",
+        "runStepReview": "For a step folder holding a reviewer's step, what it ran as, as the run page reads it. Absent for every other entry."
       },
       "fieldBounds": {
         "runNumber": {

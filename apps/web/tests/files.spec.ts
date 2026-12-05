@@ -1684,14 +1684,38 @@ test.describe("a video in Files", () => {
 });
 
 const RUN_ID = "7f0c2a4e-1d2b-4c3a-9e8f-5a6b7c8d9e0f";
-const RUNS_PATH = "/projects/web-app/runs";
+const WORK_PATH = "/projects/web-app/add-upload-retry-1a2b3c4d";
+const RUNS_PATH = `${WORK_PATH}/runs`;
 const RUN_PATH = `${RUNS_PATH}/${RUN_ID}`;
+const LOOP_STEP = "files@2.fixes@3.repair";
+
+const document = (id: number, name: string, kindName: string): Entry => ({
+  id,
+  parent: 80,
+  path: `${WORK_PATH}/${name}`,
+  name,
+  kind: "file",
+  kindName,
+  mediaType: "text/markdown",
+  sizeBytes: 2100,
+  artifactId: 600 + id,
+});
 
 const RUN_OUTPUT: Entry[] = [
   ...TREE,
   {
-    id: 90,
+    id: 80,
     parent: 20,
+    path: WORK_PATH,
+    name: "add-upload-retry-1a2b3c4d",
+    displayName: "Add upload retry",
+    kind: "folder",
+  },
+  document(81, "plan.md", "plan"),
+  document(82, "draft (Draft).md", "draft"),
+  {
+    id: 90,
+    parent: 80,
     path: RUNS_PATH,
     name: "runs",
     kind: "folder",
@@ -1715,11 +1739,40 @@ const RUN_OUTPUT: Entry[] = [
     runFolder: "step",
     runStepKey: "check_the_work",
   },
+  {
+    id: 93,
+    parent: 91,
+    path: `${RUN_PATH}/${LOOP_STEP}`,
+    name: LOOP_STEP,
+    kind: "folder",
+    runFolder: "step",
+    runStepKey: LOOP_STEP,
+    runStepPasses: [
+      { loop: "forEach", pass: 2, max: 5 },
+      { loop: "repeat", pass: 3, max: 5 },
+    ],
+  },
+  {
+    id: 94,
+    parent: 93,
+    path: `${RUN_PATH}/${LOOP_STEP}/repair-notes.md`,
+    name: "repair-notes.md",
+    kind: "file",
+    mediaType: "text/markdown",
+    sizeBytes: 900,
+  },
 ];
 
 test.describe("a work item's run output in Files", () => {
-  test("its folders read as Runs, the run's number and the step's name (#446)", async ({ page }) => {
+  test("documents sit above Runs, and run folders read as the run page names them (#446)", async ({ page }) => {
     await filesFixture(page, { tree: RUN_OUTPUT });
+    await page.goto(`/files${WORK_PATH}`);
+    const rows = page.locator("[data-entry-id]");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("draft (Draft).md");
+    await expect(rows.nth(2)).toContainText("Runs");
+    await still(page, "files-work-item");
+
     await page.goto(`/files${RUNS_PATH}`);
     const run = page.locator(`[data-entry-id="${uuid(91)}"]`);
     await expect(run).toContainText("Run 3");
@@ -1727,9 +1780,25 @@ test.describe("a work item's run output in Files", () => {
     await still(page, "files-runs");
 
     await page.goto(`/files${RUN_PATH}`);
-    const step = page.locator(`[data-entry-id="${uuid(92)}"]`);
-    await expect(step).toContainText("Check the work");
+    await expect(page.locator(`[data-entry-id="${uuid(92)}"]`))
+      .toContainText("Check the work");
+    await expect(page.locator(`[data-entry-id="${uuid(93)}"]`))
+      .toContainText("Repair · round 3 · item 2");
     await expect(page.getByRole("main")).not.toContainText(RUN_ID);
     await still(page, "files-run-steps");
+  });
+
+  test("a search hit in a run's output says where it is in the same words (#446)", async ({ page }) => {
+    await filesFixture(page, { tree: RUN_OUTPUT });
+    await page.goto(`/files${WORK_PATH}`);
+    await page.getByRole("searchbox", { name: "Search files by name" })
+      .fill("repair-notes");
+    const results = page.getByTestId("files-results");
+    await expect(results).toContainText(
+      "Add upload retry / Runs / Run 3 / Repair · round 3 · item 2",
+    );
+    await expect(results).not.toContainText(RUN_ID);
+    await page.mouse.move(700, 700);
+    await still(page, "files-run-search");
   });
 });

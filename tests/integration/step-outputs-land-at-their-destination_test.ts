@@ -76,25 +76,68 @@ Deno.test("a declared document is one named file in the task folder, versioned, 
     assert(briefPath(draft.runId).test(files[1][0]), files[1][0]);
   }, { env: presetBudgetEnv }));
 
-Deno.test("a step never writes into a file a person made under the document's name (#446)", () =>
+for (const artifactType of ["other", "plan"]) {
+  Deno.test(`a step never writes into a file a person made under the document's name as ${artifactType} (#446)`, () =>
+    withWorkerFixture(async (fixture) => {
+      const draft = await contentDraftStep(fixture);
+      const taskId = await taskOf(fixture, draft.runId);
+      const mine = await expectJson<{ id: string }>(
+        await apiCall(fixture, fixture, "POST", "/v1/artifacts", {
+          body: { taskId, artifactType, name: "draft.md" },
+        }),
+        201,
+      );
+
+      const published = await publishDraft(draft, "first", "First draft.");
+
+      assert(published.artifactId !== mine.id);
+      const files = await taskFiles(fixture, taskId);
+      assertEquals(files.filter(([path]) => !path.startsWith("runs/")), [
+        ["draft (Draft).md", 1],
+        ["draft.md", 0],
+      ]);
+    }, { env: presetBudgetEnv }));
+}
+
+Deno.test("a search hit in a run's output carries the run and step its folders stand for (#446)", () =>
   withWorkerFixture(async (fixture) => {
     const draft = await contentDraftStep(fixture);
-    const taskId = await taskOf(fixture, draft.runId);
-    const mine = await expectJson<{ id: string }>(
-      await apiCall(fixture, fixture, "POST", "/v1/artifacts", {
-        body: { taskId, artifactType: "other", name: "draft.md" },
-      }),
-      201,
+    await publishDraft(draft, "first", "First draft.");
+
+    const found = await expectJson<{
+      items: {
+        folderNames: string[];
+        folderRuns: {
+          index: number;
+          runFolder: string;
+          runNumber: number | null;
+          runStepKey: string | null;
+        }[];
+      }[];
+    }>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        "/v1/files/search?query=task-brief",
+      ),
+      200,
     );
 
-    const published = await publishDraft(draft, "first", "First draft.");
-
-    assert(published.artifactId !== mine.id);
-    const files = await taskFiles(fixture, taskId);
-    assertEquals(files.filter(([path]) => !path.startsWith("runs/")), [
-      ["draft (Draft).md", 1],
-      ["draft.md", 0],
-    ]);
+    const [hit] = found.items;
+    assertEquals(
+      hit.folderRuns.map((folder) => [
+        hit.folderNames[folder.index],
+        folder.runFolder,
+        folder.runNumber,
+        folder.runStepKey,
+      ]),
+      [
+        ["runs", "runs", null, null],
+        [draft.runId, "run", 1, null],
+        ["brief", "step", null, "brief"],
+      ],
+    );
   }, { env: presetBudgetEnv }));
 
 type Listed = Readonly<{

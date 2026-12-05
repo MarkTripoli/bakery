@@ -34,10 +34,11 @@ import {
   kindText,
   rootNameKey,
   rootNoteKey,
+  runFolderName,
   sizeParts,
 } from "./files/files-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
-import { stepTitle, unplacedStepTitle } from "./task-timeline.ts";
+import { unplacedStepTitle } from "./task-timeline.ts";
 import { durationText } from "./media-format.ts";
 import { chooseFiles } from "./files/choose-files.ts";
 import { DropArea } from "./files/DropArea.tsx";
@@ -173,13 +174,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const goTop = () => void navigate(leaveDeadEnd({ to: "/files" }));
 
   const nameOf = (item: StorageFolderItem) => {
-    if (item.runFolder === "runs") return translate("files.runs.all");
-    if (item.runFolder === "run") {
-      return translate("files.runs.one", { number: item.runNumber ?? 0 });
-    }
-    if (item.runFolder === "step") {
-      return stepTitle(translate, { stepKey: item.runStepKey ?? item.name });
-    }
+    if (item.runFolder) return runFolderName(translate, item, item.name);
     if (isOwnFolder(item)) {
       return translate("files.root.yoursName");
     }

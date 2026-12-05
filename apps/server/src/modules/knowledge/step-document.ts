@@ -2,6 +2,7 @@ import type { PgTransactionClient } from "@bakery/persistence";
 import { StandardError } from "@bakery/contracts/http";
 import type { WorkflowOutputSlot } from "@bakery/contracts/workflow-compiler";
 import { resolveArtifactKindBinding } from "../artifact-kinds/publication-gate.ts";
+import { normalizeEntryName } from "./storage-tree.ts";
 
 export type StepDocumentArtifact = Readonly<{
   id: string;
@@ -99,6 +100,39 @@ async function standingOf(
   return standing;
 }
 
+async function heldByAnother(
+  transaction: PgTransactionClient,
+  input: Publication,
+  name: string,
+): Promise<boolean> {
+  const found = await transaction.query<{ held: boolean }>(
+    `select exists (
+       select 1
+         from bakery.storage_entries folder
+         join bakery.storage_entries entry
+           on entry.organization_id = folder.organization_id
+          and entry.parent_id = folder.id
+        where folder.organization_id = $1
+          and folder.system_key = 'task:' || $2::text
+          and entry.name_key = $3
+          and not exists (
+            select 1 from bakery.artifacts own
+             where own.organization_id = entry.organization_id
+               and own.id = entry.artifact_id
+               and own.artifact_type = 'other'
+               and own.name = $4
+          )
+     ) as held`,
+    [
+      input.organizationId,
+      input.taskId,
+      normalizeEntryName(name).nameKey,
+      name,
+    ],
+  );
+  return found.rows[0]?.held === true;
+}
+
 export async function stepDocumentArtifact(
   transaction: PgTransactionClient,
   input: Publication,
@@ -110,6 +144,7 @@ export async function stepDocumentArtifact(
   });
   const kindKey = binding?.kindKey ?? null;
   for (const name of documentNames(input.slot, input.runStepId)) {
+    if (await heldByAnother(transaction, input, name)) continue;
     const { artifact, created } = await claimName(transaction, input, name);
     if (created) return artifact;
     const standing = await standingOf(
