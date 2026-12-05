@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Machines</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb" id="crumb">Machines</div>
+      <div class="header-right" data-state-hide id="headRight"></div>
+    </header>
+    <div class="page-scroll"><div class="page-inner" data-state-region id="view"></div></div>
+  </main>
+</div>
+<style>
+.fleet-row .row-title { display: flex; align-items: center; gap: 8px; }
+.fleet-row .icon.chev { color: var(--ink-ghost); }
+.kv { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 8px 16px; font-size: 12.5px; margin: 0; }
+.kv dt { color: var(--ink-muted); }
+.kv dd { margin: 0; color: var(--ink-primary); min-width: 0; }
+.steps { display: flex; gap: 18px; margin-bottom: 22px; font-size: 12px; color: var(--ink-muted); flex-wrap: wrap; }
+.steps .on { color: var(--ink-primary); font-weight: 500; }
+.steps .done { color: var(--ink-secondary); }
+.check-list { list-style: none; margin: 0; padding: 0; }
+.check-list li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border-hairline); font-size: 12.5px; }
+.check-list li > span:first-child { display: flex; padding-top: 2px; }
+.check-list .fix { margin-top: 8px; }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.actions-end { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+@media (max-width: 760px) { .kv { grid-template-columns: 1fr; gap: 2px 0; } .kv dd { margin-bottom: 8px; } .page-header { height: auto; min-height: 52px; } }
+</style>
+<script src="assets/shell.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var M = {
+    'atlas-01': { status: 'Online', dot: 'green', os: 'Linux · Ubuntu 24.04', slots: '2 task slots, 1 in use', seen: 'Checked in 8 seconds ago', version: 'Worker 1.4.2', accounts: [['Claude', 'Northwind Labs team plan'], ['OpenAI', 'Northwind Labs API key']], models: ['Claude Opus 5.5', 'Claude Sonnet 5.5', 'GPT-6.2 Sol'], work: [['BK-481', 'Fix duplicate order emails', 'Developer is writing the fix · northwind/api']] },
+    'atlas-02': { status: 'Online', dot: 'green', os: 'Linux · Ubuntu 24.04', slots: '2 task slots, 1 in use', seen: 'Checked in 12 seconds ago', version: 'Worker 1.4.2', accounts: [['Claude', 'Northwind Labs team plan'], ['OpenAI', 'Northwind Labs API key']], models: ['Claude Opus 5.5', 'Claude Sonnet 5.5', 'GPT-6.2 Sol'], work: [['BK-470', 'Upgrade the payments SDK', 'Running tests · northwind/payments-api']] },
+    'render-01': { status: 'Draining', dot: 'amber', os: 'Linux · Ubuntu 24.04 · GPU', slots: '1 task slot, in use', seen: 'Checked in 5 seconds ago', version: 'Worker 1.4.2', accounts: [['Claude', 'Northwind Labs team plan']], models: ['Claude Opus 5.5', 'Claude Sonnet 5.5'], work: [['BK-476', 'Product video for the spring launch', 'Rendering scene 3 of 5 · northwind/render-farm']], note: 'Finishing its current task, then takes no new work. Drain started by Priya Nair at 14:05.' },
+    'mac-mini-qa': { status: 'Offline', dot: 'red', os: 'macOS 16 · Apple silicon', slots: '1 task slot', seen: 'Last checked in 2 hours ago', version: 'Worker 1.4.1', accounts: [['Claude', 'Northwind Labs team plan']], models: ['Claude Sonnet 5.5'], work: [], note: 'Browser checks that need macOS wait until it reconnects. Make sure the Mac is awake and on the network, then run bakery-worker start in Terminal.' },
+    'old-builder': { status: 'Revoked', dot: '', os: 'Linux · Debian 12', slots: 'No task slots', seen: 'Revoked by Sam Rivera on 18 November', version: 'Worker 1.2.0', accounts: [], models: [], work: [], note: 'This machine can no longer connect or take work. Its credentials were deleted. Add it again to use it.' }
+  };
+  var order = ['mac-mini-qa', 'render-01', 'atlas-01', 'atlas-02', 'old-builder'];
+  var view = document.getElementById('view'), crumb = document.getElementById('crumb'), headRight = document.getElementById('headRight');
+  var name = q.get('machine'), adding = q.get('add') === '1';
+  var cmds = [{ label: 'Add a machine', href: 'machines.html?add=1' }].concat(order.map(function (k) { return { label: 'Open ' + k, href: 'machines.html?machine=' + k }; }));
+  BK.mount({ active: 'machines', commands: cmds, states: {
+    empty: { title: 'No machines yet', body: 'Tasks run on machines you add. Add one with a single command and it starts taking work once its checks pass.', action: 'Add a machine', href: 'machines.html?add=1' },
+    error: { title: 'Machines didn’t load', body: 'Bakery could not reach the fleet list. Machines keep running their tasks.' },
+    denied: { title: 'You can’t see machines', body: 'Only organization owners and admins manage machines. Ask Sam Rivera for access.' } } });
+  if (BK.state) return;
+  function esc(s) { return BK.esc(s); }
+  function status(m) { return '<span class="status"><span class="dot ' + m.dot + '"></span>' + m.status + '</span>'; }
+
+  function list() {
+    headRight.innerHTML = '<a class="btn btn-primary" href="machines.html?add=1">Add a machine</a>';
+    var counts = {}; order.forEach(function (k) { counts[M[k].status] = (counts[M[k].status] || 0) + 1; });
+    var filter = 'all';
+    view.innerHTML = '<h1 class="page-title">Machines</h1><p class="page-sub">' + counts.Online + ' online and taking work. mac-mini-qa is offline, so macOS browser checks wait.</p>'
+      + '<div class="toolbar"><div class="seg" role="tablist" aria-label="Filter machines">'
+      + ['all:All', 'Online:Online', 'Offline:Offline', 'Draining:Draining', 'Revoked:Revoked'].map(function (p, i) { var s = p.split(':'); return '<button type="button" data-f="' + s[0] + '"' + (i ? '' : ' class="active"') + '>' + s[1] + '</button>'; }).join('') + '</div></div>'
+      + '<div class="list" id="fleet"></div><div class="empty-state" id="none" style="display:none"><div class="empty-icon" data-icon="machine"></div><h2>No machines here</h2><p>No machine has this status right now.</p></div>';
+    var fleet = document.getElementById('fleet');
+    function draw() {
+      var shown = order.filter(function (k) { return filter === 'all' || M[k].status === filter; });
+      fleet.innerHTML = shown.map(function (k) { var m = M[k]; var work = m.work.length ? m.work[0][0] + ' ' + m.work[0][1] : (m.status === 'Online' ? 'Idle, ready for work' : m.seen);
+        return '<a class="row fleet-row" href="machines.html?machine=' + k + '"><span class="ico-muted" data-icon="machine"></span><div class="row-main"><div class="row-title">' + k + '</div><div class="row-sub">' + esc(m.os) + ' · ' + esc(work) + '</div></div><div class="row-meta">' + status(m) + '<span class="chev" data-icon="chevron"></span></div></a>'; }).join('');
+      document.getElementById('none').style.display = shown.length ? 'none' : '';
+      BK.hydrate(view);
+    }
+    view.querySelectorAll('[data-f]').forEach(function (b) { b.addEventListener('click', function () { filter = b.dataset.f; view.querySelectorAll('[data-f]').forEach(function (x) { x.classList.toggle('active', x === b); }); draw(); }); });
+    draw();
+    BK.listKeys('.fleet-row', function (r) { location.href = r.getAttribute('href'); });
+  }
+
+  function detail(k) {
+    var m = M[k];
+    crumb.innerHTML = '<a href="machines.html">Machines</a> / ' + esc(k);
+    if (!m) { view.innerHTML = '<div class="empty-state"><div class="empty-icon" data-icon="machine"></div><h2>No machine called ' + esc(k) + '</h2><p>It may have been removed. Check the name or go back to the fleet.</p><a class="btn btn-secondary" href="machines.html">See all machines</a></div>'; BK.hydrate(view); return; }
+    function draw() {
+      var acts = '';
+      if (m.status === 'Online') acts = '<button type="button" class="btn btn-secondary" data-act="drain">Drain</button><button type="button" class="btn btn-quiet" data-act="revoke">Revoke</button>';
+      else if (m.status === 'Draining') acts = '<button type="button" class="btn btn-secondary" data-act="resume">Stop draining</button><button type="button" class="btn btn-quiet" data-act="revoke">Revoke</button>';
+      else if (m.status === 'Offline') acts = '<button type="button" class="btn btn-secondary" data-act="copy">Copy start command</button><button type="button" class="btn btn-quiet" data-act="revoke">Revoke</button>';
+      else acts = '<a class="btn btn-secondary" href="machines.html?add=1">Add a machine</a>';
+      headRight.innerHTML = '';
+      var noteCls = m.status === 'Offline' ? 'notice danger' : 'notice';
+      view.innerHTML = '<div class="title-row"><div><h1 class="page-title">' + esc(k) + '</h1><p class="page-sub">' + status(m) + ' · ' + esc(m.seen) + '</p></div></div>'
+        + (m.note ? '<div class="' + noteCls + '"><span data-icon="' + (m.status === 'Offline' ? 'warn' : 'info') + '"></span><span>' + esc(m.note) + '</span></div>' : '')
+        + '<section class="section"><h2 class="section-title">Current work</h2>' + (m.work.length ? '<div class="list">' + m.work.map(function (w) { return '<a class="row" href="tasks.html?task=' + w[0] + '"><span class="ico-blue" data-icon="running"></span><div class="row-main"><div class="row-title">' + w[0] + ' ' + esc(w[1]) + '</div><div class="row-sub">' + esc(w[2]) + '</div></div><span class="row-meta" data-icon="chevron"></span></a>'; }).join('') + '</div>' : '<p class="card-text">' + (m.status === 'Revoked' ? 'None. Revoked machines take no work.' : m.status === 'Offline' ? 'None. Queued tasks go to other machines; macOS-only checks wait.' : 'Idle. The next queued task can run here.') + '</p>') + '</section>'
+        + '<section class="section"><h2 class="section-title">Accounts</h2>' + (m.accounts.length ? '<div class="list">' + m.accounts.map(function (a) { return '<div class="row"><span class="ico-green" data-icon="check"></span><div class="row-main"><div class="row-title">' + esc(a[0]) + '</div><div class="row-sub">' + esc(a[1]) + '</div></div></div>'; }).join('') + '</div>' : '<p class="card-text">No accounts. Its sign-ins were removed when it was revoked.</p>') + '</section>'
+        + '<section class="section"><h2 class="section-title">Models it can run</h2>' + (m.models.length ? '<p class="card-text">' + m.models.map(esc).join(', ') + '</p>' : '<p class="card-text">None.</p>') + '</section>'
+        + '<section class="section"><h2 class="section-title">Machine</h2><dl class="kv"><dt>System</dt><dd>' + esc(m.os) + '</dd><dt>Capacity</dt><dd>' + esc(m.slots) + '</dd><dt>Worker</dt><dd>' + esc(m.version) + '</dd><dt>Owner</dt><dd>Northwind Labs</dd></dl></section>'
+        + '<div class="actions-end">' + acts + '</div>';
+      BK.hydrate(view);
+    }
+    view.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act]'); if (!b) return; var a = b.dataset.act;
+      if (a === 'drain') BK.confirm({ title: 'Drain ' + k + '?', body: 'It finishes ' + (m.work.length ? m.work[0][0] : 'its current work') + ', then takes no new tasks. Queued tasks go to other machines. You can stop draining at any time.', ok: 'Drain' }).then(function (y) { if (!y) return; m.status = 'Draining'; m.dot = 'amber'; m.note = 'Finishing its current task, then takes no new work. Drain started by Sam Rivera just now.'; draw(); BK.toast(k + ' is draining'); });
+      else if (a === 'resume') { m.status = 'Online'; m.dot = 'green'; m.note = ''; draw(); BK.toast(k + ' takes new work again'); }
+      else if (a === 'copy') BK.toast('Copied: bakery-worker start');
+      else if (a === 'revoke') BK.confirm({ title: 'Revoke ' + k + '?', body: 'It disconnects now and can never reconnect. ' + (m.work.length ? m.work[0][0] + ' stops and goes back to the queue. ' : '') + 'Its credentials and account sign-ins are deleted. To use it again you add it as a new machine.', ok: 'Revoke machine' }).then(function (y) { if (!y) return; m.status = 'Revoked'; m.dot = ''; m.work = []; m.accounts = []; m.models = []; m.seen = 'Revoked by Sam Rivera just now'; m.note = 'This machine can no longer connect or take work. Its credentials were deleted.'; draw(); BK.toast(k + ' revoked'); });
+    });
+    draw();
+  }
+
+  function wizard() {
+    crumb.innerHTML = '<a href="machines.html">Machines</a> / Add a machine';
+    headRight.innerHTML = '';
+    var st = { step: 1, name: '', fixed: false };
+    var checks = [['Connected', 'The machine reached Bakery and paired with Northwind Labs.'], ['Worker up to date', 'Worker 1.4.2 is installed.'], ['Git can reach your repositories', 'Read access to northwind/payments-api, storefront, api and render-farm.'], ['Docker is running', 'Tasks run in containers on this machine.', 'fail'], ['Model accounts signed in', 'Claude and OpenAI sign-ins work from this machine.']];
+    function steps() { return '<div class="steps">' + ['Name it', 'Run one command', 'Checks'].map(function (s, i) { var n = i + 1; return '<span class="' + (n === st.step ? 'on' : n < st.step ? 'done' : '') + '">' + n + '. ' + s + '</span>'; }).join('') + '</div>'; }
+    function draw() {
+      var h = '<h1 class="page-title">Add a machine</h1><p class="page-sub">A machine runs tasks for Northwind Labs. It takes work only after every check passes.</p>' + steps();
+      if (st.step === 1) h += '<form id="f1" novalidate><div class="field"><label class="label" for="mname">Machine name</label><input class="input" id="mname" autocomplete="off" placeholder="atlas-03" value="' + esc(st.name) + '"><span class="help">Lowercase letters, numbers and dashes. Shown in the fleet and on tasks.</span><span class="error-text" id="nerr" hidden></span></div><div class="actions-end"><button class="btn btn-primary" type="submit">Continue</button><a class="btn btn-quiet" href="machines.html">Cancel</a></div></form>';
+      else if (st.step === 2) h += '<p class="card-text" style="margin-bottom:10px">Open a terminal on the machine (SSH into a server, or Terminal on a Mac) and paste this. It installs the worker, pairs the machine as <b>' + esc(st.name) + '</b> and starts its service. Needs Node.js 24.</p><div class="code"><code>npx bakery-worker setup --name ' + esc(st.name) + ' --org northwind</code><button type="button" class="btn btn-quiet" data-w="copy"><span data-icon="copy"></span>Copy</button></div><p class="help" style="margin-top:8px">It asks for a one-use pairing code. Yours is <span class="mono">7KQ-4MZ</span> and expires in 10 minutes.</p><div class="actions-end"><button type="button" class="btn btn-primary" data-w="listen">I ran it, start checking</button><button type="button" class="btn btn-quiet" data-w="back">Back</button></div>';
+      else {
+        h += '<p class="card-text" id="ckhead" style="margin-bottom:6px">Listening for ' + esc(st.name) + '. Keep the terminal open; this page updates on its own.</p><ul class="check-list" id="cl">' + checks.map(function (c, i) { return '<li data-i="' + i + '"><span class="ico-muted" data-icon="clock"></span><div><div>' + esc(c[0]) + '</div><div class="help">Waiting</div></div></li>'; }).join('') + '</ul><div class="actions-end" id="wend"><a class="btn btn-quiet" href="machines.html">Leave and finish later</a></div>';
+      }
+      view.innerHTML = h; BK.hydrate(view);
+      if (st.step === 1) { var inp = document.getElementById('mname'); inp.focus(); document.getElementById('f1').addEventListener('submit', function (e) { e.preventDefault(); var v = inp.value.trim(), err = document.getElementById('nerr'), msg = '';
+        if (!v) msg = 'Give the machine a name.'; else if (!/^[a-z0-9-]+$/.test(v)) msg = 'Use only lowercase letters, numbers and dashes.'; else if (M[v]) msg = v + ' is already in the fleet. Pick another name.';
+        if (msg) { err.textContent = msg; err.hidden = false; inp.setAttribute('aria-invalid', 'true'); return; } st.name = v; st.step = 2; draw(); }); }
+      if (st.step === 3) run(0);
+    }
+    function setRow(i, kind, text, extra) { var li = document.querySelector('#cl li[data-i="' + i + '"]'); if (!li) return; var ic = { run: ['ico-blue', 'running', ' spin'], ok: ['ico-green', 'check', ''], fail: ['ico-red', 'fail', ''] }[kind];
+      li.innerHTML = '<span class="' + ic[0] + '">' + BK.icon(ic[1], ic[2]) + '</span><div><div>' + esc(checks[i][0]) + '</div><div class="help">' + esc(text) + '</div>' + (extra || '') + '</div>'; }
+    function run(i) {
+      if (i >= checks.length) { document.getElementById('ckhead').innerHTML = '<span class="status"><span class="dot green"></span>Ready</span> ' + esc(st.name) + ' passed every check and can take work now.'; document.getElementById('wend').innerHTML = '<button type="button" class="btn btn-primary" data-w="done">Open ' + esc(st.name) + '</button><a class="btn btn-quiet" href="machines.html">Back to machines</a>'; return; }
+      setRow(i, 'run', 'Checking…');
+      setTimeout(function () {
+        if (!document.getElementById('cl')) return;
+        if (checks[i][2] === 'fail' && !st.fixed) { setRow(i, 'fail', 'Docker is installed but not running, so tasks can’t start.', '<div class="fix"><div class="help" style="margin-bottom:6px">On the machine, run this, then check again:</div><div class="code"><code>sudo systemctl enable --now docker</code><button type="button" class="btn btn-quiet" data-w="copyfix"><span data-icon="copy"></span>Copy</button></div><div class="actions-end" style="margin-top:10px"><button type="button" class="btn btn-secondary" data-w="retry">Check again</button></div></div>'); BK.hydrate(view); document.getElementById('ckhead').textContent = 'One check failed. Fix it on the machine; the passed checks stay passed.'; return; }
+        setRow(i, 'ok', checks[i][1]); run(i + 1);
+      }, 900);
+    }
+    view.addEventListener('click', function (e) { var b = e.target.closest('[data-w]'); if (!b) return; var w = b.dataset.w;
+      if (w === 'copy') BK.toast('Command copied'); else if (w === 'copyfix') BK.toast('Fix copied');
+      else if (w === 'back') { st.step = 1; draw(); } else if (w === 'listen') { st.step = 3; draw(); }
+      else if (w === 'retry') { st.fixed = true; document.getElementById('ckhead').textContent = 'Checking again…'; run(3); }
+      else if (w === 'done') { M[st.name] = { status: 'Online', dot: 'green', os: 'Linux · Ubuntu 24.04', slots: '2 task slots, none in use', seen: 'Checked in just now', version: 'Worker 1.4.2', accounts: [['Claude', 'Northwind Labs team plan'], ['OpenAI', 'Northwind Labs API key']], models: ['Claude Opus 5.5', 'Claude Sonnet 5.5', 'GPT-6.2 Sol'], work: [] }; history.replaceState(null, '', 'machines.html?machine=' + st.name); var nv = view.cloneNode(false); view.parentNode.replaceChild(nv, view); view = nv; detail(st.name); } });
+    draw();
+  }
+
+  if (adding) wizard(); else if (name) detail(name); else list();
+})();
+</script>
+</body>
+</html>

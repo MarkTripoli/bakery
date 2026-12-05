@@ -263,7 +263,6 @@ Deno.test("a poll answer maps to confirmed, still running or a fixed failure, an
     const [answer, failureCode] of [
       [{ state: "failed" }, "async_poll_failed"],
       [{ state: "canceled" }, "async_poll_canceled"],
-      [{ state: "failed", message: "remote text" }, "async_poll_invalid"],
       [{ state: "finished" }, "async_poll_invalid"],
       [null, "async_poll_invalid"],
       [
@@ -274,6 +273,11 @@ Deno.test("a poll answer maps to confirmed, still running or a fixed failure, an
   ) {
     assertEquals(pollVerdict(answer), { status: "failed", failureCode });
   }
+  assertEquals(pollVerdict({ state: "failed", message: "remote text" }), {
+    status: "failed",
+    failureCode: "async_poll_failed",
+    providerMessage: "remote text",
+  });
 });
 
 Deno.test("a failed poll fails the confirmation with its code and sends no write", async () => {

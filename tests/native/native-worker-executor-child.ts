@@ -15,12 +15,13 @@ const pauseAtCrashWindow = async (phase: string): Promise<void> => {
     markerPath,
     JSON.stringify({ phase, pid: Deno.pid }),
   );
+  setInterval(() => undefined, 1000);
   await new Promise(() => undefined);
 };
 
 const script = crashWindow === "after-remove" ? "Deno.exit(0);" : [
   "await Deno.stdout.write(new TextEncoder().encode(JSON.stringify({ pid: Deno.pid })));",
-  "await new Promise(() => {});",
+  "setInterval(() => {}, 1000);",
 ].join("\n");
 const action: NativeActionDefinition = {
   action: "harness.implement",

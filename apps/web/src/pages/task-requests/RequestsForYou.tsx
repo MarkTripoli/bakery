@@ -60,8 +60,10 @@ function TaskRequests(props: Props) {
   const requests = visibleRequests(
     reads.flatMap((read) => read.data?.requests ?? []),
   );
-  const runsFailed = runs.isError && failureStatus(runs.error) !== 403;
-  const failed = runsFailed || reads.some((read) => read.isError)
+  const runsFailed = runs.isError && runs.data === undefined &&
+    failureStatus(runs.error) !== 403;
+  const failed = runsFailed ||
+      reads.some((read) => read.isError && read.data === undefined)
     ? (
       <UI.InlineNotice tone="warning">
         <UI.Stack gap="compact">

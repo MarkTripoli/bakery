@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Projects and repositories</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb"><a href="settings.html">Settings</a> / Projects</div>
+      <div class="header-right" data-state-hide><button type="button" class="btn btn-primary" data-sheet="connect">Connect a repository</button></div>
+    </header>
+    <div class="page-scroll"><div class="page-inner" data-state-region>
+      <h1 class="page-title">Projects and repositories</h1>
+      <p class="page-sub" id="sub"></p>
+      <div id="projects"></div>
+    </div></div>
+  </main>
+</div>
+<aside class="sheet" id="connect" aria-label="Connect a repository">
+  <div class="sheet-head"><span>Connect a repository</span><button type="button" class="btn btn-quiet" data-sheet-close aria-label="Close"><span data-icon="close"></span></button></div>
+  <div class="sheet-body" id="connectBody"></div>
+</aside>
+<style>
+.project { margin-bottom: 28px; }
+.project-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.project-head h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--ink-primary); }
+.repo-row .chev { transition: transform 140ms ease; color: var(--ink-ghost); display: flex; }
+.repo-row[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.repo-body { padding: 6px 8px 18px 34px; border-bottom: 1px solid var(--border-hairline); }
+.repo-body h3 { margin: 14px 0 6px; font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+.ready-list { list-style: none; margin: 0; padding: 0; }
+.ready-list li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 12.5px; color: var(--ink-secondary); }
+.ready-list li > span:first-child { display: flex; padding-top: 2px; }
+.ready-list .fixline { margin-top: 6px; display: flex; gap: 8px; flex-wrap: wrap; }
+.rules-table td:last-child { white-space: nowrap; }
+.pick { display: flex; flex-direction: column; }
+.pick label { display: flex; align-items: center; gap: 10px; padding: 10px 6px; border-bottom: 1px solid var(--border-hairline); font-size: 12.5px; cursor: pointer; min-height: 44px; }
+.pick input { accent-color: var(--accent); }
+.pick .muted { margin-left: auto; font-size: 11.5px; }
+@media (max-width: 760px) { .repo-body { padding-left: 8px; } }
+</style>
+<script src="assets/shell.js"></script>
+<script>
+BK.mount({ active: 'settings', commands: [{ label: 'Connect a repository', run: function () { BK.sheet('connect'); } }], states: {
+  empty: { title: 'No repositories connected', body: 'Connect a GitHub repository so Bakery can plan, build and open pull requests in it.', action: 'Connect a repository', href: 'projects.html' },
+  error: { title: 'Projects didn’t load', body: 'Bakery could not read your projects. Repository settings and running work are unchanged.' },
+  denied: { title: 'You can’t manage projects', body: 'Only organization owners and admins connect repositories and change their rules. Ask Sam Rivera.' } } });
+(function () {
+  var box = document.getElementById('projects'); if (!box) return;
+  var RULES = [['Require approval before merge', 'Locked by organization', 'A person approves before Bakery merges.'], ['Require independent review', 'Organization default', 'The Reviewer agent checks every change.']];
+  var data = [
+    { name: 'Payments', repos: [
+      { id: 'payments-api', name: 'northwind/payments-api', branch: 'main', role: 'Backend', checks: ['test', 'lint', 'typecheck'], ready: [['ok', 'Bakery GitHub app installed'], ['ok', 'Default branch main is protected'], ['ok', 'Required checks found: test, lint, typecheck'], ['ok', 'A machine can build it (atlas-01, atlas-02)']] },
+      { id: 'storefront', name: 'northwind/storefront', branch: 'main', role: 'Web app', checks: ['test', 'build', 'browser checks'], ready: [['ok', 'Bakery GitHub app installed'], ['ok', 'Default branch main is protected'], ['ok', 'Required checks found: test, build, browser checks'], ['warn', 'Browser checks need macOS, and mac-mini-qa is offline', 'machines.html?machine=mac-mini-qa', 'See mac-mini-qa']] } ] },
+    { name: 'Platform', repos: [
+      { id: 'api', name: 'northwind/api', branch: 'main', role: 'Backend', checks: ['test', 'lint'], ready: [['ok', 'Bakery GitHub app installed'], ['ok', 'Default branch main is protected'], ['ok', 'Required checks found: test, lint'], ['ok', 'A machine can build it (atlas-01, atlas-02)']] } ] },
+    { name: 'Media', repos: [
+      { id: 'render-farm', name: 'northwind/render-farm', branch: 'main', role: 'Rendering', checks: [], ready: [['ok', 'Bakery GitHub app installed'], ['fail', 'Default branch main is not protected. Bakery won’t merge into it until it is.', 'protect', 'Protect main in GitHub'], ['fail', 'No required checks. Add at least one so Bakery knows a change works.', 'checks', 'Add a required check'], ['ok', 'A machine can build it (render-01, GPU)']] } ] }
+  ];
+  var open = {};
+  function readyCount(r) { return r.ready.filter(function (x) { return x[0] !== 'ok'; }).length; }
+  function stat(r) { var n = readyCount(r), fail = r.ready.some(function (x) { return x[0] === 'fail'; });
+    return n === 0 ? '<span class="status"><span class="dot green"></span>Ready</span>' : fail ? '<span class="status"><span class="dot red"></span>' + n + ' to fix</span>' : '<span class="status"><span class="dot amber"></span>Ready, 1 warning</span>'; }
+  function body(r) {
+    var ic = { ok: ['ico-green', 'check'], warn: ['ico-amber', 'warn'], fail: ['ico-red', 'fail'] };
+    return '<div class="repo-body"><h3>Readiness</h3><ul class="ready-list">' + r.ready.map(function (x, i) { var c = ic[x[0]]; var fix = x[2] ? '<div class="fixline">' + (x[2].indexOf('.html') > -1 ? '<a class="btn btn-secondary" href="' + x[2] + '">' + x[3] + '</a>' : '<button type="button" class="btn btn-secondary" data-fix="' + x[2] + '" data-repo="' + r.id + '" data-i="' + i + '">' + x[3] + '</button>') + '</div>' : '';
+      return '<li><span class="' + c[0] + '">' + BK.icon(c[1]) + '</span><div>' + BK.esc(x[1]) + fix + '</div></li>'; }).join('') + '</ul>'
+      + '<h3>Rules</h3><div class="table-wrap"><table class="table stack rules-table"><thead><tr><th>Rule</th><th>Source</th></tr></thead><tbody>' + RULES.map(function (u) { return '<tr><td class="primary">' + u[0] + '<div class="help">' + u[2] + '</div></td><td>' + u[1] + '</td></tr>'; }).join('') + '</tbody></table></div>'
+      + '<h3>Required checks</h3><p class="card-text">' + (r.checks.length ? 'Bakery waits for ' + r.checks.map(function (c) { return '<span class="mono">' + c + '</span>'; }).join(', ') + ' to pass on every pull request.' : 'None yet. Tasks can run, but nothing merges until a check is required.') + '</p>'
+      + '<div class="card-actions"><button type="button" class="btn btn-quiet" data-act="edit" data-repo="' + r.id + '">Change rules</button><button type="button" class="btn btn-quiet" data-act="disconnect" data-repo="' + r.id + '">Disconnect</button></div></div>';
+  }
+  function draw() {
+    var all = [], fix = 0; data.forEach(function (p) { p.repos.forEach(function (r) { all.push(r); if (r.ready.some(function (x) { return x[0] === 'fail'; })) fix++; }); });
+    document.getElementById('sub').textContent = all.length + ' repositories in ' + data.length + ' projects. ' + (fix ? fix + (fix === 1 ? ' needs' : ' need') + ' a fix before Bakery can merge into it.' : 'All are ready.');
+    box.innerHTML = data.filter(function (p) { return p.repos.length; }).map(function (p) { return '<section class="project"><div class="project-head"><h2>' + BK.esc(p.name) + '</h2><span class="muted">' + p.repos.length + (p.repos.length === 1 ? ' repository' : ' repositories') + '</span></div><div class="list">'
+      + p.repos.map(function (r) { return '<button type="button" class="row repo-row" data-open="' + r.id + '" aria-expanded="' + !!open[r.id] + '"><span class="chev">' + BK.icon('chevron') + '</span><span class="ico-muted">' + BK.icon('branch') + '</span><div class="row-main"><div class="row-title">' + r.name + '</div><div class="row-sub">' + r.role + ' · default branch ' + r.branch + '</div></div><div class="row-meta">' + stat(r) + '</div></button>' + (open[r.id] ? body(r) : ''); }).join('') + '</div></section>'; }).join('');
+  }
+  function find(id) { var f; data.forEach(function (p) { p.repos.forEach(function (r) { if (r.id === id) f = { p: p, r: r }; }); }); return f; }
+  box.addEventListener('click', function (e) {
+    var o = e.target.closest('[data-open]'); if (o) { open[o.dataset.open] = !open[o.dataset.open]; draw(); return; }
+    var f = e.target.closest('[data-fix]');
+    if (f) { var hit = find(f.dataset.repo), r = hit.r, i = +f.dataset.i;
+      if (f.dataset.fix === 'protect') { r.ready[i] = ['ok', 'Default branch main is protected']; BK.toast('Checked again: main is protected now'); }
+      else { r.checks = ['render smoke test']; r.ready[i] = ['ok', 'Required checks found: render smoke test']; BK.toast('Required check added: render smoke test'); }
+      draw(); return; }
+    var a = e.target.closest('[data-act]'); if (!a) return; var h = find(a.dataset.repo);
+    if (a.dataset.act === 'edit') BK.toast('Would open the rules for ' + h.r.name + '. Require approval before merge is locked by the organization.');
+    else BK.confirm({ title: 'Disconnect ' + h.r.name + '?', body: 'Bakery stops taking work in it and running tasks there are cancelled. Its pull requests and history stay in GitHub. You can connect it again later.', ok: 'Disconnect' }).then(function (y) { if (!y) return; var idx = h.p.repos.indexOf(h.r); h.p.repos.splice(idx, 1); draw(); BK.toast(h.r.name + ' disconnected', 'Undo', function () { h.p.repos.splice(idx, 0, h.r); draw(); }); });
+  });
+  var cb = document.getElementById('connectBody');
+  var avail = [['northwind/docs', 'Updated 2 days ago'], ['northwind/mobile-app', 'Updated today'], ['northwind/infra', 'Archived', true]];
+  function connectStep1(err) {
+    cb.innerHTML = '<p class="card-text" style="margin-bottom:12px">Repositories the Bakery GitHub app can see in northwind. Choose one.</p><div class="pick">' + avail.map(function (r, i) { return '<label><input type="radio" name="repo" value="' + i + '"' + (r[2] ? ' disabled' : '') + '><span>' + r[0] + '</span><span class="muted">' + (r[2] ? 'Archived, can’t take work' : r[1]) + '</span></label>'; }).join('') + '</div>'
+      + '<div class="field" style="margin-top:16px"><label class="label" for="proj">Project</label><select class="select input" id="proj">' + data.map(function (p, i) { return '<option value="' + i + '">' + BK.esc(p.name) + '</option>'; }).join('') + '</select><span class="help">Repositories in one project can be changed together by one task.</span></div>'
+      + (err ? '<p class="error-text" style="margin-bottom:10px">' + err + '</p>' : '')
+      + '<div class="card-actions"><button type="button" class="btn btn-primary" id="cgo">Connect and check</button><button type="button" class="btn btn-quiet" data-sheet-close-x>Cancel</button></div>'
+      + '<p class="help" style="margin-top:14px">Not listed? <button type="button" class="btn btn-quiet" id="gh" style="height:auto;padding:0;color:var(--accent)">Give the GitHub app access to more repositories</button></p>';
+    document.getElementById('cgo').onclick = function () { var c = cb.querySelector('input[name=repo]:checked'); if (!c) return connectStep1('Choose a repository to connect.'); connectStep2(+c.value, +document.getElementById('proj').value); };
+    cb.querySelector('[data-sheet-close-x]').onclick = BK.closeSheet;
+    document.getElementById('gh').onclick = function () { BK.toast('Would open GitHub to change which repositories the app can see'); };
+  }
+  function connectStep2(ri, pi) {
+    var name = avail[ri][0], items = ['Bakery GitHub app installed', 'Default branch main is protected', 'Required checks found: test, build', 'A machine can build it (atlas-01, atlas-02)'];
+    cb.innerHTML = '<p class="card-text" style="margin-bottom:8px">Checking <b>' + name + '</b>…</p><ul class="ready-list" id="ck">' + items.map(function (t) { return '<li><span class="ico-muted">' + BK.icon('clock') + '</span><div>' + t + '</div></li>'; }).join('') + '</ul><div class="card-actions" id="cend"></div>';
+    var lis = cb.querySelectorAll('#ck li');
+    items.forEach(function (t, i) { setTimeout(function () { if (lis[i].isConnected) lis[i].firstChild.outerHTML = '<span class="ico-green">' + BK.icon('check') + '</span>'; if (i === items.length - 1 && lis[i].isConnected) { cb.querySelector('p').innerHTML = '<span class="status"><span class="dot green"></span>Ready</span> ' + name + ' can take work.'; var end = document.getElementById('cend'); end.innerHTML = '<button type="button" class="btn btn-primary">Done</button>'; end.firstChild.onclick = function () { var id = name.split('/')[1]; avail.splice(ri, 1); data[pi].repos.push({ id: id, name: name, branch: 'main', role: 'Not set', checks: ['test', 'build'], ready: items.map(function (x) { return ['ok', x]; }) }); open[id] = true; draw(); BK.closeSheet(); BK.toast(name + ' connected to ' + data[pi].name); connectStep1(); }; } }, 600 * (i + 1)); });
+  }
+  connectStep1();
+  draw();
+})();
+</script>
+</body>
+</html>

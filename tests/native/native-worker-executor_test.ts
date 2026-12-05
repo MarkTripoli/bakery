@@ -37,8 +37,10 @@ function wait(milliseconds: number): Promise<void> {
   return promise;
 }
 
+const CHILD_START_LIMIT_MS = 60_000;
+
 async function waitForFile(path: string): Promise<void> {
-  const deadline = Date.now() + 5_000;
+  const deadline = Date.now() + CHILD_START_LIMIT_MS;
   while (Date.now() < deadline) {
     try {
       await Deno.stat(path);
@@ -207,7 +209,7 @@ async function recoverCrashWindow(
       crashWindow === "after-create",
     );
     worker.kill("SIGKILL");
-    await worker.status;
+    assertEquals((await worker.status).signal, "SIGKILL");
     await createNativeExecutor({
       cgroupRoot: cgroupRoot!,
       stateDir: directory,
@@ -868,8 +870,12 @@ nativeTest(
       const identity = JSON.parse(
         await Deno.readTextFile(`${sidecarDirectory}/${sidecars[0]}`),
       ) as { cgroupPath: string };
+      assert(
+        (await Deno.readTextFile(`${identity.cgroupPath}/cgroup.events`))
+          .includes("populated 1"),
+      );
       worker.kill("SIGKILL");
-      await worker.status;
+      assertEquals((await worker.status).signal, "SIGKILL");
       await createNativeExecutor({
         cgroupRoot: cgroupRoot!,
         stateDir: directory,

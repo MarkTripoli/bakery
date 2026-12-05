@@ -42,6 +42,7 @@ import type {
   BatchListResponse,
   BatchResponse,
   BatchStartableResponse,
+  BlobUploadLimits,
   BrowserSessionList,
   CheckRunListResponse,
   ConnectedClientList,
@@ -138,6 +139,7 @@ import type {
   RunControlCapabilities,
   RunDeliveryResponse,
   RunListResponse,
+  RunMediaResponse,
   RunPreviewResponse,
   RunRequestsResponse,
   RunResponse,
@@ -1601,6 +1603,34 @@ export function runQueryOptions(
   });
 }
 
+export function runMediaQueryOptions(
+  client: Pick<BakeryApiClient, "readRunMedia">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<RunMediaResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runs.media", { runId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.readRunMedia({
+          organizationId: scope.organizationId,
+          runId,
+          signal,
+        }),
+      );
+    },
+    enabled: Boolean(scope.organizationId) && runId !== "",
+    retry: retryNetworkOnce,
+    refetchInterval: (query) =>
+      query.state.data?.stages.some((stage) => stage.state === "running")
+        ? 5000
+        : false,
+  });
+}
+
 export function stepGivenQueryOptions(
   client: Pick<BakeryApiClient, "readStepGiven">,
   scope: ApiScope,
@@ -2026,6 +2056,24 @@ export function artifactsListQueryOptions(
           organizationId: scope.organizationId,
           signal,
         }),
+      );
+    },
+    retry: retryNetworkOnce,
+  });
+}
+
+export function uploadLimitsQueryOptions(
+  client: Pick<BakeryApiClient, "files">,
+  scope: ApiScope,
+) {
+  return queryOptions<BlobUploadLimits, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "blobUploads.limits", {}),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.files.uploadLimits(scope.organizationId, signal),
       );
     },
     retry: retryNetworkOnce,

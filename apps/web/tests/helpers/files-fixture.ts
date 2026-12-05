@@ -92,6 +92,8 @@ export type Entry = {
   artifactId?: number | null;
   contentRemoved?: boolean;
   pinned?: boolean;
+  durationMs?: number | null;
+  madeByStepKey?: string | null;
   canAddFiles?: boolean;
   version?: number;
 };
@@ -183,7 +185,7 @@ export const TREE: Entry[] = [
     name: "plan.md",
     kind: "file",
     policy: "record",
-    kindName: "Plan",
+    kindName: "plan",
     mediaType: "text/markdown",
     sizeBytes: 4200,
     artifactId: 700,
@@ -216,7 +218,7 @@ export const TREE: Entry[] = [
     name: "notes.txt",
     kind: "file",
     policy: "record",
-    kindName: "Note",
+    kindName: "note",
     mediaType: "text/plain",
     sizeBytes: 5_000_000,
     updatedAt: "2026-01-04T10:00:00.000Z",
@@ -228,7 +230,7 @@ export const TREE: Entry[] = [
     name: "diagram.png",
     kind: "file",
     policy: "record",
-    kindName: "Image",
+    kindName: "image",
     mediaType: "image/png",
     sizeBytes: 90,
     updatedAt: "2026-01-04T11:00:00.000Z",
@@ -240,7 +242,7 @@ export const TREE: Entry[] = [
     name: "old.md",
     kind: "file",
     policy: "record",
-    kindName: "Note",
+    kindName: "note",
     mediaType: "text/markdown",
     sizeBytes: 300,
     contentRemoved: true,
@@ -253,7 +255,7 @@ export const TREE: Entry[] = [
     name: "broken.md",
     kind: "file",
     policy: "record",
-    kindName: "Note",
+    kindName: "note",
     mediaType: "text/markdown",
     sizeBytes: 300,
     updatedAt: "2026-01-04T13:00:00.000Z",
@@ -364,6 +366,8 @@ const item = (entry: Entry) => ({
   canAddFiles: entry.canAddFiles ?? false,
   version: entry.version ?? 1,
   updatedAt: entry.updatedAt ?? STAMP,
+  durationMs: entry.durationMs ?? null,
+  madeByStepKey: entry.madeByStepKey ?? null,
 });
 
 /** Stubs the session and the four files reads; returns what was asked. */

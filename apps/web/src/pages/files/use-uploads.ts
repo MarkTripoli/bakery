@@ -21,6 +21,13 @@ const connection: Connection = {
   watch: (changed) => onlineManager.subscribe(changed),
 };
 
+export function attachmentUploads(
+  files: BakeryApiClient["files"],
+  organizationId: string,
+): Uploads {
+  return new Uploads({ files, organizationId, connection, saved: () => {} });
+}
+
 const stores = new WeakMap<
   QueryScopeController,
   { readonly scope: ProtectedScope; readonly uploads: Uploads }

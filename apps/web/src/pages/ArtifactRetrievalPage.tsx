@@ -10,6 +10,7 @@ import {
   type ArtifactResponse,
   type ArtifactVersionResponse,
   authProblemCode,
+  isUnverifiedAnswer,
 } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { useLiveConnection } from "../api/use-live-events.ts";
@@ -57,6 +58,8 @@ import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 
 const MAX_EXTRACTION_BYTES = 65_536;
+
+class UnverifiedDownload extends Error {}
 /** Session Problems meaning "authenticate again", not "this artifact failed". */
 const SESSION_FAILURE_CODES: Record<string, true> = {
   AUTH_REQUIRED: true,
@@ -206,7 +209,9 @@ export function ArtifactRetrievalPage(
   // The bytes and the record disagree: the page must not offer to save them
   // either, so the preview tells this controller and the button goes away.
   const [digestMismatch, setDigestMismatch] = useState(false);
-  const [downloadError, setDownloadError] = useState(false);
+  const [downloadError, setDownloadError] = useState<
+    false | "unverified" | "failed"
+  >(false);
   const [startByteInput, setStartByteInput] = useState("0");
   const [extractionInput, setExtractionInput] = useState<
     {
@@ -666,7 +671,11 @@ export function ArtifactRetrievalPage(
         expectedSha256: selectedVersion.sha256.toLowerCase(),
         signal: controller.signal,
       });
-      if (!result.ok) throw result.error;
+      if (!result.ok) {
+        throw isUnverifiedAnswer(result.error)
+          ? new UnverifiedDownload()
+          : result.error;
+      }
       if (request !== downloadRequest.current) return;
       const content = result.data;
       if (
@@ -675,7 +684,7 @@ export function ArtifactRetrievalPage(
         content.contentLength !== selectedVersion.sizeBytes ||
         content.content.byteLength !== selectedVersion.sizeBytes
       ) {
-        throw new Error("ARTIFACT_DOWNLOAD_DIGEST_MISMATCH");
+        throw new UnverifiedDownload();
       }
       const blob = new Blob([content.content.buffer as ArrayBuffer], {
         type: content.contentType,
@@ -693,10 +702,12 @@ export function ArtifactRetrievalPage(
       anchor.remove();
       globalThis.setTimeout(() => URL.revokeObjectURL(href), 0);
       setDownloadState("success");
-    } catch {
+    } catch (error) {
       if (request !== downloadRequest.current) return;
       setDownloadState("idle");
-      setDownloadError(true);
+      setDownloadError(
+        error instanceof UnverifiedDownload ? "unverified" : "failed",
+      );
     } finally {
       if (downloadAbort.current === controller) downloadAbort.current = null;
     }
@@ -782,7 +793,11 @@ export function ArtifactRetrievalPage(
         {downloadError
           ? (
             <UI.InlineNotice tone="error">
-              {translate("artifact.retrieval.downloadFailed")}
+              {translate(
+                downloadError === "unverified"
+                  ? "artifact.retrieval.downloadFailed"
+                  : "files.action.downloadFailed",
+              )}
             </UI.InlineNotice>
           )
           : downloadState === "success"

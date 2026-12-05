@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Library</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb" id="crumb">Library</div>
+      <div class="header-right" data-state-hide><div class="seg" role="tablist" aria-label="Library sections" id="tabs">
+        <button type="button" role="tab" data-tab="workflows">Workflows</button><button type="button" role="tab" data-tab="skills">Skills</button><button type="button" role="tab" data-tab="agents">Agents</button><button type="button" role="tab" data-tab="evaluations">Evaluations</button>
+      </div></div>
+    </header>
+    <div class="page-scroll"><div class="page-inner" data-state-region>
+
+      <section class="view" data-view="workflows">
+        <div class="title-row"><div><h1 class="page-title">Workflows</h1><p class="page-sub">The steps a task runs through. Built-in workflows are locked; make a copy to change one.</p></div><a class="btn btn-primary" href="workflow.html?new=1">New workflow</a></div>
+        <h2 class="section-title">Your organization</h2>
+        <div class="list">
+          <a class="row" href="workflow.html"><span class="ico-blue" data-icon="branch"></span><div class="row-main"><div class="row-title">Plan, build, review, ship</div><div class="row-sub">Version 7 · edited by Priya Nair 2 days ago · used by 6 running tasks</div></div><span class="row-meta">Edit</span></a>
+          <a class="row" href="workflow.html?workflow=hotfix"><span class="ico-blue" data-icon="branch"></span><div class="row-main"><div class="row-title">Hotfix with independent review</div><div class="row-sub">Version 2 · edited by Marcus Lee last week</div></div><span class="row-meta">Edit</span></a>
+        </div>
+        <h2 class="section-title lib-gap">Built in</h2>
+        <div class="list">
+          <button type="button" class="row" data-locked="workflow" data-name="Plan and build"><span class="ico-muted" data-icon="lock"></span><div class="row-main"><div class="row-title">Plan and build</div><div class="row-sub">Planner, then Developer. No review step.</div></div><span class="row-meta">Built in</span></button>
+          <button type="button" class="row" data-locked="workflow" data-name="Review a pull request"><span class="ico-muted" data-icon="lock"></span><div class="row-main"><div class="row-title">Review a pull request</div><div class="row-sub">Reviewer reads an open pull request and leaves findings.</div></div><span class="row-meta">Built in</span></button>
+        </div>
+      </section>
+
+      <section class="view" data-view="skills" hidden>
+        <div class="title-row"><div><h1 class="page-title">Skills</h1><p class="page-sub">Instructions agents load when a task needs them. Test a skill before agents use it.</p></div><button type="button" class="btn btn-primary" data-act="new-skill">New skill</button></div>
+        <h2 class="section-title">Your organization</h2>
+        <div class="list">
+          <button type="button" class="row" data-skill="checkout"><span class="ico-blue" data-icon="file"></span><div class="row-main"><div class="row-title">Checkout conventions</div><div class="row-sub">Version 4 · 3 test cases · last run 3 of 3 passed</div></div><span class="row-meta">Edit</span></button>
+          <button type="button" class="row" data-skill="release"><span class="ico-blue" data-icon="file"></span><div class="row-main"><div class="row-title">Write release notes</div><div class="row-sub">Version 1 · no test cases yet</div></div><span class="row-meta">Edit</span></button>
+        </div>
+        <h2 class="section-title lib-gap">Built in</h2>
+        <div class="list">
+          <button type="button" class="row" data-locked="skill" data-name="Write tests first"><span class="ico-muted" data-icon="lock"></span><div class="row-main"><div class="row-title">Write tests first</div><div class="row-sub">Write a failing test, then the change that makes it pass.</div></div><span class="row-meta">Built in</span></button>
+          <button type="button" class="row" data-locked="skill" data-name="Review a diff"><span class="ico-muted" data-icon="lock"></span><div class="row-main"><div class="row-title">Review a diff</div><div class="row-sub">Read every changed line and rate findings high, medium or low.</div></div><span class="row-meta">Built in</span></button>
+        </div>
+      </section>
+
+      <section class="view" data-view="skill" hidden>
+        <a class="btn btn-quiet lib-back" href="library.html?tab=skills"><span data-icon="back"></span> Skills</a>
+        <div class="title-row"><div><h1 class="page-title" id="skillTitle">Checkout conventions</h1><p class="page-sub" id="skillSub">Version 4 · edited by Priya Nair yesterday</p></div><button type="button" class="btn btn-primary" id="saveSkill">Save version 5</button></div>
+        <div class="field"><label class="label" for="skillName">Name</label><input class="input" id="skillName" value="Checkout conventions"><span class="error-text" id="nameErr" hidden>Give the skill a name.</span></div>
+        <div class="field"><label class="label" for="skillWhen">When agents use it</label><input class="input" id="skillWhen" value="Any change under checkout/ or payments/"><span class="help">Agents read this to decide whether to load the skill.</span></div>
+        <div class="field"><label class="label" for="skillBody">Instructions</label><textarea class="textarea mono" id="skillBody" rows="8">Use integer cents for every amount.
+Round with the organization rule in pricing/rounding.ts.
+Every payment retry sends the same idempotency key.
+Never log a full card number or token.</textarea></div>
+        <div class="section">
+          <div class="title-row"><h2 class="section-title">Test cases</h2><button type="button" class="btn btn-quiet" id="addCase"><span data-icon="plus"></span> Add test case</button></div>
+          <div class="list" id="cases">
+            <div class="row case"><div class="row-main"><div class="row-title">Retry keeps the idempotency key</div><div class="row-sub">Prompt: Add a retry to capturePayment · Expect: same key on both calls</div></div><span class="row-meta case-result"></span></div>
+            <div class="row case"><div class="row-main"><div class="row-title">Amounts stay in cents</div><div class="row-sub">Prompt: Add a 7.5% discount · Expect: no floating-point totals</div></div><span class="row-meta case-result"></span></div>
+            <div class="row case" data-fails="1"><div class="row-main"><div class="row-title">No card numbers in logs</div><div class="row-sub">Prompt: Log failed captures · Expect: card number masked</div></div><span class="row-meta case-result"></span></div>
+          </div>
+          <form class="case-form" id="caseForm" hidden>
+            <div class="field"><label class="label" for="caseName">Test name</label><input class="input" id="caseName"></div>
+            <div class="field"><label class="label" for="casePrompt">Prompt</label><input class="input" id="casePrompt" placeholder="What the agent is asked to do"></div>
+            <div class="field"><label class="label" for="caseExpect">Expected result</label><input class="input" id="caseExpect" placeholder="What a passing answer does"><span class="error-text" id="caseErr" hidden>Fill in all three fields.</span></div>
+            <div class="card-actions"><button type="submit" class="btn btn-secondary">Add</button><button type="button" class="btn btn-quiet" id="caseCancel">Cancel</button></div>
+          </form>
+          <div class="card-actions"><button type="button" class="btn btn-secondary" id="runTests"><span data-icon="running"></span> Run tests</button><span class="help lib-runnote" id="runNote">Runs each case with Developer (Claude Opus 5.5). About 1 minute.</span></div>
+          <div id="runResult" class="lib-result" hidden></div>
+        </div>
+      </section>
+
+      <section class="view" data-view="agents" hidden>
+        <div class="title-row"><div><h1 class="page-title">Agents</h1><p class="page-sub">Who does each step. Change the model or skills on your organization's agents.</p></div><button type="button" class="btn btn-primary" data-act="new-agent">New agent</button></div>
+        <h2 class="section-title">Your organization</h2>
+        <div class="list">
+          <button type="button" class="row" data-agent="Developer" data-model="Claude Opus 5.5"><span class="ico-green" data-icon="check"></span><div class="row-main"><div class="row-title">Developer</div><div class="row-sub">Claude Opus 5.5 · skills: Checkout conventions, Write tests first</div></div><span class="row-meta">Edit</span></button>
+          <button type="button" class="row" data-agent="QA" data-model="Claude Sonnet 5.5"><span class="ico-green" data-icon="check"></span><div class="row-main"><div class="row-title">QA</div><div class="row-sub">Claude Sonnet 5.5 · runs browser checks on mac-mini-qa</div></div><span class="row-meta">Edit</span></button>
+        </div>
+        <h2 class="section-title lib-gap">Built in</h2>
+        <div class="list">
+          <button type="button" class="row" data-locked="agent" data-name="Planner"><span class="ico-muted" data-icon="lock"></span><div class="row-main"><div class="row-title">Planner</div><div class="row-sub">GPT-6.2 Sol · writes plan.md and asks when something is unclear</div></div><span class="row-meta">Built in</span></button>
+          <button type="button" class="row" data-locked="agent" data-name="Reviewer"><span class="ico-muted" data-icon="lock"></span><div class="row-main"><div class="row-title">Reviewer</div><div class="row-sub">Claude Opus 5.5 · independent review, never edits code</div></div><span class="row-meta">Built in</span></button>
+        </div>
+      </section>
+
+      <section class="view" data-view="evaluations" hidden>
+        <div class="title-row"><div><h1 class="page-title">Evaluations</h1><p class="page-sub">Run the same test cases against two versions and see which does better.</p></div><button type="button" class="btn btn-primary" data-act="new-eval">New evaluation</button></div>
+        <div class="list">
+          <a class="row" href="library.html?tab=evaluations&compare=checkout"><span class="ico-green" data-icon="tick"></span><div class="row-main"><div class="row-title">Checkout conventions: version 3 vs version 4</div><div class="row-sub">3 test cases · finished today at 10:42 · version 4 better</div></div><span class="row-meta">Compare</span></a>
+          <a class="row" href="library.html?tab=evaluations&compare=workflow"><span class="ico-green" data-icon="tick"></span><div class="row-main"><div class="row-title">Plan, build, review, ship: version 6 vs version 7</div><div class="row-sub">5 past tasks replayed · finished yesterday · no difference</div></div><span class="row-meta">Compare</span></a>
+        </div>
+      </section>
+
+      <section class="view" data-view="compare" hidden>
+        <a class="btn btn-quiet lib-back" href="library.html?tab=evaluations"><span data-icon="back"></span> Evaluations</a>
+        <h1 class="page-title">Checkout conventions: version 3 vs version 4</h1>
+        <p class="page-sub">Same 3 test cases, Developer (Claude Opus 5.5), run today at 10:42.</p>
+        <div class="grid-2 section">
+          <div class="card"><h2 class="card-title">Version 3</h2><p class="card-text">2 of 3 passed · $0.41 · 58 s</p></div>
+          <div class="card"><h2 class="card-title">Version 4</h2><p class="card-text">3 of 3 passed · $0.44 · 61 s</p></div>
+        </div>
+        <div class="table-wrap"><table class="table stack">
+          <thead><tr><th>Test case</th><th>Version 3</th><th>Version 4</th></tr></thead>
+          <tbody>
+            <tr tabindex="0" data-diff="Both versions kept the key; version 4 also reused it across the second retry."><td class="primary">Retry keeps the idempotency key</td><td><span class="status"><span class="dot green"></span>Passed</span></td><td><span class="status"><span class="dot green"></span>Passed</span></td></tr>
+            <tr tabindex="0" data-diff="Both versions computed the discount in cents."><td class="primary">Amounts stay in cents</td><td><span class="status"><span class="dot green"></span>Passed</span></td><td><span class="status"><span class="dot green"></span>Passed</span></td></tr>
+            <tr tabindex="0" data-diff="Version 3 logged the raw token in the error message. Version 4 masked it to the last 4 digits, because of the new line “Never log a full card number or token.”"><td class="primary">No card numbers in logs</td><td><span class="status"><span class="dot red"></span>Failed</span></td><td><span class="status"><span class="dot green"></span>Passed</span></td></tr>
+          </tbody>
+        </table></div>
+        <p class="help" id="diffNote">Select a row to see what changed between the two answers.</p>
+        <div class="card-actions"><button type="button" class="btn btn-primary" id="keepV4">Keep version 4</button><button type="button" class="btn btn-quiet" id="restoreV3">Go back to version 3</button></div>
+      </section>
+    </div></div>
+  </main>
+</div>
+<aside class="sheet" id="lockedSheet" aria-label="Built-in item">
+  <div class="sheet-head"><span id="lockedTitle">Built in</span><button type="button" class="btn btn-quiet" data-sheet-close aria-label="Close"><span data-icon="close"></span></button></div>
+  <div class="sheet-body">
+    <div class="notice"><span data-icon="lock"></span><span>Bakery maintains built-in items, so you can't edit them here. Make a copy to change it for Northwind Labs. Updates to the original won't reach your copy.</span></div>
+    <p class="card-text" id="lockedBody"></p>
+    <div class="card-actions"><button type="button" class="btn btn-primary" id="makeCopy">Make a copy</button><button type="button" class="btn btn-quiet" data-sheet-close>Close</button></div>
+  </div>
+</aside>
+<aside class="sheet" id="agentSheet" aria-label="Edit agent">
+  <div class="sheet-head"><span id="agentTitle">Agent</span><button type="button" class="btn btn-quiet" data-sheet-close aria-label="Close"><span data-icon="close"></span></button></div>
+  <div class="sheet-body">
+    <div class="field"><label class="label" for="agentModel">Model</label><select class="select" id="agentModel"><option>Claude Opus 5.5</option><option>Claude Sonnet 5.5</option><option>GPT-6.2 Sol</option></select></div>
+    <div class="field"><span class="label">Skills</span>
+      <label class="lib-check"><input type="checkbox" checked> Checkout conventions</label>
+      <label class="lib-check"><input type="checkbox" checked> Write tests first</label>
+      <label class="lib-check"><input type="checkbox"> Write release notes</label>
+    </div>
+    <div class="card-actions"><button type="button" class="btn btn-primary" id="saveAgent">Save agent</button><button type="button" class="btn btn-quiet" data-sheet-close>Cancel</button></div>
+  </div>
+</aside>
+<style>
+.lib-gap { margin-top: 28px; }
+.lib-back { margin: -6px 0 12px -10px; }
+.lib-runnote { align-self: center; }
+.lib-result { margin-top: 14px; }
+.case-form { margin-top: 14px; }
+.case .row-meta { min-width: 64px; justify-content: flex-end; }
+.lib-check { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 12.5px; color: var(--ink-secondary); }
+.table tbody tr.selected { background: var(--bg-selected); box-shadow: inset 2.5px 0 0 var(--accent); }
+.row .row-meta span { display: flex; }
+@media (max-width: 760px) { .page-header { height: auto; min-height: 52px; flex-wrap: wrap; padding: 8px 14px; } .lib-check { min-height: 44px; } .title-row .btn-primary { width: 100%; } }
+</style>
+<script src="assets/shell.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var tab = params.get('tab') || 'workflows';
+  if (['workflows', 'skills', 'agents', 'evaluations'].indexOf(tab) < 0) tab = 'workflows';
+  var copy = {
+    workflows: { empty: { title: 'No workflows yet', body: 'Make a copy of a built-in workflow, or start one from scratch.', action: 'New workflow', href: 'workflow.html?new=1' }, error: { title: 'Workflows didn’t load', body: 'The server did not answer. Tasks keep running on the workflows they started with.' }, denied: { title: 'You can’t see workflows', body: 'Ask an organization owner for the “Agents and workflows” permission.' } },
+    skills: { empty: { title: 'No skills yet', body: 'A skill teaches agents how your team works, like your checkout rules.', action: 'New skill', href: 'library.html?tab=skills&skill=new' }, error: { title: 'Skills didn’t load', body: 'The server did not answer. Agents keep using the skill versions they already have.' }, denied: { title: 'You can’t see skills', body: 'Ask an organization owner for access to skills.' } },
+    agents: { empty: { title: 'No agents of your own', body: 'Built-in agents do the work until you make a copy and change one.', action: 'See workflows', href: 'library.html' }, error: { title: 'Agents didn’t load', body: 'The server did not answer. Nothing was changed.' }, denied: { title: 'You can’t see agents', body: 'Ask an organization owner for the “Agents and workflows” permission.' } },
+    evaluations: { empty: { title: 'No evaluations yet', body: 'Compare two versions of a skill or workflow on the same test cases.', action: 'Open a skill', href: 'library.html?tab=skills&skill=checkout' }, error: { title: 'Evaluations didn’t load', body: 'The server did not answer. Running evaluations continue.' }, denied: { title: 'You can’t see evaluations', body: 'Ask an organization owner for access to skills and workflows.' } }
+  }[tab];
+  BK.mount({ active: 'library', states: copy, commands: [
+    { label: 'Open workflows', href: 'library.html?tab=workflows' }, { label: 'Open skills', href: 'library.html?tab=skills' },
+    { label: 'Open agents', href: 'library.html?tab=agents' }, { label: 'Open evaluations', href: 'library.html?tab=evaluations' },
+    { label: 'Edit “Plan, build, review, ship”', href: 'workflow.html' }
+  ] });
+  if (BK.state) return;
+  var view = tab;
+  if (tab === 'skills' && params.get('skill')) view = 'skill';
+  if (tab === 'evaluations' && params.get('compare')) view = 'compare';
+  document.querySelectorAll('.view').forEach(function (v) { v.hidden = v.dataset.view !== view; });
+  document.querySelectorAll('[data-tab]').forEach(function (b) {
+    var on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on);
+    b.addEventListener('click', function () { location.search = '?tab=' + b.dataset.tab; });
+  });
+  var crumb = document.getElementById('crumb'), names = { workflows: 'Workflows', skills: 'Skills', agents: 'Agents', evaluations: 'Evaluations' };
+  crumb.innerHTML = '<a href="library.html">Library</a> / ' + (view === 'skill' || view === 'compare' ? '<a href="library.html?tab=' + tab + '">' + names[tab] + '</a> / ' + (view === 'skill' ? 'Edit skill' : 'Comparison') : names[tab]);
+
+  var lockedName = '', lockedKind = '';
+  var blurbs = { workflow: 'Its steps and rules are fixed. A copy opens in the workflow editor.', skill: 'Its instructions and test cases are fixed. A copy opens in the skill editor with the test cases included.', agent: 'Its model and skills are fixed. A copy lets you choose them.' };
+  document.querySelectorAll('[data-locked]').forEach(function (r) {
+    r.addEventListener('click', function () {
+      lockedName = r.dataset.name; lockedKind = r.dataset.locked;
+      document.getElementById('lockedTitle').textContent = lockedName;
+      document.getElementById('lockedBody').textContent = blurbs[lockedKind];
+      BK.sheet('lockedSheet');
+    });
+  });
+  document.getElementById('makeCopy').addEventListener('click', function () {
+    BK.closeSheet();
+    if (lockedKind === 'workflow') { location.href = 'workflow.html?copy=1'; return; }
+    if (lockedKind === 'skill') { location.href = 'library.html?tab=skills&skill=copy&name=' + encodeURIComponent(lockedName); return; }
+    var list = document.querySelector('[data-view="agents"] .list');
+    var row = document.createElement('button'); row.type = 'button'; row.className = 'row'; row.dataset.agent = lockedName + ' (copy)'; row.dataset.model = 'Claude Opus 5.5';
+    row.innerHTML = '<span class="ico-blue" data-icon="check"></span><div class="row-main"><div class="row-title"></div><div class="row-sub">Copied just now · edit to change the model or skills</div></div><span class="row-meta">Edit</span>';
+    row.querySelector('.row-title').textContent = lockedName + ' (copy)';
+    list.appendChild(row); BK.hydrate(row); bindAgent(row);
+    BK.toast('Copied ' + lockedName + ' to your organization');
+  });
+
+  function bindAgent(r) { r.addEventListener('click', function () { document.getElementById('agentTitle').textContent = r.dataset.agent; document.getElementById('agentModel').value = r.dataset.model; BK.sheet('agentSheet'); }); }
+  document.querySelectorAll('[data-agent]').forEach(bindAgent);
+  document.getElementById('saveAgent').addEventListener('click', function () { BK.closeSheet(); BK.toast('Agent saved. New runs use it; running tasks keep the old settings.'); });
+
+  document.querySelectorAll('[data-skill]').forEach(function (r) { r.addEventListener('click', function () { location.search = '?tab=skills&skill=' + r.dataset.skill; }); });
+  document.querySelectorAll('[data-act]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.dataset.act === 'new-skill') location.search = '?tab=skills&skill=new';
+      else if (b.dataset.act === 'new-agent') BK.toast('This would open a blank agent. Copy a built-in one to start from its settings.');
+      else BK.toast('This would ask for two versions and the test cases to run.');
+    });
+  });
+
+  var sk = params.get('skill');
+  if (view === 'skill' && sk !== 'checkout') {
+    var nm = sk === 'copy' ? (params.get('name') || 'Skill') + ' (copy)' : sk === 'release' ? 'Write release notes' : '';
+    document.getElementById('skillTitle').textContent = nm || 'New skill';
+    document.getElementById('skillSub').textContent = sk === 'copy' ? 'Copied from the built-in skill. Not saved yet.' : sk === 'release' ? 'Version 1 · edited by Marcus Lee last week' : 'Not saved yet';
+    document.getElementById('skillName').value = nm;
+    if (sk !== 'copy') { document.getElementById('skillWhen').value = ''; document.getElementById('skillBody').value = ''; document.getElementById('cases').innerHTML = ''; }
+    document.getElementById('saveSkill').textContent = sk === 'release' ? 'Save version 2' : 'Save skill';
+  }
+  var nameIn = document.getElementById('skillName');
+  document.getElementById('saveSkill').addEventListener('click', function () {
+    var bad = !nameIn.value.trim(); nameIn.setAttribute('aria-invalid', bad); document.getElementById('nameErr').hidden = !bad;
+    if (bad) { nameIn.focus(); return; }
+    BK.toast(this.textContent.replace('Save ', '') + ' saved. Agents use it on their next step.');
+  });
+  var cases = document.getElementById('cases'), form = document.getElementById('caseForm'), runBtn = document.getElementById('runTests');
+  function syncRun() { var n = cases.children.length; runBtn.disabled = !n; document.getElementById('runNote').textContent = n ? 'Runs each case with Developer (Claude Opus 5.5). About 1 minute.' : 'Add a test case first. Tests need at least one case to run.'; }
+  syncRun();
+  document.getElementById('addCase').addEventListener('click', function () { form.hidden = false; document.getElementById('caseName').focus(); });
+  document.getElementById('caseCancel').addEventListener('click', function () { form.hidden = true; });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = ['caseName', 'casePrompt', 'caseExpect'].map(function (id) { return document.getElementById(id); });
+    var ok = f.every(function (x) { var v = !!x.value.trim(); x.setAttribute('aria-invalid', !v); return v; });
+    document.getElementById('caseErr').hidden = ok; if (!ok) return;
+    var r = document.createElement('div'); r.className = 'row case';
+    r.innerHTML = '<div class="row-main"><div class="row-title"></div><div class="row-sub"></div></div><span class="row-meta case-result"></span>';
+    r.querySelector('.row-title').textContent = f[0].value; r.querySelector('.row-sub').textContent = 'Prompt: ' + f[1].value + ' · Expect: ' + f[2].value;
+    cases.appendChild(r); f.forEach(function (x) { x.value = ''; }); form.hidden = true; syncRun();
+  });
+  runBtn.addEventListener('click', function () {
+    var rows = cases.querySelectorAll('.case'), res = document.getElementById('runResult');
+    runBtn.disabled = true; res.hidden = true;
+    rows.forEach(function (r) { r.querySelector('.case-result').innerHTML = '<span class="status"><span class="dot"></span>Running</span>'; });
+    setTimeout(function () {
+      var fails = 0;
+      rows.forEach(function (r) { var f = r.dataset.fails && document.getElementById('skillBody').value.indexOf('card number') < 0; if (f) fails++; r.querySelector('.case-result').innerHTML = f ? '<span class="status"><span class="dot red"></span>Failed</span>' : '<span class="status"><span class="dot green"></span>Passed</span>'; });
+      res.className = 'notice lib-result ' + (fails ? 'danger' : 'success');
+      res.textContent = fails ? (rows.length - fails) + ' of ' + rows.length + ' passed. “No card numbers in logs” failed: the answer logged the raw token. Add a line to the instructions and run again.' : rows.length + ' of ' + rows.length + ' passed in 61 s, $0.44. Safe to save.';
+      res.hidden = false; runBtn.disabled = false;
+    }, 1200);
+  });
+
+  var rowsT = document.querySelectorAll('[data-diff]');
+  rowsT.forEach(function (tr) {
+    function pick() { rowsT.forEach(function (x) { x.classList.toggle('selected', x === tr); }); document.getElementById('diffNote').textContent = tr.dataset.diff; }
+    tr.addEventListener('click', pick); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') pick(); });
+  });
+  if (params.get('compare') === 'workflow') {
+    var cv = document.querySelector('[data-view="compare"]');
+    cv.querySelector('.page-title').textContent = 'Plan, build, review, ship: version 6 vs version 7';
+    cv.querySelector('.page-sub').textContent = '5 past tasks replayed on both versions yesterday. Results were the same.';
+    cv.querySelectorAll('.card-text')[0].textContent = '5 of 5 finished · $14.10 · 3 h 12 min';
+    cv.querySelectorAll('.card-text')[1].textContent = '5 of 5 finished · $13.80 · 3 h 05 min';
+    cv.querySelector('.table-wrap').hidden = true; document.getElementById('diffNote').textContent = 'No test case changed result. Version 7 is already in use.';
+    document.getElementById('keepV4').textContent = 'Keep version 7'; document.getElementById('restoreV3').textContent = 'Go back to version 6';
+  }
+  document.getElementById('keepV4').addEventListener('click', function () { BK.toast(this.textContent.replace('Keep ', '') + ' stays in use'); });
+  document.getElementById('restoreV3').addEventListener('click', function () {
+    var label = this.textContent.replace('Go back to ', '');
+    BK.confirm({ title: 'Go back to ' + label + '?', body: 'New runs use ' + label + '. Running tasks finish on the version they started with. The newer version is kept in history.', ok: 'Go back' }).then(function (y) { if (y) BK.toast('Now using ' + label); });
+  });
+  if (view === 'workflows' || view === 'agents' || view === 'skills' || view === 'evaluations') BK.listKeys('[data-view="' + view + '"] .row', function (r) { r.click(); });
+})();
+</script>
+</body>
+</html>

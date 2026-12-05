@@ -40,6 +40,7 @@ export type IconGlyphName =
   | "laptop"
   | "book"
   | "plus"
+  | "paperclip"
   | "chevron-up"
   | "chevron-right"
   | "file"
@@ -59,7 +60,8 @@ export type IconGlyphName =
   | "question"
   | "code"
   | "error"
-  | "offline";
+  | "offline"
+  | "film";
 
 // Additional shell glyphs: approved K-0 9VJ-0/9ZB-0 exports; listening bars:
 // AR1-0. Exact paths and viewports, theme-aware ink; never a font substitute.
@@ -402,6 +404,9 @@ const GLYPH_PATHS: Record<IconGlyphName, ReactNode> = {
     <path d="M12 5c-4-3-8-2-9-1v15c3-2 6-2 9 0 3-2 6-2 9 0V4c-3-1-6-2-9 1Zm0 0v14" />
   ),
   plus: <path d="M12 4v16M4 12h16" />,
+  paperclip: (
+    <path d="m21 12-8.5 8.5a5 5 0 0 1-7-7L14 5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15.5 8" />
+  ),
   // Queue group toggle and transcript artifact glyphs: frames E8-0 and HU-0.
   "chevron-up": <path d="m6 15 6-6 6 6" />,
   // Settings index row affordance: O-0 settings-index frame (phone).
@@ -510,6 +515,12 @@ const GLYPH_PATHS: Record<IconGlyphName, ReactNode> = {
       <circle cx="12" cy="12" r="9" />
       <path d="M9.5 9.5a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.1-2.5 3.6" />
       <path d="M12 17h.01" />
+    </>
+  ),
+  film: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <path d="M7 3v18M17 3v18M3 7.5h4M3 12h18M3 16.5h4M17 7.5h4M17 16.5h4" />
     </>
   ),
   offline: (

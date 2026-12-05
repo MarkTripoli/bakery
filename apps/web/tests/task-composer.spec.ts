@@ -13,6 +13,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { still } from "./helpers/stills.ts";
 import { expectScene } from "./helpers/scene.ts";
+import { goOffline } from "./helpers/go-offline.ts";
 
 const organizationId = "00000000-0000-4000-8000-000000000003";
 const principalId = "00000000-0000-4000-8000-000000000001";
@@ -1154,7 +1155,7 @@ test("keyboard order follows the form", async ({ page }) => {
       }`;
     });
   order.push(await label());
-  for (let step = 0; step < 6; step++) {
+  for (let step = 0; step < 7; step++) {
     await page.keyboard.press("Tab");
     order.push(await label());
   }
@@ -1166,8 +1167,10 @@ test("keyboard order follows the form", async ({ page }) => {
     "select",
     "textarea",
     "button",
+    "button",
   ]);
-  expect(order[6]).toContain("Create task and start run");
+  expect(order[6]).toContain("Attach files");
+  expect(order[7]).toContain("Create task and start run");
 });
 
 // Coarse-pointer floor: 44px. The iPhone project is the coarse pointer.
@@ -1565,6 +1568,269 @@ test("Written content asks only for the brief and starts a task with no reposito
   expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
 });
 
+const video = () =>
+  presetRead({
+    id: "video-factory",
+    revision: 1,
+    digest: "d".repeat(64),
+    nameKey: "workflowPresets.videoFactory.name",
+    steps: [{ id: "brief", uses: "task.brief" }, {
+      id: "script",
+      uses: "agent.freeform",
+    }],
+    defaultBudgetLimitUsd: "20.00",
+    availability: { minimumBudgetLimitUsd: null, status: "ready", reasons: [] },
+  });
+const videoBrief = (page: Page) =>
+  page.getByRole("textbox", { name: /^What the video is about/ });
+
+test("Video asks what the video is about, shows the most it can cost and starts with no repository (#442)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: [preset(), writtenContent(), video()],
+    runReply: startWritten,
+  });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption({ label: "Video" });
+  await expect(field.repository(page)).toHaveCount(0);
+  await expect(field.type(page)).toHaveCount(0);
+  await expect(videoBrief(page)).toHaveAccessibleDescription(
+    "Say who it's for, how long it should be and the tone.",
+  );
+  await expect(
+    form(page).getByText(
+      "The most this can cost is $20.00. The run stops before going over.",
+    ),
+  ).toBeVisible();
+  await expect(
+    form(page).getByText(
+      "You approve the video on the task page before it's published.",
+    ),
+  ).toBeVisible();
+  await field.title(page).fill("Launch video");
+  await field.start(page).click();
+  await expect(form(page).getByText("Describe the video.")).toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
+  await videoBrief(page).fill("A 30 second launch video for operators.");
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-video");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toEqual({
+    taskType: "content",
+    title: "Launch video",
+    description: "A 30 second launch video for operators.",
+  });
+  expect(seen.runs[0].body).toEqual({
+    presetId: "video-factory",
+    executionMode: "cloud_only",
+    budgetLimitUsd: "20.00",
+  });
+});
+
+const studio = { id: "00000000-0000-4000-8000-0000000002a1", name: "Studio" };
+const backup = { id: "00000000-0000-4000-8000-0000000002a2", name: "Backup" };
+const VIDEO_TOOLS = ["generate_clip", "render", "voiceover"];
+const videoWithMedia = (
+  connections: readonly { id: string; name: string }[],
+  missingToolCount = 0,
+) =>
+  presetRead({
+    id: "video-factory",
+    revision: 1,
+    digest: "d".repeat(64),
+    nameKey: "workflowPresets.videoFactory.name",
+    steps: [{ id: "brief", uses: "task.brief" }, {
+      id: "script",
+      uses: "agent.freeform",
+    }],
+    defaultBudgetLimitUsd: "20.00",
+    availability: {
+      minimumBudgetLimitUsd: null,
+      status: connections.length === 1 ? "ready" : "setup_required",
+      reasons: connections.length === 0
+        ? ["media_connection_missing"]
+        : connections.length > 1
+        ? ["media_connection_ambiguous"]
+        : [],
+      media: { connections, missingToolCount, tools: VIDEO_TOOLS },
+    },
+  });
+const mediaField = (page: Page) =>
+  page.getByRole("combobox", { name: /^Media connection/ });
+
+async function openVideo(
+  page: Page,
+  connections: readonly { id: string; name: string }[],
+  options: {
+    missingToolCount?: number;
+    role?: "admin" | "developer";
+    runReply?: (route: Route, attempt: number) => Promise<void> | void;
+    prepare?: (page: Page) => Promise<unknown>;
+  } = {},
+) {
+  const seen = await mockComposer(page, {
+    presets: [
+      preset(),
+      writtenContent(),
+      videoWithMedia(
+        connections,
+        options.missingToolCount,
+      ),
+    ],
+    runReply: options.runReply ?? startWritten,
+  });
+  await options.prepare?.(page);
+  await page.route(
+    "**/v1/organizations/*/effective-access",
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId,
+          role: options.role ?? "developer",
+          capabilities: [],
+        },
+      }),
+  );
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption({ label: "Video" });
+  await field.title(page).fill("Launch video");
+  await videoBrief(page).fill("A 30 second launch video for operators.");
+  return seen;
+}
+
+test("one media connection makes the video without asking which (#442)", async ({ page }) => {
+  const seen = await openVideo(page, [studio]);
+  await expect(mediaField(page)).toHaveCount(0);
+  await expect(form(page).getByText("Makes media with Studio.")).toBeVisible();
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-media-connection-one");
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[0].body).toEqual({
+    presetId: "video-factory",
+    executionMode: "cloud_only",
+    budgetLimitUsd: "20.00",
+  });
+});
+
+test("two media connections ask which to use and send the choice (#442)", async ({ page }) => {
+  const seen = await openVideo(page, [backup, studio]);
+  await expect(mediaField(page)).toHaveValue("");
+  await expect(mediaField(page)).toHaveAccessibleDescription(
+    "The connection that makes the images, clips and voiceover.",
+  );
+  await expect(mediaField(page).locator("option")).toHaveText([
+    "Choose a connection",
+    "Backup",
+    "Studio",
+  ]);
+  await expect(form(page).getByRole("alert")).toHaveCount(0);
+  await field.start(page).click();
+  await expect(form(page).getByText("Choose a media connection."))
+    .toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-media-connection-choose");
+  await mediaField(page).selectOption({ label: "Studio" });
+  await expect(form(page).getByText("Choose a media connection."))
+    .toHaveCount(0);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[0].body).toEqual({
+    presetId: "video-factory",
+    executionMode: "cloud_only",
+    budgetLimitUsd: "20.00",
+    mediaConnectionId: studio.id,
+  });
+});
+
+test("a media connection missing a tool is not listed and is counted (#442)", async ({ page }) => {
+  await openVideo(page, [backup, studio], { missingToolCount: 2 });
+  await expect(mediaField(page).locator("option")).toHaveCount(3);
+  await expect(
+    form(page).getByText(
+      "2 more connections are missing a tool this workflow needs.",
+    ),
+  ).toBeVisible();
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-media-connection-missing-tool");
+});
+
+test("with no media connection the composer names the tools and an administrator can add one (#442)", async ({ page }) => {
+  const seen = await openVideo(page, [], { role: "admin" });
+  const line =
+    "No media connection can make videos yet. It needs generate_clip, render, and voiceover.";
+  await expect(form(page).getByText(line)).toBeVisible();
+  await expect(form(page).getByRole("link", { name: "Add a connection" }))
+    .toHaveAttribute("href", "/settings/organization/integrations");
+  await expect(mediaField(page)).toHaveCount(0);
+  await expect(field.start(page)).toBeEnabled();
+  await field.start(page).click();
+  await expect(form(page).getByRole("alert")).toContainText(line);
+  expect(seen.tasks).toHaveLength(0);
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-media-connection-none");
+});
+
+test("with no media connection a developer sees no Add a connection link (#442)", async ({ page }) => {
+  await openVideo(page, []);
+  await expect(
+    form(page).getByText(/^No media connection can make videos yet\./),
+  ).toBeVisible();
+  await expect(form(page).getByRole("link", { name: "Add a connection" }))
+    .toHaveCount(0);
+});
+
+test("a media connection the server refuses shows its reason under the field and keeps the choice (#442)", async ({ page }) => {
+  const seen = await openVideo(page, [backup, studio], {
+    runReply: (route, attempt) =>
+      attempt === 1
+        ? route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          json: {
+            ...problem(409, "STATE_CONFLICT"),
+            reason: "media_connection_unusable",
+            issues: [{
+              path: ["mediaTools", "render"],
+              code: "media_tool_required",
+              message: "A media connection must offer the tool render",
+            }, {
+              path: ["mediaConnectionId", backup.id],
+              code: "media_connection_candidate",
+              message: backup.name,
+            }],
+          },
+        })
+        : startWritten(route),
+  });
+  await mediaField(page).selectOption({ label: "Studio" });
+  await field.start(page).click();
+  await expect(
+    form(page).getByText(
+      "Studio can't make videos right now. It needs render.",
+    ),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/tasks\/new$/);
+  await expect(mediaField(page)).toHaveValue(studio.id);
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-media-connection-refused");
+  await mediaField(page).selectOption({ label: "Backup" });
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+  expect(
+    seen.runs.map((run) =>
+      (run.body as { mediaConnectionId?: string }).mediaConnectionId
+    ),
+  ).toEqual([
+    studio.id,
+    backup.id,
+  ]);
+});
+
 test("going back to a coding workflow shows an empty Repository again (#442)", async ({ page }) => {
   await mockComposer(page, { presets: [preset(), writtenContent()] });
   await page.goto("/tasks/new");
@@ -1704,4 +1970,475 @@ test("a draft task with no repository starts Written content from its own page (
   await start.getByRole("button", { name: "Start run", exact: true }).click();
   await expect.poll(() => seen.runs.length).toBe(1);
   expect(seen.runs[0].body).toEqual(WRITTEN_RUN);
+});
+
+const blobId = "00000000-0000-4000-8000-000000000901";
+const attachmentId = "00000000-0000-4000-8000-000000000902";
+const attachmentVersionId = "00000000-0000-4000-8000-000000000903";
+
+const attachment = (name: string) => ({
+  id: attachmentId,
+  taskId,
+  taskTitle: task.title,
+  artifactType: "attachment",
+  name,
+  currentVersionId: attachmentVersionId,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  pinnedAt: null,
+  pinnedBy: null,
+  version: 1,
+});
+
+async function mockAttaching(
+  page: Page,
+  options: { holdParts?: boolean; refuseVersion?: boolean } = {},
+) {
+  const seen = {
+    parts: 0,
+    artifacts: [] as unknown[],
+    versions: [] as { ifMatch: string | undefined; body: unknown }[],
+  };
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let size = 0;
+  const session = (receivedBytes: number) => ({
+    id: blobId,
+    state: "pending",
+    sha256: "0".repeat(64),
+    sizeBytes: size,
+    mediaType: "text/plain",
+    receivedBytes,
+    partCount: 1,
+    expiresAt: "2027-01-01T00:00:00.000Z",
+  });
+  await page.route(
+    (url) => url.pathname === "/v1/blobs/upload-limits",
+    (route) =>
+      route.fulfill({
+        json: {
+          maxFileBytes: 4096,
+          maxAttachmentBytes: 1024,
+          maxAttachmentsTotalBytes: 2048,
+          partBytes: 1024,
+        },
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/blobs/uploads",
+    (route) => {
+      size = route.request().postDataJSON().sizeBytes;
+      return route.fulfill({ json: session(0) });
+    },
+  );
+  await page.route(
+    (url) => url.pathname.endsWith(`/uploads/${blobId}/parts/1`),
+    async (route) => {
+      seen.parts += 1;
+      if (options.holdParts) await held;
+      await route.fulfill({ json: session(size) }).catch(() => undefined);
+    },
+  );
+  await page.route(
+    (url) => url.pathname.endsWith(`/uploads/${blobId}/complete`),
+    (route) =>
+      route.fulfill({
+        json: {
+          id: blobId,
+          sha256: "0".repeat(64),
+          sizeBytes: size,
+          mediaType: "text/plain",
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/artifacts",
+    (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const body = route.request().postDataJSON() as { name: string };
+      seen.artifacts.push(body);
+      return route.fulfill({ status: 201, json: attachment(body.name) });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/artifacts/${attachmentId}/versions`,
+    (route) => {
+      seen.versions.push({
+        ifMatch: route.request().headers()["if-match"],
+        body: route.request().postDataJSON(),
+      });
+      if (options.refuseVersion) {
+        return route.fulfill({
+          status: 422,
+          contentType: "application/problem+json",
+          json: problem(422, "UNPROCESSABLE"),
+        });
+      }
+      return route.fulfill({
+        status: 201,
+        json: {
+          id: attachmentVersionId,
+          artifactId: attachmentId,
+          revision: 1,
+          runStepId: null,
+          authorId: principalId,
+          mediaType: "text/plain",
+          sizeBytes: size,
+          sha256: "0".repeat(64),
+          subjectHeadSha: null,
+          subjectBaseSha: null,
+          metadata: {},
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
+        },
+      });
+    },
+  );
+  return { seen, release: () => release() };
+}
+
+const textFile = (name: string, content = "meeting notes") => ({
+  name,
+  mimeType: "text/plain",
+  buffer: Buffer.from(content),
+});
+
+async function attach(page: Page, ...files: ReturnType<typeof textFile>[]) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Attach files", exact: true }).click();
+  await (await chooser).setFiles(files);
+}
+
+const attachedList = (page: Page) =>
+  page.getByRole("list", { name: "Attached files" });
+
+const SAVED_NOTE =
+  "Saved in Files, in this task's attachments folder. The first step gets these versions, even if the files change later.";
+
+test("an attached file is uploaded, saved on the task and given to the run (#446)", async ({ page }) => {
+  const seen = await mockComposer(page);
+  const server = await mockAttaching(page, { holdParts: true });
+  await page.goto("/tasks/new");
+  await fill(page);
+  await expect(
+    page.getByText(
+      "Up to 10 files, 1 KB each. Files of 8 MB or less can add up to 2 KB.",
+    ),
+  )
+    .toBeVisible();
+  await attach(page, textFile("notes.txt"));
+  const list = attachedList(page);
+  await expect(list.getByRole("progressbar", { name: "Uploading notes.txt" }))
+    .toBeVisible();
+  await field.start(page).click();
+  const waiting = page.getByRole("alert").filter({
+    hasText: "Wait until every file is attached.",
+  });
+  await expect(waiting).toBeVisible();
+  expect(seen.tasks).toHaveLength(0);
+  await still(page, "new-task-attach-uploading");
+  server.release();
+  await expect(list.getByText("Attached", { exact: true })).toBeVisible();
+  await expect(waiting).toHaveCount(0);
+  await expect(page.getByText(SAVED_NOTE)).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await still(page, "new-task-attach-attached");
+  await field.start(page).click();
+  await expect.poll(() => seen.runs.length).toBe(1);
+  expect(server.seen.artifacts).toEqual([
+    { taskId, artifactType: "attachment", name: "notes.txt" },
+  ]);
+  expect(server.seen.versions).toEqual([
+    {
+      ifMatch: '"v1"',
+      body: { contentType: "text/plain", blobId, metadata: {} },
+    },
+  ]);
+  expect(seen.runs[0].body).toMatchObject({
+    attachmentVersionIds: [attachmentVersionId],
+  });
+});
+
+test("a file over the limit is refused before upload and blocks Start until removed (#446)", async ({ page }) => {
+  const seen = await mockComposer(page);
+  const server = await mockAttaching(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await attach(page, textFile("big.txt", "x".repeat(2000)));
+  await expect(
+    attachedList(page).getByText(
+      "This file is larger than 1 KB, the most one attached file can be. It wasn't uploaded.",
+    ),
+  ).toBeVisible();
+  await field.start(page).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Remove big.txt." }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again with big.txt" }))
+    .toHaveCount(0);
+  await still(page, "new-task-attach-too-large");
+  expect(seen.tasks).toHaveLength(0);
+  expect(server.seen.parts).toBe(0);
+  await page.getByRole("button", { name: "Remove big.txt", exact: true })
+    .click();
+  await expect(attachedList(page)).toHaveCount(0);
+  await field.start(page).click();
+  await expect.poll(() => seen.runs.length).toBe(1);
+  expect(seen.runs[0].body).not.toHaveProperty("attachmentVersionIds");
+});
+
+test("files past the total for one run are refused until room is made (#446)", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await mockAttaching(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  const list = attachedList(page);
+  await attach(
+    page,
+    textFile("first.txt", "a".repeat(900)),
+    textFile("second.txt", "b".repeat(900)),
+  );
+  await expect(list.getByText("Attached", { exact: true })).toHaveCount(2);
+  await attach(page, textFile("third.txt", "c".repeat(400)));
+  await expect(
+    list.getByText(
+      "Files of 8 MB or less can add up to 2 KB, and this one would go past that. Remove one of them, then try again.",
+    ),
+  ).toBeVisible();
+  await field.start(page).click();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Remove or retry third.txt." }),
+  ).toBeVisible();
+  await still(page, "new-task-attach-over-total");
+  expect(seen.tasks).toHaveLength(0);
+  await page.getByRole("button", { name: "Remove first.txt", exact: true })
+    .click();
+  await page.getByRole("button", {
+    name: "Try again with third.txt",
+    exact: true,
+  }).click();
+  await expect(list.getByText("Attached", { exact: true })).toHaveCount(2);
+});
+
+test("a run refused for its attached files says why on the task page (#446)", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    taskAfterRun: () => task,
+    runReply: (route) =>
+      route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        json: {
+          ...problem(422, "UNPROCESSABLE"),
+          issues: [{
+            path: ["attachmentVersionIds"],
+            code: "attachments_too_large",
+            message: "attachments too large",
+          }],
+        },
+      }),
+  });
+  await mockAttaching(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await attach(page, textFile("notes.txt"));
+  await expect(attachedList(page).getByText("Attached", { exact: true }))
+    .toBeVisible();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await expect(
+    page.locator('[data-ui-region="start-run"]').getByText(
+      "The attached files and folders are more than one run takes, so the run didn't start. Create a new task with fewer files.",
+    ),
+  ).toBeVisible();
+  await still(page, "task-attach-run-refused");
+  expect(seen.runs).toHaveLength(1);
+});
+
+test("files dropped on the form attach, up to ten, and an offline upload waits (#446)", async ({ page }) => {
+  await mockComposer(page);
+  const server = await mockAttaching(page, { holdParts: true });
+  await page.goto("/tasks/new");
+  await fill(page);
+  const files = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    for (let number = 1; number <= 11; number += 1) {
+      transfer.items.add(
+        new File(["notes"], `notes-${number}.txt`, { type: "text/plain" }),
+      );
+    }
+    return transfer;
+  });
+  await field.title(page).dispatchEvent("drop", { dataTransfer: files });
+  await expect(attachedList(page).getByRole("listitem")).toHaveCount(10);
+  await expect(
+    page.getByText("A task takes up to 10 files. The others weren't added."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Attach files", exact: true }),
+  ).toBeDisabled();
+  await goOffline(page);
+  await expect(
+    attachedList(page).getByText(
+      "Paused: you're offline. It continues when the connection is back.",
+    ).first(),
+  ).toBeVisible();
+  await still(page, "new-task-attach-paused");
+  server.release();
+  await page.context().setOffline(false);
+  await expect(attachedList(page).getByText("Attached", { exact: true }))
+    .toHaveCount(10);
+});
+
+test("a refused attachment leaves the task unstarted and says so on its page (#446)", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await mockAttaching(page, { refuseVersion: true });
+  await page.route(
+    (url) =>
+      url.pathname === "/v1/artifacts" &&
+      url.searchParams.get("artifactType") === "attachment",
+    (route) =>
+      route.fulfill({
+        json: {
+          items: [{ ...attachment("notes.txt"), currentVersionId: null }],
+          nextCursor: null,
+        },
+      }),
+  );
+  await page.goto("/tasks/new");
+  await fill(page);
+  await attach(page, textFile("notes.txt"));
+  await expect(attachedList(page).getByText("Attached", { exact: true }))
+    .toBeVisible();
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  await expect(
+    page.locator('[data-ui-region="start-run"]').getByText(
+      "Bakery couldn't attach every file, so the run didn't start. No files were attached, so Start run goes on without them.",
+    ),
+  ).toBeVisible();
+  await still(page, "task-attach-refused");
+  expect(seen.tasks).toHaveLength(1);
+  expect(seen.runs).toHaveLength(0);
+});
+
+test("Start run on a task page gives the run the files attached to the task (#446)", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.route(
+    (url) =>
+      url.pathname === "/v1/artifacts" &&
+      url.searchParams.get("artifactType") === "attachment",
+    (route) =>
+      route.fulfill({
+        json: { items: [attachment("notes.txt")], nextCursor: null },
+      }),
+  );
+  await page.goto(`/tasks/${taskId}`);
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await page.getByRole("button", { name: "Start run", exact: true }).click();
+  await expect.poll(() => seen.runs.length).toBe(1);
+  expect(seen.runs[0].body).toMatchObject({
+    attachmentVersionIds: [attachmentVersionId],
+  });
+});
+
+const refuseMediaConnection = (route: Route) =>
+  route.fulfill({
+    status: 409,
+    contentType: "application/problem+json",
+    json: {
+      ...problem(409, "STATE_CONFLICT"),
+      reason: "media_connection_unusable",
+      issues: [{
+        path: ["mediaTools", "render"],
+        code: "media_tool_required",
+        message: "A media connection must offer the tool render",
+      }],
+    },
+  });
+
+async function refuseThenStartAfter(
+  page: Page,
+  change: (page: Page) => Promise<void>,
+  refusals: number,
+) {
+  let attaching: Awaited<ReturnType<typeof mockAttaching>> | undefined;
+  const seen = await openVideo(page, [backup, studio], {
+    runReply: (route, attempt) =>
+      attempt <= refusals ? refuseMediaConnection(route) : startWritten(route),
+    prepare: async (target) => {
+      attaching = await mockAttaching(target);
+    },
+  });
+  await attach(page, textFile("notes.txt"));
+  await expect(attachedList(page).getByText("Attached", { exact: true }))
+    .toBeVisible();
+  await mediaField(page).selectOption({ label: "Studio" });
+  await field.start(page).click();
+  await expect(
+    form(page).getByText(
+      "Studio can't make videos right now. It needs render.",
+    ),
+  ).toBeVisible();
+  expect(seen.tasks).toHaveLength(1);
+  expect(attaching!.seen.artifacts).toHaveLength(1);
+  await change(page);
+  return { seen, attaching: attaching! };
+}
+
+test("after a media refusal the same form starts the same task and does not publish the files again (#442)", async ({ page }) => {
+  const { seen, attaching } = await refuseThenStartAfter(
+    page,
+    async (target) => {
+      await mediaField(target).selectOption({ label: "Backup" });
+    },
+    1,
+  );
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+  expect(attaching.seen.artifacts).toHaveLength(1);
+  expect(seen.runs).toHaveLength(2);
+  expect(seen.runs[1]!.body).toMatchObject({
+    attachmentVersionIds: [attachmentVersionId],
+  });
+});
+
+test("after a media refusal a changed title starts a new task with its own files (#442)", async ({ page }) => {
+  const { seen, attaching } = await refuseThenStartAfter(
+    page,
+    async (target) => {
+      await field.title(target).fill("Launch video, second try");
+    },
+    1,
+  );
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(2);
+  expect(
+    seen.tasks.map((created) => (created.body as { title: string }).title),
+  ).toEqual(["Launch video", "Launch video, second try"]);
+  expect(attaching.seen.artifacts).toHaveLength(2);
+  expect(seen.runs).toHaveLength(2);
+});
+
+test("after a media refusal a changed workflow starts a new task (#442)", async ({ page }) => {
+  const { seen } = await refuseThenStartAfter(
+    page,
+    async (target) => {
+      await field.preset(target).selectOption({ label: "Written content" });
+    },
+    1,
+  );
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(2);
+  expect(
+    seen.runs.map((started) => (started.body as { presetId: string }).presetId),
+  ).toEqual(["video-factory", "content-factory"]);
 });
