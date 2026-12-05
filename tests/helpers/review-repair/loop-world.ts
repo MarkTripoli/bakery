@@ -248,7 +248,6 @@ export type LoopWorld = {
   /** The input the engine recorded for one step's dispatch. */
   dispatchInput(stepKey: string): Promise<Record<string, unknown>>;
   runStatus(): Promise<string>;
-  /** Admits `key@iteration` and posts a terminal fault for its job. */
   failStep(key: "repair" | "check", iteration: number): Promise<void>;
   taskStatus(): Promise<string>;
   cycles(): Promise<CycleRow[]>;
