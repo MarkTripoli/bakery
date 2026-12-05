@@ -46,6 +46,8 @@ type AvailabilityBody = {
   status: string;
   reasons: string[];
   minimumBudgetLimitUsd: string | null;
+  availableBudgetUsd?: string;
+  turnedOffAgent?: { id: string; name: string };
 };
 type PresetsPage = {
   items: Array<{
@@ -83,6 +85,7 @@ async function availability(
     "deliver-full",
     "deliver-prd",
     "content-factory",
+    "video-factory",
   ]);
   assert(page.items[0].availability);
   return page.items[0].availability;
@@ -560,12 +563,13 @@ Deno.test("availability names every failing admission rule from its real cause",
       "deliver-full",
       "deliver-prd",
       "content-factory",
+      "video-factory",
     ]);
     assertEquals(
       list.items.filter((item) => item.availability !== null).map((item) =>
         item.id
       ),
-      ["content-factory"],
+      ["content-factory", "video-factory"],
     );
     assertEquals(list.items[0].digest, FIXED_CODING_PRESET.digest);
     assertEquals(list.items[1].digest, FIXED_CODING_REVIEWED_PRESET.digest);
@@ -632,6 +636,25 @@ Deno.test("availability names every failing admission rule from its real cause",
     assertEquals(await reasonsFor({ agentVersionId: disabled }), [
       "coding_agent_disabled",
     ]);
+    const disabledDefinition = await fixture.pgDatabase.query<
+      { id: string; name: string }
+    >(
+      `select definition.id, definition.name
+         from bakery.agent_versions version
+         join bakery.agent_definitions definition on definition.id = version.agent_id
+        where version.id = $1`,
+      [disabled],
+    );
+    const disabledRepository = await seedPresetRepository(
+      fixture.pgDatabase,
+      fixture,
+      { agentVersionId: disabled },
+    );
+    assertEquals(
+      (await availability(fixture, fixture, disabledRepository.repositoryId))
+        .turnedOffAgent,
+      disabledDefinition.rows[0],
+    );
 
     // A pinned skill that is no longer published makes the agent version
     // unusable: the verdict is the same as a disabled agent, never a failed list.
@@ -750,11 +773,13 @@ Deno.test("availability names every failing admission rule from its real cause",
       fixture,
       { agentVersionId: await funded("minimum", { max: 6 }) },
     );
-    assertEquals(
-      (await availability(fixture, fixture, smallRepository.repositoryId))
-        .minimumBudgetLimitUsd,
-      "6",
+    const small = await availability(
+      fixture,
+      fixture,
+      smallRepository.repositoryId,
     );
+    assertEquals(small.minimumBudgetLimitUsd, "6");
+    assertEquals(small.availableBudgetUsd, "5");
     const unboundRepository = await seedPresetRepository(
       fixture.pgDatabase,
       fixture,

@@ -22,6 +22,8 @@ export type DefaultAgentReason = `default_${DefaultAgentRole}_agent_${
   | "unset"
   | "unusable"}`;
 
+export type TurnedOffAgent = Readonly<{ id: string; name: string }>;
+
 export type StoredDefaultAgents = Readonly<{
   writerAgentId: string | null;
   reviewerAgentId: string | null;
@@ -197,7 +199,10 @@ export async function resolveDefaultAgent(
   organizationId: string,
   stored: StoredDefaultAgents | null,
   { role, required }: Pick<DefaultAgentSite, "role" | "required">,
-): Promise<{ agent: FrozenStepAgent } | { reason: DefaultAgentReason }> {
+): Promise<
+  | { agent: FrozenStepAgent }
+  | { reason: DefaultAgentReason; turnedOff?: TurnedOffAgent }
+> {
   const agentId = defaultAgentId(stored, role);
   if (agentId === null) return { reason: `default_${role}_agent_unset` };
   const verdict = await judgeDefaultAgent(
@@ -206,9 +211,11 @@ export async function resolveDefaultAgent(
     agentId,
     required,
   );
-  return verdict?.state === "ready"
-    ? { agent: verdict.agent }
-    : { reason: `default_${role}_agent_unusable` };
+  if (verdict?.state === "ready") return { agent: verdict.agent };
+  const reason: DefaultAgentReason = `default_${role}_agent_unusable`;
+  return verdict?.state === "turned_off"
+    ? { reason, turnedOff: { id: agentId, name: verdict.name } }
+    : { reason };
 }
 
 export async function bindDefaultAgents(

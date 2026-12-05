@@ -1,5 +1,6 @@
 export const DOCUMENT_OUTPUT_ACTIONS: readonly string[] = Object.freeze([
   "agent.freeform",
+  "tool.call",
 ]);
 
 export function documentOutputSlot(

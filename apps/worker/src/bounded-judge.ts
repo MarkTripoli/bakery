@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -337,6 +337,18 @@ export function createHarnessJudgeTransport(
   };
 }
 
+async function emptyJudgeDirectory(
+  stateDir: string | undefined,
+): Promise<string> {
+  const parent = stateDir === undefined
+    ? tmpdir()
+    : join(stateDir, "claude-judge");
+  if (stateDir !== undefined) {
+    await mkdir(parent, { recursive: true, mode: 0o700 });
+  }
+  return await mkdtemp(join(parent, "bakery-judge-"));
+}
+
 /**
  * The judge transport over the worker's configured Claude Code CLI: the same
  * credentials, model and bounded run as the coordinator turn, in an empty
@@ -346,7 +358,7 @@ export function createClaudeJudgeTransport(
   options: ClaudeStructuredCallOptions,
 ): JudgeTransport {
   return async (call) => {
-    const cwd = await mkdtemp(join(tmpdir(), "bakery-judge-"));
+    const cwd = await emptyJudgeDirectory(options.stateDir);
     try {
       // Call the model the server reserved budget for, so the receipt names
       // the model that actually answered; the harness model is the fallback.

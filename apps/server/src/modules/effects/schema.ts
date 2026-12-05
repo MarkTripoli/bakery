@@ -341,6 +341,46 @@ export const PrepareEffectResultSchema = z.strictObject({
 }).describe("Result of recording an effect intent.");
 export type PrepareEffectResult = z.infer<typeof PrepareEffectResultSchema>;
 
+export const MAX_PROVIDER_MESSAGE_CHARS = 500;
+
+export const ProviderMessageSchema = z.string().min(1).max(
+  MAX_PROVIDER_MESSAGE_CHARS,
+).describe(
+  "What the provider said when it refused or failed the write, in its own words, cut to 500 characters.",
+);
+
+export function providerMessageFrom(text: string | null): string | null {
+  const trimmed = text?.trim() ?? "";
+  return trimmed.length === 0
+    ? null
+    : trimmed.slice(0, MAX_PROVIDER_MESSAGE_CHARS);
+}
+
+export const ProviderCostSchema = z.number().finite().min(0).describe(
+  "The cost in US dollars the provider reported with its refusal.",
+);
+
+export function failedEffectResult(
+  providerMessage: string | undefined,
+  providerCostUsd?: number,
+): Readonly<{ providerMessage?: string; costUsd?: number }> | null {
+  if (providerMessage === undefined && providerCostUsd === undefined) {
+    return null;
+  }
+  return {
+    ...(providerMessage === undefined ? {} : { providerMessage }),
+    ...(providerCostUsd === undefined ? {} : { costUsd: providerCostUsd }),
+  };
+}
+
+export function providerMessageOf(safeResult: unknown): string | null {
+  if (typeof safeResult !== "object" || safeResult === null) return null;
+  const parsed = ProviderMessageSchema.safeParse(
+    (safeResult as Record<string, unknown>).providerMessage,
+  );
+  return parsed.success ? parsed.data : null;
+}
+
 export const EffectOutcomeSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("confirmed").describe("The provider write is proven."),
@@ -371,6 +411,12 @@ export const EffectOutcomeSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("failed").describe("The write definitely did not happen."),
     failureCode: EffectFailureCodeSchema,
+    providerMessage: ProviderMessageSchema.optional().describe(
+      "The provider's own words for the refusal, when it gave any.",
+    ),
+    providerCostUsd: ProviderCostSchema.optional().describe(
+      "The cost the provider reported with its refusal, when it gave one.",
+    ),
   }).describe("Outcome of a write that is proven not to have happened."),
 ]).describe("How one dispatch attempt ended, as recorded by the executor.");
 export type EffectOutcome = z.infer<typeof EffectOutcomeSchema>;

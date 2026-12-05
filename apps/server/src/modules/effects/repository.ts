@@ -472,7 +472,7 @@ export type OutcomeChange =
   }>
   | Readonly<{ kind: "uncertain"; remoteId?: string }>
   | Readonly<{ kind: "retry"; delaySeconds: number }>
-  | Readonly<{ kind: "failed"; failureCode: string }>;
+  | Readonly<{ kind: "failed"; failureCode: string; safeResult?: unknown }>;
 
 /**
  * Fenced write of a dispatch outcome. It lands only while the row is still
@@ -529,10 +529,16 @@ export async function casOutcome(
     case "failed":
       sql = `update bakery.external_effects
         set status = 'failed', failure_code = $5, next_retry_at = null,
+            safe_result = coalesce($6::jsonb, safe_result),
             ${common}
       ${fence}
       returning ${SELECT_COLUMNS}`;
-      values = [change.failureCode];
+      values = [
+        change.failureCode,
+        change.safeResult === undefined || change.safeResult === null
+          ? null
+          : JSON.stringify(change.safeResult),
+      ];
       break;
   }
   const result = await tx.query(sql, [
@@ -578,6 +584,7 @@ export async function casReconcileLease(
 export type ReconcileCheck = Readonly<{
   confirmed: Readonly<{ remoteId: string | null; safeResult: unknown }> | null;
   failureCode?: string;
+  failedResult?: unknown;
   evidence: unknown;
 }>;
 
@@ -603,6 +610,8 @@ export async function recordReconcileCheck(
                              then coalesce($5::text, remote_id)
                              else remote_id end,
             safe_result = case when $4::boolean then $6::jsonb
+                               when $8::text is not null
+                               then coalesce($9::jsonb, safe_result)
                                else safe_result end,
             failure_code = coalesce($8::text, failure_code),
             last_checked_at = clock_timestamp(),
@@ -623,6 +632,9 @@ export async function recordReconcileCheck(
       JSON.stringify(check.confirmed?.safeResult ?? null),
       JSON.stringify(check.evidence),
       check.confirmed === null ? check.failureCode ?? null : null,
+      check.failedResult === undefined || check.failedResult === null
+        ? null
+        : JSON.stringify(check.failedResult),
     ],
   );
   return result.rows.length === 0 ? null : parseEffectRow(result.rows[0]);
