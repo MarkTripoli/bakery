@@ -43,8 +43,8 @@ export type RunState = Readonly<{
   inputs: Readonly<Record<string, JsonValue>>;
   /** The run's frozen `$task`. */
   task: JsonValue;
-  /** `$delivery`, resolved by the host from run state; absent until it is. */
   delivery?: JsonValue;
+  run?: JsonValue;
   workspaces?: Readonly<Record<string, Readonly<{ revision: string }>>>;
   /**
    * Tries the host allowed beyond a repeat's own `max`, by the repeat's step
@@ -353,6 +353,11 @@ class Run {
             throw new WorkflowInterpreterError("delivery_unresolved");
           }
           return readFields(this.state.delivery, reference.path);
+        case "run":
+          if (this.state.run === undefined) {
+            throw new WorkflowInterpreterError("run_unresolved");
+          }
+          return readFields(this.state.run, reference.path);
         case "workspace": {
           const revision = first === undefined
             ? undefined

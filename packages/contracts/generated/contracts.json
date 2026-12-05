@@ -91263,6 +91263,36 @@
                 "steps"
               ],
               "additionalProperties": false
+            },
+            "acceptanceCriteria": {
+              "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
+            },
+            "uiSurfaces": {
+              "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
+            },
+            "outOfScope": {
+              "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -91487,6 +91517,36 @@
                     "steps"
                   ],
                   "additionalProperties": false
+                },
+                "acceptanceCriteria": {
+                  "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                  }
+                },
+                "uiSurfaces": {
+                  "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                  }
+                },
+                "outOfScope": {
+                  "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S",
+                    "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                  }
                 }
               },
               "required": [
@@ -237980,6 +238040,36 @@
                             "steps"
                           ],
                           "additionalProperties": false
+                        },
+                        "acceptanceCriteria": {
+                          "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+                          "maxItems": 32,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                          }
+                        },
+                        "uiSurfaces": {
+                          "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+                          "maxItems": 32,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                          }
+                        },
+                        "outOfScope": {
+                          "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+                          "maxItems": 32,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "pattern": "\\S",
+                            "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                          }
                         }
                       },
                       "required": [
@@ -354022,6 +354112,36 @@
             "steps"
           ],
           "additionalProperties": false
+        },
+        "acceptanceCriteria": {
+          "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+          }
+        },
+        "uiSurfaces": {
+          "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+          }
+        },
+        "outOfScope": {
+          "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -354246,6 +354366,36 @@
                 "steps"
               ],
               "additionalProperties": false
+            },
+            "acceptanceCriteria": {
+              "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
+            },
+            "uiSurfaces": {
+              "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
+            },
+            "outOfScope": {
+              "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -501083,6 +501233,36 @@
                         "steps"
                       ],
                       "additionalProperties": false
+                    },
+                    "acceptanceCriteria": {
+                      "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.acceptanceCriteria must contain at most 32 items.",
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                      }
+                    },
+                    "uiSurfaces": {
+                      "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.uiSurfaces must contain at most 32 items.",
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                      }
+                    },
+                    "outOfScope": {
+                      "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. TaskBrief.outOfScope must contain at most 32 items.",
+                      "maxItems": 32,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "\\S",
+                        "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole. Each array item follows this format."
+                      }
                     }
                   },
                   "required": [

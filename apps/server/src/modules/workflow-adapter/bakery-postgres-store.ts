@@ -995,6 +995,7 @@ async function finishPlanRunIn(
 
 export type PlanHostFacts = Readonly<{
   delivery?: JsonValue;
+  run?: JsonValue;
   halt?: string;
   haltYieldsToDecisionStop?: boolean;
   repeatExtra?: Readonly<Record<string, number>>;
@@ -1028,8 +1029,7 @@ export type PlanHostReader = (
 async function askPlan(
   transaction: PgTransactionClient,
   run: Pick<RunEndRow, "organizationId" | "runId" | "runSnapshot">,
-  delivery?: JsonValue,
-  repeatExtra?: Readonly<Record<string, number>>,
+  host: PlanHostFacts,
 ) {
   const runtime = await planRuntimeFromSnapshot(run.runSnapshot);
   const rows = await transaction.query<PlanStepRow>(
@@ -1049,8 +1049,11 @@ async function askPlan(
   return nextPlanStep(runtime, {
     inputs: planInputsFromSnapshot(run.runSnapshot),
     task: planTaskFromSnapshot(run.runSnapshot),
-    ...(delivery === undefined ? {} : { delivery }),
-    ...(repeatExtra === undefined ? {} : { repeatExtra }),
+    ...(host.delivery === undefined ? {} : { delivery: host.delivery }),
+    ...(host.run === undefined ? {} : { run: host.run }),
+    ...(host.repeatExtra === undefined
+      ? {}
+      : { repeatExtra: host.repeatExtra }),
     workspaces: await workspaceHeads(transaction, {
       organizationId: run.organizationId,
       runId: run.runId,
@@ -1086,12 +1089,7 @@ async function findNextPlanKeys(
   }
   let answer;
   try {
-    answer = await askPlan(
-      transaction,
-      context,
-      host.delivery,
-      host.repeatExtra,
-    );
+    answer = await askPlan(transaction, context, host);
   } catch (error) {
     if (
       error instanceof PlanStateError ||

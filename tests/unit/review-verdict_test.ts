@@ -137,6 +137,7 @@ async function afterOutlineReview(gates: string, verdict: string) {
     const answer = JSON.stringify(nextPlanStep(runtime, {
       inputs: { gates, repositoryId: crypto.randomUUID(), brief: {} },
       task: {},
+      run: { decisions: { versionId: "decisions" } },
       rows,
     }));
     const key = /"key":"([^"]+)"/.exec(answer)?.[1];

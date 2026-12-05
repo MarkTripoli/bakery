@@ -207,7 +207,7 @@ Deno.test("a task that stored its plan sign-off choice starts a run that follows
     }
   }));
 
-Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a decision lets the run go on (#429)", () =>
+Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and the next step reads the decision (#429)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "signoff");
     const repository = await onboardObserved(
@@ -227,6 +227,21 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
           where resource_id = $1 and operation = 'workflow.plan_failed'`,
         [runId],
       )).rows.map((row) => row.code).join(",") || "no failure recorded";
+    const decisionsPinnedFor = async (runId: string, stepKey: string) =>
+      (await database.query<{ file: string }>(
+        `select convert_from(version.content, 'UTF8') as file
+           from bakery.run_steps step
+           cross join jsonb_array_elements(step.dispatch -> 'inputs') input
+           join bakery.artifact_versions version
+             on version.id = (input -> 'value' ->> 'versionId')::uuid
+          where step.run_id = $1 and step.step_key = $2
+            and input ->> 'slot' = 'decisions'`,
+        [runId, stepKey],
+      )).rows.map((row) =>
+        (JSON.parse(row.file) as {
+          decisions: { kind: string; step?: string }[];
+        }).decisions.map(({ kind, step }) => [kind, step])
+      );
     const startedAtThePlan = async (
       extra: Record<string, unknown>,
       document = ONE_PHASE_PLAN,
@@ -329,6 +344,11 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
         next?.stepKey,
         "phases@1.build_the_phase",
         await failureOf(gated.run.id),
+      );
+      assertEquals(await decisionsPinnedFor(gated.run.id, "plan"), [[]]);
+      assertEquals(
+        await decisionsPinnedFor(gated.run.id, "phases@1.build_the_phase"),
+        [[["approval", "plan_signoff.approve"]]],
       );
     } finally {
       await engine.releaseEngineOwner(gated.owner);

@@ -201,10 +201,46 @@ Deno.test("a template hands a step only the brief or a document an earlier write
         from === "$step.brief.artifact.versionId" ||
           from ===
             "$step.phases.fix.fix_the_review_findings.outputs.fix_report" ||
+          from === "$run.decisions" ||
           /^\$step\.([a-z_]+)\.outputs\.\1$/.test(from),
         `${id}: ${from}`,
       );
     }
+  }
+});
+
+Deno.test("every model step of a template reads what people decided in the run (#429)", () => {
+  const modelSteps = [
+    "agent.freeform",
+    "review.independent",
+    "harness.implement",
+    "harness.repair",
+  ];
+  type Node = {
+    id?: string;
+    uses?: string;
+    inputs?: { name: string; from: string }[];
+  };
+  const stepsOf = (value: unknown, found: Node[] = []): Node[] => {
+    if (value === null || typeof value !== "object") return found;
+    if (modelSteps.includes((value as Node).uses ?? "")) {
+      found.push(value as Node);
+    }
+    for (const child of Object.values(value)) stepsOf(child, found);
+    return found;
+  };
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const steps = stepsOf(deliverTemplateDefinition(id));
+    assert(steps.some((step) => step.uses === "harness.implement"), id);
+    assertEquals(
+      steps.filter((step) =>
+        !step.inputs?.some((slot) =>
+          slot.name === "decisions" && slot.from === "$run.decisions"
+        )
+      ).map((step) => step.id),
+      [],
+      id,
+    );
   }
 });
 
@@ -261,8 +297,8 @@ Deno.test("each phase review reads the brief and plan, and a rereview also reads
     assertEquals(
       reviews.map((step) => [step.id, step.inputs?.map((slot) => slot.name)]),
       [
-        ["review_the_phase", ["brief", "plan"]],
-        ["review_the_fix", ["brief", "plan", "dispositions"]],
+        ["review_the_phase", ["brief", "plan", "decisions"]],
+        ["review_the_fix", ["brief", "plan", "dispositions", "decisions"]],
       ],
       id,
     );

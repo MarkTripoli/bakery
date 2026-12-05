@@ -402,7 +402,7 @@ export async function getQuestion(context: ActionContext) {
   return toQuestion(row);
 }
 
-type AnswerBody = { optionId?: string; text?: string };
+export type AnswerBody = { optionId?: string; text?: string };
 
 function normalizeAnswer(row: QuestionRow, raw: unknown): AnswerBody {
   const invalid = (): never => {
@@ -439,7 +439,10 @@ function normalizeAnswer(row: QuestionRow, raw: unknown): AnswerBody {
   return answer;
 }
 
-function describeAnswer(row: QuestionRow, answer: AnswerBody): string {
+export function describeAnswer(
+  row: Pick<QuestionRow, "options">,
+  answer: AnswerBody,
+): string {
   const label = answer.optionId === undefined
     ? undefined
     : row.options?.find((option) => option.id === answer.optionId)?.label;

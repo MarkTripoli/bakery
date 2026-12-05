@@ -19,11 +19,6 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   { construct: string; design: string; stand_in: string }
 >[] = Object.freeze([
   {
-    construct: "run-level decisions record read by later steps",
-    design: "A8",
-    stand_in: "approvals record their decision in the decisions ledger only",
-  },
-  {
     construct: "repeat.allow soft cap raised by a limit decision",
     design: "A8",
     stand_in: "repeat.max is the one bound",
@@ -49,6 +44,8 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
 
 const PHASE_HEADINGS =
   'Start each phase with a heading written "## Phase 1: Title", numbered from 1 with no gaps, at most twelve phases.';
+
+const RUN_DECISIONS = Object.freeze(["decisions", "$run.decisions"] as const);
 
 export const DELIVER_OUTPUT_KINDS = Object.freeze(
   {
@@ -81,7 +78,7 @@ function writer(
     needs: Object.freeze([...needs]),
     uses: "agent.freeform",
     role,
-    inputs: stepInputs(from),
+    inputs: stepInputs([...from, RUN_DECISIONS]),
     outputs: stepOutput(output),
     with: Object.freeze({
       prompt: role === "reviewer" ? `${prompt} ${VERDICT_LINE_RULE}` : prompt,
@@ -443,7 +440,7 @@ function reviewed(
     name,
     needs: Object.freeze([check]),
     uses: "review.independent",
-    inputs: stepInputs(documents),
+    inputs: stepInputs([...documents, RUN_DECISIONS]),
     outputs: stepOutput("review"),
     with: Object.freeze({
       repositoryId: "$input.repositoryId",
@@ -490,6 +487,7 @@ function buildPhase(planStep: string): Json[] {
       id: "build_the_phase",
       name: "Build the phase",
       uses: "harness.implement",
+      inputs: stepInputs([RUN_DECISIONS]),
       with: Object.freeze({
         repositoryId: "$input.repositoryId",
         planArtifact: `${artifactOf(planStep)}.versionId`,
@@ -525,6 +523,7 @@ function buildPhase(planStep: string): Json[] {
             id: "fix_the_review_findings",
             name: "Fix the review findings",
             uses: "harness.repair",
+            inputs: stepInputs([RUN_DECISIONS]),
             outputs: stepOutput("fix_report"),
             with: Object.freeze({
               repositoryId: "$input.repositoryId",

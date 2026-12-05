@@ -151,6 +151,7 @@ Deno.test("a small-change run stops before the build when its plan has more than
     JSON.stringify(nextPlanStep(runtime, {
       inputs: { gates: "none", repositoryId: crypto.randomUUID(), brief: {} },
       task: {},
+      run: { decisions: { versionId: "decisions" } },
       rows: [
         planRow({
           stepKey: "brief",
