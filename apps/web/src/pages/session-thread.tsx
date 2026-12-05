@@ -1,8 +1,12 @@
 import { type ReactNode, useMemo } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { useMarkdownLabels } from "../app/text-content.ts";
+import { durationText } from "./task-timeline.ts";
 import {
+  archiveCounts,
   buildSessionThread,
+  emptyThreadCopy,
   formatUsage,
   MAX_STEP_LINES,
   opensByDefault,
@@ -10,6 +14,7 @@ import {
   type SessionFeedItem,
   type SessionStep,
   type SessionTurn,
+  withArchivedOutput,
 } from "./session-thread-model.ts";
 
 export type { SessionFeedItem } from "./session-thread-model.ts";
@@ -17,6 +22,8 @@ export type SessionThreadItem = SessionFeedItem;
 
 /** An invisible marker that lets a translated sentence carry a data part. */
 const SLOT = "\u2063";
+
+const NO_ARCHIVED_OUTPUT: readonly SessionStep[] = [];
 
 type Translate = ReturnType<typeof useI18n>["translate"];
 
@@ -39,9 +46,10 @@ function stepView(
     locale: string | undefined;
     translate: Translate;
     renderArtifact: SessionThreadProps["renderArtifact"];
+    markdownLabels: UI.MarkdownLabels;
   },
 ): UI.SessionThreadStep {
-  const { clock, locale, renderArtifact, translate } = context;
+  const { clock, locale, markdownLabels, renderArtifact, translate } = context;
   const time = relativeTime(step.occurredAt, locale, clock);
   const common = {
     key: step.id,
@@ -132,6 +140,48 @@ function stepView(
         sentence: translate("session.thread.redacted"),
         help: translate("session.thread.redactedHelp"),
       };
+    case "said":
+      return {
+        ...common,
+        icon: "person",
+        sentence: translate("session.thread.agent"),
+        body: <UI.MarkdownPreview text={step.text} labels={markdownLabels} />,
+      };
+    case "used": {
+      const sentence = around(
+        translate("session.thread.archive.used", { tool: SLOT }),
+      );
+      return {
+        ...common,
+        icon: "terminal",
+        sentence: {
+          ...sentence,
+          after: step.target === null
+            ? sentence.after
+            : `${sentence.after} ${step.target}`,
+          value: { kind: "name", text: step.tool },
+        },
+        output: { text: step.detail, defaultOpen: false },
+      };
+    }
+    case "result":
+      return {
+        ...common,
+        icon: step.failed ? "close" : "check",
+        tone: step.failed ? "danger" : "neutral",
+        sentence: translate(
+          step.failed
+            ? "session.thread.archive.resultFailed"
+            : "session.thread.archive.result",
+        ),
+        body: <UI.MarkdownPreview text={step.text} labels={markdownLabels} />,
+      };
+    case "unreadable":
+      return {
+        ...common,
+        icon: "alert",
+        sentence: translate("session.thread.archive.unreadable"),
+      };
   }
 }
 
@@ -156,8 +206,29 @@ function summaryOf(turn: SessionTurn, translate: Translate): string {
     .format(parts);
 }
 
+function archiveSummary(
+  turn: SessionTurn,
+  durationMs: number | null,
+  translate: Translate,
+): string {
+  const counts = archiveCounts(turn.steps);
+  return durationMs === null
+    ? translate("session.thread.archive.summaryNoTime", {
+      n: counts.messages,
+      m: counts.tools,
+    })
+    : translate("session.thread.archive.summary", {
+      n: counts.messages,
+      m: counts.tools,
+      duration: durationText(translate, durationMs),
+    });
+}
+
 export type SessionThreadProps = {
   items: readonly SessionThreadItem[];
+  archivedOutput?: readonly SessionStep[];
+  archivedDurationMs?: number | null;
+  failedReason?: string;
   /** The session is running: its newest turn opens its work. */
   running?: boolean;
   /** The session's own status; a failed one is said by the now line, not twice. */
@@ -189,6 +260,9 @@ function usageArgs(locale: string | undefined, turn: SessionTurn) {
  */
 export function SessionThread(
   {
+    archivedOutput = NO_ARCHIVED_OUTPUT,
+    archivedDurationMs = null,
+    failedReason,
     highlightedItemId,
     items,
     loadingEarlier,
@@ -201,7 +275,13 @@ export function SessionThread(
   }: SessionThreadProps,
 ) {
   const { locale, translate } = useI18n();
-  const model = useMemo(() => buildSessionThread(items), [items]);
+  const kept = useMemo(() => buildSessionThread(items), [items]);
+  const model = useMemo(
+    () => withArchivedOutput(kept, archivedOutput),
+    [kept, archivedOutput],
+  );
+  const archiveShown = model !== kept;
+  const markdownLabels = useMarkdownLabels();
   // One clock for the whole render, so two rows a second apart cannot disagree
   // about how long ago they were.
   const clock = useMemo(() => new Date(), [items]);
@@ -237,21 +317,43 @@ export function SessionThread(
               ? "session.thread.earlierHidden"
               : "session.thread.started",
           ),
-          summary: summaryOf(turn, translate) || undefined,
+          summary: archiveShown
+            ? archiveSummary(turn, archivedDurationMs, translate)
+            : summaryOf(turn, translate) || undefined,
           defaultOpen: opensByDefault(
             turn,
             index === model.turns.length - 1,
             running,
+            archiveShown,
           ),
           steps: turn.steps.map((step) =>
-            stepView(step, { clock, locale, translate, renderArtifact })
+            stepView(step, {
+              clock,
+              locale,
+              translate,
+              renderArtifact,
+              markdownLabels,
+            })
           ),
+          reason: archiveShown ? failedReason : undefined,
           usage: turn.usage
             ? translate("session.thread.usage", usageArgs(locale, turn))
             : undefined,
         };
       }),
-    [model, locale, clock, translate, running, renderArtifact, truncated],
+    [
+      model,
+      archiveShown,
+      archivedDurationMs,
+      failedReason,
+      markdownLabels,
+      locale,
+      clock,
+      translate,
+      running,
+      renderArtifact,
+      truncated,
+    ],
   );
   const end = model.end &&
       !(model.end.outcome === "failed" && sessionStatus === "failed")
@@ -261,14 +363,15 @@ export function SessionThread(
       reason: model.end.reason ?? undefined,
     }
     : undefined;
+  const emptyCopy = emptyThreadCopy(sessionStatus);
   return (
     <UI.SessionThread
       turns={turns}
       end={end}
       empty={
         <UI.EmptyState
-          title={translate("session.thread.empty.title")}
-          description={translate("session.thread.empty.body")}
+          title={translate(emptyCopy.title)}
+          description={emptyCopy.body ? translate(emptyCopy.body) : undefined}
         />
       }
       maxSteps={MAX_STEP_LINES}

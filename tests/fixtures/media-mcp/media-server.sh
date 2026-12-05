@@ -1,5 +1,5 @@
 #!/bin/sh
-exec /usr/bin/node -e '
+exec "$(command -v node)" -e '
 const rl = require("node:readline").createInterface({ input: process.stdin });
 const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n");
 const COST = { generate_clip: 0.4, voiceover: 0.2, render: 0.6 };

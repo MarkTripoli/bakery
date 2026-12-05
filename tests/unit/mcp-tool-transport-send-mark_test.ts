@@ -4,6 +4,12 @@ import {
   McpToolCallError,
 } from "../../apps/server/src/modules/mcp/tool-transport.ts";
 import type { McpHttpResult } from "../../apps/server/src/modules/mcp/discovery-transport.ts";
+import { mcpWriteFailure } from "../../apps/server/src/modules/mcp/effect-port.ts";
+import {
+  dispatchMcpEffect,
+  type McpEffectPort,
+} from "../../apps/server/src/modules/effects/mcp.ts";
+import type { ExternalEffectRow } from "../../apps/server/src/modules/effects/schema.ts";
 
 const connectionRow = {
   status: "enabled",
@@ -83,4 +89,49 @@ Deno.test("the send is marked once, just before tools/call (#1349 R3)", async ()
     "tools/call",
   ]);
   assertEquals(sent.marks(), 1);
+});
+
+Deno.test("a write whose handshake fails on every attempt settles as failed after a bounded number of tries (#442)", async () => {
+  const outcomes: string[] = [];
+  for (let generation = 1; generation <= 8; generation += 1) {
+    const attempt = invoke(() => ({ kind: "network_error" }));
+    const error = await assertRejects(() => attempt.call, McpToolCallError);
+    assertEquals(attempt.marks(), 0);
+    const port: McpEffectPort = {
+      admit: () => Promise.resolve({ ok: true, effectClass: "write_async" }),
+      write: () => Promise.resolve(mcpWriteFailure(error)),
+      confirm: () => Promise.resolve({ status: "unconfirmed" }),
+    };
+    const { outcome } = await dispatchMcpEffect(
+      { deadlineMs: 1000, mcp: port },
+      {
+        operation: "render_video",
+        dispatchGeneration: generation,
+      } as unknown as ExternalEffectRow,
+    );
+    outcomes.push(
+      outcome.kind === "failed" ? outcome.failureCode : outcome.kind,
+    );
+    if (outcome.kind === "failed") break;
+  }
+  assertEquals(outcomes, [
+    "retry",
+    "retry",
+    "retry",
+    "retry",
+    "handshake_failed",
+  ]);
+});
+
+Deno.test("a write that fails after tools/call left is still treated as possibly arrived (#442)", async () => {
+  const lost = invoke((method) =>
+    method === "tools/call"
+      ? { kind: "network_error" }
+      : method === "initialize"
+      ? rpc(1, { protocolVersion: "2025-06-18" })
+      : rpc(null, {})
+  );
+  const error = await assertRejects(() => lost.call, McpToolCallError);
+  assertEquals(lost.marks(), 1);
+  assertEquals(mcpWriteFailure(error), { kind: "unknown" });
 });

@@ -33811,7 +33811,7 @@ const transportSchemas = {
       "fieldTypes": {
         "sessionId": "uuid",
         "organizationId": "uuid",
-        "applicationId": "uuid",
+        "applicationId": "uuid|null",
         "jobId": "uuid",
         "taskId": "uuid|null",
         "runStepId": "uuid|null",
@@ -33880,7 +33880,7 @@ const transportSchemas = {
       "fieldTypes": {
         "streamId": "uuid",
         "organizationId": "uuid",
-        "applicationId": "uuid",
+        "applicationId": "uuid|null",
         "repositoryId": "uuid|null",
         "jobId": "uuid",
         "taskId": "uuid|null",
