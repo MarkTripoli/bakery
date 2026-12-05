@@ -3,11 +3,14 @@ import {
   approvalStep,
   capitalized,
   decisionOf,
+  handoverChoices,
+  handoverProblems,
   latestStepApproval,
   openStepApproval,
   refusalOf,
   runOutcome,
   stepName,
+  visitStepId,
 } from "../../apps/web/src/pages/task-step-approval/model.ts";
 
 const RUN = "00000000-0000-4000-8000-000000000001";
@@ -120,4 +123,50 @@ Deno.test("each refusal gets its own sentence key", () => {
   assertEquals(of(404, null), "outside");
   assertEquals(of(500, null), "failed");
   assertEquals(of(null, null), "failed");
+});
+
+function seatRoute(deciding: boolean) {
+  return {
+    seat: "reviewer",
+    seatTitle: "Reviewer",
+    deciding,
+    fromSeat: "writer",
+    fromSeatTitle: "Writer",
+    fromSummary: "Draft is ready.",
+    fromStepKey: "team@1.writer",
+    targets: [
+      { name: "done", title: "Done", exit: true },
+      { name: "writer", title: "Writer", exit: false },
+    ],
+    handoff: null,
+    deciders: [],
+    fromDocuments: [],
+  };
+}
+
+Deno.test("a person seat lists seats before exits, and only exits on the deciding visit", () => {
+  assertEquals(handoverChoices(seatRoute(false)).map((c) => c.name), [
+    "writer",
+    "done",
+  ]);
+  assertEquals(handoverChoices(seatRoute(true)).map((c) => c.name), ["done"]);
+});
+
+Deno.test("a handover needs a listed target and a written summary", () => {
+  const route = seatRoute(false);
+  assertEquals(handoverProblems(route, null, " "), ["target", "summary"]);
+  assertEquals(handoverProblems(route, "qa", "ok"), ["target"]);
+  assertEquals(handoverProblems(seatRoute(true), "writer", "ok"), ["target"]);
+  assertEquals(handoverProblems(route, "writer", "Fix the intro."), []);
+});
+
+Deno.test("the previous visit links to its newest step row, or to nothing", () => {
+  const steps = [
+    { id: "w1", stepKey: "team@1.writer", createdAt: "2026-11-24T10:00:00Z" },
+    { id: "w1b", stepKey: "team@1.writer", createdAt: "2026-11-24T10:05:00Z" },
+    { id: "r2", stepKey: "team@2.reviewer", createdAt: "2026-11-24T10:06:00Z" },
+  ];
+  assertEquals(visitStepId(steps, "team@1.writer"), "w1b");
+  assertEquals(visitStepId(steps, "team@3.writer"), null);
+  assertEquals(visitStepId(steps, null), null);
 });

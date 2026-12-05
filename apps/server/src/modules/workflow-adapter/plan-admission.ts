@@ -109,6 +109,11 @@ export function planActionAgentBindings(
   return bindings;
 }
 
+const SEAT_ACTIONS: ReadonlySet<string> = new Set([
+  "agent.freeform",
+  "human.approval",
+]);
+
 export function planHoldsUnsupportedNodes(
   document: WorkflowSemanticDocument,
 ): boolean {
@@ -134,9 +139,7 @@ export function planHoldsUnsupportedNodes(
         case "forEach":
           return unsupported(node.steps);
         case "route":
-          return node.seats.some((seat) =>
-            seat.step.action !== "agent.freeform"
-          );
+          return node.seats.some((seat) => !SEAT_ACTIONS.has(seat.step.action));
         default:
           return false;
       }

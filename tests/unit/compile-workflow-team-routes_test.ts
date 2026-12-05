@@ -536,3 +536,26 @@ Deno.test("a seat refuses a capacity that is not a whole number from 1 to 8", as
     ], JSON.stringify(capacity));
   }
 });
+
+Deno.test("a person's seat cannot keep the run going on request changes", async () => {
+  const person = (settings: Raw) =>
+    team({
+      seats: [
+        seat("writer", ["reviewer"]),
+        seat("reviewer", ["writer", "done"], {
+          uses: "human.approval",
+          with: { prompt: "Review the draft.", ...settings },
+        }),
+      ],
+    });
+  assertEquals(await diagnose([person({ onRequestChanges: "continue" })]), [
+    [
+      "route_seat_changes_continue",
+      "/steps/0/route/seats/1/with/onRequestChanges",
+    ],
+  ]);
+  const ending = await compileWorkflowDocument(
+    workflow([person({ onRequestChanges: "end_run" })]),
+  );
+  assert(ending.ok);
+});
