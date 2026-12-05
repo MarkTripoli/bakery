@@ -32,6 +32,7 @@ import {
 import type { SuggestionMark } from "./suggested-edit.ts";
 import {
   type AgentName,
+  capacityInline,
   exitsLine,
   filledBy,
   handsToLine,
@@ -832,6 +833,9 @@ export function WorkflowDiagram(
                   {onlyAfter(route, seat.id, say, locale) === undefined
                     ? null
                     : ` · ${onlyAfter(route, seat.id, say, locale)}`}
+                  {capacityInline(seat, say) === undefined
+                    ? null
+                    : ` · ${capacityInline(seat, say)}`}
                 </>
               }
               title={translate("library.editor.team.outlineSeat" as never, {

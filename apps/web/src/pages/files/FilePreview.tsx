@@ -317,10 +317,14 @@ export function FilePreview(
     );
   }
   if (media !== null && playFailed) {
-    // Nothing is wrong with Bakery and the details' own Download sits just
-    // below, so this is a quiet line, not an alert.
     return (
-      <UI.Text variant="muted">{translate("files.preview.unplayable")}</UI.Text>
+      <UI.Text variant="muted">
+        {translate(
+          media === "video"
+            ? "files.preview.unplayableVideo"
+            : "files.preview.unplayable",
+        )}
+      </UI.Text>
     );
   }
   if (media !== null && scope.organizationId !== null) {

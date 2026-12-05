@@ -11,6 +11,7 @@ import {
 } from "../../packages/contracts/src/artifact-kinds.ts";
 import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { VIDEO_FACTORY_STORYBOARD_KIND } from "../../packages/contracts/src/video-factory-template.ts";
 import { OUTPUT_SLOT_KIND } from "../../packages/contracts/src/workflow-compiler/schema.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
@@ -287,7 +288,9 @@ Deno.test("every document a Deliver template writes names one of Bakery's kinds 
   for (const id of DELIVER_TEMPLATE_IDS) visit(deliverTemplateDefinition(id));
   assertEquals(
     [...new Set(kinds)].sort(),
-    [...BUILT_IN_ARTIFACT_KINDS.keys()].sort(),
+    [...BUILT_IN_ARTIFACT_KINDS.keys()].filter((key) =>
+      key !== VIDEO_FACTORY_STORYBOARD_KIND
+    ).sort(),
   );
   for (const definition of BUILT_IN_ARTIFACT_KINDS.values()) {
     assertEquals(artifactKindDefinitionDefects(definition), [], definition.key);

@@ -57,6 +57,7 @@ function fakeApi(
     readiness: rejecting,
     identity: rejecting,
     installationStatus: rejecting,
+    taskTargets: { read: rejecting, save: rejecting },
     listOrganizations(cursor) {
       const index = cursor === undefined ? 0 : Number(cursor);
       const items = pages[index] ?? [];
@@ -506,6 +507,7 @@ function fakeApi(
     listWorkflowEditProposals: rejecting,
     getWorkflowEditProposal: rejecting,
     decideWorkflowEditProposal: rejecting,
+    readRunMedia: rejecting,
   };
 }
 

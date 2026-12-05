@@ -13,6 +13,7 @@ import {
   storageFileUsesQueryOptions,
   storageFileVersionsQueryOptions,
 } from "../../api/query.ts";
+import { takesTextChange } from "@bakery/contracts/task-target-types";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -22,6 +23,7 @@ import {
 } from "../../shell/offline-read.tsx";
 import { kindText, sizeParts } from "./files-state.ts";
 import { FilePreview, previewKind } from "./FilePreview.tsx";
+import { durationText } from "../media-format.ts";
 import { mismatchSubject } from "./mismatch-selection.ts";
 import { refusedDownload } from "./media-failure.ts";
 import { offersDownload } from "../preview-actions.ts";
@@ -163,7 +165,13 @@ export function FileDetails(
     contentRemoved: shown?.contentRemoved ?? file.contentRemoved,
   });
 
-  const changeFrom = shown ?? current;
+  const changeable = [current, shown ?? current].every((version) =>
+    version !== null && !version.contentRemoved &&
+    takesTextChange(version.mediaType)
+  );
+  const changeFrom = changeable && !file.contentRemoved
+    ? shown ?? current
+    : null;
   const moreShown = onNewVersion !== undefined ||
     (phone && !downloadWithheld);
 
@@ -362,6 +370,14 @@ export function FileDetails(
             ? "—"
             : size(file.sizeBytes)}
         />
+        {file.durationMs === null || file.durationMs === undefined
+          ? null
+          : (
+            <UI.DescriptionItem
+              title={translate("files.detail.duration")}
+              description={durationText(file.durationMs)}
+            />
+          )}
         <UI.DescriptionItem
           title={translate("files.detail.changed")}
           description={when(shown?.createdAt ?? file.updatedAt)}

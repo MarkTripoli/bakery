@@ -18,6 +18,8 @@ import {
 } from "@bakery/contracts/workflow-presets";
 import { compileWorkflowDocumentDetailed } from "@bakery/contracts/workflow-compiler";
 import { defaultWorkflowCompilerCatalog } from "@bakery/contracts/workflow-compiler/default-catalog";
+import { toolCostCeilingMicroUsd } from "./tool-cost-ceiling.ts";
+import { presetDeclaresMedia, readMediaChoice } from "./preset-media.ts";
 import type { BudgetRuntimeConfig } from "@bakery/config";
 import { selectStepAgentVersion } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
@@ -37,6 +39,7 @@ import {
   readDefaultAgents,
   resolveDefaultAgent,
   sitesNeedingDefaultAgent,
+  type TurnedOffAgent,
 } from "./default-agents.ts";
 import { pinEffectiveRepositoryRules } from "../repository-rules/pinned.ts";
 import { assertStepsSatisfyRules } from "../workflows/rule-guard.ts";
@@ -123,6 +126,8 @@ const REASON_ORDER: readonly AvailabilityReason[] = Object.freeze([
   "default_writer_agent_unusable",
   "default_reviewer_agent_unset",
   "default_reviewer_agent_unusable",
+  "media_connection_missing",
+  "media_connection_ambiguous",
   "budget_below_reservation",
   "budget_policy_unavailable",
 ]);
@@ -232,6 +237,17 @@ export function repeatAround(
  * they read for a flat spec. A code-owned preset that no longer compiles is a
  * fault in the preset, not in the caller, so it fails as one.
  */
+async function presetToolCostCeilingMicroUsd(
+  source: WorkflowPresetSource,
+): Promise<bigint> {
+  if (!isPresetDocument(source)) return 0n;
+  const { result } = await compileWorkflowDocumentDetailed(source, {
+    catalog: defaultWorkflowCompilerCatalog(),
+  });
+  if (!result.ok) throw new Error("PRESET_DEFINITION_NOT_COMPILABLE");
+  return toolCostCeilingMicroUsd(result.document);
+}
+
 export async function presetActionSteps(
   source: WorkflowPresetSource,
 ): Promise<readonly FixedWorkflowStep[]> {
@@ -377,6 +393,34 @@ export async function defaultAgentSites(
   );
 }
 
+async function turnedOffAgentOf(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  step: FixedWorkflowStep,
+  profileAgentBindings: Readonly<Record<string, string>> | undefined,
+): Promise<TurnedOffAgent | undefined> {
+  const { agentVersionId } = selectStepAgentVersion({
+    action: step.action,
+    stepAgentVersionId: step.stepAgentVersionId,
+    workflowAgents: step.workflowAgentVersionId === null
+      ? undefined
+      : { [step.action]: step.workflowAgentVersionId },
+    profileAgentBindings,
+  });
+  if (agentVersionId === null) return undefined;
+  const found = await transaction.query<TurnedOffAgent>(
+    `select definition.id, definition.name
+       from bakery.agent_versions version
+       join bakery.agent_definitions definition
+         on definition.organization_id = version.organization_id
+        and definition.id = version.agent_id
+      where version.organization_id = $1 and version.id = $2
+        and definition.enabled = false`,
+    [organizationId, agentVersionId],
+  );
+  return found.rows[0];
+}
+
 export async function presetAvailability(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -392,6 +436,7 @@ export async function presetAvailability(
   const config = repository?.config ?? null;
   const reasons = new Set<AvailabilityReason>();
   let minimumBudgetLimitUsd: string | null = null;
+  let turnedOffAgent: TurnedOffAgent | undefined;
   if (repository && repository.row.archived_at !== null) {
     reasons.add("repository_archived");
   }
@@ -400,6 +445,12 @@ export async function presetAvailability(
   }
   if (!budgetPolicyUsable(budgetPolicy)) {
     reasons.add("budget_policy_unavailable");
+  }
+  const media = presetDeclaresMedia(preset)
+    ? await readMediaChoice(transaction, organizationId, preset)
+    : null;
+  if (media?.problem && media.problem !== "media_connection_unusable") {
+    reasons.add(media.problem);
   }
 
   if (needsRepository && config === null) {
@@ -465,6 +516,7 @@ export async function presetAvailability(
         );
         if ("reason" in resolved) {
           reasons.add(resolved.reason);
+          turnedOffAgent ??= resolved.turnedOff;
         } else {
           reservations.set(
             step.key,
@@ -523,10 +575,18 @@ export async function presetAvailability(
           if (problem === undefined) throw error;
           reasons.add(agentReasons[problem]);
         } else throw error;
+        if (agentReasons === CODING_AGENT_REASONS) {
+          turnedOffAgent ??= await turnedOffAgentOf(
+            transaction,
+            organizationId,
+            step,
+            config?.agentBindings,
+          );
+        }
       }
     }
     if (reservations.size === modelSteps.length) {
-      let minimum = 0n;
+      let minimum = await presetToolCostCeilingMicroUsd(preset.spec);
       for (const reservation of reservations.values()) minimum += reservation;
       // A flat review loop reviews once on its mandatory path and again after
       // the repair step, which the flat spec does not list as its own review.
@@ -549,6 +609,21 @@ export async function presetAvailability(
     status: ordered.length === 0 ? "ready" : "setup_required",
     reasons: ordered,
     minimumBudgetLimitUsd,
+    ...(reasons.has("budget_below_reservation")
+      ? {
+        availableBudgetUsd: formatMicroUsd(
+          parseMicroUsd(budgetLimitUsd, "budget_limit"),
+        ),
+      }
+      : {}),
+    ...(turnedOffAgent === undefined ? {} : { turnedOffAgent }),
+    ...(media === null ? {} : {
+      media: {
+        connections: [...media.connections],
+        missingToolCount: media.missingToolCount,
+        tools: [...media.tools],
+      },
+    }),
   };
 }
 

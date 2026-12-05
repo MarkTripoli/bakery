@@ -139,6 +139,7 @@ import type {
   RunControlCapabilities,
   RunDeliveryResponse,
   RunListResponse,
+  RunMediaResponse,
   RunPreviewResponse,
   RunRequestsResponse,
   RunResponse,
@@ -1600,6 +1601,34 @@ export function runQueryOptions(
     },
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
+  });
+}
+
+export function runMediaQueryOptions(
+  client: Pick<BakeryApiClient, "readRunMedia">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<RunMediaResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runs.media", { runId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.readRunMedia({
+          organizationId: scope.organizationId,
+          runId,
+          signal,
+        }),
+      );
+    },
+    enabled: Boolean(scope.organizationId) && runId !== "",
+    retry: retryNetworkOnce,
+    refetchInterval: (query) =>
+      query.state.data?.stages.some((stage) => stage.state === "running")
+        ? 5000
+        : false,
   });
 }
 

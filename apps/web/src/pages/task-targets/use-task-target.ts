@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { takesTextChange } from "@bakery/contracts/task-target-types";
 import { failureStatus, isForbiddenFailure } from "../../app/async-state.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -18,6 +19,7 @@ export type TargetFileState =
     name: string;
     revision: number;
     currentRevision: number;
+    textual: boolean;
   }>;
 
 const NOT_FOUND = 404;
@@ -52,24 +54,26 @@ export function useTargetFile(
     return { state: "missing" };
   }
   if (found === undefined) return { state: "loading" };
-  if (!olderVersion) {
-    return {
-      state: "ready",
-      name: found.file.name,
-      revision: found.revision,
-      currentRevision: found.revision,
-    };
-  }
+  const shared = {
+    state: "ready",
+    name: found.file.name,
+    revision: found.revision,
+    textual: takesTextChange(found.file.mediaType ?? ""),
+  } as const;
+  if (!olderVersion) return { ...shared, currentRevision: found.revision };
   if (versions.isError) {
     return unread(versions.error, () => void versions.refetch());
   }
   const current = versions.data?.pages.flatMap((page) => page.items).find((
     version,
   ) => version.isCurrent);
-  return current === undefined ? { state: "loading" } : {
-    state: "ready",
-    name: found.file.name,
-    revision: found.revision,
-    currentRevision: current.revision,
-  };
+  return current === undefined
+    ? { state: "loading" }
+    : { ...shared, currentRevision: current.revision };
+}
+
+export function savesTo(target: TargetFileState) {
+  if (target.state !== "ready" || !target.textual) return null;
+  const { name, revision, currentRevision } = target;
+  return { name, revision, currentRevision };
 }

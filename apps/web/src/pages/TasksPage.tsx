@@ -54,6 +54,7 @@ import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
+import { RunMediaPanel } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { AttachedFiles } from "./task-attachments/AttachedFiles.tsx";
 import {
@@ -682,10 +683,11 @@ function Detail(
                 layout={layout}
                 online={online}
                 onClose={() => setReviewingStep(false)}
-                onDecided={(decision) => {
+                onDecided={(decision, announcement) => {
                   setReviewingStep(false);
                   setDecisionNote(
-                    t(`tasks.stepApproval.announce.${decision}`),
+                    announcement ??
+                      t(`tasks.stepApproval.announce.${decision}`),
                   );
                   globalThis.setTimeout(
                     () => document.getElementById("task-run-heading")?.focus(),
@@ -698,6 +700,15 @@ function Detail(
         aside={task.currentRunId
           ? (
             <UI.Stack gap="standard">
+              {isContentTask(task)
+                ? (
+                  <RunMediaPanel
+                    key={`video-${task.currentRunId}`}
+                    taskId={id}
+                    runId={task.currentRunId}
+                  />
+                )
+                : null}
               <RunPreviewCard
                 key={`preview-${task.currentRunId}`}
                 runId={task.currentRunId}

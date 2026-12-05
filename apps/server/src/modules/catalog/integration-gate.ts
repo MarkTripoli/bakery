@@ -1162,6 +1162,7 @@ export type ProviderRequestPort = {
     input: unknown,
     allowed?: readonly Readonly<{ id: string; version: number }>[],
     signal?: AbortSignal,
+    onSend?: () => Promise<void>,
   ): Promise<unknown>;
 };
 

@@ -22,6 +22,7 @@ import * as UI from "@bakery/ui";
 import type { RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
+  effectiveAccessQueryOptions,
   repositoriesListQueryOptions,
   workflowPresetsQueryOptions,
 } from "../api/query.ts";
@@ -51,6 +52,7 @@ import {
   isRepositoryFreePreset,
   presetCopy,
   validBudget,
+  VIDEO_PRESET_ID,
 } from "./task-composer-labels.ts";
 import { CONTENT_TASK_TYPE } from "./content-task.ts";
 import {
@@ -58,6 +60,12 @@ import {
   writeAdmissionRefusal,
 } from "./run-admission-refusal.ts";
 import { LoadFailed, OfflineRead, useOffline } from "../shell/offline-read.tsx";
+import {
+  MEDIA_SETUP_REASONS,
+  MediaConnectionField,
+  mediaRefusal,
+  mediaToolList,
+} from "./task-composer-media.tsx";
 import { DropArea } from "./files/DropArea.tsx";
 import type { Uploads } from "./files/uploads.ts";
 import { AttachmentField } from "./task-attachments/AttachmentField.tsx";
@@ -69,7 +77,7 @@ import {
 import { attachmentUploads } from "./files/use-uploads.ts";
 import { TargetFile } from "./task-targets/TargetFile.tsx";
 import type { TaskTargetFile } from "./task-targets/target-search.ts";
-import { useTargetFile } from "./task-targets/use-task-target.ts";
+import { savesTo, useTargetFile } from "./task-targets/use-task-target.ts";
 import { useEarlierBrief } from "./task-targets/use-earlier-brief.ts";
 
 type Values = UI.TaskComposerValues;
@@ -93,6 +101,21 @@ const EMPTY: Values = {
   description: "",
   budget: "",
 };
+
+type RefusedTask = Readonly<{
+  taskId: string;
+  conversationId: string;
+  formKey: string;
+  attachmentVersionIds: readonly string[];
+}>;
+
+function refusalFormKey(submission: ComposerSubmission): string {
+  return JSON.stringify({
+    task: submission.task,
+    presetId: submission.run?.presetId ?? null,
+    attached: (submission.attachments ?? []).map((file) => file.blobId),
+  });
+}
 
 function briefOf(task: TaskCreate): string {
   const description = task.description?.trim() ?? "";
@@ -207,6 +230,9 @@ export function NewTaskComposer(
   const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
   const [descriptionRefusals, setDescriptionRefusals] = useState(0);
   const [briefMissing, setBriefMissing] = useState(false);
+  const [mediaConnectionId, setMediaConnectionId] = useState("");
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const refusedTask = useRef<RefusedTask | null>(null);
   const [uploads] = useState(() =>
     draft.current?.uploads ??
       attachmentUploads(api.files, organizationId ?? "")
@@ -229,6 +255,11 @@ export function NewTaskComposer(
     };
   }, []);
 
+  const access = useQuery({
+    ...effectiveAccessQueryOptions(api, scope),
+    enabled: organizationId !== null,
+  });
+  const admin = !access.isError && access.data?.role === "admin";
   const repositories = useQuery({
     ...repositoriesListQueryOptions(api, scope, { limit: 100 }),
     enabled: organizationId !== null,
@@ -242,6 +273,12 @@ export function NewTaskComposer(
   const [targetProblem, setTargetProblem] = useState<
     "target_unavailable" | "target_needs_approved_publish" | null
   >(null);
+  const [typeRefusals, setTypeRefusals] = useState(0);
+  const typeError = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (typeRefusals > 0) focusAfterPaint(() => typeError.current);
+  }, [typeRefusals]);
+  const refuseType = () => setTypeRefusals((count) => count + 1);
   const requestedTarget = targetRemoved ? undefined : target;
   const targeting = requestedTarget !== undefined;
   const targetFile = useTargetFile(requestedTarget);
@@ -255,6 +292,8 @@ export function NewTaskComposer(
     item.id === values.repositoryId
   );
   const preset = offered.find((item) => item.id === values.presetId);
+  const media = preset?.availability?.media;
+  const mediaConnections = media?.connections ?? [];
   const targetReasonId = useId();
   const noWorkflowReasonId = useId();
   const noWorkflow = targeting && presets.data !== undefined &&
@@ -310,6 +349,8 @@ export function NewTaskComposer(
     if (field === "repositoryId") setBranchChangedFor(null);
     if (field === "presetId") {
       setBriefMissing(false);
+      setMediaError(null);
+      setMediaConnectionId("");
       if (isRepositoryFreePreset(value)) setBranchChangedFor(null);
     }
     setValues((current) => {
@@ -362,19 +403,21 @@ export function NewTaskComposer(
         .format(Number(minimumBudget))
       : minimumBudget,
     repositoryFree,
-    targeting
-      ? {
-        saves: targetFile.state === "ready"
-          ? { name: targetFile.name, next: targetFile.currentRevision + 1 }
-          : null,
-      }
+    targeting ? { saves: savesTo(targetFile) } : null,
+    preset?.id === VIDEO_PRESET_ID
+      ? validBudget(values.budget)
+        ? new Intl.NumberFormat(locale, { style: "currency", currency: "USD" })
+          .format(Number(values.budget))
+        : values.budget
       : null,
   );
   const planning = planFirst && !repositoryFree && !targeting;
   const setupReasons = !planning && (repository || repositoryFree) &&
       preset?.availability
     ? composerSetupReasons(
-      preset.availability.reasons,
+      preset.availability.reasons.filter((reason) =>
+        media === undefined || !MEDIA_SETUP_REASONS.includes(reason)
+      ),
       values.budget,
       preset.availability.minimumBudgetLimitUsd ?? null,
     )
@@ -421,12 +464,17 @@ export function NewTaskComposer(
         setBranchChangedFor(current.submission.task.repositoryId ?? null);
         return setPhase("idle");
       }
-      const refusal = (created.error.kind === "problem"
+      const issues = created.error.kind === "problem"
         ? created.error.problem.issueCodes ?? []
-        : []).find((code) =>
-          code === "target_unavailable" ||
-          code === "target_needs_approved_publish"
-        );
+        : [];
+      if (issues.includes("target_type_unsupported")) {
+        refuseType();
+        return setPhase("idle");
+      }
+      const refusal = issues.find((code) =>
+        code === "target_unavailable" ||
+        code === "target_needs_approved_publish"
+      );
       if (refusal !== undefined) {
         setTargetProblem(refusal);
         return setPhase("idle");
@@ -440,13 +488,28 @@ export function NewTaskComposer(
       );
     }
     const taskId = created.data.id;
+    return await start(current, taskId, created.data.conversationId);
+  };
+
+  const start = async (
+    current: IntentRecord<ComposerSubmission> & {
+      submission: ComposerSubmission;
+    },
+    taskId: string,
+    conversationId: string,
+    alreadyPublished?: readonly string[],
+  ) => {
+    if (organizationId === null) return;
     const { brief, run, attachments = [] } = current.submission;
-    const published = await publishAttachments(api.files, {
-      organizationId,
-      taskId,
-      intent: current.intent,
-      attached: attachments,
-    });
+    const published: Awaited<ReturnType<typeof publishAttachments>> =
+      alreadyPublished === undefined
+        ? await publishAttachments(api.files, {
+          organizationId,
+          taskId,
+          intent: current.intent,
+          attached: attachments,
+        })
+        : { ok: true, data: alreadyPublished };
     if (!alive.current) return;
     if (!published.ok && classifyFailure(published.error) === "unknown") {
       return setPhase("unknown");
@@ -464,7 +527,7 @@ export function NewTaskComposer(
       ? null
       : await api.createMessage({
         organizationId,
-        conversationId: created.data.conversationId,
+        conversationId,
         idempotencyKey: messageIdempotencyKey(current.intent),
         input: {
           body: brief,
@@ -477,6 +540,34 @@ export function NewTaskComposer(
       started && !started.ok && classifyFailure(started.error) === "unknown"
     ) {
       return setPhase("unknown");
+    }
+    const refusedTools = started && !started.ok && media !== undefined
+      ? mediaRefusal(started.error)
+      : null;
+    if (refusedTools !== null && media !== undefined) {
+      if (intentKey !== null) clearIntent(store, intentKey);
+      record.current = null;
+      refusedTask.current = {
+        taskId,
+        conversationId,
+        formKey: refusalFormKey(current.submission),
+        attachmentVersionIds: published.ok ? published.data : [],
+      };
+      const chosen = mediaConnections.find((connection) =>
+        connection.id === current.submission.run?.mediaConnectionId
+      ) ?? (mediaConnections.length === 1 ? mediaConnections[0] : undefined);
+      const tools = refusedTools.length > 0 ? refusedTools : media.tools;
+      setMediaError(
+        chosen === undefined
+          ? t("tasks.composer.media.none", {
+            tools: mediaToolList(locale, tools),
+          })
+          : t("tasks.composer.media.unusable", {
+            connection: chosen.name,
+            tools: mediaToolList(locale, tools),
+          }),
+      );
+      return setPhase("idle");
     }
     const refusal = !published.ok
       ? {
@@ -549,6 +640,7 @@ export function NewTaskComposer(
           presetId,
           executionMode: "cloud_only" as const,
           budgetLimitUsd: values.budget.trim(),
+          ...(mediaConnections.length > 1 ? { mediaConnectionId } : {}),
         },
       } satisfies ComposerSubmission
       : null;
@@ -566,12 +658,27 @@ export function NewTaskComposer(
       setDescriptionRefusals((count) => count + 1);
       return setDescriptionCount(values.description.length);
     }
+    if (targetFile.state === "ready" && !targetFile.textual) {
+      return refuseType();
+    }
     if (repositoryFree && values.description.trim() === "") {
       setDescriptionRefusals((count) => count + 1);
       return setBriefMissing(true);
     }
     if (submitBlock !== undefined) return;
     setTargetProblem(null);
+    if (repositoryFree && media !== undefined) {
+      if (mediaConnections.length === 0) {
+        return setMediaError(
+          t("tasks.composer.media.none", {
+            tools: mediaToolList(locale, media.tools),
+          }),
+        );
+      }
+      if (mediaConnections.length > 1 && mediaConnectionId === "") {
+        return setMediaError(t("tasks.composer.media.chooseError"));
+      }
+    }
     if (uploads.snapshot().some((item) => item.state.step !== "uploaded")) {
       return setAttachRefusals((count) => count + 1);
     }
@@ -585,6 +692,20 @@ export function NewTaskComposer(
     const next = { intent: fresh.intent, submission };
     record.current = next;
     saveIntent(store, intentKey, next);
+    const earlier = refusedTask.current;
+    if (earlier !== null && submission.run) {
+      if (refusalFormKey(submission) === earlier.formKey) {
+        setPhase("submitting");
+        void start(
+          next,
+          earlier.taskId,
+          earlier.conversationId,
+          earlier.attachmentVersionIds,
+        );
+        return;
+      }
+      refusedTask.current = null;
+    }
     void send(next);
   };
 
@@ -729,6 +850,8 @@ export function NewTaskComposer(
           attachments={
             <>
               <TargetFile
+                typeRefused={typeRefusals > 0}
+                errorRef={typeError}
                 target={targetFile}
                 reasonId={targetReasonId}
                 onRemove={sent === null ? removeTarget : null}
@@ -768,6 +891,7 @@ export function NewTaskComposer(
             checked: planFirst,
             onChange: setPlanFirst,
           }}
+          workflowRequired={targeting}
           presets={offered.map((item) => {
             const copy = presetCopy(t, item.id);
             const free = isRepositoryFreePreset(item.id);
@@ -805,6 +929,8 @@ export function NewTaskComposer(
             ? t(
               targeting
                 ? "tasks.composer.target.briefMissing"
+                : preset?.id === VIDEO_PRESET_ID
+                ? "tasks.composer.videoBriefMissing"
                 : "tasks.composer.briefMissing",
             )
             : descriptionCount === null
@@ -821,6 +947,23 @@ export function NewTaskComposer(
             })
             : undefined}
           descriptionRefusals={descriptionRefusals}
+          mediaConnection={media === undefined
+            ? undefined
+            : (
+              <MediaConnectionField
+                admin={admin}
+                choice={media}
+                chosenId={mediaConnectionId}
+                disabled={phase !== "idle" || view !== "ready"}
+                error={mediaError}
+                locale={locale}
+                onChoose={(id) => {
+                  setMediaConnectionId(id);
+                  setMediaError(null);
+                }}
+                t={t}
+              />
+            )}
           titleError={titleCount === null
             ? undefined
             : t("tasks.composer.titleTooLong", { count: titleCount })}

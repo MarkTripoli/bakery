@@ -146,6 +146,7 @@ export type TaskComposerFormProps = {
   descriptionError?: ReactNode;
   descriptionHint?: ReactNode;
   descriptionRefusals?: number;
+  mediaConnection?: ReactNode;
   attachments?: ReactNode;
   onChange: <Name extends TaskComposerField>(
     field: Name,
@@ -157,6 +158,7 @@ export type TaskComposerFormProps = {
   /** Heading level, so a full-page phone composer can own the h1. */
   headingLevel?: 1 | 2 | 3;
   submitBlock?: Readonly<{ describedBy?: string }>;
+  workflowRequired?: boolean;
   submitState?: TaskComposerSubmitState;
   view?: TaskComposerView;
   waitingLine?: ReactNode;
@@ -179,12 +181,14 @@ export function TaskComposerForm(
     repositoryNeeded,
     setupReasons = [],
     submitBlock,
+    workflowRequired = false,
     submitState = "idle",
     titleError,
     titleRefusals = 0,
     descriptionError,
     descriptionHint,
     descriptionRefusals = 0,
+    mediaConnection,
     attachments,
     values,
     view = "ready",
@@ -314,11 +318,11 @@ export function TaskComposerForm(
             label={labels.preset}
             onChange={(event) => onChange("presetId", event.target.value)}
             options={[
-              {
+              ...(workflowRequired ? [] : [{
                 disabled: repositoryNeeded !== undefined,
                 label: labels.presetNone,
                 value: "",
-              },
+              }]),
               ...presets.map((preset) => ({
                 disabled: preset.disabled,
                 label: preset.title,
@@ -485,6 +489,9 @@ export function TaskComposerForm(
           value={values.description}
         />
       </Field>
+      {repositoryFree && mediaConnection
+        ? <div data-ui-region="media-connection">{mediaConnection}</div>
+        : null}
       {attachments}
       <div className="ui-task-composer__actions">
         {submitState === "unknown" || submitState === "conflict" ||

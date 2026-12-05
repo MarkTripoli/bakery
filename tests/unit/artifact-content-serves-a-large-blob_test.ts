@@ -192,6 +192,19 @@ for (const [damage, apply] of DAMAGE) {
   }
 }
 
+Deno.test("a stored file that was deleted is refused as a mismatch", async () => {
+  if (Deno.build.os !== "linux") return;
+  const bytes = new TextEncoder().encode("a small stored file");
+  await withStoredFile(bytes, async (store, stored, path) => {
+    await Deno.remove(path);
+    const failure = await assertRejects(
+      () => readBlobBody(store, ORGANIZATION, stored),
+      StandardError,
+    );
+    assertEquals(failure.code, "ARTIFACT_CONTENT_MISMATCH");
+  });
+});
+
 Deno.test("a stored file the store refuses for its permissions is not called a mismatch", async () => {
   if (Deno.build.os !== "linux") return;
   const bytes = new TextEncoder().encode("a small stored file");
