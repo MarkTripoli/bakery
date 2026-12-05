@@ -21,7 +21,6 @@ import {
   conversationMessagesQueryOptions,
   questionsQueryOptions,
   repositoriesAllQueryOptions,
-  runStepsListQueryOptions,
   taskQueryOptions,
   tasksListQueryOptions,
 } from "../api/query.ts";
@@ -54,7 +53,8 @@ import type { TaskTargetFile } from "./task-targets/target-search.ts";
 import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
-import { artifactStepTitle, stepLabels } from "./task-timeline.ts";
+import { artifactStepTitle } from "./task-timeline.ts";
+import { useTaskStepNames } from "./use-task-step-names.ts";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
 import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
@@ -895,9 +895,7 @@ function TaskLiveReads(
       <TaskRunSection
         key={runId}
         content={isContentTask(task)}
-        startRun={isContentTask(task)
-          ? <TaskStartRun key={task.id} task={task} />
-          : undefined}
+        startRun={<TaskStartRun key={task.id} task={task} />}
         taskId={task.id}
         runId={runId}
         enabled={enabled}
@@ -1073,17 +1071,12 @@ function TaskArtifacts(
   const { translate: t } = useI18n();
   const scope = useProtectedScope();
   const api = useBakeryApi();
-  const runSteps = useQuery({
-    ...runStepsListQueryOptions(api, scope, runId ?? "", {
-      cursor: undefined,
-      limit: 25,
-    }),
-    enabled: runId !== null && presentation === "run",
-  });
-  const madeSteps = runSteps.data?.items ?? [];
-  const madeLabels = stepLabels(t, madeSteps);
+  const madeBy = useTaskStepNames(
+    taskId,
+    runId !== null && presentation === "run",
+  );
   const titleOf = (runStepId: string | null) =>
-    artifactStepTitle(runStepId, madeSteps, drafts, madeLabels);
+    artifactStepTitle(runStepId, madeBy, drafts);
   const online = useOnline();
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const query = useQuery(

@@ -289,20 +289,26 @@ export function artifactPaneTitle(
     : pane.name;
 }
 
+export type NamedRunSteps = Readonly<{
+  steps: readonly Pick<RunStep, "id" | "stepKey">[];
+  labels: ReadonlyMap<string, string>;
+}>;
+
 export function artifactStepTitle(
   runStepId: string | null,
-  steps: readonly Pick<RunStep, "id" | "stepKey">[],
+  runs: readonly NamedRunSteps[],
   drafts: readonly Readonly<{ stepKey: string; label: string }>[] | undefined,
-  labels: ReadonlyMap<string, string>,
 ): { draftLabel: string | undefined; stepName: string | undefined } {
-  const made = runStepId === null
-    ? undefined
-    : steps.find((step) => step.id === runStepId);
-  if (made === undefined) return { draftLabel: undefined, stepName: undefined };
-  return {
-    draftLabel: drafts?.find((draft) => draft.stepKey === made.stepKey)?.label,
-    stepName: labels.get(made.id),
-  };
+  for (const run of runStepId === null ? [] : runs) {
+    const made = run.steps.find((step) => step.id === runStepId);
+    if (made === undefined) continue;
+    return {
+      draftLabel: drafts?.find((draft) => draft.stepKey === made.stepKey)
+        ?.label,
+      stepName: run.labels.get(made.id),
+    };
+  }
+  return { draftLabel: undefined, stepName: undefined };
 }
 
 const LEADING_CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+:\s*/;
@@ -331,6 +337,28 @@ export function plainStepReason(
   return plain.length === 0 || BARE_CODE.test(plain)
     ? undefined
     : plain.slice(0, 2000);
+}
+
+export type EndedRunLine =
+  | Readonly<{ kind: "canceled" }>
+  | Readonly<{ kind: "seatCapped" }>
+  | Readonly<{ kind: "reason"; text: string }>
+  | Readonly<{ kind: "none" }>;
+
+export function endedRunLine(
+  run: Readonly<{ status: "failed" | "canceled"; seatLimitStop: boolean }>,
+  steps: readonly Pick<RunStep, "status" | "error">[],
+  content: boolean,
+): EndedRunLine {
+  if (run.status === "canceled") return { kind: "canceled" };
+  if (run.seatLimitStop) return { kind: "seatCapped" };
+  const failedStep = content
+    ? steps.find((step) => step.status === "failed")
+    : undefined;
+  const text = failedStep
+    ? publishRefusal(failedStep) ?? plainStepReason(failedStep)
+    : undefined;
+  return text === undefined ? { kind: "none" } : { kind: "reason", text };
 }
 
 function reachedSeatLimit(step: Pick<RunStep, "error">): boolean {

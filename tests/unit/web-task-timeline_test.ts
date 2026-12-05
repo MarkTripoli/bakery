@@ -4,6 +4,7 @@ import { stepWords } from "../../apps/web/src/pages/task-requests/model.ts";
 import {
   artifactPaneTitle,
   artifactStepTitle,
+  endedRunLine,
   mergeByTime,
   stepLabels,
   stepTimelineEvents,
@@ -298,30 +299,55 @@ Deno.test("the artifact pane is headed by the draft, else the step, never the wo
   assertEquals(artifactPaneTitle({ name: fileName }), undefined);
 });
 
-Deno.test("a run artifact card is named by its draft, else its step (#442)", () => {
-  const steps = [
-    step("d", { stepKey: "draft" }),
-    step("r", { stepKey: "review" }),
-    step("v", { stepKey: "revise" }),
-  ];
+Deno.test("a run artifact card is named by its draft, else its step, from any run of the task (#442)", () => {
+  const current = {
+    steps: [
+      step("d", { stepKey: "draft" }),
+      step("r", { stepKey: "review" }),
+      step("v", { stepKey: "revise" }),
+    ],
+    labels: new Map([["d", "Draft"], ["r", "Review"], ["v", "Revise"]]),
+  };
+  const earlier = {
+    steps: [
+      step("old-d", { stepKey: "draft" }),
+      step("old-b", { stepKey: "brief" }),
+    ],
+    labels: new Map([["old-d", "Draft"], ["old-b", "Brief"]]),
+  };
+  const runs = [current, earlier];
   const drafts = [
     { stepKey: "draft", label: "Draft 1" },
     { stepKey: "revise", label: "Draft 2 (revised)" },
   ];
-  const labels = new Map([["d", "Draft"], ["r", "Review"], ["v", "Revise"]]);
-  assertEquals(artifactStepTitle("v", steps, drafts, labels), {
+  assertEquals(artifactStepTitle("v", runs, drafts), {
     draftLabel: "Draft 2 (revised)",
     stepName: "Revise",
   });
-  assertEquals(artifactStepTitle("r", steps, drafts, labels), {
+  assertEquals(artifactStepTitle("r", runs, drafts), {
     draftLabel: undefined,
     stepName: "Review",
   });
-  assertEquals(artifactStepTitle("x", steps, drafts, labels), {
+  assertEquals(artifactStepTitle("old-d", runs, drafts), {
+    draftLabel: "Draft 1",
+    stepName: "Draft",
+  });
+  assertEquals(artifactStepTitle("old-b", runs, drafts), {
+    draftLabel: undefined,
+    stepName: "Brief",
+  });
+  assertEquals(
+    artifactPaneTitle({
+      ...artifactStepTitle("old-d", runs, drafts),
+      name: `freeform-${crypto.randomUUID()}-1.md`,
+    }),
+    "Draft 1",
+  );
+  assertEquals(artifactStepTitle("x", runs, drafts), {
     draftLabel: undefined,
     stepName: undefined,
   });
-  assertEquals(artifactStepTitle(null, steps, undefined, labels), {
+  assertEquals(artifactStepTitle(null, runs, undefined), {
     draftLabel: undefined,
     stepName: undefined,
   });
@@ -383,5 +409,64 @@ Deno.test("requests from two turns of a team read apart", () => {
   assertEquals(
     stepWords(named, { stepKey: null } as RunRequestResponse),
     null,
+  );
+});
+
+Deno.test("an ended run says why, else what to do first, before its Start a new run button (#442)", () => {
+  const failedDraft = step("d", {
+    stepKey: "draft",
+    status: "failed",
+    error: {
+      code: "CLAUDE_HARNESS_EXIT_NONZERO",
+      detail: "claude exited with code 1.",
+    },
+  });
+  assertEquals(
+    endedRunLine({ status: "canceled", seatLimitStop: false }, [], false),
+    { kind: "canceled" },
+  );
+  assertEquals(
+    endedRunLine(
+      { status: "failed", seatLimitStop: true },
+      [failedDraft],
+      true,
+    ),
+    { kind: "seatCapped" },
+  );
+  assertEquals(
+    endedRunLine(
+      { status: "failed", seatLimitStop: false },
+      [failedDraft],
+      true,
+    ),
+    { kind: "reason", text: "claude exited with code 1." },
+  );
+  assertEquals(
+    endedRunLine(
+      { status: "failed", seatLimitStop: false },
+      [failedDraft],
+      false,
+    ),
+    { kind: "none" },
+  );
+  assertEquals(
+    endedRunLine({ status: "failed", seatLimitStop: false }, [], true),
+    { kind: "none" },
+  );
+});
+
+Deno.test("no ended run tells the person to ask the agent for a new run (#442)", async () => {
+  const catalog = JSON.parse(
+    await Deno.readTextFile(
+      new URL("../../packages/i18n/locales/en.json", import.meta.url),
+    ),
+  ) as Record<string, string>;
+  const askAgain = Object.entries(catalog).filter(([, text]) =>
+    /Ask agent to (try again|start a new run)/.test(text)
+  ).map(([key]) => key);
+  assertEquals(askAgain, []);
+  assertEquals(
+    catalog["tasks.run.line.seatCapped"],
+    "Raise the seat's limit, then start a new run.",
   );
 });

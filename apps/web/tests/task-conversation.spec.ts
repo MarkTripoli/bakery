@@ -6666,6 +6666,77 @@ test.describe("a written content task", () => {
       .toHaveCount(0);
   });
 
+  test("after Start a new run the earlier run's drafts keep their names (#442)", async ({ page }) => {
+    const state = await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "completed"],
+        ["review", "failed", {
+          code: "CLAUDE_HARNESS_EXIT_NONZERO",
+          detail: "claude exited with code 1.",
+        }],
+      ],
+      { canWrite: true },
+      null,
+      "failed",
+    );
+    await page.route("**/v1/workflow-presets*", (route) =>
+      route.fulfill({
+        json: page_([presetRead({
+          id: "content-factory",
+          revision: 2,
+          digest: "a".repeat(64),
+          nameKey: "workflowPresets.contentFactory.name",
+          steps: [{ id: "draft", uses: "agent.work" }],
+          acceptsTarget: false,
+          defaultBudgetLimitUsd: "5.00",
+          availability: {
+            minimumBudgetLimitUsd: null,
+            status: "ready",
+            reasons: [],
+          },
+        })]),
+      }));
+    const nextRunId = contentUuid(99);
+    const nextRun = { ...runFixture("running"), id: nextRunId };
+    let started = false;
+    await page.route(
+      (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+      (route) => {
+        if (route.request().method() === "POST") {
+          started = true;
+          state.task = { ...state.task, currentRunId: nextRunId };
+          return route.fulfill({ status: 201, json: nextRun });
+        }
+        return route.fulfill({
+          json: page_(
+            started ? [nextRun, runFixture("failed")] : [runFixture("failed")],
+          ),
+        });
+      },
+    );
+    await page.route(
+      `**/v1/runs/${nextRunId}`,
+      (route) => route.fulfill({ json: nextRun }),
+    );
+    await page.route(
+      `**/v1/runs/${nextRunId}/steps*`,
+      (route) => route.fulfill({ json: page_([]) }),
+    );
+    await page.getByRole("button", { name: "Start a new run" }).click();
+    await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+      label: "Written content",
+    });
+    await page.getByRole("button", { name: "Start run", exact: true }).click();
+    await expect.poll(() => started).toBe(true);
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toHaveCount(0);
+    await expect(page.getByText("Draft 1", { exact: true }).first())
+      .toBeVisible();
+    await expect(page.getByText(/freeform-/)).toHaveCount(0);
+  });
+
   test("a content run reads its media once and keeps the answer (#442)", async ({ page }) => {
     let mediaReads = 0;
     await openContentRun(
@@ -6858,7 +6929,7 @@ test.describe("a video task", () => {
 
   test("close to the cap the header warns, and says the run stopped only when the cap stopped it (#442)", async ({ page }) => {
     const stopped =
-      "Stopped at the cost cap. Raise the budget, then send a message with Ask agent to start a new run.";
+      "Stopped at the cost cap. Raise the budget, then start a new run.";
     const reread = async (read: Record<string, unknown>) => {
       await page.unroute(`**/v1/runs/${runId}/media`);
       await page.route(

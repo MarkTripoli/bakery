@@ -960,9 +960,9 @@ test("a failed run with no delivery card still says what to do next (#429)", asy
   await mockRun(page, FAILED_RUN);
   await mockDelivery(page, { checks: [] });
   await page.goto(`/tasks/${id}`);
-  await expect(page.locator('[data-placement="line"]')).toHaveText(
-    "Send a message with Ask agent to try again.",
-  );
+  await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
   await expect(page.getByTestId("delivery-section")).toHaveCount(0);
 });
 
@@ -983,7 +983,7 @@ test("a disputed finding says the fix and the review disagree and links both doc
   const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
   await expect(now).toContainText("The fix and the review disagree");
   await expect(now).toContainText(
-    `The fix says "${DISPUTED_FINDING}" isn't a real problem, and the next review still blocks on it. Read both, then send a message with Ask agent to start a new run.`,
+    `The fix says "${DISPUTED_FINDING}" isn't a real problem, and the next review still blocks on it. Read both, then start a new run.`,
   );
   await expect(now).toHaveAttribute("data-variant", "warning");
   await expect(page.getByText("Send a message with Ask agent to try again."))
@@ -1001,7 +1001,7 @@ test("a disputed stop with no documents to open says what happened and offers no
   await page.goto(`/tasks/${id}`);
   const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
   await expect(now).toContainText(
-    "The fix disputed a blocking finding, and the next review still blocks on it. Send a message with Ask agent to start a new run.",
+    "The fix disputed a blocking finding, and the next review still blocks on it. Start a new run.",
   );
   await expect(now).not.toContainText("Read");
   await expect(now.getByRole("link")).toHaveCount(0);
@@ -1024,7 +1024,7 @@ test("a disputed stop with one document links it and says to read it (#429)", as
   await page.goto(`/tasks/${id}`);
   const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
   await expect(now).toContainText(
-    "and the next review still blocks on it. Read it, then send a message with Ask agent to start a new run.",
+    "and the next review still blocks on it. Read it, then start a new run.",
   );
   await expect(now.getByRole("link")).toHaveText(["Open the fix report"]);
 });
@@ -3504,12 +3504,12 @@ const RUN_ENDINGS = [
   [
     "failed",
     FAILED_RUN,
-    "The run failed, so nothing is working on this now. Send a message with Ask agent to try again.",
+    "The run failed, so nothing is working on this now.",
   ],
   [
     "canceled",
     { ...FAILED_RUN, status: "canceled" },
-    "The run was canceled, so nothing is working on this now. Send a message with Ask agent to try again.",
+    "The run was canceled, so nothing is working on this now.",
   ],
   [
     "needs_human",
@@ -3589,8 +3589,10 @@ test("a run stopped by a seat limit keeps its line and the card gives no second 
   );
   await expect(now).not.toContainText("Ask agent");
   await expect(page.locator('[data-placement="line"]')).toHaveText(
-    "Raise the seat's limit, then send a message with Ask agent to start a new run.",
+    "Raise the seat's limit, then start a new run.",
   );
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
 });
 
 test(

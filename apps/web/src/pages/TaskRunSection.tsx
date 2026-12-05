@@ -40,9 +40,9 @@ import {
 } from "./RunRules.tsx";
 import {
   durationText,
+  endedRunLine,
   mergeByTime,
   passName,
-  plainStepReason,
   publishRefusal,
   repeatedStepKeys,
   stepLabels,
@@ -622,58 +622,48 @@ export function TaskRunSection(
       case "blocked":
         return <BlockedNotice run={current} />;
       case "failed":
-        if (
-          content && startRun !== undefined && !current.seatLimitStop &&
-          !stoppedAtLimit(current.limitStop)
-        ) {
-          const failedStep = (steps.data?.items ?? []).find((step) =>
-            step.status === "failed"
-          );
-          const reason = failedStep
-            ? publishRefusal(failedStep) ?? plainStepReason(failedStep)
-            : undefined;
-          return (
-            <UI.Stack gap="compact">
-              {reason === undefined
-                ? null
-                : <UI.Text data-placement="line">{reason}</UI.Text>}
-              {restarting ? startRun : (
-                <UI.Inline>
-                  <UI.Button
-                    variant="secondary"
-                    onClick={() => setRestarting(true)}
-                  >
-                    {t("tasks.run.startNew")}
-                  </UI.Button>
-                </UI.Inline>
-              )}
-            </UI.Stack>
-          );
-        }
-        return stoppedAtLimit(current.limitStop) ||
+      case "canceled": {
+        const ended = endedRunLine(
+          {
+            status: current.status,
+            seatLimitStop: current.seatLimitStop === true,
+          },
+          steps.data?.items ?? [],
+          content,
+        );
+        const cardSpeaks = current.status === "failed" &&
+          (stoppedAtLimit(current.limitStop) ||
             (steps.data?.items ?? []).some((step) =>
               publishRefusal(step) !== undefined
             ) ||
-            (!current.seatLimitStop && activeRun && !outputsRefused &&
-              runWithoutCardStep !== runId)
-          ? null
-          : (
-            <UI.Text data-placement="line">
-              {t(
-                current.seatLimitStop
-                  ? "tasks.run.line.seatCapped"
-                  : "tasks.run.line.failed",
-              )}
-            </UI.Text>
-          );
-      case "canceled":
+            (activeRun && !outputsRefused && runWithoutCardStep !== runId));
+        const line = ended.kind === "canceled"
+          ? t("tasks.run.line.canceled", {
+            time: timeOf(current.finishedAt ?? current.updatedAt),
+          })
+          : ended.kind === "seatCapped"
+          ? t("tasks.run.line.seatCapped")
+          : ended.kind === "reason" && !cardSpeaks
+          ? ended.text
+          : undefined;
         return (
-          <UI.Text data-placement="line">
-            {t("tasks.run.line.canceled", {
-              time: timeOf(current.finishedAt ?? current.updatedAt),
-            })}
-          </UI.Text>
+          <UI.Stack gap="compact">
+            {line === undefined
+              ? null
+              : <UI.Text data-placement="line">{line}</UI.Text>}
+            {startRun === undefined ? null : restarting ? startRun : (
+              <UI.Inline>
+                <UI.Button
+                  variant="secondary"
+                  onClick={() => setRestarting(true)}
+                >
+                  {t("tasks.run.startNew")}
+                </UI.Button>
+              </UI.Inline>
+            )}
+          </UI.Stack>
         );
+      }
       case "completed": {
         const stepsKnown = steps.data !== undefined && !steps.isError &&
           !invalidSteps && cursors.length === 1 && !steps.data.nextCursor;

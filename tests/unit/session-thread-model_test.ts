@@ -343,9 +343,15 @@ Deno.test("the reconnect wait doubles from one second and stops at fifteen", () 
   ]);
 });
 
-Deno.test("a finished session with no kept messages says so, a live one waits for them (#442)", () => {
+Deno.test("an ended session with no kept messages says how it ended, a live one waits for them (#442)", () => {
   assertEquals(emptyThreadCopy("finished"), {
     title: "session.thread.empty.finished",
+  });
+  assertEquals(emptyThreadCopy("failed"), {
+    title: "session.thread.empty.failed",
+  });
+  assertEquals(emptyThreadCopy("interrupted"), {
+    title: "session.thread.empty.stopped",
   });
   for (const status of [undefined, "starting", "active", "waiting"]) {
     assertEquals(emptyThreadCopy(status), {

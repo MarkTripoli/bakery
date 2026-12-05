@@ -388,17 +388,27 @@ export const LIVE_SESSION_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 export type EmptyThreadCopy = Readonly<{
-  title: "session.thread.empty.finished" | "session.thread.empty.title";
+  title:
+    | "session.thread.empty.finished"
+    | "session.thread.empty.failed"
+    | "session.thread.empty.stopped"
+    | "session.thread.empty.title";
   body?: "session.thread.empty.body";
 }>;
 
 export function emptyThreadCopy(sessionStatus?: string): EmptyThreadCopy {
-  return sessionStatus === "finished"
-    ? { title: "session.thread.empty.finished" }
-    : {
+  if (sessionStatus === undefined || LIVE_SESSION_STATUSES.has(sessionStatus)) {
+    return {
       title: "session.thread.empty.title",
       body: "session.thread.empty.body",
     };
+  }
+  if (sessionStatus === "finished") {
+    return { title: "session.thread.empty.finished" };
+  }
+  return sessionStatus === "failed"
+    ? { title: "session.thread.empty.failed" }
+    : { title: "session.thread.empty.stopped" };
 }
 
 /** The session a step's thread shows: the newest one still running, else the newest. */

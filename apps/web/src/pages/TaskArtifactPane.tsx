@@ -29,7 +29,12 @@ import {
 import { ArtifactPreviewBody } from "./ArtifactContentPreview.tsx";
 import { isArtifactContentMismatch } from "./artifact-mismatch.ts";
 import { FingerprintRow } from "./FingerprintRow.tsx";
-import { artifactPaneTitle, stepLabels } from "./task-timeline.ts";
+import {
+  artifactPaneTitle,
+  artifactStepTitle,
+  stepLabels,
+} from "./task-timeline.ts";
+import { useTaskStepNames } from "./use-task-step-names.ts";
 import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 
 /** Preview window: bounded text, far below the 64 KiB extraction cap. */
@@ -88,6 +93,7 @@ export function TaskArtifactPane(
     }),
     enabled,
   });
+  const taskSteps = useTaskStepNames(taskId, enabled);
   // The server can only filter by type over the whole task, so page the task's
   // artifact list (no type filter) until one owns a version from this run;
   // versions are fetched in order so a task with many artifacts never fans out
@@ -331,17 +337,20 @@ export function TaskArtifactPane(
     open: t("tasks.artifactPane.open"),
     details: t("tasks.artifactPane.details"),
   };
-  // Who made the selected version: the name of the step that published it,
-  // the raw step id only when that step is not among the ones read.
-  const madeByStep = selected?.runStepId
-    ? stepNames.data?.items.find((item) => item.id === selected.runStepId)
-    : undefined;
-  const madeByName = madeByStep
-    ? stepLabels(t, stepNames.data!.items).get(madeByStep.id)
-    : undefined;
+  const madeByName = artifactStepTitle(
+    selected?.runStepId ?? null,
+    [
+      ...(stepNames.data === undefined ? [] : [{
+        steps: stepNames.data.items,
+        labels: stepLabels(t, stepNames.data.items),
+      }]),
+      ...taskSteps,
+    ],
+    undefined,
+  ).stepName;
   const madeBy = selected === undefined
     ? undefined
-    : madeByName ?? selected.runStepId ?? t("tasks.artifact.unknown");
+    : madeByName ?? t("tasks.artifact.unknown");
   const paneTitle = artifactPaneTitle({
     draftLabel: draftEntry?.label,
     name: artifact?.name,
