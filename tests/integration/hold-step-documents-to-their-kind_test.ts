@@ -1,13 +1,17 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import { answer, claimAt, TWO_PHASE_PLAN } from "../helpers/claim-plan-step.ts";
+import {
+  answer,
+  claimAt,
+  contentDraftStep,
+  deliverResearchStep,
+  TWO_PHASE_PLAN,
+} from "../helpers/claim-plan-step.ts";
 import {
   apiCall,
   createPresetTask,
   expectJson,
   presetBudgetEnv,
-  presetRunBody,
   seedFundedCodingAgent,
-  seedPresetRepository,
   startPresetRun,
 } from "../helpers/fixed-coding-preset.ts";
 import { publishWorkflow } from "../helpers/pinned-rules.ts";
@@ -18,64 +22,6 @@ import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 type KindVersions = {
   items: { revision: number; createdBy: string | null }[];
 };
-
-async function deliverResearchStep(fixture: WorkerFixture) {
-  const agent = await seedFundedCodingAgent(fixture, fixture, "deliver");
-  const repository = await onboardObserved(
-    fixture,
-    Object.fromEntries(
-      [
-        "agent.freeform",
-        "harness.implement",
-        "harness.repair",
-        "review.independent",
-      ].map((action) => [action, agent]),
-    ),
-  );
-  const task = await createPresetTask(fixture, fixture, repository, {
-    title: "Retry uploads for operators",
-  });
-  const run = await expectJson<{ id: string }>(
-    await startPresetRun(fixture, fixture, task, repository, {
-      extra: { presetId: "deliver-prd" },
-    }),
-    201,
-  );
-  return await claimAt(fixture, run.id, "research");
-}
-
-async function contentDraftStep(fixture: WorkerFixture) {
-  const { applicationId, ...repository } = await seedPresetRepository(
-    fixture.pgDatabase,
-    fixture,
-    {
-      profileExtra: {
-        agentBindings: {
-          "agent.freeform": await seedFundedCodingAgent(
-            fixture,
-            fixture,
-            "content",
-          ),
-        },
-      },
-    },
-  );
-  const task = await createPresetTask(
-    fixture,
-    fixture,
-    { applicationId, ...repository },
-    { taskType: "maintenance" },
-  );
-  const run = await expectJson<{ id: string }>(
-    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
-      body: presetRunBody({ applicationId, ...repository }, {
-        presetId: "content-factory",
-      }),
-    }),
-    201,
-  );
-  return await claimAt(fixture, run.id, "draft");
-}
 
 const boundKinds = async (fixture: WorkerFixture) =>
   (await fixture.pgDatabase.query<{ key: string; revision: number }>(
