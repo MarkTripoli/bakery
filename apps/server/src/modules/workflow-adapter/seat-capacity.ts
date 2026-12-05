@@ -269,6 +269,7 @@ export async function admitSeatVisits<Planned extends { key: string }>(
   );
   const admitted: Planned[] = [];
   const blocked: SeatPlace[] = [];
+  const reserved = new Map<string, number>();
   for (const { step, place } of limited) {
     if (place === undefined) {
       admitted.push(step);
@@ -289,18 +290,21 @@ export async function admitSeatVisits<Planned extends { key: string }>(
       { ...run, workflowId },
       place,
     );
+    const seat = seatKeyPattern(place.stepKey);
+    const alongside = reserved.get(seat) ?? 0;
     if (
       inForce !== undefined &&
       await countPlacesSpokenFor(transaction, {
-          organizationId: run.organizationId,
-          workflowId,
-          stepKey: place.stepKey,
-          runId: run.runId,
-        }) >= inForce.capacity
+              organizationId: run.organizationId,
+              workflowId,
+              stepKey: place.stepKey,
+              runId: run.runId,
+            }) + alongside >= inForce.capacity
     ) {
       blocked.push(inForce);
       continue;
     }
+    reserved.set(seat, alongside + 1);
     admitted.push(step);
   }
   const waiting = await placeHoldingTurn(transaction, run, blocked);

@@ -118,6 +118,25 @@ const publishFanOutTeam = (fixture: WorkerFixture) =>
     }];
   });
 
+const publishLoopedTeam = (fixture: WorkerFixture, writerCapacity: number) =>
+  publishSteps(fixture, (agent) => {
+    const team = teamStep(agent, writerCapacity);
+    const seats = team.route.seats.map((member) => ({
+      ...member,
+      files: { write: [] },
+    }));
+    return [{
+      id: "cases",
+      forEach: {
+        items: ["a", "b"],
+        max: 2,
+        maxConcurrency: 2,
+        as: "case",
+        steps: [{ ...team, route: { ...team.route, seats } }],
+      },
+    }];
+  });
+
 async function activateNextTeam(
   fixture: WorkerFixture,
   team: Awaited<ReturnType<typeof publishTeam>>,
@@ -971,6 +990,73 @@ Deno.test({
         assertEquals(await fan.statuses(), ["queued", "queued"]);
       } finally {
         await fan.worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+async function openLoopedRun(fixture: WorkerFixture, writerCapacity: number) {
+  const team = await publishLoopedTeam(fixture, writerCapacity);
+  const runId = await startRun(fixture, team, "Looped note");
+  const engine = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 3,
+    budgetPolicy: presetBudgetPolicy,
+  });
+  const owner = await engine.acquireEngineOwner(
+    runId,
+    crypto.randomUUID(),
+    300_000,
+  );
+  assert(owner !== undefined);
+  const nextKeys = async () => await engine.findNextSet(runId, owner) ?? [];
+  return { engine, owner, nextKeys };
+}
+
+const writers = ["cases@1.team@1.writer", "cases@2.team@1.writer"];
+
+for (const capacity of [1, 2]) {
+  Deno.test({
+    name:
+      `a loop that runs a team twice at once starts only as many writers as the ${capacity} places`,
+    sanitizeResources: false,
+    sanitizeOps: false,
+    fn: () =>
+      withWorkerFixture(async (fixture) => {
+        const run = await openLoopedRun(fixture, capacity);
+
+        const keys = await run.nextKeys();
+
+        assertEquals(
+          keys.map((key) => key.stepKey),
+          writers.slice(0, capacity),
+        );
+      }, { env: presetBudgetEnv }),
+  });
+}
+
+Deno.test({
+  name:
+    "a loop iteration held back at a full seat starts when the other leaves",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const run = await openLoopedRun(fixture, 1);
+      const worker = await claudeWorker(fixture);
+      try {
+        const [first] = await run.nextKeys();
+        const admission = await run.engine.admit(first!, run.owner);
+        assert(admission.jobId !== undefined, JSON.stringify(admission));
+        await worker.answerNext(handoff("reviewer", "Drafted the note."));
+
+        const keys = await run.nextKeys();
+
+        assertEquals(keys.map((key) => key.stepKey), [
+          "cases@1.team@2.reviewer",
+          "cases@2.team@1.writer",
+        ]);
+      } finally {
+        await worker.close();
       }
     }, { env: presetBudgetEnv }),
 });
