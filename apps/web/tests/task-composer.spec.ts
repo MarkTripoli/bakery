@@ -2361,25 +2361,33 @@ const targetRefusal = (code: string) => ({
 });
 
 for (
-  const [code, refusal, said] of [
-    [
-      "target_unavailable",
-      targetRefusal("target_unavailable"),
-      "You can't change this task's file from here, so the run didn't start. Check your access to it in Files, then try again.",
-    ],
-    [
-      "target_needs_approved_publish",
-      targetRefusal("target_needs_approved_publish"),
-      "This workflow can't save a result to a file. Pick one that asks for your approval first.",
-    ],
-    [
-      "ARTIFACT_CONTENT_MISMATCH",
-      problem(409, "ARTIFACT_CONTENT_MISMATCH"),
-      "The file this task changes does not match its record, so the run didn't start. Ask an organization Admin to check it.",
-    ],
-  ] as const
+  const { code, refusal, said, afterChoosing } of [
+    {
+      code: "target_unavailable",
+      refusal: targetRefusal("target_unavailable"),
+      said:
+        "You can't change this task's file, so the run didn't start. Ask for edit access to it, or create a new task without the file.",
+      afterChoosing:
+        "You can't change this task's file, so the run didn't start. Ask for edit access to it, or create a new task without the file.",
+    },
+    {
+      code: "target_needs_approved_publish",
+      refusal: targetRefusal("target_needs_approved_publish"),
+      said:
+        "This workflow can't save a result to a file. Pick one that asks for your approval first.",
+      afterChoosing: "",
+    },
+    {
+      code: "ARTIFACT_CONTENT_MISMATCH",
+      refusal: problem(409, "ARTIFACT_CONTENT_MISMATCH"),
+      said:
+        "The file this task changes does not match its record, so the run didn't start. Ask an administrator to check it.",
+      afterChoosing:
+        "The file this task changes does not match its record, so the run didn't start. Ask an administrator to check it.",
+    },
+  ]
 ) {
-  test(`a run refused with ${code} says why on the task page (#446)`, async ({ page }) => {
+  test(`a run refused with ${code} says why under Workflow on the task page (#446)`, async ({ page }) => {
     await quietTaskReads(page);
     const seen = await mockComposer(page, {
       presets: TARGET_PRESETS,
@@ -2400,14 +2408,17 @@ for (
     await whatToChange(page).fill("Shorten the summary to three lines.");
     await field.start(page).click();
     await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
-    await expect(
-      page.locator('[data-ui-region="start-run"]').getByText(said),
-    ).toBeVisible();
+    const startRun = page.locator('[data-ui-region="start-run"]');
+    const workflow = startRun.getByRole("combobox", { name: /^Workflow/ });
+    await expect(workflow).toHaveAccessibleDescription(said);
+    await expect(startRun.getByRole("status")).toBeEmpty();
     await expect(page.getByText(/could not be loaded/)).toHaveCount(0);
     await still(
       page,
       `task-target-run-refused-${code.toLowerCase().replaceAll("_", "-")}`,
     );
+    await workflow.selectOption({ label: "Fixed coding" });
+    await expect(workflow).toHaveAccessibleDescription(afterChoosing);
     expect(seen.runs).toHaveLength(1);
   });
 }

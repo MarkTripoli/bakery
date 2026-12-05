@@ -4688,7 +4688,7 @@
   "files.file.finding": "⟪Finding that file…⟫",
   "settings.plugins.page.back": "⟪Go to Plugins⟫",
   "problems.ARTIFACT_CONTENT_MISMATCH.title": "⟪This file does not match its record⟫",
-  "problems.ARTIFACT_CONTENT_MISMATCH.description": "⟪What is stored is not what was recorded, so Bakery will not show or download it. Ask an organization Admin to check it.⟫",
+  "problems.ARTIFACT_CONTENT_MISMATCH.description": "⟪What is stored is not what was recorded, so Bakery will not show or download it. Ask an administrator to check it.⟫",
   "integrations.linear.purpose": "⟪Let Bakery read and update issues and projects in Linear.⟫",
   "integrations.linear.connect": "⟪Connect Linear⟫",
   "integrations.linear.soon": "⟪Connecting Linear is not available in this version of Bakery yet.⟫",
@@ -5224,7 +5224,7 @@
   "files.preview.state.unchecked": "⟪Bakery could not check this file for a preview.⟫",
   "files.preview.state.hostUnavailable": "⟪Previews are not available right now.⟫",
   "files.preview.state.mismatchTitle": "⟪This file does not match its record⟫",
-  "files.preview.state.mismatchDescription": "⟪What is stored is not what was recorded, so Bakery will not show or download it. Ask an organization Admin to check it.⟫",
+  "files.preview.state.mismatchDescription": "⟪What is stored is not what was recorded, so Bakery will not show or download it. Ask an administrator to check it.⟫",
   "files.preview.state.retry": "⟪Try again⟫",
   "issues.work.progress.needsAnswer": "⟪Needs an answer⟫",
   "issues.work.question.one": "⟪Bakery needs an answer⟫",
@@ -9298,6 +9298,6 @@
   "files.version.lineFromTask": "⟪{when} · {who} · {size} · from task {task}⟫",
   "files.madeBy.fromTask": "⟪From task {task}⟫",
   "files.action.changeThis": "⟪Change this⟫",
-  "tasks.startRun.refused.targetUnavailable": "⟪You can't change this task's file from here, so the run didn't start. Check your access to it in Files, then try again.⟫",
-  "tasks.startRun.refused.targetDamaged": "⟪The file this task changes does not match its record, so the run didn't start. Upload a good copy in Files, then create a new task.⟫"
+  "tasks.startRun.refused.targetUnavailable": "⟪You can't change this task's file, so the run didn't start. Ask for edit access to it, or create a new task without the file.⟫",
+  "tasks.startRun.refused.targetDamaged": "⟪The file this task changes does not match its record, so the run didn't start. Ask an administrator to check it.⟫"
 }
