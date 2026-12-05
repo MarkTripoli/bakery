@@ -23,22 +23,4 @@ export async function quietTaskReads(page: Page) {
       (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
     );
   }
-  await page.route(
-    "**/v1/tasks/*/target",
-    (route) =>
-      route.fulfill({
-        status: 404,
-        contentType: "application/problem+json",
-        json: {
-          type: "about:blank",
-          title: "RESOURCE_NOT_FOUND",
-          status: 404,
-          code: "RESOURCE_NOT_FOUND",
-          detail: "This task changes no file.",
-          requestId: "00000000-0000-4000-8000-000000000110",
-          traceId: "00000000-0000-4000-8000-000000000111",
-          retryable: false,
-        },
-      }),
-  );
 }

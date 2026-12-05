@@ -9319,7 +9319,7 @@
   "tasks.target.seeResult": "⟪See the result⟫",
   "tasks.target.savedVersion": "⟪Saved as version {number} of {name}.⟫",
   "tasks.target.savedFile": "⟪Saved as {name}.⟫",
-  "tasks.target.savedUnseen": "⟪The result was saved to a file you can't open.⟫",
+  "tasks.target.savedUnseen": "⟪The result was saved to a file you can't open. Ask its owner for access.⟫",
   "tasks.target.unread": "⟪Couldn't check where this result was saved.⟫",
   "tasks.target.stepRow": "⟪Waiting for you to choose where to save⟫",
   "tasks.target.briefUnread": "⟪Couldn't copy the brief from the earlier task.⟫"

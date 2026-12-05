@@ -25,9 +25,11 @@ function SaveChoices(
   if (phase === "forbidden") {
     return (
       <>
-        <UI.InlineNotice tone="error">
-          {t("tasks.target.forbidden", { name: choice.name })}
-        </UI.InlineNotice>
+        <div data-ui-region="target-outcome">
+          <UI.InlineNotice tone="error">
+            {t("tasks.target.forbidden", { name: choice.name })}
+          </UI.InlineNotice>
+        </div>
         <RunArtifactsLink label={t("tasks.target.seeResult")} />
       </>
     );
@@ -52,7 +54,12 @@ function SaveChoices(
   return (
     <>
       <UI.Text>{t("tasks.target.approved")}</UI.Text>
-      <div aria-atomic="true" aria-live="polite" role="status">
+      <div
+        aria-atomic="true"
+        aria-live="polite"
+        data-ui-region="target-outcome"
+        role="status"
+      >
         <UI.InlineNotice
           role="none"
           tone="warning"
@@ -135,23 +142,29 @@ export function TargetResult(
     choice.kind === "movedBeforeApproval"
   ) return null;
   if (choice.kind === "savedUnseen") {
-    return <UI.Text>{t("tasks.target.savedUnseen")}</UI.Text>;
+    return (
+      <div data-ui-region="target-outcome">
+        <UI.Text>{t("tasks.target.savedUnseen")}</UI.Text>
+      </div>
+    );
   }
   if (choice.kind === "savedVersion" || choice.kind === "savedFile") {
     return (
-      <UI.Text data-ui-region="target-result">
-        <RouterLink
-          params={{ versionId: choice.versionId }}
-          to="/files/versions/$versionId"
-        >
-          {choice.kind === "savedVersion"
-            ? t("tasks.target.savedVersion", {
-              name: choice.name,
-              number: choice.number,
-            })
-            : t("tasks.target.savedFile", { name: choice.name })}
-        </RouterLink>
-      </UI.Text>
+      <div data-ui-region="target-outcome">
+        <UI.Text>
+          <RouterLink
+            params={{ versionId: choice.versionId }}
+            to="/files/versions/$versionId"
+          >
+            {choice.kind === "savedVersion"
+              ? t("tasks.target.savedVersion", {
+                name: choice.name,
+                number: choice.number,
+              })
+              : t("tasks.target.savedFile", { name: choice.name })}
+          </RouterLink>
+        </UI.Text>
+      </div>
     );
   }
   return (
@@ -175,11 +188,13 @@ export function TargetResult(
         )
         : (
           <>
-            <UI.InlineNotice tone="warning">
-              {choice.kind === "trashed"
-                ? t("tasks.target.trashed", { name: choice.name })
-                : t("tasks.target.removed")}
-            </UI.InlineNotice>
+            <div data-ui-region="target-outcome">
+              <UI.InlineNotice tone="warning">
+                {choice.kind === "trashed"
+                  ? t("tasks.target.trashed", { name: choice.name })
+                  : t("tasks.target.removed")}
+              </UI.InlineNotice>
+            </div>
             <UI.Inline gap="standard">
               {choice.kind === "trashed" && (
                 <RouterLink to="/files">

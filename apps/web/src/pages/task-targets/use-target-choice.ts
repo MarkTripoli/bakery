@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TaskTargetSave } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
+import { focusAfterPaint } from "../../app/focus.ts";
 import { taskTargetQueryOptions } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { commandFailure } from "../task-conversation/model.ts";
@@ -33,6 +34,11 @@ export type SavePhase =
 
 type Held = Readonly<{ key: string; input: TaskTargetSave }>;
 
+const readOutcome = () =>
+  focusAfterPaint(() =>
+    document.querySelector<HTMLElement>('[data-ui-region="target-outcome"]')
+  );
+
 export function useTargetSave(taskId: string) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -57,6 +63,7 @@ export function useTargetSave(taskId: string) {
         held.current = null;
         cache.setQueryData(queryKey, result.data);
         setPhase("idle");
+        readOutcome();
         await cache.invalidateQueries({
           predicate: ({ queryKey: key }) =>
             key[0] === "protected" && key[2] === organizationId,
@@ -64,7 +71,10 @@ export function useTargetSave(taskId: string) {
         return;
       }
       const failure = commandFailure(result.error);
-      if (failure === "unknown") return setPhase("unknown");
+      if (failure === "unknown") {
+        setPhase("unknown");
+        return readOutcome();
+      }
       held.current = null;
       await cache.invalidateQueries({ queryKey });
       const reason = result.error.kind === "problem"
@@ -79,6 +89,7 @@ export function useTargetSave(taskId: string) {
           ? "failed"
           : "idle",
       );
+      readOutcome();
     },
     [api, cache, scope, taskId],
   );
