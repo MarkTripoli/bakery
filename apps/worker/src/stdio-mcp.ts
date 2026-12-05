@@ -211,10 +211,13 @@ export async function installStdioPrograms(
 async function installedCopy(
   workDir: string,
   digest: string,
-): Promise<string | undefined> {
+): Promise<string> {
   const path = stdioInstalledCopy(workDir, digest);
   const found = await hashRegularFile(path).catch(() => undefined);
-  return found === digest ? path : undefined;
+  if (found !== digest) {
+    throw new StdioMcpError("STDIO_MCP_PROGRAM_NOT_INSTALLED");
+  }
+  return path;
 }
 
 export type PinnedStdioCommand = Readonly<{
@@ -236,19 +239,19 @@ export async function pinStdioCommand(
     join(options.workDir ?? tmpdir(), "bakery-mcp-"),
   );
   let path = join(directory, "server");
+  const isolation = stdioIsolation(spec, options.allowlist);
   try {
     const digest = await copyAndHash(spec.command, path);
     if (digest !== spec.artifactDigest) {
       throw new StdioMcpError("STDIO_MCP_ARTIFACT_MISMATCH");
     }
     await chmod(path, 0o500);
+    if (isolation === "allowlisted" && options.workDir !== undefined) {
+      path = await installedCopy(options.workDir, spec.artifactDigest);
+    }
   } catch (error) {
     await rm(directory, { recursive: true, force: true });
     throw error;
-  }
-  const isolation = stdioIsolation(spec, options.allowlist);
-  if (isolation === "allowlisted" && options.workDir !== undefined) {
-    path = await installedCopy(options.workDir, spec.artifactDigest) ?? path;
   }
   return Object.freeze({
     path,

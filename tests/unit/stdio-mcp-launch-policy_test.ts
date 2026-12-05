@@ -183,14 +183,14 @@ Deno.test("the pinned copy is the checked file, byte for byte, across copy chunk
     const artifactDigest = createHash("sha256").update(bytes).digest("hex");
     const pinned = await pinStdioCommand(
       { command, args: [], artifactDigest },
-      { allowlist: [artifactDigest], workDir },
+      { allowlist: [], workDir },
     );
     assertEquals(
       new Uint8Array(await readFile(pinned.path)),
       new Uint8Array(bytes),
     );
     assertEquals((await stat(pinned.path)).mode & 0o777, 0o500);
-    assertEquals(pinned.isolation, "allowlisted");
+    assertEquals(pinned.isolation, "sandbox");
     await assertRejects(
       () =>
         pinStdioCommand({ command, args: [], artifactDigest: DIGEST }, {
@@ -235,9 +235,19 @@ Deno.test("the launcher installs only allowlisted programs and clears old copies
 
     await chmod(installed, 0o600);
     await writeFile(installed, "changed on disk");
-    const repinned = await pinStdioCommand(spec, { allowlist, workDir });
-    assertEquals(repinned.executable, join(repinned.directory, "server"));
-    await rm(repinned.directory, { recursive: true, force: true });
+    await assertRejects(
+      () => pinStdioCommand(spec, { allowlist, workDir }),
+      StdioMcpError,
+      "STDIO_MCP_PROGRAM_NOT_INSTALLED",
+    );
+
+    await installStdioPrograms({ programs: [], allowlist, workDir });
+    await assertRejects(
+      () => pinStdioCommand(spec, { allowlist, workDir }),
+      StdioMcpError,
+      "STDIO_MCP_PROGRAM_NOT_INSTALLED",
+    );
+    assertEquals(await readdir(workDir), []);
 
     const absent = join(base, "absent");
     await assertRejects(
