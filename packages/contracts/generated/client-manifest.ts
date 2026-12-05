@@ -46113,6 +46113,10 @@ export const clientManifest = {
                         "minLength": 1,
                         "maxLength": 2000,
                         "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                      },
+                      "fromDecision": {
+                        "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains.",
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -69976,6 +69980,10 @@ export const clientManifest = {
                   "minLength": 1,
                   "maxLength": 2000,
                   "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                },
+                "fromDecision": {
+                  "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains.",
+                  "type": "boolean"
                 }
               },
               "required": [

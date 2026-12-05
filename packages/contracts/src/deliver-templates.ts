@@ -1,5 +1,6 @@
 import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
 import { MAX_DOCUMENT_PHASES, VERDICT_LINE_RULE } from "./artifact-kinds.ts";
+import { FROM_DECISION_STOP_OUTCOME } from "./human-approval.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
 type Json = Readonly<Record<string, unknown>>;
@@ -32,12 +33,6 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
     design: "A9",
     stand_in:
       "the template declares a four day worst case; each step carries its own timeout",
-  },
-  {
-    construct: "a stop outcome chosen from the review decision",
-    design: "A7/A10",
-    stand_in:
-      "the repair loop ends the run through the interpreter's own rules",
   },
   {
     construct: "a pull-request step",
@@ -393,6 +388,8 @@ function candidate(
     policyDigest: `${check}.policyDigest`,
     checksPassed: `${check}.allRequired`,
     blockingFindings: `${review}.blockingFindings`,
+    decision: `${review}.decision.decision`,
+    reason: `${review}.decision.reason`,
     reviewId: `${review}.reviewId`,
     findings: `${review}.findings`,
     checkRunIds: `${check}.checkRunIds`,
@@ -457,6 +454,30 @@ function reviewed(
   });
 }
 
+function reviewRuling(): Json {
+  return Object.freeze({
+    id: "phase_ruling",
+    needs: Object.freeze(["fix"]),
+    branch: Object.freeze({
+      when: `${FIX_STEP}.currentCandidate.decision != "proceed"`,
+      then: Object.freeze([
+        Object.freeze({
+          id: "stop_on_the_ruling",
+          name: "Check the review result",
+          description:
+            "Stops the run when fixing ends and the review still doesn't pass the phase.",
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: FROM_DECISION_STOP_OUTCOME,
+            reason: `${FIX_STEP}.currentCandidate.reason`,
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
+    }),
+  });
+}
+
 function buildPhase(planStep: string): Json[] {
   const built = `${PHASE_STEP}.build_the_phase`;
   const repaired = `${FIX_STEP}.fix_the_review_findings`;
@@ -497,8 +518,7 @@ function buildPhase(planStep: string): Json[] {
             `${PHASE_STEP}.review_the_phase`,
           ),
         }),
-        until:
-          "$repeat.currentCandidate.blockingFindings == 0 && $repeat.currentCandidate.checksPassed == true",
+        until: '$repeat.currentCandidate.decision != "repair"',
         steps: Object.freeze([
           Object.freeze({
             id: "fix_the_review_findings",
@@ -536,6 +556,7 @@ function buildPhase(planStep: string): Json[] {
         }),
       }),
     }),
+    reviewRuling(),
   ];
 }
 

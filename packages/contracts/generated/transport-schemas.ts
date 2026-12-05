@@ -9802,7 +9802,7 @@ const transportSchemas = {
             "minLength": 1,
             "maxLength": 100
           },
-          "description": "Name of the outcome this stop produces, for example cancelled_by_customer or nothing_to_do. It becomes the run's named outcome and is what a later step or a caller branches on; omit it to end the run with the neutral outcome stopped, but do not pass an empty name."
+          "description": "Name of the outcome this stop produces, for example cancelled_by_customer or nothing_to_do. It becomes the run's named outcome and is what a later step or a caller branches on; omit it to end the run with the neutral outcome stopped, but do not pass an empty name. The name from_decision takes the outcome and the sentence from the review decision reason given in reason."
         },
         {
           "name": "reason",
@@ -10113,6 +10113,12 @@ const transportSchemas = {
             "maxLength": 2000
           },
           "description": "Why the run was stopped, as the stop step stated it."
+        },
+        {
+          "name": "fromDecision",
+          "type": "boolean",
+          "required": false,
+          "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains."
         }
       ]
     },

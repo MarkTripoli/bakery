@@ -916,6 +916,7 @@ export async function stopRun(
     applicationId: string;
     repositoryId: string | null;
     conversationId: string;
+    fromDecision?: boolean;
   },
 ): Promise<void> {
   await appendDecision(transaction, {
@@ -927,7 +928,11 @@ export async function stopRun(
     subjectId: input.runId,
     decidedBy: input.decidedBy,
     reason: input.reason,
-    detail: { outcome: input.outcome, runStepId: input.runStepId },
+    detail: {
+      outcome: input.outcome,
+      runStepId: input.runStepId,
+      ...(input.fromDecision ? { fromDecision: true } : {}),
+    },
   });
   await recordOutcome(transaction, {
     organizationId: input.organizationId,
@@ -955,9 +960,14 @@ export async function readWorkflowStop(
   transaction: PgTransactionClient,
   organizationId: string,
   runId: string,
-): Promise<{ stepId: string; reason: string } | null> {
-  const found = await transaction.query<{ stepId: string; reason: string }>(
-    `select detail ->> 'runStepId' as "stepId", reason
+): Promise<
+  { stepId: string; reason: string; fromDecision?: true } | null
+> {
+  const found = await transaction.query<
+    { stepId: string; reason: string; fromDecision: boolean }
+  >(
+    `select detail ->> 'runStepId' as "stepId", reason,
+            detail ? 'fromDecision' as "fromDecision"
        from bakery.decisions_ledger
       where organization_id = $1 and run_id = $2 and kind = 'stop'
         and subject_kind = 'run' and detail ? 'runStepId'
@@ -965,7 +975,10 @@ export async function readWorkflowStop(
       limit 1`,
     [organizationId, runId],
   );
-  return found.rows[0] ?? null;
+  const row = found.rows[0];
+  if (row === undefined) return null;
+  const { fromDecision, ...stop } = row;
+  return fromDecision ? { ...stop, fromDecision: true } : stop;
 }
 
 export async function activeLoopElapsedMs(

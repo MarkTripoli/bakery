@@ -100,7 +100,10 @@ export async function readPlanHost(
     organizationId,
     runId,
   });
-  if (latest?.decision === "stop") return { halt: PLAN_DELIVERY_STOPPED_CODE };
+  const stopped = latest?.decision === "stop";
+  if (stopped && latest.reason === "repair_cycles_exhausted") {
+    return { halt: PLAN_DELIVERY_STOPPED_CODE };
+  }
   if (
     latest?.decision === "repair" &&
     await repairRoundFailed(transaction, run, latest.reviewCycleId)
@@ -126,6 +129,9 @@ export async function readPlanHost(
       allowance.addedTries;
   }
   return {
+    ...(stopped
+      ? { halt: PLAN_DELIVERY_STOPPED_CODE, haltYieldsToDecisionStop: true }
+      : {}),
     ...(delivery === undefined
       ? {}
       : { delivery: delivery as PlanHostFacts["delivery"] }),

@@ -14,6 +14,7 @@ import {
   withRunPlacement,
 } from "@bakery/persistence/repository-admission";
 import {
+  FROM_DECISION_STOP_OUTCOME,
   HUMAN_APPROVAL_EVENT,
   HUMAN_APPROVAL_WAIT_LIMIT_MS,
   HumanApprovalInputSchema,
@@ -992,19 +993,22 @@ async function finishPlanRunIn(
   });
 }
 
-/**
- * What the host knows about a plan run beyond its rows, read once per engine
- * pass. `delivery` is `$delivery` as the host resolves it (absent until it can);
- * `halt` is a stable code that ends the run failed instead of asking the plan
- * anything. The engine names no template and no module behind either: the host
- * injects the reader where it builds the engine.
- */
 export type PlanHostFacts = Readonly<{
   delivery?: JsonValue;
   halt?: string;
-  /** Tries allowed beyond a repeat's `max`, by its step key; see `RunState.repeatExtra`. */
+  haltYieldsToDecisionStop?: boolean;
   repeatExtra?: Readonly<Record<string, number>>;
 }>;
+
+function stopsFromDecision(
+  answer: Awaited<ReturnType<typeof askPlan>>,
+): boolean {
+  if (answer.kind !== "dispatch" || answer.step.kind !== "action") return false;
+  const { action, input } = answer.step;
+  return action === WORKFLOW_STOP_ACTION &&
+    (input as { outcome?: unknown } | null)?.outcome ===
+      FROM_DECISION_STOP_OUTCOME;
+}
 
 /** Reads {@link PlanHostFacts} for one run, inside the engine's transaction. */
 export type PlanHostReader = (
@@ -1076,7 +1080,7 @@ async function findNextPlanKeys(
   const host: PlanHostFacts = planHost === undefined
     ? {}
     : await planHost(transaction, context);
-  if (host.halt !== undefined) {
+  if (host.halt !== undefined && !host.haltYieldsToDecisionStop) {
     await endPlanRunFailed(transaction, context, activeOwner, host.halt);
     return undefined;
   }
@@ -1093,10 +1097,19 @@ async function findNextPlanKeys(
       error instanceof PlanStateError ||
       error instanceof WorkflowInterpreterError
     ) {
-      await endPlanRunFailed(transaction, context, activeOwner, error.code);
+      await endPlanRunFailed(
+        transaction,
+        context,
+        activeOwner,
+        host.halt ?? error.code,
+      );
       return undefined;
     }
     throw error;
+  }
+  if (host.halt !== undefined && !stopsFromDecision(answer)) {
+    await endPlanRunFailed(transaction, context, activeOwner, host.halt);
+    return undefined;
   }
   if (answer.kind === "finished") {
     await finishPlanRunIn(transaction, context, "completed", activeOwner);
@@ -1551,6 +1564,8 @@ async function completeStopStep(
     organizationId: row.organizationId,
     runId: row.runId,
     taskId: row.taskId,
+    fromDecision: (input as { outcome?: unknown } | null)?.outcome ===
+      FROM_DECISION_STOP_OUTCOME,
     outcome: stop.outcome,
     reason: stop.reason ??
       "The workflow ended the run from a workflow.stop step.",
