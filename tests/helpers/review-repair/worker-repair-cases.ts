@@ -14,6 +14,7 @@ import {
   buildRepairPrompt,
   readRepairInput,
   repairCommitMessage,
+  repairDisputeResult,
 } from "../../../apps/worker/src/harness-common.ts";
 import { gitText } from "../harness.ts";
 import {
@@ -58,11 +59,18 @@ const CLAUDE_RESULT = JSON.stringify({
   total_cost_usd: 0.25,
 });
 
+const DISPUTE_LEASE = "lease-REPAIR-0123456789abcdef";
+const DISPUTE_ANSWER = [
+  "I read the finding.",
+  `disputed F1: The constant is the documented default, see ${DISPUTE_LEASE}.`,
+  "disputed F9: No such finding.",
+].join("\n");
+
 function repairTest(name: string, fn: () => Promise<void>): void {
   Deno.test({ name: `repair: ${name}`, ...SANITIZERS, fn });
 }
 
-type Behavior = "edit" | "none" | "edit-then-fail";
+type Behavior = "edit" | "none" | "edit-then-fail" | "dispute";
 
 /** What every adapter driver hands back for one repair run. */
 type Driver = {
@@ -83,6 +91,24 @@ type Adapter = {
   ) => Promise<Driver>;
 };
 
+function claudeResult(behavior: Behavior): string {
+  return behavior === "dispute"
+    ? JSON.stringify({ ...JSON.parse(CLAUDE_RESULT), result: DISPUTE_ANSWER })
+    : CLAUDE_RESULT;
+}
+
+function piDisputeMessage(behavior: Behavior): string {
+  if (behavior !== "dispute") return ":";
+  const event = JSON.stringify({
+    type: "message_end",
+    message: {
+      role: "assistant",
+      content: [{ type: "text", text: DISPUTE_ANSWER }],
+    },
+  });
+  return `printf '%s\\n' '${event}'`;
+}
+
 async function writeExecutable(path: string, body: string): Promise<string> {
   await Deno.writeTextFile(path, body);
   await Deno.chmod(path, 0o755);
@@ -95,7 +121,7 @@ async function writeExecutable(path: string, body: string): Promise<string> {
  * really happened before a restore took it away.
  */
 function editScript(behavior: Behavior, aux: string): string {
-  return behavior === "none"
+  return behavior === "none" || behavior === "dispute"
     ? ":"
     : `echo repaired > repaired.txt\ncp repaired.txt '${aux}/edit-proof'`;
 }
@@ -114,6 +140,13 @@ const adapters: readonly Adapter[] = [
         `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then echo 'codex-cli 0.0.0-fake'; exit 0; fi
 touch '${ranPath}'
+previous=""
+for argument in "$@"; do
+  if [ "$previous" = "--output-last-message" ] && [ '${behavior}' = dispute ]; then
+    printf '%s\\n' '${DISPUTE_ANSWER}' > "$argument"
+  fi
+  previous="$argument"
+done
 cat > '${promptPath}'
 ${editScript(behavior, aux)}
 exit ${behavior === "edit-then-fail" ? 3 : 0}
@@ -152,7 +185,7 @@ touch '${ranPath}'
 cat > '${promptPath}'
 ${editScript(behavior, aux)}
 printf '%s\\n' '${CLAUDE_INIT}'
-printf '%s\\n' '${CLAUDE_RESULT}'
+printf '%s\\n' '${claudeResult(behavior)}'
 exit ${behavior === "edit-then-fail" ? 3 : 0}
 `,
       );
@@ -218,6 +251,7 @@ while IFS= read -r line; do
       printf '%s\\n' '{"id":"'"$id"'","type":"response","command":"prompt","success":true,"data":{"disposition":"started"}}'
       printf '%s\\n' '{"type":"agent_start"}'
       ${piProviderFailure}
+      ${piDisputeMessage(behavior)}
       printf '%s\\n' '{"type":"agent_end","messages":[],"willRetry":false}'
       printf '%s\\n' '{"type":"agent_settled","aborted":false}'
       ;;
@@ -519,6 +553,39 @@ export function registerWorkerRepairCases(): void {
     );
 
     repairTest(
+      `${adapter.name} reports a disputed finding with its reason redacted`,
+      () =>
+        withRepair(
+          adapter,
+          "dispute",
+          async ({ repository, profile, driver }) => {
+            const result = workerActionOutputSchema("harness.repair").parse(
+              completed(
+                await driver.executor.execute(
+                  repairAssignment(
+                    profile,
+                    inputFor(repository, { failedChecks: [] }),
+                    { leaseToken: DISPUTE_LEASE },
+                  ),
+                  new AbortController().signal,
+                ),
+              ),
+            ) as Record<string, unknown>;
+            assertEquals(result.headSha, repository.revision);
+            assertEquals(result.artifacts, []);
+            assertEquals(result.disputes, [{
+              fingerprint: BLOCKER.fingerprint,
+              evidence:
+                "The constant is the documented default, see [redacted].",
+            }]);
+            const prompt = await driver.prompt();
+            assertStringIncludes(prompt, '"id": "F1"');
+            assertStringIncludes(prompt, "disputed <id>:");
+          },
+        ),
+    );
+
+    repairTest(
       `${adapter.name} advertises repair and redacts the credential for it`,
       () =>
         withRepair(adapter, "edit", async ({ repository, profile, driver }) => {
@@ -576,6 +643,45 @@ export function registerWorkerRepairCases(): void {
       } finally {
         await disposeRepository(repository);
       }
+    },
+  );
+
+  repairTest(
+    "a dispute line counts once, for a given finding, with bounded evidence",
+    () => {
+      const request = {
+        revision: "0".repeat(40),
+        findings: [
+          finding({ fingerprint: fingerprintOf(1) }),
+          finding({ fingerprint: fingerprintOf(2) }),
+        ],
+        failedChecks: [],
+      };
+      assertEquals(repairDisputeResult(request, "Fixed both.", []), {});
+      assertEquals(repairDisputeResult(undefined, "disputed F1: no.", []), {});
+      assertEquals(
+        repairDisputeResult(
+          request,
+          [
+            "- Disputed f2: Intended.\r",
+            "disputed F2: A second reason.",
+            "disputed F3: Nothing has this id.",
+            "I disputed F1: in prose, which is not an answer line.",
+          ].join("\n"),
+          [],
+        ),
+        {
+          disputes: [{ fingerprint: fingerprintOf(2), evidence: "Intended." }],
+        },
+      );
+      const long = repairDisputeResult(
+        request,
+        `disputed F1: ${"a".repeat(499)}\u{1F36A}tail\u0000`,
+        [],
+      ).disputes![0]!.evidence;
+      assertEquals(long.length, 500);
+      assert(long.isWellFormed());
+      return Promise.resolve();
     },
   );
 

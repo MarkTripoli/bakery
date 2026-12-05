@@ -80277,6 +80277,33 @@
                               "description": "JSON object value."
                             }
                           ]
+                        },
+                        "disputes": {
+                          "description": "Findings a repair disputes instead of fixing; every other finding it was given is claimed fixed. Read only for harness.repair. HarnessOutput.disputes must contain at most 25 items. HarnessOutput.disputes output may be omitted by adapters that do not expose it.",
+                          "maxItems": 25,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "fingerprint": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{64}$",
+                                "description": "Fingerprint of a finding the repair was given; the server refuses any other value."
+                              },
+                              "evidence": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500,
+                                "description": "Why the repair says the finding is not a real problem, in plain words. RepairDispute.evidence must contain at least 1 characters. RepairDispute.evidence must contain at most 500 characters."
+                              }
+                            },
+                            "required": [
+                              "fingerprint",
+                              "evidence"
+                            ],
+                            "additionalProperties": false,
+                            "description": "HarnessOutput.disputes emitted by the worker action. Each array item follows this format."
+                          }
                         }
                       },
                       "required": [
@@ -90089,6 +90116,36 @@
                 "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Each array item follows this format."
               },
               "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+            },
+            "phase": {
+              "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                }
+              },
+              "required": [
+                "number",
+                "total",
+                "title"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -90304,6 +90361,29 @@
           ],
           "additionalProperties": false,
           "description": "One seat visit of a team route, as the engine dispatches it to the agent.freeform session that runs the seat."
+        },
+        "RepairDispute": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "fingerprint": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Fingerprint of a finding the repair was given; the server refuses any other value."
+            },
+            "evidence": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Why the repair says the finding is not a real problem, in plain words. RepairDispute.evidence must contain at least 1 characters. RepairDispute.evidence must contain at most 500 characters."
+            }
+          },
+          "required": [
+            "fingerprint",
+            "evidence"
+          ],
+          "additionalProperties": false,
+          "description": "One blocking finding a repair disputes instead of fixing, with its reason."
         },
         "Finding": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -99323,6 +99403,7 @@
                     "stale_evidence",
                     "checks_unavailable",
                     "repeated_blocker",
+                    "dispute_upheld",
                     "repair_cycles_exhausted",
                     "repair_time_exhausted",
                     "repair_budget_exhausted",
@@ -151938,6 +152019,7 @@
                             "stale_evidence",
                             "checks_unavailable",
                             "repeated_blocker",
+                            "dispute_upheld",
                             "repair_cycles_exhausted",
                             "repair_time_exhausted",
                             "repair_budget_exhausted",
@@ -166767,6 +166849,15 @@
                       "title"
                     ],
                     "additionalProperties": false
+                  },
+                  "stage": {
+                    "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+                    "type": "string",
+                    "enum": [
+                      "plan",
+                      "implement",
+                      "review"
+                    ]
                   },
                   "workflowStop": {
                     "description": "Run.workflowStop may be null in this transport value.",
@@ -183171,6 +183262,7 @@
                       "stale_evidence",
                       "checks_unavailable",
                       "repeated_blocker",
+                      "dispute_upheld",
                       "repair_cycles_exhausted",
                       "repair_time_exhausted",
                       "repair_budget_exhausted",
@@ -183331,6 +183423,53 @@
                     "additionalProperties": false,
                     "description": "Loop bounds the decision was taken under, frozen when the run was admitted."
                   },
+                  "dispute": {
+                    "description": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
+                    "type": "object",
+                    "properties": {
+                      "findingBody": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "description": "The reviewer's explanation of the disputed finding, as the latest review recorded it. DeliveryDispute.findingBody must contain at most 500 characters."
+                      },
+                      "reviewArtifactId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Artifact holding the latest review document, or null when the review step writes none."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "DeliveryDispute.reviewArtifactId may be null in this transport value."
+                      },
+                      "fixReportArtifactId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "DeliveryDispute.fixReportArtifactId may be null in this transport value."
+                      }
+                    },
+                    "required": [
+                      "findingBody",
+                      "reviewArtifactId",
+                      "fixReportArtifactId"
+                    ],
+                    "additionalProperties": false
+                  },
                   "createdAt": {
                     "type": "string",
                     "format": "date-time",
@@ -183470,6 +183609,7 @@
                       "stale_evidence",
                       "checks_unavailable",
                       "repeated_blocker",
+                      "dispute_upheld",
                       "repair_cycles_exhausted",
                       "repair_time_exhausted",
                       "repair_budget_exhausted",
@@ -187413,6 +187553,54 @@
           "additionalProperties": false,
           "description": "The review and repair loop bounds frozen into a run when it was admitted, and echoed on each delivery decision so a stop is readable without the run snapshot. A workflow may lower maxRepairCycles but never raise it above eight."
         },
+        "DeliveryDispute": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "findingBody": {
+              "type": "string",
+              "maxLength": 500,
+              "description": "The reviewer's explanation of the disputed finding, as the latest review recorded it. DeliveryDispute.findingBody must contain at most 500 characters."
+            },
+            "reviewArtifactId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Artifact holding the latest review document, or null when the review step writes none."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "DeliveryDispute.reviewArtifactId may be null in this transport value."
+            },
+            "fixReportArtifactId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "DeliveryDispute.fixReportArtifactId may be null in this transport value."
+            }
+          },
+          "required": [
+            "findingBody",
+            "reviewArtifactId",
+            "fixReportArtifactId"
+          ],
+          "additionalProperties": false,
+          "description": "The disagreement that stopped a review and repair loop: a finding the repair disputed and the next review still blocks on."
+        },
         "DeliveryDecision": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -187468,6 +187656,7 @@
                 "stale_evidence",
                 "checks_unavailable",
                 "repeated_blocker",
+                "dispute_upheld",
                 "repair_cycles_exhausted",
                 "repair_time_exhausted",
                 "repair_budget_exhausted",
@@ -187628,6 +187817,53 @@
               "additionalProperties": false,
               "description": "Loop bounds the decision was taken under, frozen when the run was admitted."
             },
+            "dispute": {
+              "description": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
+              "type": "object",
+              "properties": {
+                "findingBody": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "The reviewer's explanation of the disputed finding, as the latest review recorded it. DeliveryDispute.findingBody must contain at most 500 characters."
+                },
+                "reviewArtifactId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Artifact holding the latest review document, or null when the review step writes none."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "DeliveryDispute.reviewArtifactId may be null in this transport value."
+                },
+                "fixReportArtifactId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "DeliveryDispute.fixReportArtifactId may be null in this transport value."
+                }
+              },
+              "required": [
+                "findingBody",
+                "reviewArtifactId",
+                "fixReportArtifactId"
+              ],
+              "additionalProperties": false
+            },
             "createdAt": {
               "type": "string",
               "format": "date-time",
@@ -187762,6 +187998,7 @@
                 "stale_evidence",
                 "checks_unavailable",
                 "repeated_blocker",
+                "dispute_upheld",
                 "repair_cycles_exhausted",
                 "repair_time_exhausted",
                 "repair_budget_exhausted",
@@ -193287,6 +193524,15 @@
                 "title"
               ],
               "additionalProperties": false
+            },
+            "stage": {
+              "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+              "type": "string",
+              "enum": [
+                "plan",
+                "implement",
+                "review"
+              ]
             },
             "workflowStop": {
               "description": "Run.workflowStop may be null in this transport value.",
@@ -228248,6 +228494,36 @@
                         "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Each array item follows this format."
                       },
                       "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+                    },
+                    "phase": {
+                      "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12,
+                          "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                        }
+                      },
+                      "required": [
+                        "number",
+                        "total",
+                        "title"
+                      ],
+                      "additionalProperties": false
                     },
                     "repositoryProfile": {
                       "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
@@ -266428,6 +266704,7 @@
                                   "stale_evidence",
                                   "checks_unavailable",
                                   "repeated_blocker",
+                                  "dispute_upheld",
                                   "repair_cycles_exhausted",
                                   "repair_time_exhausted",
                                   "repair_budget_exhausted",
@@ -321617,6 +321894,33 @@
                   "description": "JSON object value."
                 }
               ]
+            },
+            "disputes": {
+              "description": "Findings a repair disputes instead of fixing; every other finding it was given is claimed fixed. Read only for harness.repair. HarnessOutput.disputes must contain at most 25 items. HarnessOutput.disputes output may be omitted by adapters that do not expose it.",
+              "maxItems": 25,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "fingerprint": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$",
+                    "description": "Fingerprint of a finding the repair was given; the server refuses any other value."
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Why the repair says the finding is not a real problem, in plain words. RepairDispute.evidence must contain at least 1 characters. RepairDispute.evidence must contain at most 500 characters."
+                  }
+                },
+                "required": [
+                  "fingerprint",
+                  "evidence"
+                ],
+                "additionalProperties": false,
+                "description": "HarnessOutput.disputes emitted by the worker action. Each array item follows this format."
+              }
             }
           },
           "required": [
@@ -339994,6 +340298,33 @@
                           "description": "JSON object value."
                         }
                       ]
+                    },
+                    "disputes": {
+                      "description": "Findings a repair disputes instead of fixing; every other finding it was given is claimed fixed. Read only for harness.repair. HarnessOutput.disputes must contain at most 25 items. HarnessOutput.disputes output may be omitted by adapters that do not expose it.",
+                      "maxItems": 25,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fingerprint": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$",
+                            "description": "Fingerprint of a finding the repair was given; the server refuses any other value."
+                          },
+                          "evidence": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500,
+                            "description": "Why the repair says the finding is not a real problem, in plain words. RepairDispute.evidence must contain at least 1 characters. RepairDispute.evidence must contain at most 500 characters."
+                          }
+                        },
+                        "required": [
+                          "fingerprint",
+                          "evidence"
+                        ],
+                        "additionalProperties": false,
+                        "description": "HarnessOutput.disputes emitted by the worker action. Each array item follows this format."
+                      }
                     }
                   },
                   "required": [
@@ -349846,6 +350177,36 @@
             "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Each array item follows this format."
           },
           "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+        },
+        "phase": {
+          "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+            }
+          },
+          "required": [
+            "number",
+            "total",
+            "title"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -350061,6 +350422,29 @@
       ],
       "additionalProperties": false,
       "description": "One seat visit of a team route, as the engine dispatches it to the agent.freeform session that runs the seat."
+    },
+    "RepairDispute": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Fingerprint of a finding the repair was given; the server refuses any other value."
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Why the repair says the finding is not a real problem, in plain words. RepairDispute.evidence must contain at least 1 characters. RepairDispute.evidence must contain at most 500 characters."
+        }
+      },
+      "required": [
+        "fingerprint",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "description": "One blocking finding a repair disputes instead of fixing, with its reason."
     },
     "Finding": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -359108,6 +359492,7 @@
                 "stale_evidence",
                 "checks_unavailable",
                 "repeated_blocker",
+                "dispute_upheld",
                 "repair_cycles_exhausted",
                 "repair_time_exhausted",
                 "repair_budget_exhausted",
@@ -411905,6 +412290,7 @@
                         "stale_evidence",
                         "checks_unavailable",
                         "repeated_blocker",
+                        "dispute_upheld",
                         "repair_cycles_exhausted",
                         "repair_time_exhausted",
                         "repair_budget_exhausted",
@@ -426770,6 +427156,15 @@
                   "title"
                 ],
                 "additionalProperties": false
+              },
+              "stage": {
+                "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "enum": [
+                  "plan",
+                  "implement",
+                  "review"
+                ]
               },
               "workflowStop": {
                 "description": "Run.workflowStop may be null in this transport value.",
@@ -443216,6 +443611,7 @@
                   "stale_evidence",
                   "checks_unavailable",
                   "repeated_blocker",
+                  "dispute_upheld",
                   "repair_cycles_exhausted",
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
@@ -443376,6 +443772,53 @@
                 "additionalProperties": false,
                 "description": "Loop bounds the decision was taken under, frozen when the run was admitted."
               },
+              "dispute": {
+                "description": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
+                "type": "object",
+                "properties": {
+                  "findingBody": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "The reviewer's explanation of the disputed finding, as the latest review recorded it. DeliveryDispute.findingBody must contain at most 500 characters."
+                  },
+                  "reviewArtifactId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Artifact holding the latest review document, or null when the review step writes none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "DeliveryDispute.reviewArtifactId may be null in this transport value."
+                  },
+                  "fixReportArtifactId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "DeliveryDispute.fixReportArtifactId may be null in this transport value."
+                  }
+                },
+                "required": [
+                  "findingBody",
+                  "reviewArtifactId",
+                  "fixReportArtifactId"
+                ],
+                "additionalProperties": false
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -443515,6 +443958,7 @@
                   "stale_evidence",
                   "checks_unavailable",
                   "repeated_blocker",
+                  "dispute_upheld",
                   "repair_cycles_exhausted",
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
@@ -447468,6 +447912,54 @@
       "additionalProperties": false,
       "description": "The review and repair loop bounds frozen into a run when it was admitted, and echoed on each delivery decision so a stop is readable without the run snapshot. A workflow may lower maxRepairCycles but never raise it above eight."
     },
+    "DeliveryDispute": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "findingBody": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "The reviewer's explanation of the disputed finding, as the latest review recorded it. DeliveryDispute.findingBody must contain at most 500 characters."
+        },
+        "reviewArtifactId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Artifact holding the latest review document, or null when the review step writes none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "DeliveryDispute.reviewArtifactId may be null in this transport value."
+        },
+        "fixReportArtifactId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "DeliveryDispute.fixReportArtifactId may be null in this transport value."
+        }
+      },
+      "required": [
+        "findingBody",
+        "reviewArtifactId",
+        "fixReportArtifactId"
+      ],
+      "additionalProperties": false,
+      "description": "The disagreement that stopped a review and repair loop: a finding the repair disputed and the next review still blocks on."
+    },
     "DeliveryDecision": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -447523,6 +448015,7 @@
             "stale_evidence",
             "checks_unavailable",
             "repeated_blocker",
+            "dispute_upheld",
             "repair_cycles_exhausted",
             "repair_time_exhausted",
             "repair_budget_exhausted",
@@ -447683,6 +448176,53 @@
           "additionalProperties": false,
           "description": "Loop bounds the decision was taken under, frozen when the run was admitted."
         },
+        "dispute": {
+          "description": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
+          "type": "object",
+          "properties": {
+            "findingBody": {
+              "type": "string",
+              "maxLength": 500,
+              "description": "The reviewer's explanation of the disputed finding, as the latest review recorded it. DeliveryDispute.findingBody must contain at most 500 characters."
+            },
+            "reviewArtifactId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Artifact holding the latest review document, or null when the review step writes none."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "DeliveryDispute.reviewArtifactId may be null in this transport value."
+            },
+            "fixReportArtifactId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "DeliveryDispute.fixReportArtifactId may be null in this transport value."
+            }
+          },
+          "required": [
+            "findingBody",
+            "reviewArtifactId",
+            "fixReportArtifactId"
+          ],
+          "additionalProperties": false
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -447817,6 +448357,7 @@
             "stale_evidence",
             "checks_unavailable",
             "repeated_blocker",
+            "dispute_upheld",
             "repair_cycles_exhausted",
             "repair_time_exhausted",
             "repair_budget_exhausted",
@@ -453342,6 +453883,15 @@
             "title"
           ],
           "additionalProperties": false
+        },
+        "stage": {
+          "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "enum": [
+            "plan",
+            "implement",
+            "review"
+          ]
         },
         "workflowStop": {
           "description": "Run.workflowStop may be null in this transport value.",
@@ -488349,6 +488899,36 @@
                     "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. Each array item follows this format."
                   },
                   "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified. ReviewInput.evidence must contain at least 1 items. ReviewInput.evidence must contain at most 32 items."
+                },
+                "phase": {
+                  "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan.",
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12,
+                      "description": "Position of the phase in the document, counted from 1. DocumentPhase.number must be at least 1. DocumentPhase.number must be at most 12."
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12,
+                      "description": "How many phases the document has. DocumentPhase.total must be at least 1. DocumentPhase.total must be at most 12."
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "description": "Title written on the phase heading. DocumentPhase.title must contain at least 1 characters. DocumentPhase.title must contain at most 200 characters."
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "total",
+                    "title"
+                  ],
+                  "additionalProperties": false
                 },
                 "repositoryProfile": {
                   "description": "Server-admitted immutable execution context; absent for standalone inspection and cloud-only jobs.",
@@ -526559,6 +527139,7 @@
                               "stale_evidence",
                               "checks_unavailable",
                               "repeated_blocker",
+                              "dispute_upheld",
                               "repair_cycles_exhausted",
                               "repair_time_exhausted",
                               "repair_budget_exhausted",
@@ -581842,6 +582423,33 @@
               "description": "JSON object value."
             }
           ]
+        },
+        "disputes": {
+          "description": "Findings a repair disputes instead of fixing; every other finding it was given is claimed fixed. Read only for harness.repair. HarnessOutput.disputes must contain at most 25 items. HarnessOutput.disputes output may be omitted by adapters that do not expose it.",
+          "maxItems": 25,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fingerprint": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$",
+                "description": "Fingerprint of a finding the repair was given; the server refuses any other value."
+              },
+              "evidence": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "description": "Why the repair says the finding is not a real problem, in plain words. RepairDispute.evidence must contain at least 1 characters. RepairDispute.evidence must contain at most 500 characters."
+              }
+            },
+            "required": [
+              "fingerprint",
+              "evidence"
+            ],
+            "additionalProperties": false,
+            "description": "HarnessOutput.disputes emitted by the worker action. Each array item follows this format."
+          }
         }
       },
       "required": [

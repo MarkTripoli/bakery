@@ -137,6 +137,7 @@ export type DeliveryDecisionInput<
   readonly review: DecisionReview;
   /** Decisions already recorded for this run, in any order. */
   readonly priorDecisions: readonly PriorDecision[];
+  readonly disputedFingerprints?: readonly string[];
   readonly limits: DecisionLimits;
   /** Milliseconds since the first review was recorded; database clock. */
   readonly elapsedMs: number;
@@ -156,10 +157,6 @@ export type DeliveryDecisionResult = {
   readonly failedChecks: readonly DecisionFailedCheck[];
   /** Fingerprints of the review's blocking findings, in review order. */
   readonly blockingFingerprints: readonly string[];
-  /**
-   * What repeated from the previous decision. Filled only for reason
-   * `repeated_blocker`; empty otherwise.
-   */
   readonly repeated: {
     readonly fingerprints: readonly string[];
     readonly checkIds: readonly string[];
@@ -382,42 +379,6 @@ const NO_REPEAT = Object.freeze({
   checkIds: Object.freeze([]) as readonly string[],
 });
 
-/**
- * Decides what happens to a reviewed candidate. The nine rows below are
- * evaluated in order and the first match wins, so an earlier row always
- * outranks a later one:
- *
- * 1. no check requirement at all -> stop, `policy_missing`;
- * 2. a blocking requirement is `stale` or `missing` (a pending row is missing)
- *    -> stop, `stale_evidence`;
- * 3. a blocking requirement is `unavailable` (a canceled row is unavailable)
- *    -> stop, `checks_unavailable`;
- * 4. no blocking requirement and no blocking finding -> proceed, `clean`;
- * 5. a blocking fingerprint also blocked the immediately preceding decision, or
- *    a failed check has the same check id and the same output digest as in it
- *    -> stop, `repeated_blocker`;
- * 6. repairs already used >= `maxRepairCycles` -> stop,
- *    `repair_cycles_exhausted`;
- * 7. `elapsedMs` >= `maxLoopDurationMs` -> stop, `repair_time_exhausted`;
- * 8. a budget is set and `remainingUsd` < `nextCycleUsd` -> stop,
- *    `repair_budget_exhausted`;
- * 9. otherwise -> repair, `repair_selected`.
- *
- * Only a `failed` result is repairable: unavailable, canceled, pending,
- * missing and stale evidence never repairs, because a repair cannot supply a
- * missing tool or a missing run. A `warn` or `guide` requirement never blocks,
- * and findings below `major` never block. A failed check whose output digest
- * is null cannot be shown to repeat, so it never trips row 5; the cycle, time
- * and budget rows still bound the loop.
- *
- * Throws a plain error for an input the types do not allow: an incoherent
- * review or verdict (including an evaluation whose mode is not guide, warn or
- * require, whose status is not a known verdict status, or whose `blocking` flag
- * differs from its mode and status), an evaluation list with a hole, a
- * non-object entry or a non-array value, a missing or disagreeing check fact, a malformed
- * fingerprint, digest or decimal, a negative elapsed time or a repeated
- * ordinal. It never returns a guess.
- */
 export function decideDelivery(
   input: DeliveryDecisionInput,
 ): DeliveryDecisionResult {
@@ -499,10 +460,14 @@ export function decideDelivery(
       )
     ).map(({ checkId }) => checkId);
     if (fingerprints.length > 0 || checkIds.length > 0) {
-      return result("repeated_blocker", failedChecks, {
-        fingerprints,
-        checkIds,
-      });
+      const disputed = new Set(input.disputedFingerprints);
+      return result(
+        fingerprints.some((fingerprint) => disputed.has(fingerprint))
+          ? "dispute_upheld"
+          : "repeated_blocker",
+        failedChecks,
+        { fingerprints, checkIds },
+      );
     }
   }
   // Row 6.

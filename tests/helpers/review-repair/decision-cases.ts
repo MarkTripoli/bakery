@@ -127,6 +127,7 @@ type Scenario = {
   checks?: CheckSpec[];
   /** Findings of the review as severity and fingerprint number. */
   findings?: Array<[ReviewSeverity, number]>;
+  disputed?: number[];
   prior?: PriorSpec[];
   maxRepairCycles?: number;
   maxLoopDurationMs?: number;
@@ -238,6 +239,7 @@ function build(scenario: Scenario = {}): Built {
         findings,
       },
       priorDecisions: prior,
+      disputedFingerprints: scenario.disputed?.map(fingerprintOf),
       limits: {
         maxRepairCycles: scenario.maxRepairCycles ??
           REVIEW_LOOP_LIMITS.maxRepairCycles,
@@ -615,6 +617,30 @@ const repeatedCases: Case[] = [
       ],
       elapsedMs: DAY_MS,
       budget: ["0", "5"],
+    },
+    expected: stop("repeated_blocker", {
+      blocking: [1],
+      repeated: { fingerprints: [1] },
+    }),
+  },
+  {
+    name: "a disputed blocker the next review still blocks on is not repaired",
+    scenario: {
+      findings: [["blocker", 1], ["major", 2]],
+      prior: [{ ordinal: 0, fingerprints: [1, 2] }],
+      disputed: [2],
+    },
+    expected: stop("dispute_upheld", {
+      blocking: [1, 2],
+      repeated: { fingerprints: [1, 2] },
+    }),
+  },
+  {
+    name: "a dispute of a finding that did not repeat leaves a plain repeat",
+    scenario: {
+      findings: [["blocker", 1]],
+      prior: [{ ordinal: 0, fingerprints: [1, 3] }],
+      disputed: [3],
     },
     expected: stop("repeated_blocker", {
       blocking: [1],
@@ -1669,7 +1695,11 @@ export function registerDecisionCases(): void {
     );
     // Every reason a decision can take, bar the two that only a failed review
     // job records, is reached by a table row.
-    const reachable = new Set(TABLE_ROWS.map(([, reason]) => reason));
+    const reachable = new Set(
+      TABLE_ROWS.flatMap(([, , cases]) =>
+        cases.map((entry) => entry.expected.reason)
+      ),
+    );
     assertEquals(
       DELIVERY_DECISION_REASONS.filter((reason) => !reachable.has(reason)),
       ["reviewer_unavailable", "review_failed"],
@@ -1759,6 +1789,7 @@ export function registerDecisionCases(): void {
       [...reasons].sort(),
       [
         "checks_unavailable",
+        "dispute_upheld",
         "policy_missing",
         "repair_budget_exhausted",
         "repair_cycles_exhausted",
@@ -1789,7 +1820,10 @@ export function registerDecisionCases(): void {
   Deno.test("a repeated blocker names what repeated and nothing else does", () => {
     for (const { name, scenario } of ALL_CASES) {
       const result = decideDelivery(build(scenario).input);
-      if (result.reason === "repeated_blocker") {
+      if (
+        result.reason === "repeated_blocker" ||
+        result.reason === "dispute_upheld"
+      ) {
         assert(
           result.repeated.fingerprints.length +
               result.repeated.checkIds.length >

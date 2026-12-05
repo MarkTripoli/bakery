@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { readsByRange } from "@bakery/contracts/worker-input-read";
+import { anyWriterOnlyArtifact } from "../knowledge/reviewer-isolation.ts";
 import {
   folderInputDigest,
   folderInputRevision,
@@ -124,12 +125,24 @@ export function stepInputPath(slot: string, mediaType: string): string {
   return `${slot}.${EXTENSION_BY_MEDIA_TYPE[bare] ?? "bin"}`;
 }
 
-function refuse(slot: string, reason: string): StepInputPinning {
+function refuse(
+  slot: string,
+  reason: string,
+  code = "STEP_INPUT_UNAVAILABLE",
+): StepInputPinning {
   return {
     ok: false,
-    code: "STEP_INPUT_UNAVAILABLE",
+    code,
     message: `Input slot ${slot} cannot be pinned: ${reason}.`,
   };
+}
+
+function refuseWriterOnly(slot: string): StepInputPinning {
+  return refuse(
+    slot,
+    "a reviewer step is never given a writers-only document",
+    "REVIEW_INPUT_FORBIDDEN",
+  );
 }
 
 /**
@@ -234,6 +247,7 @@ export async function pinStepContextInputs(
     organizationId: string;
     runId: string;
     slots: readonly StepSlot[];
+    reviewer?: boolean;
   },
 ): Promise<StepInputPinning> {
   if (options.slots.length > MAX_STEP_CONTEXT_INPUTS) {
@@ -257,6 +271,13 @@ export async function pinStepContextInputs(
         id: value,
       });
       if (folder) {
+        if (
+          options.reviewer === true && await anyWriterOnlyArtifact(
+            transaction,
+            options.organizationId,
+            folder.files.flatMap((file) => file.artifactId ?? []),
+          )
+        ) return refuseWriterOnly(slot);
         pinned.push(await folderStepInput(slot, folder));
         continue;
       }
@@ -293,6 +314,13 @@ export async function pinStepContextInputs(
     if (reference.sha256 !== undefined && version.sha256 !== reference.sha256) {
       return refuse(slot, "the version no longer has the referenced digest");
     }
+    if (
+      options.reviewer === true && await anyWriterOnlyArtifact(
+        transaction,
+        options.organizationId,
+        [version.artifact_id],
+      )
+    ) return refuseWriterOnly(slot);
     const sizeBytes = Number(version.size_bytes);
     await insertRunInputPin(transaction, {
       organizationId: options.organizationId,

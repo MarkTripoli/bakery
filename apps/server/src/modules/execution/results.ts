@@ -68,6 +68,7 @@ import {
   withPgTransaction,
 } from "@bakery/persistence";
 import { finalizeOutputTranscript } from "./output-transcript.ts";
+import { withServerWrittenDocument } from "./step-record.ts";
 import { recordAttemptRouteEvidence } from "./attempt-route-evidence.ts";
 
 export async function renewLease(
@@ -326,6 +327,7 @@ export async function resultRoute(
         inspectionJob.rows[0]?.action === "repository.inspect" ||
         RepositoryInspectionReportSchema.safeParse(resultPayload).success;
       if (isInspection) await transaction.query("savepoint inspection_result");
+      let stepResult = resultInput as unknown as Record<string, unknown>;
       try {
         const repository = createResultsRepository(transaction);
         assertWorkerMutationSessionShape(
@@ -504,6 +506,17 @@ export async function resultRoute(
               });
               if (denial) return { denied: denial };
             }
+            stepResult = {
+              ...stepResult,
+              result: await withServerWrittenDocument(transaction, {
+                attempt,
+                identity,
+                action: jobRow.action,
+                resultPayload,
+                tokenHash: leaseTokenHash,
+                fence: resultInput.fence,
+              }),
+            };
           }
         }
         const eventId = idempotencyKey;
@@ -726,7 +739,7 @@ export async function resultRoute(
             transaction,
             attempt,
             resultInput.status,
-            resultInput as unknown as Record<string, unknown>,
+            stepResult,
             identity.host.principal_id,
             metadata,
             jobRow.runStepId,

@@ -63,7 +63,15 @@ async function claimingWorker(fixture: WorkerFixture) {
         } as unknown as WorkerResultRequest,
         crypto.randomUUID(),
       );
-    return { assignment, publish, complete };
+    const readContext = async () =>
+      (await client.attemptContext(assignment.attemptId, proof)).value;
+    const readRange = async (versionId: string, length: number) =>
+      (await client.attemptContextRange(assignment.attemptId, proof, {
+        versionId,
+        offset: 0,
+        length,
+      })).value;
+    return { assignment, publish, complete, readContext, readRange };
   };
 }
 

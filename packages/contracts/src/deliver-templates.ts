@@ -24,10 +24,10 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   },
   {
     construct:
-      "engine-enforced review isolation and per-phase review checkpoints",
+      "document reviews over the candidate checkout that feed the review decision",
     design: "A4/A6",
     stand_in:
-      "the reviewer is a separate step with the reviewer role and its own inputs; repair rounds and the repair clock are counted per phase",
+      "plan reviews and the verification step run as reviewer-role freeform steps with no repository, and their documents feed no decision",
   },
   {
     construct: "run-level decisions record read by later steps",
@@ -79,6 +79,7 @@ export const DELIVER_OUTPUT_KINDS = Object.freeze(
     prd: "bakery-prd",
     tdd: "bakery-tdd",
     review: "bakery-review-record",
+    fix_report: "bakery-repair-receipt",
     verification: "bakery-verification",
   } as const,
 );
@@ -98,12 +99,8 @@ function writer(
     needs: Object.freeze([...needs]),
     uses: "agent.freeform",
     role,
-    inputs: Object.freeze(
-      from.map(([name, ref]) => Object.freeze({ name, from: ref })),
-    ),
-    outputs: Object.freeze([
-      Object.freeze({ name: output, kind: DELIVER_OUTPUT_KINDS[output] }),
-    ]),
+    inputs: stepInputs(from),
+    outputs: stepOutput(output),
     with: Object.freeze({
       prompt,
       ...budget,
@@ -394,22 +391,40 @@ function checked(
   });
 }
 
+function stepInputs(
+  from: readonly (readonly [name: string, ref: string])[],
+): readonly Json[] {
+  return Object.freeze(
+    from.map(([name, ref]) => Object.freeze({ name, from: ref })),
+  );
+}
+
+function stepOutput(output: DeliverOutput): readonly Json[] {
+  return Object.freeze([
+    Object.freeze({ name: output, kind: DELIVER_OUTPUT_KINDS[output] }),
+  ]);
+}
+
 function reviewed(
   id: string,
   name: string,
   check: string,
   head: string,
   evidence: string,
+  documents: readonly (readonly [name: string, ref: string])[],
 ): Json {
   return Object.freeze({
     id,
     name,
     needs: Object.freeze([check]),
     uses: "review.independent",
+    inputs: stepInputs(documents),
+    outputs: stepOutput("review"),
     with: Object.freeze({
       repositoryId: "$input.repositoryId",
       revision: `${head}.headSha`,
       evidence: `${evidence}.checkRunIds`,
+      phase: "$each.phase",
     }),
   });
 }
@@ -417,6 +432,10 @@ function reviewed(
 function buildPhase(planStep: string): Json[] {
   const built = `${PHASE_STEP}.build_the_phase`;
   const repaired = `${FIX_STEP}.fix_the_review_findings`;
+  const documents = [
+    ["brief", BRIEF_REF],
+    ["plan", artifactOf(planStep)],
+  ] as const;
   return [
     Object.freeze({
       id: "build_the_phase",
@@ -435,6 +454,7 @@ function buildPhase(planStep: string): Json[] {
       "check_the_phase",
       built,
       `${PHASE_STEP}.check_the_phase`,
+      documents,
     ),
     Object.freeze({
       id: "fix",
@@ -456,6 +476,7 @@ function buildPhase(planStep: string): Json[] {
             id: "fix_the_review_findings",
             name: "Fix the review findings",
             uses: "harness.repair",
+            outputs: stepOutput("fix_report"),
             with: Object.freeze({
               repositoryId: "$input.repositoryId",
               revision: "$repeat.currentCandidate.headSha",
@@ -475,6 +496,7 @@ function buildPhase(planStep: string): Json[] {
             "check_the_fix",
             repaired,
             `${FIX_STEP}.check_the_fix`,
+            [...documents, ["dispositions", `${repaired}.outputs.fix_report`]],
           ),
         ]),
         outputs: Object.freeze({

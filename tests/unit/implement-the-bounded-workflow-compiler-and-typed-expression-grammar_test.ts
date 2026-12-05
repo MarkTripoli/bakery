@@ -4961,6 +4961,23 @@ Deno.test("a step declares a named workspace and later steps read its revision",
     namedReviewer.diagnostics[0]?.code,
     "action_workspace_reviewer_write",
   );
+  const privateInput = await compileWorkflowDocument(
+    workflow([
+      {
+        ...noop("notes"),
+        uses: "agent.freeform",
+        outputs: [{ name: "notes", kind: "bakery-implementation-receipt" }],
+      },
+      {
+        ...noop("look"),
+        needs: ["notes"],
+        role: "reviewer",
+        inputs: [{ name: "notes", from: "$step.notes.outputs.notes" }],
+      },
+    ]),
+  );
+  assert(!privateInput.ok);
+  assertEquals(privateInput.diagnostics[0]?.code, "review_input_forbidden");
   const unknown = await compileWorkflowDocument(
     workflow([declared, reader("$workspace.other.revision")]),
   );

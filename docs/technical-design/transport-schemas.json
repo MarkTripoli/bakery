@@ -831,7 +831,7 @@
           "description": "Complete definition of the new kind version: its key, name, description, whether it is text, the facts the engine may read and the platform rule types it composes. It contains declarations only; there is no field that accepts code, a script or a URL, which is what keeps customer logic out of the publication path."
         }
       ],
-      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
+      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, readableBy?: any|writers (writers documents are never given to a reviewer step), facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
       "rules": [
         "Idempotency-Key required. Admin only. The server assigns revision = expectedRevision + 1 and never accepts a client revision. The path organization and kind key must be the caller's own, otherwise the answer is RESOURCE_NOT_FOUND; a key that does not exist yet is created by the first publication at revision 1. A stale expectedRevision is PRECONDITION_FAILED and writes nothing. Publication is audited as artifactKindVersions.create and announced as artifactKinds.published. A definition must stay within 65,536 canonical bytes so every publisher reports the same digest for the same definition."
       ],
@@ -10243,6 +10243,12 @@
             "maxItems": 32
           },
           "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified."
+        },
+        {
+          "name": "phase",
+          "type": "DocumentPhase",
+          "required": false,
+          "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan."
         }
       ]
     },
@@ -10406,6 +10412,27 @@
             "maxLength": 1200
           },
           "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit."
+        }
+      ]
+    },
+    "RepairDispute": {
+      "description": "One blocking finding a repair disputes instead of fixing, with its reason.",
+      "fields": [
+        {
+          "name": "fingerprint",
+          "type": "sha256",
+          "required": true,
+          "description": "Fingerprint of a finding the repair was given; the server refuses any other value."
+        },
+        {
+          "name": "evidence",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": "Why the repair says the finding is not a real problem, in plain words."
         }
       ]
     },
@@ -16700,7 +16727,7 @@
         },
         {
           "name": "stopReason",
-          "type": "enum(policy_missing|stale_evidence|checks_unavailable|repeated_blocker|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)|null",
+          "type": "enum(policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)|null",
           "required": true,
           "description": "Why Bakery stopped, when state is stopped: the reason of the run's newest delivery decision when that decision stopped it, the same reason the task's Delivery headline names. Null for every other state, and when the run failed, was canceled or blocked, or the request ended, without a stop decision; the line then says Bakery stopped and points to the task."
         },
@@ -24425,6 +24452,33 @@
         "maxFindings": "Most findings one review report may carry; the server rejects a longer report."
       }
     },
+    "DeliveryDispute": {
+      "fields": [
+        "findingBody",
+        "reviewArtifactId",
+        "fixReportArtifactId"
+      ],
+      "fieldTypes": {
+        "findingBody": "string",
+        "reviewArtifactId": "uuid|null",
+        "fixReportArtifactId": "uuid|null"
+      },
+      "fieldBounds": {
+        "findingBody": {
+          "maxLength": 500
+        }
+      },
+      "nullableFields": [
+        "reviewArtifactId",
+        "fixReportArtifactId"
+      ],
+      "description": "The disagreement that stopped a review and repair loop: a finding the repair disputed and the next review still blocks on.",
+      "fieldDescriptions": {
+        "findingBody": "The reviewer's explanation of the disputed finding, as the latest review recorded it.",
+        "reviewArtifactId": "Artifact holding the latest review document, or null when the review step writes none.",
+        "fixReportArtifactId": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+      }
+    },
     "DeliveryDecision": {
       "projection": "delivery_decisions",
       "fields": [
@@ -24440,6 +24494,7 @@
         "failedChecks",
         "blockingFingerprints",
         "limits",
+        "dispute",
         "createdAt",
         "updatedAt",
         "version"
@@ -24450,13 +24505,14 @@
         "ordinal": "integer",
         "reviewCycleId": "uuid|null",
         "decision": "enum(proceed|repair|stop)",
-        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
+        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
         "headSha": "string",
         "baseSha": "string|null",
         "policyDigest": "string|null",
         "failedChecks": "FailedCheck[]",
         "blockingFingerprints": "sha256[]",
         "limits": "DeliveryLoopLimits",
+        "dispute": "DeliveryDispute",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer"
@@ -24480,6 +24536,9 @@
         "baseSha",
         "policyDigest"
       ],
+      "optionalFields": [
+        "dispute"
+      ],
       "description": "One immutable decision the review and repair loop took for a run: proceed, repair or stop, with the reason, the candidate it was taken for, the failed checks and blocking fingerprints it acted on, and the limits it was bound by. A stop ends the run with this record as its durable explanation and never approves a candidate; proceed is not an approval either, because a merge still requires the candidate evidence to be current. Rows are never updated, so updatedAt equals createdAt and version is always 1.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the delivery decision record.",
@@ -24494,6 +24553,7 @@
         "failedChecks": "Required checks that did not pass on the candidate when the decision was taken, with their check run ids; the evidence a repair acts on.",
         "blockingFingerprints": "Fingerprints of the blocking findings of the reviewed cycle, which the loop compares across cycles to recognize an unchanged blocker.",
         "limits": "Loop bounds the decision was taken under, frozen when the run was admitted.",
+        "dispute": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated; equals createdAt because rows are immutable.",
         "version": "Always 1 because delivery decision rows are immutable."
@@ -24556,7 +24616,7 @@
         "runId": "uuid",
         "number": "integer",
         "decision": "enum(proceed|repair|stop)",
-        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
+        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
         "fixedFindings": "integer",
         "cameBackFindings": "integer",
         "newFindings": "integer",
@@ -25498,9 +25558,11 @@
         "agentWaitAgentKey",
         "agentWaitMachines",
         "currentPhase",
+        "stage",
         "workflowStop"
       ],
       "fieldTypes": {
+        "stage": "enum(plan|implement|review)",
         "currentPhase": "DocumentPhase",
         "workflowStop": "RunWorkflowStop|null",
         "id": "uuid",
@@ -25574,9 +25636,11 @@
         "agentWaitAgentKey",
         "agentWaitMachines",
         "currentPhase",
+        "stage",
         "workflowStop"
       ],
       "computedFields": {
+        "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
         "workflowStop": "The stop ledger entry of a canceled run that a workflow.stop step ended: that step's id and the stop's reason; null otherwise. Served on the run read.",
         "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
@@ -25592,6 +25656,7 @@
       "fieldDescriptions": {
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+        "stage": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
         "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",
         "taskId": "Task UUID for workflow runs; null for skill import runs.",

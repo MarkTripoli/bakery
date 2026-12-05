@@ -1,11 +1,11 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1"
+    "1b6fd9ac833246cfef528b6b8ac064399576f199"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:e28584b7ea12a9d4f0bf56d975cb83559339aa1dd07f75e61dd32ddf05a317ea",
+  "targetCompatibilityDigest": "sha256:85c1feb58072e7e48d4e5cefa1baea0a9e618ca1aacafdc9eaa98dc8caf26fa6",
   "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run and the seats a counter holds, with a capacity up to 1000, onto main 66ea4ee2. The earlier approval for 775421a6 is displaced.",
   "priorApprovals": [
     {
