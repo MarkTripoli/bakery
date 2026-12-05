@@ -185,6 +185,7 @@ export async function installStdioPrograms(
     workDir: string;
   }>,
 ): Promise<void> {
+  await rm(options.workDir, { recursive: true, force: true });
   await mkdir(options.workDir, { recursive: true, mode: 0o700 });
   for (const program of options.programs) {
     const staging = await mkdtemp(join(options.workDir, "bakery-mcp-"));

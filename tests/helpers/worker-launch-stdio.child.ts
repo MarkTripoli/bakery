@@ -1,5 +1,4 @@
 import { dirname, join } from "node:path";
-import { tmpdir } from "node:os";
 import { readWorkerConfig } from "../../apps/worker/src/config.ts";
 import { launchStdioMcpServer } from "../../apps/worker/src/stdio-mcp.ts";
 
@@ -31,7 +30,7 @@ console.log(
     wider: {
       readProgramFolder: await state({ name: "read", path: dirname(command) }),
       writeProgram: await state({ name: "write", path: command }),
-      writeTemp: await state({ name: "write", path: tmpdir() }),
+      writeTemp: await state({ name: "write", path: "/tmp" }),
       runProgram: await state({ name: "run", command }),
       writeRunCopy: await state({
         name: "write",

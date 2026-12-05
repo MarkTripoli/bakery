@@ -693,6 +693,12 @@ mapping from port verbs to tools.
   T1 sandbox. An operator may instead allowlist a launch by its artifact digest,
   and then the worker runs it outside the sandbox; the digest, not the path, is
   what is trusted.
+- **Worker launch.** A worker started with `run-worker.sh` may read only the
+  programs named in `BAKERY_WORKER_MCP_STDIO_PROGRAMS`, as comma-separated
+  absolute paths. Before the worker starts, the launcher copies each allowlisted
+  one to `<state>/mcp-stdio/<digest>/server`. The worker may run those copies
+  but not change them, and it keeps its per-launch copies under
+  `<state>/mcp-stdio`.
 - **Sessions.** A session gets a local tool only on the placed host, with its
   pinned launch. On any other host the tool is listed as unavailable with reason
   `host_not_placed`, and a call is refused.

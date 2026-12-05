@@ -97,8 +97,8 @@ Deno.test({
 args=("$@")
 last=$((\${#args[@]} - 1))
 if [[ "\${args[$last]}" == src/main.ts ]]; then
-  args[$last]=${quoted(STDIO_CHILD)}
-  args+=(${quoted(JSON.stringify(specs))})
+  args=("\${args[0]}" --config=deno.json "\${args[@]:1:last-1}"
+    ${quoted(STDIO_CHILD)} ${quoted(JSON.stringify(specs))})
 fi
 exec ${quoted(Deno.execPath())} "\${args[@]}"
 `,
@@ -117,7 +117,9 @@ exec ${quoted(Deno.execPath())} "\${args[@]}"
           BAKERY_WORKER_CGROUP_ROOT: cgroupRoot!,
           BAKERY_WORKER_STATE_DIR: join(base, "state"),
           BAKERY_WORKER_CAPABILITIES: "git",
-          BAKERY_WORKER_MCP_STDIO_ALLOWLIST: specs[0]!.artifactDigest,
+          BAKERY_WORKER_MCP_STDIO_ALLOWLIST: `${specs[0]!.artifactDigest},${
+            "0".repeat(64)
+          }`,
           BAKERY_WORKER_MCP_STDIO_PROGRAMS: specs.map((spec) => spec.command)
             .join(","),
         },
