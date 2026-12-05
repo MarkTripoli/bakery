@@ -144,6 +144,25 @@ const publishFanOutTeam = (fixture: WorkerFixture) =>
     }];
   });
 
+const publishLoopedTeam = (fixture: WorkerFixture, shape: TeamShape) =>
+  publishSteps(fixture, (agent) => {
+    const team = teamStep(agent, shape);
+    const seats = team.route.seats.map((member) => ({
+      ...member,
+      files: { write: [] },
+    }));
+    return [{
+      id: "cases",
+      forEach: {
+        items: ["a", "b"],
+        max: 2,
+        maxConcurrency: 2,
+        as: "case",
+        steps: [{ ...team, route: { ...team.route, seats } }],
+      },
+    }];
+  });
+
 async function activateNextTeam(
   fixture: WorkerFixture,
   team: Awaited<ReturnType<typeof publishTeam>>,
@@ -1273,3 +1292,47 @@ Deno.test({
       }
     }, { env: presetBudgetEnv }),
 });
+
+async function openLoopedRun(fixture: WorkerFixture, shape: TeamShape) {
+  const team = await publishLoopedTeam(fixture, shape);
+  const runId = await startRun(fixture, team, "Looped note");
+  const engine = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 3,
+    budgetPolicy: presetBudgetPolicy,
+  });
+  const owner = await engine.acquireEngineOwner(
+    runId,
+    crypto.randomUUID(),
+    300_000,
+  );
+  assert(owner !== undefined);
+  const nextKeys = async () => await engine.findNextSet(runId, owner) ?? [];
+  return { engine, owner, nextKeys };
+}
+
+const writers = ["cases@1.team@1.writer", "cases@2.team@1.writer"];
+
+for (
+  const [limit, shape, started] of [
+    ["writer seat has one place", { writerCapacity: 1 }, 1],
+    ["writer seat has two places", { writerCapacity: 2 }, 2],
+    ["team allows one session", { maxSessions: 1 }, 1],
+    ["team allows one active run", { maxActiveItems: 1 }, 2],
+  ] as const
+) {
+  Deno.test({
+    name:
+      `a loop that runs a team twice at once starts ${started} writers when the ${limit}`,
+    sanitizeResources: false,
+    sanitizeOps: false,
+    fn: () =>
+      withWorkerFixture(async (fixture) => {
+        const run = await openLoopedRun(fixture, shape);
+
+        const keys = await run.nextKeys();
+
+        assertEquals(keys.map((key) => key.stepKey), writers.slice(0, started));
+      }, { env: presetBudgetEnv }),
+  });
+}

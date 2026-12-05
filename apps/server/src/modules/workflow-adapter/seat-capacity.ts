@@ -322,6 +322,10 @@ function reserve(
   }
 }
 
+function countsEveryVisit(limit: TeamLimit): boolean {
+  return limit.limit === "seat" || limit.limit === "sessions";
+}
+
 async function holdsPlaceInTeam(
   transaction: PgTransactionClient,
   run: TeamRun,
@@ -410,6 +414,7 @@ export async function admitSeatVisits<Planned extends { key: string }>(
   };
   const admitted: Planned[] = [];
   const blocked: TeamLimit[] = [];
+  const reserved = new Map<string, number>();
   for (const { step, limits } of limited) {
     if (limits.length === 0) {
       admitted.push(step);
@@ -425,19 +430,24 @@ export async function admitSeatVisits<Planned extends { key: string }>(
       admitted.push(step);
       continue;
     }
+    const wanted = await limitsToTake(
+      transaction,
+      teamRun,
+      await limitsInForce(transaction, teamRun, limits),
+    );
     const full = await firstFullLimit(
       transaction,
       teamRun,
-      await limitsToTake(
-        transaction,
-        teamRun,
-        await limitsInForce(transaction, teamRun, limits),
-      ),
-      new Map(),
+      wanted,
+      reserved,
       await turnAt(transaction, teamRun, step.key),
     );
-    if (full === undefined) admitted.push(step);
-    else blocked.push(full);
+    if (full !== undefined) {
+      blocked.push(full);
+      continue;
+    }
+    reserve(reserved, wanted.filter(countsEveryVisit));
+    admitted.push(step);
   }
   const waiting = await limitHoldingTurn(transaction, teamRun, blocked);
   if (waiting === undefined) {
