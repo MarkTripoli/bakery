@@ -38,6 +38,7 @@ export type SessionThreadStep = {
   output?: { text: string; defaultOpen: boolean };
   /** Help shown on hover and focus, for a line the reader may not understand. */
   help?: string;
+  body?: ReactNode;
 };
 
 export type SessionThreadMessage = {
@@ -62,6 +63,7 @@ export type SessionThreadTurn = {
   steps: readonly SessionThreadStep[];
   /** Fine print that ends the turn's work. */
   usage?: string;
+  reason?: string;
 };
 
 export type SessionThreadEnd = {
@@ -141,7 +143,7 @@ function PathText({ path }: { path: string }) {
 function StepLine({ step }: { step: SessionThreadStep }) {
   const [open, setOpen] = useState(step.output?.defaultOpen ?? false);
   const output = step.output;
-  return (
+  const line = (
     <ActivityLine
       icon={step.icon}
       tone={step.tone}
@@ -175,6 +177,12 @@ function StepLine({ step }: { step: SessionThreadStep }) {
         )
         : <Sentence sentence={step.sentence} />}
     </ActivityLine>
+  );
+  return step.body === undefined ? line : (
+    <>
+      {line}
+      <li className="ui-session-thread__body" dir="auto">{step.body}</li>
+    </>
   );
 }
 
@@ -254,9 +262,14 @@ function TurnView(
                   >
                     <IconGlyph name="chevron-down" />
                   </span>
-                  <span>{turn.summary}</span>
+                  <span className="ui-session-thread__summary-text">
+                    {turn.summary}
+                  </span>
                 </button>
               )
+              : null}
+            {turn.reason
+              ? <p className="ui-session-thread__reason">{turn.reason}</p>
               : null}
             {open || !turn.summary
               ? (

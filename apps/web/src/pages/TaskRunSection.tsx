@@ -1321,6 +1321,12 @@ export function TaskRunSection(
                           stepId={selectedStepId}
                           taskId={taskId}
                           source={selectedThread}
+                          failedReason={stepTimelineEvents(
+                            steps.data.items.filter((step) =>
+                              step.id === selectedStepId
+                            ),
+                            t,
+                          )[0]?.reason}
                           // With one step there is no Step select to say which step this is.
                           stepName={steps.data.items.length === 1
                             ? stepTitleAmong(

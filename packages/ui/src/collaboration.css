@@ -2187,6 +2187,11 @@ button.ui-activity-line__row:hover {
   text-align: start;
 }
 
+.ui-session-thread__summary-text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .ui-session-thread__summary:hover {
   background: var(--color-surface-subtle);
   color: var(--color-fg);
@@ -2223,6 +2228,20 @@ button.ui-activity-line__row:hover {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.ui-session-thread__body {
+  margin: 0 0 var(--space-2) var(--space-6);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-session-thread__reason {
+  color: var(--color-destructive);
+  overflow-wrap: anywhere;
+  font: var(--type-hint);
+  margin: 0;
+  padding-inline: var(--space-1);
 }
 
 /* Fine print that ends a turn's work: not a step, so no icon and no time. */

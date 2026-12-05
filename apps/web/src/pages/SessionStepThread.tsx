@@ -31,7 +31,16 @@ import {
  * saying so. A failed read still offers the raw output.
  */
 export function SessionStepThread(
-  { highlightedItemId, rawOutput, source, stepId, stepName, taskId }: {
+  {
+    failedReason,
+    highlightedItemId,
+    rawOutput,
+    source,
+    stepId,
+    stepName,
+    taskId,
+  }: {
+    failedReason?: string;
     highlightedItemId?: string;
     stepId: string;
     /**
@@ -146,6 +155,7 @@ export function SessionStepThread(
       <SessionThread
         archivedOutput={archivedOutput}
         archivedDurationMs={archivedDurationMs}
+        failedReason={failedReason}
         items={source.items}
         running={source.session ? LIVE.has(source.session.status) : false}
         sessionStatus={source.session?.status}
