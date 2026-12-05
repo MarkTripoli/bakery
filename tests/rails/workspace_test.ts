@@ -154,7 +154,15 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   assert(workerLauncher.includes("BAKERY_WORKER_OUTPUT_REDACTION_SECRETS"));
   assert(workerLauncher.includes("BAKERY_WORKER_LAUNCH_ID"));
   assert(workerLauncher.includes("exec deno run \\"));
-  assertEquals((workerLauncher.match(/--no-prompt/g) ?? []).length, 2);
+  assertEquals((workerLauncher.match(/--no-prompt/g) ?? []).length, 3);
+  for (
+    const script of [workerPackage.scripts.dev, workerPackage.scripts.start]
+  ) {
+    for (const name of ["ALLOWLIST", "PROGRAMS"]) {
+      const variable = `BAKERY_WORKER_MCP_STDIO_${name}`;
+      assert(script.includes(`${variable}="\${${variable}:-}"`), variable);
+    }
+  }
   assert(workerLauncher.includes('"--allow-read=${worker_grants[0]}"'));
   assert(workerLauncher.includes('"--allow-write=${worker_grants[1]}"'));
   assert(workerLauncher.includes('"--allow-net=${worker_grants[2]}"'));
