@@ -36,6 +36,7 @@ const MESSAGE_EPHEMERAL = {
 export const REQUEST_SLACK_APPROVE_ACTION = "approve";
 export const REQUEST_SLACK_REJECT_ACTION = "reject";
 export const REQUEST_SLACK_OPEN_ACTION = "open";
+export const REQUEST_SLACK_TAKE_TURN_ACTION = "take_turn";
 export const REQUEST_SLACK_BLOCK_ID = "request";
 const UNCERTAIN_CODE = "uncertain";
 const CRASHED_CODE = "crashed";
@@ -81,6 +82,7 @@ export type RequestSlackFacts = Readonly<{
   workItem: string;
   passedOnFrom: string | null;
   expiresAt: Date;
+  personSeat?: boolean;
 }>;
 
 export type RequestSlackClosing = Readonly<{
@@ -107,6 +109,7 @@ type RequestRow = Target & {
   work_item: string;
   passed_on_from: string | null;
   expires_at: Date;
+  person_seat: boolean;
 };
 
 type ClosedRow = RequestRow & {
@@ -286,10 +289,27 @@ export function slackLinkButton(
   return { type: "button", action_id: actionId, text: plain(label), url };
 }
 
-function decisionButtons(facts: RequestSlackFacts): SlackButton[] {
+function decisionButtons(
+  publicBaseUrl: string,
+  facts: RequestSlackFacts,
+): SlackButton[] {
   const step = facts.stepName === null
     ? "this step"
     : capSlackTitle(facts.stepName);
+  const reject = rejectButton(facts.requestId, step);
+  if (facts.personSeat === true) {
+    return [
+      {
+        ...slackLinkButton(
+          REQUEST_SLACK_TAKE_TURN_ACTION,
+          "Take your turn",
+          requestSlackLink(publicBaseUrl, facts),
+        ),
+        style: "primary",
+      },
+      reject,
+    ];
+  }
   return [
     {
       type: "button",
@@ -306,22 +326,26 @@ function decisionButtons(facts: RequestSlackFacts): SlackButton[] {
         deny: plain("Cancel"),
       },
     },
-    {
-      type: "button",
-      action_id: REQUEST_SLACK_REJECT_ACTION,
-      text: plain("Reject"),
-      value: facts.requestId,
-      style: "danger",
-      confirm: {
-        title: plain("Reject this?"),
-        text: plain(
-          `Bakery will not continue past ${step}. Your decision is recorded under your name.`,
-        ),
-        confirm: plain("Reject"),
-        deny: plain("Cancel"),
-      },
-    },
+    reject,
   ];
+}
+
+function rejectButton(requestId: string, step: string): SlackButton {
+  return {
+    type: "button",
+    action_id: REQUEST_SLACK_REJECT_ACTION,
+    text: plain("Reject"),
+    value: requestId,
+    style: "danger",
+    confirm: {
+      title: plain("Reject this?"),
+      text: plain(
+        `Bakery will not continue past ${step}. Your decision is recorded under your name.`,
+      ),
+      confirm: plain("Reject"),
+      deny: plain("Cancel"),
+    },
+  };
 }
 
 export function requestSlackBlocks(
@@ -338,14 +362,16 @@ export function requestSlackBlocks(
     {
       type: "actions",
       block_id: REQUEST_SLACK_BLOCK_ID,
-      elements: [
-        ...(decides ? decisionButtons(facts) : []),
-        slackLinkButton(
-          REQUEST_SLACK_OPEN_ACTION,
-          "Open in Bakery",
-          requestSlackLink(publicBaseUrl, facts),
-        ),
-      ],
+      elements: decides && facts.personSeat === true
+        ? decisionButtons(publicBaseUrl, facts)
+        : [
+          ...(decides ? decisionButtons(publicBaseUrl, facts) : []),
+          slackLinkButton(
+            REQUEST_SLACK_OPEN_ACTION,
+            "Open in Bakery",
+            requestSlackLink(publicBaseUrl, facts),
+          ),
+        ],
     },
   ];
 }
@@ -373,7 +399,14 @@ const REQUEST_COLUMNS = `request.id, request.organization_id,
     as audience_name,
   passed_on.name as passed_on_from,
   task.title as work_item, target.connection_id, target.team_id,
-  target.resource_id, target.principal_id`;
+  target.resource_id, target.principal_id,
+  exists (
+    select 1 from bakery.run_steps seat
+     where seat.organization_id = request.organization_id
+       and seat.run_id = request.run_id
+       and seat.dispatch #>> '{wait,approvalId}' = request.target_id::text
+       and seat.input ? 'route'
+  ) as person_seat`;
 
 function requestJoins(kind: number, purpose: number, provider: number) {
   return `join bakery.tasks task
@@ -740,6 +773,7 @@ function factsOf(request: RequestRow): RequestSlackFacts {
     workItem: request.work_item,
     passedOnFrom: request.passed_on_from,
     expiresAt: new Date(request.expires_at),
+    ...(request.person_seat === true ? { personSeat: true } : {}),
   };
 }
 

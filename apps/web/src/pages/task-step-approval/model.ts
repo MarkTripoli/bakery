@@ -54,6 +54,59 @@ export function capitalized(text: string): string {
 
 export type Decision = "approve" | "request_changes" | "reject";
 
+export type SeatRoute = NonNullable<ApprovalResponse["route"]>;
+
+export type HandoverChoice = Readonly<{
+  name: string;
+  title: string;
+  exit: boolean;
+}>;
+
+export const HANDOVER_RADIO_LIMIT = 5;
+
+export function handoverChoices(route: SeatRoute): HandoverChoice[] {
+  const choices = route.targets.map((target) => ({
+    name: target.name,
+    title: target.title,
+    exit: target.exit,
+  }));
+  const allowed = route.deciding
+    ? choices.filter((choice) => choice.exit)
+    : choices;
+  return [
+    ...allowed.filter((choice) => !choice.exit),
+    ...allowed.filter((choice) => choice.exit),
+  ];
+}
+
+export function visitStepId(
+  steps: readonly Readonly<
+    { id: string; stepKey: string; createdAt: string }
+  >[],
+  stepKey: string | null,
+): string | null {
+  if (stepKey === null) return null;
+  const visits = steps.filter((step) => step.stepKey === stepKey)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return visits[0]?.id ?? null;
+}
+
+export type HandoverProblem = "target" | "summary";
+
+export function handoverProblems(
+  route: SeatRoute,
+  target: string | null,
+  summary: string,
+): HandoverProblem[] {
+  const problems: HandoverProblem[] = [];
+  if (
+    target === null ||
+    !handoverChoices(route).some((choice) => choice.name === target)
+  ) problems.push("target");
+  if (summary.trim() === "") problems.push("summary");
+  return problems;
+}
+
 export function decisionOf(approval: ApprovalResponse | null): Decision | null {
   const decision = approval?.decision;
   return decision === "approve" || decision === "request_changes" ||

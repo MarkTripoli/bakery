@@ -23,6 +23,11 @@ import { lockConversationScope } from "./postgres.ts";
 import { decideHumanApproval } from "../work/human-approval-store.ts";
 import { refuseDecisionWithoutTargetAccess } from "../work/task-targets.ts";
 import {
+  approvalRouteOf,
+  decidersSql,
+  previousDocumentsSql,
+} from "../work/person-seat.ts";
+import {
   AgentPower,
   assertAgentMayExercise,
   assertAgentMayTarget,
@@ -76,6 +81,11 @@ type ApprovalRow = {
   created_at: Date | string;
   updated_at: Date | string;
   version: number;
+  step_key: string | null;
+  answer_handoff: unknown;
+  seat_input: unknown;
+  deciders: unknown;
+  from_documents: unknown;
 };
 
 /**
@@ -96,7 +106,14 @@ const COLUMNS = `q.id, q.kind, q.conversation_id, q.task_id, q.turn_id,
   q.subject_digest, q.scope, q.policy_digest, q.decision, q.decision_comment,
   q.decided_by, q.decided_at, q.consumed_at, q.consumed_by_run_id,
   q.revoked_at, q.revoked_by, q.expires_at, q.answer_digest, q.audience,
-  q.created_at, q.updated_at, q.version`;
+  q.created_at, q.updated_at, q.version, q.step_key,
+  q.answer -> 'handoff' as answer_handoff,
+  (select step.input from bakery.run_steps step
+    where step.organization_id = q.organization_id and step.run_id = q.run_id
+      and step.dispatch #>> '{wait,approvalId}' = q.id::text
+    limit 1) as seat_input,
+  ${decidersSql("q")} as deciders,
+  ${previousDocumentsSql("q")} as from_documents`;
 
 function iso(value: Date | string): string {
   return value instanceof Date
@@ -115,6 +132,13 @@ function conflict(reason: string): never {
 }
 
 export function toApproval(row: ApprovalRow, mayDecide: boolean) {
+  const route = approvalRouteOf(
+    row.step_key,
+    row.seat_input,
+    row.answer_handoff,
+    row.deciders,
+    row.from_documents,
+  );
   return contractSchemas.Approval.parse({
     id: row.id,
     kind: "approval",
@@ -141,6 +165,7 @@ export function toApproval(row: ApprovalRow, mayDecide: boolean) {
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
     version: row.version,
+    ...(route === undefined ? {} : { route }),
     mayDecide,
   });
 }
@@ -839,6 +864,7 @@ export async function decideApproval(
       principalId,
       decision: input.decision,
       ...(comment === "" ? {} : { note: comment }),
+      ...(input.handoff === undefined ? {} : { handoff: input.handoff }),
       expectedVersion: input.expectedVersion,
       // Labelled as an agent's action, with the session that made the call and
       // the person it acted for (O50).
@@ -855,6 +881,9 @@ export async function decideApproval(
       await loadApproval(transaction, organizationId, id),
       false,
     );
+  }
+  if (input.handoff !== undefined) {
+    throw unprocessable(["handoff"], "handoff_unexpected");
   }
   // Conversation first, then the approval: the order turn admission uses.
   // Archived conversation, application or repository refuse, like questions.answer.

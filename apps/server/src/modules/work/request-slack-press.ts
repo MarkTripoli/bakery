@@ -46,6 +46,8 @@ export const SLACK_PRESS_NO_PERMISSION =
   "Nothing was decided. You do not have permission to approve or reject this work.";
 export const SLACK_PRESS_NOT_RECORDED =
   "Your decision was not recorded. Try again.";
+export const SLACK_PRESS_TAKE_TURN =
+  "Nothing was decided. This is your turn in a team: open the task in Bakery to choose where the work goes and write what you hand over.";
 const DECIDE_PERMISSION = "approval:decide";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -173,13 +175,15 @@ export type SlackPressOutcome =
   | Readonly<{ kind: "closed"; approvalId: string }>
   | Readonly<{ kind: "not_linked" }>
   | Readonly<{ kind: "no_permission" }>
-  | Readonly<{ kind: "not_recorded" }>;
+  | Readonly<{ kind: "not_recorded" }>
+  | Readonly<{ kind: "take_turn" }>;
 
 type Approval = {
   id: string;
   status: string;
   version: number;
   decided_by_name: string | null;
+  person_seat: boolean;
 };
 
 async function loadApproval(
@@ -189,7 +193,14 @@ async function loadApproval(
 ): Promise<Approval | undefined> {
   const found = await transaction.query<Approval>(
     `select question.id, question.status, question.version,
-            decider.display_name as decided_by_name
+            decider.display_name as decided_by_name,
+            exists (
+              select 1 from bakery.run_steps seat
+               where seat.organization_id = question.organization_id
+                 and seat.run_id = question.run_id
+                 and seat.dispatch #>> '{wait,approvalId}' = question.id::text
+                 and seat.input ? 'route'
+            ) as person_seat
        from bakery.questions question
        left join bakery.principals decider on decider.id = question.decided_by
       where question.organization_id = $1 and question.id = $2
@@ -270,6 +281,9 @@ async function checkPress(
   const approval = await loadApproval(transaction, organizationId, approvalId);
   if (approval === undefined) return done({ kind: "no_permission" });
   if (approval.status !== "open") return done(settledOutcome(approval));
+  if (approval.person_seat && press.decision === "approve") {
+    return done({ kind: "take_turn" });
+  }
   let actor;
   try {
     actor = await resolveOrganizationActor(
@@ -376,6 +390,8 @@ export function slackPressReply(
       return { text: SLACK_PRESS_NO_PERMISSION };
     case "not_recorded":
       return { text: SLACK_PRESS_NOT_RECORDED };
+    case "take_turn":
+      return { text: SLACK_PRESS_TAKE_TURN };
     case "not_linked":
       return slackLinkAccountReply(
         publicBaseUrl,
