@@ -63,9 +63,12 @@ import { useRunMedia } from "./task-media/use-run-media.ts";
 import { recuttingCut, stoppedAtRecutLimit } from "./task-media/recut-limit.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
-import { publishStepId } from "./task-targets/choice.ts";
+import { publishRowKey, publishStepId } from "./task-targets/choice.ts";
 import { TargetResult } from "./task-targets/TargetResult.tsx";
-import { useTargetChoice } from "./task-targets/use-target-choice.ts";
+import {
+  useTargetChoice,
+  useTargetSave,
+} from "./task-targets/use-target-choice.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
 import { type RunEnding, stoppedAtLimit } from "./task-delivery/model.ts";
@@ -311,6 +314,7 @@ export function TaskRunSection(
   const waitingStep = waitingStepOf(steps.data?.items ?? []);
   const stepApproval = useStepApproval(taskId, runId);
   const targeted = useTargetChoice(taskId, activeRun);
+  const targetSave = useTargetSave(taskId);
   const choiceStepId = publishStepId(
     targeted.target,
     steps.data?.items ?? [],
@@ -782,9 +786,15 @@ export function TaskRunSection(
                 ...waitingOffers.map((offer) =>
                   [offer.runStepId, stepRowCopy(offer, t)] as const
                 ),
-                ...(choiceStepId === null
-                  ? []
-                  : [[choiceStepId, t("tasks.target.stepRow")] as const]),
+                ...(choiceStepId === null ? [] : [
+                  [
+                    choiceStepId,
+                    t(publishRowKey(
+                      targeted.choice,
+                      targetSave.phase === "forbidden",
+                    )),
+                  ] as const,
+                ]),
               ],
             ),
             formatRowTime,
@@ -899,7 +909,12 @@ export function TaskRunSection(
             </UI.Text>
           )}
           {activeRun && (
-            <TargetResult online={online} read={targeted} taskId={taskId} />
+            <TargetResult
+              online={online}
+              read={targeted}
+              saving={targetSave}
+              taskId={taskId}
+            />
           )}
           {activeRun && run.data !== undefined &&
               !["completed", "canceled"].includes(run.data.status)

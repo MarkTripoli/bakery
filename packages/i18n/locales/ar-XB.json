@@ -9452,10 +9452,10 @@
   "tasks.target.trashed": "⟪{name} is in Trash, so the result isn't saved yet. Restore it in Files, then choose here. The result stays in this task.⟫",
   "tasks.target.removed": "⟪The file this task changed was deleted. The result stays in this task.⟫",
   "tasks.target.unseen": "⟪Bakery didn't save the result: you can no longer open the file this task changes. Ask for access to it. The result stays in this task.⟫",
-  "tasks.target.openFiles": "⟪Open Files⟫",
   "tasks.target.savedVersion": "⟪Saved as version {number} of {name}.⟫",
   "tasks.target.savedFile": "⟪Saved as {name}.⟫",
   "tasks.target.savedUnseen": "⟪The result was saved to a file you can't open. Ask its owner for access.⟫",
   "tasks.target.stepRow": "⟪Waiting for you to choose where to save⟫",
-  "tasks.target.briefUnread": "⟪Couldn't copy the brief from the earlier task.⟫"
+  "tasks.target.briefUnread": "⟪Couldn't copy the brief from the earlier task.⟫",
+  "tasks.target.stepRowUnsaved": "⟪Result not saved⟫"
 }

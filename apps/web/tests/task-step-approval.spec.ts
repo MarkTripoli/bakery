@@ -843,6 +843,7 @@ const result = (page: Page) => page.locator('[data-ui-region="target-result"]');
 const choice = (page: Page, name: string) =>
   result(page).getByRole("button", { name, exact: true });
 const WAITING_ROW = "Waiting for you to choose where to save";
+const UNSAVED_ROW = "Result not saved";
 const MOVED =
   "report.md changed since this task started. This result was made from version 1; the latest is version 3.";
 
@@ -944,6 +945,8 @@ test("a save refused for access says so and keeps the result reachable (#446)", 
     .toBeFocused();
   await expect(result(page).getByRole("link", { name: "See the result" }))
     .toBeVisible();
+  await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
+  await expect(page.getByText(WAITING_ROW)).toHaveCount(0);
   await still(page, "task-target-save-forbidden");
 });
 
@@ -961,13 +964,12 @@ test("a save that failed on an unmoved file offers the next version without star
 });
 
 for (
-  const { name, over, said, files } of [
+  const { name, over, said } of [
     {
       name: "in Trash",
       over: { fileState: "trashed" },
       said:
-        "report.md is in Trash, so the result isn't saved yet. Restore it in Files, then choose here. The result stays in this task.",
-      files: 1,
+        "report.md is in Trash, so the result isn't saved. The result stays in this task.",
     },
     {
       name: "deleted",
@@ -980,7 +982,6 @@ for (
       },
       said:
         "The file this task changed was deleted. The result stays in this task.",
-      files: 0,
     },
     {
       name: "no longer open to the approver",
@@ -993,19 +994,18 @@ for (
       },
       said:
         "Bakery didn't save the result: you can no longer open the file this task changes. Ask for access to it. The result stays in this task.",
-      files: 0,
     },
   ]
 ) {
   test(`a result whose file is ${name} says where it is (#446)`, async ({ page }) => {
     await openChoice(page, over);
     await expect(result(page)).toContainText(said);
-    await expect(result(page).getByRole("link", { name: "Open Files" }))
-      .toHaveCount(files);
-    await expect(result(page).getByRole("link", { name: "See the result" }))
-      .toBeVisible();
+    await expect(result(page).getByRole("link")).toHaveText([
+      "See the result",
+    ]);
     await expect(result(page).getByRole("button")).toHaveCount(0);
-    await expect(page.getByText(WAITING_ROW)).toHaveCount(files);
+    await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
+    await expect(page.getByText(WAITING_ROW)).toHaveCount(0);
     await still(
       page,
       `task-target-save-${

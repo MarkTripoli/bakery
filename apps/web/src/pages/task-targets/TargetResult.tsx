@@ -5,12 +5,15 @@ import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { RunArtifactsLink } from "../RunArtifactsLink.tsx";
 import type { TargetChoice } from "./choice.ts";
-import { type useTargetChoice, useTargetSave } from "./use-target-choice.ts";
+import type { useTargetChoice, useTargetSave } from "./use-target-choice.ts";
 
 type Open = Extract<TargetChoice, { kind: "choose" }>;
 
+type Save = ReturnType<typeof useTargetSave>;
+
 function SaveChoices(
-  { taskId, fileId, choice, online }: {
+  { taskId, fileId, choice, online, saving }: {
+    readonly saving: Save;
     readonly taskId: string;
     readonly fileId: string;
     readonly choice: Open;
@@ -19,7 +22,7 @@ function SaveChoices(
 ) {
   const { translate: t } = useI18n();
   const navigate = useNavigate();
-  const { phase, save, retry } = useTargetSave(taskId);
+  const { phase, save, retry } = saving;
   const locked = !online || phase === "saving" || phase === "unknown";
   const next = choice.current + 1;
   if (phase === "forbidden") {
@@ -114,7 +117,8 @@ function SaveChoices(
 }
 
 export function TargetResult(
-  { taskId, read, online }: {
+  { taskId, read, online, saving }: {
+    readonly saving: Save;
     readonly taskId: string;
     readonly read: ReturnType<typeof useTargetChoice>;
     readonly online: boolean;
@@ -183,6 +187,7 @@ export function TargetResult(
             choice={choice}
             fileId={target.fileId}
             online={online}
+            saving={saving}
             taskId={taskId}
           />
         )
@@ -197,14 +202,7 @@ export function TargetResult(
                   : t("tasks.target.removed")}
               </UI.InlineNotice>
             </div>
-            <UI.Inline gap="standard">
-              {choice.kind === "trashed" && (
-                <RouterLink to="/files">
-                  {t("tasks.target.openFiles")}
-                </RouterLink>
-              )}
-              <RunArtifactsLink label={t("tasks.target.seeResult")} />
-            </UI.Inline>
+            <RunArtifactsLink label={t("tasks.target.seeResult")} />
           </>
         )}
     </UI.Stack>

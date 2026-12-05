@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import {
+  publishRowKey,
   publishStepId,
   targetChoice,
 } from "../../apps/web/src/pages/task-targets/choice.ts";
@@ -98,7 +99,7 @@ Deno.test("a file the approver can no longer open offers no save and is not call
       { ...hidden, state: "needs_choice", resultVersionId: copy },
       [{ id: "publish", output: { artifact: { versionId: copy } } }],
     ),
-    null,
+    "publish",
   );
 });
 
@@ -117,9 +118,23 @@ Deno.test("the step that published the result is the one that waits", () => {
   assertEquals(publishStepId({ ...waiting, state: "saved" }, steps), null);
   assertEquals(
     publishStepId({ ...waiting, fileState: "removed" }, steps),
-    null,
+    "publish",
   );
   assertEquals(publishStepId(null, steps), null);
+});
+
+Deno.test("the publish step says whether a choice is still possible", () => {
+  const waiting = targetChoice({ ...changed, state: "needs_choice" });
+  assertEquals(publishRowKey(waiting, false), "tasks.target.stepRow");
+  assertEquals(publishRowKey(waiting, true), "tasks.target.stepRowUnsaved");
+  for (const fileState of ["trashed", "removed", "hidden"] as const) {
+    const lost = targetChoice({
+      ...changed,
+      state: "needs_choice",
+      fileState,
+    });
+    assertEquals(publishRowKey(lost, false), "tasks.target.stepRowUnsaved");
+  }
 });
 
 Deno.test("a saved result names the version or the new file", () => {

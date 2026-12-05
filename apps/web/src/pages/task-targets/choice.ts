@@ -41,10 +41,7 @@ export function publishStepId(
   target: TaskTarget | null,
   steps: readonly Pick<RunStepListResponse["items"][number], "id" | "output">[],
 ): string | null {
-  if (
-    target === null || target.state !== "needs_choice" ||
-    target.fileState === "removed" || target.fileState === "hidden"
-  ) return null;
+  if (target === null || target.state !== "needs_choice") return null;
   const published = steps.filter((step) => {
     const output = step.output as
       | { artifact?: { versionId?: unknown } }
@@ -52,6 +49,12 @@ export function publishStepId(
     return output?.artifact?.versionId === target.resultVersionId;
   });
   return published[published.length - 1]?.id ?? null;
+}
+
+export function publishRowKey(choice: TargetChoice, refused: boolean) {
+  return choice.kind === "choose" && !refused
+    ? "tasks.target.stepRow"
+    : "tasks.target.stepRowUnsaved";
 }
 
 export function targetChoice(target: TaskTarget | null): TargetChoice {
