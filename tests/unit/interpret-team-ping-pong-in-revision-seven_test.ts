@@ -55,8 +55,8 @@ const inputOf = (step: Dispatch): JsonValue =>
 const seatsOf = (trace: readonly string[]) =>
   trace.map((key) => key.split(".")[1]);
 
-Deno.test("revision 7 is kept beside revision 8, the current interpreter", () => {
-  assertEquals(CURRENT_INTERPRETER_REVISION, "8");
+Deno.test("revision 7 is kept beside the current interpreter", () => {
+  assertEquals(CURRENT_INTERPRETER_REVISION, "9");
   assert(revisionSeven === nextStepWithRoutePingPong);
 });
 

@@ -47,7 +47,7 @@ Deno.test("a step key reads back as the loops the frozen plan puts it in", () =>
   assertEquals(passes("files@4.fixes@0.draft"), [
     { loop: "forEach", pass: 4, max: 5 },
   ]);
-  assertEquals(passes("team@3.writer"), [{ loop: "route", pass: 3, max: 3 }]);
+  assertEquals(passes("team@3.writer"), [{ loop: "route", pass: 3, max: 4 }]);
 });
 
 Deno.test("the turn a step was sent to decide on says so, whichever turn that is", () => {
@@ -55,9 +55,9 @@ Deno.test("the turn a step was sent to decide on says so, whichever turn that is
     deciding: new Set(["team@2.writer", "files@2.fixes@3.repair"]),
   });
   assertEquals(passes("team@2.writer"), [
-    { loop: "route", pass: 2, max: 3, deciding: true },
+    { loop: "route", pass: 2, max: 4, deciding: true },
   ]);
-  assertEquals(passes("team@1.writer"), [{ loop: "route", pass: 1, max: 3 }]);
+  assertEquals(passes("team@1.writer"), [{ loop: "route", pass: 1, max: 4 }]);
   assertEquals(passes("files@2.fixes@3.repair"), [
     { loop: "forEach", pass: 2, max: 5 },
     { loop: "repeat", pass: 3, max: 3 },
@@ -70,13 +70,13 @@ Deno.test("a turn the gates sent the work to names what it was heading for", () 
     gatedFor: new Map([["team@2.writer", "done"], ["team@3.writer", "done"]]),
   });
   assertEquals(passes("team@2.writer"), [
-    { loop: "route", pass: 2, max: 3, gatedFor: "done", gatedForExit: true },
+    { loop: "route", pass: 2, max: 4, gatedFor: "done", gatedForExit: true },
   ]);
   assertEquals(passes("team@3.writer"), [
     {
       loop: "route",
       pass: 3,
-      max: 3,
+      max: 4,
       deciding: true,
       gatedFor: "done",
       gatedForExit: true,
@@ -86,9 +86,9 @@ Deno.test("a turn the gates sent the work to names what it was heading for", () 
     stepPassesOf(frozen, {
       gatedFor: new Map([["team@2.writer", "reviewer"]]),
     })("team@2.writer"),
-    [{ loop: "route", pass: 2, max: 3, gatedFor: "reviewer" }],
+    [{ loop: "route", pass: 2, max: 4, gatedFor: "reviewer" }],
   );
-  assertEquals(passes("team@1.writer"), [{ loop: "route", pass: 1, max: 3 }]);
+  assertEquals(passes("team@1.writer"), [{ loop: "route", pass: 1, max: 4 }]);
 });
 
 Deno.test("a key outside every loop, or one the plan cannot place, has no passes", () => {
@@ -110,5 +110,20 @@ Deno.test("a loop over plan phases names every step of a time round with the pha
   ]);
   assertEquals(passes("files@1.fixes@0.draft"), [
     { loop: "forEach", pass: 1, max: 5 },
+  ]);
+});
+
+Deno.test("a team turn says what stands behind it when the seat has stopped before", () => {
+  const passes = stepPassesOf(frozen, {
+    stuck: new Map([
+      ["team@2.writer", { extraTurn: true as const, ifStuck: "fail" as const }],
+      ["team@3.writer", { stuckSeat: "writer" }],
+    ]),
+  });
+  assertEquals(passes("team@2.writer"), [
+    { loop: "route", pass: 2, max: 4, extraTurn: true, ifStuck: "fail" },
+  ]);
+  assertEquals(passes("team@3.writer"), [
+    { loop: "route", pass: 3, max: 4, stuckSeat: "writer" },
   ]);
 });

@@ -107,11 +107,15 @@ export function SeatHandover(
         )}
       <UI.Stack gap="tight">
         <UI.Text variant="strong">{fromLabel}</UI.Text>
-        <UI.Text>
-          {route.fromSeatTitle === null
-            ? firstVisitText
-            : route.fromSummary ?? ""}
-        </UI.Text>
+        {route.fromSeatTitle !== null && route.fromSummary === null
+          ? null
+          : (
+            <UI.Text>
+              {route.fromSeatTitle === null
+                ? firstVisitText
+                : route.fromSummary}
+            </UI.Text>
+          )}
         {route.fromSeatTitle !== null && route.fromDocuments.length > 0
           ? route.fromDocuments.map((document) => (
             <UI.Link
@@ -130,7 +134,11 @@ export function SeatHandover(
       </UI.Stack>
       {route.deciding && (
         <UI.InlineNotice tone="information">
-          {t("tasks.seatHandover.deciding")}
+          {route.fromSeatStuck && route.fromSeatTitle !== null
+            ? t("tasks.seatHandover.decidingStuck", {
+              seat: route.fromSeatTitle,
+            })
+            : t("tasks.seatHandover.deciding")}
         </UI.InlineNotice>
       )}
       {choices.length > HANDOVER_RADIO_LIMIT

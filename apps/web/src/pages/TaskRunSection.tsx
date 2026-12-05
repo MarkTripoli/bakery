@@ -40,14 +40,17 @@ import {
 } from "./RunRules.tsx";
 import {
   durationText,
+  endedRunLine,
   mergeByTime,
   passName,
+  publishRefusal,
   repeatedStepKeys,
   stepLabels,
   stepPhrase,
   stepTimelineEvents,
   stepTitle,
   stepTitleAmong,
+  stuckTurnOf,
   type TimelineRow,
 } from "./task-timeline.ts";
 import { seatWaitLine } from "./seat-wait-line.ts";
@@ -60,7 +63,12 @@ import {
   approvalSubject,
 } from "./task-step-approval/approval-copy.ts";
 import { useRunMedia } from "./task-media/use-run-media.ts";
-import { recuttingCut, stoppedAtRecutLimit } from "./task-media/recut-limit.ts";
+import {
+  recuttingCut,
+  stoppedAtRecutLimit,
+  usePaneOpen,
+  useRecutSlow,
+} from "./task-media/recut-limit.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
@@ -87,7 +95,7 @@ import { LoadingArea } from "../shell/offline-read.tsx";
  * started, else the first. Never an unstarted step that cannot have output.
  */
 type DescribedRow =
-  & Omit<TimelineRow, "description" | "phaseTitle" | "gateNote">
+  & Omit<TimelineRow, "description" | "phaseTitle" | "gateNote" | "turnNote">
   & {
     description?: UI.RunTimelineEvent["description"];
   };
@@ -223,8 +231,10 @@ export function TaskRunSection(
     landingStepId,
     onReviewStep,
     content = false,
+    startRun,
   }: {
     content?: boolean;
+    startRun?: ReactNode;
     onReviewStep?: () => void;
     taskId: string;
     runId: string;
@@ -252,6 +262,7 @@ export function TaskRunSection(
   const outputsRefused = guest && outputsRead.isError &&
     refuses(outputsRead.error);
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
   const [changed, setChanged] = useState<
     { readonly runId: string; readonly files: number } | null
   >(null);
@@ -267,6 +278,13 @@ export function TaskRunSection(
     (named: boolean) => setRunWithoutCardStep(named ? null : runId),
     [runId],
   );
+  const [runOfferingTries, setRunOfferingTries] = useState<string | null>(
+    null,
+  );
+  const reportMoreTries = useCallback(
+    (offered: boolean) => setRunOfferingTries(offered ? runId : null),
+    [runId],
+  );
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const authority =
     `${scope.sessionGeneration}:${scope.organizationId}:${taskId}:${runId}`;
@@ -280,15 +298,10 @@ export function TaskRunSection(
   });
   const validRun = !run.isError && run.data?.taskId === taskId;
   const activeRun = enabled && validRun;
-  // The same read the Run actions menu makes (one cached request): a machine
-  // that cannot steer is told once, since the menu simply leaves those actions out.
   const capabilities = useQuery({
     ...runControlCapabilitiesQueryOptions(api, scope, runId),
     enabled: activeRun && scope.organizationId !== null,
   });
-  const steeringUnsupported =
-    capabilities.data?.actions.some((item) => item.reason === "unsupported") ===
-      true;
   const steps = useQuery({
     ...runStepsListQueryOptions(api, scope, runId, {
       cursor: cursors.at(-1),
@@ -321,9 +334,16 @@ export function TaskRunSection(
       repeated,
     )
     : stepName(null);
-  const videoRead = useRunMedia(content ? runId : null).data;
+  const videoMedia = useRunMedia(content ? runId : null);
+  const videoRead = videoMedia.data;
+  const paneOpen = usePaneOpen(content ? runId : null);
   const video = videoRead !== undefined;
   const recutting = recuttingCut(videoRead);
+  const markedSlow = useRecutSlow(content ? runId : null);
+  const slowCut = markedSlow !== null &&
+      videoRead?.cuts[0]?.number === markedSlow - 1
+    ? markedSlow
+    : null;
   const copy = approvalCopy(
     t,
     approvalSubject(content, video),
@@ -528,6 +548,28 @@ export function TaskRunSection(
       );
     }
     if (stop !== null) return null;
+    if (slowCut !== null) {
+      return (
+        <UI.Stack gap="tight" data-placement="line">
+          <UI.Text data-placement="line" data-recut-slow={slowCut}>
+            {t("tasks.video.recutSlowLine", { number: slowCut })}
+          </UI.Text>
+          {paneOpen ? null : (
+            <>
+              <UI.Text variant="hint">{t("tasks.video.recutSlowHint")}</UI.Text>
+              <UI.Inline>
+                <UI.Button
+                  variant="outline"
+                  onClick={() => void videoMedia.refetch()}
+                >
+                  {t("tasks.video.checkAgain")}
+                </UI.Button>
+              </UI.Inline>
+            </>
+          )}
+        </UI.Stack>
+      );
+    }
     if (seatLabel !== null && online && waitingOnYou) {
       return (
         <>
@@ -628,27 +670,55 @@ export function TaskRunSection(
       case "blocked":
         return <BlockedNotice run={current} />;
       case "failed":
-        return stoppedAtLimit(current.limitStop) ||
-            (!current.seatLimitStop && activeRun && !outputsRefused &&
-              runWithoutCardStep !== runId)
-          ? null
-          : (
-            <UI.Text data-placement="line">
-              {t(
-                current.seatLimitStop
-                  ? "tasks.run.line.seatCapped"
-                  : "tasks.run.line.failed",
-              )}
-            </UI.Text>
-          );
-      case "canceled":
-        return (
-          <UI.Text data-placement="line">
-            {t("tasks.run.line.canceled", {
-              time: timeOf(current.finishedAt ?? current.updatedAt),
-            })}
-          </UI.Text>
+      case "canceled": {
+        const ended = endedRunLine(
+          {
+            status: current.status,
+            seatLimitStop: current.seatLimitStop === true,
+          },
+          steps.data?.items ?? [],
+          content,
         );
+        const cardSpeaks = current.status === "failed" &&
+          (stoppedAtLimit(current.limitStop) || current.seatStuckStop ||
+            (steps.data?.items ?? []).some((step) =>
+              publishRefusal(step) !== undefined
+            ) ||
+            (activeRun && !outputsRefused && runWithoutCardStep !== runId));
+        const line = ended.kind === "canceled"
+          ? t("tasks.run.line.canceled", {
+            time: timeOf(current.finishedAt ?? current.updatedAt),
+          })
+          : ended.kind === "seatCapped"
+          ? t("tasks.run.line.seatCapped")
+          : ended.kind === "reason" && !cardSpeaks
+          ? ended.text
+          : undefined;
+        return (
+          <UI.Stack gap="compact">
+            {line === undefined
+              ? null
+              : <UI.Text data-placement="line">{line}</UI.Text>}
+            {startRun === undefined || runOfferingTries === runId
+              ? null
+              : (
+                <UI.Inline>
+                  <UI.Button
+                    variant="secondary"
+                    disabled={restarting}
+                    onClick={() => setRestarting(true)}
+                  >
+                    {t("tasks.run.startNew")}
+                  </UI.Button>
+                </UI.Inline>
+              )}
+            {startRun !== undefined && runOfferingTries !== runId &&
+                restarting
+              ? startRun
+              : null}
+          </UI.Stack>
+        );
+      }
       case "completed": {
         const stepsKnown = steps.data !== undefined && !steps.isError &&
           !invalidSteps && cursors.length === 1 && !steps.data.nextCursor;
@@ -737,22 +807,36 @@ export function TaskRunSection(
     );
   };
   const withPhaseTitle = (
-    { phaseTitle, gateNote, ...row }: TimelineRow,
-  ): DescribedRow =>
-    phaseTitle === undefined && gateNote === undefined ? row : {
+    { phaseTitle, gateNote, turnNote, ...row }: TimelineRow,
+  ): DescribedRow => {
+    const notes = [phaseTitle, gateNote, turnNote].filter(
+      (note) => note !== undefined,
+    );
+    return notes.length === 0 ? row : {
       ...row,
       description: (
         <UI.Stack gap="none">
-          {phaseTitle === undefined
-            ? null
-            : <UI.Text variant="muted">{phaseTitle}</UI.Text>}
-          {gateNote === undefined
-            ? null
-            : <UI.Text variant="muted">{gateNote}</UI.Text>}
+          {notes.map((note) => (
+            <UI.Text key={note} variant="muted">{note}</UI.Text>
+          ))}
           <span>{row.description}</span>
         </UI.Stack>
       ),
     };
+  };
+  const withTurnBadge = (row: UI.RunTimelineEvent): UI.RunTimelineEvent => {
+    const step = steps.data?.items.find((item) => item.id === row.id);
+    const badge = step === undefined ? undefined : stuckTurnOf(t, step).badge;
+    return badge === undefined ? row : {
+      ...row,
+      title: (
+        <UI.Inline gap="compact">
+          <span>{row.title}</span>
+          <UI.Badge tone="warning">{badge}</UI.Badge>
+        </UI.Inline>
+      ),
+    };
+  };
   const withReview = (row: DescribedRow): DescribedRow => {
     const step = steps.data?.items.find((item) => item.id === row.id);
     if (step?.review === undefined) return row;
@@ -819,7 +903,8 @@ export function TaskRunSection(
             ),
             formatRowTime,
             stop?.stepId,
-          ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered),
+          ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered)
+            .map(withTurnBadge),
           [...handoverEvents, ...activityEvents],
         ),
         ...(receipts.authority === authority ? receipts.events : []),
@@ -868,7 +953,8 @@ export function TaskRunSection(
                     ? outcome.decision === "reject" ? "danger" : "warning"
                     : stop !== null
                     ? "neutral"
-                    : agentWait !== null || waitingOnModel || waitingOnYou
+                    : agentWait !== null || waitingOnModel ||
+                        (waitingOnYou && slowCut === null)
                     ? "warning"
                     : RUN_TONES[run.data.status]}
                 >
@@ -878,7 +964,7 @@ export function TaskRunSection(
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
                     : stop !== null
                     ? t("tasks.run.stopped.badge")
-                    : waitingOnYou
+                    : waitingOnYou && slowCut === null
                     ? t("tasks.stepApproval.badge")
                     : agentWait !== null
                     ? t("tasks.agentWait.badge")
@@ -888,7 +974,6 @@ export function TaskRunSection(
                 </UI.Badge>
               )
               : null}
-            {runLine}
             {validRun && run.data && run.data.status !== "blocked" &&
                 outcome === null
               ? (
@@ -912,6 +997,7 @@ export function TaskRunSection(
               )
               : null}
           </UI.Inline>
+          {runLine}
           {stop === null
             ? null
             : (
@@ -940,14 +1026,6 @@ export function TaskRunSection(
               />
             )
             : null}
-          {steeringUnsupported && (
-            <UI.InlineNotice
-              tone="information"
-              data-ui-region="steering-unsupported"
-            >
-              {t("tasks.conversation.steering.unsupported")}
-            </UI.InlineNotice>
-          )}
           {validRun && run.data
             ? (
               <AgentWaiting
@@ -1171,6 +1249,7 @@ export function TaskRunSection(
               connectivity === "reconnecting"}
             onTellBakery={() => void focusMessageField()}
             onCardNamesNextStep={reportCardStep}
+            onMoreTriesOffered={reportMoreTries}
             onOpenRules={() =>
               void navigate({ to: "/settings/organization/repository-rules" })}
           />
@@ -1251,8 +1330,15 @@ export function TaskRunSection(
                       <UI.Stack gap="none" data-landing-step={selectedStepId}>
                         <SessionStepThread
                           key={selectedStepId}
+                          stepId={selectedStepId}
                           taskId={taskId}
                           source={selectedThread}
+                          failedReason={stepTimelineEvents(
+                            steps.data.items.filter((step) =>
+                              step.id === selectedStepId
+                            ),
+                            t,
+                          )[0]?.reason}
                           // With one step there is no Step select to say which step this is.
                           stepName={steps.data.items.length === 1
                             ? stepTitleAmong(

@@ -1897,8 +1897,13 @@ test("unsupported steering is explicit in the run controls while a run is active
   );
   await page.goto(`/tasks/${taskId}`);
   await expect(page.getByText("A run is in progress.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Your message is saved and the agent reads it at its next step.",
+    ),
+  ).toHaveCount(1);
   await expect(page.locator('[data-ui-region="steering-unsupported"]'))
-    .toContainText("You cannot redirect this run while it works");
+    .toHaveCount(0);
   // The menu leaves out what the machine cannot do; the notice says why, once.
   await expect(page.getByText("This machine cannot pause a run.")).toHaveCount(
     0,
@@ -6089,16 +6094,23 @@ const contentUuid = (n: number) =>
 
 const contentPieces = [
   {
+    key: "revise",
+    type: "other",
+    name: "freeform-5f0c2a1e-7b3d-4e8f-9a6b-2c4d6e8f0a13-1.md",
+    text: "Operators do nothing: an upload picks up from the last saved byte.",
+    n: 4,
+  },
+  {
     key: "review",
     type: "other",
-    name: "freeform-review.md",
+    name: "freeform-5f0c2a1e-7b3d-4e8f-9a6b-2c4d6e8f0a12-1.md",
     text: "Review notes: say who has to act.",
     n: 3,
   },
   {
     key: "draft",
     type: "other",
-    name: "freeform-draft.md",
+    name: "freeform-5f0c2a1e-7b3d-4e8f-9a6b-2c4d6e8f0a11-1.md",
     text: "Upload retry now resumes where it stopped.",
     n: 2,
   },
@@ -6111,16 +6123,25 @@ const contentPieces = [
   },
 ];
 
+const textOf = (key: string) =>
+  contentPieces.find((piece) => piece.key === key)!.text;
+const DRAFT_TEXT = textOf("draft");
+const REVIEW_TEXT = textOf("review");
+const BRIEF_TEXT = textOf("brief");
+const REVISED_TEXT = textOf("revise");
 let videoReadHeld: Promise<void> = Promise.resolve();
 
 async function openContentRun(
   page: Page,
-  reached: readonly (readonly [key: string, status: string])[],
+  reached: readonly (
+    readonly [key: string, status: string, error?: unknown]
+  )[],
   overrides: Partial<World> = {},
   video:
     | Record<string, unknown>
     | null
     | ((route: Route) => Promise<void> | void) = null,
+  runStatus: "running" | "failed" = "running",
 ) {
   const state = world({
     task: { ...contentTask, status: "active", currentRunId: runId },
@@ -6130,17 +6151,22 @@ async function openContentRun(
     ...overrides,
   });
   await mockWorld(page, state);
-  const steps = reached.map(([key, status], index) => ({
+  const steps = reached.map(([key, status, error], index) => ({
     ...stepFixture,
     id: contentUuid(10 + index),
     stepKey: key,
     iteration: 0,
     status,
     output: status === "completed" ? {} : null,
-    finishedAt: status === "completed" ? stepFixture.finishedAt : null,
+    finishedAt: status === "completed" || status === "failed"
+      ? stepFixture.finishedAt
+      : null,
+    ...(error === undefined ? {} : { error }),
   }));
   const pieces = contentPieces.filter((piece) =>
-    steps.some((step) => step.stepKey === piece.key)
+    steps.some((step) =>
+      step.stepKey === piece.key && step.status === "completed"
+    )
   );
   const artifactOf = (piece: typeof contentPieces[number]) => ({
     ...notesArtifact,
@@ -6164,7 +6190,7 @@ async function openContentRun(
   });
   await page.route(
     `**/v1/runs/${runId}`,
-    (route) => route.fulfill({ json: runFixture("running") }),
+    (route) => route.fulfill({ json: runFixture(runStatus) }),
   );
   await page.route(
     `**/v1/runs/${runId}/steps*`,
@@ -6393,6 +6419,87 @@ test.describe("a written content task", () => {
     await still(page, "content-task-draft");
   });
 
+  test("names each task artifact by its step and keeps transcripts out (#442)", async ({ page }) => {
+    await openContentRun(page, [
+      ["brief", "completed"],
+      ["draft", "completed"],
+      ["review", "completed"],
+      ["revise", "completed"],
+      ["approve", "completed"],
+      ["publish", "completed"],
+    ]);
+    const session = "5f0c2a1e-7b3d-4e8f-9a6b-2c4d6e8f0a99";
+    const minute = (n: number) =>
+      `2026-12-05T10:${String(n).padStart(2, "0")}:00.000Z`;
+    const listed = [
+      ["Write the release note.md", "other", 6, contentUuid(14), {
+        publishedFromVersionId: contentUuid(34),
+      }],
+      [`output-transcript/${session}/manifest`, "log", 5, contentUuid(14), {}],
+      [
+        `output-transcript/${session}/segment/000001`,
+        "log",
+        5,
+        contentUuid(14),
+        {},
+      ],
+      [contentPieces[0].name, "other", 4, contentUuid(13), {}],
+      [contentPieces[1].name, "other", 3, contentUuid(12), {}],
+      [contentPieces[2].name, "other", 2, contentUuid(11), {}],
+      [`task-brief-${session}-1.json`, "plan", 1, contentUuid(10), {}],
+    ] as const;
+    const artifacts = listed.map(([name, type, at], index) => ({
+      ...notesArtifact,
+      id: contentUuid(60 + index),
+      artifactType: type,
+      name,
+      currentVersionId: contentUuid(80 + index),
+      createdAt: minute(at),
+      updatedAt: minute(at),
+    }));
+    await page.route(
+      "**/v1/artifacts?*",
+      (route) => route.fulfill({ json: page_(artifacts) }),
+    );
+    for (const [index, artifact] of artifacts.entries()) {
+      await page.route(
+        `**/v1/artifacts/${artifact.id}/versions*`,
+        (route) =>
+          route.fulfill({
+            json: page_([{
+              ...versionFixture(
+                artifact,
+                artifact.currentVersionId,
+                1,
+                "text/markdown",
+                40,
+              ),
+              runStepId: listed[index][3],
+              metadata: listed[index][4],
+            }]),
+          }),
+      );
+    }
+    await page.reload();
+    const cards = page.getByLabel("Task artifacts").locator(
+      '[data-ui-component="runArtifactSummary"]',
+    );
+    await expect(cards).toHaveCount(5);
+    const names = cards.locator(".ui-run-artifact__summary h2");
+    await expect(names).toHaveText([
+      "Task brief",
+      "Draft 1",
+      "Review",
+      "Draft 2 (revised)",
+      "Write the release note.md",
+    ]);
+    await expect(cards.nth(4).getByText("Published", { exact: true }))
+      .toBeVisible();
+    await expect(page.getByLabel("Task artifacts")).not.toContainText(
+      /freeform-|task-brief-|output-transcript|[0-9a-f]{8}-[0-9a-f]{4}-/,
+    );
+  });
+
   test("marks Review while the reviewer works and shows the draft", async ({ page }) => {
     await openContentRun(page, [
       ["brief", "completed"],
@@ -6400,8 +6507,23 @@ test.describe("a written content task", () => {
       ["review", "running"],
     ]);
     await expectContentStage(page, 2, "Review", "Automatic");
-    await expect(page.getByText(contentPieces[1].text).first()).toBeVisible();
-    await expect(page.getByText(contentPieces[0].text)).toHaveCount(0);
+    await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
+    await expect(page.getByText(REVIEW_TEXT)).toHaveCount(0);
+  });
+
+  test("keeps Review current while the writer revises, with the first draft shown", async ({ page }) => {
+    await openContentRun(page, [
+      ["brief", "completed"],
+      ["draft", "completed"],
+      ["review", "completed"],
+      ["revise", "running"],
+    ]);
+    await expectContentStage(page, 2, "Review", "Automatic");
+    await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
+    await expect(page.getByText(REVIEW_TEXT)).toHaveCount(0);
+    await expect(page.getByLabel("Artifact version").first()).toContainText(
+      "Draft 1",
+    );
   });
 
   test("asks for the draft's approval at Approve, beside the latest draft", async ({ page }) => {
@@ -6411,6 +6533,7 @@ test.describe("a written content task", () => {
         ["brief", "completed"],
         ["draft", "completed"],
         ["review", "completed"],
+        ["revise", "completed"],
         ["approve", "waiting"],
       ],
       {
@@ -6427,14 +6550,44 @@ test.describe("a written content task", () => {
       },
     );
     await expectContentStage(page, 3, "Approve", "Human approval");
-    await expect(page.getByText(contentPieces[1].text).first()).toBeVisible();
-    await expect(page.getByText(contentPieces[0].text)).toHaveCount(0);
-    await expect(page.getByText(contentPieces[2].text)).toHaveCount(0);
+    await expect(page.getByText(REVISED_TEXT).first()).toBeVisible();
+    await expect(page.getByText(DRAFT_TEXT)).toHaveCount(0);
+    await expect(page.getByText(REVIEW_TEXT)).toHaveCount(0);
+    await expect(page.getByText(BRIEF_TEXT)).toHaveCount(0);
+    const versions = page.getByLabel("Artifact version").first();
+    await expect(versions.locator("option")).toHaveText([
+      "Draft 2 (revised)",
+      "Draft 1",
+    ]);
+    await expect(
+      page.getByRole("complementary", { name: "Artifact" }).getByRole(
+        "heading",
+        { name: "Draft 2 (revised)", exact: true },
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/freeform-/)).toHaveCount(0);
+    await still(page, "content-task-revised-draft");
+    await versions.selectOption({ label: "Draft 1" });
+    await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
+    await expect(page.getByText(REVISED_TEXT)).toHaveCount(0);
+    await still(page, "content-task-first-draft");
+    await versions.selectOption({ label: "Draft 2 (revised)" });
+    await expect(page.getByText(REVISED_TEXT).first()).toBeVisible();
     await expect(
       page.getByText(
         "The draft needs your approval before Bakery publishes it.",
       ),
     ).toBeVisible();
+    const preview = page.locator('[data-ui-component="markdownPreview"]')
+      .filter(
+        { hasText: REVISED_TEXT },
+      );
+    await expect(preview).not.toHaveAttribute("data-clipped", "true");
+    expect(
+      await preview.evaluate((element) => getComputedStyle(element).maskImage),
+    ).toBe("none");
+    await expect(page.getByText(/\d KiB$/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Review the draft" }).focus();
     await still(page, "content-task-approve");
     await page.getByRole("button", { name: "Review the draft" }).click();
     const pane = page.locator('[data-ui-region="step-approval"]');
@@ -6457,15 +6610,312 @@ test.describe("a written content task", () => {
       ["brief", "completed"],
       ["draft", "completed"],
       ["review", "completed"],
+      ["revise", "completed"],
       ["approve", "completed"],
       ["publish", "running"],
     ]);
     await expectContentStage(page, 4, "Publish", "Automatic");
-    await expect(page.getByText(contentPieces[1].text).first()).toBeVisible();
+    await expect(page.getByText(REVISED_TEXT).first()).toBeVisible();
     await expect(page.getByText("What you were asked did not load."))
       .toHaveCount(0);
     await still(page, "content-task-publish");
   });
+
+  test("says why nothing was published when the approver's role can't save documents", async ({ page }) => {
+    const reason =
+      "Nothing was published: Dana Reed's role can't save documents. Ask an administrator to let that role save documents, then start a new run.";
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "completed"],
+        ["review", "completed"],
+        ["revise", "completed"],
+        ["approve", "completed"],
+        ["publish", "failed", {
+          code: "ARTIFACT_PUBLISH_APPROVER_CANNOT_SAVE",
+          message: reason,
+        }],
+      ],
+      {},
+      null,
+      "failed",
+    );
+    await expect(page.getByText(reason).first()).toBeVisible();
+    await expect(page.getByText("Send a message with Ask agent to try again."))
+      .toHaveCount(0);
+    await still(page, "content-task-publish-refused");
+  });
+
+  test("a failed draft says why under the step and how to try again (#442)", async ({ page }) => {
+    const reason =
+      "The agent stopped before it wrote the draft. Try again in a few minutes.";
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", {
+          type: "about:blank",
+          title: "The Claude Code harness could not complete the bounded task",
+          status: 502,
+          detail:
+            `${reason} api_retry_events=[{"attempt":1,"error":"overloaded"}]`,
+          code: "CLAUDE_HARNESS_EXIT_NONZERO",
+          requestId: "00000000-0000-4000-8000-000000000442",
+          retryable: false,
+        }],
+      ],
+      {},
+      null,
+      "failed",
+    );
+    await expect(
+      page.locator(".ui-run-timeline__reason", { hasText: reason }),
+    ).toBeVisible();
+    await expect(page.getByText("CLAUDE_HARNESS_EXIT_NONZERO")).toHaveCount(0);
+    await expect(page.getByText("api_retry_events")).toHaveCount(0);
+    await expect(
+      page.getByText("Send a message with Ask agent to try again."),
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toBeVisible();
+    await still(page, "content-task-draft-failed");
+  });
+
+  test("Start a new run on a failed content run starts one with the Start run action (#442)", async ({ page }) => {
+    const state = await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", {
+          type: "about:blank",
+          title: "The Claude Code harness could not complete the bounded task",
+          status: 502,
+          detail: "claude exited with code 1.",
+          code: "CLAUDE_HARNESS_EXIT_NONZERO",
+          requestId: "00000000-0000-4000-8000-000000000443",
+          retryable: false,
+        }],
+      ],
+      { canWrite: true },
+      null,
+      "failed",
+    );
+    await page.route("**/v1/workflow-presets*", (route) =>
+      route.fulfill({
+        json: page_([presetRead({
+          id: "content-factory",
+          revision: 2,
+          digest: "a".repeat(64),
+          nameKey: "workflowPresets.contentFactory.name",
+          steps: [{ id: "draft", uses: "agent.work" }],
+          acceptsTarget: false,
+          defaultBudgetLimitUsd: "5.00",
+          availability: {
+            minimumBudgetLimitUsd: null,
+            status: "ready",
+            reasons: [],
+          },
+        })]),
+      }));
+    const started: unknown[] = [];
+    const nextRunId = contentUuid(99);
+    await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      started.push(route.request().postDataJSON());
+      state.task = { ...state.task, currentRunId: nextRunId };
+      return route.fulfill({
+        status: 201,
+        json: { ...runFixture("running"), id: nextRunId },
+      });
+    });
+    const line = page.locator('[data-placement="line"]', {
+      hasText: "claude exited with code 1.",
+    });
+    await expect(line).toBeVisible();
+    await page.getByRole("button", { name: "Start a new run" }).click();
+    await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+      label: "Written content",
+    });
+    await page.getByRole("button", { name: "Start run", exact: true }).click();
+    await expect.poll(() => started.length).toBe(1);
+    expect(started[0]).toMatchObject({
+      presetId: "content-factory",
+      executionMode: "cloud_only",
+    });
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toHaveCount(0);
+  });
+
+  test("after Start a new run the earlier run's drafts keep their names (#442)", async ({ page }) => {
+    const state = await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "completed"],
+        ["review", "failed", {
+          code: "CLAUDE_HARNESS_EXIT_NONZERO",
+          detail: "claude exited with code 1.",
+        }],
+      ],
+      { canWrite: true },
+      null,
+      "failed",
+    );
+    await page.route("**/v1/workflow-presets*", (route) =>
+      route.fulfill({
+        json: page_([presetRead({
+          id: "content-factory",
+          revision: 2,
+          digest: "a".repeat(64),
+          nameKey: "workflowPresets.contentFactory.name",
+          steps: [{ id: "draft", uses: "agent.work" }],
+          acceptsTarget: false,
+          defaultBudgetLimitUsd: "5.00",
+          availability: {
+            minimumBudgetLimitUsd: null,
+            status: "ready",
+            reasons: [],
+          },
+        })]),
+      }));
+    const nextRunId = contentUuid(99);
+    const nextRun = { ...runFixture("running"), id: nextRunId };
+    let started = false;
+    await page.route(
+      (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+      (route) => {
+        if (route.request().method() === "POST") {
+          started = true;
+          state.task = { ...state.task, currentRunId: nextRunId };
+          return route.fulfill({ status: 201, json: nextRun });
+        }
+        return route.fulfill({
+          json: page_(
+            started ? [nextRun, runFixture("failed")] : [runFixture("failed")],
+          ),
+        });
+      },
+    );
+    await page.route(
+      `**/v1/runs/${nextRunId}`,
+      (route) => route.fulfill({ json: nextRun }),
+    );
+    await page.route(
+      `**/v1/runs/${nextRunId}/steps*`,
+      (route) => route.fulfill({ json: page_([]) }),
+    );
+    await page.getByRole("button", { name: "Start a new run" }).click();
+    await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+      label: "Written content",
+    });
+    await page.getByRole("button", { name: "Start run", exact: true }).click();
+    await expect.poll(() => started).toBe(true);
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toHaveCount(0);
+    await expect(page.getByText("Draft 1", { exact: true }).first())
+      .toBeVisible();
+    await expect(page.getByText(/freeform-/)).toHaveCount(0);
+  });
+
+  test("a content run reads its media once and keeps the answer (#442)", async ({ page }) => {
+    let mediaReads = 0;
+    let targetReads = 0;
+    await page.route(`**/v1/tasks/${contentTask.id}/target`, (route) => {
+      targetReads += 1;
+      return route.fulfill({
+        status: 404,
+        contentType: "application/problem+json",
+        json: problem(404, "RESOURCE_NOT_FOUND"),
+      });
+    });
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "completed"],
+        ["review", "running"],
+      ],
+      {},
+      (route) => {
+        mediaReads += 1;
+        return route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          json: problem(
+            409,
+            "STATE_CONFLICT",
+            false,
+            "run_has_no_media_stages",
+          ),
+        });
+      },
+    );
+    await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
+    await expect.poll(() => mediaReads).toBeGreaterThan(0);
+    for (let turn = 0; turn < 3; turn += 1) {
+      await page.evaluate(() => {
+        globalThis.dispatchEvent(new Event("visibilitychange"));
+        globalThis.dispatchEvent(new Event("focus"));
+        globalThis.dispatchEvent(new Event("online"));
+      });
+      await page.waitForTimeout(400);
+    }
+    await page.getByLabel("Artifact version").first().focus();
+    await page.waitForTimeout(6000);
+    await page.evaluate(() => {
+      history.pushState(null, "", "/tasks");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await page.waitForTimeout(500);
+    await page.evaluate((taskPath) => {
+      history.pushState(null, "", taskPath);
+      dispatchEvent(new PopStateEvent("popstate"));
+    }, `/tasks/${contentTask.id}`);
+    await expect(page.getByText(DRAFT_TEXT).first()).toBeVisible();
+    await page.waitForTimeout(1500);
+    expect(mediaReads).toBe(1);
+    expect(targetReads).toBeLessThanOrEqual(1);
+  });
+
+  for (
+    const [code, reason] of [
+      [
+        "PUBLISH_APPROVER_INACTIVE",
+        "Nothing was published: Dana Reed no longer has access. Start a new run, and have someone who can save documents approve it.",
+      ],
+      [
+        "PUBLISH_APPROVER_CANNOT_SEE_TASK",
+        "Nothing was published: Dana Reed can no longer see this task. Start a new run, and have someone who can save documents approve it.",
+      ],
+      [
+        "PUBLISH_NOT_APPROVED_BY_PERSON",
+        "Nothing was published: this run wasn't approved by a person. Start a new run, and have someone who can save documents approve it.",
+      ],
+    ] as const
+  ) {
+    test(`says why nothing was published for ${code}`, async ({ page }) => {
+      await openContentRun(
+        page,
+        [
+          ["brief", "completed"],
+          ["draft", "completed"],
+          ["review", "completed"],
+          ["revise", "completed"],
+          ["approve", "completed"],
+          ["publish", "failed", { code, message: reason }],
+        ],
+        {},
+        "failed",
+      );
+      await expect(page.getByText(reason).first()).toBeVisible();
+      await expect(
+        page.getByText("Send a message with Ask agent to try again."),
+      ).toHaveCount(
+        0,
+      );
+    });
+  }
 });
 
 const videoTask = {
@@ -6581,7 +7031,7 @@ test.describe("a video task", () => {
 
   test("close to the cap the header warns, and says the run stopped only when the cap stopped it (#442)", async ({ page }) => {
     const stopped =
-      "Stopped at the cost cap. Raise the budget, then send a message with Ask agent to start a new run.";
+      "Stopped at the cost cap. Raise the budget, then start a new run.";
     const reread = async (read: Record<string, unknown>) => {
       await page.unroute(`**/v1/runs/${runId}/media`);
       await page.route(
@@ -6875,16 +7325,30 @@ test.describe("a video task", () => {
       },
     );
     const panel = videoPanel(page);
-    const failed = panel.getByText("The video's progress couldn't be loaded.");
+    const notice = page.locator("[data-video-read-failed]");
+    const failed = isPhone(page)
+      ? notice.getByText("Couldn't load the video.", { exact: true })
+      : panel.getByText("The video's progress couldn't be loaded.");
     await expect(failed).toBeVisible({ timeout: 15_000 });
     expect(reads).toBeGreaterThan(1);
     await expect(stageStrip(page)).toHaveCount(0);
     await expect(videoSpend(page)).toHaveCount(0);
+    if (isPhone(page)) {
+      await expect(panel).toHaveCount(0);
+      const top = await notice.boundingBox();
+      const heading = await page.locator("#task-run-heading").boundingBox();
+      expect(top !== null && heading !== null && top.y < heading.y).toBe(true);
+    } else {
+      await expect(notice).toHaveCount(0);
+    }
     await page.mouse.move(5, 5);
     await frame(page, "task-video-progress-failed");
     failing = false;
-    await panel.getByRole("button", { name: "Try again" }).click();
+    await (isPhone(page) ? notice : panel).getByRole("button", {
+      name: "Try again",
+    }).click();
     await expect(failed).toHaveCount(0);
+    await expect(notice).toHaveCount(0);
     await expect(panel.getByText("1 of 4 scenes ready")).toBeVisible();
     await expect(stageStrip(page)).toContainText("Scenes");
     await expect(stageStrip(page)).not.toContainText("Draft");
@@ -7188,6 +7652,14 @@ test.describe("a video task's approval", () => {
     );
     await expect(slow).toBeVisible();
     await expect(pane.getByText("Making cut 2…")).toHaveCount(0);
+    await expect(page.locator('[data-placement="line"][data-recut-slow="2"]'))
+      .toHaveText("Cut 2 is taking longer than usual");
+    await expect(page.getByRole("button", { name: "Review the video" }))
+      .toHaveCount(0);
+    await expect(page.getByText("Waiting for you", { exact: true }))
+      .toHaveCount(0);
+    await expect(pane.getByRole("button", { name: "Check again" }))
+      .toBeVisible();
     for (const name of ["Approve", "Request changes"]) {
       await expect(page.getByRole("button", { name, exact: true }))
         .toHaveCount(0);
@@ -7199,6 +7671,60 @@ test.describe("a video task's approval", () => {
     await page.clock.runFor(30_000);
     await page.waitForTimeout(300);
     expect(mediaReads - settled).toBeLessThan(10);
+    await expect(
+      page.getByText("Check again in a few minutes.", { exact: true }),
+    )
+      .toHaveCount(0);
+    await page.getByRole("button", { name: "Close", exact: true }).first()
+      .click();
+    await expect(pane).toHaveCount(0);
+    const line = page.locator('[data-placement="line"][data-recut-slow="2"]');
+    await expect(line).toBeVisible();
+    await expect(
+      page.getByText("Check again in a few minutes.", { exact: true }),
+    )
+      .toBeVisible();
+    const checkAgain = page.getByRole("button", { name: "Check again" });
+    await expect(line).toBeInViewport();
+    const lineBox = await line.boundingBox();
+    const hintBox = await page.getByText("Check again in a few minutes.", {
+      exact: true,
+    }).boundingBox();
+    const checkBox = await checkAgain.boundingBox();
+    expect(lineBox!.y + lineBox!.height).toBeLessThanOrEqual(hintBox!.y);
+    expect(hintBox!.y + hintBox!.height).toBeLessThanOrEqual(checkBox!.y);
+    expect(
+      await line.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.x + 2,
+          box.y + box.height / 2,
+        );
+        return hit === element || element.contains(hit);
+      }),
+    ).toBe(true);
+    await page.mouse.move(5, 5);
+    await frame(page, "task-video-recut-slow-main");
+    const beforeMain = mediaReads;
+    await page.getByRole("button", { name: "Check again" }).click();
+    await expect.poll(() => mediaReads).toBeGreaterThan(beforeMain);
+    await expect(line).toBeVisible();
+  });
+
+  test("a re-cut that never arrives offers Check again in the pane (#442)", async ({ page }) => {
+    let mediaReads = 0;
+    page.on("request", (request) => {
+      if (request.url().endsWith(`/v1/runs/${runId}/media`)) mediaReads += 1;
+    });
+    await page.clock.install();
+    const pane = await openVideoApproval(page, [videoCut(1, true)]);
+    await expect.poll(() => mediaReads).toBeGreaterThan(1);
+    await page.clock.fastForward(10 * 60_000 + 1000);
+    const slow = pane.getByText(
+      "Cut 2 is taking longer than usual. Check again in a few minutes.",
+    );
+    await expect(slow).toBeVisible();
+    const settled = mediaReads;
     await pane.getByRole("button", { name: "Check again" }).click();
     await expect(pane.getByText("Making cut 2…")).toBeVisible();
     await expect(slow).toHaveCount(0);

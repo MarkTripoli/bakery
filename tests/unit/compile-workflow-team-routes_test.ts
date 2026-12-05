@@ -190,7 +190,7 @@ Deno.test("every seat and some exit must be reachable from the entry", async () 
   })]);
 });
 
-Deno.test("seats times maxHops plus the deciding visit may not exceed the expanded step limit", async () => {
+Deno.test("seats times maxHops, an extra turn each and the deciding visit may not exceed the expanded step limit", async () => {
   const seats = Array.from(
     { length: 20 },
     (_, index) =>
@@ -198,9 +198,9 @@ Deno.test("seats times maxHops plus the deciding visit may not exceed the expand
         timeout: "1s",
       }),
   );
-  await compiled([team({ entry: "seat_0", maxHops: 49, seats })]);
+  await compiled([team({ entry: "seat_0", maxHops: 29, seats })]);
   assertEquals(
-    await diagnose([team({ entry: "seat_0", maxHops: 50, seats })]),
+    await diagnose([team({ entry: "seat_0", maxHops: 30, seats })]),
     [["route_expansion_exceeded", "/steps/0/route/maxHops"]],
   );
 });
@@ -258,7 +258,7 @@ Deno.test("a seat reads what the route reads but never another seat, and later s
   assertEquals(inside.map(([code]) => code), ["reference_route_scope"]);
 });
 
-Deno.test("a route's worst case counts maxHops and the deciding visit at the largest seat, and every seat is in the plan per visit", async () => {
+Deno.test("a route's worst case counts maxHops, an extra turn per seat and the deciding visit at the largest seat, and every seat is in the plan per visit", async () => {
   const result = await compileWorkflowDocument(workflow([team()]));
   assert(result.ok);
   const plan = result.plan.steps.map((step) => ({
@@ -268,16 +268,16 @@ Deno.test("a route's worst case counts maxHops and the deciding visit at the lar
   assertEquals(plan, [
     {
       key: "team@n.writer",
-      loops: [{ kind: "route", repeat: "team", max: 5, seed: false }],
+      loops: [{ kind: "route", repeat: "team", max: 7, seed: false }],
     },
     {
       key: "team@n.reviewer",
-      loops: [{ kind: "route", repeat: "team", max: 5, seed: false }],
+      loops: [{ kind: "route", repeat: "team", max: 7, seed: false }],
     },
   ]);
   const node = result.document.steps[0]!;
   const slow = nodeWorstCase(node);
-  assertEquals(slow.steps, 5);
+  assertEquals(slow.steps, 7);
   const heavier = await compiled([team({
     seats: [
       seat("writer", ["reviewer"], { limits: { maxCostUsd: 2 } }),
@@ -285,8 +285,8 @@ Deno.test("a route's worst case counts maxHops and the deciding visit at the lar
     ],
   })]);
   const worst = nodeWorstCase(heavier.steps[0]!);
-  assertEquals(worst.steps, 5);
-  assertEquals(worst.costUsd, 10);
+  assertEquals(worst.steps, 7);
+  assertEquals(worst.costUsd, 14);
   assertEquals(result.plan.worstCase, workflowWorstCase(result.document));
 });
 
