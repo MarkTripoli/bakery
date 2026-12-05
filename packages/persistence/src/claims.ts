@@ -918,6 +918,17 @@ export function createClaimsRepository(
       );
       const jobRow = jobUpdate.rows[0];
       if (!jobRow) return { ok: false, reason: "job_version_missing" };
+      await transaction.query(
+        `update bakery.agent_sessions session
+            set status = 'active', updated_at = current_timestamp,
+                version = session.version + 1
+           from bakery.jobs job
+          where job.organization_id = $1 and job.id = $2
+            and session.organization_id = job.organization_id
+            and session.run_step_id = job.run_step_id
+            and session.status = 'starting'`,
+        [options.organizationId, options.jobId],
+      );
       const attemptRow = attempt.rows[0];
       if (!attemptRow) return { ok: false, reason: "attempt_insert_failed" };
       // Dispatch binding (16-recovery-and-failures.md): the claim stamps the
