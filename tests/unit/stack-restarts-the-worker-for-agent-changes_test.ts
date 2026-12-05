@@ -63,7 +63,6 @@ Deno.test("only the worker service is restarted for agent changes", () => {
       BAKERY_WORKER_PROFILE: "worker",
       BAKERY_WORKER_STATE_DIR: "/tmp/bakery-stack-state",
     },
-    denoPath: Deno.execPath(),
   });
   assertEquals(services.map((service) => service.restartExitCode), [
     undefined,

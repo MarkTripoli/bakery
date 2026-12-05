@@ -1,5 +1,7 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { createStackServices } from "../../scripts/run-stack.ts";
 import { denoCacheDirectory } from "../helpers/deno-cache-directory.ts";
 import {
   FAKE_CLAUDE_VERSION_PRELUDE,
@@ -132,6 +134,55 @@ Deno.test("run-worker.sh starts the worker able to run each installed agent", as
       ),
       true,
     );
+  } finally {
+    await Deno.remove(base, { recursive: true });
+  }
+});
+
+Deno.test("the root stack's worker installs the named MCP programs it may run", async () => {
+  const base = await Deno.makeTempDir({ prefix: "bakery-stack-stdio-" });
+  try {
+    const shim = join(base, "shim");
+    await Deno.mkdir(shim);
+    await program(
+      join(shim, "deno"),
+      STOP_BEFORE_THE_WORKER_STARTS.replace(
+        'exec "$REAL_DENO"',
+        () => `exec '${Deno.execPath()}'`,
+      ),
+    );
+    const source = "#!/bin/sh\nexit 0\n";
+    const named = join(base, "named-server");
+    await program(named, source);
+    const digest = createHash("sha256").update(source).digest("hex");
+    const state = join(base, "state");
+    const root = new URL("../../", import.meta.url).pathname;
+    const worker = createStackServices({
+      mode: "dev",
+      root,
+      inherited: {
+        PATH: `${shim}:/usr/bin:/bin`,
+        HOME: base,
+        DENO_DIR: await denoCacheDirectory(),
+        BAKERY_WORKER_PROFILE: "worker",
+        BAKERY_WORKER_STATE_DIR: state,
+        BAKERY_WORKER_MCP_STDIO_ALLOWLIST: digest,
+        BAKERY_WORKER_MCP_STDIO_PROGRAMS: named,
+      },
+    }).find((service) => service.cwd.endsWith("apps/worker"))!;
+    const output = await new Deno.Command(worker.command, {
+      args: [...worker.args],
+      cwd: worker.cwd,
+      clearEnv: worker.clearEnv,
+      env: worker.env,
+    }).output();
+    assertEquals(output.code, 0, new TextDecoder().decode(output.stderr));
+    const launch = new TextDecoder().decode(output.stdout).trimEnd()
+      .split("\n");
+    const installed = join(state, "mcp-stdio", digest, "server");
+    assertEquals(await Deno.readTextFile(installed), source);
+    assert(granted(launch, "run").includes(installed));
+    assertEquals(launch.at(-1), "src/main.ts");
   } finally {
     await Deno.remove(base, { recursive: true });
   }

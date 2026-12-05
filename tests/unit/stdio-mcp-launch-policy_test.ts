@@ -1,6 +1,8 @@
 import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { createHash, randomBytes } from "node:crypto";
 import {
+  chmod,
+  mkdir,
   mkdtemp,
   readdir,
   readFile,
@@ -12,15 +14,20 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  installStdioPrograms,
   parseStdioAllowlist,
   pinStdioCommand,
   STDIO_SANDBOX_COMMAND,
+  stdioInstalledCopy,
   stdioIsolation,
   StdioLaunchSpecSchema,
   StdioMcpError,
   stdioSandboxArguments,
 } from "../../apps/worker/src/stdio-mcp.ts";
-import { readWorkerConfig } from "../../apps/worker/src/config.ts";
+import {
+  readWorkerConfig,
+  readWorkerLaunchPermissions,
+} from "../../apps/worker/src/config.ts";
 
 const DIGEST = "a".repeat(64);
 
@@ -176,14 +183,14 @@ Deno.test("the pinned copy is the checked file, byte for byte, across copy chunk
     const artifactDigest = createHash("sha256").update(bytes).digest("hex");
     const pinned = await pinStdioCommand(
       { command, args: [], artifactDigest },
-      { allowlist: [artifactDigest], workDir },
+      { allowlist: [], workDir },
     );
     assertEquals(
       new Uint8Array(await readFile(pinned.path)),
       new Uint8Array(bytes),
     );
     assertEquals((await stat(pinned.path)).mode & 0o777, 0o500);
-    assertEquals(pinned.isolation, "allowlisted");
+    assertEquals(pinned.isolation, "sandbox");
     await assertRejects(
       () =>
         pinStdioCommand({ command, args: [], artifactDigest: DIGEST }, {
@@ -197,4 +204,87 @@ Deno.test("the pinned copy is the checked file, byte for byte, across copy chunk
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
+});
+
+Deno.test("the launcher installs only allowlisted programs and clears old copies", async () => {
+  const base = await mkdtemp(join(tmpdir(), "bakery-stdio-install-"));
+  try {
+    const workDir = join(base, "mcp-stdio");
+    const command = join(base, "allowed");
+    const other = join(base, "other");
+    await writeFile(command, "allowed program");
+    await writeFile(other, "other program");
+    const artifactDigest = createHash("sha256").update("allowed program")
+      .digest("hex");
+    const allowlist = [artifactDigest];
+    await mkdir(join(workDir, "bakery-mcp-left-behind"), { recursive: true });
+
+    await installStdioPrograms({
+      programs: [command, other],
+      allowlist,
+      workDir,
+    });
+
+    const installed = stdioInstalledCopy(workDir, artifactDigest);
+    assertEquals(await readdir(workDir), [artifactDigest]);
+    assertEquals((await stat(installed)).mode & 0o777, 0o500);
+    const spec = { command, args: [], artifactDigest };
+    const pinned = await pinStdioCommand(spec, { allowlist, workDir });
+    assertEquals(pinned.executable, installed);
+    await rm(pinned.directory, { recursive: true, force: true });
+
+    await chmod(installed, 0o600);
+    await writeFile(installed, "changed on disk");
+    await assertRejects(
+      () => pinStdioCommand(spec, { allowlist, workDir }),
+      StdioMcpError,
+      "STDIO_MCP_PROGRAM_NOT_INSTALLED",
+    );
+
+    await installStdioPrograms({ programs: [], allowlist, workDir });
+    await assertRejects(
+      () => pinStdioCommand(spec, { allowlist, workDir }),
+      StdioMcpError,
+      "STDIO_MCP_PROGRAM_NOT_INSTALLED",
+    );
+    assertEquals(await readdir(workDir), []);
+
+    const absent = join(base, "absent");
+    await assertRejects(
+      () => installStdioPrograms({ programs: [absent], allowlist, workDir }),
+      Error,
+      `BAKERY_WORKER_MCP_STDIO_PROGRAMS_INVALID: ${absent}`,
+    );
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+Deno.test("the launch grants read each named program and run only its installed copy", () => {
+  const env = {
+    BAKERY_SERVER_URL: "http://127.0.0.1:8000",
+    BAKERY_WORKER_STATE_DIR: "/var/lib/bakery-stdio-grants",
+    BAKERY_WORKER_CAPABILITIES: "git",
+    BAKERY_WORKER_MCP_STDIO_ALLOWLIST: DIGEST,
+    BAKERY_WORKER_MCP_STDIO_PROGRAMS: " /opt/mcp/files ,",
+  };
+  const grants = readWorkerLaunchPermissions(env, "/workspace");
+  assert(grants.read.includes("/opt/mcp/files"));
+  assert(!grants.read.includes("/opt/mcp"));
+  assert(!grants.write.includes("/opt/mcp/files"));
+  assert(!grants.run.includes("/opt/mcp/files"));
+  assert(
+    grants.run.includes(
+      `/var/lib/bakery-stdio-grants/mcp-stdio/${DIGEST}/server`,
+    ),
+  );
+  assertThrows(
+    () =>
+      readWorkerLaunchPermissions(
+        { ...env, BAKERY_WORKER_MCP_STDIO_PROGRAMS: "files" },
+        "/workspace",
+      ),
+    Error,
+    "BAKERY_WORKER_MCP_STDIO_PROGRAMS",
+  );
 });
