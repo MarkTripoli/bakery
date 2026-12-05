@@ -25,11 +25,13 @@ import {
   type ReferenceReader,
 } from "./evaluate.ts";
 import { WorkflowInterpreterError } from "./errors.ts";
+import type { RouteStuckCause } from "./route-stuck.ts";
 
 /** What the run has recorded for one executable step (an action or a wait). */
 export type StepRecord =
   | Readonly<{ status: "completed"; output: JsonValue }>
-  | Readonly<{ status: "failed" | "canceled" | "timed_out" | "needs_human" }>;
+  | Readonly<{ status: "failed"; stuck?: RouteStuckCause }>
+  | Readonly<{ status: "canceled" | "timed_out" | "needs_human" }>;
 
 /**
  * Everything the interpreter reads. It is the whole input: the interpreter has
@@ -185,7 +187,32 @@ type RouteVisit = {
   gatedFor?: string;
   fromSeat?: string;
   fromSummary?: string;
+  extraTurnAfter?: RouteStuckCause;
+  ifStuck?: "extra_turn" | "escalate" | "fail";
+  escalation?: string;
+  stuckSeat?: string;
 };
+
+function handedIn(
+  received: RouteSummary | undefined,
+  unfinishedBy: string | undefined,
+): Pick<RouteVisit, "fromSeat" | "fromSummary"> {
+  if (unfinishedBy !== undefined) return { fromSeat: unfinishedBy };
+  return received === undefined
+    ? {}
+    : { fromSeat: received.seat, fromSummary: received.summary };
+}
+
+function stuckRule(
+  struckBefore: boolean,
+  seat: string,
+  escalation: string,
+): Pick<RouteVisit, "ifStuck" | "escalation"> {
+  if (!struckBefore) return { ifStuck: "extra_turn" };
+  return seat === escalation
+    ? { ifStuck: "fail" }
+    : { ifStuck: "escalate", escalation };
+}
 
 function countPass(
   passes: Map<string, number>,
@@ -274,6 +301,7 @@ class Run {
     private readonly routes: boolean = false,
     private readonly pingPong: boolean = false,
     private readonly gates: boolean = false,
+    private readonly stuckSeats: boolean = false,
   ) {}
 
   next(): NextStep {
@@ -871,6 +899,12 @@ class Run {
     return { t: "done" };
   }
 
+  private stuckCauseOf(walk: Walk): RouteStuckCause | undefined {
+    if (!this.stuckSeats || walk.t !== "halt") return undefined;
+    const record = this.state.steps.get(walk.key);
+    return record?.status === "failed" ? record.stuck : undefined;
+  }
+
   private walkRoute(node: WorkflowRouteNode, scope: Scope): Walk {
     const key = keyOf(scope.segments, node.id);
     const seats = new Map(node.seats.map((seat) => [seat.step.id, seat]));
@@ -886,8 +920,13 @@ class Run {
     );
     const visited = new Set<string>();
     let gatedFor: string | undefined;
+    const struck = new Set<string>();
+    let extraTurns = 0;
+    let extraTurnAfter: RouteStuckCause | undefined;
+    let stuckSeat: string | undefined;
     for (let hop = 1;; hop += 1) {
-      const deciding = refused !== undefined || hop > node.maxHops;
+      const deciding = refused !== undefined || stuckSeat !== undefined ||
+        hop - extraTurns > node.maxHops;
       const seat = seats.get(deciding ? node.escalation : target);
       if (!seat) throw new WorkflowInterpreterError("document_invalid");
       const visit: Scope = {
@@ -895,9 +934,10 @@ class Run {
         frames: scope.frames,
         each: scope.each,
       };
+      const person = seat.step.action === PERSON_SEAT_ACTION;
       const handsTo = deciding
         ? node.exits
-        : seat.step.action === PERSON_SEAT_ACTION
+        : person
         ? [...seat.handsTo]
         : [...seat.handsTo, ROUTE_ESCALATE];
       const walk = this.walkAction(seat.step, visit, {
@@ -906,11 +946,29 @@ class Run {
         ...(deciding ? { deciding } : {}),
         ...(refused === undefined ? {} : { pingPongWith: refused }),
         ...(gatedFor === undefined ? {} : { gatedFor }),
-        ...(received === undefined
-          ? {}
-          : { fromSeat: received.seat, fromSummary: received.summary }),
+        ...handedIn(received, person ? stuckSeat : undefined),
+        ...(this.stuckSeats && !person
+          ? stuckRule(struck.has(seat.step.id), seat.step.id, node.escalation)
+          : {}),
+        ...(extraTurnAfter === undefined ? {} : { extraTurnAfter }),
+        ...(stuckSeat === undefined ? {} : { stuckSeat }),
       });
+      const cause = this.stuckCauseOf(walk);
+      if (cause !== undefined) {
+        if (!struck.has(seat.step.id)) {
+          struck.add(seat.step.id);
+          extraTurns += 1;
+          extraTurnAfter = cause;
+          continue;
+        }
+        if (seat.step.id !== node.escalation) {
+          stuckSeat = seat.step.id;
+          extraTurnAfter = undefined;
+          continue;
+        }
+      }
       if (walk.t !== "done") return walk;
+      extraTurnAfter = undefined;
       const handoff = handoffOf(
         this.state.steps.get(keyOf(visit.segments, seat.step.id)),
       );
@@ -1158,6 +1216,16 @@ export function nextStepWithRouteGates(
 ): NextStep {
   return cloneJson(
     new Run(document, state, true, true, true, true, true, true, true).next(),
+  ) as NextStep;
+}
+
+export function nextStepWithStuckSeats(
+  document: WorkflowSemanticDocument,
+  state: RunState,
+): NextStep {
+  return cloneJson(
+    new Run(document, state, true, true, true, true, true, true, true, true)
+      .next(),
   ) as NextStep;
 }
 
