@@ -130,6 +130,8 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "route_exits_invalid",
     "route_gate_invalid",
     "route_gate_cycle",
+    "route_limit_invalid",
+    "route_counter_invalid",
     "route_name_conflict",
     "route_seat_unknown",
     "route_seat_changes_continue",
@@ -325,6 +327,10 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "A route gate names a seat or exit of the route as to, lists 1 or more other seats of the route in after without repeats, and each to has at most one gate.",
   route_gate_cycle:
     "Route gates make seats wait on each other, so no gate can need a seat whose own gate needs it, directly or through other gates.",
+  route_limit_invalid:
+    "A route maxActiveItems and maxSessions are whole numbers 1 to 100; counterLimits lists 1 to 8 entries of counter, max (1 to 1000) and seats (seats of the route, without repeats).",
+  route_counter_invalid:
+    "A route counter limit names open_pull_requests, items_held or items_waiting_people, and each counter has at most one limit.",
   route_name_conflict: "A seat and an exit of one route share an id.",
   route_seat_unknown: "The route entry or escalation is not one of its seats.",
   route_seat_changes_continue:

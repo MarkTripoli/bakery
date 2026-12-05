@@ -45934,32 +45934,70 @@ export const clientManifest = {
                   {
                     "type": "object",
                     "properties": {
+                      "limit": {
+                        "type": "string",
+                        "enum": [
+                          "seat",
+                          "runs",
+                          "sessions",
+                          "counter"
+                        ],
+                        "description": "Which limit is full: the seat's own places, the team's runs at once, the team's seats working at once, or a counter limit."
+                      },
+                      "team": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 65536,
+                        "description": "Identifier of the team step the run waits in. RunSeatWait.team must contain at least 1 characters."
+                      },
                       "seat": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 65536,
-                        "description": "Identifier of the seat the run waits at. RunSeatWait.seat must contain at least 1 characters."
+                        "description": "Identifier of the seat the run's next visit is for. RunSeatWait.seat must contain at least 1 characters."
+                      },
+                      "counter": {
+                        "description": "The counter that is full; present only when limit is counter.",
+                        "type": "string",
+                        "enum": [
+                          "open_pull_requests",
+                          "items_held",
+                          "items_waiting_people"
+                        ]
+                      },
+                      "counterSeats": {
+                        "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. RunSeatWait.counterSeats must contain at least 1 items. RunSeatWait.counterSeats must contain at most 64 items.",
+                        "minItems": 1,
+                        "maxItems": 64,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. Each array item follows this format."
+                        }
                       },
                       "capacity": {
                         "type": "integer",
                         "minimum": 1,
-                        "maximum": 8,
-                        "description": "Most visits to the seat that may be live at once. RunSeatWait.capacity must be at least 1. RunSeatWait.capacity must be at most 8."
+                        "maximum": 1000,
+                        "description": "The most the full limit allows. RunSeatWait.capacity must be at least 1. RunSeatWait.capacity must be at most 1000."
                       },
                       "inUse": {
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991,
-                        "description": "Visits that hold a place at the seat now. RunSeatWait.inUse must be at least 0."
+                        "description": "How much of the full limit is in use now. RunSeatWait.inUse must be at least 0."
                       }
                     },
                     "required": [
+                      "limit",
+                      "team",
                       "seat",
                       "capacity",
                       "inUse"
                     ],
                     "additionalProperties": false,
-                    "description": "The seat a run in waiting_capacity waits for a place at, with the seat's capacity and how many visits hold a place now; null in every other status. Served by runs.get; omitted by other run responses."
+                    "description": "The limit a run in waiting_capacity waits on: which limit is full, the seat its next visit is for, the limit's maximum and how much of it is in use now; null in every other status. Served by runs.get; omitted by other run responses."
                   },
                   {
                     "type": "null",
@@ -69738,32 +69776,70 @@ export const clientManifest = {
             {
               "type": "object",
               "properties": {
+                "limit": {
+                  "type": "string",
+                  "enum": [
+                    "seat",
+                    "runs",
+                    "sessions",
+                    "counter"
+                  ],
+                  "description": "Which limit is full: the seat's own places, the team's runs at once, the team's seats working at once, or a counter limit."
+                },
+                "team": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536,
+                  "description": "Identifier of the team step the run waits in. RunSeatWait.team must contain at least 1 characters."
+                },
                 "seat": {
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 65536,
-                  "description": "Identifier of the seat the run waits at. RunSeatWait.seat must contain at least 1 characters."
+                  "description": "Identifier of the seat the run's next visit is for. RunSeatWait.seat must contain at least 1 characters."
+                },
+                "counter": {
+                  "description": "The counter that is full; present only when limit is counter.",
+                  "type": "string",
+                  "enum": [
+                    "open_pull_requests",
+                    "items_held",
+                    "items_waiting_people"
+                  ]
+                },
+                "counterSeats": {
+                  "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. RunSeatWait.counterSeats must contain at least 1 items. RunSeatWait.counterSeats must contain at most 64 items.",
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. Each array item follows this format."
+                  }
                 },
                 "capacity": {
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 8,
-                  "description": "Most visits to the seat that may be live at once. RunSeatWait.capacity must be at least 1. RunSeatWait.capacity must be at most 8."
+                  "maximum": 1000,
+                  "description": "The most the full limit allows. RunSeatWait.capacity must be at least 1. RunSeatWait.capacity must be at most 1000."
                 },
                 "inUse": {
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991,
-                  "description": "Visits that hold a place at the seat now. RunSeatWait.inUse must be at least 0."
+                  "description": "How much of the full limit is in use now. RunSeatWait.inUse must be at least 0."
                 }
               },
               "required": [
+                "limit",
+                "team",
                 "seat",
                 "capacity",
                 "inUse"
               ],
               "additionalProperties": false,
-              "description": "The seat a run in waiting_capacity waits for a place at, with the seat's capacity and how many visits hold a place now; null in every other status. Served by runs.get; omitted by other run responses."
+              "description": "The limit a run in waiting_capacity waits on: which limit is full, the seat its next visit is for, the limit's maximum and how much of it is in use now; null in every other status. Served by runs.get; omitted by other run responses."
             },
             {
               "type": "null",

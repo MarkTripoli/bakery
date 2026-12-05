@@ -35,6 +35,7 @@ async function editor(
   reviewerUses: string,
   gates: typeof GATES | undefined = undefined,
   capacities: Readonly<Record<string, number>> = {},
+  limits: Readonly<Record<string, unknown>> = {},
 ) {
   await libraryFixture(page, {
     workflows: [{ ...WORKFLOW }],
@@ -51,6 +52,7 @@ async function editor(
           maxHops: 4,
           exits: ["done"],
           ...(gates === undefined ? {} : { gates }),
+          ...limits,
           seats: [
             { ...WRITER, ...capacityOf("writer", capacities) },
             {
@@ -272,6 +274,54 @@ test("a seat limit reads up to n at once on the box, the panel and the outline",
     ).first(),
   ).toBeVisible();
   await still(page, "team-seat-limits");
+});
+
+test("team limits and counter waits read on the panel and on the seats they hold", async ({ page }) => {
+  await editor(page, "agent.freeform", undefined, { writer: 3 }, {
+    maxActiveItems: 12,
+    maxSessions: 8,
+    counterLimits: [{
+      counter: "open_pull_requests",
+      max: 5,
+      seats: ["writer", "reviewer"],
+    }],
+  });
+  const outline = page.viewportSize()!.width <= 700;
+  await expect(
+    page.getByText(
+      outline
+        ? "waits at 5 open pull requests"
+        : "Waits at 5 open pull requests",
+    ).locator("visible=true").first(),
+  ).toBeVisible();
+  await page.getByText("Team: Draft and review").first().click();
+  await expect(page.locator("tr[data-seat='writer']")).toContainText(
+    "Up to 3 at once · waits at 5 open pull requests",
+  );
+  await expect(
+    page.locator("tr[data-seat]").getByRole("button", {
+      name: "About seat limits",
+    }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "About seat limits" }).locator(
+      "visible=true",
+    ),
+  ).toHaveCount(1);
+  await expect(page.locator("tr[data-seat='reviewer']")).toContainText(
+    "Waits at 5 open pull requests",
+  );
+  for (
+    const line of [
+      "At most 12 runs at once.",
+      "At most 8 seats working at once, across the team.",
+      "Writer and Reviewer wait while 5 or more pull requests are open.",
+    ]
+  ) {
+    await expect(page.getByText(line).locator("visible=true").first())
+      .toBeVisible();
+  }
+  await still(page, "team-counter-limits");
 });
 
 test("a team with no seat limit says nothing about places", async ({ page }) => {

@@ -2,6 +2,7 @@ import { routeVisits, WORKFLOW_COMPILER_LIMITS } from "./limits.ts";
 import type {
   WorkflowNode,
   WorkflowPlanStep,
+  WorkflowRouteCounterLimit,
   WorkflowRouteNode,
   WorkflowSemanticDocument,
 } from "./schema.ts";
@@ -223,6 +224,69 @@ function collectSeatCapacities(
         break;
     }
   }
+}
+
+export type RouteTeamLimits = Readonly<{
+  maxActiveItems?: number;
+  maxSessions?: number;
+  counterLimits: readonly WorkflowRouteCounterLimit[];
+}>;
+
+function collectTeamLimits(
+  into: Map<string, RouteTeamLimits>,
+  nodes: readonly WorkflowNode[],
+  prefix: readonly string[],
+): void {
+  for (const node of nodes) {
+    const here = [...prefix, node.id];
+    switch (node.kind) {
+      case "route":
+        if (
+          node.maxActiveItems !== undefined ||
+          node.maxSessions !== undefined || node.counterLimits !== undefined
+        ) {
+          into.set(here.join("."), {
+            ...(node.maxActiveItems === undefined
+              ? {}
+              : { maxActiveItems: node.maxActiveItems }),
+            ...(node.maxSessions === undefined
+              ? {}
+              : { maxSessions: node.maxSessions }),
+            counterLimits: node.counterLimits ?? [],
+          });
+        }
+        break;
+      case "repeat":
+        if (node.seed.form === "sequence") {
+          collectTeamLimits(into, node.seed.steps, here);
+        }
+        collectTeamLimits(into, node.steps, here);
+        break;
+      case "sequence":
+      case "forEach":
+        collectTeamLimits(into, node.steps, here);
+        break;
+      case "branch":
+        collectTeamLimits(into, node.then, here);
+        collectTeamLimits(into, node.else, here);
+        break;
+      case "parallel":
+        for (const lane of node.lanes) {
+          collectTeamLimits(into, lane.steps, [...here, lane.id]);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+export function routeTeamLimits(
+  document: WorkflowSemanticDocument,
+): ReadonlyMap<string, RouteTeamLimits> {
+  const limits = new Map<string, RouteTeamLimits>();
+  collectTeamLimits(limits, document.steps, []);
+  return limits;
 }
 
 export function routeSeatCapacities(
