@@ -4,6 +4,7 @@ import {
   type PointerSegment,
   type WorkflowCompilerDiagnosticCode,
 } from "../diagnostics.ts";
+import { documentOutputSlot } from "../document-slots.ts";
 import { rememberAuthoredOrder } from "./authored-order.ts";
 import { isWorkflowCounterKey } from "../counters.ts";
 import type { WorkflowCallNode } from "../call.ts";
@@ -1069,6 +1070,13 @@ function shapeAction(
     [...path, "outputs"],
   );
   if (outputSlots === null) failed = true;
+  if (
+    outputSlots && outputSlots.length > 0 &&
+    documentOutputSlot(action, outputSlots) === undefined
+  ) {
+    report(context, [...path, "outputs"], "action_outputs_unsaved");
+    failed = true;
+  }
   const files = readStepFiles(context, raw["files"], [...path, "files"]);
   if (files === null) failed = true;
   const sealedFiles = readSealed(context, raw, files, path, action);

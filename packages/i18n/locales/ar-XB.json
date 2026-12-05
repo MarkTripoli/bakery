@@ -9503,5 +9503,12 @@
   "tasks.run.stuck.again": "⟪Stopped again, so {seat} decides how the run ends.⟫",
   "tasks.run.stuck.deciding": "⟪Deciding how the run ends: {seat} got stuck twice.⟫",
   "tasks.run.stuck.failed": "⟪{seat} got stuck twice, and no other seat can decide. Raise its limit or change its instructions, then send a message with Ask agent to start a new run. What it wrote is kept.⟫",
-  "tasks.seatHandover.decidingStuck": "⟪{seat} got stuck twice, so you decide how the run ends.⟫"
+  "tasks.seatHandover.decidingStuck": "⟪{seat} got stuck twice, so you decide how the run ends.⟫",
+  "tasks.timeline.fileCheck.abandoned": "⟪Bakery couldn't check the file this step saved, so the step failed. Send a message with Ask agent to start a new run.⟫",
+  "tasks.timeline.fileCheck.missing": "⟪The file this step saved is missing, so the step failed. Send a message with Ask agent to start a new run.⟫",
+  "tasks.timeline.fileCheck.tooLarge": "⟪The file this step saved is too large to check, so the step failed. Change the step's instructions to make it smaller, then send a message with Ask agent to start a new run.⟫",
+  "tasks.timeline.fileCheck.malformed": "⟪The file this step saved isn't in the format the step promised, so the step failed. Change the step's instructions, then send a message with Ask agent to start a new run.⟫",
+  "tasks.timeline.fileCheck.unreadable": "⟪Bakery couldn't read the file this step saved, so the step failed. Send a message with Ask agent to start a new run.⟫",
+  "tasks.timeline.fileCheck.refused": "⟪The file this step saved didn't pass Bakery's file check, so the step failed. Send a message with Ask agent to start a new run.⟫",
+  "tasks.timeline.fileCheck.rule": "⟪The file this step saved didn't pass Bakery's file check: {sentence} Change the step's instructions, then send a message with Ask agent to start a new run.⟫"
 }

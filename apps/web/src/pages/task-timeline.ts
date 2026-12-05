@@ -326,6 +326,47 @@ export function stuckTurnOf(t: Translator, step: RunStep): StuckTurn {
   };
 }
 
+const FILE_CHECK_LINES = {
+  "probe-abandoned": "tasks.timeline.fileCheck.abandoned",
+  "bytes-missing": "tasks.timeline.fileCheck.missing",
+  "too-large": "tasks.timeline.fileCheck.tooLarge",
+  malformed: "tasks.timeline.fileCheck.malformed",
+  unreadable: "tasks.timeline.fileCheck.unreadable",
+  refused: "tasks.timeline.fileCheck.refused",
+} as const;
+
+export type FileCheckLine = Readonly<
+  {
+    key:
+      | typeof FILE_CHECK_LINES[keyof typeof FILE_CHECK_LINES]
+      | "tasks.timeline.fileCheck.rule";
+    values?: Readonly<{ sentence: string }>;
+  }
+>;
+
+export function fileCheckLine(
+  step: Pick<RunStep, "status" | "error">,
+): FileCheckLine | undefined {
+  const { fileCheck: check, fileRule: sentence } = (step.error ?? {}) as {
+    fileCheck?: unknown;
+    fileRule?: unknown;
+  };
+  if (step.status !== "failed" || typeof check !== "string") return undefined;
+  if (typeof sentence === "string") {
+    return { key: "tasks.timeline.fileCheck.rule", values: { sentence } };
+  }
+  return {
+    key: Object.hasOwn(FILE_CHECK_LINES, check)
+      ? FILE_CHECK_LINES[check as keyof typeof FILE_CHECK_LINES]
+      : FILE_CHECK_LINES.refused,
+  };
+}
+
+export const runFileCheckLine = (
+  steps: readonly Pick<RunStep, "status" | "error">[],
+): FileCheckLine | undefined =>
+  steps.map(fileCheckLine).find((line) => line !== undefined);
+
 export function stepTimelineEvents(
   steps: readonly RunStep[],
   t: Translator,
@@ -338,6 +379,7 @@ export function stepTimelineEvents(
   const labels = stepLabels(t, steps, true);
   return steps.map((step) => {
     const budgetKey = budgetFaultReason(step);
+    const fileLine = fileCheckLine(step);
     const waitingText = waiting.get(step.id);
     const stoppedTheRun = step.id === stoppedStepId;
     const stuck = stuckTurnOf(t, step);
@@ -370,6 +412,8 @@ export function stepTimelineEvents(
         ? t("tasks.timeline.seatCapped")
         : budgetKey
         ? t(budgetKey)
+        : fileLine
+        ? t(fileLine.key, fileLine.values)
         : undefined,
       time: step.finishedAt ?? step.startedAt ?? step.createdAt,
       timeLabel: formatTime(
