@@ -2,6 +2,7 @@ import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import {
   compileWorkflowDocument,
   nodeWorstCase,
+  routeSeatCapacities,
   WORKFLOW_COMPILER_LIMITS,
   WorkflowRouteHandoffSchema,
   workflowSemanticDigest,
@@ -477,4 +478,61 @@ Deno.test("a route refuses gates that wait on each other", async () => {
     })]),
     [["route_gate_cycle", "/steps/0/route/gates/0"]],
   );
+});
+
+Deno.test("a seat keeps the capacity it declares and has none otherwise", async () => {
+  const document = await compiled([team({
+    seats: [
+      seat("writer", ["reviewer"], { capacity: 3 }),
+      seat("reviewer", ["writer", "done"]),
+    ],
+  })]);
+  const node = document.steps[0]!;
+  assert(node.kind === "route");
+  assertEquals(node.seats.map((item) => item.capacity), [3, undefined]);
+  assertEquals("capacity" in node.seats[1]!, false);
+  assertEquals(node.seats[0]!.step.id, "writer");
+});
+
+Deno.test("seat capacities are keyed by the seat step's qualified id, inside containers too", async () => {
+  const document = await compiled([
+    team({
+      seats: [
+        seat("writer", ["reviewer"], { capacity: 2 }),
+        seat("reviewer", ["writer", "done"], { capacity: 8 }),
+      ],
+    }),
+    {
+      id: "wrap",
+      steps: [team({
+        seats: [
+          seat("writer", ["reviewer"]),
+          seat("reviewer", ["writer", "done"], { capacity: 1 }),
+        ],
+      }, { id: "inner" })],
+    },
+  ]);
+  assertEquals(
+    [...routeSeatCapacities(document)].sort(([a], [b]) => a.localeCompare(b)),
+    [
+      ["team.reviewer", 8],
+      ["team.writer", 2],
+      ["wrap.inner.reviewer", 1],
+    ],
+  );
+});
+
+Deno.test("a seat refuses a capacity that is not a whole number from 1 to 8", async () => {
+  for (const capacity of [0, 9, 1.5, "3", null, -1]) {
+    const [first] = await diagnose([team({
+      seats: [
+        seat("writer", ["reviewer"], { capacity }),
+        seat("reviewer", ["writer", "done"]),
+      ],
+    })]);
+    assertEquals(first, [
+      "route_shape_invalid",
+      "/steps/0/route/seats/0/capacity",
+    ], JSON.stringify(capacity));
+  }
 });

@@ -45901,6 +45901,45 @@ export const clientManifest = {
                   }
                 ]
               },
+              "seatWait": {
+                "description": "Run.seatWait may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "seat": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 65536,
+                        "description": "Identifier of the seat the run waits at. RunSeatWait.seat must contain at least 1 characters."
+                      },
+                      "capacity": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 8,
+                        "description": "Most visits to the seat that may be live at once. RunSeatWait.capacity must be at least 1. RunSeatWait.capacity must be at most 8."
+                      },
+                      "inUse": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Visits that hold a place at the seat now. RunSeatWait.inUse must be at least 0."
+                      }
+                    },
+                    "required": [
+                      "seat",
+                      "capacity",
+                      "inUse"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The seat a run in waiting_capacity waits for a place at, with the seat's capacity and how many visits hold a place now; null in every other status. Served by runs.get; omitted by other run responses."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "seatLimitStop": {
                 "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
                 "type": "boolean"
@@ -69557,6 +69596,45 @@ export const clientManifest = {
               ],
               "additionalProperties": false,
               "description": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "seatWait": {
+          "description": "Run.seatWait may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "seat": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536,
+                  "description": "Identifier of the seat the run waits at. RunSeatWait.seat must contain at least 1 characters."
+                },
+                "capacity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 8,
+                  "description": "Most visits to the seat that may be live at once. RunSeatWait.capacity must be at least 1. RunSeatWait.capacity must be at most 8."
+                },
+                "inUse": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Visits that hold a place at the seat now. RunSeatWait.inUse must be at least 0."
+                }
+              },
+              "required": [
+                "seat",
+                "capacity",
+                "inUse"
+              ],
+              "additionalProperties": false,
+              "description": "The seat a run in waiting_capacity waits for a place at, with the seat's capacity and how many visits hold a place now; null in every other status. Served by runs.get; omitted by other run responses."
             },
             {
               "type": "null",
