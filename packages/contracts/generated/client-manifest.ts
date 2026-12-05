@@ -46014,6 +46014,15 @@ export const clientManifest = {
                 ],
                 "additionalProperties": false
               },
+              "stage": {
+                "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "enum": [
+                  "plan",
+                  "implement",
+                  "review"
+                ]
+              },
               "workflowStop": {
                 "description": "Run.workflowStop may be null in this transport value.",
                 "anyOf": [
@@ -61204,6 +61213,7 @@ export const clientManifest = {
                   "stale_evidence",
                   "checks_unavailable",
                   "repeated_blocker",
+                  "dispute_upheld",
                   "repair_cycles_exhausted",
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
@@ -61364,6 +61374,53 @@ export const clientManifest = {
                 "additionalProperties": false,
                 "description": "Loop bounds the decision was taken under, frozen when the run was admitted."
               },
+              "dispute": {
+                "description": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
+                "type": "object",
+                "properties": {
+                  "findingBody": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "The reviewer's explanation of the disputed finding, as the latest review recorded it. DeliveryDispute.findingBody must contain at most 500 characters."
+                  },
+                  "reviewArtifactId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Artifact holding the latest review document, or null when the review step writes none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "DeliveryDispute.reviewArtifactId may be null in this transport value."
+                  },
+                  "fixReportArtifactId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "DeliveryDispute.fixReportArtifactId may be null in this transport value."
+                  }
+                },
+                "required": [
+                  "findingBody",
+                  "reviewArtifactId",
+                  "fixReportArtifactId"
+                ],
+                "additionalProperties": false
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -61503,6 +61560,7 @@ export const clientManifest = {
                   "stale_evidence",
                   "checks_unavailable",
                   "repeated_blocker",
+                  "dispute_upheld",
                   "repair_cycles_exhausted",
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
@@ -69657,6 +69715,15 @@ export const clientManifest = {
             "title"
           ],
           "additionalProperties": false
+        },
+        "stage": {
+          "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "enum": [
+            "plan",
+            "implement",
+            "review"
+          ]
         },
         "workflowStop": {
           "description": "Run.workflowStop may be null in this transport value.",
@@ -98453,6 +98520,7 @@ export const clientManifest = {
                         "stale_evidence",
                         "checks_unavailable",
                         "repeated_blocker",
+                        "dispute_upheld",
                         "repair_cycles_exhausted",
                         "repair_time_exhausted",
                         "repair_budget_exhausted",
@@ -99345,6 +99413,7 @@ export const clientManifest = {
                               "stale_evidence",
                               "checks_unavailable",
                               "repeated_blocker",
+                              "dispute_upheld",
                               "repair_cycles_exhausted",
                               "repair_time_exhausted",
                               "repair_budget_exhausted",
