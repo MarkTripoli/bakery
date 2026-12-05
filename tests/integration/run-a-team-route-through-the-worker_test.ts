@@ -844,8 +844,8 @@ Deno.test({
         );
         assertEquals(await runStops(fixture, team.runId), [
           "completed",
-          undefined,
-          undefined,
+          false,
+          false,
         ]);
       } finally {
         await worker.close();
