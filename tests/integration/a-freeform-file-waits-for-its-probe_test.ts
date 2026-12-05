@@ -340,7 +340,7 @@ Deno.test("a step whose file check was given up says so in a sentence (#446)", (
       code: "FREEFORM_FILE_PROBE_REFUSED",
       fileCheck: "probe-abandoned",
       message:
-        "Bakery couldn't check the file this step saved, so the step failed. Send a message with Ask agent to start a new run.",
+        "Bakery couldn't check the file this step saved, so the step failed. Start a new run to try again.",
       retryable: false,
     });
     const read = await expectJson<

@@ -59,6 +59,7 @@ export class McpToolCallError extends Error {
     readonly reason: McpToolCallFailure,
     readonly providerMessage: string | null = null,
     readonly providerCostUsd: number | null = null,
+    readonly beforeSend = false,
   ) {
     super(reason);
     this.name = "McpToolCallError";
@@ -175,23 +176,36 @@ export function createRemoteMcpToolTransport(deps: {
         return { result: result as Record<string, unknown>, response };
       };
 
-      const init = await call(1, "initialize", {
-        protocolVersion: MCP_TARGET_PROTOCOL_VERSION,
-        capabilities: {},
-        clientInfo: { name: "bakery", version: "1" },
-      });
-      const protocolVersion = init.result.protocolVersion;
-      if (typeof protocolVersion !== "string" || protocolVersion === "") {
-        throw new McpToolCallError("invalid_response");
-      }
-      headers = {
-        ...base,
-        "mcp-protocol-version": protocolVersion,
-        ...(init.response.sessionId === null
-          ? {}
-          : { "mcp-session-id": init.response.sessionId }),
+      const handshake = async () => {
+        const init = await call(1, "initialize", {
+          protocolVersion: MCP_TARGET_PROTOCOL_VERSION,
+          capabilities: {},
+          clientInfo: { name: "bakery", version: "1" },
+        });
+        const protocolVersion = init.result.protocolVersion;
+        if (typeof protocolVersion !== "string" || protocolVersion === "") {
+          throw new McpToolCallError("invalid_response");
+        }
+        headers = {
+          ...base,
+          "mcp-protocol-version": protocolVersion,
+          ...(init.response.sessionId === null
+            ? {}
+            : { "mcp-session-id": init.response.sessionId }),
+        };
+        await post({ method: "notifications/initialized" });
       };
-      await post({ method: "notifications/initialized" });
+      try {
+        await handshake();
+      } catch (error) {
+        if (!(error instanceof McpToolCallError)) throw error;
+        throw new McpToolCallError(
+          error.reason,
+          error.providerMessage,
+          error.providerCostUsd,
+          true,
+        );
+      }
       await input.onSend?.();
       const called = await call(2, "tools/call", {
         name: input.toolName,

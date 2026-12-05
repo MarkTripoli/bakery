@@ -53,8 +53,10 @@ import type { TaskTargetFile } from "./task-targets/target-search.ts";
 import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
+import { runArtifactCard, runArtifactsInStepOrder } from "./task-timeline.ts";
+import { useTaskStepNames } from "./use-task-step-names.ts";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
-import { RunMediaPanel } from "./task-media/RunMediaPanel.tsx";
+import { RunMediaPanel, VideoReadNotice } from "./task-media/RunMediaPanel.tsx";
 import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { AttachedFiles } from "./task-attachments/AttachedFiles.tsx";
 import {
@@ -663,13 +665,22 @@ function Detail(
         task={task}
         references={references}
         questionDefaults={questionDefaults}
-        banner={partGone
-          ? (
-            <UI.InlineNotice tone="information">
-              {t("notifications.landing.partGone")}
-            </UI.InlineNotice>
-          )
-          : undefined}
+        banner={
+          <>
+            {viewport === "phone" && isContentTask(task) &&
+              task.currentRunId && (
+              <VideoReadNotice
+                key={`video-read-${task.currentRunId}`}
+                runId={task.currentRunId}
+              />
+            )}
+            {partGone && (
+              <UI.InlineNotice tone="information">
+                {t("notifications.landing.partGone")}
+              </UI.InlineNotice>
+            )}
+          </>
+        }
         onReviewStep={() => setReviewingStep(true)}
         state={syncConnectivity === "reconnecting" ? "reconnecting" : "ready"}
         renderStepReview={(layout) =>
@@ -720,7 +731,7 @@ function Detail(
                 key={task.currentRunId}
                 taskId={id}
                 runId={task.currentRunId}
-                fromStepKey={isContentTask(task) ? "draft" : undefined}
+                drafts={isContentTask(task) ? contentDrafts(t) : undefined}
                 connectivity={syncConnectivity}
               />
             </UI.Stack>
@@ -766,7 +777,15 @@ function Detail(
               onReviewStep={() => setReviewingStep(true)}
               onConnectivity={setSyncConnectivity}
               artifacts={task.currentRunId
-                ? <TaskArtifacts hideEmpty taskId={id} presentation="run" />
+                ? (
+                  <TaskArtifacts
+                    hideEmpty
+                    taskId={id}
+                    presentation="run"
+                    runId={task.currentRunId}
+                    drafts={isContentTask(task) ? contentDrafts(t) : undefined}
+                  />
+                )
                 : undefined}
             />
             {task.currentRunId ? null : <TaskArtifacts hideEmpty taskId={id} />}
@@ -877,6 +896,7 @@ function TaskLiveReads(
       <TaskRunSection
         key={runId}
         content={isContentTask(task)}
+        startRun={<TaskStartRun key={task.id} task={task} previousRun />}
         taskId={task.id}
         runId={runId}
         enabled={enabled}
@@ -1026,17 +1046,45 @@ function TaskOutputLink(
   );
 }
 
+function contentDrafts(t: ReturnType<typeof useI18n>["translate"]) {
+  return [
+    { stepKey: "draft", label: t("tasks.artifactPane.draft.first") },
+    { stepKey: "revise", label: t("tasks.artifactPane.draft.revised") },
+  ];
+}
+
 function TaskArtifacts(
-  { hideEmpty = false, taskId, presentation = "default" }: {
+  {
+    hideEmpty = false,
+    taskId,
+    presentation = "default",
+    runId = null,
+    drafts,
+  }: {
     /** Show nothing instead of the empty message when no artifact exists. */
     hideEmpty?: boolean;
     taskId: string;
     presentation?: "default" | "run";
+    runId?: string | null;
+    drafts?: readonly Readonly<{ stepKey: string; label: string }>[];
   },
 ) {
   const { translate: t } = useI18n();
   const scope = useProtectedScope();
   const api = useBakeryApi();
+  const madeBy = useTaskStepNames(
+    taskId,
+    runId !== null && presentation === "run",
+  );
+  const stepNames = drafts && [
+    { stepKey: "brief", label: t("tasks.run.artifact.brief") },
+    ...drafts,
+    { stepKey: "review", label: t("tasks.run.artifact.review") },
+  ];
+  const titleOf = (
+    artifact: ArtifactResponse,
+    version: Parameters<typeof runArtifactCard>[1],
+  ) => runArtifactCard(artifact, version, madeBy, stepNames);
   const online = useOnline();
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const query = useQuery(
@@ -1052,10 +1100,13 @@ function TaskArtifacts(
     (attached.error !== null && refuses(attached.error));
   const failed = query.isError || attached.error !== null;
   const isPending = query.isPending || attached.isPending;
-  const outputs =
+  const listed =
     query.data?.items.filter((artifact) =>
       artifact.artifactType !== ATTACHMENT_TYPE
     ) ?? [];
+  const outputs = presentation === "run"
+    ? runArtifactsInStepOrder(listed)
+    : listed;
   const empty = query.data !== undefined && !attached.isPending && !failed &&
     outputs.length === 0 && !query.data.nextCursor &&
     attached.items.length === 0 && !attached.hasMore;
@@ -1116,6 +1167,7 @@ function TaskArtifacts(
                     key={artifact.id}
                     taskId={taskId}
                     artifact={artifact}
+                    titleOf={titleOf}
                   />
                 )
                 : (

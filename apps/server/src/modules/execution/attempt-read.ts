@@ -61,12 +61,13 @@ async function listAttempts(
         and task.archived_at is null
         and (job.application_id is null or task.application_id = job.application_id)
         and task.repository_id is not distinct from job.repository_id
-      join bakery.applications app on app.organization_id = job.organization_id
+      left join bakery.applications app on app.organization_id = job.organization_id
         and app.id = coalesce(job.application_id, task.application_id) and app.archived_at is null
       left join bakery.repositories repo on repo.organization_id = job.organization_id and repo.id = job.repository_id
         and repo.application_id = app.id and repo.archived_at is null
       where job.organization_id = $1 and job.id = $2 and task.id = $3
         and (job.repository_id is null or repo.id is not null)
+        and (coalesce(job.application_id, task.application_id) is null or app.id is not null)
       union all
       select job.id from bakery.jobs job
       join bakery.conversation_turns turn

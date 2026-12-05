@@ -113,6 +113,7 @@ export const TOOL_CALL_FAILURES = [
   "TOOL_CALL_MCP_NOT_PINNED",
   "TOOL_CALL_MCP_CLASSIFICATION_STALE",
   "TOOL_CALL_MCP_OFFLINE",
+  "TOOL_CALL_MCP_HANDSHAKE_FAILED",
   "TOOL_CALL_MCP_STEP_UNKNOWN",
   "TOOL_CALL_MCP_RECONCILE_UNPINNED",
   "TOOL_CALL_MCP_ASYNC_UNPINNED",
@@ -632,6 +633,12 @@ export function createToolCallStepRunner(
             }),
           };
         case "failed":
+          if (ran.effect.failureCode === "handshake_failed") {
+            return toolCallFailed(
+              "TOOL_CALL_MCP_HANDSHAKE_FAILED",
+              "The MCP server did not answer the opening handshake, so the call was never sent.",
+            );
+          }
           return effectFailed(
             ran.effect,
             providerMessageOf(ran.effect.safeResult) ??

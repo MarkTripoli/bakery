@@ -9,6 +9,7 @@ export type RunArtifactSummaryProps = {
   detail: string;
   /** The fingerprint row of the version, when it is known; it sits above the actions. */
   fingerprint?: ReactNode;
+  badge?: ReactNode;
   actions: ReactNode;
   state?: "ready" | "unknown";
 };
@@ -21,6 +22,7 @@ export function RunArtifactSummary(
     size,
     detail,
     fingerprint,
+    badge,
     actions,
     state = "ready",
   }: RunArtifactSummaryProps,
@@ -38,6 +40,7 @@ export function RunArtifactSummary(
       <h2 id={titleId}>{title}</h2>
       <div className="ui-run-card__row ui-run-artifact__summary">
         <h2 id={nameId}>{name}</h2>
+        {badge ?? null}
         {revision
           ? <span className="ui-run-card__badge">{revision}</span>
           : null}

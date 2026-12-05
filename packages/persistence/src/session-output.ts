@@ -100,7 +100,8 @@ async function executionScope(
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
   const row = (await transaction.query<{
-    application_id: string;
+    application_id: string | null;
+    wanted_application_id: string | null;
     action: string;
     agent_version_id: string | null;
     input: unknown;
@@ -109,14 +110,15 @@ async function executionScope(
     conversation_id: string | null;
     inspection_id: string | null;
   }>(
-    `select app.id as application_id, job.action, job.agent_version_id, job.input, job.run_step_id,
+    `select app.id as application_id,
+      coalesce(job.application_id, task.application_id) as wanted_application_id, job.action, job.agent_version_id, job.input, job.run_step_id,
       run.task_id, task.conversation_id, onboarding.id as inspection_id
     from bakery.jobs job
     left join bakery.run_steps step on step.organization_id=job.organization_id and step.id=job.run_step_id
     left join bakery.workflow_runs run on run.organization_id=step.organization_id and run.id=step.run_id
     left join bakery.tasks task on task.organization_id=run.organization_id and task.id=run.task_id
       and (job.application_id is null or task.application_id=job.application_id)
-    join bakery.applications app on app.organization_id=job.organization_id
+    left join bakery.applications app on app.organization_id=job.organization_id
       and app.id=coalesce(job.application_id, task.application_id)
     left join bakery.repository_onboardings onboarding on job.action='repository.inspect' and job.run_step_id is null
       and onboarding.organization_id=job.organization_id and onboarding.application_id=job.application_id
@@ -126,6 +128,7 @@ async function executionScope(
   )).rows[0];
   if (
     !row ||
+    row.application_id !== row.wanted_application_id ||
     (row.run_step_id === null
       ? row.inspection_id === null
       : row.task_id === null || row.conversation_id === null)
@@ -582,7 +585,7 @@ export type OutputStreamDiscoveryPosition = Readonly<{
 export type OutputStreamReaderRecord = Readonly<{
   streamId: string;
   organizationId: string;
-  applicationId: string;
+  applicationId: string | null;
   repositoryId: string | null;
   jobId: string;
   taskId: string | null;
@@ -611,7 +614,7 @@ export type OutputStreamReaderRecord = Readonly<{
 type OutputStreamReaderRow = {
   id: string;
   organization_id: string;
-  application_id: string;
+  application_id: string | null;
   repository_id: string | null;
   job_id: string;
   task_id: string | null;
@@ -679,7 +682,7 @@ const OUTPUT_STREAM_READER_SELECT = `
     join bakery.jobs job
       on job.organization_id = stream.organization_id
      and job.id = stream.job_id
-    join bakery.applications application
+    left join bakery.applications application
       on application.organization_id = stream.organization_id
      and application.id = nullif(stream.scope->>'applicationId', '')::uuid
      and application.archived_at is null
@@ -691,7 +694,7 @@ const OUTPUT_STREAM_READER_SELECT = `
     left join bakery.tasks task
       on task.organization_id = stream.organization_id
      and task.id = nullif(stream.scope->>'taskId', '')::uuid
-     and task.application_id = application.id
+     and task.application_id is not distinct from application.id
      and task.repository_id is not distinct from job.repository_id
      and task.conversation_id = nullif(stream.scope->>'conversationId', '')::uuid
      and task.archived_at is null
@@ -701,7 +704,8 @@ const OUTPUT_STREAM_READER_SELECT = `
      and step.id = job.run_step_id`;
 
 const OUTPUT_STREAM_AUTHORIZED = `
-   (job.repository_id is null or repository.id is not null)
+   ((stream.scope->>'applicationId') is null or application.id is not null)
+   and (job.repository_id is null or repository.id is not null)
    and (
      ((stream.scope->>'taskId') is null
        and (stream.scope->>'runStepId') is null

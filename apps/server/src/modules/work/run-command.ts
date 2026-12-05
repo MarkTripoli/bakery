@@ -960,6 +960,28 @@ function assertJobInputsFit(
   throw unprocessable(inputsPath, "inputs_too_large");
 }
 
+const RESTARTABLE_ENDINGS: ReadonlySet<string> = new Set([
+  "failed",
+  "canceled",
+]);
+
+async function currentRunEnded(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  task: { status: string; current_run_id: string | null },
+): Promise<boolean> {
+  if (
+    !RESTARTABLE_ENDINGS.has(task.status) || task.current_run_id === null
+  ) return false;
+  const current = await transaction.query<{ status: string }>(
+    `select status from bakery.workflow_runs
+      where organization_id = $1 and id = $2
+      for update`,
+    [organizationId, task.current_run_id],
+  );
+  return current.rows[0]?.status === task.status;
+}
+
 export async function createRunCommand(
   context: ActionContext,
   input: RunCreateInput,
@@ -1020,7 +1042,15 @@ export async function createRunCommand(
       params: { reason: "task_archived" },
     });
   }
-  if (task.status !== "draft" || task.current_run_id !== null) {
+  const restartsEndedRun = await currentRunEnded(
+    transaction,
+    organizationId,
+    task,
+  );
+  if (
+    !restartsEndedRun &&
+    (task.status !== "draft" || task.current_run_id !== null)
+  ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "task_not_startable" },
@@ -1509,10 +1539,11 @@ export async function createRunCommand(
     `update bakery.tasks
         set status = $3, current_run_id = $4,
             updated_at = now(), version = version + 1
-      where organization_id = $1 and id = $2 and status = 'draft'
-        and current_run_id is null
+      where organization_id = $1 and id = $2
+        and ((status = 'draft' and current_run_id is null)
+          or (status in ('failed', 'canceled') and current_run_id = $5))
       returning id, version`,
-    [organizationId, task.id, status, run.id],
+    [organizationId, task.id, status, run.id, task.current_run_id],
   );
   if (taskUpdate.rows.length !== 1) {
     throw new StandardError({ code: "STATE_CONFLICT" });

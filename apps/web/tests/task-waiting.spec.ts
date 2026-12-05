@@ -915,11 +915,13 @@ test("a seat stopped by its limit says why and what to do on its step", async ({
   const steps = page.getByRole("list", { name: "Run steps" });
   await expect(steps).toContainText("Lead reviewer · turn 2");
   await expect(steps).toContainText(
-    "Reached its limit before handing the work on. Raise the seat's limit, then send a message with Ask agent to start a new run.",
+    "Reached its limit before handing the work on. Raise the seat's limit, then start a new run.",
   );
   await expect(page.locator('[data-placement="line"]')).toHaveText(
-    "Raise the seat's limit, then send a message with Ask agent to start a new run.",
+    "Raise the seat's limit, then start a new run.",
   );
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
   await expect(page.getByText("Send a message with Ask agent to try again."))
     .toHaveCount(0);
   await still(page, "team-seat-capped");
@@ -931,7 +933,7 @@ const REFUSED_FILES = [
     still: "file-check-failed",
     facts: { fileCheck: "too-large" },
     sentence:
-      "The file this step saved is too large to check, so the step failed. Change the step's instructions to make it smaller, then send a message with Ask agent to start a new run.",
+      "The file this step saved is too large to check, so the step failed. Change the step's instructions to make it smaller, then start a new run.",
   },
   {
     broke: "broke its kind's rule",
@@ -941,7 +943,7 @@ const REFUSED_FILES = [
       fileRule: "A render can last at most 1 second, and this file lasts 2.",
     },
     sentence:
-      "The file this step saved didn't pass Bakery's file check: A render can last at most 1 second, and this file lasts 2. Change the step's instructions, then send a message with Ask agent to start a new run.",
+      "The file this step saved didn't pass Bakery's file check: A render can last at most 1 second, and this file lasts 2. Change the step's instructions, then start a new run.",
   },
 ] as const;
 

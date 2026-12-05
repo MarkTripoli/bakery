@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 043689cc4c6a9459e63221d4b21b24c93a4999581fc715ac33ee6c9c277a3738. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 0f86e1332f0d3375a66afc2a879c649574817df110dfb582c7b77cdc4aca4ff7. */
 export const semanticTokens = {
   "border.default": "--border-default",
   "border.emphasis": "--border-emphasis",
@@ -87,6 +87,7 @@ export const semanticTokens = {
   "icon.stroke.compact": "--icon-stroke-compact",
   "layer.behind": "--layer-behind",
   "layer.popover": "--layer-popover",
+  "layer.sticky": "--layer-sticky",
   "layer.tooltip": "--layer-tooltip",
   "layout.application.rail": "--layout-application-rail",
   "layout.content": "--layout-content",
