@@ -927,7 +927,7 @@ function ReadyView(
     : copyAction === "moreTries"
     ? [moreTriesButton]
     : copyAction === "readDispute"
-    ? disputeLinks
+    ? disputeLinks.length === 0 ? null : disputeLinks
     : copyAction === "merge"
     ? [mergeButton("primary")]
     : copyAction === "mergeAgain"
