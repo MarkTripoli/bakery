@@ -92,7 +92,7 @@ Deno.test("a step never writes into a file a person made under the document's na
     assert(published.artifactId !== mine.id);
     const files = await taskFiles(fixture, taskId);
     assertEquals(files.filter(([path]) => !path.startsWith("runs/")), [
-      ["draft (draft).md", 1],
+      ["draft (Draft).md", 1],
       ["draft.md", 0],
     ]);
   }, { env: presetBudgetEnv }));

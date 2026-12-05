@@ -9439,5 +9439,7 @@
   "tasks.delivery.now.ended.body.seatCapped": "⟦Ŧĥë ŕûñ ƒàïļëð, šô ñôŧĥïñĝ ïš ŵôŕķïñĝ ôñ ŧĥïš ñôŵ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.delivery.now.ended.checking.title": "⟦Šŧôþþëð ƀëƒôŕë ŧĥë çĥëçķš ƒïñïšĥëð ŧëšŧ çôþÿ⟧",
   "tasks.delivery.now.ended.fixing.title": "⟦Šŧôþþëð ðûŕïñĝ ƒïẋ ŧŕÿ {attempt} ôƒ {max} ŧëšŧ çôþÿ ŧë⟧",
-  "tasks.delivery.now.ended.body.needsPerson": "⟦Ŧĥë ŕûñ šŧôþþëð ƀëçàûšë ïŧ ñëëðš à þëŕšôñ ŧô ðëçïðë. Ŕëàð ŵĥàŧ ïŧ ƒôûñð, ŧĥëñ šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô ĝô ôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "tasks.delivery.now.ended.body.needsPerson": "⟦Ŧĥë ŕûñ šŧôþþëð ƀëçàûšë ïŧ ñëëðš à þëŕšôñ ŧô ðëçïðë. Ŕëàð ŵĥàŧ ïŧ ƒôûñð, ŧĥëñ šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô ĝô ôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "files.runs.all": "⟦Ŕûñš⟧",
+  "files.runs.one": "⟦Ŕûñ {number, number} ŧëšŧ⟧"
 }

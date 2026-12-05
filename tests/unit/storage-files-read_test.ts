@@ -46,6 +46,12 @@ Deno.test("folders sort before files", () => {
   assertEquals(folderOrderRank("folder") < folderOrderRank("file"), true);
 });
 
+Deno.test("a work item's runs folder sorts after its documents", () => {
+  const runs = folderOrderRank("folder", "task:1b2c:runs");
+  assertEquals(folderOrderRank("file") < runs, true);
+  assertEquals(folderOrderRank("folder", "task:1b2c:attachments") < runs, true);
+});
+
 Deno.test("a download names the file and never breaks the header", () => {
   assertEquals(
     attachmentDisposition("plan.md"),
@@ -178,11 +184,15 @@ Deno.test("a version an agent wrote with a person's access reads as the agent's,
 Deno.test("every storage list ordering is one the cursor accepts", async () => {
   const id = "00000000-0000-4000-8000-0000000000aa";
   const cases = [
-    ["storageFolderEntries.list", "kind:asc,nameKey:asc,id:asc", {
-      position: 1,
-      iteration: 0,
-      id,
-    }],
+    [
+      "storageFolderEntries.list",
+      "rank:asc,runStarted:desc,nameKey:asc,id:asc",
+      {
+        position: 1,
+        iteration: 0,
+        id,
+      },
+    ],
     ["storageFileVersions.list", "revision:desc,id:desc", {
       position: 3,
       iteration: 0,

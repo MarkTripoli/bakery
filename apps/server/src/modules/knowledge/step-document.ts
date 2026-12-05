@@ -22,13 +22,20 @@ type Standing = Readonly<{
   kind_key: string | null;
 }>;
 
+function kindLabel(kind: string): string {
+  const words = kind.replace(/^bakery-/, "").replaceAll("-", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function documentNames(
   slot: WorkflowOutputSlot,
   runStepId: string,
 ): readonly string[] {
   return [
     `${slot.name}.md`,
-    ...(slot.kind === undefined ? [] : [`${slot.name} (${slot.kind}).md`]),
+    ...(slot.kind === undefined
+      ? []
+      : [`${slot.name} (${kindLabel(slot.kind)}).md`]),
     `${slot.name} (${runStepId}).md`,
   ];
 }

@@ -39176,7 +39176,10 @@ const transportSchemas = {
         "updatedAt",
         "durationMs",
         "madeByStepKey",
-        "canAddFiles"
+        "canAddFiles",
+        "runFolder",
+        "runNumber",
+        "runStepKey"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -39196,7 +39199,10 @@ const transportSchemas = {
         "updatedAt": "timestamp",
         "durationMs": "integer|null",
         "madeByStepKey": "string|null",
-        "canAddFiles": "boolean"
+        "canAddFiles": "boolean",
+        "runFolder": "enum(runs|run|step)|null",
+        "runNumber": "integer|null",
+        "runStepKey": "string|null"
       },
       "nullableFields": [
         "parentId",
@@ -39206,12 +39212,18 @@ const transportSchemas = {
         "sizeBytes",
         "artifactId",
         "durationMs",
-        "madeByStepKey"
+        "madeByStepKey",
+        "runFolder",
+        "runNumber",
+        "runStepKey"
       ],
       "optionalFields": [
         "version",
         "durationMs",
-        "madeByStepKey"
+        "madeByStepKey",
+        "runFolder",
+        "runNumber",
+        "runStepKey"
       ],
       "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document.",
       "fieldDescriptions": {
@@ -39232,9 +39244,18 @@ const transportSchemas = {
         "version": "The entry's optimistic concurrency version; send it as If-Match (bakery_files_write's version) to replace, move, delete or restore it.",
         "updatedAt": "When the entry or its current version last changed.",
         "durationMs": "How long the current version plays, in milliseconds, when the probe measured it; null for anything without a duration.",
-        "madeByStepKey": "The key of the run step that made the current version; null when no run step made it."
+        "madeByStepKey": "The key of the run step that made the current version; null when no run step made it.",
+        "runFolder": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved. Null for every other entry.",
+        "runNumber": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other entry.",
+        "runStepKey": "For a step folder, the key of the run step whose output it holds. Null for every other entry."
       },
       "fieldBounds": {
+        "runNumber": {
+          "min": 1
+        },
+        "runStepKey": {
+          "maxLength": 200
+        },
         "durationMs": {
           "min": 0
         },
@@ -39245,7 +39266,7 @@ const transportSchemas = {
     },
     "Page<StorageFolderItem>": {
       "pageOf": "StorageFolderItem",
-      "description": "Cursor page of storage-tree entries the caller may see. For a folder: folders first, then files, each by name. For the top of the tree: the caller's top-level folders in display order on one page (nextCursor always null). items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, offsets or totals."
+      "description": "Cursor page of storage-tree entries the caller may see. For a folder: folders first, then files, each by name; a work item's runs folder follows its files, and the runs in it list newest first. For the top of the tree: the caller's top-level folders in display order on one page (nextCursor always null). items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, offsets or totals."
     },
     "StorageFileVersion": {
       "fields": [

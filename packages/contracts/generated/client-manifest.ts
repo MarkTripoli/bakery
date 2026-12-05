@@ -127251,6 +127251,53 @@ export const clientManifest = {
               "canAddFiles": {
                 "type": "boolean",
                 "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
+              },
+              "runFolder": {
+                "description": "StorageFolderItem.runFolder may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "runs",
+                      "run",
+                      "step"
+                    ],
+                    "description": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved. Null for every other entry."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "runNumber": {
+                "description": "StorageFolderItem.runNumber may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other entry. StorageFolderItem.runNumber must be at least 1."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "runStepKey": {
+                "description": "StorageFolderItem.runStepKey may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "For a step folder, the key of the run step whose output it holds. Null for every other entry. StorageFolderItem.runStepKey must contain at most 200 characters."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               }
             },
             "required": [
@@ -127864,6 +127911,53 @@ export const clientManifest = {
             "canAddFiles": {
               "type": "boolean",
               "description": "True when the caller may upload a file into this folder: their role may create files, the folder takes writes and their access to it is edit or higher. Always false for files, for anything under /trash or /connections, and to an agent session, whose writes follow its step's files section."
+            },
+            "runFolder": {
+              "description": "StorageFolderItem.runFolder may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "runs",
+                    "run",
+                    "step"
+                  ],
+                  "description": "Which folder of a work item's run output this is: runs holds every run, run holds one run's steps, step holds what one step saved. Null for every other entry."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "runNumber": {
+              "description": "StorageFolderItem.runNumber may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "For a run folder, the run's place among the work item's runs, counted from 1 in the order they started. Null for every other entry. StorageFolderItem.runNumber must be at least 1."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
+            },
+            "runStepKey": {
+              "description": "StorageFolderItem.runStepKey may be null in this transport value.",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "For a step folder, the key of the run step whose output it holds. Null for every other entry. StorageFolderItem.runStepKey must contain at most 200 characters."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ]
             }
           },
           "required": [

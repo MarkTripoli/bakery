@@ -9439,5 +9439,7 @@
   "tasks.delivery.now.ended.body.seatCapped": "⟪The run failed, so nothing is working on this now.⟫",
   "tasks.delivery.now.ended.checking.title": "⟪Stopped before the checks finished⟫",
   "tasks.delivery.now.ended.fixing.title": "⟪Stopped during fix try {attempt} of {max}⟫",
-  "tasks.delivery.now.ended.body.needsPerson": "⟪The run stopped because it needs a person to decide. Read what it found, then send a message with Ask agent to go on.⟫"
+  "tasks.delivery.now.ended.body.needsPerson": "⟪The run stopped because it needs a person to decide. Read what it found, then send a message with Ask agent to go on.⟫",
+  "files.runs.all": "⟪Runs⟫",
+  "files.runs.one": "⟪Run {number, number}⟫"
 }
