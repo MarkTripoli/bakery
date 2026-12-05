@@ -1,3 +1,4 @@
+import { useState } from "react";
 import * as UI from "@bakery/ui";
 import type { Translator } from "@bakery/i18n";
 import {
@@ -7,6 +8,18 @@ import {
   type HandoverProblem,
   type SeatRoute,
 } from "./model.ts";
+
+const INSTRUCTION_LINES = 6;
+const INSTRUCTION_LINE_CHARACTERS = 70;
+
+function instructionsRunLong(text: string): boolean {
+  const lines = text.trim().split("\n").reduce(
+    (count, line) =>
+      count + Math.max(1, Math.ceil(line.length / INSTRUCTION_LINE_CHARACTERS)),
+    0,
+  );
+  return lines > INSTRUCTION_LINES;
+}
 
 function choiceLabel(t: Translator, choice: HandoverChoice): string {
   return choice.exit
@@ -19,7 +32,9 @@ export function SeatHandover(
     id,
     route,
     firstVisitText,
+    instructions,
     previousHref,
+    documentHref,
     target,
     summary,
     problems,
@@ -31,7 +46,9 @@ export function SeatHandover(
     id: string;
     route: SeatRoute;
     firstVisitText: string;
+    instructions: string;
     previousHref: string | null;
+    documentHref: (document: SeatRoute["fromDocuments"][number]) => string;
     target: string | null;
     summary: string;
     problems: readonly HandoverProblem[];
@@ -41,6 +58,8 @@ export function SeatHandover(
     onSummary: (text: string) => void;
   },
 ) {
+  const [instructionsOpen, setInstructionsOpen] = useState(false);
+  const longInstructions = instructionsRunLong(instructions);
   const choices = handoverChoices(route);
   const chosen = choices.find((choice) => choice.name === target) ?? null;
   const targetError = problems.includes("target")
@@ -59,6 +78,33 @@ export function SeatHandover(
     : t("tasks.seatHandover.helpSeat", { seat: chosen.title });
   return (
     <UI.Stack gap="standard" data-ui-region="seat-handover">
+      {instructions.trim() === ""
+        ? null
+        : (
+          <UI.Stack gap="tight" data-ui-region="seat-instructions">
+            <UI.Text variant="strong">
+              {t("tasks.seatHandover.instructions")}
+            </UI.Text>
+            <UI.Text
+              id={`${id}-instructions`}
+              lines={longInstructions && !instructionsOpen ? 6 : undefined}
+            >
+              {instructions}
+            </UI.Text>
+            {longInstructions && (
+              <UI.Button
+                variant="text"
+                aria-expanded={instructionsOpen}
+                aria-controls={`${id}-instructions`}
+                onClick={() => setInstructionsOpen((open) => !open)}
+              >
+                {instructionsOpen
+                  ? t("core.actions.showLess")
+                  : t("core.actions.showAll")}
+              </UI.Button>
+            )}
+          </UI.Stack>
+        )}
       <UI.Stack gap="tight">
         <UI.Text variant="strong">{fromLabel}</UI.Text>
         <UI.Text>
@@ -66,11 +112,21 @@ export function SeatHandover(
             ? firstVisitText
             : route.fromSummary ?? ""}
         </UI.Text>
-        {previousHref !== null && route.fromSeatTitle !== null && (
-          <UI.Link href={previousHref} variant="sentence">
-            {t("tasks.seatHandover.seeWrote", { seat: route.fromSeatTitle })}
-          </UI.Link>
-        )}
+        {route.fromSeatTitle !== null && route.fromDocuments.length > 0
+          ? route.fromDocuments.map((document) => (
+            <UI.Link
+              key={document.artifactId}
+              href={documentHref(document)}
+              variant="sentence"
+            >
+              {document.name}
+            </UI.Link>
+          ))
+          : previousHref !== null && route.fromSeatTitle !== null && (
+            <UI.Link href={previousHref} variant="sentence">
+              {t("tasks.seatHandover.seeWrote", { seat: route.fromSeatTitle })}
+            </UI.Link>
+          )}
       </UI.Stack>
       {route.deciding && (
         <UI.InlineNotice tone="information">

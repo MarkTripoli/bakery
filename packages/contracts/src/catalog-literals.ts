@@ -1437,6 +1437,7 @@ export type ContractOutputName =
   | "Approval"
   | "ApprovalDecider"
   | "ApprovalRoute"
+  | "ApprovalRouteDocument"
   | "ApprovalRouteHandoff"
   | "ApprovalRouteTarget"
   | "Artifact"

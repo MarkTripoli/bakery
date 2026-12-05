@@ -11,6 +11,7 @@ import {
   type WorkflowSemanticDocument,
 } from "@bakery/contracts/workflow-compiler";
 import { z } from "zod";
+import type { PgTransactionClient } from "../../platform/database.ts";
 
 export const PersonSeatStepInputSchema = z.object({
   route: HumanApprovalRouteSchema,
@@ -70,7 +71,22 @@ export type ApprovalRoute = {
   targets: { name: string; title: string; exit: boolean }[];
   handoff: HumanApprovalHandoff | null;
   deciders: { principalId: string; displayName: string }[];
+  fromDocuments: { artifactId: string; versionId: string; name: string }[];
 };
+
+export const PREVIOUS_DOCUMENT_LIMIT = 10;
+
+export const PreviousDocumentsSchema = z.array(
+  z.object({
+    artifactId: z.string().uuid().describe("UUID of the document."),
+    versionId: z.string().uuid().describe(
+      "UUID of the version the previous seat saved.",
+    ),
+    name: z.string().describe("The document's display name."),
+  }).strict().describe("One document the previous seat saved on its visit."),
+).max(PREVIOUS_DOCUMENT_LIMIT).describe(
+  "The documents the previous seat saved on the visit that handed the work in.",
+);
 
 export const ApprovalDecidersSchema = z.array(
   z.object({
@@ -86,6 +102,7 @@ export function approvalRouteOf(
   stored: unknown,
   handoff: unknown,
   deciders: unknown = [],
+  documents: unknown = [],
 ): ApprovalRoute | undefined {
   const parsed = PersonSeatStepInputSchema.safeParse(stored);
   if (stepKey === null || !parsed.success) return undefined;
@@ -108,5 +125,90 @@ export function approvalRouteOf(
     ].map((name) => ({ name, title: seatTitle(name), exit: ends.has(name) })),
     handoff: chosen.success ? chosen.data : null,
     deciders: ApprovalDecidersSchema.safeParse(deciders ?? []).data ?? [],
+    fromDocuments: route.fromSeat === undefined
+      ? []
+      : PreviousDocumentsSchema.safeParse(documents ?? []).data ?? [],
   };
+}
+
+export function decidersSql(question: string): string {
+  return `(select coalesce(jsonb_agg(person order by person ->> 'displayName',
+                             person ->> 'principalId'), '[]'::jsonb)
+     from (select jsonb_build_object('principalId', principal.id,
+                                     'displayName', principal.display_name)
+                    as person
+             from bakery.principals principal
+             join bakery.organization_memberships membership
+               on membership.principal_id = principal.id
+            where membership.organization_id = ${question}.organization_id
+              and membership.status = 'active'
+              and ${question}.step_key is not null
+              and ${question}.audience ->> 'type' = 'principals'
+              and ${question}.audience -> 'principalIds' ? principal.id::text
+            order by principal.display_name, principal.id
+            limit 10) named)`;
+}
+
+export async function withSeatDeciders<
+  Step extends { id: string; status: string },
+>(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  steps: Step[],
+): Promise<(Step & { waitingFor?: ApprovalRoute["deciders"] })[]> {
+  const waiting = steps.filter((step) => step.status === "waiting")
+    .map((step) => step.id);
+  if (waiting.length === 0) return steps;
+  const found = await transaction.query<{ id: string; deciders: unknown }>(
+    `select step.id, ${decidersSql("question")} as deciders
+       from bakery.run_steps step
+       join bakery.questions question
+         on question.organization_id = step.organization_id
+        and question.id::text = step.dispatch #>> '{wait,approvalId}'
+      where step.organization_id = $1 and step.id = any($2::uuid[])
+        and question.decision is null`,
+    [organizationId, waiting],
+  );
+  const byStep = new Map(
+    found.rows.map((row) => [
+      row.id,
+      ApprovalDecidersSchema.safeParse(row.deciders).data ?? [],
+    ]),
+  );
+  return steps.map((step) => {
+    const deciders = byStep.get(step.id) ?? [];
+    return deciders.length === 0 ? step : { ...step, waitingFor: deciders };
+  });
+}
+
+export function previousDocumentsSql(question: string): string {
+  return `(select coalesce(jsonb_agg(document order by document ->> 'name',
+                             document ->> 'artifactId'), '[]'::jsonb)
+     from (select distinct on (artifact.id)
+                  jsonb_build_object('artifactId', artifact.id,
+                                     'versionId', saved.id,
+                                     'name', artifact.name) as document
+             from bakery.run_steps seat
+             join bakery.run_steps previous
+               on previous.organization_id = seat.organization_id
+              and previous.run_id = seat.run_id
+              and previous.step_key =
+                    substring(${question}.step_key from '^(.*)@[0-9]+[.][^.@]+$')
+                    || '@' ||
+                    (substring(${question}.step_key
+                               from '@([0-9]+)[.][^.@]+$')::integer - 1)
+                    || '.' || (seat.input #>> '{route,fromSeat}')
+             join bakery.artifact_versions saved
+               on saved.organization_id = previous.organization_id
+              and saved.run_step_id = previous.id
+             join bakery.artifacts artifact
+               on artifact.organization_id = saved.organization_id
+              and artifact.id = saved.artifact_id
+            where seat.organization_id = ${question}.organization_id
+              and seat.run_id = ${question}.run_id
+              and seat.dispatch #>> '{wait,approvalId}' = ${question}.id::text
+              and ${question}.step_key is not null
+              and artifact.artifact_type <> 'log'
+            order by artifact.id, saved.created_at desc, saved.id desc
+            limit ${PREVIOUS_DOCUMENT_LIMIT}) saved_documents)`;
 }

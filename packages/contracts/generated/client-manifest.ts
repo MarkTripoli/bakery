@@ -46779,6 +46779,32 @@ export const clientManifest = {
                   }
                 },
                 "additionalProperties": false
+              },
+              "waitingFor": {
+                "description": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise. RunStep.waitingFor must contain at most 10 items.",
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "principalId": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "UUID of the person."
+                    },
+                    "displayName": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The person's display name in this organization."
+                    }
+                  },
+                  "required": [
+                    "principalId",
+                    "displayName"
+                  ],
+                  "additionalProperties": false,
+                  "description": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -65748,6 +65774,32 @@ export const clientManifest = {
             }
           },
           "additionalProperties": false
+        },
+        "waitingFor": {
+          "description": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise. RunStep.waitingFor must contain at most 10 items.",
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "principalId": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "UUID of the person."
+              },
+              "displayName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The person's display name in this organization."
+              }
+            },
+            "required": [
+              "principalId",
+              "displayName"
+            ],
+            "additionalProperties": false,
+            "description": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -109171,6 +109223,39 @@ export const clientManifest = {
                 "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task. Each array item follows this format."
               },
               "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
+            },
+            "fromDocuments": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "artifactId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "UUID of the document, to open it on its task."
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "UUID of the version that visit saved."
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The document's display name."
+                  }
+                },
+                "required": [
+                  "artifactId",
+                  "versionId",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "description": "The documents the previous seat saved on the visit that handed the work in, newest version of each, by name, at most 10; empty on the first visit or when it saved none. Each array item follows this format."
+              },
+              "description": "The documents the previous seat saved on the visit that handed the work in, newest version of each, by name, at most 10; empty on the first visit or when it saved none."
             }
           },
           "required": [
@@ -109183,7 +109268,8 @@ export const clientManifest = {
             "fromStepKey",
             "targets",
             "handoff",
-            "deciders"
+            "deciders",
+            "fromDocuments"
           ],
           "additionalProperties": false
         },
@@ -110121,6 +110207,39 @@ export const clientManifest = {
                       "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task. Each array item follows this format."
                     },
                     "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
+                  },
+                  "fromDocuments": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "artifactId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "UUID of the document, to open it on its task."
+                        },
+                        "versionId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                          "description": "UUID of the version that visit saved."
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "The document's display name."
+                        }
+                      },
+                      "required": [
+                        "artifactId",
+                        "versionId",
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The documents the previous seat saved on the visit that handed the work in, newest version of each, by name, at most 10; empty on the first visit or when it saved none. Each array item follows this format."
+                    },
+                    "description": "The documents the previous seat saved on the visit that handed the work in, newest version of each, by name, at most 10; empty on the first visit or when it saved none."
                   }
                 },
                 "required": [
@@ -110133,7 +110252,8 @@ export const clientManifest = {
                   "fromStepKey",
                   "targets",
                   "handoff",
-                  "deciders"
+                  "deciders",
+                  "fromDocuments"
                 ],
                 "additionalProperties": false
               },

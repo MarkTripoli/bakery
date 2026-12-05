@@ -8,6 +8,7 @@ import { sendDueRequestSlackMessages } from "../../apps/server/src/modules/work/
 import {
   SLACK_PRESS_NO_PERMISSION,
   SLACK_PRESS_NOT_LINKED,
+  SLACK_PRESS_TAKE_TURN,
 } from "../../apps/server/src/modules/work/request-slack-press.ts";
 import { linkSlackIdentity } from "../../apps/server/src/modules/integrations/slack-identity-links.ts";
 import {
@@ -323,10 +324,28 @@ async function worldIn(o: Awaited<ReturnType<typeof open>>) {
       ...other,
     });
   };
+  const seatTurn = async (approvalId: string) => {
+    await pg.query(
+      `insert into bakery.run_steps (
+         organization_id, run_id, step_key, position, iteration, status,
+         input, dispatch
+       ) values ($1, $2, 'team@2.reviewer', 1, 1, 'waiting', $3::jsonb, $4::jsonb)`,
+      [
+        f.organizationId,
+        run.runId,
+        JSON.stringify({
+          route: { seat: "reviewer", handsTo: ["writer", "done"] },
+          exits: ["done"],
+        }),
+        JSON.stringify({ wait: { approvalId } }),
+      ],
+    );
+  };
   return {
     f,
     recipientId,
     secondId,
+    seatTurn,
     strangerId,
     viewerId,
     pg,
@@ -673,6 +692,39 @@ Deno.test("a viewer not asked to approve still gets the no-permission note", asy
         (note.body as Ephemeral).text
       ),
       [SLACK_PRESS_NO_PERMISSION],
+    );
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("a person's team turn in Slack offers Take your turn and Reject, and an Approve press decides nothing", async () => {
+  const w = await world();
+  try {
+    assert((await w.link(w.recipientId, RECIPIENT)).ok);
+    const asked = await w.ask();
+    await w.seatTurn(asked.approvalId);
+    await w.deliver();
+    const posted = w.sentTo("/api/chat.postMessage")[0]!.body as {
+      blocks: { type: string; elements?: { action_id: string }[] }[];
+    };
+    assertEquals(
+      posted.blocks[1]!.elements!.map((element) => element.action_id),
+      ["take_turn", "reject"],
+    );
+    const response = await w.press({
+      requestId: w.requestOf(asked),
+      action: "approve",
+      userId: RECIPIENT,
+    });
+    assertEquals(response.status, 200);
+    assertEquals((await w.approval(asked.approvalId)).status, "open");
+    assertEquals(await w.decisions(asked.approvalId), []);
+    assertEquals(
+      w.sentTo("/api/chat.postEphemeral").map((note) =>
+        (note.body as Ephemeral).text
+      ),
+      [SLACK_PRESS_TAKE_TURN],
     );
   } finally {
     await w.finish();

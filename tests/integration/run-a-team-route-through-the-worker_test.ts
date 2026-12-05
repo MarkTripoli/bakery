@@ -668,11 +668,32 @@ Deno.test({
           fromStepKey: "team@1.writer",
           targets: [
             { name: "writer", title: "Writer", exit: false },
-            { name: "escalate", title: "Escalate", exit: false },
             { name: "done", title: "Done", exit: true },
           ],
           handoff: null,
+          fromDocuments: [],
         });
+        const steps = await expectJson<{
+          items: { stepKey: string; waitingFor?: unknown }[];
+        }>(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/runs/${team.runId}/steps?limit=100`,
+          ),
+          200,
+        );
+        assertEquals(
+          steps.items.find((step) => step.stepKey === "team@2.reviewer")
+            ?.waitingFor,
+          deciders,
+        );
+        assertEquals(
+          steps.items.find((step) => step.stepKey === "team@1.writer")
+            ?.waitingFor,
+          undefined,
+        );
         const decide = (body: Record<string, unknown>) =>
           apiCall(
             fixture,

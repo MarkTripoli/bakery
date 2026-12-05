@@ -21,7 +21,11 @@ import type { ApprovedPlanForInstructions } from "@bakery/contracts/workflow-pre
 import type { PlanRevisionBody } from "./plan-revisions.ts";
 import { lockConversationScope } from "./postgres.ts";
 import { decideHumanApproval } from "../work/human-approval-store.ts";
-import { approvalRouteOf } from "../work/person-seat.ts";
+import {
+  approvalRouteOf,
+  decidersSql,
+  previousDocumentsSql,
+} from "../work/person-seat.ts";
 import {
   AgentPower,
   assertAgentMayExercise,
@@ -80,6 +84,7 @@ type ApprovalRow = {
   answer_handoff: unknown;
   seat_input: unknown;
   deciders: unknown;
+  from_documents: unknown;
 };
 
 /**
@@ -106,21 +111,8 @@ const COLUMNS = `q.id, q.kind, q.conversation_id, q.task_id, q.turn_id,
     where step.organization_id = q.organization_id and step.run_id = q.run_id
       and step.dispatch #>> '{wait,approvalId}' = q.id::text
     limit 1) as seat_input,
-  (select coalesce(jsonb_agg(person order by person ->> 'displayName',
-                             person ->> 'principalId'), '[]'::jsonb)
-     from (select jsonb_build_object('principalId', principal.id,
-                                     'displayName', principal.display_name)
-                    as person
-             from bakery.principals principal
-             join bakery.organization_memberships membership
-               on membership.principal_id = principal.id
-            where membership.organization_id = q.organization_id
-              and membership.status = 'active'
-              and q.step_key is not null
-              and q.audience ->> 'type' = 'principals'
-              and q.audience -> 'principalIds' ? principal.id::text
-            order by principal.display_name, principal.id
-            limit 10) named) as deciders`;
+  ${decidersSql("q")} as deciders,
+  ${previousDocumentsSql("q")} as from_documents`;
 
 function iso(value: Date | string): string {
   return value instanceof Date
@@ -144,6 +136,7 @@ export function toApproval(row: ApprovalRow, mayDecide: boolean) {
     row.seat_input,
     row.answer_handoff,
     row.deciders,
+    row.from_documents,
   );
   return contractSchemas.Approval.parse({
     id: row.id,

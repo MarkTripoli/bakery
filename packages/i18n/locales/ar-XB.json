@@ -9077,7 +9077,6 @@
   "tasks.run.activity.reason.ownRun": "⟪an agent can't steer its own run⟫",
   "tasks.run.activity.reason.reviewer": "⟪the workflow doesn't let agents steer a reviewer⟫",
   "tasks.run.activity.steeredLabel": "⟪Steered⟫",
-  "library.editor.team.notice": "⟪Runs can't start this team yet. Make every seat an agent.⟫",
   "tasks.run.line.seatCapped": "⟪Raise the seat's limit, then send a message with Ask agent to start a new run.⟫",
   "tasks.timeline.seatCapped": "⟪Reached its limit before handing the work on. Raise the seat's limit, then send a message with Ask agent to start a new run.⟫",
   "shell.states.areaOffline": "⟪You’re offline. This loads when the connection is back.⟫",
@@ -9415,5 +9414,9 @@
   "tasks.seatHandover.endRunButton": "⟪End the run⟫",
   "tasks.seatHandover.endsRun": "⟪Request changes and Reject end the run.⟫",
   "tasks.seatHandover.targetRequired": "⟪Choose where the work goes next.⟫",
-  "tasks.seatHandover.summaryRequired": "⟪Write what you're handing over.⟫"
+  "tasks.seatHandover.summaryRequired": "⟪Write what you're handing over.⟫",
+  "tasks.seatHandover.announceHandedOver": "⟪Handed over to {target}.⟫",
+  "tasks.seatHandover.announceEnded": "⟪The run ended.⟫",
+  "library.editor.team.notice": "⟪Runs can't start this team yet. Make each seat an agent or a person.⟫",
+  "tasks.seatHandover.instructions": "⟪Your instructions⟫"
 }

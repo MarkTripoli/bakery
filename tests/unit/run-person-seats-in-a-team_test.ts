@@ -1,4 +1,15 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "@std/assert";
+import {
+  INTERPRETER_REVISIONS,
+  type StepRecord,
+  WorkflowInterpreterError,
+} from "../../packages/contracts/src/workflow-interpreter/mod.ts";
+import {
+  compiled,
+  completed,
+  type Dispatch,
+  drive,
+} from "../helpers/workflow-interpreter.ts";
 import {
   HumanApprovalInputSchema,
   refuseApprovalHandoff,
@@ -12,7 +23,7 @@ import {
 
 const visit = {
   seat: "reviewer",
-  handsTo: ["writer", "done", "escalate"],
+  handsTo: ["writer", "done"],
   fromSeat: "writer",
   fromSummary: "Draft is in drafts/plan.md.",
 };
@@ -112,11 +123,11 @@ Deno.test("the approval read lists seats, then exits, with what came in", () => 
     fromStepKey: "team@1.writer",
     targets: [
       { name: "writer", title: "Writer", exit: false },
-      { name: "escalate", title: "Escalate", exit: false },
       { name: "done", title: "Done", exit: true },
     ],
     handoff: null,
     deciders: [],
+    fromDocuments: [],
   });
   assertEquals(
     approvalRouteOf("team@2.reviewer", stored, { to: "done", summary: "Ok." })
@@ -154,4 +165,75 @@ Deno.test("a deciding first visit offers only exits and came from the task", () 
   assertEquals(route?.fromSeat, null);
   assertEquals(route?.fromStepKey, null);
   assertEquals(route?.targets, [{ name: "done", title: "Done", exit: true }]);
+});
+
+const newestRevision = INTERPRETER_REVISIONS[
+  String(Math.max(...Object.keys(INTERPRETER_REVISIONS).map(Number)))
+]!;
+
+const personTeam = {
+  id: "team",
+  route: {
+    entry: "writer",
+    maxHops: 4,
+    exits: ["done"],
+    seats: [
+      { id: "writer", uses: "workflow.noop", handsTo: ["reviewer"] },
+      {
+        id: "reviewer",
+        uses: "human.approval",
+        with: { prompt: "Review the draft." },
+        handsTo: ["writer", "done"],
+      },
+    ],
+  },
+};
+
+const handTo =
+  (targets: string[]) =>
+  (_step: Dispatch, trace: readonly string[]): StepRecord =>
+    completed({ handoff: { to: targets[trace.length - 1]!, summary: "Go." } });
+
+Deno.test("a person's seat is offered its own targets and never escalate", async () => {
+  const document = await compiled([personTeam]);
+  const run = drive(document, handTo(["reviewer", "done"]), {}, newestRevision);
+  const reviewer = run.dispatched[1]!;
+  assert(reviewer.kind === "action");
+  assertEquals(
+    (reviewer.input as { route: { handsTo: string[] } }).route.handsTo,
+    ["done", "writer"],
+  );
+  const writer = run.dispatched[0]!;
+  assert(writer.kind === "action");
+  assertEquals(
+    (writer.input as { route: { handsTo: string[] } }).route.handsTo,
+    ["reviewer", "escalate"],
+  );
+  const error = assertThrows(() =>
+    drive(document, handTo(["reviewer", "escalate"]), {}, newestRevision)
+  );
+  assert(error instanceof WorkflowInterpreterError);
+  assertEquals(error.code, "route_handoff_invalid");
+});
+
+Deno.test("the approval read lists what the previous seat saved, never on the first visit", () => {
+  const saved = [{
+    artifactId: "6f1e2d3c-4b5a-4968-8776-655443322110",
+    versionId: "7f1e2d3c-4b5a-4968-8776-655443322110",
+    name: "Export plan",
+  }];
+  const stored = personSeatStepInput("team@2.reviewer", visit, snapshot);
+  assertEquals(
+    approvalRouteOf("team@2.reviewer", stored, null, [], saved)?.fromDocuments,
+    saved,
+  );
+  const first = personSeatStepInput(
+    "team@1.reviewer",
+    { seat: "reviewer", handsTo: ["writer", "done"] },
+    snapshot,
+  );
+  assertEquals(
+    approvalRouteOf("team@1.reviewer", first, null, [], saved)?.fromDocuments,
+    [],
+  );
 });

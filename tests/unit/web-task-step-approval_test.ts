@@ -140,6 +140,7 @@ function seatRoute(deciding: boolean) {
     ],
     handoff: null,
     deciders: [],
+    fromDocuments: [],
   };
 }
 

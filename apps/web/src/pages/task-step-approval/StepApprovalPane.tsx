@@ -132,7 +132,16 @@ export function StepApprovalPane(
       to: target,
       summary: summary.trim(),
     });
-    if (result === "idle") onDecided("approve", null);
+    if (result !== "idle") return;
+    const chosen = handoverChoices(route).find((choice) =>
+      choice.name === target
+    );
+    onDecided(
+      "approve",
+      chosen === undefined || chosen.exit
+        ? t("tasks.seatHandover.announceEnded")
+        : t("tasks.seatHandover.announceHandedOver", { target: chosen.title }),
+    );
   };
   const endsRun = route !== null &&
     handoverChoices(route).some((choice) =>
@@ -227,7 +236,10 @@ export function StepApprovalPane(
             <SeatHandover
               id={id}
               route={route}
-              firstVisitText={description?.trim() || approval.prompt}
+              firstVisitText={description?.trim() ?? ""}
+              instructions={approval.prompt}
+              documentHref={(document) =>
+                `/tasks/${taskId}/artifacts/${document.artifactId}?version=${document.versionId}`}
               previousHref={(() => {
                 const stepId = visitStepId(read.steps, route.fromStepKey);
                 return stepId === null

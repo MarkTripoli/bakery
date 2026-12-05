@@ -7,6 +7,7 @@ import {
 import {
   readSlackInteractionPayload,
   readSlackPress,
+  SLACK_PRESS_TAKE_TURN,
   slackPressReply,
 } from "../../apps/server/src/modules/work/request-slack-press.ts";
 
@@ -200,5 +201,29 @@ Deno.test("each refusal has its exact reply", () => {
   assertEquals(
     reply({ kind: "decided", approvalId: REQUEST_ID }),
     null,
+  );
+});
+
+Deno.test("a person's team turn offers Take your turn and Reject, never Approve", () => {
+  const elements = buttons(
+    requestSlackBlocks(BASE_URL, { ...facts("approve"), personSeat: true }),
+  );
+  assertEquals(elements.map((button) => button.action_id), [
+    "take_turn",
+    "reject",
+  ]);
+  const [turn] = elements;
+  assertEquals(turn?.text.text, "Take your turn");
+  assertEquals(turn?.style, "primary");
+  assertEquals(turn?.value, undefined);
+  assertEquals(turn?.url?.startsWith(`${BASE_URL}/tasks/`), true);
+});
+
+Deno.test("an Approve press on a person's team turn asks them to take it in Bakery", () => {
+  assertEquals(
+    slackPressReply(BASE_URL, "0a0b0c0d-0e0f-4011-8213-141516171819", {
+      kind: "take_turn",
+    }),
+    { text: SLACK_PRESS_TAKE_TURN },
   );
 });

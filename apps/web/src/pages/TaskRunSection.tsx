@@ -319,6 +319,11 @@ export function TaskRunSection(
     : stepApproval.step
     ? stepTitle(t, stepApproval.step)
     : seatRoute.seatTitle;
+  const seatDeciders = waitingStep?.waitingFor ?? seatRoute?.deciders ?? [];
+  const unseenSeat = enabled && stepApproval.approval === null &&
+      waitingStep !== null && seatDeciders.length > 0
+    ? stepTitle(t, waitingStep)
+    : null;
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
   const recutStopped = stoppedAtRecutLimit(videoRead, run.data?.status);
   const stop = run.data?.status === "canceled"
@@ -526,19 +531,20 @@ export function TaskRunSection(
         </>
       );
     }
-    if (seatLabel !== null && online && waitingOnOthers) {
+    const othersSeat = waitingOnOthers ? seatLabel : unseenSeat;
+    if (othersSeat !== null && online) {
       return (
         <UI.Text data-placement="line">
-          {seatRoute !== null && seatRoute.deciders.length > 0
+          {seatDeciders.length > 0
             ? t("tasks.seatHandover.waitingFor", {
-              step: seatLabel,
+              step: othersSeat,
               person: formatList(
-                seatRoute.deciders.map((person) => person.displayName),
+                seatDeciders.map((person) => person.displayName),
                 locale,
                 { type: "disjunction" },
               ),
             })
-            : t("tasks.seatHandover.waitingOthers", { step: seatLabel })}
+            : t("tasks.seatHandover.waitingOthers", { step: othersSeat })}
         </UI.Text>
       );
     }

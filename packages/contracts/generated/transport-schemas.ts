@@ -23849,7 +23849,8 @@ const transportSchemas = {
         "version",
         "handoffManifest",
         "passes",
-        "review"
+        "review",
+        "waitingFor"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -23867,7 +23868,8 @@ const transportSchemas = {
         "version": "integer",
         "handoffManifest": "RunStepHandoffManifest|null",
         "passes": "StepPass[]",
-        "review": "StepReview"
+        "review": "StepReview",
+        "waitingFor": "ApprovalDecider[]"
       },
       "nullableFields": [
         "output",
@@ -23893,15 +23895,20 @@ const transportSchemas = {
         "version": "Optimistic-concurrency version used when updating the record.",
         "handoffManifest": "The newest handoff manifest an attempt of this step saved, so a reader can tell the step has somewhere to continue from; null until one is saved. Read the whole manifest with GET /v1/handoff-manifests/{id}.",
         "passes": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say.",
-        "review": "Present when the step ran in a reviewer's session; absent for any other step."
+        "review": "Present when the step ran in a reviewer's session; absent for any other step.",
+        "waitingFor": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise."
       },
       "optionalFields": [
         "passes",
-        "review"
+        "review",
+        "waitingFor"
       ],
       "fieldBounds": {
         "passes": {
           "maxItems": 8
+        },
+        "waitingFor": {
+          "maxItems": 10
         }
       }
     },
@@ -42921,7 +42928,8 @@ const transportSchemas = {
         "fromStepKey",
         "targets",
         "handoff",
-        "deciders"
+        "deciders",
+        "fromDocuments"
       ],
       "fieldTypes": {
         "seat": "string",
@@ -42933,7 +42941,8 @@ const transportSchemas = {
         "fromStepKey": "string|null",
         "targets": "ApprovalRouteTarget[]",
         "handoff": "ApprovalRouteHandoff|null",
-        "deciders": "ApprovalDecider[]"
+        "deciders": "ApprovalDecider[]",
+        "fromDocuments": "ApprovalRouteDocument[]"
       },
       "optionalFields": [],
       "nullableFields": [
@@ -42954,7 +42963,28 @@ const transportSchemas = {
         "fromStepKey": "Run step key of the previous seat's visit, so a reader can list its documents; null on the first visit.",
         "targets": "Where the person may send the work, seats first in route order and then exits.",
         "handoff": "The handoff the person chose, once decided; null while open.",
-        "deciders": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
+        "deciders": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task.",
+        "fromDocuments": "The documents the previous seat saved on the visit that handed the work in, newest version of each, by name, at most 10; empty on the first visit or when it saved none."
+      }
+    },
+    "ApprovalRouteDocument": {
+      "fields": [
+        "artifactId",
+        "versionId",
+        "name"
+      ],
+      "fieldTypes": {
+        "artifactId": "uuid",
+        "versionId": "uuid",
+        "name": "string"
+      },
+      "optionalFields": [],
+      "nullableFields": [],
+      "description": "One document the previous seat saved on the visit that handed the work in.",
+      "fieldDescriptions": {
+        "artifactId": "UUID of the document, to open it on its task.",
+        "versionId": "UUID of the version that visit saved.",
+        "name": "The document's display name."
       }
     },
     "ApprovalDecider": {
