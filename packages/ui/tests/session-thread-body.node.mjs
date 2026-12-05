@@ -100,3 +100,32 @@ test("a folded turn's failed reason stays danger tone; no later rule mutes it", 
     ["var(--color-fg-muted)"],
   );
 });
+
+function rulesOf(selector) {
+  const css = readFileSync(
+    new URL("../src/collaboration.css", import.meta.url),
+    "utf8",
+  );
+  return [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+    .filter(([, selectors]) =>
+      selectors.split(",").some((each) => each.trim() === selector)
+    )
+    .map(([, , body]) => body);
+}
+
+test("jump to latest floats 16px above the edge as a raised secondary button", () => {
+  const [jump] = rulesOf(".ui-session-thread__jump");
+  assert.match(jump, /inset-block-end: var\(--space-4\);/);
+  assert.match(jump, /position: sticky;/);
+  const [button] = rulesOf(".ui-session-thread__jump .ui-button");
+  assert.match(button, /box-shadow: var\(--shadow-subtle\);/);
+  assert.match(button, /min-block-size: var\(--target-min\);/);
+  const source = readFileSync(
+    new URL("../src/organisms/SessionThread.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    source,
+    /<Button variant="secondary" onClick=\{jumpToLatest\}>\s*<IconGlyph name="chevron-down" size="small" \/>/,
+  );
+});

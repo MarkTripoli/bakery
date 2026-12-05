@@ -531,7 +531,8 @@ export function SessionThread(
       {unseen > 0
         ? (
           <div className="ui-session-thread__jump">
-            <Button variant="quiet" onClick={jumpToLatest}>
+            <Button variant="secondary" onClick={jumpToLatest}>
+              <IconGlyph name="chevron-down" size="small" />
               {labels.jumpToLatest}
             </Button>
           </div>

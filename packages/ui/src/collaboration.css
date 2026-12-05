@@ -2329,9 +2329,16 @@ button.ui-activity-line__row:hover {
 
 .ui-session-thread__jump {
   display: flex;
-  inset-block-end: var(--space-2);
+  inset-block-end: var(--space-4);
   justify-content: center;
+  pointer-events: none;
   position: sticky;
+}
+
+.ui-session-thread__jump .ui-button {
+  box-shadow: var(--shadow-subtle);
+  min-block-size: var(--target-min);
+  pointer-events: auto;
 }
 
 /* Now line: the one polite live region, sitting above the composer. */
