@@ -1040,6 +1040,36 @@ Deno.test("a target takes only text files, keeps the file's type and names the a
     );
     assert(saved!.agentName);
 
+    const latest = {
+      id: notes.id,
+      currentVersionId: (await expectJson<{ items: { id: string }[] }>(
+        await apiCall(
+          fixture,
+          fixture,
+          "GET",
+          `/v1/storage/files/${notes.id}/versions`,
+        ),
+        200,
+      )).items[0]!.id,
+    };
+    const beside = await targetedTask(fixture, latest);
+    await runToPublish(fixture, await targetedTask(fixture, latest));
+    await runToPublish(fixture, beside);
+    const copied = await expectJson<Target>(
+      await saveTarget(
+        fixture,
+        beside,
+        "new_file",
+        (await readTarget(fixture, beside)).currentVersionId!,
+      ),
+      200,
+    );
+    const [copy] = await versionsOf(fixture, copied.savedFileId!);
+    assertEquals(
+      [copy!.mediaType, copy!.makerKind, copy!.agentName],
+      ["text/plain", "agent", saved!.agentName],
+    );
+
     const record = await fileHolding(fixture, jobs[2]!.versionId);
     const follow = await targetedTask(fixture, record);
     const damaged = await fixture.pgDatabase.query<{ id: string }>(

@@ -798,6 +798,7 @@ async function saveAsNewFile(
   }>,
 ): Promise<Readonly<{ fileId: string; versionId: string }>> {
   const names = candidateNames(input.file.name, fromTitle(input.taskTitle));
+  const result = await keepingType(caller, input.file, input.result);
   const { record } = input.file;
   if (record !== null) {
     const created = await createOwnedArtifact(caller, {
@@ -808,7 +809,7 @@ async function saveAsNewFile(
     const versionId = await commitOntoArtifact(caller, {
       record: created,
       currentVersionId: null,
-      source: input.result,
+      source: result,
       metadata: { sourceTaskId: input.taskId },
       blobStore: input.blobStore,
     });
@@ -835,7 +836,7 @@ async function saveAsNewFile(
     return await saveWorkingFile(caller, {
       path: `${folder}/${name}`,
       expectedVersion: undefined,
-      result: input.result,
+      result,
     });
   }
   throw new StandardError({
