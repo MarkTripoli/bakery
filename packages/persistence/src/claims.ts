@@ -562,7 +562,11 @@ export function createClaimsRepository(
               and writing_run.id = writing_step.run_id
             where writing_step.organization_id = jobs.organization_id
               and writing_step.id = jobs.run_step_id
-              and ${
+              and case
+                when ${
+          writtenFolderSql("writing_step.step_key", "writing_run.snapshot")
+        } is null then false
+                else ${
           otherLiveFolderWriterSql(
             "jobs.organization_id",
             `array[${
@@ -571,6 +575,7 @@ export function createClaimsRepository(
             "writing_step.id",
           )
         }
+              end
          )
          and ($3::text[] is null or action = any($3::text[]))
          and (
