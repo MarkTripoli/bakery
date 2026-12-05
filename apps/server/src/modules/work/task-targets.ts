@@ -787,17 +787,41 @@ async function saveWorkingFile(
   return { fileId: saved.id, versionId: saved.currentVersionId! };
 }
 
+async function typedAsCopy(
+  caller: Caller,
+  file: TargetFile,
+  baseVersionId: string,
+  result: FileVersion,
+): Promise<FileVersion> {
+  if (!takesTextChange(result.mediaType)) return result;
+  for (const versionId of [file.currentVersionId, baseVersionId]) {
+    if (versionId === null) continue;
+    const mediaType = (await fileVersion(caller, file, versionId))?.mediaType;
+    if (mediaType !== undefined && takesTextChange(mediaType)) {
+      return { ...result, mediaType };
+    }
+  }
+  return result;
+}
+
 async function saveAsNewFile(
   caller: Caller,
   input: Readonly<{
     taskId: string;
     taskTitle: string;
     file: TargetFile;
+    baseVersionId: string;
     result: FileVersion;
     blobStore: OrganizationBlobStore | undefined;
   }>,
 ): Promise<Readonly<{ fileId: string; versionId: string }>> {
   const names = candidateNames(input.file.name, fromTitle(input.taskTitle));
+  const result = await typedAsCopy(
+    caller,
+    input.file,
+    input.baseVersionId,
+    input.result,
+  );
   const { record } = input.file;
   if (record !== null) {
     const created = await createOwnedArtifact(caller, {
@@ -808,7 +832,7 @@ async function saveAsNewFile(
     const versionId = await commitOntoArtifact(caller, {
       record: created,
       currentVersionId: null,
-      source: input.result,
+      source: result,
       metadata: { sourceTaskId: input.taskId },
       blobStore: input.blobStore,
     });
@@ -835,7 +859,7 @@ async function saveAsNewFile(
     return await saveWorkingFile(caller, {
       path: `${folder}/${name}`,
       expectedVersion: undefined,
-      result: input.result,
+      result,
     });
   }
   throw new StandardError({
@@ -980,25 +1004,29 @@ async function wasRemoved(caller: Caller, fileId: string): Promise<boolean> {
   return kept.rows.length === 0;
 }
 
-async function visibleTarget(
-  caller: Caller,
-  fileId: string,
-): Promise<TargetFile | null> {
+type TaskTargetFileState = z.infer<
+  typeof contractSchemas.TaskTarget
+>["fileState"];
+
+type SeenTarget = TargetFile | "removed" | "hidden";
+
+async function seenTarget(caller: Caller, fileId: string): Promise<SeenTarget> {
   const file = await fileEvenTrashed(caller, fileId, "view");
-  if (file || await wasRemoved(caller, fileId)) return file;
-  throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  if (file) return file;
+  return await wasRemoved(caller, fileId) ? "removed" : "hidden";
 }
 
-function fileState(file: TargetFile | null): "present" | "trashed" | "removed" {
-  if (!file) return "removed";
-  return file.trashed ? "trashed" : "present";
+function fileState(seen: SeenTarget): TaskTargetFileState {
+  if (typeof seen === "string") return seen;
+  return seen.trashed ? "trashed" : "present";
 }
 
 async function targetView(
   caller: Caller,
   target: TargetRow,
 ): Promise<z.infer<typeof contractSchemas.TaskTarget>> {
-  const file = await visibleTarget(caller, target.file_id);
+  const seen = await seenTarget(caller, target.file_id);
+  const file = typeof seen === "string" ? null : seen;
   const base = file
     ? await fileVersion(caller, file, target.base_version_id)
     : null;
@@ -1015,7 +1043,7 @@ async function targetView(
   return contractSchemas.TaskTarget.parse({
     fileId: target.file_id,
     fileName: file?.name ?? null,
-    fileState: fileState(file),
+    fileState: fileState(seen),
     baseVersionId: target.base_version_id,
     baseRevision: base?.revision ?? null,
     currentVersionId,
@@ -1069,11 +1097,16 @@ export async function saveTaskTarget(
       params: { reason: "target_not_waiting" },
     });
   }
-  const seen = await visibleTarget(caller, target.file_id);
-  if (!seen || seen.trashed) {
+  const seen = await seenTarget(caller, target.file_id);
+  if (seen === "hidden") {
+    throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  }
+  if (seen === "removed" || seen.trashed) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: seen ? "target_trashed" : "target_removed" },
+      params: {
+        reason: seen === "removed" ? "target_removed" : "target_trashed",
+      },
     });
   }
   const file = await targetFile(caller, target.file_id, "edit");
@@ -1097,7 +1130,11 @@ export async function saveTaskTarget(
   }
   const request = { taskId: task.id, file, result, blobStore };
   const saved = input.saveAs === "new_file"
-    ? await saveAsNewFile(caller, { ...request, taskTitle: task.title })
+    ? await saveAsNewFile(caller, {
+      ...request,
+      taskTitle: task.title,
+      baseVersionId: target.base_version_id,
+    })
     : await saveAsNextVersion(caller, request);
   await markSaved(caller, task.id, target.result_version_id, saved);
   return await targetView(

@@ -140924,7 +140924,7 @@ export const clientManifest = {
             {
               "type": "string",
               "maxLength": 65536,
-              "description": "The target file's current name; null once the file has been permanently removed."
+              "description": "The target file's current name; null once the file has been permanently removed, or when the reader cannot view it."
             },
             {
               "type": "null",
@@ -140938,9 +140938,10 @@ export const clientManifest = {
           "enum": [
             "present",
             "trashed",
-            "removed"
+            "removed",
+            "hidden"
           ],
-          "description": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed."
+          "description": "present, trashed, removed or hidden. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed. hidden means the reader can see the task but not the file."
         },
         "baseVersionId": {
           "type": "string",
@@ -140969,7 +140970,7 @@ export const clientManifest = {
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "The version the file shows now; null when it has none or the file has been removed."
+              "description": "The version the file shows now; null when it has none, the file has been removed or the reader cannot view it."
             },
             {
               "type": "null",

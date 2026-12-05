@@ -10,7 +10,7 @@ export type TaskTargetSource = Readonly<{
 export type TaskTargetWriter = Readonly<{
   agent_write: true;
   agent_name: string | null;
-  session_id: string;
+  session_id: string | null;
   attempt_id: string | null;
 }>;
 
@@ -18,6 +18,7 @@ type SourceRow = Readonly<{
   version_id: string;
   task_id: string;
   title: string;
+  task_readable: boolean;
   session_id: string | null;
   attempt_id: string | null;
   agent_name: string | null;
@@ -28,9 +29,16 @@ function writerOf(row: SourceRow | undefined): TaskTargetWriter | null {
   return {
     agent_write: true,
     agent_name: row.agent_name,
-    session_id: row.session_id,
-    attempt_id: row.attempt_id,
+    session_id: row.task_readable ? row.session_id : null,
+    attempt_id: row.task_readable ? row.attempt_id : null,
   };
+}
+
+function sourceTaskOf(row: SourceRow | undefined): TaskTargetSource {
+  if (!row?.task_readable) {
+    return { sourceTaskId: null, sourceTaskTitle: null };
+  }
+  return { sourceTaskId: row.task_id, sourceTaskTitle: row.title };
 }
 
 export async function taskTargetSources(
@@ -48,7 +56,8 @@ export async function taskTargetSources(
   const found = await transaction.query<SourceRow>(
     `select target.saved_version_id as version_id, task.id as task_id,
             task.title, result.agent_session_id as session_id,
-            result.attempt_id, definition.name as agent_name
+            result.attempt_id, definition.name as agent_name,
+            coalesce((${reach.sql}), false) as task_readable
        from bakery.task_targets target
        join bakery.tasks task
          on task.organization_id = target.organization_id
@@ -66,18 +75,12 @@ export async function taskTargetSources(
          on definition.organization_id = version.organization_id
         and definition.id = version.agent_id
       where target.organization_id = $1
-        and target.saved_version_id = any($2::uuid[]) and ${reach.sql}`,
+        and target.saved_version_id = any($2::uuid[])`,
     [organizationId, versionIds, ...reach.values],
   );
   const byVersion = new Map(found.rows.map((row) => [row.version_id, row]));
   return (versionId) => {
     const row = byVersion.get(versionId);
-    return {
-      source: {
-        sourceTaskId: row?.task_id ?? null,
-        sourceTaskTitle: row?.title ?? null,
-      },
-      writer: writerOf(row),
-    };
+    return { source: sourceTaskOf(row), writer: writerOf(row) };
   };
 }

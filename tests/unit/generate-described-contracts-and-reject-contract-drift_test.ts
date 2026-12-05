@@ -886,6 +886,9 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const approvedBases = [
     "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1",
   ];
+  const targetAcceptBase = "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1";
+  const targetAcceptDigest =
+    "sha256:4b0846ab5807d8101185570d04a828060ef9212a8ff46f13539856a274b50f26";
   const fileChangeBase = "2441f797a8ad917db36f69b26395dd644a6cc711";
   const fileChangeDigest =
     "sha256:d026c4603b1b4be29cf2b68e2395a47591bcb3b46fd16dec0c8dc7beec615355";
@@ -1016,7 +1019,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:4b0846ab5807d8101185570d04a828060ef9212a8ff46f13539856a274b50f26";
+    "sha256:5f4ee0bcc9c6cfc3a656024243d5ec3fbaa186db2945b4ba030572423a40df17";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1464,6 +1467,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    targetAccept,
     fileChange,
     presetTarget,
     givenFoldersOntoTarget,
@@ -1512,6 +1516,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      targetAccept,
       fileChange,
       presetTarget,
       givenFoldersOntoTarget,
@@ -1563,6 +1568,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[targetAcceptBase], targetAcceptDigest],
       [[fileChangeBase], fileChangeDigest],
       [[presetTargetBase], presetTargetDigest],
       [[givenFoldersOntoTargetBase], givenFoldersOntoTargetDigest],
