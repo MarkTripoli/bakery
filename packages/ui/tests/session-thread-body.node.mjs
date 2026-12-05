@@ -113,15 +113,70 @@ function rulesOf(selector) {
     .map(([, , body]) => body);
 }
 
+function paddingValues(value) {
+  const values = [""];
+  let depth = 0;
+  for (const char of value.trim()) {
+    if (char === " " && depth === 0) {
+      values.push("");
+      continue;
+    }
+    if (char === "(") depth += 1;
+    if (char === ")") depth -= 1;
+    values[values.length - 1] += char;
+  }
+  return values;
+}
+
+const escaped = (value) => value.replace(/[()*+.$]/g, "\\$&");
+
 test("jump to latest sits on a solid band at the visible bottom, its button 16px up, so no thread content shows under it", () => {
   const [jump] = rulesOf(".ui-session-thread__jump");
   assert.match(jump, /position: sticky;/);
-  assert.match(jump, /inset-block-end: 0;/);
   assert.match(jump, /padding-block: var\(--space-4\);/);
   assert.match(jump, /background: var\(--color-surface\);/);
   assert.match(jump, /justify-content: center;/);
   assert.doesNotMatch(jump, /pointer-events: none;/);
   assert.doesNotMatch(jump, /block-size: 0;/);
+  assert.match(
+    jump,
+    /inset-block-end: calc\(var\(--ui-scroll-pad-block-end, var\(--space-0\)\) \* -1\);/,
+  );
+  assert.match(
+    jump,
+    /margin-block-end: calc\(var\(--ui-scroll-pad-block-end, var\(--space-0\)\) \* -1\);/,
+  );
+  assert.match(
+    jump,
+    /margin-inline: calc\(var\(--ui-scroll-pad-inline, var\(--space-0\)\) \* -1\);/,
+  );
+  assert.match(
+    jump,
+    /padding-inline: var\(--ui-scroll-pad-inline, var\(--space-0\)\);/,
+  );
+  for (
+    const scroller of [
+      ".ui-task-detail__transcript",
+      ".ui-task-detail--conversation .ui-task-detail__transcript",
+      ".ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__transcript",
+    ]
+  ) {
+    const [body] = rulesOf(scroller);
+    const padding = paddingValues(
+      body.match(/(?:^|\s)padding: ([^;]+);/)[1],
+    );
+    const blockEnd =
+      padding[padding.length === 4 ? 2 : padding.length === 3 ? 2 : 0];
+    const inline = padding[padding.length === 1 ? 0 : 1];
+    assert.match(
+      body,
+      new RegExp(`--ui-scroll-pad-block-end: ${escaped(blockEnd)};`),
+    );
+    assert.match(
+      body,
+      new RegExp(`--ui-scroll-pad-inline: ${escaped(inline)};`),
+    );
+  }
   assert.deepEqual(
     rulesOf(".ui-session-thread:has(> .ui-session-thread__jump)"),
     [],
