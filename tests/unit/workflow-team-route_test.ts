@@ -10,6 +10,8 @@ import {
   onlyAfter,
   type Say,
   seatGateLine,
+  seatLimitInline,
+  seatLimitLine,
   teamExitRows,
   teamLimitLines,
   teamSeatRows,
@@ -119,7 +121,7 @@ Deno.test("without an escalation the entry seat decides, and without any seat to
   );
   const lone = routeOf({ ...rest, entry: "missing" });
   assertEquals(teamSubtitle(lone, say), "Up to 4 handoffs.");
-  assertEquals(teamLimitLines(lone, say), [
+  assertEquals(teamLimitLines(lone, say, "en"), [
     "Up to 4 handoffs.",
     "Up to 3 handoffs between the same two seats.",
     "Then the run stops.",
@@ -163,6 +165,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       handsTo: "Reviewer",
       onlyAfter: "—",
       capacity: undefined,
+      waits: undefined,
       entry: true,
     },
     {
@@ -172,6 +175,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       handsTo: "Writer, done",
       onlyAfter: "—",
       capacity: undefined,
+      waits: undefined,
       entry: false,
     },
     {
@@ -181,6 +185,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       handsTo: "dropped",
       onlyAfter: "—",
       capacity: undefined,
+      waits: undefined,
       entry: false,
     },
     {
@@ -190,6 +195,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       handsTo: "Doesn't hand on",
       onlyAfter: "—",
       capacity: undefined,
+      waits: undefined,
       entry: false,
     },
   ]);
@@ -197,13 +203,13 @@ Deno.test("the side panel lists seats, exits and limits", () => {
     { exit: "done", reachedFrom: "Reviewer", onlyAfter: "—" },
     { exit: "dropped", reachedFrom: "Lead", onlyAfter: "—" },
   ]);
-  assertEquals(teamLimitLines(route, say), [
+  assertEquals(teamLimitLines(route, say, "en"), [
     "Up to 4 handoffs.",
     "Up to 3 handoffs between the same two seats.",
     "Then Lead is asked to decide.",
   ]);
   assertEquals(
-    teamLimitLines(routeOf({ ...authored, maxPingPong: 1 }), say)[1],
+    teamLimitLines(routeOf({ ...authored, maxPingPong: 1 }), say, "en")[1],
     "Up to 1 handoff between the same two seats.",
   );
 });
@@ -290,10 +296,10 @@ Deno.test("the side panel adds an Only after column and says what a gate does", 
     ["Writer, Reviewer, and Lead", "Lead and Writer"],
   );
   assertEquals(
-    teamLimitLines(route, say).at(-1),
+    teamLimitLines(route, say, "en").at(-1),
     "If a seat hands work on too early, Bakery sends it to the first seat still owed a turn.",
   );
-  assertEquals(teamLimitLines(routeOf(authored), say).length, 3);
+  assertEquals(teamLimitLines(routeOf(authored), say, "en").length, 3);
 });
 
 Deno.test("a seat's limit reads up to n at once, alone or beside its gate", () => {
@@ -346,5 +352,71 @@ Deno.test("a seat limit that is not a whole number from 1 is not drawn", () => {
       "spare",
       4,
     ]],
+  );
+});
+
+Deno.test("an items held limit says which seats the other runs are at", () => {
+  const held = (max: number, seats: string[]) =>
+    routeOf({
+      ...authored,
+      counterLimits: [{ counter: "items_held", max, seats }],
+    });
+  const one = held(1, ["writer"]);
+  const writer = one.seats.find((seat) => seat.id === "writer")!;
+  assertEquals(
+    teamLimitLines(one, say, "en").at(-1),
+    "Writer waits while another run that reached Writer is unfinished.",
+  );
+  assertEquals(
+    teamLimitLines(held(2, ["writer", "reviewer"]), say, "en").at(-1),
+    "Writer and Reviewer wait while 2 or more other runs that reached Writer or Reviewer are unfinished.",
+  );
+  assertEquals(
+    seatLimitInline(held(2, ["writer"]), writer, say),
+    "waits at 2 other unfinished runs",
+  );
+});
+
+Deno.test("team limits and counter waits are said in the limits list and on the seats they hold", () => {
+  const route = routeOf({
+    ...authored,
+    maxActiveItems: 12,
+    maxSessions: 8,
+    counterLimits: [{
+      counter: "open_pull_requests",
+      max: 5,
+      seats: ["writer", "reviewer"],
+    }],
+    seats: authored.seats.map((seat) =>
+      seat.id === "writer" ? { ...seat, capacity: 3 } : seat
+    ),
+  });
+  const seat = (id: string) => route.seats.find((one) => one.id === id)!;
+  assertEquals(teamLimitLines(route, say, "en").slice(-3), [
+    "At most 12 runs at once.",
+    "At most 8 seats working at once, across the team.",
+    "Writer and Reviewer wait while 5 or more pull requests are open.",
+  ]);
+  assertEquals(
+    seatLimitLine(route, seat("writer"), say),
+    "Up to 3 at\u00a0once · waits at 5 open pull requests",
+  );
+  assertEquals(
+    seatLimitLine(route, seat("reviewer"), say),
+    "Waits at 5 open pull requests",
+  );
+  assertEquals(
+    seatLimitInline(route, seat("reviewer"), say),
+    "waits at 5 open pull requests",
+  );
+  assertEquals(seatLimitLine(route, seat("lead"), say), undefined);
+  assertEquals(
+    teamSeatRows(route, say, "en").map((row) => [row.capacity, row.waits]),
+    [
+      ["Up to 3 at\u00a0once", "waits at 5 open pull requests"],
+      [undefined, "Waits at 5 open pull requests"],
+      [undefined, undefined],
+      [undefined, undefined],
+    ],
   );
 });

@@ -884,8 +884,14 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "1b6fd9ac833246cfef528b6b8ac064399576f199",
+    "ed424e7dc771c66bb5493ca4133d2f39bb9af226",
   ];
+  const beforePersonSeatBase = "8188d3c87a25308f3891352e0e95720c39b8d2cd";
+  const beforePersonSeatDigest =
+    "sha256:928e2d816dd9fdeafbe0376291a94434ff26b72efb1204d0371a4189bb265541";
+  const presetFileStateBase = "1b6fd9ac833246cfef528b6b8ac064399576f199";
+  const presetFileStateDigest =
+    "sha256:2fb1c51517142d15f11c34413764d7cb369581f888799bd88f924b1f96dcfe8e";
   const hiddenTargetBase = "66ea4ee2ee0a8f58c35fa1d14a7417f188a8a0a1";
   const hiddenTargetDigest =
     "sha256:5f4ee0bcc9c6cfc3a656024243d5ec3fbaa186db2945b4ba030572423a40df17";
@@ -1022,7 +1028,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:2fb1c51517142d15f11c34413764d7cb369581f888799bd88f924b1f96dcfe8e";
+    "sha256:002a8f891a5dde6b2c33167cb710ca2651a50f39d18807cf4dd0c6d686aa1434";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1470,6 +1476,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    beforePersonSeat,
+    presetFileState,
     hiddenTarget,
     targetAccept,
     fileChange,
@@ -1520,6 +1528,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      beforePersonSeat,
+      presetFileState,
       hiddenTarget,
       targetAccept,
       fileChange,
@@ -1573,6 +1583,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[beforePersonSeatBase], beforePersonSeatDigest],
+      [[presetFileStateBase], presetFileStateDigest],
       [[hiddenTargetBase], hiddenTargetDigest],
       [[targetAcceptBase], targetAcceptDigest],
       [[fileChangeBase], fileChangeDigest],

@@ -198,6 +198,9 @@
     flex-basis: 100%;
     order: 2;
   }
+  .ui-inline > [data-placement="detail"] {
+    flex-basis: 100%;
+  }
 }
 .ui-stack--none {
   gap: var(--space-0);

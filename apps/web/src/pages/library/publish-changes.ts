@@ -3,9 +3,15 @@ import {
   type MessageKey,
   type SupportedLocale,
 } from "@bakery/i18n";
+import {
+  isWorkflowCounterKey,
+  WORKFLOW_COUNTER_KEYS,
+  type WorkflowCounterKey,
+} from "@bakery/contracts/workflow-compiler/counters";
 import { WORKFLOW_COMPILER_LIMITS } from "@bakery/contracts/workflow-compiler/limits";
 import { canonicalJson } from "../projects/repository-state.ts";
 import { ACTION_TITLES } from "./workflow-state.ts";
+import { COUNTER_MESSAGES } from "./team-limits.ts";
 import { type BlockKind, blockKindOf, planGateOf } from "./workflow-tree.ts";
 
 export type LimitChange = {
@@ -205,9 +211,17 @@ export function blockLabelOf(node: unknown): MessageKey | undefined {
   return BLOCK_WORDS[block];
 }
 
+type CounterWait = {
+  readonly max: number;
+  readonly seats: readonly string[];
+};
+
 type Route = {
   readonly maxHops: unknown;
   readonly maxPingPong: unknown;
+  readonly maxActiveItems: number | undefined;
+  readonly maxSessions: number | undefined;
+  readonly counters: ReadonlyMap<WorkflowCounterKey, CounterWait>;
   readonly gates: ReadonlyMap<string, readonly string[]>;
   readonly capacities: ReadonlyMap<string, number>;
   readonly exits: readonly string[];
@@ -227,6 +241,9 @@ function routeOf(node: Held): Route {
     entry: _entry,
     escalation,
     gates,
+    maxActiveItems,
+    maxSessions,
+    counterLimits,
     ...rest
   } = route;
   const { route: _route, ...outside } = node;
@@ -234,6 +251,11 @@ function routeOf(node: Held): Route {
   return {
     maxHops,
     maxPingPong,
+    maxActiveItems: typeof maxActiveItems === "number"
+      ? maxActiveItems
+      : undefined,
+    maxSessions: typeof maxSessions === "number" ? maxSessions : undefined,
+    counters: countersOf(counterLimits),
     capacities: new Map(
       seats.flatMap((seat) =>
         typeof seat.id === "string" && typeof seat.capacity === "number"
@@ -269,6 +291,117 @@ function routeOf(node: Held): Route {
       outside,
     ]),
   };
+}
+
+function countersOf(
+  held: unknown,
+): ReadonlyMap<WorkflowCounterKey, CounterWait> {
+  return new Map(
+    (Array.isArray(held) ? held : []).filter(isObject).flatMap((limit) =>
+      typeof limit.counter === "string" &&
+        isWorkflowCounterKey(limit.counter) &&
+        typeof limit.max === "number" && Array.isArray(limit.seats)
+        ? [
+          [
+            limit.counter,
+            {
+              max: limit.max,
+              seats: limit.seats.filter((one): one is string =>
+                typeof one === "string"
+              ),
+            },
+          ] as const,
+        ]
+        : []
+    ),
+  );
+}
+
+type Translate = (
+  key: MessageKey,
+  values?: Record<string, string | number>,
+) => string;
+
+const TEAM_LIMITS = [
+  {
+    field: "maxActiveItems",
+    set: "library.editor.publish.teamRuns",
+    removed: "library.editor.publish.teamNoRuns",
+  },
+  {
+    field: "maxSessions",
+    set: "library.editor.publish.teamSessions",
+    removed: "library.editor.publish.teamNoSessions",
+  },
+] as const;
+
+function teamLimitChanges(
+  team: string,
+  now: Route,
+  was: Route,
+  translate: Translate,
+): readonly string[] {
+  return TEAM_LIMITS.flatMap(({ field, set, removed }) => {
+    const max = now[field];
+    const before = was[field];
+    if (max === before) return [];
+    const held = before === undefined
+      ? translate("library.editor.team.noLimit")
+      : translate("library.editor.team.atMost", { max: before });
+    return [
+      max === undefined
+        ? translate(removed, { name: team, was: held })
+        : translate(set, { name: team, max, was: held }),
+    ];
+  });
+}
+
+function counterChanges(
+  team: string,
+  now: Route,
+  was: Route,
+  translate: Translate,
+  locale: SupportedLocale,
+): readonly string[] {
+  return WORKFLOW_COUNTER_KEYS.flatMap((counter) => {
+    const next = now.counters.get(counter);
+    const held = was.counters.get(counter);
+    if (canonicalJson(next ?? null) === canonicalJson(held ?? null)) return [];
+    const messages = COUNTER_MESSAGES[counter];
+    const names = (route: Route, wait: CounterWait) =>
+      formatList(
+        wait.seats.map((seat) => seatNameOf(route, seat)),
+        locale,
+        { type: "conjunction" },
+      );
+    const amount = (wait: CounterWait) =>
+      translate(messages.amount, { max: wait.max });
+    const before = (): string => {
+      if (held === undefined) return translate("library.editor.team.noWait");
+      return next !== undefined && next.seats.join() === held.seats.join()
+        ? translate("library.editor.team.waitAt", { amount: amount(held) })
+        : translate("library.editor.team.seatsWaitAt", {
+          seats: names(was, held),
+          count: held.seats.length,
+          amount: amount(held),
+        });
+    };
+    return [
+      next === undefined
+        ? translate("library.editor.publish.teamNoCounter", {
+          name: team,
+          counter: translate(messages.name),
+          was: before(),
+        })
+        : translate("library.editor.publish.teamCounter", {
+          name: team,
+          seats: names(now, next),
+          count: next.seats.length,
+          amount: amount(next),
+          was: before(),
+        }),
+    ];
+  });
 }
 
 function gatedTargets(now: Route, was: Route): readonly string[] {
@@ -406,6 +539,10 @@ export function publishChanges(
             }),
         );
       }
+      teams.push(
+        ...teamLimitChanges(team, now, was, translate),
+        ...counterChanges(team, now, was, translate, locale),
+      );
       if (now.entry !== was.entry) {
         teams.push(translate("library.editor.publish.teamEntry", {
           name: team,
