@@ -1183,6 +1183,43 @@ nativeTest(
   },
 );
 
+Deno.test({
+  name: "a finished native run leaves no cleanup grace timer behind",
+  ignore: !cgroupRoot,
+  sanitizeOps: true,
+  fn: async () => {
+    const directory = await Deno.makeTempDir({
+      prefix: "bakery-native-grace-timer-",
+    });
+    try {
+      const written: string[] = [];
+      const executor = createNativeExecutor({
+        cgroupRoot: cgroupRoot!,
+        stateDir: directory,
+        terminationGraceMs: 60_000,
+        probeIntervalMs: 10,
+        actions: [{
+          action: "harness.implement",
+          executable: Deno.execPath(),
+          args: ["eval", "await Deno.stdout.write(new Uint8Array([114]))"],
+        }],
+      });
+      await executor.execute(localAssignment(), new AbortController().signal, {
+        write(channel, chunk) {
+          written.push(`${channel}:${new TextDecoder().decode(chunk)}`);
+          return Promise.resolve();
+        },
+        sourceLost() {
+          throw new Error("UNEXPECTED_NATIVE_OUTPUT_LOSS");
+        },
+      });
+      assertEquals(written, ["stdout:r"]);
+    } finally {
+      await Deno.remove(directory, { recursive: true }).catch(() => undefined);
+    }
+  },
+});
+
 Deno.test("native action definitions reject remote-shaped command values", () => {
   assertThrows(
     () =>
