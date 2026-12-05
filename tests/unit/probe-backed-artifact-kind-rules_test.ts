@@ -78,7 +78,7 @@ Deno.test("maxPixels passes at the bound, fails over it, and is unavailable for 
   assertEquals(over[0].unavailable, false);
   assertEquals(
     over[0].message,
-    "A render can be at most 16 pixels, and this file is 20.",
+    "A render can be at most 16 pixels, and this file is 20 pixels.",
   );
   const notImage = validateProbedArtifactKindDocument(definition, video(1000));
   assertEquals(notImage.length, 1);
@@ -110,7 +110,7 @@ Deno.test("maxDurationSeconds passes at the bound, fails over it, and is unavail
   assertEquals(over[0].unavailable, false);
   assertEquals(
     over[0].message,
-    "A render can last at most 3 seconds, and this file lasts 3.001.",
+    "A render can last at most 3 seconds, and this file lasts 3.001 seconds.",
   );
   assertEquals(
     validateProbedArtifactKindDocument(
@@ -120,7 +120,7 @@ Deno.test("maxDurationSeconds passes at the bound, fails over it, and is unavail
       },
       video(2000),
     )[0].message,
-    "An audio cut can last at most 1 second, and this file lasts 2.",
+    "An audio cut can last at most 1 second, and this file lasts 2 seconds.",
   );
   assertEquals(
     validateProbedArtifactKindDocument(definition, png(2, 2))[0].message,

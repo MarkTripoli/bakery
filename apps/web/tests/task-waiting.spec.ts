@@ -940,10 +940,11 @@ const REFUSED_FILES = [
     still: "file-rule-failed",
     facts: {
       fileCheck: "refused",
-      fileRule: "A render can last at most 1 second, and this file lasts 2.",
+      fileRule:
+        "A render can last at most 1 second, and this file lasts 2 seconds.",
     },
     sentence:
-      "The file this step saved didn't pass Bakery's file check: A render can last at most 1 second, and this file lasts 2. Change the step's instructions, then start a new run.",
+      "The file this step saved didn't pass Bakery's file check: A render can last at most 1 second, and this file lasts 2 seconds. Change the step's instructions, then start a new run.",
   },
 ] as const;
 

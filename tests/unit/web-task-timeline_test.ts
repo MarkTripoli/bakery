@@ -437,7 +437,8 @@ Deno.test("a step whose saved file failed its check says why, and the run takes 
       key,
     });
   }
-  const sentence = "A render can last at most 1 second, and this file lasts 2.";
+  const sentence =
+    "A render can last at most 1 second, and this file lasts 2 seconds.";
   assertEquals(
     runFileCheckLine([
       step("s1", {

@@ -766,7 +766,8 @@ export function validateProbedArtifactKindDocument(
       } else if (probe.width === undefined || probe.height === undefined) {
         defect(`${limit}, and Bakery couldn't measure this image.`, true);
       } else if (probe.width * probe.height > value) {
-        defect(`${limit}, and this file is ${probe.width * probe.height}.`);
+        const pixels = counted(probe.width * probe.height, "pixel");
+        defect(`${limit}, and this file is ${pixels}.`);
       }
       continue;
     }
@@ -782,7 +783,8 @@ export function validateProbedArtifactKindDocument(
         true,
       );
     } else if (probe.durationMs > value * 1000) {
-      defect(`${limit}, and this file lasts ${probe.durationMs / 1000}.`);
+      const length = counted(probe.durationMs / 1000, "second");
+      defect(`${limit}, and this file lasts ${length}.`);
     }
   }
   return findings;
