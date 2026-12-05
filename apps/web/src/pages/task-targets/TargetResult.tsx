@@ -202,7 +202,9 @@ export function TargetResult(
                   : t("tasks.target.removed")}
               </UI.InlineNotice>
             </div>
-            <RunArtifactsLink label={t("tasks.target.seeResult")} />
+            {choice.kind !== "unseen" && (
+              <RunArtifactsLink label={t("tasks.target.seeResult")} />
+            )}
           </>
         )}
     </UI.Stack>

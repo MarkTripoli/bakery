@@ -1261,12 +1261,13 @@ test("a save that failed on an unmoved file offers the next version without star
 });
 
 for (
-  const { name, over, said } of [
+  const { name, over, said, links } of [
     {
       name: "in Trash",
       over: { fileState: "trashed" },
       said:
         "report.md is in Trash, so the result isn't saved. The result stays in this task.",
+      links: ["See the result"],
     },
     {
       name: "deleted",
@@ -1279,6 +1280,7 @@ for (
       },
       said:
         "The file this task changed was deleted. The result stays in this task.",
+      links: ["See the result"],
     },
     {
       name: "no longer open to the approver",
@@ -1290,16 +1292,15 @@ for (
         baseRevision: null,
       },
       said:
-        "Bakery didn't save the result: you can no longer open the file this task changes. Ask for access to it. The result stays in this task.",
+        "Bakery didn't save the result: you can no longer open the file this task changes. Ask for access to it to see the result.",
+      links: [],
     },
   ]
 ) {
   test(`a result whose file is ${name} says where it is (#446)`, async ({ page }) => {
     await openChoice(page, over);
     await expect(result(page)).toContainText(said);
-    await expect(result(page).getByRole("link")).toHaveText([
-      "See the result",
-    ]);
+    await expect(result(page).getByRole("link")).toHaveText(links);
     await expect(result(page).getByRole("button")).toHaveCount(0);
     await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
     await expect(page.getByText(WAITING_ROW)).toHaveCount(0);
