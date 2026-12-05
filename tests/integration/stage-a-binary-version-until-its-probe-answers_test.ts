@@ -9,16 +9,14 @@
  * and in the same transaction promotes the version to current or refuses it.
  */
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import { readRuntimeConfig } from "@bakery/config";
+import { tickWithProbeStub } from "../helpers/probe-tick.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { commitArtifactVersion } from "../../apps/server/src/modules/knowledge/persistence.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
-import { forgetSandboxPreflight } from "../../apps/server/src/modules/knowledge/probe.ts";
 import {
   PROBE_MAX_ATTEMPTS,
-  runProbeTick,
 } from "../../apps/server/src/modules/knowledge/probe-runner.ts";
 import { writeBlobProbe } from "../../apps/server/src/modules/knowledge/blob-probes.ts";
 import {
@@ -30,12 +28,6 @@ import {
   readArtifactVersionIdentity,
 } from "../../apps/server/src/modules/knowledge/extraction.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
-import { probeRunnerDeps } from "../../apps/server/src/platform/probe-runner-task.ts";
-import {
-  READ_ONLY,
-  SEALED,
-  writeStub,
-} from "../helpers/probe-stub-launcher.ts";
 
 const frame = (fields: Record<string, unknown>) =>
   JSON.stringify({
@@ -235,41 +227,6 @@ async function listedVersionIds(fixture: WorkerFixture, artifactId: string) {
   return page.items;
 }
 
-/** One runner tick with a stub sandbox whose probe branch is `probe`. */
-async function tick(fixture: WorkerFixture, probe: string) {
-  const dir = await Deno.makeTempDir();
-  const spoolDir = await Deno.makeTempDir();
-  try {
-    const launcher = await writeStub(dir, "sealed", {
-      selfTest: SEALED,
-      filesystem: READ_ONLY,
-      probe,
-    });
-    const config = readRuntimeConfig(
-      {
-        BAKERY_ENV: "test",
-        BAKERY_PROBE_SPOOL_DIR: spoolDir,
-        BAKERY_PUBLIC_BASE_URL: fixture.config.publicBaseUrl,
-      },
-      "server",
-    );
-    const built = probeRunnerDeps(config, fixture.pgDatabase);
-    forgetSandboxPreflight();
-    return await runProbeTick(
-      fixture.pgDatabase,
-      {
-        ...built,
-        probeOptions: { ...built.probeOptions, launcherPath: launcher },
-      },
-      { limit: 25 },
-    );
-  } finally {
-    forgetSandboxPreflight();
-    await Deno.remove(dir, { recursive: true });
-    await Deno.remove(spoolDir, { recursive: true });
-  }
-}
-
 const bytes = (text: string) => new TextEncoder().encode(text);
 
 Deno.test("an image over maxPixels is staged, then refused, and never becomes latest", () =>
@@ -298,7 +255,7 @@ Deno.test("an image over maxPixels is staged, then refused, and never becomes la
     assertEquals(stagedList[0].publicationStatus, "staged");
     assertEquals(stagedList[0].refusedReason, null);
 
-    const result = await tick(
+    const result = await tickWithProbeStub(
       fixture,
       `printf '%s' '${frame({ width: 20, height: 20 })}'`,
     );
@@ -338,7 +295,7 @@ Deno.test("an image within maxPixels is staged, then current, and becomes latest
     });
     assertEquals(published.publicationStatus, "staged");
 
-    const result = await tick(
+    const result = await tickWithProbeStub(
       fixture,
       `printf '%s' '${frame({ width: 10, height: 10 })}'`,
     );
@@ -365,7 +322,7 @@ Deno.test("a file declared image/png that the probe finds is a gif is refused by
       name: "Lies",
       bytes: bytes("GIF89a, labelled png"),
     });
-    await tick(
+    await tickWithProbeStub(
       fixture,
       `printf '%s' '${frame({ mediaType: "image/gif", width: 1, height: 1 })}'`,
     );
@@ -388,7 +345,7 @@ Deno.test("a probe that refuses the file itself refuses the staged version with 
       name: "Broken",
       bytes: bytes("not an image at all"),
     });
-    await tick(
+    await tickWithProbeStub(
       fixture,
       `printf '%s' '{"result":{"status":"refused","code":"malformed"}}'`,
     );
@@ -413,7 +370,7 @@ Deno.test("a host fault stores nothing and leaves the version staged", () =>
     });
     // The launcher dies without answering: the probe reports that as a host
     // fault, which says nothing about the file.
-    const result = await tick(fixture, "exit 1");
+    const result = await tickWithProbeStub(fixture, "exit 1");
     assertEquals(result.answered, 0, JSON.stringify(result));
     assertEquals(result.deferred, 1, JSON.stringify(result));
     const still = await state(
@@ -432,7 +389,10 @@ Deno.test("a host fault stores nothing and leaves the version staged", () =>
     assertEquals(request.rows[0]?.attempts, 1, "the request waits for a retry");
 
     // A healthy host on the next tick settles it.
-    await tick(fixture, `printf '%s' '${frame({ width: 2, height: 2 })}'`);
+    await tickWithProbeStub(
+      fixture,
+      `printf '%s' '${frame({ width: 2, height: 2 })}'`,
+    );
     const settled = await state(
       fixture,
       published.artifactId,
@@ -528,7 +488,7 @@ Deno.test("an answer already on record settles a staged version and clears its r
     });
     // The stub would answer over the limit; a tick that probed again instead of
     // settling on the stored answer would refuse the version.
-    const result = await tick(
+    const result = await tickWithProbeStub(
       fixture,
       `printf '%s' '${frame({ width: 1000, height: 1000 })}'`,
     );
@@ -562,7 +522,7 @@ Deno.test("the runner settles under the request's row lock, so an enqueue in fli
           where organization_id = $1 and artifact_version_id = $2 for update`,
         [fixture.organizationId, published.versionId],
       );
-      const running = tick(
+      const running = tickWithProbeStub(
         fixture,
         `printf '%s' '${frame({ width: 10, height: 10 })}'`,
       );
@@ -637,7 +597,7 @@ Deno.test("the content route does not serve the bytes of a refused version", () 
       name: "Refused content",
       bytes: bytes("pretend png, too many pixels"),
     });
-    const result = await tick(
+    const result = await tickWithProbeStub(
       fixture,
       `printf '%s' '${frame({ width: 20, height: 20 })}'`,
     );
@@ -658,7 +618,10 @@ Deno.test("the version list shows a staged and a refused version while content o
       name: "Listed",
       bytes: bytes("pretend png, too many pixels"),
     });
-    await tick(fixture, `printf '%s' '${frame({ width: 20, height: 20 })}'`);
+    await tickWithProbeStub(
+      fixture,
+      `printf '%s' '${frame({ width: 20, height: 20 })}'`,
+    );
     const stagedOne = await publish(fixture, seeded, {
       artifactType: "image",
       name: "Listed",
@@ -700,7 +663,7 @@ Deno.test("a stored host-limit answer does not clear the request of a version st
       artifactVersionId: published.versionId,
       result: { status: "refused", code: "timeout" },
     });
-    const result = await tick(
+    const result = await tickWithProbeStub(
       fixture,
       `printf '%s' '${frame({ width: 10, height: 10 })}'`,
     );
@@ -729,7 +692,7 @@ Deno.test("a request abandoned at the attempt ceiling refuses its staged version
         where organization_id = $1 and artifact_version_id = $2`,
       [fixture.organizationId, published.versionId, PROBE_MAX_ATTEMPTS - 1],
     );
-    const result = await tick(fixture, "exit 1");
+    const result = await tickWithProbeStub(fixture, "exit 1");
     assertEquals(result.abandoned, 1, JSON.stringify(result));
     const refused = await state(
       fixture,
@@ -760,7 +723,7 @@ Deno.test("a subject whose bytes are gone refuses its staged version as bytes-mi
         where organization_id = $1 and id = $2`,
       [fixture.organizationId, published.versionId],
     );
-    const result = await tick(
+    const result = await tickWithProbeStub(
       fixture,
       `printf '%s' '${frame({ width: 10, height: 10 })}'`,
     );
