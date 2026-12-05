@@ -24,6 +24,10 @@ import {
   readFreeformRequest,
   renderFreeformAnswer,
 } from "./harness-freeform.ts";
+import {
+  sweepFreeformCheckouts,
+  withFreeformWorkspace,
+} from "./freeform-checkout.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import type { NativeOutputSink } from "./native-output.ts";
 import {
@@ -1889,6 +1893,7 @@ async function runClaudeFreeform(
     // The gateway's tools reach the session as one MCP server, and no other:
     // its config lives in the attempt config dir the file tools cannot read.
     let gatewayArgs: string[] = [];
+    const sealed = workspace === undefined ? [] : ["--strict-mcp-config"];
     if (gatewayOffersTools(gateway)) {
       const configFile = join(config.path, "tool-gateway.mcp.json");
       await Deno.writeTextFile(
@@ -1914,7 +1919,7 @@ async function runClaudeFreeform(
       "--permission-prompts",
       "none",
       ...(allowed.length === 0 ? [] : ["--allowedTools", allowed.join(",")]),
-      ...gatewayArgs,
+      ...(gatewayArgs.length === 0 ? sealed : gatewayArgs),
       "--disallowedTools",
       `Read(/${resolve(config.path)}/**)`,
       "--max-budget-usd",
@@ -2148,6 +2153,7 @@ export function createClaudeHarnessExecutor(
     async initialize() {
       await inner?.initialize?.();
       await initializeHarnessWorktree(guard, harnessBusy);
+      await sweepFreeformCheckouts(options.repository, options.stateDir);
     },
     async credentialRedactionSecrets(assignment) {
       if (callsModel(assignment.action)) {
@@ -2200,8 +2206,23 @@ export function createClaudeHarnessExecutor(
           .finally(harnessBusy.release);
       }
       if (assignment.action === FREEFORM_ACTION) {
-        // No repository is touched, so the shared worktree latch is not taken.
-        return executeClaudeFreeform(assignment, signal, output, options);
+        return withFreeformWorkspace(
+          assignment,
+          {
+            repository: async () => await options.repositoryFor(assignment),
+            stateDir: options.stateDir,
+          },
+          signal,
+          (workspace) =>
+            executeClaudeFreeform(
+              assignment,
+              signal,
+              output,
+              options,
+              workspace,
+              workspace === undefined ? undefined : null,
+            ),
+        );
       }
       if (assignment.action === RPI_RESEARCH_ACTION) {
         // Research reads the shared repository, so it waits for and holds the

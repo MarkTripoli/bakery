@@ -142,6 +142,7 @@ export type PlanStepRow = Readonly<{
   status: string;
   output: unknown;
   documentPhases?: unknown;
+  documentVerdict?: unknown;
 }>;
 
 export function documentSlotsOf(
@@ -274,15 +275,20 @@ function withDocumentSlot(
     (Array.isArray(artifacts) ? artifacts[0] : undefined);
   if (slot === undefined || !isRecord(published)) return output;
   const { facts: _claimed, ...reference } = published;
-  const document = Array.isArray(row.documentPhases)
-    ? {
-      ...reference,
-      facts: {
+  const facts = {
+    ...(Array.isArray(row.documentPhases)
+      ? {
         phaseCount: row.documentPhases.length,
         phases: row.documentPhases,
-      },
-    }
-    : reference;
+      }
+      : {}),
+    ...(typeof row.documentVerdict === "string"
+      ? { status: row.documentVerdict }
+      : {}),
+  };
+  const document = Object.keys(facts).length === 0
+    ? reference
+    : { ...reference, facts };
   return { ...output, outputs: { [slot]: document } } as JsonValue;
 }
 

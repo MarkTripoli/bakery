@@ -9494,5 +9494,8 @@
   "tasks.run.line.counterWait.itemsHeld": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# other run that reached {places} is unfinished} other {# other runs that reached {places} are unfinished}}. It starts when one finishes.⟫",
   "tasks.run.line.counterWait.itemsWaitingPeople": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# run waiting on a person} other {# runs waiting on a person}}. It starts when one frees up.⟫",
   "files.runs.all": "⟪Runs⟫",
-  "files.runs.one": "⟪Run {number, number}⟫"
+  "files.runs.one": "⟪Run {number, number}⟫",
+  "tasks.delivery.now.stopped.verdict.title": "⟪The review asked for changes⟫",
+  "tasks.delivery.now.stopped.verdict.body": "⟪The review of the built work asked for changes, so it can't merge.⟫",
+  "tasks.delivery.now.stopped.verdict.next": "⟪Read the review, then send a message with Ask agent to start a new run.⟫"
 }

@@ -10,11 +10,9 @@ import {
   type AttemptWorktreeOptions,
   prepareAttemptRoot,
   removeAttempt,
-} from "../../../apps/worker/src/attempt-worktree.ts";
-import {
   removeEscapingSymlinks,
-  REVIEWER_FAULTS,
-} from "../../../apps/worker/src/reviewer.ts";
+} from "../../../apps/worker/src/attempt-worktree.ts";
+import { REVIEWER_FAULTS } from "../../../apps/worker/src/reviewer.ts";
 import { gitText } from "../harness.ts";
 import { extraWorktrees } from "../deterministic-checks/runner-fixture.ts";
 import {

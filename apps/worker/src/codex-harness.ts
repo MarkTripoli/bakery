@@ -22,6 +22,10 @@ import {
   renderFreeformAnswer,
 } from "./harness-freeform.ts";
 import {
+  sweepFreeformCheckouts,
+  withFreeformWorkspace,
+} from "./freeform-checkout.ts";
+import {
   changedContextFault,
   prepareHarnessContext,
   type ReadAttemptContext,
@@ -832,6 +836,7 @@ export function createCodexHarnessExecutor(
     async initialize() {
       await inner?.initialize?.();
       await initializeHarnessWorktree(guard, harnessBusy);
+      await sweepFreeformCheckouts(options.repository, options.stateDir);
     },
     async credentialRedactionSecrets(assignment) {
       if (
@@ -865,8 +870,22 @@ export function createCodexHarnessExecutor(
       : inner?.readinessChecks?.bind(inner),
     execute(assignment, signal, output, preparedSkills) {
       if (assignment.action === FREEFORM_ACTION) {
-        // No repository is touched, so the shared worktree latch is not taken.
-        return executeCodexFreeform(assignment, signal, output, options);
+        return withFreeformWorkspace(
+          assignment,
+          {
+            repository: async () => await options.repositoryFor(assignment),
+            stateDir: options.stateDir,
+          },
+          signal,
+          (workspace) =>
+            executeCodexFreeform(
+              assignment,
+              signal,
+              output,
+              options,
+              workspace,
+            ),
+        );
       }
       if (assignment.action === RPI_RESEARCH_ACTION) {
         // Research reads the shared repository, so it waits for and holds the

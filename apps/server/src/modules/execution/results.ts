@@ -11,6 +11,7 @@ import {
 } from "../evaluations/finalize-attempt.ts";
 import {
   finalizeOrDenyReview,
+  recordCandidateVerdict,
   recordReviewJobFailure,
 } from "../delivery/finalize-review.ts";
 import { publishInspection } from "../projects/inspection-publication.ts";
@@ -732,6 +733,18 @@ export async function resultRoute(
               identity,
               jobId: attempt.job_id,
               faultCode: String(faultPayload?.code ?? ""),
+              metadata,
+            });
+          }
+          if (
+            jobRow.action === "agent.freeform" &&
+            resultInput.status === "completed"
+          ) {
+            await recordCandidateVerdict(transaction, {
+              attempt,
+              identity,
+              jobId: attempt.job_id,
+              resultPayload,
               metadata,
             });
           }

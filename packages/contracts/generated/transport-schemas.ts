@@ -10360,6 +10360,22 @@ const transportSchemas = {
             "maxLength": 4000
           },
           "description": "What a person asked to change about the earlier work, such as the note an approver left with Request changes. The session reads it with the prompt; null or absent means no note was left."
+        },
+        {
+          "name": "repositoryId",
+          "type": "uuid",
+          "required": false,
+          "description": "Repository a reviewing session reads through a detached read-only checkout; absent when the session reads only its documents."
+        },
+        {
+          "name": "revision",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40
+          },
+          "description": "Full lowercase 40-character commit SHA the session reads from that repository; absent to read the commit the run started from, before a candidate exists."
         }
       ]
     },
@@ -16751,7 +16767,7 @@ const transportSchemas = {
         },
         {
           "name": "stopReason",
-          "type": "enum(policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)|null",
+          "type": "enum(policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed|verifier_requested_changes)|null",
           "required": true,
           "description": "Why Bakery stopped, when state is stopped: the reason of the run's newest delivery decision when that decision stopped it, the same reason the task's Delivery headline names. Null for every other state, and when the run failed, was canceled or blocked, or the request ended, without a stop decision; the line then says Bakery stopped and points to the task."
         },
@@ -24551,6 +24567,7 @@ const transportSchemas = {
         "blockingFingerprints",
         "limits",
         "dispute",
+        "verdictArtifactId",
         "createdAt",
         "updatedAt",
         "version"
@@ -24561,7 +24578,7 @@ const transportSchemas = {
         "ordinal": "integer",
         "reviewCycleId": "uuid|null",
         "decision": "enum(proceed|repair|stop)",
-        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
+        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed|verifier_requested_changes)",
         "headSha": "string",
         "baseSha": "string|null",
         "policyDigest": "string|null",
@@ -24569,6 +24586,7 @@ const transportSchemas = {
         "blockingFingerprints": "sha256[]",
         "limits": "DeliveryLoopLimits",
         "dispute": "DeliveryDispute",
+        "verdictArtifactId": "uuid|null",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer"
@@ -24590,10 +24608,12 @@ const transportSchemas = {
       "nullableFields": [
         "reviewCycleId",
         "baseSha",
-        "policyDigest"
+        "policyDigest",
+        "verdictArtifactId"
       ],
       "optionalFields": [
-        "dispute"
+        "dispute",
+        "verdictArtifactId"
       ],
       "description": "One immutable decision the review and repair loop took for a run: proceed, repair or stop, with the reason, the candidate it was taken for, the failed checks and blocking fingerprints it acted on, and the limits it was bound by. A stop ends the run with this record as its durable explanation and never approves a candidate; proceed is not an approval either, because a merge still requires the candidate evidence to be current. Rows are never updated, so updatedAt equals createdAt and version is always 1.",
       "fieldDescriptions": {
@@ -24610,6 +24630,7 @@ const transportSchemas = {
         "blockingFingerprints": "Fingerprints of the blocking findings of the reviewed cycle, which the loop compares across cycles to recognize an unchanged blocker.",
         "limits": "Loop bounds the decision was taken under, frozen when the run was admitted.",
         "dispute": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
+        "verdictArtifactId": "Artifact holding the document that asked for changes to the built candidate; present only when the reason is verifier_requested_changes, and null when that document cannot be found.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated; equals createdAt because rows are immutable.",
         "version": "Always 1 because delivery decision rows are immutable."
@@ -24672,7 +24693,7 @@ const transportSchemas = {
         "runId": "uuid",
         "number": "integer",
         "decision": "enum(proceed|repair|stop)",
-        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
+        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed|verifier_requested_changes)",
         "fixedFindings": "integer",
         "cameBackFindings": "integer",
         "newFindings": "integer",

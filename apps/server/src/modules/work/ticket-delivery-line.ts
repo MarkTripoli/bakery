@@ -73,6 +73,7 @@ const STOP_REASONS = new Set([
   "repair_budget_exhausted",
   "reviewer_unavailable",
   "review_failed",
+  "verifier_requested_changes",
 ]);
 
 function stopReasonOf(row: DeliveryRow): DeliveryOutput["stopReason"] | null {

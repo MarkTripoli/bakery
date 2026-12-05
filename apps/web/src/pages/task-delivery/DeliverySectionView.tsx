@@ -102,7 +102,7 @@ type NowCopy = Readonly<{
     | "chooseNext"
     | "tellAndMoreTries"
     | "moreTries"
-    | "readDispute"
+    | "readDocuments"
     | null;
 }>;
 
@@ -363,9 +363,21 @@ function stoppedCopy(
               title: now.findingTitle,
             })
         } ${t(DISPUTE_NEXT_STEP[documents])}`,
-        action: "readDispute",
+        action: "readDocuments",
       };
     }
+    case "verifier_requested_changes":
+      return {
+        title: t("tasks.delivery.now.stopped.verdict.title"),
+        body: `${t("tasks.delivery.now.stopped.verdict.body")} ${
+          t(
+            now.verdictArtifactId
+              ? "tasks.delivery.now.stopped.verdict.next"
+              : "tasks.delivery.now.stopped.dispute.nextNone",
+          )
+        }`,
+        action: "readDocuments",
+      };
     case "checks_unavailable":
       return tell(
         t("tasks.delivery.now.stopped.checks.title"),
@@ -903,8 +915,14 @@ function ReadyView(
       {t("tasks.delivery.chooseNext.button")}
     </RouterLink>
   );
-  const dispute = model.now.kind === "stopped" ? model.now.dispute : undefined;
-  const disputeLinks = [
+  const stopped = model.now.kind === "stopped" ? model.now : undefined;
+  const dispute = stopped?.dispute;
+  const documentLinks = [
+    {
+      key: "verdict",
+      artifactId: stopped?.verdictArtifactId,
+      label: "tasks.delivery.now.stopped.dispute.openReview",
+    } as const,
     {
       key: "review",
       artifactId: dispute?.reviewArtifactId,
@@ -938,8 +956,8 @@ function ReadyView(
     ? [tellOutlineButton, moreTriesButton]
     : copyAction === "moreTries"
     ? [moreTriesButton]
-    : copyAction === "readDispute"
-    ? disputeLinks.length === 0 ? null : disputeLinks
+    : copyAction === "readDocuments"
+    ? documentLinks.length === 0 ? null : documentLinks
     : copyAction === "merge"
     ? [mergeButton("primary")]
     : copyAction === "mergeAgain"
@@ -975,8 +993,8 @@ function ReadyView(
     ? <UI.Inline>{tellOutlineButton}{moreTriesButton}</UI.Inline>
     : copyAction === "moreTries"
     ? moreTriesButton
-    : copyAction === "readDispute"
-    ? disputeLinks.length === 0 ? null : <UI.Inline>{disputeLinks}</UI.Inline>
+    : copyAction === "readDocuments"
+    ? documentLinks.length === 0 ? null : <UI.Inline>{documentLinks}</UI.Inline>
     : copyAction === "merge"
     ? mergeButton("primary")
     : copyAction === "mergeAgain"

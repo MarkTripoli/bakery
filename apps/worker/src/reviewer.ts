@@ -16,10 +16,12 @@ import {
   type AttemptLayout,
   type AttemptScope,
   type AttemptWorktreeOptions,
-  git,
   prepareAttemptRoot,
   removeAttempt,
+  removeEscapingSymlinks,
   sweepAttempts,
+  UnaddressableCheckoutName,
+  worktreeState,
 } from "./attempt-worktree.ts";
 import {
   CLAUDE_EFFORT_LEVELS,
@@ -238,26 +240,6 @@ function invalidInput(detail: string): ExecutionOutcome {
   return reviewerFault(REVIEWER_FAULTS.inputInvalid, detail, 422, false);
 }
 
-/** `git status` of the worktree, or undefined when git cannot say. */
-async function worktreeState(
-  worktree: string,
-  gitMs: number,
-): Promise<string | undefined> {
-  try {
-    const status = await git(worktree, [
-      "status",
-      "--porcelain=v1",
-      "-z",
-      "--untracked-files=all",
-    ], gitMs);
-    return status === "aborted" || status.code !== 0
-      ? undefined
-      : status.stdout;
-  } catch {
-    return undefined;
-  }
-}
-
 type BoundedText = {
   readonly text: string;
   readonly truncated: boolean;
@@ -400,70 +382,6 @@ function gitReadFault(
     422,
     false,
   );
-}
-
-/**
- * A name in the checkout that Deno cannot address exactly. `Deno.readDir`
- * decodes a name that is not valid UTF-8 lossily, replacing each bad byte with
- * U+FFFD, and every later call on that string names a different file: a decoy
- * entry spelled with U+FFFD would stand in for the real link, and a lone
- * undecodable directory would not be walked at all.
- */
-export class UnaddressableCheckoutName extends Error {
-  constructor() {
-    super("CHECKOUT_NAME_UNADDRESSABLE");
-  }
-}
-
-/**
- * Unlinks every symlink in the checkout that does not provably resolve to a
- * place inside it, and returns how many. A candidate can commit a link to the
- * credential copy beside the worktree, to the operator's own configuration or
- * to any file; the read-only tools would follow it. Only the link itself is
- * removed (`lstat` says what an entry is, a link is never followed and a
- * directory is never removed or entered through a link), so the target is
- * untouched. A link that does not resolve (dangling, a loop, no permission to
- * look) is removed too, because its target may appear later: the credential
- * copy is created beside the worktree after this runs. Links that resolve
- * inside the checkout stay. Throws `UnaddressableCheckoutName` as soon as an
- * entry name holds U+FFFD, before that entry is touched or entered: a name that
- * is not valid UTF-8 cannot be told from a decoy named with the replacement
- * character, so the checkout is refused as a whole (a candidate that really
- * uses U+FFFD in a file name is refused too). Throws any other error when the
- * tree cannot be walked or a link cannot be removed. Either way the caller
- * does not start the model.
- */
-export async function removeEscapingSymlinks(
-  worktree: string,
-): Promise<number> {
-  const root = await Deno.realPath(worktree);
-  let removed = 0;
-  const pending = [worktree];
-  while (pending.length > 0) {
-    const directory = pending.pop()!;
-    for await (const entry of Deno.readDir(directory)) {
-      if (entry.name.includes("\ufffd")) throw new UnaddressableCheckoutName();
-      const path = join(directory, entry.name);
-      if (entry.isDirectory) {
-        pending.push(path);
-        continue;
-      }
-      if (!entry.isSymlink) continue;
-      let target: string | undefined;
-      try {
-        target = await Deno.realPath(path);
-      } catch {
-        target = undefined;
-      }
-      if (
-        target !== undefined &&
-        (target === root || target.startsWith(`${root}/`))
-      ) continue;
-      await Deno.remove(path);
-      removed++;
-    }
-  }
-  return removed;
 }
 
 /**

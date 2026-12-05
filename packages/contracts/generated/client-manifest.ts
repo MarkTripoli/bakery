@@ -61309,7 +61309,8 @@ export const clientManifest = {
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
                   "reviewer_unavailable",
-                  "review_failed"
+                  "review_failed",
+                  "verifier_requested_changes"
                 ],
                 "description": "Machine-readable reason for the decision, such as clean, repair_selected, repeated_blocker or repair_cycles_exhausted."
               },
@@ -61512,6 +61513,21 @@ export const clientManifest = {
                 ],
                 "additionalProperties": false
               },
+              "verdictArtifactId": {
+                "description": "DeliveryDecision.verdictArtifactId may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Artifact holding the document that asked for changes to the built candidate; present only when the reason is verifier_requested_changes, and null when that document cannot be found."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -61656,7 +61672,8 @@ export const clientManifest = {
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
                   "reviewer_unavailable",
-                  "review_failed"
+                  "review_failed",
+                  "verifier_requested_changes"
                 ],
                 "description": "Machine-readable reason for that decision, such as clean, repair_selected, repeated_blocker or repair_cycles_exhausted."
               },
@@ -98680,7 +98697,8 @@ export const clientManifest = {
                         "repair_time_exhausted",
                         "repair_budget_exhausted",
                         "reviewer_unavailable",
-                        "review_failed"
+                        "review_failed",
+                        "verifier_requested_changes"
                       ],
                       "description": "Why Bakery stopped, when state is stopped: the reason of the run's newest delivery decision when that decision stopped it, the same reason the task's Delivery headline names. Null for every other state, and when the run failed, was canceled or blocked, or the request ended, without a stop decision; the line then says Bakery stopped and points to the task."
                     },
@@ -99573,7 +99591,8 @@ export const clientManifest = {
                               "repair_time_exhausted",
                               "repair_budget_exhausted",
                               "reviewer_unavailable",
-                              "review_failed"
+                              "review_failed",
+                              "verifier_requested_changes"
                             ],
                             "description": "Why Bakery stopped, when state is stopped: the reason of the run's newest delivery decision when that decision stopped it, the same reason the task's Delivery headline names. Null for every other state, and when the run failed, was canceled or blocked, or the request ended, without a stop decision; the line then says Bakery stopped and points to the task."
                           },

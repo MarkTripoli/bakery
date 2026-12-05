@@ -106,7 +106,8 @@ export type StopReason =
   | "repair_time_exhausted"
   | "repair_budget_exhausted"
   | "reviewer_unavailable"
-  | "review_failed";
+  | "review_failed"
+  | "verifier_requested_changes";
 
 export type DeliveryDispute = Readonly<{
   findingBody: string;
@@ -116,6 +117,7 @@ export type DeliveryDispute = Readonly<{
 
 export type DeliveryDecision = Readonly<{
   dispute?: DeliveryDispute;
+  verdictArtifactId?: string | null;
   id: string;
   ordinal: number;
   decision: "proceed" | "repair" | "stop";
@@ -554,6 +556,7 @@ export type NowCard =
       unavailableChecks: number;
       findingTitle: string | null;
       dispute?: DeliveryDispute;
+      verdictArtifactId?: string | null;
       phase?: DeliveryPhase;
       /** A merge attempt on this pull request merged, so "Nothing was merged." would be false. */
       merged: boolean;
@@ -668,6 +671,7 @@ const STOP_REASONS: ReadonlySet<string> = new Set<StopReason>([
   "repair_budget_exhausted",
   "reviewer_unavailable",
   "review_failed",
+  "verifier_requested_changes",
 ]);
 
 const SEVERITY_ORDER: Readonly<Record<FindingSeverity, number>> = {
@@ -693,7 +697,13 @@ export const shortSha = (sha: string): string => sha.slice(0, 7);
 function namedFinding(
   decision: DeliveryDecision,
   firstBlockingBody: string | undefined,
-): Readonly<{ findingTitle: string | null; dispute?: DeliveryDispute }> {
+): Readonly<
+  {
+    findingTitle: string | null;
+    dispute?: DeliveryDispute;
+    verdictArtifactId?: string | null;
+  }
+> {
   const dispute = decision.reason === "dispute_upheld"
     ? decision.dispute
     : undefined;
@@ -703,6 +713,9 @@ function namedFinding(
   return {
     findingTitle: body === undefined ? null : findingTitle(body),
     ...(dispute ? { dispute } : {}),
+    ...(decision.reason === "verifier_requested_changes"
+      ? { verdictArtifactId: decision.verdictArtifactId ?? null }
+      : {}),
   };
 }
 

@@ -176,6 +176,8 @@ export function readFreeformRequest(
       "allowedTools",
       "route",
       "feedback",
+      "repositoryId",
+      "revision",
     ]
       .flatMap((key) =>
         key in raw ? [[key, (raw as Record<string, unknown>)[key]]] : []
@@ -231,9 +233,9 @@ export function freeformTools(
   vocabulary: readonly string[],
   naming: FreeformFaultNaming,
 ): readonly string[] | ExecutionOutcome {
-  const refused = request.allowedTools.filter((tool) =>
-    !vocabulary.includes(tool)
-  );
+  const named = (tool: string) =>
+    vocabulary.find((known) => known.toLowerCase() === tool.toLowerCase());
+  const refused = request.allowedTools.filter((tool) => !named(tool));
   if (refused.length > 0) {
     return harnessFault(
       `${naming.prefix}_FREEFORM_TOOL_REFUSED`,
@@ -245,7 +247,7 @@ export function freeformTools(
       naming.title,
     );
   }
-  return request.allowedTools;
+  return [...new Set(request.allowedTools.map((tool) => named(tool)!))];
 }
 
 export type FreeformStatus = "completed" | "failed" | "canceled" | "timed_out";
