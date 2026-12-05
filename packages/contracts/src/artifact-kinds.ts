@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { canonicalJson } from "./workflow-compiler/canonical.ts";
-import type { ArtifactProbeResult } from "./artifact-probe.ts";
+import type {
+  ArtifactProbeKind,
+  ArtifactProbeResult,
+} from "./artifact-probe.ts";
 
 /**
  * The closed set of rule types a kind may compose.
@@ -749,21 +752,38 @@ export function refusesArtifactKindPublication(
   return findings.some((finding) => finding.severity === "require");
 }
 
-/**
- * Runs a kind version's probe-backed rules over what the probe measured.
- *
- * Only the probe-backed rules run: the others already ran in the publish
- * transaction on the same bytes. The answer must be a described probe; a probe
- * refusal is handled by the caller, because a refusal says nothing a rule can
- * measure. A measurement the probe did not take (no width for a video, no
- * duration for an image) is `unavailable`, so a `require` rule refuses and a
- * `warn` rule records it: "we could not check" is not a pass.
- */
+const FOUND_FILES: Readonly<Record<ArtifactProbeKind, string>> = Object.freeze(
+  {
+    image: "an image",
+    video: "a video",
+    audio: "audio",
+    pdf: "a PDF",
+    text: "text",
+    archive: "an archive",
+    unknown: "a file Bakery doesn't recognize",
+  },
+);
+
+function aKind(definition: ArtifactKindDefinition): string {
+  const name = definition.name.toLowerCase();
+  return `${/^[aeiou]/.test(name) ? "An" : "A"} ${name}`;
+}
+
+const eitherOf = (items: readonly string[]) =>
+  items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;
+
+const counted = (value: number, unit: string) =>
+  `${value} ${unit}${value === 1 ? "" : "s"}`;
+
 export function validateProbedArtifactKindDocument(
   definition: ArtifactKindDefinition,
   probe: Extract<ArtifactProbeResult, { status: "described" }>,
 ): ReadonlyArray<ArtifactKindFinding> {
   const findings: ArtifactKindFinding[] = [];
+  const subject = aKind(definition);
+  const found = FOUND_FILES[probe.kind];
   for (const rule of definition.rules) {
     if (!isProbeBackedRuleType(rule.type)) continue;
     const defect = (message: string, unavailable = false) =>
@@ -778,50 +798,40 @@ export function validateProbedArtifactKindDocument(
       const accepted = rule.options.mediaTypes ?? [];
       if (!accepted.includes(probe.mediaType)) {
         defect(
-          `Kind ${definition.key} accepts ${
-            accepted.join(", ")
-          }, and the probe found ${probe.mediaType}.`,
+          `${subject} must be ${
+            eitherOf(accepted)
+          }, and this file is ${probe.mediaType}.`,
         );
       }
       continue;
     }
     const value = rule.options.value ?? 0;
     if (rule.type === "maxPixels") {
-      if (
-        probe.kind !== "image" || probe.width === undefined ||
-        probe.height === undefined
-      ) {
-        defect(
-          `Rule maxPixels needs an image the probe measured, and it found ${probe.kind}.`,
-          true,
-        );
-        continue;
-      }
-      const pixels = probe.width * probe.height;
-      if (pixels > value) {
-        defect(
-          `Kind ${definition.key} allows at most ${value} pixels, and the image is ${probe.width}x${probe.height} (${pixels}).`,
-        );
+      const limit = `${subject} can be at most ${counted(value, "pixel")}`;
+      if (probe.kind !== "image") {
+        defect(`${subject} must be an image, and this file is ${found}.`, true);
+      } else if (probe.width === undefined || probe.height === undefined) {
+        defect(`${limit}, and Bakery couldn't measure this image.`, true);
+      } else if (probe.width * probe.height > value) {
+        const pixels = counted(probe.width * probe.height, "pixel");
+        defect(`${limit}, and this file is ${pixels}.`);
       }
       continue;
     }
-    // maxDurationSeconds: the probe measures whole milliseconds.
-    if (
-      (probe.kind !== "video" && probe.kind !== "audio") ||
-      probe.durationMs === undefined
-    ) {
+    const limit = `${subject} can last at most ${counted(value, "second")}`;
+    if (probe.kind !== "video" && probe.kind !== "audio") {
       defect(
-        `Rule maxDurationSeconds needs audio or video with a measured duration, and the probe found ${probe.kind}.`,
+        `${subject} must be audio or video, and this file is ${found}.`,
         true,
       );
-      continue;
-    }
-    if (probe.durationMs > value * 1000) {
+    } else if (probe.durationMs === undefined) {
       defect(
-        `Kind ${definition.key} allows at most ${value} seconds, and the file lasts ${
-          probe.durationMs / 1000
-        }.`,
+        `${limit}, and Bakery couldn't measure how long this file lasts.`,
+        true,
       );
+    } else if (probe.durationMs > value * 1000) {
+      const length = counted(probe.durationMs / 1000, "second");
+      defect(`${limit}, and this file lasts ${length}.`);
     }
   }
   return findings;

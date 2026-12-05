@@ -14,6 +14,7 @@ import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { expectReferenceCardUsable } from "./helpers/reference-card.ts";
 import { still } from "./helpers/stills.ts";
+import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 
 registerPageHealth(test);
 
@@ -3602,6 +3603,64 @@ for (const [ending, over] of RUN_ENDINGS) {
     ).toHaveText("Stopped before the checks finished");
     await expect(page.getByTestId("delivery-settled-review")).toHaveCount(0);
     await expect(page.getByTestId("delivery-settled-checks")).toHaveCount(0);
+  });
+}
+
+const REFUSED_FILES = [
+  {
+    broke: "could not be checked",
+    still: "file-check-failed-delivery",
+    facts: { fileCheck: "probe-abandoned" },
+    sentence:
+      "Bakery couldn't check the file this step saved, so the step failed. Start a new run to try again.",
+  },
+  {
+    broke: "broke its kind's rule",
+    still: "file-rule-failed-delivery",
+    facts: {
+      fileCheck: "refused",
+      fileRule:
+        "A render can last at most 1 second, and this file lasts 2 seconds.",
+    },
+    sentence:
+      "The file this step saved didn't pass Bakery's file check: A render can last at most 1 second, and this file lasts 2 seconds. Change the step's instructions, then start a new run.",
+  },
+] as const;
+
+for (const refused of REFUSED_FILES) {
+  test(`a run whose saved file failed its check says why on the card, once: it ${refused.broke} (#446)`, async ({ page, isMobile }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    await mockRun(page, FAILED_RUN);
+    await quietTaskReads(page);
+    await page.route(
+      `**/v1/runs/${runId}/steps*`,
+      (route) =>
+        route.fulfill({
+          json: page_([{
+            ...step,
+            status: "failed",
+            error: {
+              code: "FREEFORM_FILE_PROBE_REFUSED",
+              ...refused.facts,
+              message: refused.sentence,
+              retryable: false,
+            },
+          }]),
+        }),
+    );
+    await mockDelivery(page, CHECKING);
+    await page.goto(`/tasks/${id}`);
+    await expect(page.getByTestId("delivery-now"))
+      .toContainText(refused.sentence);
+    await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
+    await expect(page.getByRole("list", { name: "Run steps" }))
+      .toContainText("Failed");
+    await expect(page.getByText(refused.sentence)).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toBeVisible();
+    await still(page, refused.still);
   });
 }
 

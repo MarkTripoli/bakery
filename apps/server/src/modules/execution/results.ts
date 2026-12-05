@@ -29,16 +29,12 @@ import {
   assertAttemptMutationSession,
   assertCurrentWorkerSession,
   assertWorkerMutationSessionShape,
-  type AttemptRow,
   canonicalJson,
-  type ExecutionEventScope,
   type ExecutionRouteOptions,
   iso,
   jsonValue,
   parseIdempotencyKey,
-  type PgTransactionClient,
   readAttemptId,
-  type RequestMetadata,
   requestMetadata,
   sha256Hex,
   workerIdempotencyUuid,
@@ -51,11 +47,7 @@ import {
   type JobOutcome,
   usageAttributes,
 } from "./telemetry.ts";
-import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
-import {
-  captureStepWorkspace,
-  workspaceRefusalError,
-} from "../work/files-workspaces.ts";
+import { closeWorkerStep } from "./step-finalize.ts";
 
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { createResultsRepository } from "@bakery/persistence/results";
@@ -219,71 +211,6 @@ function resultEventType(status: "completed" | "failed" | "canceled"): string {
     : status === "failed"
     ? "job.failed"
     : "job.cancelled";
-}
-
-type FinalizedRunStep = ExecutionEventScope & {
-  readonly organizationId: string;
-  readonly runId: string;
-  readonly runStepId: string;
-  readonly taskId: string;
-  readonly jobId: string;
-  readonly jobVersion: number;
-  readonly attemptId: string;
-  readonly stepVersion: number;
-  readonly runVersion: number;
-  readonly runStatus: string;
-  readonly stepStatus: "completed" | "failed" | "canceled";
-};
-
-async function finalizeRunStep(
-  transaction: PgTransactionClient,
-  attempt: AttemptRow,
-  status: "completed" | "failed" | "canceled",
-  input: Record<string, unknown>,
-  principalId: string,
-  metadata: RequestMetadata,
-  runStepId: string | null,
-): Promise<FinalizedRunStep> {
-  const captured = status === "completed" && runStepId !== null
-    ? await captureStepWorkspace(transaction, {
-      organizationId: attempt.organization_id,
-      runStepId,
-    })
-    : undefined;
-  const refused = captured?.kind === "refused";
-  const finalized = await createResultsRepository(transaction).finalizeRunStep({
-    attempt: {
-      id: attempt.id,
-      organizationId: attempt.organization_id,
-      jobId: attempt.job_id,
-      workerHostId: attempt.worker_host_id,
-      workerSessionId: attempt.worker_session_id,
-      workerSessionGeneration: attempt.worker_session_generation,
-      fence: attempt.fence,
-      leaseTokenHash: attempt.lease_token_hash,
-      leaseExpiresAt: attempt.lease_expires_at,
-      leaseExpired: attempt.lease_expired,
-      jobCurrentFence: attempt.job_current_fence,
-      status: attempt.status,
-      lastEventSeq: attempt.last_event_seq,
-    },
-    status: refused ? "failed" : status,
-    input: refused
-      ? { ...input, fault: workspaceRefusalError(captured.code) }
-      : input,
-    principalId,
-    metadata,
-  }) as FinalizedRunStep;
-  // Same transaction, after the task terminal update (persistence cannot
-  // import the server): keep the coordination plan/lane projection current.
-  if (["completed", "failed", "canceled"].includes(finalized.runStatus)) {
-    await reconcileCoordinationForTerminalTask(transaction, {
-      organizationId: finalized.organizationId,
-      taskId: finalized.taskId,
-      traceId: metadata.traceId,
-    });
-  }
-  return finalized;
 }
 
 export async function resultRoute(
@@ -748,15 +675,18 @@ export async function resultRoute(
               metadata,
             });
           }
-          await finalizeRunStep(
-            transaction,
-            attempt,
-            resultInput.status,
-            stepResult,
-            identity.host.principal_id,
+          await closeWorkerStep(transaction, jobRow.action, {
+            finished: {
+              organizationId: attempt.organization_id,
+              id: attempt.id,
+              jobId: attempt.job_id,
+            },
+            status: resultInput.status,
+            input: stepResult,
+            principalId: identity.host.principal_id,
             metadata,
-            jobRow.runStepId,
-          );
+            runStepId: jobRow.runStepId,
+          });
         }
         return { ack, replayed: false, grantIds: transcriptGrantIds };
       } catch (error) {
