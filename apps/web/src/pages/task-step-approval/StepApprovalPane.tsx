@@ -6,7 +6,17 @@ import { stepPhrase } from "../task-timeline.ts";
 import { RunArtifactsLink } from "../RunArtifactsLink.tsx";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
 import { approvalCopy, approvalSubject } from "./approval-copy.ts";
-import { type Decision, decisionOf, refusalOf, stepName } from "./model.ts";
+import {
+  type Decision,
+  decisionOf,
+  handoverChoices,
+  type HandoverProblem,
+  handoverProblems,
+  refusalOf,
+  stepName,
+  visitStepId,
+} from "./model.ts";
+import { SeatHandover } from "./SeatHandover.tsx";
 import { useStepApproval } from "./use-step-approval.ts";
 import { MediaCutPlayer } from "../task-media/MediaCutPlayer.tsx";
 import {
@@ -19,8 +29,18 @@ import { mediaUnreadable, useRunCut } from "../task-media/use-run-media.ts";
 type Asking = "request_changes" | "reject" | null;
 
 export function StepApprovalPane(
-  { taskId, runId, content = false, layout, online, onClose, onDecided }: {
+  {
+    taskId,
+    runId,
+    content = false,
+    description = null,
+    layout,
+    online,
+    onClose,
+    onDecided,
+  }: {
     content?: boolean;
+    description?: string | null;
     taskId: string;
     runId: string;
     layout: "rail" | "sheet";
@@ -39,7 +59,11 @@ export function StepApprovalPane(
   const [asking, setAsking] = useState<Asking>(null);
   const [note, setNote] = useState("");
   const [empty, setEmpty] = useState(false);
+  const [target, setTarget] = useState<string | null>(null);
+  const [summary, setSummary] = useState("");
+  const [problems, setProblems] = useState<readonly HandoverProblem[]>([]);
   const approval = read.approval ?? read.latest;
+  const route = read.approval?.route ?? null;
   const open = read.approval !== null;
   const cut = useRunCut(content ? runId : null);
   const media = cut.media;
@@ -79,7 +103,9 @@ export function StepApprovalPane(
     read.step ? stepPhrase(t, read.step) : stepName(null),
     lastRound,
   );
-  const title = copy.title;
+  const title = route === null
+    ? copy.title
+    : t("tasks.seatHandover.title", { seat: route.seatTitle });
   const locked = phase === "deciding" || phase === "unknown";
   const mine = read.approval?.mayDecide === true;
   const timeOf = (iso: string) =>
@@ -98,6 +124,30 @@ export function StepApprovalPane(
         : t("tasks.video.recutAnnounce", { next: shownCut.number + 1 }),
     );
   };
+  const handOver = async () => {
+    if (route === null) return;
+    const found = handoverProblems(route, target, summary);
+    setProblems(found);
+    if (found.length > 0 || target === null) return;
+    const result = await decide("approve", "", {
+      to: target,
+      summary: summary.trim(),
+    });
+    if (result !== "idle") return;
+    const chosen = handoverChoices(route).find((choice) =>
+      choice.name === target
+    );
+    onDecided(
+      "approve",
+      chosen === undefined || chosen.exit
+        ? t("tasks.seatHandover.announceEnded")
+        : t("tasks.seatHandover.announceHandedOver", { target: chosen.title }),
+    );
+  };
+  const endsRun = route !== null &&
+    handoverChoices(route).some((choice) =>
+      choice.name === target && choice.exit
+    );
   const confirmAsk = async () => {
     if (asking === null) return;
     const text = note.trim();
@@ -182,7 +232,44 @@ export function StepApprovalPane(
             })}
           </UI.Text>
         )}
-        {approval && recutting === null && <UI.Text>{approval.prompt}</UI.Text>}
+        {approval && route !== null && mine
+          ? (
+            <SeatHandover
+              id={id}
+              route={route}
+              firstVisitText={description?.trim() ?? ""}
+              instructions={approval.prompt}
+              documentHref={(document) =>
+                `/tasks/${taskId}/artifacts/${document.artifactId}?version=${document.versionId}`}
+              previousHref={(() => {
+                const stepId = visitStepId(read.steps, route.fromStepKey);
+                return stepId === null
+                  ? null
+                  : `/tasks/${taskId}?at=step:${stepId}`;
+              })()}
+              target={target}
+              summary={summary}
+              problems={problems}
+              disabled={locked || !online}
+              t={t}
+              onTarget={(name) => {
+                setTarget(name);
+                setProblems((current) =>
+                  current.filter((item) => item !== "target")
+                );
+              }}
+              onSummary={(text) => {
+                setSummary(text);
+                setProblems((current) =>
+                  current.filter((item) => item !== "summary")
+                );
+              }}
+            />
+          )
+          : null}
+        {approval && (route === null || !mine) && recutting === null && (
+          <UI.Text>{approval.prompt}</UI.Text>
+        )}
         {recutting === null
           ? null
           : staleCut && pollGaveUp
@@ -239,7 +326,7 @@ export function StepApprovalPane(
     ? (
       <UI.Button
         disabled={!online}
-        onClick={() => void send("approve", "")}
+        onClick={() => route === null ? approve() : void handOver()}
       >
         {t("tasks.stepApproval.retry")}
       </UI.Button>
@@ -250,9 +337,13 @@ export function StepApprovalPane(
           variant="primary"
           disabled={locked || !online}
           loading={phase === "deciding"}
-          onClick={approve}
+          onClick={route === null ? approve : () => void handOver()}
         >
-          {t("tasks.stepApproval.approve")}
+          {route === null
+            ? t("tasks.stepApproval.approve")
+            : endsRun
+            ? t("tasks.seatHandover.endRunButton")
+            : t("tasks.seatHandover.handOver")}
         </UI.Button>
         <UI.Button
           variant="outline"
