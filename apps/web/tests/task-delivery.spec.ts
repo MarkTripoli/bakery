@@ -529,7 +529,12 @@ async function mockApprovals(
   return mock;
 }
 
-async function mockRun(page: Page) {
+const FAILED_RUN = {
+  status: "failed",
+  finishedAt: "2026-01-01T00:01:00.000Z",
+};
+
+async function mockRun(page: Page, over: Record<string, unknown> = {}) {
   await mockAuthenticatedSession(page);
   await page.route(
     `**/v1/tasks/${id}`,
@@ -537,7 +542,7 @@ async function mockRun(page: Page) {
   );
   await page.route(
     `**/v1/runs/${runId}`,
-    (route) => route.fulfill({ json: run }),
+    (route) => route.fulfill({ json: { ...run, ...over } }),
   );
   await page.route(
     `**/v1/runs/${runId}/steps*`,
@@ -930,8 +935,39 @@ const disputed = (
   decisions: [decisionRow(0, "repair", "repair_selected", OLD), stop],
 });
 
+for (
+  const [name, scenario] of [
+    ["a stop", STOPPED],
+    ["checks that did not pass", {
+      checks: [{ name: "tests", head: NEW, result: "failed", minute: 1 }],
+      review: CLEAN.review,
+      decisions: CLEAN.decisions,
+    }],
+  ] as const
+) {
+  test(`a failed run leaves the next step to the card for ${name} (#429)`, async ({ page }) => {
+    await mockRun(page, FAILED_RUN);
+    await mockDelivery(page, scenario);
+    await page.goto(`/tasks/${id}`);
+    await expect(page.getByTestId("delivery-now")).toContainText(
+      "Send a message to say what to do next.",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
+  });
+}
+
+test("a failed run with no delivery card still says what to do next (#429)", async ({ page }) => {
+  await mockRun(page, FAILED_RUN);
+  await mockDelivery(page, { checks: [] });
+  await page.goto(`/tasks/${id}`);
+  await expect(page.locator('[data-placement="line"]')).toHaveText(
+    "Send a message with Ask agent to try again.",
+  );
+  await expect(page.getByTestId("delivery-section")).toHaveCount(0);
+});
+
 test("a disputed finding says the fix and the review disagree and links both documents (#429)", async ({ page }) => {
-  await mockRun(page);
+  await mockRun(page, FAILED_RUN);
   await mockDelivery(
     page,
     disputed({
@@ -950,6 +986,8 @@ test("a disputed finding says the fix and the review disagree and links both doc
     `The fix says "${DISPUTED_FINDING}" isn't a real problem, and the next review still blocks on it. Read both, then send a message with Ask agent to start a new run.`,
   );
   await expect(now).toHaveAttribute("data-variant", "warning");
+  await expect(page.getByText("Send a message with Ask agent to try again."))
+    .toHaveCount(0);
   await expect(now.getByRole("button")).toHaveCount(0);
   await expect(now.getByRole("link", { name: "Open the review" }))
     .toHaveAttribute("href", `/tasks/${id}/artifacts/${uuid(701)}`);
@@ -958,7 +996,7 @@ test("a disputed finding says the fix and the review disagree and links both doc
 });
 
 test("a disputed stop with no documents to open says what happened and offers no dead link (#429)", async ({ page }) => {
-  await mockRun(page);
+  await mockRun(page, FAILED_RUN);
   await mockDelivery(page, disputed(disputeStop));
   await page.goto(`/tasks/${id}`);
   const now = page.getByTestId("delivery-section").getByTestId("delivery-now");

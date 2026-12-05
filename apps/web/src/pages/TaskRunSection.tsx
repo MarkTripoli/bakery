@@ -245,6 +245,13 @@ export function TaskRunSection(
       setChanged(files === null ? null : { runId, files }),
     [runId],
   );
+  const [runWithoutCardStep, setRunWithoutCardStep] = useState<string | null>(
+    null,
+  );
+  const reportCardStep = useCallback(
+    (named: boolean) => setRunWithoutCardStep(named ? null : runId),
+    [runId],
+  );
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const authority =
     `${scope.sessionGeneration}:${scope.organizationId}:${taskId}:${runId}`;
@@ -523,7 +530,9 @@ export function TaskRunSection(
       case "blocked":
         return <BlockedNotice run={current} />;
       case "failed":
-        return stoppedAtLimit(current.limitStop)
+        return stoppedAtLimit(current.limitStop) ||
+            (!current.seatLimitStop && activeRun && !outputsRefused &&
+              runWithoutCardStep !== runId)
           ? null
           : (
             <UI.Text data-placement="line">
@@ -1054,6 +1063,7 @@ export function TaskRunSection(
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}
             onTellBakery={() => void focusMessageField()}
+            onCardNamesNextStep={reportCardStep}
             onOpenRules={() =>
               void navigate({ to: "/settings/organization/repository-rules" })}
           />

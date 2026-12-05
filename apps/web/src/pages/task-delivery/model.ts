@@ -1306,6 +1306,9 @@ function mergeNow(
 export const stoppedAtLimit = (stop: DeliveryInput["limitStop"]): boolean =>
   !!stop && stop.allowed < stop.max;
 
+export const namesNextStep = (now: NowCard): boolean =>
+  now.kind === "stopped" || now.kind === "limit" || now.kind === "checksFailed";
+
 function nowCard(
   {
     input,

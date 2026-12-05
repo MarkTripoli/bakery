@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -28,6 +28,7 @@ import {
   choosePullRequest,
   type DeliveryModel,
   deliveryModel,
+  namesNextStep,
 } from "./model.ts";
 import { useMerge } from "./use-merge.ts";
 import { useApprovalDecision } from "./use-approval-decision.ts";
@@ -119,6 +120,7 @@ export function DeliverySection(
     enabled,
     limitStop = null,
     offline,
+    onCardNamesNextStep,
     onOpenRules,
     onTellBakery,
     paused,
@@ -136,6 +138,7 @@ export function DeliverySection(
     offline: boolean;
     onTellBakery: () => void;
     onOpenRules: () => void;
+    onCardNamesNextStep: (named: boolean) => void;
   }>,
 ) {
   const api = useBakeryApi();
@@ -348,6 +351,12 @@ export function DeliverySection(
     model?.approval ?? null,
     refreshDecision,
   );
+  const cardNamesNextStep = state === "loading"
+    ? null
+    : model !== null && model.visible && namesNextStep(model.now);
+  useEffect(() => {
+    if (cardNamesNextStep !== null) onCardNamesNextStep(cardNamesNextStep);
+  }, [cardNamesNextStep, onCardNamesNextStep]);
   // No changes yet: the section is not drawn at all.
   if (
     state === "ready" && model !== null && !model.visible &&
