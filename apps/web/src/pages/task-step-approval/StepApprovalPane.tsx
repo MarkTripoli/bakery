@@ -29,6 +29,8 @@ import { useStepApproval } from "./use-step-approval.ts";
 import { MediaCutPlayer } from "../task-media/MediaCutPlayer.tsx";
 import {
   lastRecutRound,
+  markPaneOpen,
+  markRecutSlow,
   RECUT_POLL_LIMIT_MS,
   recuttingCut,
 } from "../task-media/recut-limit.ts";
@@ -90,6 +92,13 @@ export function StepApprovalPane(
   const refetchMedia = media.refetch;
   const [pollRound, setPollRound] = useState(0);
   const [pollGaveUp, setPollGaveUp] = useState(false);
+  useEffect(() => {
+    markPaneOpen(runId, true);
+    return () => markPaneOpen(runId, false);
+  }, [runId]);
+  useEffect(() => {
+    markRecutSlow(runId, staleCut && pollGaveUp ? recutting : null);
+  }, [runId, staleCut, pollGaveUp, recutting]);
   useEffect(() => {
     setPollGaveUp(false);
     if (!staleCut) return;

@@ -12,6 +12,8 @@ export type DiscoveredStylesheet = { path: string; policy: CssPolicy };
 const localVariables = new Set([
   "--gutter",
   "--target-min",
+  "--ui-scroll-pad-block-end",
+  "--ui-scroll-pad-inline",
   "--xy-attribution-background-color",
   "--xy-background-color",
   "--xy-controls-box-shadow",

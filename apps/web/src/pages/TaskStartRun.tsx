@@ -36,6 +36,7 @@ import {
   planPolicy,
 } from "./task-conversation/model.ts";
 import { MAX_ATTACHMENTS } from "./task-attachments/attachments.ts";
+import { startRunIntro } from "./start-run-intro.ts";
 import {
   admissionRefusal,
   readAdmissionRefusal,
@@ -81,7 +82,9 @@ function isListed<Table extends object>(
  * intent, so an abandoned half-submission is recovered rather than duplicated:
  * a retry after an unknown outcome replays the same key and body.
  */
-export function TaskStartRun({ task }: { task: TaskResponse }) {
+export function TaskStartRun(
+  { task, previousRun = false }: { task: TaskResponse; previousRun?: boolean },
+) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const session = useSession();
@@ -122,6 +125,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       alive.current = false;
     };
   }, []);
+  const intro = startRunIntro(previousRun);
   const repositoryFree = task.repositoryId === null;
   const presets = useQuery({
     ...workflowPresetsQueryOptions(api, scope, task.repositoryId),
@@ -333,7 +337,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
   return (
     <UI.Stack data-ui-region="start-run" gap="compact">
       <UI.Heading level="section">{t("tasks.startRun.heading")}</UI.Heading>
-      <UI.Text>{t("tasks.startRun.empty")}</UI.Text>
+      {intro === null ? null : <UI.Text>{t(intro)}</UI.Text>}
       <WorkflowChoice
         disabled={phase === "submitting"}
         error={workflowError}

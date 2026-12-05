@@ -28,6 +28,17 @@ import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts"
 import type { JobAssignment, JsonValue } from "../../apps/worker/src/types.ts";
 import { localAssignment } from "../helpers/worker-execution/recovery-support.ts";
 import { prepareScratchRepository } from "../helpers/harness.ts";
+import type { WorkerApiClient } from "../../apps/worker/src/client.ts";
+import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
+import {
+  EventSpool,
+  terminalReservationBytes,
+} from "../../apps/worker/src/spool.ts";
+import type {
+  OutputBatch,
+  WorkerOutputBinding,
+} from "../../apps/worker/src/types.ts";
+import { readAgentStream } from "../../apps/web/src/pages/session-thread-model.ts";
 
 const RUN_PERMISSIONS = {
   sanitizeResources: false,
@@ -35,6 +46,7 @@ const RUN_PERMISSIONS = {
 } as const;
 const SESSION_ID = "00000000-0000-4000-8000-000000000011";
 const FOREIGN_ID = "00000000-0000-4000-8000-000000000099";
+const PI_STDOUT_SECRET = "pi-stdout-secret-value-442";
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -94,7 +106,8 @@ async function fakePi(
     | "control"
     | "overflow"
     | "large"
-    | "reference" = "complete",
+    | "reference"
+    | "secret" = "complete",
 ): Promise<
   { executable: string; argsPath: string; envPath: string; promptPath: string }
 > {
@@ -106,6 +119,8 @@ async function fakePi(
       sessionId: FOREIGN_ID,
       nested: { checkRunIds: [FOREIGN_ID], snapshotId: FOREIGN_ID },
     })
+    : mode === "secret"
+    ? JSON.stringify({ path: "notes.txt", token: PI_STDOUT_SECRET })
     : JSON.stringify({ path: "notes.txt" });
   const argsPath = `${dir}/pi-args.txt`;
   const envPath = `${dir}/pi-env.txt`;
@@ -1368,5 +1383,106 @@ Deno.test({
       (outcomeResult(outcome).fault as Record<string, unknown>).code,
       "PI_HARNESS_CONTEXT_CHANGED",
     );
+  },
+});
+
+function outputBinding(attemptId: string): WorkerOutputBinding {
+  const id = () => crypto.randomUUID();
+  return {
+    sessionId: id(),
+    organizationId: id(),
+    applicationId: id(),
+    jobId: id(),
+    taskId: null,
+    runStepId: null,
+    conversationId: null,
+    logicalActor: "harness.implement:native",
+    attemptId,
+    workerHostId: id(),
+    workerSessionId: id(),
+    workerSessionGeneration: "1",
+    fence: "1",
+    writerGeneration: "1",
+    highwater: "0",
+    nextSequence: "1",
+    closed: false,
+    capture: "capturing",
+    reason: null,
+    archive: "pending",
+  };
+}
+
+async function redactingCapture(value: JobAssignment) {
+  const spoolDir = await Deno.makeTempDir({ prefix: "bakery-pi-output-" });
+  const spool = await EventSpool.open({
+    path: `${spoolDir}/output-spool.json`,
+    maxRecords: 1_000,
+    maxBytes: 1024 * 1024,
+  });
+  await spool.restoreJournalState(value.attemptId, "1", "0");
+  await spool.reserveTerminal(
+    value.attemptId,
+    terminalReservationBytes({
+      attemptId: value.attemptId,
+      leaseToken: value.leaseToken,
+      fence: value.fence,
+    }),
+  );
+  const binding = outputBinding(value.attemptId);
+  const capture = new NativeOutputCapture({
+    assignment: value,
+    binding,
+    client: null as unknown as WorkerApiClient,
+    spool,
+    workerSessionId: binding.workerSessionId,
+    workerSessionGeneration: binding.workerSessionGeneration,
+    configuredSecrets: [PI_STDOUT_SECRET],
+    leaseActive: () => true,
+    waitForAck: () => Promise.resolve(),
+  });
+  const storedStdout = () =>
+    spool.records()
+      .filter((record) => record.type === "job.output")
+      .flatMap((record) => (record.payload as OutputBatch).parts)
+      .filter((part) => part.channel === "stdout")
+      .map((part) => part.text)
+      .join("");
+  return { capture, storedStdout, spoolDir };
+}
+
+Deno.test({
+  name:
+    "Pi stores its rpc stdout through the redacting output sink the web reads (#442)",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const scratch = await prepareScratchRepository("bakery-pi-unit-");
+    const fake = await fakePi(scratch.dir, "secret");
+    const value = await assignment(scratch.dir);
+    const { capture, storedStdout, spoolDir } = await redactingCapture(value);
+    try {
+      const outcome = await executorFor(
+        scratch.dir,
+        fake.executable,
+        `${scratch.dir}/worker-state`,
+      ).execute(value, new AbortController().signal, capture);
+      assertEquals(outcome.status, "completed", JSON.stringify(outcome));
+      assertEquals(await capture.finish(), {
+        capture: "complete",
+        reason: "clean-end",
+      });
+
+      const stdout = storedStdout();
+      assertStringIncludes(stdout, '"type":"message_end"');
+      assertStringIncludes(stdout, "[REDACTED]");
+      assertFalse(stdout.includes(PI_STDOUT_SECRET));
+
+      const reading = readAgentStream(stdout);
+      assertEquals(reading.parts.map((part) => part.kind), ["said", "used"]);
+      const used = reading.parts[1];
+      assertEquals(used.kind === "used" && used.tool, "read");
+      assertEquals(used.kind === "used" && used.target, "notes.txt");
+    } finally {
+      await Deno.remove(spoolDir, { recursive: true });
+    }
   },
 });
