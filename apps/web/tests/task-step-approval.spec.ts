@@ -162,6 +162,7 @@ type OpenOptions = {
   waitingFor?: { principalId: string; displayName: string }[];
   target?: (route: Route) => Promise<void>;
   finished?: boolean;
+  teamRows?: (waitingStatus: string) => Record<string, unknown>[];
 };
 
 async function open(page: Page, options: OpenOptions = {}): Promise<State> {
@@ -211,7 +212,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
       }
       return r.fulfill({
         json: list(
-          teamSteps
+          options.teamRows?.(state.stepStatus) ?? (teamSteps
             ? [
               {
                 ...stepRow(doneStepId, "team@1.writer", "completed"),
@@ -228,7 +229,7 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
             : [
               stepRow(doneStepId, "design", "completed"),
               stepRow(waitingStepId, "signoff", state.stepStatus),
-            ],
+            ]),
         ),
       });
     },
@@ -870,11 +871,38 @@ test("on the deciding visit a person seat offers only the exits", async ({ page 
     .toHaveText("The run ended.");
 });
 
+const stuckTurn = (
+  stepId: string,
+  pass: number,
+  stepKey: string,
+  status: string,
+  route: Record<string, unknown>,
+) => ({
+  ...stepRow(stepId, stepKey, status),
+  createdAt: `2026-01-01T00:00:0${pass + 1}.000Z`,
+  error: status === "failed"
+    ? { code: "FREEFORM_HANDOFF_MISSING", message: "Stopped." }
+    : null,
+  passes: [{ loop: "route", pass, max: 7, ...route }],
+});
+
+const rowsAfterWriterGotStuck = (waitingStatus: string) => [
+  stuckTurn(uuid(40), 1, "team@1.writer", "failed", { ifStuck: "extra_turn" }),
+  stuckTurn(doneStepId, 2, "team@2.writer", "failed", {
+    extraTurn: true,
+    ifStuck: "escalate",
+    escalation: "reviewer",
+  }),
+  stuckTurn(waitingStepId, 3, "team@3.reviewer", waitingStatus, {
+    deciding: true,
+    stuckSeat: "writer",
+  }),
+];
+
 test("after a seat got stuck, the person seat is told which one and offers only the exits", async ({ page }) => {
   await open(page, {
+    teamRows: rowsAfterWriterGotStuck,
     route: seatRoute({
-      seat: "lead",
-      seatTitle: "Lead",
       deciding: true,
       fromSeatStuck: true,
       fromSummary: null,
@@ -886,7 +914,12 @@ test("after a seat got stuck, the person seat is told which one and offers only 
       }],
     }),
   });
+  await expect(page.getByText(/^Reviewer · decides: waiting for you$/))
+    .toBeVisible();
+  await expect(page.getByText("Stopped again, so Reviewer decides"))
+    .toBeVisible();
   await review(page, "Take your turn");
+  await expect(page.getByText("Your turn as Reviewer").first()).toBeVisible();
   await expect(
     page.getByText("Writer got stuck twice, so you decide how the run ends."),
   ).toBeVisible();
