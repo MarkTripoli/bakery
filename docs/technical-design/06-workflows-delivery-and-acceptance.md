@@ -2031,8 +2031,11 @@ loop reads it.
   The kernel imports nothing from the delivery module; the host composes the two
   where it builds the engine.
 - **Decisions.** `repair` appends nothing: the plan's `repeat` runs the next
-  round and its `max` bounds it. `proceed` opens the run-stage approval exactly
-  as for any run. `stop` appends no `delivery_gate` row (a plan's rows are
+  round and its `max` bounds it. If a step of that round fails or times out, the
+  engine halts the run with `delivery_repair_failed`, so the run and its task
+  fail and no later step or phase runs, whatever the definition does with the
+  repeat's outcome. `proceed` opens the run-stage approval exactly as for any
+  run. `stop` appends no `delivery_gate` row (a plan's rows are
   all stored at iteration 0); the engine halts the run with
   `delivery_loop_stopped` on its next pass, whatever the plan would have run
   next, and the gate reports `decision_stop:<reason>`. A terminal reviewer
