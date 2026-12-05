@@ -23038,7 +23038,7 @@ const transportSchemas = {
     },
     "Page<SeatMemoryEntry>": {
       "pageOf": "SeatMemoryEntry",
-      "description": "Cursor page of one route seat's current memory in one workflow, newest first, returned by GET /v1/workflows/{id}/seats/{seat}/memory. Entries replaced by a newer version of the same source artifact are left out. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets."
+      "description": "Cursor page of one route seat's current memory in one workflow, newest first, returned by GET /v1/workflows/{id}/seats/{seat}/memory. Entries replaced by a newer version of the same source artifact, and the oldest entries retired to make room once the seat holds 100, are left out; they stay stored as history. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets."
     },
     "Page<AgentDefaultChoice>": {
       "pageOf": "AgentDefaultChoice",

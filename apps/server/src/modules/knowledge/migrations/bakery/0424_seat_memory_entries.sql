@@ -12,6 +12,8 @@ create table bakery.seat_memory_entries (
   promoted_by_run_id uuid,
   promoted_by_step_key text not null,
   created_at timestamptz not null default now(),
+  retired_at timestamptz,
+  retired_by_entry_id uuid,
   constraint seat_memory_entries_organization_id_unique
     unique (organization_id, id),
   constraint seat_memory_entries_revision_unique
@@ -28,6 +30,10 @@ create table bakery.seat_memory_entries (
     foreign key (organization_id, supersedes_id)
     references bakery.seat_memory_entries (organization_id, id)
     on delete cascade,
+  constraint seat_memory_entries_retired_by_fk
+    foreign key (organization_id, retired_by_entry_id)
+    references bakery.seat_memory_entries (organization_id, id)
+    on delete set null (retired_by_entry_id),
   constraint seat_memory_entries_promoted_by_run_fk
     foreign key (organization_id, promoted_by_run_id)
     references bakery.workflow_runs (organization_id, id)
@@ -50,4 +56,10 @@ create index seat_memory_entries_promoted_by_run_idx
   on bakery.seat_memory_entries (organization_id, promoted_by_run_id)
   where promoted_by_run_id is not null;
 
+create index seat_memory_entries_retired_by_idx
+  on bakery.seat_memory_entries (organization_id, retired_by_entry_id)
+  where retired_by_entry_id is not null;
+
 grant select, insert on bakery.seat_memory_entries to bakery_app;
+grant update (retired_at, retired_by_entry_id)
+  on bakery.seat_memory_entries to bakery_app;

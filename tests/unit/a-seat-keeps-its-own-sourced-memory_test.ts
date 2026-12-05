@@ -138,6 +138,7 @@ Deno.test("a sourced, current text artifact of this work item becomes the seat's
   assertEquals(result, {
     kind: "accepted",
     body: "Retries above three hide flaky tests; cap them.",
+    retiresOldest: false,
   });
 });
 
@@ -236,20 +237,17 @@ Deno.test("evidence that is not accepted, not text, blank or too long is refused
   );
 });
 
-Deno.test("a full seat refuses a new entry but still takes a newer version of one it holds", () => {
-  assertEquals(
-    refusalOf(judge({ currentEntries: SEAT_MEMORY_SEAT_MAX_CURRENT })),
-    "MEMORY_SEAT_FULL",
-  );
-  assertEquals(
-    judge({ currentEntries: SEAT_MEMORY_SEAT_MAX_CURRENT, supersedes: true })
-      .kind,
-    "accepted",
-  );
-  assertEquals(
-    judge({ currentEntries: SEAT_MEMORY_SEAT_MAX_CURRENT - 1 }).kind,
-    "accepted",
-  );
+Deno.test("a full seat takes a new entry and retires its oldest, never refusing", () => {
+  const full = judge({ currentEntries: SEAT_MEMORY_SEAT_MAX_CURRENT });
+  assertEquals(full.kind, "accepted");
+  assertEquals(full.kind === "accepted" && full.retiresOldest, true);
+  const newer = judge({
+    currentEntries: SEAT_MEMORY_SEAT_MAX_CURRENT,
+    supersedes: true,
+  });
+  assertEquals(newer.kind === "accepted" && newer.retiresOldest, false);
+  const room = judge({ currentEntries: SEAT_MEMORY_SEAT_MAX_CURRENT - 1 });
+  assertEquals(room.kind === "accepted" && room.retiresOldest, false);
 });
 
 function row(n: number, wording = `memory ${n}`): SeatMemoryRow {

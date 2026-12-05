@@ -50,7 +50,6 @@ export type SeatPromotionReference = Readonly<{
 export type SeatPromotionRefusalCode =
   | "MEMORY_SEAT_REQUIRED"
   | "MEMORY_SEAT_UNKNOWN"
-  | "MEMORY_SEAT_FULL"
   | "MEMORY_SOURCE_UNKNOWN"
   | "MEMORY_SOURCE_MISMATCH"
   | "MEMORY_SOURCE_OTHER_WORK_ITEM"
@@ -62,7 +61,7 @@ export type SeatPromotionRefusalCode =
   | "MEMORY_SOURCE_TOO_LARGE";
 
 export type SeatPromotionJudgement =
-  | Readonly<{ kind: "accepted"; body: string }>
+  | Readonly<{ kind: "accepted"; body: string; retiresOldest: boolean }>
   | Readonly<{
     kind: "refused";
     code: SeatPromotionRefusalCode;
@@ -219,15 +218,12 @@ export function judgeSeatPromotion(
   if (body.trim() === "") {
     return refused("MEMORY_SOURCE_BLANK", "The version holds no text.");
   }
-  if (
-    !input.supersedes && input.currentEntries >= SEAT_MEMORY_SEAT_MAX_CURRENT
-  ) {
-    return refused(
-      "MEMORY_SEAT_FULL",
-      `The seat already holds ${SEAT_MEMORY_SEAT_MAX_CURRENT} entries.`,
-    );
-  }
-  return { kind: "accepted", body };
+  return {
+    kind: "accepted",
+    body,
+    retiresOldest: !input.supersedes &&
+      input.currentEntries >= SEAT_MEMORY_SEAT_MAX_CURRENT,
+  };
 }
 
 function utf8Bytes(value: string): number {
@@ -250,7 +246,7 @@ export function boundSeatMemory(
   return { seat, entries, omitted: candidates.length - entries.length };
 }
 
-const CURRENT_ENTRY = `not exists (
+const CURRENT_ENTRY = `entry.retired_at is null and not exists (
          select 1 from bakery.seat_memory_entries newer
           where newer.organization_id = entry.organization_id
             and newer.supersedes_id = entry.id
@@ -437,7 +433,22 @@ export async function writeSeatMemory(
       input.promotedByStepKey,
     ],
   );
-  return { kind: "written", entryId: inserted.rows[0]!.id };
+  const entryId = inserted.rows[0]!.id;
+  if (judged.retiresOldest) {
+    await transaction.query(
+      `update bakery.seat_memory_entries
+          set retired_at = now(), retired_by_entry_id = $4
+        where organization_id = $1 and id = (
+          select entry.id from bakery.seat_memory_entries entry
+           where entry.organization_id = $1 and entry.workflow_id = $2
+             and entry.seat = $3 and entry.id <> $4 and ${CURRENT_ENTRY}
+           order by entry.created_at asc, entry.id asc
+           limit 1
+        )`,
+      [input.organizationId, input.workflowId, input.seat, entryId],
+    );
+  }
+  return { kind: "written", entryId };
 }
 
 export type SeatMemoryEntry = Readonly<{
