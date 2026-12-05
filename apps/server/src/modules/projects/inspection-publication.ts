@@ -27,7 +27,7 @@ import type {
 } from "../execution/shared.ts";
 import { lockInspectionRepository } from "./onboarding.ts";
 import { profileDigest } from "./postgres.ts";
-import { createTrustedRepositoryResolver } from "../knowledge/import.ts";
+import { createTrustedRepositoryResolver } from "../knowledge/trusted-repositories.ts";
 import {
   CONNECTED_MAPPING_PREFIX,
   connectedMappingDigest,

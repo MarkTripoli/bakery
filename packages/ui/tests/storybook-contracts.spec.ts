@@ -5,6 +5,7 @@ import {
   catalog,
   openByTitle,
   openRuntimeFixture,
+  renderedContainmentIssues,
   runtimeAssertions,
   storyPath,
   tokenManifest,
@@ -55,6 +56,40 @@ test.describe("Storybook assertion contracts", () => {
     await expect(input).toHaveValue("100");
   });
 
+  test("keeps the side navigation text whole in a narrow rail at 200% zoom", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await openByTitle(
+      page,
+      "Bakery/Organisms/SidebarNav",
+      "viewportMode:zoom-200",
+    );
+    const rail = page.locator(".bakery-sidebar--labelled").first();
+    await expect(rail.locator(".bakery-sidebar__product")).toBeHidden();
+    await expect(rail.getByRole("link", { name: "Bakery home" })).toBeVisible();
+    const title = rail.locator(".bakery-sidebar__recent-title").first();
+    await expect(title).toHaveCSS("white-space", "nowrap");
+    await expect(title).toHaveCSS("text-overflow", "ellipsis");
+    await expect(title.locator("..")).toHaveAttribute(
+      "title",
+      await title.innerText(),
+    );
+    await expect(rail.locator(".bakery-application-rail__label").first())
+      .toHaveCSS("hyphens", "auto");
+    await expect(rail.getByRole("link", { name: "Automations", exact: true }))
+      .toBeVisible();
+    for (const block of ["user-menu", "workspace-switcher"]) {
+      const trigger = rail.locator(`.bakery-${block}__trigger`);
+      const name = rail.locator(`.bakery-${block}__name`);
+      await expect(name).toHaveCSS("inline-size", "1px");
+      await expect(trigger).toHaveAttribute("title", await name.innerText());
+      await expect(rail.getByRole("button", { name: await name.innerText() }))
+        .toBeVisible();
+    }
+    expect(
+      await rail.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+
   test("detects an accessibility defect outside the Button story", async ({ page }) => {
     await openByTitle(page, "Bakery/Atoms/Text");
     await page.locator(".storybook-story").evaluate((story) => {
@@ -74,7 +109,7 @@ test.describe("Storybook assertion contracts", () => {
       .toBeVisible();
     await expect(page.getByRole("img", { name: "Named medium icon" }))
       .toBeVisible();
-    const decorative = page.locator("svg[aria-hidden=true]");
+    const decorative = page.locator(".storybook-story svg[aria-hidden=true]");
     await expect(decorative).toHaveCount(1);
     await expect(decorative).not.toHaveAttribute("role", "img");
   });
@@ -92,6 +127,28 @@ test.describe("Storybook assertion contracts", () => {
     });
     await expect(runtimeAssertions(page, fixture.runtimeCase, fixture.context))
       .rejects.toMatchObject({ reason: "containment" });
+  });
+
+  test("does not report content that is not drawn as escaping its box", async ({ page }) => {
+    await openByTitle(page, "Bakery/Atoms/Text");
+    await page.locator(".storybook-story").evaluate((story) => {
+      story.innerHTML =
+        '<div style="position: relative; block-size: 20px"><span style="position: absolute; inset-block-start: 20px; block-size: 100px">open panel</span><span style="display: none">not drawn</span></div>';
+    });
+    expect(await page.evaluate(renderedContainmentIssues)).toEqual([]);
+  });
+
+  test("reports text that spills out through a wrapper with no box of its own", async ({ page }) => {
+    await openByTitle(page, "Bakery/Atoms/Text");
+    await page.locator(".storybook-story").evaluate((story) => {
+      story.innerHTML =
+        '<div style="inline-size: 10px; margin-inline-start: 40px"><span style="display: contents">unbrokenunbrokenunbroken</span></div>';
+    });
+    expect(
+      (await page.evaluate(renderedContainmentIssues)).filter((issue) =>
+        issue.includes("content escapes horizontally")
+      ),
+    ).not.toEqual([]);
   });
 
   test("rejects a truncation annotation without truncation CSS", async ({ page }) => {

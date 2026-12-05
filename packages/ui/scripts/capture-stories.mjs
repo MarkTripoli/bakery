@@ -396,7 +396,13 @@ export function renderedContainmentIssues() {
       if (textOverflow) return true;
       return [...element.querySelectorAll("*")].some((descendant) => {
         if (isOutOfFlow(descendant)) return false;
-        const rectangle = descendant.getBoundingClientRect();
+        let drawn = descendant;
+        if (descendant.getClientRects().length === 0) {
+          drawn = document.createRange();
+          drawn.selectNodeContents(descendant);
+          if (drawn.getClientRects().length === 0) return false;
+        }
+        const rectangle = drawn.getBoundingClientRect();
         return axis === "x"
           ? rectangle.left < elementRectangle.left - tolerance ||
             rectangle.right > elementRectangle.right + tolerance

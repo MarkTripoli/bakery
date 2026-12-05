@@ -90,7 +90,7 @@ async function write(
     put.content.length > FILES_WRITE_MAX_BASE64_CHARACTERS
   ) {
     throw new FilesArgumentError(
-      `content is at most ${FILES_WRITE_MAX_BASE64_CHARACTERS} base64 characters.`,
+      `content must be at most ${FILES_WRITE_MAX_BASE64_CHARACTERS} base64 characters.`,
     );
   }
   return await session.call("storageFiles.put", put, entryVersion(version));

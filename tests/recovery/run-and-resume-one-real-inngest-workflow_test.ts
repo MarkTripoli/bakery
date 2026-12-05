@@ -140,9 +140,9 @@ Deno.test("pending handoff survives engine restart through cron without a compet
     assertEquals((await stack.engineInvocations(seed.runId)).length, 2);
     assertEquals(await stack.requestEventCount(seed), 2);
     assertEquals(await deliveryState(), "delivered:1\ndelivered:1");
-    await stack.completeNextStep(seed);
+    await stack.completePlanJob(seed);
     await waitForStepAdmission(stack, seed, 1);
-    await stack.completeNextStep(seed);
+    await stack.completePlanJob(seed);
     const terminal = await waitForTerminal(stack, seed);
     assertEquals(terminal.runStatus, "completed");
     assertEquals(terminal.taskStatus, "completed");
@@ -209,9 +209,9 @@ Deno.test("database outage fences an expired owner through cron", async () => {
       throw new Error("cron successor did not advance owner generation");
     }
     await stack.restartDispatch();
-    await stack.completeNextStep(seed);
+    await stack.completePlanJob(seed);
     await waitForStepAdmission(stack, seed, 1);
-    await stack.completeNextStep(seed);
+    await stack.completePlanJob(seed);
     const terminalState = await waitForTerminal(stack, seed);
     assertEquals(terminalState.runStatus, "completed");
     assertEquals(terminalState.taskStatus, "completed");
