@@ -896,7 +896,7 @@ function TaskLiveReads(
       <TaskRunSection
         key={runId}
         content={isContentTask(task)}
-        startRun={<TaskStartRun key={task.id} task={task} />}
+        startRun={<TaskStartRun key={task.id} task={task} previousRun />}
         taskId={task.id}
         runId={runId}
         enabled={enabled}

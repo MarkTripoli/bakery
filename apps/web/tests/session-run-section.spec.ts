@@ -146,9 +146,66 @@ const archivedStreamFor = (runStepId: string) => ({
   archive: "archived",
   archivedAt: stamp,
 });
+const archivedStdout = [
+  {
+    type: "system",
+    subtype: "init",
+    session_id: streamId,
+    model: "claude-opus-5-5",
+  },
+  {
+    type: "assistant",
+    message: {
+      id: "msg-1",
+      role: "assistant",
+      content: [
+        { type: "text", text: "# Release note" },
+        {
+          type: "tool_use",
+          id: "toolu_1",
+          name: "Read",
+          input: { file_path: "/work/brief.md" },
+        },
+      ],
+    },
+    session_id: streamId,
+  },
+  {
+    type: "user",
+    message: {
+      role: "user",
+      content: [{
+        type: "tool_result",
+        tool_use_id: "toolu_1",
+        content: "Write a release note.",
+      }],
+    },
+    session_id: streamId,
+  },
+  {
+    type: "assistant",
+    message: {
+      id: "msg-2",
+      role: "assistant",
+      content: [{
+        type: "text",
+        text: "Bakery now writes text content for tasks.",
+      }],
+    },
+    session_id: streamId,
+  },
+  {
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    duration_ms: 4200,
+    result: "Bakery now writes text content for tasks.",
+    session_id: streamId,
+  },
+].map((record) => JSON.stringify(record)).join("\n") + "\n";
 const archivedBatches = [
-  ["# Release note", "Bakery now writes text content for tasks."],
-  ["It saves each draft as a file you can open."],
+  [archivedStdout.slice(0, 200)],
+  [archivedStdout.slice(200)],
 ].map((texts, index) => ({
   sessionId: streamId,
   writerGeneration: "1",
@@ -156,7 +213,7 @@ const archivedBatches = [
   sequence: String(index + 1),
   parts: texts.map((text, at) => ({
     itemId: `00000000-0000-4000-8000-0000000006${index}${at}`,
-    channel: "assistant",
+    channel: "stdout",
     text,
   })),
   capture: "capturing",
@@ -468,10 +525,18 @@ test("a finished step whose session kept nothing shows its archived output (#442
   });
   await page.goto(`/tasks/${taskId}`);
   await expect(thread(page)).toBeVisible({ timeout: 20_000 });
+  const fold = thread(page).getByRole("button", {
+    name: /2 messages · 1 tool call · 4 s/,
+  });
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await fold.click();
   await expect(
-    thread(page).getByText("Bakery now writes text content for tasks."),
+    thread(page).getByText("Bakery now writes text content for tasks.")
+      .first(),
   )
     .toBeVisible();
+  await expect(thread(page).getByText("/work/brief.md")).toBeVisible();
+  await expect(thread(page).getByText('"type"')).toHaveCount(0);
   await expect(thread(page).getByText("Nothing here yet")).toHaveCount(0);
   expect(reads).toContain(`/v1/output-streams/${streamId}`);
 });

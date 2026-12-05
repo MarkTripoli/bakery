@@ -9479,5 +9479,10 @@
   "session.thread.empty.stopped": "⟦Ŧĥïš šŧëþ šŧôþþëð. Ɓàķëŕÿ ķëþŧ ñô ɱëššàĝëš ƒôŕ ïŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.run.artifact.brief": "⟦Ŧàšķ ƀŕïëƒ ŧ⟧",
   "tasks.run.artifact.review": "⟦Ŕëṽïëŵ…⟧",
-  "tasks.run.artifact.published": "⟦Þûƀļïšĥëð ŧ⟧"
+  "tasks.run.artifact.published": "⟦Þûƀļïšĥëð ŧ⟧",
+  "session.thread.archive.summary": "⟦{n, plural, one {# message} other {# messages}} · {m, plural, one {# tool call} other {# tool calls}} · {duration} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "session.thread.archive.summaryNoTime": "⟦{n, plural, one {# message} other {# messages}} · {m, plural, one {# tool call} other {# tool calls}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "session.thread.archive.used": "⟦Ûšëð {tool} ŧ⟧",
+  "session.thread.archive.result": "⟦Ŕëšûļŧ…⟧",
+  "session.thread.archive.unreadable": "⟦Ɓàķëŕÿ çôûļðñ'ŧ šĥôŵ þàŕŧ ôƒ ŧĥïš šŧëþ. ŧëšŧ çôþÿ ŧ⟧"
 }

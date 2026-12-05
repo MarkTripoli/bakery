@@ -78,3 +78,21 @@ Deno.test("run artifacts are listed in the order their steps made them (#442)", 
     ["brief", "a", "c", "Newsletter.md"],
   );
 });
+
+Deno.test("a restarted task lists one Task brief, the newest (#442 L1)", () => {
+  const at = (name: string, createdAt: string) => ({ name, createdAt, runId });
+  const second = "22222222-2222-4333-8444-555555555555";
+  assertEquals(
+    runArtifactsInStepOrder([
+      at(`task-brief-${job}-1.json`, "2026-12-05T10:00:00Z"),
+      at(`freeform-${job}-1.md`, "2026-12-05T10:01:00Z"),
+      at(`task-brief-${second}-1.json`, "2026-12-05T11:00:00Z"),
+      at(`freeform-${second}-1.md`, "2026-12-05T11:01:00Z"),
+    ]).map((artifact) => artifact.name),
+    [
+      `freeform-${job}-1.md`,
+      `task-brief-${second}-1.json`,
+      `freeform-${second}-1.md`,
+    ],
+  );
+});

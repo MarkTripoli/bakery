@@ -9,6 +9,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SessionNow, type SessionNowState } from "./session-now.tsx";
 import { SessionThread } from "./session-thread.tsx";
 import {
+  archivedDuration,
   archivedOutputSteps,
   buildSessionThread,
   LIVE_SESSION_STATUSES as LIVE,
@@ -57,6 +58,10 @@ export function SessionStepThread(
   });
   const archivedOutput = useMemo(
     () => archivedOutputSteps(archived.data ?? []),
+    [archived.data],
+  );
+  const archivedDurationMs = useMemo(
+    () => archivedDuration(archived.data ?? []),
     [archived.data],
   );
   useEffect(() => {
@@ -140,6 +145,7 @@ export function SessionStepThread(
         : null}
       <SessionThread
         archivedOutput={archivedOutput}
+        archivedDurationMs={archivedDurationMs}
         items={source.items}
         running={source.session ? LIVE.has(source.session.status) : false}
         sessionStatus={source.session?.status}

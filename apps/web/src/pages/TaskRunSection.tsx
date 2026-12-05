@@ -704,18 +704,21 @@ export function TaskRunSection(
               : <UI.Text data-placement="line">{line}</UI.Text>}
             {startRun === undefined || runOfferingTries === runId
               ? null
-              : restarting
-              ? startRun
               : (
                 <UI.Inline>
                   <UI.Button
                     variant="secondary"
+                    disabled={restarting}
                     onClick={() => setRestarting(true)}
                   >
                     {t("tasks.run.startNew")}
                   </UI.Button>
                 </UI.Inline>
               )}
+            {startRun !== undefined && runOfferingTries !== runId &&
+                restarting
+              ? startRun
+              : null}
           </UI.Stack>
         );
       }
@@ -959,7 +962,6 @@ export function TaskRunSection(
                 </UI.Badge>
               )
               : null}
-            {runLine}
             {validRun && run.data && run.data.status !== "blocked" &&
                 outcome === null
               ? (
@@ -983,6 +985,7 @@ export function TaskRunSection(
               )
               : null}
           </UI.Inline>
+          {runLine}
           {stop === null
             ? null
             : (

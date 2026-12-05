@@ -290,12 +290,20 @@ export function artifactPaneTitle(
 }
 
 const TRANSCRIPT_NAME = /^output-transcript\//;
+const BRIEF_NAME = /^task-brief-.+\.json$/;
 
 export function runArtifactsInStepOrder<
   Artifact extends Readonly<{ name: string; createdAt: string }>,
 >(artifacts: readonly Artifact[]): Artifact[] {
-  return artifacts.filter((artifact) => !TRANSCRIPT_NAME.test(artifact.name))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const ordered = artifacts.filter((artifact) =>
+    !TRANSCRIPT_NAME.test(artifact.name)
+  ).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const newestBrief = ordered.filter((artifact) =>
+    BRIEF_NAME.test(artifact.name)
+  ).at(-1);
+  return ordered.filter((artifact) =>
+    !BRIEF_NAME.test(artifact.name) || artifact === newestBrief
+  );
 }
 
 export type RunArtifactCard = Readonly<{

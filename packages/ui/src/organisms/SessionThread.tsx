@@ -239,7 +239,7 @@ function TurnView(
       {hasWork
         ? (
           <div className="ui-session-thread__work">
-            {message && turn.summary
+            {turn.summary
               ? (
                 <button
                   type="button"
@@ -258,7 +258,7 @@ function TurnView(
                 </button>
               )
               : null}
-            {open || !message
+            {open || !turn.summary
               ? (
                 <div id={workId}>
                   <ul className="ui-session-thread__steps">

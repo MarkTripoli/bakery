@@ -1,7 +1,9 @@
 import { type ReactNode, useMemo } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { durationText } from "./task-timeline.ts";
 import {
+  archiveCounts,
   buildSessionThread,
   emptyThreadCopy,
   formatUsage,
@@ -43,10 +45,9 @@ function stepView(
     locale: string | undefined;
     translate: Translate;
     renderArtifact: SessionThreadProps["renderArtifact"];
-    openOutput: boolean;
   },
 ): UI.SessionThreadStep {
-  const { clock, locale, openOutput, renderArtifact, translate } = context;
+  const { clock, locale, renderArtifact, translate } = context;
   const time = relativeTime(step.occurredAt, locale, clock);
   const common = {
     key: step.id,
@@ -100,7 +101,7 @@ function stepView(
         ),
         // Output with errors opens itself: why a run stopped is what a reader
         // should not have to ask for.
-        output: { text: step.text, defaultOpen: openOutput || step.errors },
+        output: { text: step.text, defaultOpen: step.errors },
       };
     case "artifact": {
       const link = renderArtifact
@@ -137,6 +138,38 @@ function stepView(
         sentence: translate("session.thread.redacted"),
         help: translate("session.thread.redactedHelp"),
       };
+    case "said":
+      return { ...common, icon: "person", sentence: step.text };
+    case "used": {
+      const sentence = around(
+        translate("session.thread.archive.used", { tool: SLOT }),
+      );
+      return {
+        ...common,
+        icon: "terminal",
+        sentence: {
+          ...sentence,
+          after: step.target === null
+            ? sentence.after
+            : `${sentence.after} ${step.target}`,
+          value: { kind: "name", text: step.tool },
+        },
+        output: { text: step.detail, defaultOpen: false },
+      };
+    }
+    case "result":
+      return {
+        ...common,
+        icon: "check",
+        sentence: translate("session.thread.archive.result"),
+        output: { text: step.text, defaultOpen: true },
+      };
+    case "unreadable":
+      return {
+        ...common,
+        icon: "alert",
+        sentence: translate("session.thread.archive.unreadable"),
+      };
   }
 }
 
@@ -161,9 +194,28 @@ function summaryOf(turn: SessionTurn, translate: Translate): string {
     .format(parts);
 }
 
+function archiveSummary(
+  turn: SessionTurn,
+  durationMs: number | null,
+  translate: Translate,
+): string {
+  const counts = archiveCounts(turn.steps);
+  return durationMs === null
+    ? translate("session.thread.archive.summaryNoTime", {
+      n: counts.messages,
+      m: counts.tools,
+    })
+    : translate("session.thread.archive.summary", {
+      n: counts.messages,
+      m: counts.tools,
+      duration: durationText(translate, durationMs),
+    });
+}
+
 export type SessionThreadProps = {
   items: readonly SessionThreadItem[];
   archivedOutput?: readonly SessionStep[];
+  archivedDurationMs?: number | null;
   /** The session is running: its newest turn opens its work. */
   running?: boolean;
   /** The session's own status; a failed one is said by the now line, not twice. */
@@ -196,6 +248,7 @@ function usageArgs(locale: string | undefined, turn: SessionTurn) {
 export function SessionThread(
   {
     archivedOutput = NO_ARCHIVED_OUTPUT,
+    archivedDurationMs = null,
     highlightedItemId,
     items,
     loadingEarlier,
@@ -249,20 +302,16 @@ export function SessionThread(
               ? "session.thread.earlierHidden"
               : "session.thread.started",
           ),
-          summary: summaryOf(turn, translate) || undefined,
-          defaultOpen: archiveShown || opensByDefault(
+          summary: archiveShown
+            ? archiveSummary(turn, archivedDurationMs, translate)
+            : summaryOf(turn, translate) || undefined,
+          defaultOpen: opensByDefault(
             turn,
             index === model.turns.length - 1,
             running,
           ),
           steps: turn.steps.map((step) =>
-            stepView(step, {
-              clock,
-              locale,
-              translate,
-              renderArtifact,
-              openOutput: archiveShown,
-            })
+            stepView(step, { clock, locale, translate, renderArtifact })
           ),
           usage: turn.usage
             ? translate("session.thread.usage", usageArgs(locale, turn))
@@ -272,6 +321,7 @@ export function SessionThread(
     [
       model,
       archiveShown,
+      archivedDurationMs,
       locale,
       clock,
       translate,

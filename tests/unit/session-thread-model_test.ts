@@ -1,5 +1,7 @@
 import { assertEquals } from "@std/assert";
 import {
+  archiveCounts,
+  archivedDuration,
   archivedOutputSteps,
   backoffDelay,
   buildSessionThread,
@@ -395,37 +397,100 @@ const archivedRead = (
   })),
 });
 
-Deno.test("a finished step with no kept messages shows its archived output (#442 F6)", () => {
-  const steps = archivedOutputSteps([
-    archivedRead("55555555-5555-4555-8555-555555555555", true, [
-      [{ channel: "status", text: "started" }, {
-        channel: "assistant",
-        text: "# Release note",
+const claudeFixture = new URL(
+  "../fixtures/claude-stream/quota-rate-limit.jsonl",
+  import.meta.url,
+);
+
+const toolLines = [
+  JSON.stringify({
+    type: "assistant",
+    message: {
+      id: "msg-tool",
+      role: "assistant",
+      content: [
+        { type: "text", text: "# Release note\nI will read the brief." },
+        {
+          type: "tool_use",
+          id: "toolu_1",
+          name: "Read",
+          input: { file_path: "/work/brief.md" },
+        },
+      ],
+    },
+    session_id: "e0bedebb-83c5-41a5-a720-da60ba9b733f",
+  }),
+  JSON.stringify({
+    type: "user",
+    message: {
+      role: "user",
+      content: [{
+        type: "tool_result",
+        tool_use_id: "toolu_1",
+        content: "Write a release note.",
       }],
-      [{ channel: "assistant", text: "Bakery now writes text." }],
-    ]),
+    },
+    session_id: "e0bedebb-83c5-41a5-a720-da60ba9b733f",
+  }),
+];
+
+Deno.test("a finished Claude step reads its stdout stream-json, never the raw JSON (#442 M2)", async () => {
+  const real = await Deno.readTextFile(claudeFixture);
+  const [init, retry, ...rest] = real.trimEnd().split("\n");
+  const stdout = [init, retry, ...toolLines, ...rest].join("\n") + "\n";
+  const cut = Math.floor(stdout.length / 2);
+  const read = archivedRead("55555555-5555-4555-8555-555555555555", true, [
+    [{ channel: "status", text: "started" }, {
+      channel: "stdout",
+      text: stdout.slice(0, cut),
+    }],
+    [{ channel: "stdout", text: stdout.slice(cut) }],
   ]);
-  assertEquals(steps, [{
-    kind: "output",
-    id: "archived-55555555-5555-4555-8555-555555555555",
-    text: "# Release note\nBakery now writes text.",
-    lines: 2,
-    errors: false,
-    occurredAt: "2026-12-05T09:02:00.000Z",
-  }]);
+  const steps = archivedOutputSteps([read]);
+  assertEquals(
+    steps.map((step) => step.kind),
+    ["said", "used", "said", "result"],
+  );
+  assertEquals(
+    steps[0].kind === "said" && steps[0].text,
+    "# Release note\nI will read the brief.",
+  );
+  const used = steps[1];
+  assertEquals(used.kind === "used" && used.tool, "Read");
+  assertEquals(used.kind === "used" && used.target, "/work/brief.md");
+  assertEquals(
+    used.kind === "used" && used.detail.includes("Write a release note."),
+    true,
+  );
+  assertEquals(
+    steps.some((step) =>
+      (step.kind === "said" || step.kind === "result") &&
+      step.text.includes('"type"')
+    ),
+    false,
+  );
+  assertEquals(archiveCounts(steps), { messages: 2, tools: 1 });
+  assertEquals(archivedDuration([read]), 561);
   const model = withArchivedOutput(buildSessionThread([]), steps);
-  assertEquals(model.turns.length, 1);
-  assertEquals(model.turns[0].message, null);
-  assertEquals(model.turns[0].steps, steps);
-  assertEquals(model.turns[0].counts, { steps: 1, files: 0, failed: 0 });
+  assertEquals(opensByDefault(model.turns[0], true, false), false);
+});
+
+Deno.test("a stdout line that is not stream-json is one unreadable row (#442 M2)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stdout",
+      text: "{broken\nnot json either\n",
+    }]]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["unreadable"]);
 });
 
 Deno.test("an open stream or a thread with turns keeps the archive out (#442 F6)", () => {
   assertEquals(
     archivedOutputSteps([
       archivedRead("66666666-6666-4666-8666-666666666666", false, [[{
-        channel: "assistant",
-        text: "still writing",
+        channel: "stdout",
+        text: toolLines[0],
       }]]),
       archivedRead("77777777-7777-4777-8777-777777777777", true, [[{
         channel: "status",
