@@ -934,7 +934,7 @@
       },
       "seat_memory_entries": {
         "module": "knowledge",
-        "migration": "apps/server/src/modules/knowledge/migrations/bakery/0424_seat_memory_entries.sql"
+        "migration": "apps/server/src/modules/knowledge/migrations/bakery/0425_seat_memory_entries.sql"
       },
       "session": {
         "module": "auth",
