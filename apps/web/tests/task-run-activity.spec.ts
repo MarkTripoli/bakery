@@ -293,6 +293,74 @@ test.describe("what agents did, in the run record", () => {
     await still(page, "run-gated-turn");
   });
 
+  const turnOf = (
+    n: number,
+    stepKey: string,
+    status: string,
+    route: Record<string, unknown>,
+    code?: string,
+  ) => ({
+    ...step(n, stepKey, status),
+    error: code === undefined ? null : { code, message: "Stopped." },
+    passes: [{ loop: "route", pass: n - 20, max: 7, ...route }],
+  });
+
+  test("a stuck seat reads as one more turn and then someone else deciding", async ({ page }) => {
+    await open(page, {
+      steps: [
+        turnOf(21, "team@1.writer", "failed", {
+          ifStuck: "extra_turn",
+        }, "FREEFORM_HANDOFF_CAPPED_TURNS"),
+        turnOf(22, "team@2.writer", "failed", {
+          extraTurn: true,
+          ifStuck: "escalate",
+          escalation: "lead",
+        }, "FREEFORM_HANDOFF_MISSING"),
+        turnOf(23, "team@3.lead", "running", {
+          deciding: true,
+          stuckSeat: "writer",
+        }),
+      ],
+      activity: [],
+    });
+    await expect(row(page, "Writer · turn 1")).toContainText(
+      "Reached its turn limit before handing the work on. Bakery gives it one more turn. What it wrote is kept.",
+    );
+    await expect(row(page, "Writer · turn 2")).toContainText(
+      "One more turn to finish or hand the work on.",
+    );
+    await expect(row(page, "Writer · turn 2")).toContainText(
+      "Stopped again, so Lead decides how the run ends.",
+    );
+    await expect(row(page, "Lead · turn 3")).toContainText(
+      "Deciding how the run ends: Writer got stuck twice.",
+    );
+    await still(page, "run-stuck-seat-escalated");
+  });
+
+  test("a stuck seat with nobody left to decide fails the run and says what to do", async ({ page }) => {
+    await open(page, {
+      steps: [
+        turnOf(21, "team@1.writer", "failed", {
+          ifStuck: "extra_turn",
+        }, "FREEFORM_HANDOFF_OFF_PATH"),
+        turnOf(22, "team@2.writer", "failed", {
+          extraTurn: true,
+          ifStuck: "fail",
+        }, "FREEFORM_HANDOFF_UNREADABLE"),
+      ],
+      activity: [],
+      run: { status: "failed", finishedAt: stamp(30), seatStuckStop: true },
+    });
+    await expect(row(page, "Writer · turn 1")).toContainText(
+      "Didn't hand the work on correctly: it chose a path it doesn't have. Bakery gives it one more turn.",
+    );
+    await expect(row(page, "Writer · turn 2")).toContainText(
+      "Writer got stuck twice, and no other seat can decide.",
+    );
+    await still(page, "run-stuck-seat-failed");
+  });
+
   test("a run waiting for a full seat says which seat and how full it is", async ({ page }) => {
     await open(page, {
       steps: [{
