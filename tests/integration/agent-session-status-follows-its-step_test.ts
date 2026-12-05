@@ -280,25 +280,33 @@ async function laneOfPlan(
   fixture: WorkerFixture,
   job: Readonly<{ taskId: string; applicationId: string }>,
 ): Promise<string> {
+  const repositoryId = (await fixture.pgDatabase.query<{
+    repository_id: string;
+  }>(
+    "select repository_id from bakery.tasks where organization_id = $1 and id = $2",
+    [fixture.organizationId, job.taskId],
+  )).rows[0].repository_id;
   const parentTaskId = crypto.randomUUID();
   const conversationId = crypto.randomUUID();
   await fixture.pgDatabase.query(
-    `insert into bakery.conversations (id, organization_id, application_id, title, created_by)
-     values ($1, $2, $3, 'issue423 parent', $4)`,
+    `insert into bakery.conversations (id, organization_id, application_id, repository_id, title, created_by)
+     values ($1, $2, $3, $4, 'issue423 parent', $5)`,
     [
       conversationId,
       fixture.organizationId,
       job.applicationId,
+      repositoryId,
       fixture.principalId,
     ],
   );
   await fixture.pgDatabase.query(
-    `insert into bakery.tasks (id, organization_id, application_id, conversation_id, title, description, task_type, status, priority, created_by)
-     values ($1, $2, $3, $4, 'issue423 parent', '', 'epic', 'draft', 50, $5)`,
+    `insert into bakery.tasks (id, organization_id, application_id, repository_id, conversation_id, title, description, task_type, status, priority, created_by)
+     values ($1, $2, $3, $4, $5, 'issue423 parent', '', 'epic', 'draft', 50, $6)`,
     [
       parentTaskId,
       fixture.organizationId,
       job.applicationId,
+      repositoryId,
       conversationId,
       fixture.principalId,
     ],
@@ -317,12 +325,13 @@ async function laneOfPlan(
     ],
   );
   await fixture.pgDatabase.query(
-    `insert into bakery.coordination_lanes (organization_id, application_id, plan_id, lane_key, position, child_task_id, prerequisites, declared_outputs, lane_digest, status)
-     values ($1, $2, $3, 'lane-0', 0, $4, '{}'::text[], '[]'::jsonb, $5, 'ready')`,
+    `insert into bakery.coordination_lanes (organization_id, application_id, plan_id, lane_key, position, repository_id, child_task_id, prerequisites, declared_outputs, lane_digest, status)
+     values ($1, $2, $3, 'lane-0', 0, $4, $5, '{}'::text[], '[]'::jsonb, $6, 'ready')`,
     [
       fixture.organizationId,
       job.applicationId,
       planId,
+      repositoryId,
       job.taskId,
       "d".repeat(64),
     ],
