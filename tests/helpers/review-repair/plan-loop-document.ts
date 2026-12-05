@@ -69,12 +69,31 @@ function inPhases(document: ReturnType<typeof flatPlanDocument>) {
   };
 }
 
+const DOCUMENT_OUTPUTS: Readonly<
+  Record<string, ReadonlyArray<{ name: string; kind: string }>>
+> = {
+  "review.independent": [{ name: "review", kind: "bakery-review-record" }],
+  "harness.repair": [{ name: "fix_report", kind: "bakery-repair-receipt" }],
+};
+
+function writingDocuments<T>(document: T): T {
+  return JSON.parse(
+    JSON.stringify(document),
+    (_key, node) =>
+      DOCUMENT_OUTPUTS[node?.uses] === undefined
+        ? node
+        : { ...node, outputs: DOCUMENT_OUTPUTS[node.uses] },
+  );
+}
+
 export function reviewedPlanDocument(
   options: Parameters<typeof flatPlanDocument>[0] & {
     readonly phases?: boolean;
+    readonly documents?: boolean;
   },
 ) {
-  const document = flatPlanDocument(options);
+  const flat = flatPlanDocument(options);
+  const document = options.documents === true ? writingDocuments(flat) : flat;
   return options.phases === true ? inPhases(document) : document;
 }
 

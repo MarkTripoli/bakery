@@ -63,6 +63,7 @@ export type ModelFinding = {
   path: string;
   line: number | null;
   detail: string;
+  repeats?: string;
 };
 
 export function modelFinding(

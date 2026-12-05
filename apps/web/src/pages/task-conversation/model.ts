@@ -3,6 +3,7 @@ import type {
   MessageResponse,
   PlanRevisionResponse,
   QuestionResponse,
+  RunResponse,
   TaskResponse,
 } from "../../api/client.ts";
 import { CONTENT_TASK_TYPE } from "../content-task.ts";
@@ -145,19 +146,36 @@ export function stageWait(task: TaskResponse, stage: StageId): StageWait {
     : "automatic";
 }
 
-/** The fixed workflow stage the task is in, from server state only. */
+export type StageEnding = "stopped" | "failed" | "canceled";
+
+type StageRun = Pick<RunResponse, "status" | "stage" | "workflowStop">;
+
 export function currentStage(
   task: TaskResponse,
   latestPlan: PlanRevisionResponse | undefined,
   openQuestion = false,
+  run?: StageRun,
 ): StageId {
   if (task.currentRunId !== null) {
-    return task.status === "completed" || task.status === "failed" ||
-        task.status === "canceled"
+    if (task.status === "completed" || run?.status === "completed") {
+      return "review";
+    }
+    if (run?.stage !== undefined) return run.stage;
+    return task.status === "failed" || task.status === "canceled"
       ? "review"
       : "implement";
   }
   return latestPlan || openQuestion ? "plan" : "discuss";
+}
+
+export function stageEnding(
+  run: StageRun | undefined,
+): StageEnding | undefined {
+  if (run?.stage === undefined) return undefined;
+  if (run.status === "failed") return "failed";
+  if (run.status === "needs_human") return "stopped";
+  if (run.status !== "canceled") return undefined;
+  return run.workflowStop ? "stopped" : "canceled";
 }
 
 /** Latest revision first, as the server lists them. */

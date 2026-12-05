@@ -37,6 +37,7 @@ import type { MergePhase } from "./merge-refusal.ts";
 export type DeliveryViewState = "loading" | "error" | "forbidden" | "ready";
 
 export type DeliverySectionViewProps = Readonly<{
+  taskId: string;
   state: DeliveryViewState;
   model: DeliveryModel | null;
   offline: boolean;
@@ -80,6 +81,11 @@ export type DeliverySectionViewProps = Readonly<{
 /** The Now card's title takes focus after a decision, so it is announced. */
 const NOW_TITLE_ID = "delivery-now-title";
 const NOTICE_ID = "delivery-approval-notice";
+const DISPUTE_NEXT_STEP = [
+  "tasks.delivery.now.stopped.dispute.nextNone",
+  "tasks.delivery.now.stopped.dispute.nextOne",
+  "tasks.delivery.now.stopped.dispute.next",
+] as const;
 
 type Translate = ReturnType<typeof useI18n>["translate"];
 
@@ -96,6 +102,7 @@ type NowCopy = Readonly<{
     | "chooseNext"
     | "tellAndMoreTries"
     | "moreTries"
+    | "readDispute"
     | null;
 }>;
 
@@ -112,6 +119,17 @@ function nowCopy(
 ): NowCopy {
   const next = t("tasks.delivery.now.nextStep");
   switch (now.kind) {
+    case "ended":
+      return {
+        title: now.fix === null
+          ? t("tasks.delivery.now.ended.checking.title")
+          : t("tasks.delivery.now.ended.fixing.title", {
+            attempt: now.fix.attempt,
+            max: now.fix.max,
+          }),
+        body: t(`tasks.delivery.now.ended.body.${now.ending}`),
+        action: null,
+      };
     case "checking":
       // Results for an older commit: one sentence here says so, and no second
       // banner repeats it (#57 redesign).
@@ -331,6 +349,23 @@ function stoppedCopy(
             title: now.findingTitle,
           }),
       );
+    case "dispute_upheld": {
+      const documents = [
+        now.dispute?.reviewArtifactId,
+        now.dispute?.fixReportArtifactId,
+      ].filter(Boolean).length;
+      return {
+        title: t("tasks.delivery.now.stopped.dispute.title"),
+        body: `${
+          now.findingTitle === null
+            ? t("tasks.delivery.now.stopped.dispute.bodyUnnamed")
+            : t("tasks.delivery.now.stopped.dispute.body", {
+              title: now.findingTitle,
+            })
+        } ${t(DISPUTE_NEXT_STEP[documents])}`,
+        action: "readDispute",
+      };
+    }
     case "checks_unavailable":
       return tell(
         t("tasks.delivery.now.stopped.checks.title"),
@@ -388,6 +423,7 @@ function nowTone(
     case "approval":
     case "approvalUnknown":
     case "paused":
+    case "ended":
     case "checksFailed":
     case "stopped":
     case "limit":
@@ -422,6 +458,7 @@ export function DeliverySectionView(
     onRetryApprovals,
     onTellBakery,
     state,
+    taskId,
   }: DeliverySectionViewProps,
 ) {
   const { translate: t } = useI18n();
@@ -458,6 +495,7 @@ export function DeliverySectionView(
         {state === "forbidden" && <OutputsNoAccess />}
         {state === "ready" && model !== null && (
           <ReadyView
+            taskId={taskId}
             decisionPhase={decisionPhase}
             lastUpdated={lastUpdated}
             mayGiveMoreTries={mayGiveMoreTries}
@@ -533,7 +571,9 @@ function ReadyView(
     onRetryApprovals,
     onTellBakery,
     trace,
+    taskId,
   }: Readonly<{
+    taskId: string;
     model: DeliveryModel;
     trace: DeliveryTrace | null;
     offline: boolean;
@@ -863,6 +903,31 @@ function ReadyView(
       {t("tasks.delivery.chooseNext.button")}
     </RouterLink>
   );
+  const dispute = model.now.kind === "stopped" ? model.now.dispute : undefined;
+  const disputeLinks = [
+    {
+      key: "review",
+      artifactId: dispute?.reviewArtifactId,
+      label: "tasks.delivery.now.stopped.dispute.openReview",
+    } as const,
+    {
+      key: "fixReport",
+      artifactId: dispute?.fixReportArtifactId,
+      label: "tasks.delivery.now.stopped.dispute.openFixReport",
+    } as const,
+  ].flatMap(({ key, artifactId, label }) =>
+    artifactId
+      ? [
+        <RouterLink
+          key={key}
+          params={{ taskId, artifactId }}
+          to="/tasks/$taskId/artifacts/$artifactId"
+        >
+          {t(label)}
+        </RouterLink>,
+      ]
+      : []
+  );
   const phoneActions = !phone
     ? null
     : copyAction === "goBack"
@@ -873,6 +938,8 @@ function ReadyView(
     ? [tellOutlineButton, moreTriesButton]
     : copyAction === "moreTries"
     ? [moreTriesButton]
+    : copyAction === "readDispute"
+    ? disputeLinks.length === 0 ? null : disputeLinks
     : copyAction === "merge"
     ? [mergeButton("primary")]
     : copyAction === "mergeAgain"
@@ -908,6 +975,8 @@ function ReadyView(
     ? <UI.Inline>{tellOutlineButton}{moreTriesButton}</UI.Inline>
     : copyAction === "moreTries"
     ? moreTriesButton
+    : copyAction === "readDispute"
+    ? disputeLinks.length === 0 ? null : <UI.Inline>{disputeLinks}</UI.Inline>
     : copyAction === "merge"
     ? mergeButton("primary")
     : copyAction === "mergeAgain"

@@ -529,7 +529,12 @@ async function mockApprovals(
   return mock;
 }
 
-async function mockRun(page: Page) {
+const FAILED_RUN = {
+  status: "failed",
+  finishedAt: "2026-01-01T00:01:00.000Z",
+};
+
+async function mockRun(page: Page, over: Record<string, unknown> = {}) {
   await mockAuthenticatedSession(page);
   await page.route(
     `**/v1/tasks/${id}`,
@@ -537,7 +542,7 @@ async function mockRun(page: Page) {
   );
   await page.route(
     `**/v1/runs/${runId}`,
-    (route) => route.fulfill({ json: run }),
+    (route) => route.fulfill({ json: { ...run, ...over } }),
   );
   await page.route(
     `**/v1/runs/${runId}/steps*`,
@@ -918,6 +923,110 @@ test("a stopped run names the reason once, lists what remains, and its one butto
   await expect(now.getByRole("button")).toHaveCount(2);
   await now.getByRole("button", { name: "Tell Bakery what to change" }).click();
   await expect(page.locator("#task-message-field")).toBeFocused();
+});
+
+const DISPUTED_FINDING =
+  "Refund amount is not validated against the original charge.";
+const disputeStop = decisionRow(1, "stop", "dispute_upheld", NEW, [sha("2")]);
+const disputed = (
+  stop: ReturnType<typeof decisionRow> & { dispute?: object },
+): Scenario => ({
+  ...STOPPED,
+  decisions: [decisionRow(0, "repair", "repair_selected", OLD), stop],
+});
+
+for (
+  const [name, scenario] of [
+    ["a stop", STOPPED],
+    ["checks that did not pass", {
+      checks: [{ name: "tests", head: NEW, result: "failed", minute: 1 }],
+      review: CLEAN.review,
+      decisions: CLEAN.decisions,
+    }],
+  ] as const
+) {
+  test(`a failed run leaves the next step to the card for ${name} (#429)`, async ({ page }) => {
+    await mockRun(page, FAILED_RUN);
+    await mockDelivery(page, scenario);
+    await page.goto(`/tasks/${id}`);
+    await expect(page.getByTestId("delivery-now")).toContainText(
+      "Send a message to say what to do next.",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
+  });
+}
+
+test("a failed run with no delivery card still says what to do next (#429)", async ({ page }) => {
+  await mockRun(page, FAILED_RUN);
+  await mockDelivery(page, { checks: [] });
+  await page.goto(`/tasks/${id}`);
+  await expect(page.locator('[data-placement="line"]')).toHaveText(
+    "Send a message with Ask agent to try again.",
+  );
+  await expect(page.getByTestId("delivery-section")).toHaveCount(0);
+});
+
+test("a disputed finding says the fix and the review disagree and links both documents (#429)", async ({ page }) => {
+  await mockRun(page, FAILED_RUN);
+  await mockDelivery(
+    page,
+    disputed({
+      ...disputeStop,
+      dispute: {
+        findingBody: DISPUTED_FINDING,
+        reviewArtifactId: uuid(701),
+        fixReportArtifactId: uuid(702),
+      },
+    }),
+  );
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
+  await expect(now).toContainText("The fix and the review disagree");
+  await expect(now).toContainText(
+    `The fix says "${DISPUTED_FINDING}" isn't a real problem, and the next review still blocks on it. Read both, then send a message with Ask agent to start a new run.`,
+  );
+  await expect(now).toHaveAttribute("data-variant", "warning");
+  await expect(page.getByText("Send a message with Ask agent to try again."))
+    .toHaveCount(0);
+  await expect(now.getByRole("button")).toHaveCount(0);
+  await expect(now.getByRole("link", { name: "Open the review" }))
+    .toHaveAttribute("href", `/tasks/${id}/artifacts/${uuid(701)}`);
+  await expect(now.getByRole("link", { name: "Open the fix report" }))
+    .toHaveAttribute("href", `/tasks/${id}/artifacts/${uuid(702)}`);
+});
+
+test("a disputed stop with no documents to open says what happened and offers no dead link (#429)", async ({ page }) => {
+  await mockRun(page, FAILED_RUN);
+  await mockDelivery(page, disputed(disputeStop));
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
+  await expect(now).toContainText(
+    "The fix disputed a blocking finding, and the next review still blocks on it. Send a message with Ask agent to start a new run.",
+  );
+  await expect(now).not.toContainText("Read");
+  await expect(now.getByRole("link")).toHaveCount(0);
+  await expect(now.locator(".ui-inline:empty")).toHaveCount(0);
+});
+
+test("a disputed stop with one document links it and says to read it (#429)", async ({ page }) => {
+  await mockRun(page, FAILED_RUN);
+  await mockDelivery(
+    page,
+    disputed({
+      ...disputeStop,
+      dispute: {
+        findingBody: DISPUTED_FINDING,
+        reviewArtifactId: null,
+        fixReportArtifactId: uuid(702),
+      },
+    }),
+  );
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
+  await expect(now).toContainText(
+    "and the next review still blocks on it. Read it, then send a message with Ask agent to start a new run.",
+  );
+  await expect(now.getByRole("link")).toHaveText(["Open the fix report"]);
 });
 
 const allowanceAnswer = () => ({
@@ -3387,6 +3496,103 @@ test("the fixing headline names what the running try was asked to fix", async ({
   );
 });
 
+const CHECKING: Scenario = {
+  checks: [{ name: "tests", head: NEW, result: "pending", minute: 1 }],
+};
+
+const RUN_ENDINGS = [
+  [
+    "failed",
+    FAILED_RUN,
+    "The run failed, so nothing is working on this now. Send a message with Ask agent to try again.",
+  ],
+  [
+    "canceled",
+    { ...FAILED_RUN, status: "canceled" },
+    "The run was canceled, so nothing is working on this now. Send a message with Ask agent to try again.",
+  ],
+  [
+    "needs_human",
+    { status: "needs_human" },
+    "The run stopped because it needs a person to decide. Read what it found, then send a message with Ask agent to go on.",
+  ],
+] as const;
+
+for (const [ending, over, body] of RUN_ENDINGS) {
+  for (
+    const [during, scenario, title] of [
+      ["checking", CHECKING, "Stopped before the checks finished"],
+      ["fixing", FIXING_ONE, "Stopped during fix try 1 of 2"],
+    ] as const
+  ) {
+    test(`a ${ending} run does not claim work is going on while ${during} (#429)`, async ({ page }) => {
+      await mockRun(page, over);
+      await mockDelivery(page, scenario);
+      await page.goto(`/tasks/${id}`);
+      const now = page.getByTestId("delivery-now");
+      await expect(now.getByRole("heading")).toHaveText(title);
+      await expect(now).toContainText(body);
+      await expect(now).toHaveAttribute("data-variant", "warning");
+      await expect(page.getByTestId("delivery-section")).not.toContainText(
+        "Nothing for you to do",
+      );
+      await expect(
+        page.getByText("Send a message with Ask agent to try again.", {
+          exact: true,
+        }),
+      ).toHaveCount(0);
+    });
+  }
+}
+
+const FIXED_AFTER_REVIEW: Scenario = {
+  checks: [{ name: "tests", head: NEW, result: "pending", minute: 3 }],
+  review: {
+    head: OLD,
+    status: "changes_requested",
+    findings: 0,
+    blocking: 0,
+    minute: 1,
+  },
+};
+
+test("a running run says its review is in progress after a new head (#429)", async ({ page }) => {
+  const section = await openDelivery(page, FIXED_AFTER_REVIEW);
+  await expect(section.getByTestId("delivery-settled-review")).toHaveText(
+    "Review in progress",
+  );
+});
+
+for (const [ending, over] of RUN_ENDINGS) {
+  test(`a ${ending} run shows no check or review as in progress after a new head (#429)`, async ({ page }) => {
+    await mockRun(page, over);
+    await mockDelivery(page, FIXED_AFTER_REVIEW);
+    await page.goto(`/tasks/${id}`);
+    await expect(
+      page.getByTestId("delivery-now").getByRole("heading"),
+    ).toHaveText("Stopped before the checks finished");
+    await expect(page.getByTestId("delivery-settled-review")).toHaveCount(0);
+    await expect(page.getByTestId("delivery-settled-checks")).toHaveCount(0);
+  });
+}
+
+test("a run stopped by a seat limit keeps its line and the card gives no second instruction (#429)", async ({ page }) => {
+  await mockRun(page, {
+    ...FAILED_RUN,
+    seatLimitStop: true,
+  });
+  await mockDelivery(page, CHECKING);
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-now");
+  await expect(now).toContainText(
+    "The run failed, so nothing is working on this now.",
+  );
+  await expect(now).not.toContainText("Ask agent");
+  await expect(page.locator('[data-placement="line"]')).toHaveText(
+    "Raise the seat's limit, then send a message with Ask agent to start a new run.",
+  );
+});
+
 test(
   "the reason takes the width the name does not, in the body colour, and the link ends the row",
   async ({ page }, testInfo) => {
@@ -3475,8 +3681,7 @@ test("a long accepted-anyway line wraps beside its icon, not under it", async ({
   });
   const line = section.getByTestId("delivery-review-accepted");
   const icon = (await line.locator(".ui-icon").first().boundingBox())!;
-  const text = (await line.locator(".ui-text").first().boundingBox())!;
-  // Every line of the text starts to the right of the icon.
+  const text = (await line.locator(".ui-text").last().boundingBox())!;
   expect(text.x).toBeGreaterThanOrEqual(icon.x + icon.width - 1);
   expect(text.height).toBeGreaterThan(24);
 });
