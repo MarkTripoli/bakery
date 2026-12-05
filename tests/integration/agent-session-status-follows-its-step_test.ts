@@ -1,4 +1,4 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import {
   claimAssignment,
   postWorkerResult,
@@ -19,6 +19,16 @@ import {
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { cancelCoordinationPlanCommand } from "../../apps/server/src/modules/work/coordination-command.ts";
 import type { ActionContext } from "../../packages/contracts/src/action-registry.ts";
+import {
+  apiCall,
+  createPresetTask,
+  expectJson,
+  presetBudgetEnv,
+  presetBudgetPolicy,
+  seedFundedCodingAgent,
+  seedPresetRepository,
+  startPresetRun,
+} from "../helpers/fixed-coding-preset.ts";
 
 async function sessionStatus(
   fixture: WorkerFixture,
@@ -363,3 +373,126 @@ Deno.test("a step's session is interrupted when its plan lane is canceled with n
       await deleteCoordination(fixture);
     }
   }));
+
+type PresetFixture = Parameters<Parameters<typeof withWorkerFixture>[0]>[0];
+
+async function queuedStepWithStartingSession(fixture: PresetFixture) {
+  const agent = await seedFundedCodingAgent(
+    fixture,
+    fixture,
+    "issue423-session-takeover",
+  );
+  const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
+    agentVersionId: agent,
+  });
+  const task = await createPresetTask(fixture, fixture, repository);
+  const run = await expectJson<{ id: string }>(
+    await startPresetRun(fixture, fixture, task, repository),
+    201,
+  );
+  const workflow = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 1,
+    budgetPolicy: presetBudgetPolicy,
+  });
+  const owner = await workflow.acquireEngineOwner(
+    run.id,
+    crypto.randomUUID(),
+    60_000,
+  );
+  assert(owner);
+  const key = await workflow.findNext(run.id, owner);
+  assert(key !== undefined, "the run has a first step");
+  const admission = await workflow.admit(key, owner);
+  assert(admission.jobId, "the first step is admitted with a job");
+  await fixture.pgDatabase.query(
+    `insert into bakery.agent_sessions (
+       organization_id, run_step_id, conversation_id, agent_version_id,
+       harness, status
+     )
+     select job.organization_id, job.run_step_id, task.conversation_id,
+            job.agent_version_id, 'codex', 'starting'
+       from bakery.jobs job
+       join bakery.workflow_runs run
+         on run.organization_id = job.organization_id and run.id = job.run_id
+       join bakery.tasks task
+         on task.organization_id = run.organization_id and task.id = run.task_id
+      where job.id = $1
+        and not exists (
+          select 1 from bakery.agent_sessions existing
+           where existing.organization_id = job.organization_id
+             and existing.run_step_id = job.run_step_id
+        )`,
+    [admission.jobId],
+  );
+  const session = await fixture.pgDatabase.query<
+    { id: string; status: string; taskId: string }
+  >(
+    `select session.id, session.status, run.task_id as "taskId"
+       from bakery.jobs job
+       join bakery.agent_sessions session
+         on session.organization_id = job.organization_id
+        and session.run_step_id = job.run_step_id
+       join bakery.workflow_runs run
+         on run.organization_id = job.organization_id and run.id = job.run_id
+      where job.id = $1`,
+    [admission.jobId],
+  );
+  assertEquals(session.rows.length, 1);
+  assertEquals(session.rows[0].status, "starting");
+  return {
+    runId: run.id,
+    stepKey: key.stepKey,
+    sessionId: session.rows[0].id,
+    taskId: session.rows[0].taskId,
+  };
+}
+
+async function artifactVersionOf(fixture: PresetFixture, taskId: string) {
+  const artifact = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.artifacts (organization_id, task_id, artifact_type, name)
+     values ($1, $2, 'brief', $3) returning id`,
+    [
+      fixture.organizationId,
+      taskId,
+      `issue423-takeover-${crypto.randomUUID()}`,
+    ],
+  );
+  const version = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.artifact_versions (
+       organization_id, artifact_id, task_id, author_id, revision, content,
+       sha256, size_bytes, media_type
+     ) values ($1, $2, $3, $4, 1, $5, $6, 3, 'application/json')
+     returning id`,
+    [
+      fixture.organizationId,
+      artifact.rows[0].id,
+      taskId,
+      fixture.principalId,
+      new Uint8Array([1, 2, 3]),
+      "ab".repeat(32),
+    ],
+  );
+  return { artifactId: artifact.rows[0].id, versionId: version.rows[0].id };
+}
+
+Deno.test("a step's session is finished when a person takes over and completes its queued step", () =>
+  withWorkerFixture(async (fixture) => {
+    const step = await queuedStepWithStartingSession(fixture);
+    const artifact = await artifactVersionOf(fixture, step.taskId);
+    const response = await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/runs/${step.runId}/steps/${step.stepKey}/takeover`,
+      {
+        body: {
+          mode: "complete",
+          artifactId: artifact.artifactId,
+          versionId: artifact.versionId,
+        },
+      },
+    );
+    assertEquals(response.status, 201, await response.text());
+    assertEquals(await sessionStatus(fixture, step.sessionId), "finished");
+  }, { env: presetBudgetEnv }));
