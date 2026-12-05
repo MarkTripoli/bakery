@@ -118,7 +118,7 @@ export function nodeWorstCase(node: WorkflowNode, depth = 1): WorstCase {
       for (const seat of node.seats) {
         visit = maximum(visit, nodeWorstCase(seat.step, depth + 1));
       }
-      return scale(visit, routeVisits(node.maxHops));
+      return scale(visit, routeVisits(node.maxHops, node.seats.length));
     }
     case "parallel": {
       let total = zero();

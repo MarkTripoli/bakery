@@ -1,3 +1,8 @@
+import {
+  ROUTE_LIMIT_FAULT_CODES,
+  type RouteStuckCause,
+  routeStuckCause,
+} from "@bakery/contracts/route-stuck";
 import type { Translator } from "@bakery/i18n";
 import { PublishRefusalCodeSchema } from "@bakery/contracts/publish-refusals";
 import type { RunStepListResponse } from "../api/client.ts";
@@ -15,6 +20,7 @@ export type TimelineRow = {
   description?: string;
   phaseTitle?: string;
   gateNote?: string;
+  turnNote?: string;
   id: string;
   status?:
     | "queued"
@@ -414,9 +420,60 @@ export function endedRunLine(
   return text === undefined ? { kind: "none" } : { kind: "reason", text };
 }
 
+function faultCodeOf(step: Pick<RunStep, "error">): string {
+  const code = (step.error as { code?: unknown } | null | undefined)?.code;
+  return typeof code === "string" ? code : "";
+}
+
 function reachedSeatLimit(step: Pick<RunStep, "error">): boolean {
-  return (step.error as { code?: unknown } | null | undefined)?.code ===
-    "FREEFORM_HANDOFF_CAPPED";
+  return ROUTE_LIMIT_FAULT_CODES.includes(faultCodeOf(step));
+}
+
+function stoppedTurnLine(t: Translator, cause: RouteStuckCause): string {
+  return cause === "turns" || cause === "cost" || cause === "time"
+    ? t("tasks.run.stuck.limit", { limit: cause })
+    : t("tasks.run.stuck.handoff", { reason: cause });
+}
+
+export type StuckTurn = Readonly<{
+  badge?: string;
+  note?: string;
+  failure?: string;
+}>;
+
+export function stuckTurnOf(t: Translator, step: RunStep): StuckTurn {
+  const turn = step.passes?.filter((pass) => pass.loop === "route").at(-1);
+  const looped = loopedStep(step.stepKey);
+  if (turn === undefined || looped === null) return {};
+  const seat = unplacedStepTitle(t, looped.leaf);
+  const cause = step.status === "failed"
+    ? routeStuckCause(faultCodeOf(step))
+    : undefined;
+  if (cause !== undefined && turn.ifStuck !== undefined) {
+    if (turn.ifStuck === "fail") {
+      return {
+        badge: t("tasks.run.stuck.badge.stuck"),
+        failure: t("tasks.run.stuck.failed", { seat }),
+      };
+    }
+    return turn.ifStuck === "escalate" && turn.escalation !== undefined
+      ? {
+        badge: t("tasks.run.stuck.badge.stuck"),
+        note: t("tasks.run.stuck.again", {
+          seat: unplacedStepTitle(t, turn.escalation),
+        }),
+      }
+      : {
+        badge: t("tasks.run.stuck.badge.stopped"),
+        note: stoppedTurnLine(t, cause),
+      };
+  }
+  if (turn.extraTurn === true) return { note: t("tasks.run.stuck.extraTurn") };
+  return turn.stuckSeat === undefined ? {} : {
+    note: t("tasks.run.stuck.deciding", {
+      seat: unplacedStepTitle(t, turn.stuckSeat),
+    }),
+  };
 }
 
 export function stepTimelineEvents(
@@ -433,15 +490,16 @@ export function stepTimelineEvents(
     const budgetKey = budgetFaultReason(step);
     const waitingText = waiting.get(step.id);
     const stoppedTheRun = step.id === stoppedStepId;
-    const badgeSaysRunning = step.status === "running" &&
-      step.review?.phaseRound !== undefined;
+    const stuck = stuckTurnOf(t, step);
+    const badgeSays = stuck.badge !== undefined ||
+      step.status === "running" && step.review?.phaseRound !== undefined;
     return {
       id: step.id,
       title: labels.get(step.id)!,
       description: waitingText ??
         (stoppedTheRun
           ? t("tasks.run.stopped.step")
-          : badgeSaysRunning
+          : badgeSays
           ? ""
           : t(`tasks.run.step.${step.status}`)),
       ...(phaseOf(step) === undefined
@@ -450,8 +508,12 @@ export function stepTimelineEvents(
       ...(gateNoteOf(t, step) === undefined
         ? {}
         : { gateNote: gateNoteOf(t, step)! }),
-      reason: step.status !== "failed"
+      ...(stuck.note === undefined ? {} : { turnNote: stuck.note }),
+      reason: step.status !== "failed" || stuck.note !== undefined &&
+          stuck.badge !== undefined
         ? undefined
+        : stuck.failure !== undefined
+        ? stuck.failure
         : hasHarnessFault(step)
         ? t("tasks.timeline.stepFault")
         : reachedSeatLimit(step)
@@ -465,7 +527,8 @@ export function stepTimelineEvents(
       ),
       status: waitingText !== undefined
         ? "waiting"
-        : stoppedTheRun
+        : stoppedTheRun || stuck.badge !== undefined &&
+            stuck.failure === undefined
         ? "blocked"
         : STEP_STATUS[step.status],
     };

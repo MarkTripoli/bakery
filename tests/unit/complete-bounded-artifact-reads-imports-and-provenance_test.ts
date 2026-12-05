@@ -8,11 +8,13 @@ import {
   commitArtifactVersion,
 } from "../../apps/server/src/modules/knowledge/persistence.ts";
 import {
-  createTrustedRepositoryResolver,
   prepareArtifactVersionImport,
   proveArtifactVersionImport,
-  type TrustedRepositoryScope,
 } from "../../apps/server/src/modules/knowledge/import.ts";
+import {
+  createTrustedRepositoryResolver,
+  type TrustedRepositoryScope,
+} from "../../apps/server/src/modules/knowledge/trusted-repositories.ts";
 import {
   MAX_ARTIFACT_BYTES,
   MAX_ARTIFACT_METADATA_BYTES,

@@ -317,6 +317,45 @@ Deno.test("a visit stopped by a limit before it handed on fails once and names t
   }
 });
 
+Deno.test("a team that handles stuck seats names why the turn stopped and does not retry the job", async () => {
+  const judged = { ...route, ifStuck: "extra_turn" as const };
+  for (
+    const [answer, stop, code] of [
+      ["No block at all.", undefined, "FREEFORM_HANDOFF_MISSING"],
+      [block("{to: done}"), undefined, "FREEFORM_HANDOFF_UNREADABLE"],
+      [named("publisher"), undefined, "FREEFORM_HANDOFF_OFF_PATH"],
+      ["Still working.", "max_turns", "FREEFORM_HANDOFF_CAPPED_TURNS"],
+      ["Still working.", "max_cost", "FREEFORM_HANDOFF_CAPPED_COST"],
+      ["Still working.", "timeout", "FREEFORM_HANDOFF_CAPPED_TIME"],
+    ] as const
+  ) {
+    const fault = faultOf(await finish(answer, { route: judged, stop }));
+    assertEquals([fault.code, fault.retryable], [code, false], answer);
+    assert(!fault.detail.includes("start a new run"), fault.detail);
+  }
+  const canceled = faultOf(
+    await finish(named("done"), { route: judged, stop: "canceled" }),
+  );
+  assertEquals([canceled.code, canceled.retryable], [
+    "FREEFORM_HANDOFF_INVALID",
+    true,
+  ]);
+});
+
+Deno.test("an extra turn is told that the last one stopped and why", () => {
+  const request = requestOf({
+    ...sessionInput,
+    route: {
+      seat: "writer",
+      handsTo: ["done"],
+      ifStuck: "fail",
+      extraTurnAfter: "missing",
+    },
+  });
+  assertStringIncludes(request.prompt, "Your last turn was stopped:");
+  assertStringIncludes(request.prompt, "This is one more turn.");
+});
+
 Deno.test("a time limit is said in the largest unit it fills", () => {
   const said = (timeoutMs: number) =>
     new TextDecoder().decode(renderFreeformAnswer({

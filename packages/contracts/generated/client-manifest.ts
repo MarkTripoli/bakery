@@ -46009,6 +46009,10 @@ export const clientManifest = {
                 "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
                 "type": "boolean"
               },
+              "seatStuckStop": {
+                "description": "Whether the run failed because a team seat got stuck twice and no other seat could decide. Served by runs.get; omitted by other run responses.",
+                "type": "boolean"
+              },
               "agentWaitAgentKey": {
                 "description": "Run.agentWaitAgentKey may be null in this transport value.",
                 "anyOf": [
@@ -46769,6 +46773,29 @@ export const clientManifest = {
                         "title"
                       ],
                       "additionalProperties": false
+                    },
+                    "extraTurn": {
+                      "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "ifStuck": {
+                      "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                      "type": "string",
+                      "enum": [
+                        "extra_turn",
+                        "escalate",
+                        "fail"
+                      ]
+                    },
+                    "escalation": {
+                      "description": "When ifStuck is escalate, the seat that would then decide.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "stuckSeat": {
+                      "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                      "type": "string",
+                      "maxLength": 65536
                     }
                   },
                   "required": [
@@ -65813,6 +65840,29 @@ export const clientManifest = {
                   "title"
                 ],
                 "additionalProperties": false
+              },
+              "extraTurn": {
+                "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                "type": "boolean"
+              },
+              "ifStuck": {
+                "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                "type": "string",
+                "enum": [
+                  "extra_turn",
+                  "escalate",
+                  "fail"
+                ]
+              },
+              "escalation": {
+                "description": "When ifStuck is escalate, the seat that would then decide.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "stuckSeat": {
+                "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                "type": "string",
+                "maxLength": 65536
               }
             },
             "required": [
@@ -69799,6 +69849,10 @@ export const clientManifest = {
         },
         "seatLimitStop": {
           "description": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
+          "type": "boolean"
+        },
+        "seatStuckStop": {
+          "description": "Whether the run failed because a team seat got stuck twice and no other seat could decide. Served by runs.get; omitted by other run responses.",
           "type": "boolean"
         },
         "agentWaitAgentKey": {
@@ -109253,7 +109307,7 @@ export const clientManifest = {
             },
             "deciding": {
               "type": "boolean",
-              "description": "True on the visit after the team used up its handoffs, when only exits are offered."
+              "description": "True on the visit where the team has to end, because its handoffs are used up or a seat got stuck; only exits are offered."
             },
             "fromSeat": {
               "anyOf": [
@@ -109282,6 +109336,10 @@ export const clientManifest = {
                 }
               ],
               "description": "ApprovalRoute.fromSeatTitle may be null in this transport value."
+            },
+            "fromSeatStuck": {
+              "description": "True on a deciding visit reached because fromSeat got stuck twice and handed nothing on.",
+              "type": "boolean"
             },
             "fromSummary": {
               "anyOf": [
@@ -110237,7 +110295,7 @@ export const clientManifest = {
                   },
                   "deciding": {
                     "type": "boolean",
-                    "description": "True on the visit after the team used up its handoffs, when only exits are offered."
+                    "description": "True on the visit where the team has to end, because its handoffs are used up or a seat got stuck; only exits are offered."
                   },
                   "fromSeat": {
                     "anyOf": [
@@ -110266,6 +110324,10 @@ export const clientManifest = {
                       }
                     ],
                     "description": "ApprovalRoute.fromSeatTitle may be null in this transport value."
+                  },
+                  "fromSeatStuck": {
+                    "description": "True on a deciding visit reached because fromSeat got stuck twice and handed nothing on.",
+                    "type": "boolean"
                   },
                   "fromSummary": {
                     "anyOf": [
@@ -122399,6 +122461,29 @@ export const clientManifest = {
                               "title"
                             ],
                             "additionalProperties": false
+                          },
+                          "extraTurn": {
+                            "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                            "type": "boolean"
+                          },
+                          "ifStuck": {
+                            "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                            "type": "string",
+                            "enum": [
+                              "extra_turn",
+                              "escalate",
+                              "fail"
+                            ]
+                          },
+                          "escalation": {
+                            "description": "When ifStuck is escalate, the seat that would then decide.",
+                            "type": "string",
+                            "maxLength": 65536
+                          },
+                          "stuckSeat": {
+                            "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                            "type": "string",
+                            "maxLength": 65536
                           }
                         },
                         "required": [
@@ -127098,6 +127183,29 @@ export const clientManifest = {
                   "title"
                 ],
                 "additionalProperties": false
+              },
+              "extraTurn": {
+                "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                "type": "boolean"
+              },
+              "ifStuck": {
+                "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                "type": "string",
+                "enum": [
+                  "extra_turn",
+                  "escalate",
+                  "fail"
+                ]
+              },
+              "escalation": {
+                "description": "When ifStuck is escalate, the seat that would then decide.",
+                "type": "string",
+                "maxLength": 65536
+              },
+              "stuckSeat": {
+                "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                "type": "string",
+                "maxLength": 65536
               }
             },
             "required": [
@@ -127538,6 +127646,29 @@ export const clientManifest = {
                         "title"
                       ],
                       "additionalProperties": false
+                    },
+                    "extraTurn": {
+                      "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "ifStuck": {
+                      "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                      "type": "string",
+                      "enum": [
+                        "extra_turn",
+                        "escalate",
+                        "fail"
+                      ]
+                    },
+                    "escalation": {
+                      "description": "When ifStuck is escalate, the seat that would then decide.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "stuckSeat": {
+                      "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                      "type": "string",
+                      "maxLength": 65536
                     }
                   },
                   "required": [
@@ -128145,6 +128276,29 @@ export const clientManifest = {
                         "title"
                       ],
                       "additionalProperties": false
+                    },
+                    "extraTurn": {
+                      "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                      "type": "boolean"
+                    },
+                    "ifStuck": {
+                      "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                      "type": "string",
+                      "enum": [
+                        "extra_turn",
+                        "escalate",
+                        "fail"
+                      ]
+                    },
+                    "escalation": {
+                      "description": "When ifStuck is escalate, the seat that would then decide.",
+                      "type": "string",
+                      "maxLength": 65536
+                    },
+                    "stuckSeat": {
+                      "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                      "type": "string",
+                      "maxLength": 65536
                     }
                   },
                   "required": [
@@ -128936,6 +129090,29 @@ export const clientManifest = {
                       "title"
                     ],
                     "additionalProperties": false
+                  },
+                  "extraTurn": {
+                    "description": "True on the one extra turn a team gives a seat that stopped without a valid handoff; absent on every other pass.",
+                    "type": "boolean"
+                  },
+                  "ifStuck": {
+                    "description": "What the team does if this turn stops without a valid handoff: give one more turn, let the escalation seat decide, or fail the run.",
+                    "type": "string",
+                    "enum": [
+                      "extra_turn",
+                      "escalate",
+                      "fail"
+                    ]
+                  },
+                  "escalation": {
+                    "description": "When ifStuck is escalate, the seat that would then decide.",
+                    "type": "string",
+                    "maxLength": 65536
+                  },
+                  "stuckSeat": {
+                    "description": "On a deciding turn reached because a seat got stuck twice, that seat.",
+                    "type": "string",
+                    "maxLength": 65536
                   }
                 },
                 "required": [

@@ -814,6 +814,10 @@ Deno.test("publication releases its transaction before storage and rechecks revo
       await beforeStorage();
       return await realStore.read(key, digest, size);
     },
+    async readRange(key: string, size: number, offset: number, length: number) {
+      await beforeStorage();
+      return await realStore.readRange(key, size, offset, length);
+    },
     stat: (key: string) => realStore.stat(key),
   };
   const fixture = await openAuthFixture({
@@ -991,6 +995,7 @@ Deno.test("publication locks and rechecks source license before metadata commit"
     },
     putIfAbsent: realStore.putIfAbsent.bind(realStore),
     read: realStore.read.bind(realStore),
+    readRange: realStore.readRange.bind(realStore),
     stat: realStore.stat.bind(realStore),
   };
   const fixture = await openAuthFixture({
