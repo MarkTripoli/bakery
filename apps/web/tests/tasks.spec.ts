@@ -2604,7 +2604,7 @@ for (
     });
     await quietTaskReads(page);
     await page.goto(`/tasks/${id}`);
-    const line = page.locator("#task-run-heading").locator("..");
+    const line = page.locator("#task-run-heading").locator("..").locator("+ *");
     await expect(line).toBeVisible();
     await expect(timeline(page)).toBeVisible();
     const above = (await line.boundingBox())!;
