@@ -33,6 +33,10 @@
   padding: var(--space-0);
 }
 
+.bakery-application-rail__list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .bakery-application-rail__link {
   align-items: center;
   border-radius: var(--radius-control);
