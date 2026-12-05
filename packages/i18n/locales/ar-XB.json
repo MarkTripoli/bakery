@@ -9387,6 +9387,14 @@
   "tasks.video.recutSlow": "⟪Cut {number} is taking longer than usual. Check again in a few minutes.⟫",
   "tasks.video.checkAgain": "⟪Check again⟫",
   "tasks.video.readFailed": "⟪The video's progress couldn't be loaded.⟫",
+  "tasks.run.line.seatWait": "⟪Waiting for a place at {seat}: {inUse, number} of {capacity, number} in use. It starts when one frees up.⟫",
+  "library.editor.team.capacityLine": "⟪Up to {max, number} at once⟫",
+  "library.editor.team.capacityInline": "⟪up to {max, number} at once⟫",
+  "library.editor.team.noLimit": "⟪no limit⟫",
+  "library.editor.team.panel.capacityHelpLabel": "⟪About seat limits⟫",
+  "library.editor.team.panel.capacityHelp": "⟪Across every run of this team. Runs wait for a free place.⟫",
+  "library.editor.publish.teamSeatCapacity": "⟪{name}: {seat} takes up to {max, number} at once. Before: {was}.⟫",
+  "library.editor.publish.teamSeatNoCapacity": "⟪{name}: {seat} has no limit. Before: {was}.⟫",
   "tasks.artifactPane.draft.first": "⟪Draft 1⟫",
   "tasks.publish.notApprovedByPerson": "⟪Nothing was published: this run wasn't approved by a person. Start a new run, and have someone who can save documents approve it.⟫",
   "tasks.publish.approverCannotSeeTask": "⟪Nothing was published: {approver} can no longer see this task. Start a new run, and have someone who can save documents approve it.⟫",
@@ -9395,6 +9403,6 @@
   "tasks.publish.approverCannotSave": "⟪Nothing was published: {approver}'s role can't save documents. Ask an administrator to let that role save documents, then start a new run.⟫",
   "tasks.artifactPane.draft.revised": "⟪Draft 2 (revised)⟫",
   "tasks.video.recutSlowLine": "⟪Cut {number} is taking longer than usual⟫",
-  "tasks.video.readFailedShort": "⟪Couldn't load the video.⟫",
-  "tasks.video.recutSlowHint": "⟪Check again in a few minutes.⟫"
+  "tasks.video.recutSlowHint": "⟪Check again in a few minutes.⟫",
+  "tasks.video.readFailedShort": "⟪Couldn't load the video.⟫"
 }

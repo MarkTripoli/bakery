@@ -11,6 +11,7 @@ import {
   assertApplicationDatabase,
   closePgDatabase,
   openPgDatabase,
+  type PgDatabase,
 } from "../../platform/database.ts";
 import { sweepExecutionRetention as persistSweepExecutionRetention } from "@bakery/persistence/coordination";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
@@ -26,6 +27,10 @@ import {
 import { reclaimExpiredAttempts } from "@bakery/persistence/attempts";
 import { releaseReconciledHandoffs } from "./handoff-release.ts";
 import { reconcileFailedLifecycleTasks } from "../work/coordination-projection.ts";
+import {
+  listSeatWaitingWorkflows,
+  wakeSeatWaiters,
+} from "../workflow-adapter/seat-capacity.ts";
 
 type DenoSignalApi = {
   addSignalListener(signal: "SIGINT" | "SIGTERM", handler: () => void): void;
@@ -393,6 +398,10 @@ async function cancelRunLifecycle(
     organizationId: input.organizationId,
     taskId: lifecycle.taskId,
     traceId: input.traceId,
+  });
+  await wakeSeatWaiters(transaction, {
+    organizationId: input.organizationId,
+    runId: lifecycle.runId,
   });
 }
 
@@ -1139,6 +1148,42 @@ export async function sweepExecutionRetention(
   return await persistSweepExecutionRetention(transaction);
 }
 
+export async function coordinateExecutionOnce(
+  database: PgDatabase,
+  signal?: AbortSignal,
+): Promise<void> {
+  let seatWaiting: Awaited<ReturnType<typeof listSeatWaitingWorkflows>> = [];
+  const completed = await withCoordinatorRetry(
+    () =>
+      withPgTransaction(
+        database,
+        async (transaction) => {
+          await reclaimExpiredAttempts(transaction);
+          await releaseReconciledHandoffs(transaction);
+          await reconcileFailedLifecycleTasks(transaction);
+          await sweepExecutionRetention(transaction);
+          seatWaiting = await listSeatWaitingWorkflows(transaction);
+        },
+        signal,
+      ),
+    signal,
+  );
+  if (!completed && !signal?.aborted) {
+    console.error(
+      "execution coordinator transaction retries exhausted; continuing",
+    );
+  }
+  for (const waiting of seatWaiting) {
+    await withCoordinatorRetry(async () => {
+      await withPgTransaction(
+        database,
+        (transaction) => wakeSeatWaiters(transaction, waiting),
+        signal,
+      );
+    }, signal);
+  }
+}
+
 export async function runExecutionCoordinatorTask(): Promise<void> {
   const databaseConfig: DatabaseConfig = readDatabaseConfig(
     readEnvironmentSnapshot(executionCoordinatorDatabaseEnvironmentNames),
@@ -1152,25 +1197,7 @@ export async function runExecutionCoordinatorTask(): Promise<void> {
   try {
     await assertApplicationDatabase(database);
     while (!controller.signal.aborted) {
-      const completed = await withCoordinatorRetry(
-        () =>
-          withPgTransaction(
-            database,
-            async (transaction) => {
-              await reclaimExpiredAttempts(transaction);
-              await releaseReconciledHandoffs(transaction);
-              await reconcileFailedLifecycleTasks(transaction);
-              await sweepExecutionRetention(transaction);
-            },
-            controller.signal,
-          ),
-        controller.signal,
-      );
-      if (!completed && !controller.signal.aborted) {
-        console.error(
-          "execution coordinator transaction retries exhausted; continuing",
-        );
-      }
+      await coordinateExecutionOnce(database, controller.signal);
       await waitForCoordinatorPoll(controller.signal);
     }
   } finally {

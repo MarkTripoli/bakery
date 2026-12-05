@@ -309,7 +309,7 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
   parallel_lanes_workspace_write:
     "Only one parallel lane can write to the workspace. Narrow this step's files.write, or set the parallel step's maxConcurrency to 1. A step with no files section writes the workspace.",
   route_shape_invalid:
-    "A route needs a route object with entry, maxHops, exits and seats, and each seat needs an id, handsTo and uses.",
+    "A route needs a route object with entry, maxHops, exits and seats, and each seat needs an id, handsTo and uses; a seat capacity, when given, is a whole number from 1 to 8.",
   route_max_hops_invalid:
     "The route maxHops must be a whole number from 1 to 50.",
   route_ping_pong_invalid:
