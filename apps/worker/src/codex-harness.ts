@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
@@ -49,6 +50,7 @@ import {
   readRepairInput,
   recordHarnessRestoreTarget,
   repairCommitMessage,
+  repairDisputeResult,
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
   runBoundedHarness,
@@ -326,6 +328,7 @@ async function executeCodexHarness(
 
   const codexExecutable = options.codexExecutable ?? "codex";
   const dirs = await codexAttemptDirectory(options, assignment);
+  const answerPath = join(dirs.root, "repair-answer.txt");
   try {
     const context = await prepareHarnessContext({
       assignment,
@@ -415,6 +418,7 @@ async function executeCodexHarness(
         "sandbox_workspace_write.exclude_slash_tmp=true",
         "--color",
         "never",
+        ...(repair === undefined ? [] : ["--output-last-message", answerPath]),
         "-",
       ],
     });
@@ -456,6 +460,15 @@ async function executeCodexHarness(
         "The Codex harness could not complete the bounded task",
       );
     }
+    const patchSecrets = [
+      assignment.leaseToken,
+      ...(assignment.sessionCredential === undefined
+        ? []
+        : [assignment.sessionCredential]),
+      ...(options.redactionSecrets ?? []),
+      ...credentialSecrets,
+      ...refreshedSecrets,
+    ];
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -470,18 +483,7 @@ async function executeCodexHarness(
       commitFailureCode: "CODEX_HARNESS_COMMIT_FAILED",
       digestMismatchCode: "CODEX_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CODEX_HARNESS",
-      secrets: [
-        assignment.leaseToken,
-        // The session credential is a bearer for this attempt and reaches the
-        // child through a file it can read, so anything it prints must be
-        // redacted exactly as the lease token is.
-        ...(assignment.sessionCredential === undefined
-          ? []
-          : [assignment.sessionCredential]),
-        ...(options.redactionSecrets ?? []),
-        ...credentialSecrets,
-        ...refreshedSecrets,
-      ],
+      secrets: patchSecrets,
       faultTitle: "The Codex harness could not complete the bounded task",
     });
     if ("status" in publication) return publication;
@@ -494,11 +496,20 @@ async function executeCodexHarness(
         sessionId: assignment.agentSessionId!,
         codexVersion,
         artifacts: publication.artifacts,
+        ...repairDisputeResult(
+          repair,
+          repair === undefined ? "" : await lastMessage(answerPath),
+          patchSecrets,
+        ),
       },
     };
   } finally {
     await Deno.remove(dirs.root, { recursive: true }).catch(() => undefined);
   }
+}
+
+function lastMessage(path: string): Promise<string> {
+  return readFile(path, "utf8").catch(() => "");
 }
 
 /** Read-only tools a freeform session may ask for; Codex realizes them as its read-only sandbox. */

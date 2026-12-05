@@ -865,7 +865,8 @@
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "IDEMPOTENCY_IN_FLIGHT",
         "INSTALLATION_QUIESCED",
-        "INSTALLATION_RESTORING"
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH"
       ]
     },
     {
@@ -1041,6 +1042,28 @@
         "AUTH_FORBIDDEN",
         "SCOPE_REQUIRED",
         "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
+      "method": "GET",
+      "path": "/v1/runs/{id}/media",
+      "action": "runs.media",
+      "access": "Developer",
+      "permission": "run:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "IdPath",
+      "output": "RunMedia",
+      "event": "",
+      "mcp": "bakery_runs_media",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
         "MALFORMED_REQUEST"
       ]
     },
@@ -8034,7 +8057,8 @@
         "RESOURCE_NOT_FOUND",
         "SCOPE_REQUIRED",
         "MALFORMED_REQUEST",
-        "ARTIFACT_CONTENT_EXPIRED"
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context"
     },
@@ -8109,7 +8133,8 @@
         "SCOPE_REQUIRED",
         "UNPROCESSABLE",
         "MALFORMED_REQUEST",
-        "ARTIFACT_CONTENT_EXPIRED"
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context"
     },
@@ -12421,6 +12446,7 @@
         "RESOURCE_NOT_FOUND",
         "UNPROCESSABLE",
         "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH",
         "RANGE_NOT_SATISFIABLE"
       ]
     },

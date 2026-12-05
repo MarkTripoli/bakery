@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Installation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb"><a href="settings.html">Settings</a> / Installation</div>
+      <div class="header-right" data-state-hide><div class="seg" role="tablist" aria-label="Installation sections" id="tabs">
+        <button type="button" role="tab" data-tab="health" class="active">Health</button><button type="button" role="tab" data-tab="alerts">Alerts</button><button type="button" role="tab" data-tab="backups">Backups</button><button type="button" role="tab" data-tab="updates">Updates</button><button type="button" role="tab" data-tab="usage">Usage</button>
+      </div></div>
+    </header>
+    <div class="page-scroll"><div class="page-inner" data-state-region>
+
+      <section class="tab" id="tab-health">
+        <h1 class="page-title">Bakery is healthy</h1>
+        <p class="page-sub">This server runs Bakery 1.0.0-rc.4 for Northwind Labs. Checked a minute ago.</p>
+        <div class="list section">
+          <div class="row"><span class="dot green"></span><div class="row-main"><div class="row-title">Web and API</div><div class="row-sub">Answering in 84 ms on average</div></div><span class="status">Working</span></div>
+          <div class="row"><span class="dot green"></span><div class="row-main"><div class="row-title">Database</div><div class="row-sub">12.4 GB used of 50 GB</div></div><span class="status">Working</span></div>
+          <div class="row"><span class="dot green"></span><div class="row-main"><div class="row-title">Background work</div><div class="row-sub">3 jobs waiting, oldest 9 seconds</div></div><span class="status">Working</span></div>
+          <a class="row" href="machines.html"><span class="dot amber"></span><div class="row-main"><div class="row-title">Machines</div><div class="row-sub">2 online, render-01 draining, mac-mini-qa offline</div></div><span class="status">1 offline</span></a>
+        </div>
+        <h2 class="section-title">Where measurements go</h2>
+        <p class="help hint">Each destination has its own queue. A slow or failing one never holds up the others.</p>
+        <div class="list" id="dests">
+          <div class="row"><span class="dot green"></span><div class="row-main"><div class="row-title">Grafana Cloud</div><div class="row-sub">Working · last sent 20 seconds ago</div></div><button type="button" class="btn btn-quiet" data-test>Send a test</button></div>
+        </div>
+        <div class="card-actions"><button type="button" class="btn btn-secondary" data-sheet="destSheet">Add destination</button></div>
+      </section>
+
+      <section class="tab" id="tab-alerts" hidden>
+        <h1 class="page-title">Alerts</h1>
+        <p class="page-sub">Who hears about trouble with this server, and when.</p>
+        <div class="notice"><span class="ico-amber" data-icon="warn"></span><div>mac-mini-qa has been offline for 3 hours. Browser checks that need macOS are waiting. <a href="machines.html">See machine</a></div></div>
+        <div class="list">
+          <div class="row"><div class="row-main"><div class="row-title">A machine is offline for 15 minutes</div><div class="row-sub">Email Sam Rivera and Priya Nair</div></div><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Machine offline alert"></button></div>
+          <div class="row"><div class="row-main"><div class="row-title">A backup fails or is more than a day old</div><div class="row-sub">Email Sam Rivera</div></div><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Backup alert"></button></div>
+          <div class="row"><div class="row-main"><div class="row-title">Spending passes 80% of a budget</div><div class="row-sub">Email every Admin</div></div><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Budget alert"></button></div>
+          <div class="row"><div class="row-main"><div class="row-title">A measurement destination stops accepting data</div><div class="row-sub">Email Sam Rivera</div></div><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Destination alert"></button></div>
+        </div>
+      </section>
+
+      <section class="tab" id="tab-backups" hidden>
+        <div class="title-row"><div><h1 class="page-title">Backups</h1><p class="page-sub">Copies of everything in this installation, taken every night at 02:00 UTC.</p></div><button type="button" class="btn btn-primary" id="backupNow">Back up now</button></div>
+        <div class="notice success" id="bkNotice"><span class="ico-green" data-icon="check"></span><div><strong>Protected.</strong> The last backup finished 6 hours ago and a copy is off-site.</div></div>
+        <div class="list" id="backups">
+          <div class="row"><span class="dot green"></span><div class="row-main"><div class="row-title">4 Dec 2026, 02:00 UTC</div><div class="row-sub">3.1 GB · copied off-site</div></div><button type="button" class="btn btn-quiet" data-restore>Restore</button></div>
+          <div class="row"><span class="dot green"></span><div class="row-main"><div class="row-title">3 Dec 2026, 02:00 UTC</div><div class="row-sub">3.0 GB · copied off-site</div></div><button type="button" class="btn btn-quiet" data-restore>Restore</button></div>
+          <div class="row"><span class="dot amber"></span><div class="row-main"><div class="row-title">2 Dec 2026, 02:00 UTC</div><div class="row-sub">3.0 GB · kept on this server only, off-site copy failed</div></div><button type="button" class="btn btn-quiet" data-restore>Restore</button></div>
+          <div class="row"><span class="dot green"></span><div class="row-main"><div class="row-title">1 Dec 2026, 02:00 UTC</div><div class="row-sub">2.9 GB · copied off-site</div></div><button type="button" class="btn btn-quiet" data-restore>Restore</button></div>
+        </div>
+      </section>
+
+      <section class="tab" id="tab-updates" hidden>
+        <h1 class="page-title">Updates</h1>
+        <p class="page-sub">Which version of Bakery this server runs, and what happens when an update fails.</p>
+        <div class="list section">
+          <div class="row"><div class="row-main"><div class="row-title">Running now</div><div class="row-sub">1.0.0-rc.4 · since 28 Nov · Healthy</div></div><span class="dot green"></span></div>
+          <div class="row"><div class="row-main"><div class="row-title">Can go back to</div><div class="row-sub">1.0.0-rc.3 · ran 14 Nov to 28 Nov</div></div></div>
+          <div class="row"><div class="row-main"><div class="row-title">Updates are started</div><div class="row-sub">On the server, with <span class="mono">bakery update</span>. Not from this page, so a broken page can't stop a fix.</div></div><button type="button" class="btn btn-quiet" id="copyCmd"><span data-icon="copy"></span> Copy</button></div>
+        </div>
+        <h2 class="section-title">If an update fails</h2>
+        <form id="policyForm">
+          <label class="radio"><input type="radio" name="policy" value="back" checked><span><strong>Go back by itself</strong><span class="help">Bakery returns to the version that was running and resumes work. Admins get an email.</span></span></label>
+          <label class="radio"><input type="radio" name="policy" value="ask"><span><strong>Stop and ask</strong><span class="help">Bakery stays stopped until an administrator decides on the server. Work waits.</span></span></label>
+          <div class="card-actions"><button type="submit" class="btn btn-primary" id="policySave" disabled title="Choose a different option to save">Save</button></div>
+        </form>
+      </section>
+
+      <section class="tab" id="tab-usage" hidden>
+        <h1 class="page-title">Usage and budgets</h1>
+        <p class="page-sub">Model spend for Northwind Labs this month: <strong>$412.80</strong> of a $600.00 budget.</p>
+        <figure class="chart section" aria-label="Daily model spend, last 14 days">
+          <svg viewBox="0 0 560 140" preserveAspectRatio="none" role="img" id="chart"></svg>
+          <figcaption class="help" id="chartCap">Daily spend, last 14 days. Hover a bar for the day.</figcaption>
+        </figure>
+        <h2 class="section-title">Budgets</h2>
+        <div class="list section" id="budgets">
+          <div class="row budget"><div class="row-main"><div class="row-title">Installation · monthly</div><div class="row-sub">$412.80 used · $18.40 set aside for work in progress · limit $600.00</div><div class="meter"><span style="width:72%"></span></div></div><button type="button" class="btn btn-quiet" data-edit-budget="600">Change</button></div>
+          <div class="row budget"><div class="row-main"><div class="row-title">Each run · default</div><div class="row-sub">Runs stop at this limit · limit $10.00</div></div><button type="button" class="btn btn-quiet" data-edit-budget="10">Change</button></div>
+        </div>
+        <h2 class="section-title">By agent this month</h2>
+        <table class="table">
+          <thead><tr><th>Agent</th><th>Model</th><th>Spend</th></tr></thead>
+          <tbody>
+            <tr><td class="primary">Developer</td><td>Claude Opus 5.5</td><td>$231.10</td></tr>
+            <tr><td class="primary">Reviewer</td><td>Claude Opus 5.5</td><td>$88.40</td></tr>
+            <tr><td class="primary">Planner</td><td>GPT-6.2 Sol</td><td>$61.90</td></tr>
+            <tr><td class="primary">QA</td><td>Claude Sonnet 5.5</td><td>$31.40</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div></div>
+  </main>
+</div>
+<aside class="sheet" id="destSheet" aria-label="Add destination">
+  <div class="sheet-head">Add destination<button type="button" class="btn btn-quiet" data-sheet-close aria-label="Close"><span data-icon="close"></span></button></div>
+  <form class="sheet-body" id="destForm" novalidate>
+    <div class="field"><label class="label" for="dName">Name</label><input class="input" id="dName" placeholder="Team Grafana"><span class="help">Shown in the list and in alerts.</span></div>
+    <div class="field"><label class="label" for="dUrl">OpenTelemetry endpoint</label><input class="input" id="dUrl" placeholder="https://otlp.example/v1"><span class="error-text" id="dErr" hidden></span></div>
+    <div class="card-actions"><button type="submit" class="btn btn-primary">Save and turn on</button></div>
+  </form>
+</aside>
+<aside class="sheet" id="restoreSheet" aria-label="Restore from backup">
+  <div class="sheet-head">Restore from backup<button type="button" class="btn btn-quiet" data-sheet-close aria-label="Close"><span data-icon="close"></span></button></div>
+  <form class="sheet-body" id="restoreForm" novalidate>
+    <p class="card-text">You are restoring the backup from <strong id="rsWhen"></strong>.</p>
+    <div class="notice danger"><span class="ico-red" data-icon="warn"></span><div>Everything after that time is lost: tasks, comments, files and settings. Running tasks stop. Bakery is held after the restore: people can read, but no new work starts until an administrator turns it back on, step by step.</div></div>
+    <div class="field"><label class="label" for="rsType">Type <span class="mono">restore northwind</span> to confirm</label><input class="input" id="rsType" autocomplete="off" spellcheck="false"><span class="help" id="rsHelp">The button stays off until the text matches.</span></div>
+    <div class="card-actions"><button type="submit" class="btn btn-danger" id="rsGo" disabled>Restore and hold Bakery</button><button type="button" class="btn btn-quiet" data-sheet-close>Cancel</button></div>
+  </form>
+</aside>
+<style>
+.tab[hidden] { display: none; }
+.hint { margin: -4px 0 8px; }
+.radio { display: flex; gap: 10px; align-items: flex-start; padding: 10px 8px; border-bottom: 1px solid var(--border-hairline); cursor: pointer; font-size: 13px; color: var(--ink-primary); }
+.radio strong { font-weight: 500; display: block; }
+.radio input { margin-top: 3px; accent-color: var(--accent); }
+.budget .meter { margin-top: 8px; max-width: 320px; }
+.chart { margin: 0 0 28px; }
+.chart svg { width: 100%; height: 140px; display: block; }
+.chart .bar { fill: var(--ink-ghost); }
+.chart .bar:hover, .chart .bar.today { fill: var(--accent); }
+.chart .axis { stroke: var(--border-hairline); }
+.chart .lbl { fill: var(--ink-muted); font-size: 10px; font-family: var(--font-sans); }
+.btn-danger { background: var(--status-red); color: var(--accent-ink); }
+.btn-danger:disabled { opacity: .45; cursor: not-allowed; }
+.mono { font-family: var(--font-mono); font-size: .92em; }
+@media (max-width: 760px) { .page-header { height: auto; min-height: 52px; flex-wrap: wrap; padding: 8px 14px; } .header-right { max-width: 100%; overflow-x: auto; } .tab .row { flex-wrap: wrap; } }
+</style>
+<script src="assets/shell.js"></script>
+<script>
+(function () {
+  var tab = new URLSearchParams(location.search).get('tab') || 'health';
+  var copy = {
+    health: { empty: ['No health checks yet', 'Bakery starts measuring once the first machine connects.', 'Connect a machine', 'machines.html'], error: ['Health could not be loaded', 'The server did not answer the check. That alone does not mean Bakery is down.'], denied: ['Health is for administrators', 'Only an installation administrator can see server health.'] },
+    alerts: { empty: ['No alerts set up', 'Nobody is told when a machine goes offline or a backup fails.', null], error: ['Alerts could not be loaded', 'Nothing was changed. Alerts already set up still send.'], denied: ['Alerts are for administrators', 'Only an installation administrator can change who hears about trouble.'] },
+    backups: { empty: ['Not backed up yet', 'If this server is lost today, everything in Bakery is lost with it. Start the first backup on the server with bakery backup.', null], error: ['Backups could not be loaded', 'The backup service did not answer. Backups already taken are not affected.'], denied: ['Backups are for administrators', 'Only an installation administrator can see backups.'] },
+    updates: { empty: ['No version history yet', 'This server has run only one version of Bakery.', null], error: ['Updates could not be loaded', 'The running version is not affected.'], denied: ['This page was not found', 'It may not exist, or you may not have access to it.'] },
+    usage: { empty: ['No spend yet this month', 'Spend appears once an agent runs a step.', 'Start a task', 'new.html'], error: ['Usage could not be loaded', 'Budgets still apply while this page is unavailable.'], denied: ['Usage is for administrators', 'Ask an installation administrator for the monthly spend.'] }
+  }[tab] || {};
+  function st(k) { var c = copy[k]; return c ? { title: c[0], body: c[1], action: c[2], href: c[3] } : {}; }
+  BK.mount({ active: 'settings', commands: [{ label: 'Back up now', run: function () { location.search = '?tab=backups'; } }, { label: 'Usage and budgets', run: function () { location.search = '?tab=usage'; } }], states: { empty: st('empty'), error: st('error'), denied: st('denied') } });
+})();
+(function () {
+  if (!document.getElementById('tab-health')) return;
+  function select(t) {
+    if (!document.getElementById('tab-' + t)) t = 'health';
+    document.querySelectorAll('.tab').forEach(function (s) { s.hidden = s.id !== 'tab-' + t; });
+    document.querySelectorAll('[data-tab]').forEach(function (b) { var on = b.dataset.tab === t; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
+    var u = new URL(location.href); u.searchParams.set('tab', t); history.replaceState(null, '', u);
+  }
+  select(new URLSearchParams(location.search).get('tab') || 'health');
+  document.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { select(b.dataset.tab); }); });
+
+  document.getElementById('dests').addEventListener('click', function (e) { var b = e.target.closest('[data-test]'); if (!b) return; var n = b.closest('.row').querySelector('.row-title').textContent; b.disabled = true; b.textContent = 'Sending…'; setTimeout(function () { b.disabled = false; b.textContent = 'Send a test'; BK.toast(n + ' accepted the test. It took 142 ms.'); }, 700); });
+  document.getElementById('destForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var name = document.getElementById('dName'), url = document.getElementById('dUrl'), err = document.getElementById('dErr');
+    var msg = !name.value.trim() ? 'Enter a name first.' : !/^https:\/\/[^\s]+\.[^\s]+/.test(url.value.trim()) ? 'Enter an address that starts with https://' : '';
+    name.setAttribute('aria-invalid', !name.value.trim()); url.setAttribute('aria-invalid', !!msg && !!name.value.trim());
+    err.textContent = msg; err.hidden = !msg; if (msg) return;
+    document.getElementById('dests').insertAdjacentHTML('beforeend', '<div class="row"><span class="dot"></span><div class="row-main"><div class="row-title">' + BK.esc(name.value.trim()) + '</div><div class="row-sub">Nothing sent yet</div></div><button type="button" class="btn btn-quiet" data-test>Send a test</button></div>');
+    BK.closeSheet(); name.value = url.value = ''; BK.toast('Destination saved and turned on');
+  });
+  document.querySelectorAll('.switch').forEach(function (s) { s.addEventListener('click', function () { var on = s.getAttribute('aria-checked') !== 'true'; s.setAttribute('aria-checked', on); BK.toast(s.getAttribute('aria-label') + (on ? ' on' : ' off')); }); });
+
+  var bn = document.getElementById('backupNow');
+  bn.addEventListener('click', function () {
+    bn.disabled = true; bn.textContent = 'Backing up…';
+    var notice = document.getElementById('bkNotice'); notice.className = 'notice'; notice.innerHTML = '<span class="ico-blue">' + BK.icon('running') + '</span><div><strong>Backing up now.</strong> <span id="pct">0</span>% done. You can leave this page.</div>';
+    var p = 0, t = setInterval(function () { p += 20; document.getElementById('pct').textContent = p; if (p >= 100) { clearInterval(t); notice.className = 'notice success'; notice.innerHTML = '<span class="ico-green">' + BK.icon('check') + '</span><div><strong>Protected.</strong> The last backup finished just now and a copy is off-site.</div>'; document.getElementById('backups').insertAdjacentHTML('afterbegin', '<div class="row"><span class="dot green"></span><div class="row-main"><div class="row-title">4 Dec 2026, just now</div><div class="row-sub">3.1 GB · copied off-site</div></div><button type="button" class="btn btn-quiet" data-restore>Restore</button></div>'); bn.disabled = false; bn.textContent = 'Back up now'; BK.toast('Backup finished'); } }, 500);
+  });
+  var rsType = document.getElementById('rsType'), rsGo = document.getElementById('rsGo'), PHRASE = 'restore northwind';
+  document.getElementById('backups').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-restore]'); if (!b) return;
+    document.getElementById('rsWhen').textContent = b.closest('.row').querySelector('.row-title').textContent;
+    rsType.value = ''; rsGo.disabled = true; rsType.removeAttribute('aria-invalid'); document.getElementById('rsHelp').textContent = 'The button stays off until the text matches.';
+    BK.sheet('restoreSheet'); setTimeout(function () { rsType.focus(); }, 220);
+  });
+  rsType.addEventListener('input', function () {
+    var v = rsType.value.trim().toLowerCase(), ok = v === PHRASE, partial = PHRASE.indexOf(v) === 0;
+    rsGo.disabled = !ok; rsType.setAttribute('aria-invalid', !partial);
+    document.getElementById('rsHelp').textContent = ok ? 'Matches. Restoring starts on the server at once.' : partial ? 'The button stays off until the text matches.' : 'That doesn’t match. Type restore northwind.';
+  });
+  document.getElementById('restoreForm').addEventListener('submit', function (e) {
+    e.preventDefault(); if (rsGo.disabled) return; BK.closeSheet();
+    var notice = document.getElementById('bkNotice'); notice.className = 'notice'; notice.innerHTML = '<span class="ico-amber">' + BK.icon('lock') + '</span><div><strong>Restoring and holding Bakery.</strong> When it finishes, turn Bakery back on in order: take in new work, start background work, then let machines take work.</div>';
+    BK.toast('Restore started. Bakery is held.');
+  });
+
+  document.getElementById('copyCmd').addEventListener('click', function () { try { navigator.clipboard.writeText('bakery update'); } catch (e) {} BK.toast('Copied: bakery update'); });
+  var saved = 'back', save = document.getElementById('policySave');
+  document.querySelectorAll('[name=policy]').forEach(function (r) { r.addEventListener('change', function () { save.disabled = r.value === saved; save.title = save.disabled ? 'Choose a different option to save' : ''; }); });
+  document.getElementById('policyForm').addEventListener('submit', function (e) { e.preventDefault(); saved = document.querySelector('[name=policy]:checked').value; save.disabled = true; save.title = 'Choose a different option to save'; BK.toast('Saved. It applies from the next update.'); });
+
+  var data = [18.2, 22.4, 31.0, 12.6, 9.4, 27.8, 35.1, 29.3, 41.0, 24.7, 19.9, 33.6, 38.2, 26.1];
+  var svg = document.getElementById('chart'), max = 45, w = 560, h = 120, bw = w / data.length, out = '<line class="axis" x1="0" y1="' + h + '" x2="' + w + '" y2="' + h + '"/>';
+  data.forEach(function (v, i) { var bh = v / max * (h - 8), day = 21 + i; out += '<rect class="bar' + (i === data.length - 1 ? ' today' : '') + '" x="' + (i * bw + 4) + '" y="' + (h - bh) + '" width="' + (bw - 8) + '" height="' + bh + '" rx="2" data-label="' + (day > 30 ? (day - 30) + ' Dec' : day + ' Nov') + ': $' + v.toFixed(2) + '"><title>$' + v.toFixed(2) + '</title></rect>'; });
+  out += '<text class="lbl" x="0" y="136">21 Nov</text><text class="lbl" x="' + w + '" y="136" text-anchor="end">Today</text>';
+  svg.innerHTML = out;
+  var cap = document.getElementById('chartCap'), capText = cap.textContent;
+  svg.addEventListener('mouseover', function (e) { if (e.target.dataset.label) cap.textContent = e.target.dataset.label; });
+  svg.addEventListener('mouseleave', function () { cap.textContent = capText; });
+
+  document.getElementById('budgets').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-edit-budget]'); if (!b) return; var row = b.closest('.row'), sub = row.querySelector('.row-sub');
+    if (row.querySelector('form')) return;
+    row.querySelector('.row-main').insertAdjacentHTML('beforeend', '<form class="budget-form card-actions" novalidate><input class="input" style="width:140px" inputmode="decimal" aria-label="New limit in US dollars" value="' + b.dataset.editBudget + '"><button type="submit" class="btn btn-secondary">Save limit</button><span class="error-text" hidden></span></form>');
+    var f = row.querySelector('form'), inp = f.querySelector('input'), err = f.querySelector('.error-text'); inp.focus();
+    f.addEventListener('submit', function (ev) { ev.preventDefault(); var v = inp.value.replace('$', '').trim(), n = Number(v), bad = !/^\d+(\.\d{1,2})?$/.test(v) || n <= 0;
+      err.textContent = bad ? 'Enter an amount in US dollars, such as 10 or 2.50.' : ''; err.hidden = !bad; inp.setAttribute('aria-invalid', bad); if (bad) return;
+      sub.textContent = sub.textContent.replace(/limit \$[\d.,]+/, 'limit $' + n.toFixed(2)); b.dataset.editBudget = n; f.remove(); BK.toast('Limit saved. Runs already started keep their limit.'); });
+  });
+})();
+</script>
+</body>
+</html>

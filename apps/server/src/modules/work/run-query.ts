@@ -30,6 +30,7 @@ import {
   readRunsWaitingOnAgent,
 } from "../execution/worker-agents.ts";
 import { readRunReleaseStep } from "../workflow-adapter/release-step.ts";
+import { readRunStage } from "../workflow-adapter/run-stage.ts";
 import {
   readCurrentPhase,
   withStepPasses,
@@ -41,6 +42,7 @@ import {
   readSeatLimitStop,
 } from "../workflow-adapter/limit-stop.ts";
 import { readWorkflowStop } from "./human-approval-store.ts";
+import { readSeatWait } from "../workflow-adapter/seat-capacity.ts";
 
 const RUN_ORDERING = "createdAt:desc,id:desc";
 const RUN_STEP_ORDERING = "position:asc,iteration:asc,id:asc";
@@ -440,12 +442,19 @@ export function createRunQueryHandlers(secret: string) {
         limitStop: run.status === "failed"
           ? await readLimitStop(transaction, organizationId, run.id) ?? null
           : null,
+        seatWait: run.status === "waiting_capacity"
+          ? await readSeatWait(transaction, { organizationId, runId: run.id })
+          : null,
         seatLimitStop: run.status === "failed" &&
           await readSeatLimitStop(transaction, organizationId, run.id),
         workflowStop: run.status === "canceled"
           ? await readWorkflowStop(transaction, organizationId, run.id)
           : null,
         ...await readCurrentPhase(transaction, {
+          organizationId,
+          runId: run.id,
+        }),
+        ...await readRunStage(transaction, {
           organizationId,
           runId: run.id,
         }),

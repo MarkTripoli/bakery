@@ -3,6 +3,7 @@ import type {
   MessageResponse,
   PlanRevisionResponse,
   QuestionResponse,
+  RunResponse,
   TaskResponse,
 } from "../../api/client.ts";
 import { CONTENT_TASK_TYPE } from "../content-task.ts";
@@ -14,7 +15,11 @@ export type StageId =
   | "review"
   | "draft"
   | "approve"
-  | "publish";
+  | "publish"
+  | "script"
+  | "storyboard"
+  | "scenes"
+  | "cut";
 export type StageWait = "human_approval" | "automatic";
 
 const BUILD_STAGES: readonly StageId[] = [
@@ -35,8 +40,44 @@ export function isContentTask(task: TaskResponse): boolean {
   return task.taskType === CONTENT_TASK_TYPE;
 }
 
-export function stagesOf(task: TaskResponse): readonly StageId[] {
+const VIDEO_STAGES: readonly StageId[] = [
+  "script",
+  "storyboard",
+  "scenes",
+  "cut",
+  "approve",
+  "publish",
+];
+
+export function stagesOf(
+  task: TaskResponse,
+  video = false,
+): readonly StageId[] {
+  if (video) return VIDEO_STAGES;
   return isContentTask(task) ? CONTENT_STAGES : BUILD_STAGES;
+}
+
+function isVideoStage(key: string): key is StageId {
+  return (VIDEO_STAGES as readonly string[]).includes(key);
+}
+
+export function videoStage(
+  stages: readonly Readonly<{ key: string; state: string }>[],
+  stopped = false,
+): StageId | null {
+  if (stopped) return null;
+  const known = stages.flatMap((stage) =>
+    isVideoStage(stage.key) ? [{ key: stage.key, state: stage.state }] : []
+  );
+  if (known.length > 0 && known.every((stage) => stage.state === "done")) {
+    return null;
+  }
+  const live = known.find((stage) =>
+    stage.state === "running" || stage.state === "failed"
+  );
+  if (live !== undefined) return live.key;
+  const done = known.filter((stage) => stage.state === "done").at(-1);
+  return done?.key ?? "script";
 }
 
 export function contentStage(
@@ -105,19 +146,36 @@ export function stageWait(task: TaskResponse, stage: StageId): StageWait {
     : "automatic";
 }
 
-/** The fixed workflow stage the task is in, from server state only. */
+export type StageEnding = "stopped" | "failed" | "canceled";
+
+type StageRun = Pick<RunResponse, "status" | "stage" | "workflowStop">;
+
 export function currentStage(
   task: TaskResponse,
   latestPlan: PlanRevisionResponse | undefined,
   openQuestion = false,
+  run?: StageRun,
 ): StageId {
   if (task.currentRunId !== null) {
-    return task.status === "completed" || task.status === "failed" ||
-        task.status === "canceled"
+    if (task.status === "completed" || run?.status === "completed") {
+      return "review";
+    }
+    if (run?.stage !== undefined) return run.stage;
+    return task.status === "failed" || task.status === "canceled"
       ? "review"
       : "implement";
   }
   return latestPlan || openQuestion ? "plan" : "discuss";
+}
+
+export function stageEnding(
+  run: StageRun | undefined,
+): StageEnding | undefined {
+  if (run?.stage === undefined) return undefined;
+  if (run.status === "failed") return "failed";
+  if (run.status === "needs_human") return "stopped";
+  if (run.status !== "canceled") return undefined;
+  return run.workflowStop ? "stopped" : "canceled";
 }
 
 /** Latest revision first, as the server lists them. */

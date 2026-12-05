@@ -42,6 +42,7 @@ import type {
   BatchListResponse,
   BatchResponse,
   BatchStartableResponse,
+  BlobUploadLimits,
   BrowserSessionList,
   CheckRunListResponse,
   ConnectedClientList,
@@ -138,6 +139,7 @@ import type {
   RunControlCapabilities,
   RunDeliveryResponse,
   RunListResponse,
+  RunMediaResponse,
   RunPreviewResponse,
   RunRequestsResponse,
   RunResponse,
@@ -171,6 +173,7 @@ import type {
   TaskListResponse,
   TaskRepositoryListResponse,
   TaskResponse,
+  TaskTarget,
   TelemetryDestinationDetail,
   TelemetryDestinationList,
   TelemetryDestinationListQuery,
@@ -1601,6 +1604,34 @@ export function runQueryOptions(
   });
 }
 
+export function runMediaQueryOptions(
+  client: Pick<BakeryApiClient, "readRunMedia">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<RunMediaResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runs.media", { runId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.readRunMedia({
+          organizationId: scope.organizationId,
+          runId,
+          signal,
+        }),
+      );
+    },
+    enabled: Boolean(scope.organizationId) && runId !== "",
+    retry: retryNetworkOnce,
+    refetchInterval: (query) =>
+      query.state.data?.stages.some((stage) => stage.state === "running")
+        ? 5000
+        : false,
+  });
+}
+
 export function stepGivenQueryOptions(
   client: Pick<BakeryApiClient, "readStepGiven">,
   scope: ApiScope,
@@ -2002,6 +2033,29 @@ export function taskQueryOptions(
   });
 }
 
+export function taskTargetQueryOptions(
+  client: Pick<BakeryApiClient, "taskTargets">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<TaskTarget | null, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "taskTargets.get", { taskId }),
+    queryFn: async ({ signal }) => {
+      const result = await client.taskTargets.read(
+        requireOrganization(scope),
+        taskId,
+        signal,
+      );
+      if (
+        !result.ok && result.error.kind === "problem" &&
+        result.error.problem.status === 404
+      ) return null;
+      return unwrap(result);
+    },
+    retry: retryNetworkOnce,
+  });
+}
+
 export function artifactsListQueryOptions(
   client: Pick<BakeryApiClient, "listArtifacts">,
   scope: ApiScope,
@@ -2026,6 +2080,24 @@ export function artifactsListQueryOptions(
           organizationId: scope.organizationId,
           signal,
         }),
+      );
+    },
+    retry: retryNetworkOnce,
+  });
+}
+
+export function uploadLimitsQueryOptions(
+  client: Pick<BakeryApiClient, "files">,
+  scope: ApiScope,
+) {
+  return queryOptions<BlobUploadLimits, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "blobUploads.limits", {}),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.files.uploadLimits(scope.organizationId, signal),
       );
     },
     retry: retryNetworkOnce,

@@ -1,3 +1,4 @@
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
   ACP_KNOWN_AGENTS,
@@ -83,6 +84,13 @@ export type AcpAgentLocations = Readonly<{
   probeDirectory?: string;
   findProgram: (program: string) => string | undefined;
 }>;
+
+export function emptyAcpProbeDirectory(stateDir: string): string {
+  const directory = join(stateDir, "acp-probe");
+  rmSync(directory, { recursive: true, force: true });
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  return directory;
+}
 
 export type AgentDetectorOptions = {
   targets: readonly AgentProbeTarget[];

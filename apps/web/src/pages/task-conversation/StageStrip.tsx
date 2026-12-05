@@ -1,12 +1,18 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { type Person, type StageId, type StageWait } from "./model.ts";
+import {
+  type Person,
+  type StageEnding,
+  type StageId,
+  type StageWait,
+} from "./model.ts";
 
 export type StageStripProps = Readonly<{
   stages: readonly StageId[];
-  current: StageId;
+  current: StageId | null;
+  ending?: StageEnding;
+  stopped?: boolean;
   wait: (stage: StageId) => StageWait;
-  /** Phone chips with a summary line instead of the stage cards. */
   compact?: boolean;
   people?: readonly Person[];
   planning?: PlanningOnlyControl;
@@ -31,17 +37,29 @@ export function planningOnlyHintKey(on: boolean, runCurrent: boolean) {
     : "tasks.conversation.stage.planningOnlyHint.off";
 }
 
+const SUMMARY_VARIANT = { danger: "error", muted: "caption" } as const;
+
 export function StageStrip(
   {
     compact = false,
     people = [],
     stages,
     current,
+    ending,
+    stopped = false,
     wait,
     planning,
   }: StageStripProps,
 ) {
   const { translate: t } = useI18n();
+  const ended = ending === undefined
+    ? undefined
+    : t(`tasks.conversation.stage.ending.${ending}`);
+  const tone = ending === undefined
+    ? undefined
+    : ending === "failed"
+    ? "danger" as const
+    : "muted" as const;
   return (
     <UI.Stack gap="compact" data-ui-region="stage-strip">
       <UI.WorkflowStageStrip
@@ -49,12 +67,17 @@ export function StageStrip(
         summary={compact
           ? (
             <>
-              <UI.Text variant="captionInk">
-                {`${t(`tasks.conversation.stage.${current}`)} · ${
-                  wait(current) === "human_approval"
-                    ? t("tasks.conversation.stage.waitsApproval")
-                    : t("tasks.conversation.stage.automatic")
-                }`}
+              <UI.Text variant={tone ? SUMMARY_VARIANT[tone] : "captionInk"}>
+                {stopped
+                  ? t("tasks.conversation.stage.stopped")
+                  : current === null
+                  ? t("tasks.conversation.stage.allDone")
+                  : `${t(`tasks.conversation.stage.${current}`)} · ${
+                    ended ??
+                      (wait(current) === "human_approval"
+                        ? t("tasks.conversation.stage.waitsApproval")
+                        : t("tasks.conversation.stage.automatic"))
+                  }`}
               </UI.Text>
               <UI.Text variant="caption">
                 {t("tasks.conversation.participants.heading", {
@@ -82,9 +105,18 @@ export function StageStrip(
             id: stage,
             title: compact
               ? name
-              : stage === current
+              : stage !== current
+              ? current === null && !stopped
+                ? t("tasks.conversation.stage.titleDone", { number, name })
+                : t("tasks.conversation.stage.title", { number, name })
+              : ended === undefined
               ? t("tasks.conversation.stage.titleCurrent", { number, name })
-              : t("tasks.conversation.stage.title", { number, name }),
+              : t("tasks.conversation.stage.titleEnded", {
+                number,
+                name,
+                ending: ended,
+              }),
+            tone: stage === current ? tone : undefined,
             detail: wait(stage) === "human_approval"
               ? t("tasks.conversation.stage.waitsApproval")
               : t("tasks.conversation.stage.automatic"),

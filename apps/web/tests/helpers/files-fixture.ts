@@ -92,6 +92,8 @@ export type Entry = {
   artifactId?: number | null;
   contentRemoved?: boolean;
   pinned?: boolean;
+  durationMs?: number | null;
+  madeByStepKey?: string | null;
   canAddFiles?: boolean;
   version?: number;
 };
@@ -108,6 +110,8 @@ export type Version = {
   agentName?: string | null;
   stepName?: string | null;
   workItemTitle?: string | null;
+  sourceTaskId?: number | null;
+  sourceTaskTitle?: string | null;
 };
 
 export type Use = {
@@ -183,7 +187,7 @@ export const TREE: Entry[] = [
     name: "plan.md",
     kind: "file",
     policy: "record",
-    kindName: "Plan",
+    kindName: "plan",
     mediaType: "text/markdown",
     sizeBytes: 4200,
     artifactId: 700,
@@ -216,7 +220,7 @@ export const TREE: Entry[] = [
     name: "notes.txt",
     kind: "file",
     policy: "record",
-    kindName: "Note",
+    kindName: "note",
     mediaType: "text/plain",
     sizeBytes: 5_000_000,
     updatedAt: "2026-01-04T10:00:00.000Z",
@@ -228,7 +232,7 @@ export const TREE: Entry[] = [
     name: "diagram.png",
     kind: "file",
     policy: "record",
-    kindName: "Image",
+    kindName: "image",
     mediaType: "image/png",
     sizeBytes: 90,
     updatedAt: "2026-01-04T11:00:00.000Z",
@@ -240,7 +244,7 @@ export const TREE: Entry[] = [
     name: "old.md",
     kind: "file",
     policy: "record",
-    kindName: "Note",
+    kindName: "note",
     mediaType: "text/markdown",
     sizeBytes: 300,
     contentRemoved: true,
@@ -253,7 +257,7 @@ export const TREE: Entry[] = [
     name: "broken.md",
     kind: "file",
     policy: "record",
-    kindName: "Note",
+    kindName: "note",
     mediaType: "text/markdown",
     sizeBytes: 300,
     updatedAt: "2026-01-04T13:00:00.000Z",
@@ -364,6 +368,8 @@ const item = (entry: Entry) => ({
   canAddFiles: entry.canAddFiles ?? false,
   version: entry.version ?? 1,
   updatedAt: entry.updatedAt ?? STAMP,
+  durationMs: entry.durationMs ?? null,
+  madeByStepKey: entry.madeByStepKey ?? null,
 });
 
 /** Stubs the session and the four files reads; returns what was asked. */
@@ -386,6 +392,15 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
   const json = (route: import("@playwright/test").Route, body: string) =>
     route.fulfill({ status: 200, contentType: "application/json", body });
 
+  await page.route("**/v1/organizations/*/effective-access", (route) =>
+    json(
+      route,
+      JSON.stringify({
+        organizationId: MOCK_ORGANIZATION_ID,
+        role: "admin",
+        capabilities: [],
+      }),
+    ));
   await page.route(
     (url) => url.pathname === "/v1/storage/roots",
     (route) =>
@@ -471,8 +486,11 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           agentName: version.agentName ?? null,
           actingForPrincipalId: null,
           actingForName: null,
-          sourceTaskId: null,
-          sourceTaskTitle: null,
+          sourceTaskId: version.sourceTaskId === undefined ||
+              version.sourceTaskId === null
+            ? null
+            : uuid(version.sourceTaskId),
+          sourceTaskTitle: version.sourceTaskTitle ?? null,
         }))),
       );
     },

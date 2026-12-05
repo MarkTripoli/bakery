@@ -75,8 +75,10 @@ import {
   type PlanRefusal,
   planRefusal,
   questionOptions,
+  stageEnding,
   stagesOf,
   stageWait,
+  videoStage,
 } from "./model.ts";
 import {
   type PlanDecision,
@@ -95,6 +97,9 @@ import { rereadRequests } from "../task-requests/reread.ts";
 
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
 import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
+import { mediaUnreadable, useRunMedia } from "../task-media/use-run-media.ts";
+import { VideoSpend } from "../task-media/VideoSpend.tsx";
+import { stoppedAtRecutLimit } from "../task-media/recut-limit.ts";
 import { TurnStatus } from "./TurnStatus.tsx";
 
 const POLL_MS = 3_000;
@@ -491,6 +496,14 @@ export function TaskConversation(
   const sectionError = !sectionForbidden &&
     sectionReads.some((read) => read.isError);
   const content = isContentTask(task);
+  const run = useQuery({
+    ...runQueryOptions(api, scope, task.currentRunId ?? ""),
+    enabled: enabled && task.currentRunId !== null,
+    refetchInterval: poll,
+  });
+  const taskRun = run.data !== undefined && run.data.taskId === task.id
+    ? run.data
+    : undefined;
   const contentSteps = useQuery({
     ...runStepsListQueryOptions(api, scope, task.currentRunId ?? "", {
       cursor: undefined,
@@ -499,7 +512,18 @@ export function TaskConversation(
     enabled: enabled && content && task.currentRunId !== null,
     refetchInterval: poll,
   });
-  const stage = content
+  const videoRead = useRunMedia(
+    content && enabled ? task.currentRunId : null,
+  );
+  const runStatus = taskRun?.status;
+  const recutStopped = stoppedAtRecutLimit(videoRead.data, runStatus);
+  const videoUnreadable = mediaUnreadable(videoRead);
+  const video = videoRead.data !== undefined || videoUnreadable;
+  const stagesUnknown = content && enabled && task.currentRunId !== null &&
+    (videoRead.isPending || videoUnreadable);
+  const stage = videoRead.data !== undefined
+    ? videoStage(videoRead.data.stages, recutStopped)
+    : content
     ? contentStage(
       task,
       (contentSteps.data?.items ?? []).map((step) => step.stepKey),
@@ -510,6 +534,7 @@ export function TaskConversation(
       (questions.data?.items ?? []).some((question) =>
         question.kind !== "approval" && question.status === "open"
       ),
+      taskRun,
     );
   const paneHeading = content
     ? t("tasks.conversation.details.heading")
@@ -524,13 +549,6 @@ export function TaskConversation(
   // The notice and the status badge follow the RUN: a run that has ended
   // (failed, finished, canceled) leaves no notice; a blocked run says so. While
   // the run has not been read yet, the task's own status stands in.
-  const run = useQuery({
-    ...runQueryOptions(api, scope, task.currentRunId ?? ""),
-    enabled: enabled && task.currentRunId !== null,
-  });
-  const runStatus = run.data !== undefined && run.data.taskId === task.id
-    ? run.data.status
-    : undefined;
   const runEnded = runStatus === "completed" || runStatus === "failed" ||
     runStatus === "canceled" || runStatus === "needs_human";
   const runBlocked = runStatus === "blocked";
@@ -938,6 +956,9 @@ export function TaskConversation(
                   runId={task.currentRunId}
                 />
               )}
+              {videoRead.data === undefined
+                ? null
+                : <VideoSpend read={videoRead.data} />}
             </>
           }
           data-ui-region="task-conversation"
@@ -945,20 +966,24 @@ export function TaskConversation(
           role="region"
           stages={
             <>
-              <StageStrip
-                compact={phone}
-                people={people}
-                stages={stagesOf(task)}
-                current={stage}
-                wait={(id) => stageWait(task, id)}
-                planning={content ? undefined : {
-                  on: planningPending ?? task.planningOnly ?? false,
-                  disabled: planningPending !== null || !online,
-                  failed: planningFailed,
-                  runCurrent: runActive || runBlocked,
-                  onChange: (value) => void setPlanningOnly(value),
-                }}
-              />
+              {stagesUnknown ? null : (
+                <StageStrip
+                  compact={phone}
+                  people={people}
+                  stages={stagesOf(task, video)}
+                  current={stage}
+                  ending={content ? undefined : stageEnding(taskRun)}
+                  stopped={recutStopped}
+                  wait={(id) => stageWait(task, id)}
+                  planning={content ? undefined : {
+                    on: planningPending ?? task.planningOnly ?? false,
+                    disabled: planningPending !== null || !online,
+                    failed: planningFailed,
+                    runCurrent: runActive || runBlocked,
+                    onChange: (value) => void setPlanningOnly(value),
+                  }}
+                />
+              )}
               {banner}
             </>
           }

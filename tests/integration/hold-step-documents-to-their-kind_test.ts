@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
 import {
   answer,
   claimAt,
@@ -14,6 +14,7 @@ import {
   seedFundedCodingAgent,
   startPresetRun,
 } from "../helpers/fixed-coding-preset.ts";
+import { publishWorkflow } from "../helpers/pinned-rules.ts";
 import { onboardObserved } from "../helpers/review-repair/preset-integration-cases.ts";
 import { type WorkerFixture } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -34,7 +35,11 @@ const boundKinds = async (fixture: WorkerFixture) =>
     [fixture.organizationId],
   )).rows;
 
-const publishKind = (fixture: WorkerFixture, key: string) =>
+const publishKind = (
+  fixture: WorkerFixture,
+  key: string,
+  extra: Record<string, unknown> = {},
+) =>
   apiCall(
     fixture,
     fixture,
@@ -54,6 +59,7 @@ const publishKind = (fixture: WorkerFixture, key: string) =>
             severity: "require",
             options: { value: 20 },
           }],
+          ...extra,
         },
       },
     },
@@ -130,6 +136,248 @@ Deno.test("an organization's own kind holds a step whose output slot names it (#
     const outcome = await answer(draft, "A short note.");
     assert(outcome.status === "completed", JSON.stringify(outcome));
     assertEquals(await boundKinds(fixture), [{ key: "draft", revision: 1 }]);
+  }, { env: presetBudgetEnv }));
+
+const servedText = (input: { contentBase64?: string }) =>
+  atob(input.contentBase64 ?? "");
+
+const freeform = (
+  id: string,
+  role: "writer" | "reviewer",
+  needs: string,
+  slots: Record<string, unknown>,
+) => ({
+  id,
+  needs: [needs],
+  uses: "agent.freeform",
+  role,
+  ...slots,
+  with: {
+    prompt: "Do the step.",
+    maxTurns: 5,
+    timeout: "10m",
+    maxCostUsd: 1,
+    allowedTools: ["read"],
+  },
+});
+
+async function notesThenReviewStep(
+  fixture: WorkerFixture,
+  later: readonly ReturnType<typeof freeform>[] = [
+    freeform("look", "reviewer", "notes", {
+      inputs: [{ name: "notes", from: "$step.notes.outputs.notes" }],
+    }),
+  ],
+) {
+  const agent = await seedFundedCodingAgent(fixture, fixture, "notes");
+  const repository = await onboardObserved(
+    fixture,
+    Object.fromEntries(
+      [
+        "agent.freeform",
+        "harness.implement",
+        "harness.repair",
+        "review.independent",
+      ].map((action) => [action, agent]),
+    ),
+  );
+  const task = await createPresetTask(fixture, fixture, repository);
+  const published = await publishWorkflow(fixture, fixture, "closed-notes", {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    name: "closed-notes",
+    agents: { "agent.freeform": agent },
+    inputs: {
+      repositoryId: { type: "uuid", required: true },
+      brief: { type: "TaskBrief", required: true },
+    },
+    steps: [
+      {
+        id: "brief",
+        uses: "task.brief",
+        with: { brief: "$input.brief", repositoryId: "$input.repositoryId" },
+      },
+      freeform("notes", "writer", "brief", {
+        outputs: [{ name: "notes", kind: "closed-note" }],
+      }),
+      ...later,
+    ],
+  });
+  const run = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+      body: {
+        workflowVersionId: published.versionId,
+        executionMode: "repository",
+        repositoryProfileId: repository.profileId,
+        budgetLimitUsd: "12.00",
+        inputs: {
+          repositoryId: repository.repositoryId,
+          brief: {
+            title: "Add upload retry",
+            description: "Retry failed uploads twice.",
+            taskType: "feature",
+          },
+        },
+      },
+    }),
+    201,
+  );
+  return { ...await claimAt(fixture, run.id, "notes"), agent, repository };
+}
+
+async function taskFolderOf(fixture: WorkerFixture, runId: string) {
+  const found = await fixture.pgDatabase.query<{ path: string }>(
+    `with recursive up as (
+       select entry.id, entry.parent_id, entry.name, 0 as depth
+         from bakery.workflow_runs run
+         join bakery.storage_entries entry
+           on entry.organization_id = run.organization_id
+          and entry.system_key = 'task:' || run.task_id::text
+        where run.organization_id = $1 and run.id = $2
+       union all
+       select above.id, above.parent_id, above.name, up.depth + 1
+         from bakery.storage_entries above
+         join up on above.id = up.parent_id
+     )
+     select '/' || string_agg(name, '/' order by depth desc) as path from up`,
+    [fixture.organizationId, runId],
+  );
+  return found.rows[0].path;
+}
+
+async function reviewOverFolder(
+  fixture: WorkerFixture,
+  notes: Awaited<ReturnType<typeof notesThenReviewStep>>,
+  folder: string,
+) {
+  const published = await publishWorkflow(fixture, fixture, "folder-look", {
+    apiVersion: "bakery.dev/v1",
+    kind: "workflow",
+    name: "folder-look",
+    agents: { "agent.freeform": notes.agent },
+    inputs: {
+      repositoryId: { type: "uuid", required: true },
+      brief: { type: "TaskBrief", required: true },
+      docs: { type: "uuid", required: true },
+    },
+    steps: [
+      {
+        id: "brief",
+        uses: "task.brief",
+        with: { brief: "$input.brief", repositoryId: "$input.repositoryId" },
+      },
+      freeform("pass", "writer", "brief", {}),
+      freeform("look", "reviewer", "pass", {
+        inputs: [{ name: "docs", from: "$input.docs" }],
+      }),
+    ],
+  });
+  const task = await createPresetTask(fixture, fixture, notes.repository);
+  const run = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+      body: {
+        workflowVersionId: published.versionId,
+        executionMode: "repository",
+        repositoryProfileId: notes.repository.profileId,
+        budgetLimitUsd: "12.00",
+        inputs: {
+          repositoryId: notes.repository.repositoryId,
+          brief: {
+            title: "Add upload retry",
+            description: "Retry failed uploads twice.",
+            taskType: "feature",
+          },
+        },
+        inputPaths: { docs: folder },
+      },
+    }),
+    201,
+  );
+  return await claimAt(fixture, run.id, "pass");
+}
+
+async function assertReviewRefused(
+  fixture: WorkerFixture,
+  run: Awaited<ReturnType<typeof claimAt>>,
+) {
+  const look = await run.engine.findNext(run.runId, run.owner);
+  assertEquals(look?.stepKey, "look");
+  const admitted = await run.engine.admit(look!, run.owner);
+  assertEquals(admitted.jobId, undefined, JSON.stringify(admitted));
+  const step = (await fixture.pgDatabase.query<
+    { status: string; error: unknown }
+  >(
+    `select status, error from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and step_key = 'look'`,
+    [fixture.organizationId, run.runId],
+  )).rows[0];
+  assertEquals(step.status, "failed", JSON.stringify(step));
+  assert(
+    JSON.stringify(step.error).includes("REVIEW_INPUT_FORBIDDEN"),
+    JSON.stringify(step),
+  );
+}
+
+Deno.test("a reviewer step is refused an organization's writers-only document when it is admitted (#429)", () =>
+  withWorkerFixture(async (fixture) => {
+    await expectJson(
+      await publishKind(fixture, "closed-note", { readableBy: "writers" }),
+      201,
+    );
+    const notes = await notesThenReviewStep(fixture);
+    const written = await answer(notes, "Private note.");
+    assert(written.status === "completed", JSON.stringify(written));
+    await notes.complete(written);
+
+    await assertReviewRefused(fixture, notes);
+
+    const over = await reviewOverFolder(
+      fixture,
+      notes,
+      await taskFolderOf(fixture, notes.runId),
+    );
+    const passed = await answer(over, "Done.");
+    assert(passed.status === "completed", JSON.stringify(passed));
+    await over.complete(passed);
+    await assertReviewRefused(fixture, over);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a later step is served the same documents its admission would allow (#429)", () =>
+  withWorkerFixture(async (fixture) => {
+    await expectJson(
+      await publishKind(fixture, "closed-note", { readableBy: "writers" }),
+      201,
+    );
+    await expectJson(await publishKind(fixture, "open-note"), 201);
+    const notes = await notesThenReviewStep(fixture, [
+      freeform("pass", "writer", "notes", {
+        inputs: [{ name: "notes", from: "$step.notes.outputs.notes" }],
+        outputs: [{ name: "summary", kind: "open-note" }],
+      }),
+      freeform("look", "reviewer", "pass", {
+        inputs: [{ name: "summary", from: "$step.pass.outputs.summary" }],
+      }),
+    ]);
+    await notes.complete(await answer(notes, "Private note."));
+
+    const pass = await notes.claimNext("pass");
+    const [held] = (await pass.readContext()).inputs;
+    assertEquals(servedText(held), "Private note.");
+    const length = "Private note.".length;
+    assertEquals(
+      (await pass.readRange(held.artifactVersionId, length)).length,
+      length,
+    );
+    await pass.complete(await answer(pass, "Open summary."));
+
+    const look = await notes.claimNext("look");
+    assertEquals((await look.readContext()).inputs.map(servedText), [
+      "Open summary.",
+    ]);
+    const refusal = await assertRejects(() =>
+      look.readRange(held.artifactVersionId, length)
+    );
+    assertEquals((refusal as { status?: number }).status, 404);
   }, { env: presetBudgetEnv }));
 
 async function deliverPlanStep(fixture: WorkerFixture) {

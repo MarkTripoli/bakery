@@ -155,6 +155,8 @@ type State = {
 
 type OpenOptions = {
   stepsBefore?: number;
+  target?: (route: Route) => Promise<void>;
+  finished?: boolean;
 };
 
 async function open(page: Page, options: OpenOptions = {}): Promise<State> {
@@ -165,6 +167,11 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     stepStatus: "waiting",
     push: () => {},
   };
+  if (options.finished) {
+    state.approvals = [answered("approve")];
+    state.runStatus = "completed";
+    state.stepStatus = "completed";
+  }
   await mockAuthenticatedSession(page);
   await page.route(`**/v1/tasks/${id}`, (r) => r.fulfill({ json: task }));
   await page.route(
@@ -266,6 +273,9 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     ];
     await r.fulfill({ json: state.approvals[0] });
   });
+  if (options.target) {
+    await page.route(`**/v1/tasks/${id}/target`, options.target);
+  }
   const sockets: WebSocketRoute[] = [];
   const requests = new Map<WebSocketRoute, string>();
   let sequence = 1;
@@ -391,6 +401,34 @@ test("someone outside the audience is told, and offered no decision", async ({ p
   );
   await page.mouse.move(5, 5);
   await still(page, "step-approval-outside-audience");
+});
+
+test("a re-read of what you were asked that times out shows no error", async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  await review(page);
+  let timeouts = 0;
+  await page.route(`**/v1/runs/${runId}/requests/mine*`, (r) => {
+    timeouts += 1;
+    return r.fulfill({
+      status: 504,
+      contentType: "application/problem+json",
+      json: problem(504, "DEPENDENCY_TIMEOUT"),
+    });
+  });
+  await expect.poll(async () => {
+    await page.clock.runFor(16_000);
+    await page.evaluate(() => {
+      globalThis.dispatchEvent(new Event("offline"));
+      globalThis.dispatchEvent(new Event("online"));
+    });
+    return timeouts;
+  }).toBeGreaterThan(0);
+  await page.clock.runFor(1_000);
+  await expect(pane(page).first()).toBeVisible();
+  await expect(page.getByText("What you were asked did not load.")).toHaveCount(
+    0,
+  );
 });
 
 test("a run with no open step approval shows no review", async ({ page }) => {
@@ -722,4 +760,113 @@ test("the review as a phone shows it: the sheet, Approve there, then the run lin
   await expect(page.locator('[data-ui-region="step-approval-announcement"]'))
     .toHaveText("Approved. The run goes on.");
   expect(state.decisions).toHaveLength(1);
+});
+
+const unsaved = (
+  fileState: "present" | "trashed" | "removed" | "hidden",
+  fileName: string | null = "plan.md",
+) => {
+  const unseen = fileState === "removed" || fileState === "hidden";
+  return {
+    fileId: uuid(60),
+    fileName,
+    fileState,
+    baseVersionId: uuid(61),
+    baseRevision: unseen ? null : 1,
+    currentVersionId: unseen ? null : uuid(63),
+    currentRevision: unseen ? null : 2,
+    state: "needs_choice",
+    resultVersionId: uuid(62),
+    savedFileId: null,
+    savedFileName: null,
+    savedVersionId: null,
+    savedRevision: null,
+  };
+};
+
+const MOVED = "The file changed since the version this task started from.";
+
+for (
+  const [name, target, said, moved] of [
+    [
+      "moved",
+      unsaved("present"),
+      "Bakery didn't save the result to plan.md.",
+      true,
+    ],
+    [
+      "trashed",
+      unsaved("trashed"),
+      "Bakery didn't save the result to plan.md.",
+      false,
+    ],
+    [
+      "deleted",
+      unsaved("removed", null),
+      "Bakery didn't save the result to the file.",
+      false,
+    ],
+    [
+      "hidden",
+      unsaved("hidden", null),
+      "Bakery didn't save the result to the file.",
+      false,
+    ],
+  ] as const
+) {
+  test(`a result that was not saved to a ${name} file says so and links to it (#446)`, async ({ page }) => {
+    await open(page, {
+      finished: true,
+      target: (route) => route.fulfill({ json: target }),
+    });
+    await expect(page.getByRole("button", { name: /^Review the/ }))
+      .toHaveCount(0);
+    const result = page.getByRole("region", { name: "Save the result" });
+    await expect(result).toContainText(said);
+    await expect(result.getByText(MOVED, { exact: false }))
+      .toHaveCount(moved ? 1 : 0);
+    await expect(result.getByRole("link", { name: "See the result" }))
+      .toBeVisible();
+    await still(page, `task-target-unsaved-${name}`);
+  });
+}
+
+test("a save state that cannot be read says so and Try again reads it (#446)", async ({ page }) => {
+  const outage = { on: true };
+  await open(page, {
+    target: (route) =>
+      outage.on
+        ? route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: {
+            type: "about:blank",
+            title: "INTERNAL",
+            status: 500,
+            code: "INTERNAL",
+            detail: "failed",
+            requestId: uuid(110),
+            traceId: uuid(111),
+            retryable: false,
+          },
+        })
+        : route.fulfill({ json: unsaved("present") }),
+  });
+  const failed = page.getByText("Couldn't check where this result was saved.");
+  await expect(failed).toBeVisible();
+  await page.exposeFunction("endOutage", () => {
+    outage.on = false;
+  });
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await retry.evaluate((button) =>
+    button.addEventListener(
+      "click",
+      () => (globalThis as unknown as { endOutage: () => void }).endOutage(),
+      { capture: true },
+    )
+  );
+  await retry.click();
+  await expect(page.getByRole("region", { name: "Save the result" }))
+    .toBeVisible();
+  await expect(failed).toHaveCount(0);
 });

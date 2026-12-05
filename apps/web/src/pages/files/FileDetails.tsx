@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { formatDate, formatNumber } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
@@ -9,9 +9,11 @@ import type {
   StorageFolderItem,
 } from "../../api/client.ts";
 import {
+  effectiveAccessQueryOptions,
   storageFileUsesQueryOptions,
   storageFileVersionsQueryOptions,
 } from "../../api/query.ts";
+import { takesTextChange } from "@bakery/contracts/task-target-types";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -19,8 +21,9 @@ import {
   OfflineRead,
   useOffline,
 } from "../../shell/offline-read.tsx";
-import { sizeParts } from "./files-state.ts";
+import { kindText, sizeParts } from "./files-state.ts";
 import { FilePreview, previewKind } from "./FilePreview.tsx";
+import { durationText } from "../media-format.ts";
 import { mismatchSubject } from "./mismatch-selection.ts";
 import { refusedDownload } from "./media-failure.ts";
 import { offersDownload } from "../preview-actions.ts";
@@ -79,6 +82,12 @@ export function FileDetails(
     enabled: ready && tab === "uses",
   });
   const navigate = useNavigate();
+  const access = useQuery({
+    ...effectiveAccessQueryOptions(api, scope),
+    enabled: ready,
+  });
+  const canStartTasks = access.data?.role === "admin" ||
+    access.data?.role === "developer";
   const [downloadFailed, setDownloadFailed] = useState(false);
   // Whether the file has anything to open, as its preview reports it.
   const [openable, setOpenable] = useState(true);
@@ -156,6 +165,13 @@ export function FileDetails(
     contentRemoved: shown?.contentRemoved ?? file.contentRemoved,
   });
 
+  const changeable = [current, shown ?? current].every((version) =>
+    version !== null && !version.contentRemoved &&
+    takesTextChange(version.mediaType)
+  );
+  const changeFrom = changeable && !file.contentRemoved
+    ? shown ?? current
+    : null;
   const moreShown = onNewVersion !== undefined ||
     (phone && !downloadWithheld);
 
@@ -175,8 +191,47 @@ export function FileDetails(
       }),
     });
   };
+  const taskLink = (taskId: string, title: string): ReactNode => (
+    <UI.Link
+      href={`/tasks/${taskId}`}
+      variant="quiet"
+      aria-label={translate("files.madeBy.openItem", { item: title })}
+      onClick={(event) => {
+        event.preventDefault();
+        void navigate({ to: "/tasks/$taskId", params: { taskId } });
+      }}
+    >
+      {title}
+    </UI.Link>
+  );
+  const fromTask = (version: StorageFileVersion): ReactNode => {
+    if (version.sourceTaskId === null || version.sourceTaskTitle === null) {
+      return null;
+    }
+    const parts = translate("files.madeBy.fromTask", { task: "\u0000" })
+      .split("\u0000");
+    return (
+      <UI.Text variant="muted">
+        {parts[0]}
+        {taskLink(version.sourceTaskId, version.sourceTaskTitle)}
+        {parts[1] ?? ""}
+      </UI.Text>
+    );
+  };
   const madeBy = (version: StorageFileVersion | null): ReactNode => {
     if (version === null) return translate("files.madeBy.unknown");
+    const origin = fromTask(version);
+    if (origin !== null) {
+      return (
+        <UI.Stack gap="none">
+          {madeByNamed(version)}
+          {origin}
+        </UI.Stack>
+      );
+    }
+    return madeByNamed(version);
+  };
+  const madeByNamed = (version: StorageFileVersion): ReactNode => {
     if (version.makerKind === "step" && version.stepName !== null) {
       const item = version.workItemTitle ?? "";
       const taskId = version.workItemId;
@@ -301,7 +356,7 @@ export function FileDetails(
         />
         <UI.DescriptionItem
           title={translate("files.detail.kind")}
-          description={file.kindName ?? "—"}
+          description={file.kindName ? kindText(file.kindName, translate) : "—"}
         />
         <UI.DescriptionItem
           title={translate("files.detail.type")}
@@ -315,6 +370,14 @@ export function FileDetails(
             ? "—"
             : size(file.sizeBytes)}
         />
+        {file.durationMs === null || file.durationMs === undefined
+          ? null
+          : (
+            <UI.DescriptionItem
+              title={translate("files.detail.duration")}
+              description={durationText(file.durationMs)}
+            />
+          )}
         <UI.DescriptionItem
           title={translate("files.detail.changed")}
           description={when(shown?.createdAt ?? file.updatedAt)}
@@ -397,10 +460,17 @@ export function FileDetails(
                 ? translate("files.version.removed", {
                   date: day(version.removedAt),
                 })
-                : translate("files.version.line", {
+                : version.sourceTaskTitle === null
+                ? translate("files.version.line", {
                   when: when(version.createdAt),
                   who: madeByText(version),
                   size: size(version.sizeBytes),
+                })
+                : translate("files.version.lineFromTask", {
+                  when: when(version.createdAt),
+                  who: madeByText(version),
+                  size: size(version.sizeBytes),
+                  task: version.sourceTaskTitle,
                 })}
             />
           ))}
@@ -610,6 +680,20 @@ export function FileDetails(
               </UI.Button>
             </UI.Tooltip>
           )}
+        {canStartTasks && changeFrom !== null
+          ? (
+            <UI.Button
+              variant="secondary"
+              onClick={() =>
+                void navigate({
+                  to: "/tasks/new",
+                  search: { file: file.id, version: changeFrom.id },
+                })}
+            >
+              {translate("files.action.changeThis")}
+            </UI.Button>
+          )
+          : null}
       </UI.Inline>
       {moreShown && moreOpen
         ? (

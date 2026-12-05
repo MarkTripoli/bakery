@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { still } from "./helpers/stills.ts";
+import { expect, type Page, test } from "@playwright/test";
 import "./helpers/artifact-page-pins.ts";
 import "./helpers/artifact-page-storage.ts";
 import "./helpers/artifact-page-navigation.ts";
@@ -84,6 +86,64 @@ test("when the server says what is stored is not what was recorded, the page say
     .toHaveCount(0);
   await expect(page.getByRole("button", { name: "Download verified bytes" }))
     .toHaveCount(0);
+});
+
+async function refuseContentWhen(page: Page, refusing: () => boolean) {
+  await page.route(
+    "**/v1/artifact-versions/**/content",
+    (route) =>
+      refusing()
+        ? route.fulfill(problem(409, "ARTIFACT_CONTENT_MISMATCH"))
+        : route.fallback(),
+  );
+}
+
+async function expectRefusedPage(page: Page) {
+  await expect(page.getByText("This file does not match its record"))
+    .toBeVisible();
+  await expect(page.getByTestId("artifact-retrieval-download")).toHaveCount(0);
+  await expect(page.getByText("could not be verified")).toHaveCount(0);
+  await expect(page.getByText("The download did not start. Try again."))
+    .toHaveCount(0);
+}
+
+test("a download the server refuses as not matching its record says so and turns Download off (#446)", async ({ page }) => {
+  await stubArtifactPage(page, {
+    current: version(CONTENT, "application/zip"),
+  });
+  await refuseContentWhen(page, () => true);
+  await page.goto(PATH);
+  await expect(page.getByText("No preview for this kind of file."))
+    .toBeVisible();
+  await page.getByTestId("artifact-retrieval-download").click();
+  await expectRefusedPage(page);
+  await still(page, "artifact-page-download-refused");
+});
+
+test("a download refused while the draft is open says so above the editor (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  let refusing = false;
+  await refuseContentWhen(page, () => refusing);
+  await page.goto(PATH);
+  await expect(page.locator('[data-ui-component="artifactViewer"]'))
+    .toContainText(CONTENT.trim());
+  await page.getByTestId("artifact-edit-toggle").click();
+  refusing = true;
+  await page.getByTestId("artifact-retrieval-download").click();
+  await expectRefusedPage(page);
+  await expect(page.getByTestId("artifact-edit-toggle")).toBeVisible();
+});
+
+test("a text extract the server refuses as not matching its record turns Download off (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.route(
+    "**/v1/artifact-versions/**/extract*",
+    (route) => route.fulfill(problem(409, "ARTIFACT_CONTENT_MISMATCH")),
+  );
+  await page.goto(PATH);
+  await page.getByTestId("artifact-retrieval-details-toggle").click();
+  await page.getByTestId("artifact-retrieval-extract").click();
+  await expectRefusedPage(page);
 });
 
 test("HTML is shown as inert text: the markup is escaped characters, nothing runs, nothing is fetched", async ({ page }) => {
@@ -303,4 +363,107 @@ test("forbidden artifact hides preview and comments", async ({ page }) => {
     .toHaveCount(0);
   await expect(page.getByLabel("Comment", { exact: true })).toHaveCount(0);
   await expect(page.getByText(ROOT.body ?? "", { exact: true })).toHaveCount(0);
+});
+
+test("a download the server fails says it did not start, not that it could not be verified (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.goto(PATH);
+  const download = page.getByTestId("artifact-retrieval-download");
+  await expect(download).toBeEnabled();
+  await page.route(
+    "**/v1/artifact-versions/**/content",
+    (route) => route.fulfill(problem(500, "INTERNAL")),
+  );
+  await download.click();
+  await expect(page.getByText("The download did not start. Try again."))
+    .toBeVisible();
+  await expect(page.getByText(/could not be verified/)).toHaveCount(0);
+});
+
+test("a download whose digest disagrees with the version says it could not be verified (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.goto(PATH);
+  const download = page.getByTestId("artifact-retrieval-download");
+  await expect(download).toBeEnabled();
+  await page.route(
+    "**/v1/artifact-versions/**/content",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          "content-type": "text/plain",
+          "content-disposition": 'attachment; filename="artifact.txt"',
+          etag: `"${"0".repeat(64)}"`,
+        },
+        body: "tampered",
+      }),
+  );
+  await download.click();
+  await expect(
+    page.getByText("The download could not be verified. No bytes were saved."),
+  ).toBeVisible();
+});
+
+test("a download whose bytes do not hash to the file's digest says it could not be verified (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.goto(PATH);
+  const download = page.getByTestId("artifact-retrieval-download");
+  await expect(download).toBeEnabled();
+  await page.route(
+    "**/v1/artifact-versions/**/content",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        headers: {
+          "content-type": "text/plain",
+          "content-length": String(Buffer.byteLength(CONTENT)),
+          "content-disposition": 'attachment; filename="artifact.txt"',
+          etag: `"${createHash("sha256").update(CONTENT).digest("hex")}"`,
+        },
+        body: CONTENT.replace("Verified", "Tampered"),
+      }),
+  );
+  await download.click();
+  await expect(
+    page.getByText("The download could not be verified. No bytes were saved."),
+  ).toBeVisible();
+  await expect(page.getByText("The download did not start. Try again."))
+    .toHaveCount(0);
+});
+
+test("a verified download the browser cannot save says it did not start (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.goto(PATH);
+  const download = page.getByTestId("artifact-retrieval-download");
+  await expect(download).toBeEnabled();
+  await page.evaluate(() => {
+    URL.createObjectURL = () => {
+      throw new Error("out of memory");
+    };
+  });
+  await download.click();
+  await expect(page.getByText("The download did not start. Try again."))
+    .toBeVisible();
+  await expect(page.getByText(/could not be verified/)).toHaveCount(0);
+  await still(page, "artifact-download-not-saved");
+});
+
+test("a download a gateway refuses with an HTML page says it did not start (#446)", async ({ page }) => {
+  await stubArtifactPage(page);
+  await page.goto(PATH);
+  const download = page.getByTestId("artifact-retrieval-download");
+  await expect(download).toBeEnabled();
+  await page.route(
+    "**/v1/artifact-versions/**/content",
+    (route) =>
+      route.fulfill({
+        status: 502,
+        contentType: "text/html",
+        body: "<html><body>Bad gateway</body></html>",
+      }),
+  );
+  await download.click();
+  await expect(page.getByText("The download did not start. Try again."))
+    .toBeVisible();
+  await expect(page.getByText(/could not be verified/)).toHaveCount(0);
 });

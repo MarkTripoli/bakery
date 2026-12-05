@@ -27,11 +27,14 @@ export const Contract: StoryObj = {
       <RunArtifactSummary
         title="Artifacts"
         name="Unavailable version"
-        revision="Unknown"
-        size="Unknown"
-        detail="Unknown"
+        detail="Couldn't load this file's details."
         state="unknown"
-        actions={<Link variant="button" href="#artifact">Open artifact</Link>}
+        actions={
+          <>
+            <Link variant="button" href="#artifact">Open artifact</Link>
+            <Button variant="outline">Try again</Button>
+          </>
+        }
       />
     </Stack>
   ),

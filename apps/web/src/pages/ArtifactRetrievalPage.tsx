@@ -10,6 +10,7 @@ import {
   type ArtifactResponse,
   type ArtifactVersionResponse,
   authProblemCode,
+  isUnverifiedAnswer,
 } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { useLiveConnection } from "../api/use-live-events.ts";
@@ -46,7 +47,11 @@ import { ArtifactStorageStatus } from "./ArtifactStorageStatus.tsx";
 import { ArtifactPinControl } from "./ArtifactPinControl.tsx";
 import { ArtifactPreviewHandoff } from "./ArtifactPreviewHandoff.tsx";
 import { ArtifactComments } from "./ArtifactComments.tsx";
-import { ArtifactContentPreview } from "./ArtifactContentPreview.tsx";
+import {
+  ArtifactContentPreview,
+  ArtifactMismatchNotice,
+} from "./ArtifactContentPreview.tsx";
+import { isArtifactContentMismatch } from "./artifact-mismatch.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { ArtifactEditor } from "./ArtifactEditor.tsx";
 import { isExtractableMediaType } from "./artifact-media.ts";
@@ -57,6 +62,8 @@ import { OfflineRead, useOffline } from "../shell/offline-read.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 
 const MAX_EXTRACTION_BYTES = 65_536;
+
+class UnverifiedDownload extends Error {}
 /** Session Problems meaning "authenticate again", not "this artifact failed". */
 const SESSION_FAILURE_CODES: Record<string, true> = {
   AUTH_REQUIRED: true,
@@ -206,7 +213,10 @@ export function ArtifactRetrievalPage(
   // The bytes and the record disagree: the page must not offer to save them
   // either, so the preview tells this controller and the button goes away.
   const [digestMismatch, setDigestMismatch] = useState(false);
-  const [downloadError, setDownloadError] = useState(false);
+  const [refusedVersionId, setRefusedVersionId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<
+    false | "unverified" | "failed"
+  >(false);
   const [startByteInput, setStartByteInput] = useState("0");
   const [extractionInput, setExtractionInput] = useState<
     {
@@ -498,6 +508,12 @@ export function ArtifactRetrievalPage(
   const extractionIsValid = selectedVersion !== null && extractionResult !==
       undefined &&
     validExtraction(extractionResult, selectedVersion);
+  const recordRefused = isArtifactContentMismatch(extraction.error) ||
+    (selectedVersion !== null && refusedVersionId === selectedVersion.id);
+  const downloadable = selectedVersion !== null && offersDownload({
+    mismatch: digestMismatch || recordRefused,
+    contentRemoved: false,
+  });
 
   const rememberAuthDestination = () => {
     rememberDestination(locationRef.current);
@@ -666,7 +682,12 @@ export function ArtifactRetrievalPage(
         expectedSha256: selectedVersion.sha256.toLowerCase(),
         signal: controller.signal,
       });
-      if (!result.ok) throw result.error;
+      if (!result.ok) {
+        throw !isArtifactContentMismatch(result.error) &&
+            isUnverifiedAnswer(result.error)
+          ? new UnverifiedDownload()
+          : result.error;
+      }
       if (request !== downloadRequest.current) return;
       const content = result.data;
       if (
@@ -675,7 +696,7 @@ export function ArtifactRetrievalPage(
         content.contentLength !== selectedVersion.sizeBytes ||
         content.content.byteLength !== selectedVersion.sizeBytes
       ) {
-        throw new Error("ARTIFACT_DOWNLOAD_DIGEST_MISMATCH");
+        throw new UnverifiedDownload();
       }
       const blob = new Blob([content.content.buffer as ArrayBuffer], {
         type: content.contentType,
@@ -693,10 +714,16 @@ export function ArtifactRetrievalPage(
       anchor.remove();
       globalThis.setTimeout(() => URL.revokeObjectURL(href), 0);
       setDownloadState("success");
-    } catch {
+    } catch (error) {
       if (request !== downloadRequest.current) return;
       setDownloadState("idle");
-      setDownloadError(true);
+      if (isArtifactContentMismatch(error)) {
+        setRefusedVersionId(selectedVersion.id);
+        return;
+      }
+      setDownloadError(
+        error instanceof UnverifiedDownload ? "unverified" : "failed",
+      );
     } finally {
       if (downloadAbort.current === controller) downloadAbort.current = null;
     }
@@ -782,7 +809,11 @@ export function ArtifactRetrievalPage(
         {downloadError
           ? (
             <UI.InlineNotice tone="error">
-              {translate("artifact.retrieval.downloadFailed")}
+              {translate(
+                downloadError === "unverified"
+                  ? "artifact.retrieval.downloadFailed"
+                  : "files.action.downloadFailed",
+              )}
             </UI.InlineNotice>
           )
           : downloadState === "success"
@@ -1084,10 +1115,7 @@ export function ArtifactRetrievalPage(
               search: { version },
             });
           }}
-          download={selectedVersion && offersDownload({
-              mismatch: digestMismatch,
-              contentRemoved: false,
-            })
+          download={downloadable
             ? {
               label: downloadState === "loading"
                 ? translate("artifact.retrieval.downloading")
@@ -1128,10 +1156,7 @@ export function ArtifactRetrievalPage(
           // A damaged file's page must not offer to open a preview of it: the
           // Banner below says Bakery will not show it, and a handoff beside it
           // would say the opposite (#437).
-          previewHandoff={selectedVersion && offersDownload({
-              mismatch: digestMismatch,
-              contentRemoved: false,
-            })
+          previewHandoff={selectedVersion && downloadable
             ? (
               <ArtifactPreviewHandoff
                 key={`handoff:${scope.sessionGeneration}:${selectedVersion.id}`}
@@ -1151,6 +1176,9 @@ export function ArtifactRetrievalPage(
                 key={`storage:${scope.sessionGeneration}:${scope.organizationId}`}
               />
               {downloadFeedback}
+              {recordRefused && editing && canEdit && (
+                <ArtifactMismatchNotice />
+              )}
             </>
           }
           evidence={{
@@ -1223,6 +1251,7 @@ export function ArtifactRetrievalPage(
                 onDownload={() => void download()}
                 onViewDetails={() => setDetailsOpen(true)}
                 onMismatch={setDigestMismatch}
+                refused={recordRefused}
               />
             )
             : areaOffline && versionPending && !versionPages.moreError

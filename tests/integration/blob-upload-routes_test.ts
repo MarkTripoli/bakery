@@ -10,6 +10,7 @@
 
 import { assertEquals } from "@std/assert";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
+import { BLOB_CHUNK_BYTES } from "../../apps/server/src/modules/knowledge/reads.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { SkillObjectStore } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
@@ -841,6 +842,80 @@ Deno.test("a saved upload reads back through the composed app, an empty file inc
       assertEquals(served.status, 200, await served.clone().text());
       assertEquals(new Uint8Array(await served.arrayBuffer()), bytes);
     }
+  }));
+
+Deno.test("a file larger than one chunk downloads whole while the store only hands out chunks (#446)", () =>
+  withBlobFixture(async (fixture, store) => {
+    const bytes = new Uint8Array(BLOB_CHUNK_BYTES + 1_048_576)
+      .map((_, index) => index % 251);
+    const sha256 = await sha256Bytes(bytes);
+    const { partBytes } =
+      await (await call(fixture, "/v1/blobs/upload-limits", {
+        method: "GET",
+      })).json();
+    const opened = await call(fixture, "/v1/blobs/uploads", {
+      method: "POST",
+      body: { sha256, sizeBytes: bytes.length, mediaType: "text/plain" },
+    });
+    assertEquals(opened.status, 201, await opened.clone().text());
+    const { id } = await opened.json();
+    for (let offset = 0; offset < bytes.length; offset += partBytes) {
+      const piece = bytes.subarray(offset, offset + partBytes);
+      const part = await call(
+        fixture,
+        `/v1/blobs/uploads/${id}/parts/${offset / partBytes + 1}`,
+        {
+          method: "PUT",
+          body: { sha256: await sha256Bytes(piece), content: base64(piece) },
+        },
+      );
+      assertEquals(part.status, 200, await part.text());
+    }
+    const completed = await call(fixture, `/v1/blobs/uploads/${id}/complete`, {
+      method: "POST",
+      body: {},
+    });
+    assertEquals(completed.status, 201, await completed.clone().text());
+    const saved = await call(fixture, "/v1/storage/files", {
+      method: "PUT",
+      body: {
+        path: "/shared/large.txt",
+        blobId: (await completed.json()).id,
+        mediaType: "text/plain",
+      },
+    });
+    assertEquals(saved.status, 200, await saved.clone().text());
+    const asked: number[] = [];
+    const { read, readRange } = store;
+    store.read = (key, digest, size) => {
+      asked.push(size);
+      return read(key, digest, size);
+    };
+    store.readRange = (key, size, offset, length) => {
+      asked.push(length);
+      return readRange(key, size, offset, length);
+    };
+    const fileId = (await saved.json()).id;
+    const served = await call(fixture, `/v1/storage/files/${fileId}/content`, {
+      method: "GET",
+    });
+    assertEquals(served.status, 200);
+    assertEquals(
+      await sha256Bytes(new Uint8Array(await served.arrayBuffer())),
+      sha256,
+    );
+    const pass = [BLOB_CHUNK_BYTES, 1_048_576];
+    assertEquals(asked, [...pass, ...pass]);
+    store.readRange = async (key, size, offset, length) => {
+      const chunk = await readRange(key, size, offset, length);
+      chunk[0] ^= 1;
+      return chunk;
+    };
+    const damaged = await call(fixture, `/v1/storage/files/${fileId}/content`, {
+      method: "GET",
+    });
+    assertEquals(damaged.status, 409);
+    assertEquals((await damaged.json()).code, "ARTIFACT_CONTENT_MISMATCH");
   }));
 
 Deno.test("an uploaded file becomes a pinned version of a task attachment (#446)", () =>

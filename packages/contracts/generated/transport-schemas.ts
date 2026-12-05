@@ -842,7 +842,7 @@ const transportSchemas = {
           "description": "Complete definition of the new kind version: its key, name, description, whether it is text, the facts the engine may read and the platform rule types it composes. It contains declarations only; there is no field that accepts code, a script or a URL, which is what keeps customer logic out of the publication path."
         }
       ],
-      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
+      "configSchema": "definition: { key: lowercase kebab-case <=64, name: <=120, description: <=1000, text: boolean, readableBy?: any|writers (writers documents are never given to a reviewer step), facts: [{ name: lowerCamelCase <=64, type: string|integer|number|boolean|timestamp, required: boolean, description: <=500 }] <=50, rules: [{ type: maxLength|nonEmpty|mediaType|maxBytes|linesAtMost|numberedPhases|probedMediaType|maxPixels|maxDurationSeconds, severity: require|warn, options: { value?: integer >= 0, mediaTypes?: string[] <=20 } }] <=20 }. The strict ArtifactKindDefinitionSchema in @bakery/contracts/artifact-kinds enforces it; unknown keys, unknown rule types, duplicate fact names and duplicate rule types are refused.",
       "rules": [
         "Idempotency-Key required. Admin only. The server assigns revision = expectedRevision + 1 and never accepts a client revision. The path organization and kind key must be the caller's own, otherwise the answer is RESOURCE_NOT_FOUND; a key that does not exist yet is created by the first publication at revision 1. A stale expectedRevision is PRECONDITION_FAILED and writes nothing. Publication is audited as artifactKindVersions.create and announced as artifactKinds.published. A definition must stay within 65,536 canonical bytes so every publisher reports the same digest for the same definition."
       ],
@@ -3945,7 +3945,8 @@ const transportSchemas = {
             "deliver-lean",
             "deliver-full",
             "deliver-prd",
-            "content-factory"
+            "content-factory",
+            "video-factory"
           ],
           "description": "Code-owned workflow preset this run starts; the server materializes the organization's published, digest-verified workflow version for it and builds the run inputs from the task. Exactly one of workflowVersionId, presetId and workflowId must be supplied; a preset run rejects inputs with 422 because the server builds them from the task."
         },
@@ -3958,6 +3959,12 @@ const transportSchemas = {
             "none"
           ],
           "description": "Whether a preset run pauses for a person to approve the plan the run writes: plan pauses at the plan sign-off, none does not. Accepted only with a presetId whose definition declares a gates input (the Deliver templates), otherwise 422 gates_not_accepted; omitted means plan."
+        },
+        {
+          "name": "mediaConnectionId",
+          "type": "uuid",
+          "required": false,
+          "description": "Integration connection that serves the media tools of a preset run that makes media (the Video Factory). Needed when more than one connection offers every required tool; omitted means the one connection that does. It must be an enabled organization connection offering every required tool, otherwise 409 media_connection_unusable listing the required tools and the usable connections. Accepted only with a presetId whose definition declares a media input, otherwise 422 media_connection_not_accepted."
         },
         {
           "name": "workflowId",
@@ -9769,6 +9776,12 @@ const transportSchemas = {
           "type": "boolean",
           "required": false,
           "description": "Whether the step also offers request changes. Defaults to true, matching the three shipped approval decisions."
+        },
+        {
+          "name": "onRequestChanges",
+          "type": "enum(end_run|continue)",
+          "required": false,
+          "description": "What request changes does to the run. end_run, the default, ends it with the changes_requested outcome; continue completes the step with that decision so a later step, such as a re-cut loop, acts on the note."
         }
       ]
     },
@@ -10138,6 +10151,39 @@ const transportSchemas = {
         }
       ]
     },
+    "RunSeatWait": {
+      "description": "The team seat a run waits at because every place is taken: the seat, its capacity, and the visits that hold a place across every run of the workflow now.",
+      "fields": [
+        {
+          "name": "seat",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1
+          },
+          "description": "Identifier of the seat the run waits at."
+        },
+        {
+          "name": "capacity",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1,
+            "max": 8
+          },
+          "description": "Most visits to the seat that may be live at once."
+        },
+        {
+          "name": "inUse",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 0
+          },
+          "description": "Visits that hold a place at the seat now."
+        }
+      ]
+    },
     "ReviewInput": {
       "description": "Input to the review.independent workflow action: the repository and exact candidate revision a fresh reviewer session must judge, and the recorded check runs of that same candidate the reviewer may cite as evidence.",
       "fields": [
@@ -10166,6 +10212,12 @@ const transportSchemas = {
             "maxItems": 32
           },
           "description": "Identifiers of the check run rows recorded for this candidate by the preceding quality.check step, which the reviewer may cite; they are evidence the server already verified."
+        },
+        {
+          "name": "phase",
+          "type": "DocumentPhase",
+          "required": false,
+          "description": "The one phase of the plan the candidate builds; absent when the candidate builds the whole plan."
         }
       ]
     },
@@ -10250,6 +10302,16 @@ const transportSchemas = {
           "type": "RouteVisit",
           "required": false,
           "description": "Present when the session is one visit of a team route: which seat it is, where it may hand the work, and what the previous seat said. The engine sets it; the session then has to end with a handoff."
+        },
+        {
+          "name": "feedback",
+          "type": "string",
+          "required": false,
+          "nullable": true,
+          "bounds": {
+            "maxLength": 4000
+          },
+          "description": "What a person asked to change about the earlier work, such as the note an approver left with Request changes. The session reads it with the prompt; null or absent means no note was left."
         }
       ]
     },
@@ -10319,6 +10381,27 @@ const transportSchemas = {
             "maxLength": 1200
           },
           "description": "The previous visit's own summary of what it did and what this seat should know; absent on the first visit."
+        }
+      ]
+    },
+    "RepairDispute": {
+      "description": "One blocking finding a repair disputes instead of fixing, with its reason.",
+      "fields": [
+        {
+          "name": "fingerprint",
+          "type": "sha256",
+          "required": true,
+          "description": "Fingerprint of a finding the repair was given; the server refuses any other value."
+        },
+        {
+          "name": "evidence",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": "Why the repair says the finding is not a real problem, in plain words."
         }
       ]
     },
@@ -16613,7 +16696,7 @@ const transportSchemas = {
         },
         {
           "name": "stopReason",
-          "type": "enum(policy_missing|stale_evidence|checks_unavailable|repeated_blocker|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)|null",
+          "type": "enum(policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)|null",
           "required": true,
           "description": "Why Bakery stopped, when state is stopped: the reason of the run's newest delivery decision when that decision stopped it, the same reason the task's Delivery headline names. Null for every other state, and when the run failed, was canceled or blocked, or the request ended, without a stop decision; the line then says Bakery stopped and points to the task."
         },
@@ -19066,7 +19149,7 @@ const transportSchemas = {
       "fieldTypes": {
         "id": "uuid",
         "taskId": "uuid",
-        "artifactType": "enum(research|plan|design|check|review|log|image|patch|attachment|other)",
+        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|attachment|other)",
         "name": "string",
         "currentVersionId": "uuid|null",
         "createdAt": "timestamp",
@@ -23140,7 +23223,7 @@ const transportSchemas = {
         "id": "uuid",
         "taskTitle": "string|null",
         "taskId": "uuid",
-        "artifactType": "enum(research|plan|design|check|review|log|image|patch|attachment|other)",
+        "artifactType": "enum(research|plan|design|check|review|log|image|video|patch|attachment|other)",
         "name": "string",
         "currentVersionId": "uuid|null",
         "createdAt": "timestamp",
@@ -24338,6 +24421,33 @@ const transportSchemas = {
         "maxFindings": "Most findings one review report may carry; the server rejects a longer report."
       }
     },
+    "DeliveryDispute": {
+      "fields": [
+        "findingBody",
+        "reviewArtifactId",
+        "fixReportArtifactId"
+      ],
+      "fieldTypes": {
+        "findingBody": "string",
+        "reviewArtifactId": "uuid|null",
+        "fixReportArtifactId": "uuid|null"
+      },
+      "fieldBounds": {
+        "findingBody": {
+          "maxLength": 500
+        }
+      },
+      "nullableFields": [
+        "reviewArtifactId",
+        "fixReportArtifactId"
+      ],
+      "description": "The disagreement that stopped a review and repair loop: a finding the repair disputed and the next review still blocks on.",
+      "fieldDescriptions": {
+        "findingBody": "The reviewer's explanation of the disputed finding, as the latest review recorded it.",
+        "reviewArtifactId": "Artifact holding the latest review document, or null when the review step writes none.",
+        "fixReportArtifactId": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+      }
+    },
     "DeliveryDecision": {
       "projection": "delivery_decisions",
       "fields": [
@@ -24353,6 +24463,7 @@ const transportSchemas = {
         "failedChecks",
         "blockingFingerprints",
         "limits",
+        "dispute",
         "createdAt",
         "updatedAt",
         "version"
@@ -24363,13 +24474,14 @@ const transportSchemas = {
         "ordinal": "integer",
         "reviewCycleId": "uuid|null",
         "decision": "enum(proceed|repair|stop)",
-        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
+        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
         "headSha": "string",
         "baseSha": "string|null",
         "policyDigest": "string|null",
         "failedChecks": "FailedCheck[]",
         "blockingFingerprints": "sha256[]",
         "limits": "DeliveryLoopLimits",
+        "dispute": "DeliveryDispute",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer"
@@ -24393,6 +24505,9 @@ const transportSchemas = {
         "baseSha",
         "policyDigest"
       ],
+      "optionalFields": [
+        "dispute"
+      ],
       "description": "One immutable decision the review and repair loop took for a run: proceed, repair or stop, with the reason, the candidate it was taken for, the failed checks and blocking fingerprints it acted on, and the limits it was bound by. A stop ends the run with this record as its durable explanation and never approves a candidate; proceed is not an approval either, because a merge still requires the candidate evidence to be current. Rows are never updated, so updatedAt equals createdAt and version is always 1.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the delivery decision record.",
@@ -24407,6 +24522,7 @@ const transportSchemas = {
         "failedChecks": "Required checks that did not pass on the candidate when the decision was taken, with their check run ids; the evidence a repair acts on.",
         "blockingFingerprints": "Fingerprints of the blocking findings of the reviewed cycle, which the loop compares across cycles to recognize an unchanged blocker.",
         "limits": "Loop bounds the decision was taken under, frozen when the run was admitted.",
+        "dispute": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated; equals createdAt because rows are immutable.",
         "version": "Always 1 because delivery decision rows are immutable."
@@ -24469,7 +24585,7 @@ const transportSchemas = {
         "runId": "uuid",
         "number": "integer",
         "decision": "enum(proceed|repair|stop)",
-        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
+        "reason": "enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|dispute_upheld|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed)",
         "fixedFindings": "integer",
         "cameBackFindings": "integer",
         "newFindings": "integer",
@@ -25406,13 +25522,16 @@ const transportSchemas = {
         "agentWaitReason",
         "releaseStep",
         "limitStop",
+        "seatWait",
         "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
         "currentPhase",
+        "stage",
         "workflowStop"
       ],
       "fieldTypes": {
+        "stage": "enum(plan|implement|review)",
         "currentPhase": "DocumentPhase",
         "workflowStop": "RunWorkflowStop|null",
         "id": "uuid",
@@ -25443,6 +25562,7 @@ const transportSchemas = {
         "waitingOnModel": "boolean",
         "releaseStep": "enum(yes|no|unknown)",
         "limitStop": "RunLimitStop|null",
+        "seatWait": "RunSeatWait|null",
         "seatLimitStop": "boolean",
         "agentWaitReason": "enum(agent_not_enabled)",
         "agentWaitAgentKey": "string|null",
@@ -25465,6 +25585,7 @@ const transportSchemas = {
         "finishedAt",
         "blockedReason",
         "limitStop",
+        "seatWait",
         "agentWaitReason",
         "agentWaitAgentKey",
         "workflowStop"
@@ -25479,13 +25600,16 @@ const transportSchemas = {
         "agentWaitReason",
         "releaseStep",
         "limitStop",
+        "seatWait",
         "seatLimitStop",
         "agentWaitAgentKey",
         "agentWaitMachines",
         "currentPhase",
+        "stage",
         "workflowStop"
       ],
       "computedFields": {
+        "stage": "For a run whose frozen plan builds code (harness.implement): the stage of the newest reached build, fix or independent review step, and plan before any of them. Served on the run read.",
         "workflowStop": "The stop ledger entry of a canceled run that a workflow.stop step ended: that step's id and the stop's reason; null otherwise. Served on the run read.",
         "currentPhase": "The plan phase the run is building: the phase of its newest step while that step is inside a loop over plan phases. Served on the run read.",
         "seatLimitStop": "True when a step of this failed run was stopped by its seat limit before handing the work on. Served on the run read.",
@@ -25495,11 +25619,13 @@ const transportSchemas = {
         "blockingTasks": "task_dependencies of the run's task joined to tasks of the same organization whose status is not completed, only while blockedReason is dependency_incomplete.",
         "waitingOnModel": "True when a live job of a non-terminal run is pinned to an active provider route with an open incident that the step has not been continued past; the same rule as routeContinuations.list.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step (delivery.deploy) after its merge step (delivery.merge): yes when one follows, no when none follows or the plan has no merge step, unknown when the plan cannot be read. Served on the run read.",
-        "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read."
+        "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read.",
+        "seatWait": "The team seat a waiting_capacity run waits for, with its capacity and the visits in use now; null otherwise. Served on the run read."
       },
       "fieldDescriptions": {
         "workflowStop": "The workflow step that stopped this run on purpose and why; null when no workflow step stopped it. Served by runs.get; omitted by other run responses.",
         "currentPhase": "The plan phase the run is building; absent outside a loop over plan phases. Served by runs.get; omitted by other run responses.",
+        "stage": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
         "seatLimitStop": "Whether the run failed because a seat reached its limit before handing the work on. Served by runs.get; omitted by other run responses.",
         "id": "Stable UUID identifying the run record.",
         "taskId": "Task UUID for workflow runs; null for skill import runs.",
@@ -25529,6 +25655,7 @@ const transportSchemas = {
         "waitingOnModel": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
         "limitStop": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses.",
+        "seatWait": "The seat a run in waiting_capacity waits for a place at, with the seat's capacity and how many visits hold a place now; null in every other status. Served by runs.get; omitted by other run responses.",
         "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
         "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
         "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null."
@@ -28743,14 +28870,19 @@ const transportSchemas = {
         "accepted",
         "operation",
         "externalEffectId",
-        "result"
+        "result",
+        "artifacts"
       ],
       "fieldTypes": {
         "accepted": "boolean",
         "operation": "string",
         "externalEffectId": "uuid|null",
-        "result": "json|null"
+        "result": "json|null",
+        "artifacts": "ArtifactRef[]"
       },
+      "optionalFields": [
+        "artifacts"
+      ],
       "bounds": {
         "resultMaxBytes": 32000
       },
@@ -28759,7 +28891,8 @@ const transportSchemas = {
         "accepted": "Whether the requested action was accepted.",
         "operation": "Operation name associated with the record.",
         "externalEffectId": "Stable UUID linking this record to the related external effect entity.",
-        "result": "Result produced by processing the record."
+        "result": "Result produced by processing the record.",
+        "artifacts": "The artifact version a tool.call step saved the file its tool returned as, under the step's one declared output; present only on such a step."
       }
     },
     "ConnectionCheck": {
@@ -33992,12 +34125,18 @@ const transportSchemas = {
       "fields": [
         "status",
         "reasons",
-        "minimumBudgetLimitUsd"
+        "minimumBudgetLimitUsd",
+        "availableBudgetUsd",
+        "turnedOffAgent",
+        "media"
       ],
       "fieldTypes": {
         "status": "enum(ready|setup_required)",
-        "reasons": "enum(no_active_profile|repository_archived|coding_agent_unbound|coding_agent_disabled|coding_agent_unbilled|coding_agent_capability_denied|coding_agent_unpriced|review_agent_unavailable|repair_agent_unavailable|profile_effect_denied|required_check_missing|budget_below_reservation|budget_policy_unavailable|application_archived|default_writer_agent_unset|default_writer_agent_unusable|default_reviewer_agent_unset|default_reviewer_agent_unusable)[]",
-        "minimumBudgetLimitUsd": "decimal|null"
+        "reasons": "enum(no_active_profile|repository_archived|coding_agent_unbound|coding_agent_disabled|coding_agent_unbilled|coding_agent_capability_denied|coding_agent_unpriced|review_agent_unavailable|repair_agent_unavailable|profile_effect_denied|required_check_missing|budget_below_reservation|budget_policy_unavailable|application_archived|default_writer_agent_unset|default_writer_agent_unusable|default_reviewer_agent_unset|default_reviewer_agent_unusable|media_connection_missing|media_connection_ambiguous)[]",
+        "minimumBudgetLimitUsd": "decimal|null",
+        "availableBudgetUsd": "decimal",
+        "turnedOffAgent": "WorkflowPresetTurnedOffAgent",
+        "media": "WorkflowPresetMedia"
       },
       "bounds": {
         "reasonsMaxItems": 18
@@ -34009,10 +34148,16 @@ const transportSchemas = {
       "fieldDescriptions": {
         "status": "ready when admission would accept the preset, otherwise setup_required.",
         "reasons": "Every admission rule currently failing; empty when status is ready. review_agent_unavailable and repair_agent_unavailable name a missing, disabled, unbilled, unpriced or capability-denied agent for the independent review or repair step of a review and repair preset. The default_writer and default_reviewer reasons name an unchosen or unusable organization default agent for a preset that needs no repository.",
-        "minimumBudgetLimitUsd": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent."
+        "minimumBudgetLimitUsd": "Smallest run budget, in US dollars, that covers the model reservations of the preset's mandatory path; null when a model step has no usable billed agent.",
+        "availableBudgetUsd": "The run budget, in US dollars, this verdict was judged against, so a refusal can say how much there is beside how much is needed; present exactly when reasons include budget_below_reservation.",
+        "turnedOffAgent": "The agent that is turned off, so a refusal can name it and link to it; present when reasons include coding_agent_disabled or a default writer or reviewer agent that is turned off, and absent otherwise.",
+        "media": "For a preset that makes media, the integration connections that can serve its media tools, how many more lack one, and the tools it needs, so the composer can ask which connection to use; absent for a preset that makes no media."
       },
       "optionalFields": [
-        "minimumBudgetLimitUsd"
+        "minimumBudgetLimitUsd",
+        "availableBudgetUsd",
+        "turnedOffAgent",
+        "media"
       ]
     },
     "WorkflowPreset": {
@@ -34024,17 +34169,19 @@ const transportSchemas = {
         "steps",
         "defaultBudgetLimitUsd",
         "availability",
-        "definition"
+        "definition",
+        "acceptsTarget"
       ],
       "fieldTypes": {
-        "id": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory)",
+        "id": "enum(fixed-coding|fixed-coding-reviewed|deliver-oneshot|deliver-lean|deliver-full|deliver-prd|content-factory|video-factory)",
         "revision": "integer",
         "digest": "sha256",
         "nameKey": "string",
         "steps": "WorkflowPresetStep[]",
         "defaultBudgetLimitUsd": "decimal",
         "availability": "WorkflowPresetAvailability|null",
-        "definition": "json"
+        "definition": "json",
+        "acceptsTarget": "boolean"
       },
       "bounds": {
         "stepsMaxItems": 100
@@ -34051,7 +34198,8 @@ const transportSchemas = {
         "steps": "Ordered steps the preset runs.",
         "defaultBudgetLimitUsd": "Run budget the preset applies when the caller does not supply one, in US dollars.",
         "availability": "Availability verdict for the requested repository; a preset that needs no repository is judged without one, and others are null when no repository was supplied.",
-        "definition": "The preset's complete workflow definition in the published grammar, the document the digest covers: what the read-only page draws and what Make a copy keeps, approvals, repeats and limits included."
+        "definition": "The preset's complete workflow definition in the published grammar, the document the digest covers: what the read-only page draws and what Make a copy keeps, approvals, repeats and limits included.",
+        "acceptsTarget": "True when a task that names a file to change can start a run of this preset: it publishes its result exactly once, after an approval. Starting any other preset on such a task answers 422 target_needs_approved_publish."
       }
     },
     "Page<WorkflowPreset>": {
@@ -39026,6 +39174,8 @@ const transportSchemas = {
         "contentRemoved",
         "version",
         "updatedAt",
+        "durationMs",
+        "madeByStepKey",
         "canAddFiles"
       ],
       "fieldTypes": {
@@ -39044,6 +39194,8 @@ const transportSchemas = {
         "contentRemoved": "boolean",
         "version": "integer",
         "updatedAt": "timestamp",
+        "durationMs": "integer|null",
+        "madeByStepKey": "string|null",
         "canAddFiles": "boolean"
       },
       "nullableFields": [
@@ -39052,10 +39204,14 @@ const transportSchemas = {
         "kindName",
         "mediaType",
         "sizeBytes",
-        "artifactId"
+        "artifactId",
+        "durationMs",
+        "madeByStepKey"
       ],
       "optionalFields": [
-        "version"
+        "version",
+        "durationMs",
+        "madeByStepKey"
       ],
       "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document.",
       "fieldDescriptions": {
@@ -39074,7 +39230,17 @@ const transportSchemas = {
         "pinned": "True when an administrator pinned the file's artifact, which suspends retention collection of its versions. Always false for folders and for working-area files, which have no artifact to pin.",
         "contentRemoved": "True when the file's current contents were removed by retention or an Admin purge; the entry stays as a record of the file. Always false for folders.",
         "version": "The entry's optimistic concurrency version; send it as If-Match (bakery_files_write's version) to replace, move, delete or restore it.",
-        "updatedAt": "When the entry or its current version last changed."
+        "updatedAt": "When the entry or its current version last changed.",
+        "durationMs": "How long the current version plays, in milliseconds, when the probe measured it; null for anything without a duration.",
+        "madeByStepKey": "The key of the run step that made the current version; null when no run step made it."
+      },
+      "fieldBounds": {
+        "durationMs": {
+          "min": 0
+        },
+        "madeByStepKey": {
+          "maxLength": 200
+        }
       }
     },
     "Page<StorageFolderItem>": {
@@ -42728,7 +42894,7 @@ const transportSchemas = {
       "fieldTypes": {
         "fileId": "uuid",
         "fileName": "string|null",
-        "fileState": "enum(present|trashed|removed)",
+        "fileState": "enum(present|trashed|removed|hidden)",
         "baseVersionId": "uuid",
         "baseRevision": "integer|null",
         "currentVersionId": "uuid|null",
@@ -42754,11 +42920,11 @@ const transportSchemas = {
       "description": "A task's target file: where the work started, where the file is now, and where the approved result was saved.",
       "fieldDescriptions": {
         "fileId": "The file the task is asked to change.",
-        "fileName": "The target file's current name; null once the file has been permanently removed.",
-        "fileState": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed.",
+        "fileName": "The target file's current name; null once the file has been permanently removed, or when the reader cannot view it.",
+        "fileState": "present, trashed, removed or hidden. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed. hidden means the reader can see the task but not the file.",
         "baseVersionId": "The version of the file the work started from.",
         "baseRevision": "Revision number of the base version; null when that version is no longer listed.",
-        "currentVersionId": "The version the file shows now; null when it has none or the file has been removed.",
+        "currentVersionId": "The version the file shows now; null when it has none, the file has been removed or the reader cannot view it.",
         "currentRevision": "Revision number of the current version; null with currentVersionId.",
         "state": "awaiting_result until an approved result is published; needs_choice when the file moved or could not be written, so a person decides; saved once the result is in a file.",
         "resultVersionId": "The published version this task offers for the target, readable as one of the task's documents; null until a result is published.",
@@ -42767,6 +42933,245 @@ const transportSchemas = {
         "savedVersionId": "The version that holds the saved result; null with savedFileId.",
         "savedRevision": "Revision number of the saved version; null with savedVersionId."
       }
+    },
+    "WorkflowPresetTurnedOffAgent": {
+      "fields": [
+        "id",
+        "name"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "name": "string"
+      },
+      "description": "An agent a preset needs that an administrator has turned off.",
+      "fieldDescriptions": {
+        "id": "Agent definition id, the one the agent page at /library/agents/{id} opens.",
+        "name": "The agent's display name."
+      }
+    },
+    "WorkflowPresetMedia": {
+      "fields": [
+        "connections",
+        "missingToolCount",
+        "tools"
+      ],
+      "fieldTypes": {
+        "connections": "WorkflowPresetMediaConnection[]",
+        "missingToolCount": "integer",
+        "tools": "string[]"
+      },
+      "bounds": {
+        "connectionsMaxItems": 50,
+        "toolsMaxItems": 32
+      },
+      "fieldBounds": {
+        "missingToolCount": {
+          "min": 0
+        }
+      },
+      "description": "The media connection choice for a preset that makes media: the enabled organization connections that offer every media tool it needs, the count of those that offer only some, and the tool names it needs.",
+      "fieldDescriptions": {
+        "connections": "Enabled organization connections that offer every media tool the preset needs, by name; runs.create mediaConnectionId must name one of them when there is more than one.",
+        "missingToolCount": "Enabled organization connections that offer some but not every media tool the preset needs, so they cannot make it.",
+        "tools": "Names of the media tools the preset calls, sorted."
+      }
+    },
+    "WorkflowPresetMediaConnection": {
+      "fields": [
+        "id",
+        "name"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "name": "string"
+      },
+      "description": "One integration connection that can serve every media tool of a preset.",
+      "fieldDescriptions": {
+        "id": "Integration connection id that runs.create mediaConnectionId accepts.",
+        "name": "The connection label an administrator gave it."
+      }
+    },
+    "RunMedia": {
+      "fields": [
+        "runId",
+        "capUsd",
+        "spentUsd",
+        "recutLimit",
+        "stoppedAtCap",
+        "stages",
+        "scenes",
+        "cuts"
+      ],
+      "fieldTypes": {
+        "runId": "uuid",
+        "capUsd": "decimal",
+        "spentUsd": "decimal",
+        "recutLimit": "integer|null",
+        "stoppedAtCap": "boolean",
+        "stages": "RunMediaStage[]",
+        "scenes": "RunMediaScene[]",
+        "cuts": "RunMediaCut[]"
+      },
+      "nullableFields": [
+        "recutLimit"
+      ],
+      "fieldBounds": {
+        "recutLimit": {
+          "min": 0
+        }
+      },
+      "fieldDescriptions": {
+        "runId": "The run this describes.",
+        "capUsd": "The run's budget cap in US dollars; the run stops before spending past it.",
+        "spentUsd": "What the run has spent so far in US dollars: settled media and agent costs, plus what open calls still hold.",
+        "recutLimit": "How many re-cuts the preset allows after the first cut; a change request past it ends the run without publishing. Null when the preset has no re-cut loop.",
+        "stoppedAtCap": "True only when the run ended because a step was refused for going over the cost cap.",
+        "stages": "The stages the run's preset declares, in order, each with its state now.",
+        "scenes": "One row per repeated item the preset declares, such as a storyboard scene, in order, each with its step's state.",
+        "cuts": "Every rendered cut of the run's media, newest first."
+      },
+      "description": "A media run read for its task page: spend against the cap, the stages its preset declares, each repeated item and every rendered cut."
+    },
+    "RunMediaStage": {
+      "fields": [
+        "key",
+        "state"
+      ],
+      "fieldTypes": {
+        "key": "string",
+        "state": "enum(waiting|running|done|failed|skipped)"
+      },
+      "fieldBounds": {
+        "key": {
+          "maxLength": 64
+        }
+      },
+      "fieldDescriptions": {
+        "key": "Which stage this is: a stage key the run's preset declares.",
+        "state": "waiting before any of its steps start; running while one runs or waits; done when they all finished; failed when one failed; skipped when the run will not reach it."
+      },
+      "description": "One stage of a media run and its state."
+    },
+    "RunMediaScene": {
+      "fields": [
+        "number",
+        "shows",
+        "state",
+        "startedAt",
+        "reason",
+        "durationMs",
+        "costUsd"
+      ],
+      "fieldTypes": {
+        "number": "integer",
+        "shows": "string|null",
+        "state": "enum(waiting|rendering|ready|failed)",
+        "startedAt": "timestamp|null",
+        "reason": "string|null",
+        "durationMs": "integer|null",
+        "costUsd": "decimal|null"
+      },
+      "nullableFields": [
+        "shows",
+        "startedAt",
+        "reason",
+        "durationMs",
+        "costUsd"
+      ],
+      "fieldBounds": {
+        "number": {
+          "min": 1
+        },
+        "shows": {
+          "maxLength": 200
+        },
+        "reason": {
+          "maxLength": 2000
+        },
+        "durationMs": {
+          "min": 0
+        }
+      },
+      "fieldDescriptions": {
+        "number": "The scene's place in the storyboard, from 1.",
+        "shows": "What the scene shows: the title of its storyboard heading, or null before its clip starts.",
+        "state": "waiting before its clip starts; rendering while the provider makes it; ready once the clip is back; failed when the clip failed.",
+        "startedAt": "When the clip started, or null before it has.",
+        "reason": "Why the clip failed, or null unless it did.",
+        "durationMs": "The clip's length in milliseconds when the provider reported it, else null.",
+        "costUsd": "What the clip cost in US dollars once settled, else what it holds, or null before it reserves anything."
+      },
+      "description": "One repeated item of a media run, such as a storyboard scene, and the state of its step."
+    },
+    "RunMediaCut": {
+      "fields": [
+        "number",
+        "artifactId",
+        "artifactVersionId",
+        "publicationStatus",
+        "durationMs",
+        "sizeBytes",
+        "mediaType",
+        "createdAt",
+        "decision",
+        "decidedBy",
+        "decidedAt",
+        "decisionNote"
+      ],
+      "fieldTypes": {
+        "number": "integer",
+        "artifactId": "uuid",
+        "artifactVersionId": "uuid",
+        "publicationStatus": "enum(current|staged|refused)",
+        "durationMs": "integer|null",
+        "sizeBytes": "integer",
+        "mediaType": "string|null",
+        "createdAt": "timestamp",
+        "decision": "enum(approve|request_changes|reject)|null",
+        "decidedBy": "uuid|null",
+        "decidedAt": "timestamp|null",
+        "decisionNote": "string|null"
+      },
+      "nullableFields": [
+        "durationMs",
+        "mediaType",
+        "decision",
+        "decidedBy",
+        "decidedAt",
+        "decisionNote"
+      ],
+      "fieldBounds": {
+        "number": {
+          "min": 1
+        },
+        "durationMs": {
+          "min": 0
+        },
+        "sizeBytes": {
+          "min": 0
+        },
+        "mediaType": {
+          "maxLength": 200
+        },
+        "decisionNote": {
+          "maxLength": 8000
+        }
+      },
+      "fieldDescriptions": {
+        "number": "Which cut this is, from 1 for the first render.",
+        "artifactId": "The video artifact the cut is a version of; the player reads the version through it.",
+        "artifactVersionId": "The artifact version holding the cut; read its bytes at /v1/artifact-versions/{id}/content.",
+        "publicationStatus": "current once its checks passed; staged while the probe has not answered; refused when a check refused it.",
+        "durationMs": "The cut's length in milliseconds as the probe measured it, or null before it has.",
+        "sizeBytes": "The cut's size in bytes.",
+        "mediaType": "The cut's media type, for example video/mp4.",
+        "createdAt": "When the cut was rendered.",
+        "decision": "The approver's decision on this cut, or null while nobody has decided.",
+        "decidedBy": "The principal who decided on this cut, or null while nobody has decided.",
+        "decidedAt": "When the approver decided on this cut, or null while nobody has decided.",
+        "decisionNote": "The note the approver left with the decision, such as what to change, or null when there is none."
+      },
+      "description": "One rendered cut of a media run."
     }
   },
   "pageEnvelope": {

@@ -26,7 +26,11 @@ Deno.test("no built-in workflow is marked default, required, selected or recomme
   assert(WORKFLOW_PRESETS.length > 0);
   for (const preset of WORKFLOW_PRESETS) {
     assertEquals(choiceKeys(preset), [], preset.id);
-    assertEquals(choiceKeys(presetOutput(preset, [], null)), [], preset.id);
+    assertEquals(
+      choiceKeys(presetOutput(preset, [], null, false)),
+      [],
+      preset.id,
+    );
     assertEquals(choiceKeys(preset.spec), [], preset.id);
   }
 });
@@ -49,7 +53,7 @@ Deno.test("without a repository, a built-in that needs one is listed with no ver
     WORKFLOW_PRESETS.filter((preset) => !presetNeedsRepository(preset)).map((
       preset,
     ) => preset.id),
-    ["content-factory"],
+    ["content-factory", "video-factory"],
   );
   const handlers = createWorkflowPresetHandlers({ presets: needingOne });
   const context = {

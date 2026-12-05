@@ -10,6 +10,10 @@ import {
   type DeliverTemplateId,
 } from "./deliver-templates.ts";
 import { CONTENT_FACTORY_DEFINITION } from "./content-factory-template.ts";
+import {
+  VIDEO_FACTORY_DEFINITION,
+  VIDEO_FACTORY_MEDIA_READ,
+} from "./video-factory-template.ts";
 
 export const WORKFLOW_PRESET_IDS = Object.freeze(
   [
@@ -20,6 +24,7 @@ export const WORKFLOW_PRESET_IDS = Object.freeze(
     "deliver-full",
     "deliver-prd",
     "content-factory",
+    "video-factory",
   ] as const,
 );
 
@@ -57,6 +62,13 @@ export type WorkflowPresetDocument = Readonly<{
     >
   >;
   steps: readonly Readonly<Record<string, unknown>>[];
+}>;
+
+export type PresetMediaRead = Readonly<{
+  stages: readonly string[];
+  stepStages: Readonly<Record<string, string>>;
+  repeated: Readonly<{ group: string; step: string }> | null;
+  recutLimit: number | null;
 }>;
 
 /** The flat form, under the name every reader knows it by today. */
@@ -140,6 +152,7 @@ export type WorkflowPresetDefinition = Readonly<{
    * stage can wait for a human today; the others run automatically.
    */
   stages: readonly WorkflowStageDefinition[];
+  media?: PresetMediaRead;
 }>;
 
 /** Longest instruction text, in UTF-16 code units, the implement step accepts. */
@@ -526,13 +539,13 @@ export const FIXED_CODING_REVIEWED_PRESET: WorkflowPresetDefinition = Object
 const DELIVER_PRESET_DIGESTS: Readonly<Record<DeliverTemplateId, string>> =
   Object.freeze({
     "deliver-oneshot":
-      "a2eaebda1397d59222bc3296bef55d843434aaae813b7b18d848794ddb761126",
+      "2c97b2f00406d3b74288ec89737568bedc22bd0e453bb819c9f92ad8187caa04",
     "deliver-lean":
-      "b0b3be2c5337d115b933aaa94c0fb24f4de75948610d5f481d6ae6673ad385bc",
+      "41f3ed22d7eb899902c0a988bbd7699f6822f11b0f76b7dfb0548a49071e3431",
     "deliver-full":
-      "f3e841e3dba694de04b169c1ae43c681d345f3ed024ca64eb441443061738289",
+      "ad2a42a7947b7d2a0a688ea90e511d8f66ae5514cde4a614d3d92aac7c480052",
     "deliver-prd":
-      "ed3a28e5331041ecd024de4112b49469fd77f5f8461c0f9355634a5abe7629e3",
+      "3382c76d5e9b907a69776885d88d152b58ea695233dbc65e1d82cdb19ba0fdc1",
   });
 
 const DELIVER_NAME_KEYS: Readonly<Record<DeliverTemplateId, string>> = Object
@@ -572,12 +585,28 @@ function contentFactoryPreset(): WorkflowPresetDefinition {
   });
 }
 
+function videoFactoryPreset(): WorkflowPresetDefinition {
+  return Object.freeze({
+    id: "video-factory",
+    revision: 1,
+    slug: "preset:video-factory",
+    nameKey: "workflowPresets.videoFactory.name",
+    defaultBudgetLimitUsd: "20.00",
+    digest: "3115f999aaa09498ee7d1ccb814d78c96488e456474f1c4ab90749387c23298e",
+    sourceYaml: JSON.stringify(VIDEO_FACTORY_DEFINITION, null, 2),
+    spec: VIDEO_FACTORY_DEFINITION,
+    stages: Object.freeze([]),
+    media: VIDEO_FACTORY_MEDIA_READ,
+  });
+}
+
 export const WORKFLOW_PRESETS: readonly WorkflowPresetDefinition[] = Object
   .freeze([
     FIXED_CODING_PRESET,
     FIXED_CODING_REVIEWED_PRESET,
     ...DELIVER_TEMPLATE_IDS.map(deliverPreset),
     contentFactoryPreset(),
+    videoFactoryPreset(),
   ]);
 
 export function workflowPresetById(

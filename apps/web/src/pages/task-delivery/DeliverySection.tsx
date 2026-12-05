@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -28,6 +28,8 @@ import {
   choosePullRequest,
   type DeliveryModel,
   deliveryModel,
+  namesNextStep,
+  type RunEnding,
 } from "./model.ts";
 import { useMerge } from "./use-merge.ts";
 import { useApprovalDecision } from "./use-approval-decision.ts";
@@ -119,10 +121,12 @@ export function DeliverySection(
     enabled,
     limitStop = null,
     offline,
+    onCardNamesNextStep,
     onOpenRules,
     onTellBakery,
     paused,
     phase,
+    runEnded,
     runId,
     taskId,
   }: Readonly<{
@@ -133,9 +137,11 @@ export function DeliverySection(
     limitStop?: RunResponse["limitStop"];
     phase?: RunResponse["currentPhase"];
     paused: boolean;
+    runEnded: RunEnding | null;
     offline: boolean;
     onTellBakery: () => void;
     onOpenRules: () => void;
+    onCardNamesNextStep: (named: boolean) => void;
   }>,
 ) {
   const api = useBakeryApi();
@@ -281,6 +287,7 @@ export function DeliverySection(
       limitStop,
       phase,
       paused,
+      runEnded,
     })
     : null;
   const refreshDecision = useCallback(async () => {
@@ -348,6 +355,12 @@ export function DeliverySection(
     model?.approval ?? null,
     refreshDecision,
   );
+  const cardNamesNextStep = state === "loading"
+    ? null
+    : model !== null && model.visible && namesNextStep(model.now);
+  useEffect(() => {
+    if (cardNamesNextStep !== null) onCardNamesNextStep(cardNamesNextStep);
+  }, [cardNamesNextStep, onCardNamesNextStep]);
   // No changes yet: the section is not drawn at all.
   if (
     state === "ready" && model !== null && !model.visible &&
@@ -363,6 +376,7 @@ export function DeliverySection(
   );
   return (
     <DeliverySectionView
+      taskId={taskId}
       lastUpdated={updatedAt > 0
         ? formatDate(new Date(updatedAt), locale, {
           timeZone,

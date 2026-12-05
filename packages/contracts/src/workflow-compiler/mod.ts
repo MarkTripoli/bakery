@@ -125,6 +125,7 @@ export {
   expandStepKeys,
   parseStepKey,
   routeExits,
+  routeSeatCapacities,
   WorkflowStepKeyError,
 } from "./plan.ts";
 export type { PlanStep, WorkflowPlan } from "./plan.ts";
@@ -153,6 +154,7 @@ export type {
 } from "./step-files.ts";
 
 export {
-  DOCUMENT_OUTPUT_ACTIONS,
   documentOutputSlot,
+  SERVER_WRITTEN_DOCUMENTS,
 } from "./document-slots.ts";
+export { isReviewerStep } from "./passes/reviewer-inputs.ts";

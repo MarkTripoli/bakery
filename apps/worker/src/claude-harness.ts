@@ -47,6 +47,7 @@ import {
   readRepairInput,
   recordHarnessRestoreTarget,
   repairCommitMessage,
+  repairDisputeResult,
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
   runBoundedHarness,
@@ -1392,6 +1393,13 @@ export async function claudeConfigDirectory(
   return { root, path, home: await prepareHarnessHome(root) };
 }
 
+function claudeFinalText(
+  state: Pick<ClaudeStreamState, "resultRecord" | "answerText">,
+): string {
+  const result = state.resultRecord?.result;
+  return typeof result === "string" ? result : state.answerText.join("\n\n");
+}
+
 async function executeClaudeHarness(
   assignment: JobAssignment,
   signal: AbortSignal,
@@ -1674,6 +1682,15 @@ async function executeClaudeHarness(
       harnessVersion,
     ).catch(() => undefined);
 
+    const patchSecrets = [
+      assignment.leaseToken,
+      ...(assignment.sessionCredential === undefined
+        ? []
+        : [assignment.sessionCredential]),
+      ...(options.redactionSecrets ?? []),
+      ...credentialSecrets,
+      ...refreshedSecrets,
+    ];
     const publication = await publishHarnessPatch({
       assignment,
       repository: worktree,
@@ -1688,18 +1705,7 @@ async function executeClaudeHarness(
       commitFailureCode: "CLAUDE_HARNESS_COMMIT_FAILED",
       digestMismatchCode: "CLAUDE_HARNESS_ARTIFACT_DIGEST_MISMATCH",
       gitFailurePrefix: "CLAUDE_HARNESS",
-      secrets: [
-        assignment.leaseToken,
-        // The session credential is a bearer for this attempt and reaches the
-        // child through a file it can read, so anything it prints must be
-        // redacted exactly as the lease token is.
-        ...(assignment.sessionCredential === undefined
-          ? []
-          : [assignment.sessionCredential]),
-        ...(options.redactionSecrets ?? []),
-        ...credentialSecrets,
-        ...refreshedSecrets,
-      ],
+      secrets: patchSecrets,
       faultTitle: "The Claude Code harness could not complete the bounded task",
     });
     if ("status" in publication) {
@@ -1723,6 +1729,11 @@ async function executeClaudeHarness(
         capabilities: parser.state.capabilities,
         events: parser.state.apiRetryEvents,
         telemetry: { total_cost_usd: parser.state.totalCostUsd },
+        ...repairDisputeResult(
+          repair,
+          claudeFinalText(parser.state),
+          patchSecrets,
+        ),
       } as unknown as JsonValue,
     };
   } finally {
@@ -1987,10 +1998,7 @@ async function runClaudeFreeform(
         parser.state.apiRetryEvents,
       );
     }
-    const finalText = typeof record?.result === "string"
-      ? record.result
-      : parser.state.answerText.join("\n\n");
-    let answer = finalText;
+    let answer = claudeFinalText(parser.state);
     for (
       const secret of [
         assignment.leaseToken,

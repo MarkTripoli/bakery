@@ -8,9 +8,11 @@ import {
 import {
   artifactKindDefinitionDefects,
   BUILT_IN_ARTIFACT_KINDS,
+  isWriterPrivateKind,
 } from "../../packages/contracts/src/artifact-kinds.ts";
 import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { VIDEO_FACTORY_STORYBOARD_KIND } from "../../packages/contracts/src/video-factory-template.ts";
 import { OUTPUT_SLOT_KIND } from "../../packages/contracts/src/workflow-compiler/schema.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
@@ -197,6 +199,8 @@ Deno.test("a template hands a step only the brief or a document an earlier write
     for (const from of slotSources(deliverTemplateDefinition(id))) {
       assert(
         from === "$step.brief.artifact.versionId" ||
+          from ===
+            "$step.phases.fix.fix_the_review_findings.outputs.fix_report" ||
           /^\$step\.([a-z_]+)\.outputs\.\1$/.test(from),
         `${id}: ${from}`,
       );
@@ -241,6 +245,30 @@ Deno.test("the build step reads the approved plan's document, not only the brief
   }
 });
 
+Deno.test("each phase review reads the brief and plan, and a rereview also reads the fix report (#429)", async () => {
+  type Node = { id?: string; uses?: string; inputs?: { name: string }[] };
+  const reviewsOf = (value: unknown, found: Node[] = []): Node[] => {
+    if (value === null || typeof value !== "object") return found;
+    if ((value as Node).uses === "review.independent") {
+      found.push(value as Node);
+    }
+    for (const child of Object.values(value)) reviewsOf(child, found);
+    return found;
+  };
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    await compile(deliverTemplateDefinition(id));
+    const reviews = reviewsOf(deliverTemplateDefinition(id));
+    assertEquals(
+      reviews.map((step) => [step.id, step.inputs?.map((slot) => slot.name)]),
+      [
+        ["review_the_phase", ["brief", "plan"]],
+        ["review_the_fix", ["brief", "plan", "dispositions"]],
+      ],
+      id,
+    );
+  }
+});
+
 Deno.test("the audit names each gap with its design reference and what stands in for it (#429)", () => {
   assert(DELIVER_TEMPLATE_AUDIT_GAPS.length > 0);
   for (const gap of DELIVER_TEMPLATE_AUDIT_GAPS) {
@@ -277,7 +305,7 @@ Deno.test("every document a Deliver template writes names one of Bakery's kinds 
     if (Array.isArray(value)) return value.forEach(visit);
     if (typeof value !== "object" || value === null) return;
     const node = value as Record<string, unknown>;
-    if (node.uses === "agent.freeform") {
+    if (typeof node.uses === "string" && Array.isArray(node.outputs)) {
       for (const slot of node.outputs as readonly { kind: string }[]) {
         kinds.push(slot.kind);
       }
@@ -287,7 +315,12 @@ Deno.test("every document a Deliver template writes names one of Bakery's kinds 
   for (const id of DELIVER_TEMPLATE_IDS) visit(deliverTemplateDefinition(id));
   assertEquals(
     [...new Set(kinds)].sort(),
-    [...BUILT_IN_ARTIFACT_KINDS.keys()].sort(),
+    [...BUILT_IN_ARTIFACT_KINDS.values()]
+      .filter((definition) =>
+        !isWriterPrivateKind(definition) &&
+        definition.key !== VIDEO_FACTORY_STORYBOARD_KIND
+      )
+      .map((definition) => definition.key).sort(),
   );
   for (const definition of BUILT_IN_ARTIFACT_KINDS.values()) {
     assertEquals(artifactKindDefinitionDefects(definition), [], definition.key);

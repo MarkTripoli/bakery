@@ -25,6 +25,7 @@ export const PLATFORM_RULE_TYPES = Object.freeze(
     "maxBytes",
     "linesAtMost",
     "numberedPhases",
+    "numberedScenes",
     "probedMediaType",
     "maxPixels",
     "maxDurationSeconds",
@@ -91,6 +92,7 @@ export const FACT_TYPES = Object.freeze(
 export type FactType = typeof FACT_TYPES[number];
 
 export const MAX_DOCUMENT_PHASES = 12;
+export const MAX_STORYBOARD_SCENES = 6;
 export const MAX_DOCUMENT_PHASE_TITLE = 200;
 
 export const DocumentPhaseSchema = z.object({
@@ -107,11 +109,28 @@ export const DocumentPhaseSchema = z.object({
 
 export type DocumentPhase = Readonly<z.infer<typeof DocumentPhaseSchema>>;
 
-const PHASE_HEADING =
-  /^##[ \t]+Phase[ \t]+(\d+)[ \t]*:[ \t]*(\S.*?)(?:[ \t]+#+)?[ \t]*$/;
+const NUMBERED_HEADINGS = {
+  Phase: /^##[ \t]+Phase[ \t]+(\d+)[ \t]*:[ \t]*(\S.*?)(?:[ \t]+#+)?[ \t]*$/,
+  Scene: /^##[ \t]+Scene[ \t]+(\d+)[ \t]*:[ \t]*(\S.*?)(?:[ \t]+#+)?[ \t]*$/,
+} as const;
 const CODE_FENCE = /^[ \t]{0,3}(`{3,}|~{3,})(.*)$/;
 
 export function documentPhases(text: string): readonly DocumentPhase[] | null {
+  return numberedHeadings(text, "Phase", MAX_DOCUMENT_PHASES);
+}
+
+export function documentScenes(
+  text: string,
+  max: number = MAX_STORYBOARD_SCENES,
+): readonly DocumentPhase[] | null {
+  return numberedHeadings(text, "Scene", Math.min(max, MAX_DOCUMENT_PHASES));
+}
+
+function numberedHeadings(
+  text: string,
+  word: keyof typeof NUMBERED_HEADINGS,
+  max: number,
+): readonly DocumentPhase[] | null {
   const headings: { number: number; title: string }[] = [];
   let fence: string | undefined;
   for (const line of text.split(/\r?\n/)) {
@@ -124,13 +143,13 @@ export function documentPhases(text: string): readonly DocumentPhase[] | null {
       fence = marker;
       continue;
     }
-    const heading = PHASE_HEADING.exec(line);
+    const heading = NUMBERED_HEADINGS[word].exec(line);
     if (heading) {
       headings.push({ number: Number(heading[1]), title: heading[2]! });
     }
   }
   const total = headings.length;
-  const wellFormed = total > 0 && total <= MAX_DOCUMENT_PHASES &&
+  const wellFormed = total > 0 && total <= max &&
     headings.every((heading, index) =>
       heading.number === index + 1 &&
       [...heading.title].length <= MAX_DOCUMENT_PHASE_TITLE
@@ -214,7 +233,7 @@ export const ArtifactKindFactSchema = z.object({
 const RuleOptionsSchema = z.object({
   value: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional()
     .describe(
-      "The bound this rule enforces: a character count for maxLength, a byte count for maxBytes, a line count for linesAtMost, a pixel count (width times height) for maxPixels, whole seconds for maxDurationSeconds.",
+      "The bound this rule enforces: a character count for maxLength, a byte count for maxBytes, a line count for linesAtMost, a pixel count (width times height) for maxPixels, whole seconds for maxDurationSeconds, the most scene headings for numberedScenes.",
     ),
   mediaTypes: z.array(
     artifactKindFreeText(
@@ -228,6 +247,15 @@ const RuleOptionsSchema = z.object({
 }).strict().describe(
   "Bounded options for one platform rule type: a numeric bound, an accepted media type list, or neither for nonEmpty.",
 );
+
+export const ARTIFACT_KIND_READERS = Object.freeze(
+  ["any", "writers"] as const,
+);
+
+export function isWriterPrivateKind(definition: unknown): boolean {
+  return typeof definition === "object" && definition !== null &&
+    (definition as { readableBy?: unknown }).readableBy === "writers";
+}
 
 export const ArtifactKindRuleSchema = z.object({
   type: z.enum(PLATFORM_RULE_TYPES).describe(
@@ -264,6 +292,9 @@ export const ArtifactKindDefinitionSchema = z.object({
   text: z.boolean().describe(
     "Whether documents of this kind are text. A text kind may be stored inline and read as text; a binary kind is stored in the object store and validated by media type and size.",
   ),
+  readableBy: z.enum(ARTIFACT_KIND_READERS).optional().describe(
+    "Who may be given a document of this kind as a step input: any step, or writers only. A reviewer step may never declare a writers kind. Absent means any.",
+  ),
   facts: z.array(ArtifactKindFactSchema).max(MAX_KIND_FACTS).describe(
     `Facts the engine may read from a version of this kind, at most ${MAX_KIND_FACTS}, with unique names.`,
   ),
@@ -290,13 +321,19 @@ function markdownDocumentKind(
   key: string,
   name: string,
   description: string,
-  content: readonly ArtifactKindRule["type"][] = [],
+  options: Readonly<{
+    content?: readonly (ArtifactKindRule["type"] | ArtifactKindRule)[];
+    readableBy?: ArtifactKindDefinition["readableBy"];
+  }> = {},
 ): ArtifactKindDefinition {
   return ArtifactKindDefinitionSchema.parse({
     key: `${RESERVED_ARTIFACT_KIND_PREFIX}${key}`,
     name,
     description,
     text: true,
+    ...(options.readableBy === undefined
+      ? {}
+      : { readableBy: options.readableBy }),
     facts: [],
     rules: [
       { type: "nonEmpty", severity: "require", options: {} },
@@ -310,7 +347,11 @@ function markdownDocumentKind(
         severity: "require",
         options: { value: BUILT_IN_DOCUMENT_MAX_BYTES },
       },
-      ...content.map((type) => ({ type, severity: "require", options: {} })),
+      ...(options.content ?? []).map((rule) =>
+        typeof rule === "string"
+          ? { type: rule, severity: "require", options: {} }
+          : rule
+      ),
     ],
   });
 }
@@ -339,13 +380,25 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
       "structure-outline",
       "Structure outline",
       "The files and parts the change touches, in the order to build them.",
-      ["numberedPhases"],
+      { content: ["numberedPhases"] },
     ),
     markdownDocumentKind(
       "plan",
       "Plan",
       "The phases of a change, each with the checks that prove it is done.",
-      ["numberedPhases"],
+      { content: ["numberedPhases"] },
+    ),
+    markdownDocumentKind(
+      "storyboard",
+      "Storyboard",
+      "The scenes of a video in order, each under a heading that says what it shows.",
+      {
+        content: [{
+          type: "numberedScenes",
+          severity: "require",
+          options: { value: MAX_STORYBOARD_SCENES },
+        }],
+      },
     ),
     markdownDocumentKind(
       "prd",
@@ -363,9 +416,20 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
       "What a reviewer found missing, wrong or risky in a document.",
     ),
     markdownDocumentKind(
+      "repair-receipt",
+      "Fix report",
+      "Each blocking finding of a review, answered fixed or disputed with the evidence for the dispute.",
+    ),
+    markdownDocumentKind(
       "verification",
       "Verification",
       "The checks run against the built change and what each one showed.",
+    ),
+    markdownDocumentKind(
+      "implementation-receipt",
+      "Implementation notes",
+      "The builder's own account of what it changed and why. Reviewer steps are never given it.",
+      { readableBy: "writers" },
     ),
   ].map((definition) => [definition.key, definition]),
 );
@@ -374,7 +438,21 @@ export type ArtifactKindRule = z.output<typeof ArtifactKindRuleSchema>;
 export function yieldsDocumentPhases(
   definition: ArtifactKindDefinition,
 ): boolean {
-  return definition.rules.some((rule) => rule.type === "numberedPhases");
+  return definition.rules.some((rule) =>
+    rule.type === "numberedPhases" || rule.type === "numberedScenes"
+  );
+}
+
+function headingsOf(
+  definition: ArtifactKindDefinition,
+  text: string,
+): readonly DocumentPhase[] | null {
+  const scenes = definition.rules.find((rule) =>
+    rule.type === "numberedScenes"
+  );
+  return scenes === undefined
+    ? documentPhases(text)
+    : documentScenes(text, scenes.options.value);
 }
 
 export const DOCUMENT_PHASES_METADATA = "documentPhases";
@@ -386,7 +464,7 @@ export function withDocumentPhases(
 ): Record<string, unknown> {
   const { [DOCUMENT_PHASES_METADATA]: _claimed, ...rest } = metadata;
   const phases = definition && yieldsDocumentPhases(definition)
-    ? documentPhases(new TextDecoder().decode(content))
+    ? headingsOf(definition, new TextDecoder().decode(content))
     : null;
   return phases === null
     ? rest
@@ -461,7 +539,7 @@ export function artifactKindDefinitionDefects(
     // kind that cannot do what it says.
     const needsValue = rule.type === "maxLength" || rule.type === "maxBytes" ||
       rule.type === "linesAtMost" || rule.type === "maxPixels" ||
-      rule.type === "maxDurationSeconds";
+      rule.type === "maxDurationSeconds" || rule.type === "numberedScenes";
     if (needsValue && rule.options.value === undefined) {
       defects.push({
         path: ["rules", index, "options", "value"],
@@ -759,6 +837,11 @@ function applyRule(
   if (rule.type === "numberedPhases") {
     return documentPhases(text) !== null ? null : defect(
       `Kind ${definition.key} needs one to ${MAX_DOCUMENT_PHASES} phase headings written as "## Phase 1: Title", numbered from 1 with no gaps.`,
+    );
+  }
+  if (rule.type === "numberedScenes") {
+    return documentScenes(text, value) !== null ? null : defect(
+      `Kind ${definition.key} needs one to ${value} scene headings written as "## Scene 1: What it shows", numbered from 1 with no gaps.`,
     );
   }
   // linesAtMost: a trailing newline ends the last line rather than starting an

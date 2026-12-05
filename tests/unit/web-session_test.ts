@@ -97,6 +97,7 @@ function fakeApi(
     readiness: rejecting,
     identity,
     installationStatus: rejecting,
+    taskTargets: { read: rejecting },
     listOrganizations: rejecting,
     files: {
       roots: rejecting,
@@ -113,6 +114,8 @@ function fakeApi(
       uploadLimits: rejecting,
       startUpload: rejecting,
       uploadPart: rejecting,
+      createArtifact: rejecting,
+      publishUpload: rejecting,
       completeUpload: rejecting,
       save: rejecting,
     },
@@ -518,6 +521,7 @@ function fakeApi(
     listWorkflowEditProposals: rejecting,
     getWorkflowEditProposal: rejecting,
     decideWorkflowEditProposal: rejecting,
+    readRunMedia: rejecting,
   };
 }
 

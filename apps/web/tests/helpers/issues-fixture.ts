@@ -314,6 +314,7 @@ export async function issuesFixture(page: Page, options: Options = {}) {
               digest: "a".repeat(64),
               nameKey: `workflowPresets.${id}.name`,
               steps: [{ id: "brief", uses: "task.brief" }],
+              acceptsTarget: false,
               defaultBudgetLimitUsd: "5.00",
               availability: {
                 minimumBudgetLimitUsd: null,
@@ -546,6 +547,8 @@ export async function issuesFixture(page: Page, options: Options = {}) {
           body: JSON.stringify({
             ...JSON.parse(problem(409, "STATE_CONFLICT").body),
             reason: "ticket_not_ready",
+            detail:
+              "availability:required_check_missing preset:content-factory",
             issues: [{
               path: ["preset"],
               message: "preset setup required",

@@ -33,6 +33,7 @@ export const WORKFLOW_COMPILER_LIMITS = Object.freeze({
   routeMaxHops: 50,
   routePingPong: 3,
   routeSeats: 24,
+  routeSeatCapacity: 8,
   routeExits: 8,
   /**
    * Deepest `call` nesting: a workflow calls a child (level 1), the child calls

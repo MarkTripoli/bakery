@@ -50,7 +50,7 @@ export type SafeProblem = Readonly<{
 
 export type ApiFailure =
   | { readonly kind: "problem"; readonly problem: SafeProblem }
-  | { readonly kind: "network" }
+  | { readonly kind: "network"; readonly digestMismatch?: true }
   | { readonly kind: "invalid-response"; readonly status: number };
 
 export const ACCOUNT_NOT_YOURS_REASON = "account_not_yours";
@@ -113,6 +113,7 @@ export type RouteContinuationAdmit = ClientInputMap["RouteContinuationAdmit"];
 export type RouteContinuationResponse = ClientOutputMap["RouteContinuation"];
 export type HandoffManifestResponse = ClientOutputMap["HandoffManifestRecord"];
 export type StepGivenResponse = ClientOutputMap["StepGiven"];
+export type RunMediaResponse = ClientOutputMap["RunMedia"];
 export type HandoffContinueInput = ClientInputMap["HandoffContinue"];
 export type HandoffContinuationResponse =
   ClientOutputMap["HandoffContinuation"];
@@ -844,6 +845,7 @@ export type StorageFileUsePage = ClientOutputMap["Page<StorageFileUse>"];
 export type StorageFileUse = StorageFileUsePage["items"][number];
 
 export type StorageFileAtVersion = ClientOutputMap["StorageFileAtVersion"];
+export type TaskTarget = ClientOutputMap["TaskTarget"];
 export type BlobUploadLimits = ClientOutputMap["BlobUploadLimits"];
 export type BlobUploadSession = ClientOutputMap["BlobUploadSession"];
 export type UploadedBlob = ClientOutputMap["Blob"];
@@ -869,7 +871,24 @@ export type LibraryPage = ClientOutputMap["Page<LibraryEntry>"];
 export type LibraryEntry = LibraryPage["items"][number];
 
 export type BakeryApiClient = {
+  readonly taskTargets: {
+    readonly read: (
+      organizationId: string,
+      taskId: string,
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<TaskTarget>>;
+  };
   readonly files: {
+    readonly createArtifact: (
+      organizationId: string,
+      input: ClientInputMap["ArtifactCreate"],
+      options: { readonly idempotencyKey: string },
+    ) => Promise<ApiResult<ArtifactResponse>>;
+    readonly publishUpload: (
+      organizationId: string,
+      input: ClientInputMap["ArtifactVersionCreate"] & { readonly id: string },
+      options: { readonly idempotencyKey: string; readonly version: number },
+    ) => Promise<ApiResult<ArtifactVersionResponse>>;
     readonly uploadLimits: (
       organizationId: string,
       signal?: AbortSignal,
@@ -2394,6 +2413,11 @@ export type BakeryApiClient = {
     readonly runId: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<RunRequestsResponse>>;
+  readonly readRunMedia: (options: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RunMediaResponse>>;
   readonly readStepGiven: (options: {
     readonly organizationId: string;
     readonly runId: string;
@@ -3572,9 +3596,17 @@ export function toApiFailure(error: unknown): ApiFailure {
     if (error.kind === "protocol") {
       return { kind: "invalid-response", status: error.status ?? 0 };
     }
-    return { kind: "network" };
+    return error.kind === "digest-mismatch"
+      ? { kind: "network", digestMismatch: true }
+      : { kind: "network" };
   }
   return { kind: "network" };
+}
+
+export function isUnverifiedAnswer(failure: ApiFailure): boolean {
+  if (failure.kind === "network") return failure.digestMismatch === true;
+  return failure.kind === "invalid-response" && failure.status >= 200 &&
+    failure.status < 300;
 }
 
 export type AuthProblemCode =
@@ -5010,7 +5042,42 @@ export function createBakeryApiClient({
         return url.href;
       },
     },
+    taskTargets: {
+      async read(org, taskId, signal) {
+        const scoped = createBakeryClient({
+          baseUrl,
+          fetch: fetchImpl,
+          getContext: () => ({ organizationId: org }),
+        });
+        try {
+          return {
+            ok: true,
+            data: await scoped.actions["taskTargets.get"]({ id: taskId }, {
+              signal,
+            }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
     files: {
+      createArtifact(org, input, options) {
+        return filesCall(
+          org,
+          (scoped) => scoped.actions["artifacts.create"](input, options),
+        );
+      },
+      publishUpload(org, input, options) {
+        return filesCall(
+          org,
+          (scoped) =>
+            scoped.actions["artifactVersions.create"](input, {
+              idempotencyKey: options.idempotencyKey,
+              ifMatch: versionEtag(options.version),
+            }),
+        );
+      },
       uploadLimits(org, signal) {
         return filesCall(
           org,
@@ -7987,6 +8054,24 @@ export function createBakeryApiClient({
             idempotencyKey: options.idempotencyKey,
             signal: options.signal,
           },
+        );
+        if (data.runId !== options.runId) {
+          throw new ApiTransportError("protocol", 200);
+        }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async readRunMedia(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["runs.media"](
+          { id: options.runId },
+          { signal: options.signal },
         );
         if (data.runId !== options.runId) {
           throw new ApiTransportError("protocol", 200);

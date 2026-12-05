@@ -89,6 +89,7 @@ type AvailabilityBody = {
   status: string;
   reasons: string[];
   minimumBudgetLimitUsd: string | null;
+  availableBudgetUsd?: string;
 };
 type PresetsPage = {
   items: Array<{ id: string; availability: AvailabilityBody | null }>;
@@ -461,6 +462,7 @@ function registerAvailabilityCases(): void {
         status: "setup_required",
         reasons: ["budget_below_reservation"],
         minimumBudgetLimitUsd: "16",
+        availableBudgetUsd: "12",
       });
       // A single agent reservation of 5 would pass fixed-coding's 5.00 default
       // but the reviewed minimum is the whole path, so 20 is reported.

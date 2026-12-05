@@ -11,8 +11,10 @@ const PROJECTS_REASONS: ReadonlySet<TaskComposerSetupReason> = new Set([
   "no_active_profile",
 ]);
 
+export const VIDEO_PRESET_ID = "video-factory";
+
 export function isRepositoryFreePreset(presetId: string): boolean {
-  return presetId === "content-factory";
+  return presetId === "content-factory" || presetId === VIDEO_PRESET_ID;
 }
 
 /** Every availability reason the contract defines, each with its own copy. */
@@ -35,6 +37,8 @@ export const SETUP_REASONS: readonly TaskComposerSetupReason[] = [
   "default_reviewer_agent_unusable",
   "budget_below_reservation",
   "budget_policy_unavailable",
+  "media_connection_missing",
+  "media_connection_ambiguous",
 ];
 
 /** Display copy for a code-owned preset id; an unknown id shows its id. */
@@ -75,9 +79,30 @@ export function presetCopy(t: Translator, id: string) {
         title: t("tasks.preset.contentFactory.title"),
         description: t("tasks.preset.contentFactory.description"),
       };
+    case "video-factory":
+      return {
+        title: t("tasks.preset.videoFactory.title"),
+        description: t("tasks.preset.videoFactory.description"),
+      };
     default:
       return { title: id, description: undefined };
   }
+}
+
+type TargetSaves = Readonly<
+  { name: string; revision: number; currentRevision: number }
+>;
+
+function targetNote(
+  t: Translator,
+  { name, revision, currentRevision }: TargetSaves,
+): string {
+  return revision < currentRevision
+    ? t("tasks.composer.target.olderNote", { name, number: revision })
+    : t("tasks.composer.target.startNote", {
+      name,
+      number: currentRevision + 1,
+    });
 }
 
 export function composerLabels(
@@ -85,7 +110,10 @@ export function composerLabels(
   /** The smallest budget that works, already formatted, when the server says. */
   minimumBudget: string | null = null,
   repositoryFree = false,
+  target: Readonly<{ saves: TargetSaves | null }> | null = null,
+  videoBudget: string | null = null,
 ): TaskComposerLabels {
+  const video = videoBudget !== null;
   return {
     heading: t("tasks.composer.heading"),
     repository: t("tasks.composer.repository"),
@@ -102,11 +130,21 @@ export function composerLabels(
       maintenance: t("tasks.composer.taskType.maintenance"),
     },
     description: t("tasks.composer.description"),
-    brief: t("tasks.composer.brief"),
-    briefHint: t("tasks.composer.briefHint"),
-    briefStartNote: t("tasks.composer.briefStartNote"),
+    brief: target !== null
+      ? t("tasks.composer.target.brief")
+      : t(video ? "tasks.composer.videoBrief" : "tasks.composer.brief"),
+    briefHint: target !== null
+      ? t("tasks.composer.target.briefHint")
+      : t(video ? "tasks.composer.videoBriefHint" : "tasks.composer.briefHint"),
+    briefStartNote: target?.saves ? targetNote(t, target.saves) : t(
+      video
+        ? "tasks.composer.videoBriefStartNote"
+        : "tasks.composer.briefStartNote",
+    ),
     budget: t("tasks.composer.budget"),
-    budgetHint: t("tasks.composer.budgetHint"),
+    budgetHint: video
+      ? t("tasks.composer.videoBudgetHint", { max: videoBudget })
+      : t("tasks.composer.budgetHint"),
     submit: t("tasks.composer.submit"),
     submitTask: t("tasks.composer.submitTask"),
     submitting: t("tasks.composer.submitting"),

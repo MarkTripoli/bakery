@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bakery — Delivery</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="assets/theme.js"></script>
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<div class="app-shell" id="appShell">
+  <main class="page">
+    <header class="page-header">
+      <div class="breadcrumb">Delivery</div>
+      <div class="header-right" data-state-hide><div class="seg" role="tablist" aria-label="View">
+        <button type="button" class="active" data-tab="now">In progress</button><button type="button" data-tab="history">History</button>
+      </div></div>
+    </header>
+    <div class="page-scroll"><div class="page-inner" data-state-region>
+      <section data-pane="now">
+        <h1 class="page-title" id="nowTitle">2 releases in progress</h1>
+        <p class="page-sub">Each release merges pull requests into <span class="mono">main</span>. Checks and verdicts count only for the exact commit shown.</p>
+        <div class="list" id="nowList"></div>
+      </section>
+      <section data-pane="history" hidden>
+        <h1 class="page-title">History</h1>
+        <p class="page-sub">What merged, who approved it and at which commit.</p>
+        <div class="table-wrap"><table class="table stack">
+          <thead><tr><th>Task</th><th>Commit</th><th>Approved by</th><th>Result</th><th>When</th></tr></thead>
+          <tbody id="histBody"></tbody>
+        </table></div>
+      </section>
+    </div></div>
+  </main>
+</div>
+<style>
+.rel-row { align-items: flex-start; }
+.rel-row .chev { transition: transform 140ms ease; margin-top: 2px; }
+.rel-row[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.rel-body { padding: 6px 8px 22px 34px; border-bottom: 1px solid var(--border-hairline); }
+.rel-body h3 { margin: 16px 0 6px; font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+.rel-body h3:first-child { margin-top: 4px; }
+.blocker { padding: 10px 12px; border-radius: var(--radius-md); background: var(--bg-amber-soft); font-size: 12.5px; color: var(--ink-secondary); }
+.blocker.danger { background: var(--bg-danger-soft); }
+.blocker strong { color: var(--ink-strong); font-weight: 500; }
+.kv { display: grid; grid-template-columns: 190px 1fr; gap: 6px 12px; font-size: 12.5px; }
+.kv dt { color: var(--ink-muted); }
+.kv dd { margin: 0; color: var(--ink-secondary); }
+.check-line { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-secondary); padding: 3px 0; }
+.check-line .mono { color: var(--ink-muted); font-size: 11px; margin-left: auto; }
+.stale { text-decoration: line-through; color: var(--ink-ghost); }
+.rel-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+@media (max-width: 760px) { .page-header { height: auto; min-height: 52px; padding: 8px 14px; } .rel-body { padding-left: 8px; } .kv { grid-template-columns: 1fr; gap: 0 0; } .kv dd { margin-bottom: 8px; } .check-line .mono { display: none; } }
+</style>
+<script src="assets/shell.js"></script>
+<script>
+BK.mount({ active: 'delivery',
+  commands: [{ label: 'Show delivery history', run: function () { var b = document.querySelector('[data-tab="history"]'); if (b) b.click(); } }],
+  states: {
+    empty: { title: 'Nothing is being released', body: 'When a task’s pull requests are ready to merge, they show here with their checks and approvals.', action: 'See tasks', href: 'tasks.html' },
+    error: { title: 'Delivery didn’t load', body: 'Bakery could not read release status. Nothing was merged or changed.' },
+    denied: { title: 'You can’t see releases', body: 'Your role cannot view delivery for these repositories. Ask an organization owner for access.' }
+  } });
+(function () {
+  if (BK.state) return;
+  var R = [
+    { id: 'BK-482', title: 'Add Apple Pay to checkout', sha: '9f3c1ab', msg: 'Add idempotency key on payment retry', prs: 'payments-api #218, storefront #94', state: ['amber', 'Waiting for approval'],
+      checks: [['green', 'Unit and integration tests (214)'], ['green', 'Type check and lint'], ['green', 'Browser checks on storefront'], ['green', '11 more checks']],
+      verdicts: [['green', 'Reviewer (Claude Opus 5.5)', 'Approve. Retry path is idempotent.'], ['green', 'QA (Claude Sonnet 5.5)', 'Pass. 3 screenshots and a recording.']],
+      blocker: { kind: '', what: 'Rule “Require approval before merge”. Touches payment capture.', who: 'Sam Rivera (owner) or Priya Nair (admin) can approve.' }, primary: 'approve' },
+    { id: 'BK-470', title: 'Upgrade the payments SDK', sha: 'c41e08d', msg: 'Bump payments SDK to 9.2', prs: 'payments-api #221', state: ['red', 'Blocked by a failing check'],
+      checks: [['red', 'Unit and integration tests: 2 of 198 failed'], ['green', 'Type check and lint'], ['green', 'Dependency audit']],
+      verdicts: [['muted', 'Reviewer (Claude Opus 5.5)', 'Not run yet. Waits for checks to pass.']],
+      stale: 'Earlier pass at 7b2d9e0 no longer counts: the commit changed.',
+      blocker: { kind: 'danger', what: 'refund_test: “currency rounding mismatch”. The Developer agent is fixing it now.', who: 'No one needs to act. Marcus Lee (task owner) can stop it.' }, primary: 'task' }
+  ];
+  var H = [['BK-475', 'Rotate webhook signing keys', 'a17c3f2', 'Sam Rivera', ['green', 'Merged'], 'Today 10:42'], ['BK-468', 'Retry failed webhook deliveries', '5d0b7e1', 'Priya Nair', ['green', 'Merged'], 'Yesterday'], ['BK-466', 'Show order notes to support', '8e22a9c', 'Marcus Lee', ['muted', 'Closed without merging'], 'Dec 1'], ['BK-461', 'Faster product search', '3c9f1d4', 'Sam Rivera', ['green', 'Merged'], 'Nov 30']];
+  function ico(c) { return c === 'green' ? '<span class="ico-green" data-icon="check"></span>' : c === 'red' ? '<span class="ico-red" data-icon="fail"></span>' : c === 'amber' ? '<span class="ico-amber" data-icon="wait"></span>' : '<span class="ico-muted" data-icon="clock"></span>'; }
+  var list = document.getElementById('nowList');
+  function render() {
+    document.getElementById('nowTitle').textContent = R.length === 1 ? '1 release in progress' : R.length + ' releases in progress';
+    if (!R.length) { list.innerHTML = '<div class="empty-state"><div class="empty-icon" data-icon="tick"></div><h2>Nothing waiting to release</h2><p>Everything approved has merged.</p><button type="button" class="btn btn-secondary" data-tab-go="history">See history</button></div>'; BK.hydrate(list); return; }
+    list.innerHTML = R.map(function (r, k) {
+      var act = r.primary === 'approve' ? '<button type="button" class="btn btn-primary" data-approve="' + k + '">Approve and merge</button><a class="btn btn-quiet" href="tasks.html?task=' + r.id + '">Open task</a>' : '<a class="btn btn-secondary" href="tasks.html?task=' + r.id + '">Open task</a>';
+      return '<button type="button" class="row rel-row" aria-expanded="' + (k === 0) + '" data-k="' + k + '"><span class="ico-muted chev" data-icon="chevron"></span><div class="row-main"><div class="row-title">' + r.title + '</div><div class="row-sub">' + r.id + ' · ' + r.prs + ' · <span class="mono">' + r.sha + '</span></div></div><div class="row-meta"><span class="status"><span class="dot ' + r.state[0] + '"></span>' + r.state[1] + '</span></div></button>'
+        + '<div class="rel-body" id="rb' + k + '"' + (k === 0 ? '' : ' hidden') + '>'
+        + '<h3>What blocks it</h3><div class="blocker ' + r.blocker.kind + '"><strong>' + r.blocker.what + '</strong><br>' + r.blocker.who + '</div>'
+        + '<h3>Checks on <span class="mono">' + r.sha + '</span> “' + r.msg + '”</h3>' + r.checks.map(function (c) { return '<div class="check-line">' + ico(c[0]) + c[1] + '<span class="mono">' + r.sha + '</span></div>'; }).join('')
+        + (r.stale ? '<p class="help stale-note" style="margin:6px 0 0"><span class="stale mono">7b2d9e0</span> ' + r.stale + '</p>' : '')
+        + '<h3>Verdicts</h3><dl class="kv">' + r.verdicts.map(function (v) { return '<dt>' + v[1] + '</dt><dd>' + v[2] + '</dd>'; }).join('') + '</dl>'
+        + '<div class="rel-actions">' + act + '</div></div>';
+    }).join('');
+    BK.hydrate(list);
+  }
+  function renderHist() {
+    document.getElementById('histBody').innerHTML = H.map(function (h) { return '<tr tabindex="0" data-task="' + h[0] + '"><td class="primary">' + h[1] + ' <span class="muted">' + h[0] + '</span></td><td class="mono">' + h[2] + '</td><td>' + h[3] + '</td><td><span class="status"><span class="dot ' + (h[4][0] === 'muted' ? '' : h[4][0]) + '"></span>' + h[4][1] + '</span></td><td>' + h[5] + '</td></tr>'; }).join('');
+  }
+  render(); renderHist();
+  function tab(name) { document.querySelectorAll('[data-pane]').forEach(function (p) { p.hidden = p.dataset.pane !== name; }); document.querySelectorAll('[data-tab]').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === name); }); }
+  document.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab(b.dataset.tab); }); });
+  if (new URLSearchParams(location.search).get('view') === 'history') tab('history');
+  list.addEventListener('click', function (e) {
+    var g = e.target.closest('[data-tab-go]'); if (g) { tab(g.dataset.tabGo); return; }
+    var a = e.target.closest('[data-approve]');
+    if (a) {
+      var r = R[+a.dataset.approve];
+      BK.confirm({ title: 'Approve ' + r.id + '?', body: 'Approving merges pull requests ' + r.prs + ' at commit ' + r.sha + ' into main. A new commit would need approval again.', ok: 'Approve and merge' }).then(function (yes) {
+        if (!yes) return; R.splice(+a.dataset.approve, 1); H.unshift([r.id, r.title, r.sha, 'Sam Rivera', ['green', 'Merged'], 'Just now']); render(); renderHist(); BK.toast('Approved. Merging ' + r.id + '.', 'See history', function () { tab('history'); });
+      });
+      return;
+    }
+    var row = e.target.closest('.rel-row'); if (!row) return;
+    var body = document.getElementById('rb' + row.dataset.k); body.hidden = !body.hidden; row.setAttribute('aria-expanded', String(!body.hidden));
+  });
+  document.getElementById('histBody').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-task]'); if (tr) location.href = 'tasks.html?task=' + tr.dataset.task; });
+  BK.listKeys('.rel-row', function (r) { r.click(); });
+})();
+</script>
+</body>
+</html>

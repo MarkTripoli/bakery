@@ -15,6 +15,7 @@ export type TeamSeatRow = {
   readonly filledBy: string;
   readonly handsTo: string;
   readonly onlyAfter: string;
+  readonly capacity: string | undefined;
   readonly entry: boolean;
 };
 
@@ -71,6 +72,28 @@ export function onlyAfter(
   );
 }
 
+export function capacityLine(
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  return seat.capacity === undefined ? undefined : say(
+    translate,
+    "library.editor.team.capacityLine",
+    { max: seat.capacity },
+  );
+}
+
+export function capacityInline(
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  return seat.capacity === undefined ? undefined : say(
+    translate,
+    "library.editor.team.capacityInline",
+    { max: seat.capacity },
+  );
+}
+
 export function seatGateLine(
   route: TreeRoute,
   seat: TreeSeat,
@@ -78,11 +101,16 @@ export function seatGateLine(
   locale: SupportedLocale,
 ): string | undefined {
   const gate = gateOf(route, seat.id);
-  return gate === undefined ? undefined : say(
-    translate,
-    "library.editor.team.seatGated",
-    { seats: gateSeats(route, gate, translate, locale) },
-  );
+  const capacity = capacityLine(seat, translate);
+  if (capacity === undefined) {
+    return gate === undefined ? undefined : say(
+      translate,
+      "library.editor.team.seatGated",
+      { seats: gateSeats(route, gate, translate, locale) },
+    );
+  }
+  const after = onlyAfter(route, seat.id, translate, locale);
+  return after === undefined ? capacity : `${capacity} · ${after}`;
 }
 
 export function teamTitle(route: TreeRoute, translate: Say): string {
@@ -188,6 +216,7 @@ export function teamSeatRows(
       : seat.handsTo.map((target) => targetName(route, target, translate))
         .join(", "),
     onlyAfter: gateCell(route, seat.id, translate, locale),
+    capacity: capacityLine(seat, translate),
     entry: seat.id === route.entry,
   }));
 }

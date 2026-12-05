@@ -75,6 +75,7 @@ export type TreeSeat = {
   readonly id: string;
   readonly step: TreeStep;
   readonly handsTo: readonly string[];
+  readonly capacity?: number;
   readonly workflow?: string;
 };
 
@@ -621,6 +622,9 @@ function routeOf(node: Record<string, unknown>): TreeRoute {
           ...presentation(body),
         },
         handsTo: names(seat.handsTo),
+        ...(wholeOrNull(seat.capacity) === null
+          ? {}
+          : { capacity: wholeOrNull(seat.capacity)! }),
         ...(body.call === undefined ? {} : { workflow }),
       }];
     },

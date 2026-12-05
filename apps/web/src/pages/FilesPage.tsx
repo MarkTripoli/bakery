@@ -31,11 +31,14 @@ import {
 import {
   filesHref,
   isOwnFolder,
+  kindText,
   rootNameKey,
   rootNoteKey,
   sizeParts,
 } from "./files/files-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
+import { unplacedStepTitle } from "./task-timeline.ts";
+import { durationText } from "./media-format.ts";
 import { chooseFiles } from "./files/choose-files.ts";
 import { DropArea } from "./files/DropArea.tsx";
 import { UploadList } from "./files/UploadList.tsx";
@@ -245,6 +248,17 @@ function StorageFilesPage({ path }: { readonly path: string }) {
         </UI.Link>
       );
 
+  const isVideo = (item: StorageFolderItem) =>
+    item.kind === "file" && item.mediaType?.startsWith("video/") === true;
+  const named = (item: StorageFolderItem) =>
+    isVideo(item)
+      ? (
+        <UI.Inline gap="compact" data-line="media">
+          <UI.MediaPoster />
+          {name(item)}
+        </UI.Inline>
+      )
+      : name(item);
   const size = (item: StorageFolderItem) => {
     if (item.kind === "folder" || item.sizeBytes === null) {
       return translate("files.size.none");
@@ -580,7 +594,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                           data-entry-id={row.id}
                         >
                           <UI.StackedRow
-                            title={name(row)}
+                            title={named(row)}
                             titleLines="clamp"
                             status={savedBadge(row)}
                           >
@@ -593,7 +607,20 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                                 : [
                                   row.kind === "folder"
                                     ? translate("files.kind.folder")
-                                    : row.kindName ?? "",
+                                    : row.kindName
+                                    ? kindText(row.kindName, translate)
+                                    : "",
+                                  row.durationMs === null ||
+                                    row.durationMs === undefined
+                                    ? ""
+                                    : durationText(row.durationMs),
+                                  row.madeByStepKey === null ||
+                                    row.madeByStepKey === undefined
+                                    ? ""
+                                    : unplacedStepTitle(
+                                      translate,
+                                      row.madeByStepKey,
+                                    ),
                                   row.kind === "file" ? size(row) : "",
                                   formatDate(new Date(row.updatedAt), locale, {
                                     dateStyle: "medium",
@@ -647,31 +674,63 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                         : [
                           {
                             id: "name",
-                            width: "46%",
                             header: translate("files.table.name"),
                             cell: (row) => (
                               <UI.Inline gap="compact">
-                                {name(row)}
+                                {named(row)}
                                 {savedBadge(row)}
                               </UI.Inline>
                             ),
                           },
                           {
                             id: "kind",
+                            width: rows.some(isVideo) ? "12%" : "20%",
                             header: translate("files.table.kind"),
                             cell: (row) =>
                               row.kind === "folder"
                                 ? translate("files.kind.folder")
-                                : row.kindName ?? translate("files.kind.none"),
+                                : row.kindName
+                                ? kindText(row.kindName, translate)
+                                : translate("files.kind.none"),
                           },
+                          ...(rows.some(isVideo)
+                            ? [
+                              {
+                                id: "duration",
+                                width: "10%",
+                                header: translate("files.table.duration"),
+                                cell: (row: StorageFolderItem) =>
+                                  row.durationMs === null ||
+                                    row.durationMs === undefined
+                                    ? ""
+                                    : durationText(row.durationMs),
+                              },
+                              {
+                                id: "madeBy",
+                                width: "16%",
+                                header: translate("files.table.madeBy"),
+                                cell: (row: StorageFolderItem) =>
+                                  row.madeByStepKey === null ||
+                                    row.madeByStepKey === undefined
+                                    ? ""
+                                    : unplacedStepTitle(
+                                      translate,
+                                      row.madeByStepKey,
+                                    ),
+                              },
+                            ]
+                            : []),
                           {
                             id: "size",
+                            width: rows.some(isVideo) ? "10%" : "14%",
                             align: "end",
                             header: translate("files.table.size"),
                             cell: size,
                           },
                           {
                             id: "changed",
+                            width: "8.5rem",
+                            nowrap: true,
                             header: translate("files.table.changed"),
                             cell: (row) =>
                               formatDate(new Date(row.updatedAt), locale, {

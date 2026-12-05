@@ -77,6 +77,7 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "action_files_invalid",
     "action_workspace_invalid",
     "action_workspace_reviewer_write",
+    "review_input_forbidden",
     "action_files_write_needs_grant",
     "action_sealed_invalid",
     "action_sealed_conflicts_files",
@@ -256,6 +257,8 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "The workspace is not an object with a lower-case name and an access of read or write.",
   action_workspace_reviewer_write:
     "A reviewer step reads its workspace and never writes it, so declare access read.",
+  review_input_forbidden:
+    "A reviewer step is never given a writers-only document, so remove this input or review a document anyone may read.",
   action_sealed_invalid: "The sealed field is true or false.",
   action_sealed_conflicts_files:
     "A sealed step reads only inputs and writes only outputs; a files section naming anything else contradicts it, so remove one of them.",
@@ -309,7 +312,7 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
   parallel_lanes_workspace_write:
     "Only one parallel lane can write to the workspace. Narrow this step's files.write, or set the parallel step's maxConcurrency to 1. A step with no files section writes the workspace.",
   route_shape_invalid:
-    "A route needs a route object with entry, maxHops, exits and seats, and each seat needs an id, handsTo and uses.",
+    "A route needs a route object with entry, maxHops, exits and seats, and each seat needs an id, handsTo and uses; a seat capacity, when given, is a whole number from 1 to 8.",
   route_max_hops_invalid:
     "The route maxHops must be a whole number from 1 to 50.",
   route_ping_pong_invalid:

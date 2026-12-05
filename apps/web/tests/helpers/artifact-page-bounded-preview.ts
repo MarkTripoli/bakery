@@ -11,7 +11,9 @@ const MIB = 1_048_576;
 function contentRequests(page: import("@playwright/test").Page): string[] {
   const urls: string[] = [];
   page.on("request", (request) => {
-    if (request.url().includes("/content")) urls.push(request.url());
+    if (/\/v1\/artifact-versions\/[^/]+\/content/.test(request.url())) {
+      urls.push(request.url());
+    }
   });
   return urls;
 }

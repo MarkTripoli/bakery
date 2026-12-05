@@ -116,7 +116,8 @@ export async function commitArtifactVersion(
         grantId: string;
         assertAuthority: () => Promise<void>;
       }
-      | { kind: "human" };
+      | { kind: "human" }
+      | { kind: "engine" };
     publicationSource?: PublicationSource;
     traceId?: string;
     documentKind?: string;
@@ -365,7 +366,9 @@ export async function commitArtifactVersion(
       ],
     );
   if (promoted.rowCount !== 1) {
-    if (promotion.kind !== "human") await promotion.assertAuthority();
+    if (promotion.kind === "worker" || promotion.kind === "execution-output") {
+      await promotion.assertAuthority();
+    }
     throw new StandardError({ code: "PRECONDITION_FAILED" });
   }
   // A staged version is not current yet: the probe runner reconciles when it

@@ -14,7 +14,12 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadingArea } from "../../shell/offline-read.tsx";
-import { searchPlace, sizeParts } from "./files-state.ts";
+import {
+  kindText,
+  searchPlace,
+  sentenceCased,
+  sizeParts,
+} from "./files-state.ts";
 
 export const MEDIA_GROUPS = [
   "text",
@@ -93,9 +98,11 @@ export function FileSearchControls(
     state.kind !== undefined &&
     !kindOptions.some((option) => option.value === state.kind)
   ) {
-    kindOptions.push({ value: state.kind, label: state.kind });
+    kindOptions.push({
+      value: state.kind,
+      label: kindText(state.kind, translate),
+    });
   }
-  const factName = (key: string) => key.charAt(0).toUpperCase() + key.slice(1);
   const factOptions: { value: string; label: string }[] = [
     { value: "", label: translate("files.search.fact.any") },
   ];
@@ -105,7 +112,7 @@ export function FileSearchControls(
     factOptions.push({
       value,
       label: translate("files.search.fact.is", {
-        name: factName(fact.key),
+        name: sentenceCased(fact.key),
         value: fact.value,
       }),
     });
@@ -366,15 +373,6 @@ export function FileSearchControls(
   );
 }
 
-/** The catalog kinds the Library copy names, which have words of their own. */
-const LIBRARY_KINDS: readonly string[] = [
-  "skill",
-  "agent",
-  "workflow",
-  "kind",
-  "package",
-];
-
 /**
  * Where a Library hit opens: its own page for a workflow or an agent, which is
  * what the folder table opens too. Any other hit has no page of its own and
@@ -486,14 +484,10 @@ export function FileSearchResults(
       }),
     });
   };
-  const kindName = (hit: FileSearchHit) => {
-    if (hit.source === "files") {
-      return hit.kind === "file" ? translate("files.kind.none") : hit.kind;
-    }
-    return LIBRARY_KINDS.includes(hit.kind)
-      ? translate(`files.library.kind.${hit.kind}` as never)
-      : hit.kind;
-  };
+  const kindName = (hit: FileSearchHit) =>
+    hit.source === "files" && hit.kind === "file"
+      ? translate("files.kind.none")
+      : kindText(hit.kind, translate);
   const where = (hit: FileSearchHit) =>
     hit.source === "library"
       ? translate("files.search.library")

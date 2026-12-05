@@ -299,6 +299,7 @@ export function createBrokerWithProfiles(
     rawInput: unknown,
     allowed?: readonly Readonly<{ id: string; version: number }>[],
     callerSignal?: AbortSignal,
+    onSend?: () => Promise<void>,
   ): Promise<unknown> {
     // 1. The connection's generation BEFORE the snapshot is read. The snapshot
     // authorizes the whole request, including the resource and the ids a token
@@ -511,6 +512,7 @@ export function createBrokerWithProfiles(
     }
     if (body !== undefined) headers.set("content-type", "application/json");
     headers.set("authorization", `Bearer ${credential}`);
+    await onSend?.();
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), deadlineMs);
@@ -589,10 +591,19 @@ export function createBrokerWithProfiles(
     rawInput: unknown,
     allowed?: readonly Readonly<{ id: string; version: number }>[],
     callerSignal?: AbortSignal,
+    onSend?: () => Promise<void>,
   ): Promise<unknown> {
     const phase: RequestPhase = { stage: "pre" };
     try {
-      return await send(phase, bound, ref, rawInput, allowed, callerSignal);
+      return await send(
+        phase,
+        bound,
+        ref,
+        rawInput,
+        allowed,
+        callerSignal,
+        onSend,
+      );
     } catch (error) {
       if (phase.stage !== "sent" && providerFailureClass(error) === undefined) {
         markProviderFailure(error, {
