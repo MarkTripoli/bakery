@@ -25,10 +25,14 @@ const GATES = [
   { to: "reviewer", after: ["writer"] },
 ];
 
+const capacityOf = (id: string, capacities: Readonly<Record<string, number>>) =>
+  capacities[id] === undefined ? {} : { capacity: capacities[id] };
+
 async function editor(
   page: Page,
   reviewerUses: string,
   gates: typeof GATES | undefined = undefined,
+  capacities: Readonly<Record<string, number>> = {},
 ) {
   await libraryFixture(page, {
     workflows: [{ ...WORKFLOW }],
@@ -45,7 +49,14 @@ async function editor(
           maxHops: 4,
           exits: ["done"],
           ...(gates === undefined ? {} : { gates }),
-          seats: [WRITER, { ...REVIEWER, uses: reviewerUses }],
+          seats: [
+            { ...WRITER, ...capacityOf("writer", capacities) },
+            {
+              ...REVIEWER,
+              uses: reviewerUses,
+              ...capacityOf("reviewer", capacities),
+            },
+          ],
         },
       }],
     }],
@@ -181,5 +192,50 @@ test("a team without gates adds no Only after column", async ({ page }) => {
   ).toBeVisible();
   await expect(
     page.getByText("sends it to the first seat still owed a turn"),
+  ).toHaveCount(0);
+});
+
+test("a seat limit reads up to n at once on the box, the panel and the outline", async ({ page }) => {
+  await editor(page, "agent.freeform", GATES, { writer: 3, reviewer: 2 });
+  const outline = page.viewportSize()!.width <= 700;
+  if (outline) {
+    await expect(
+      page.getByText("· up to 3 at once").locator("visible=true").first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText("only after Writer · up to 2 at once").locator(
+        "visible=true",
+      ).first(),
+    ).toBeVisible();
+  } else {
+    await expect(
+      page.getByText("Up to 3 at once", { exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Up to 2 at once · only after Writer", { exact: true })
+        .first(),
+    ).toBeVisible();
+  }
+  await page.getByText("Team: Draft and review").first().click();
+  await expect(page.locator("tr[data-seat='writer']")).toContainText(
+    "Up to 3 at once",
+  );
+  await expect(page.locator("tr[data-seat='reviewer']")).toContainText(
+    "Up to 2 at once",
+  );
+  await expect(
+    page.getByRole("button", { name: "About seat limits" }).locator(
+      "visible=true",
+    ).first(),
+  ).toBeVisible();
+  await still(page, "team-seat-limits");
+});
+
+test("a team with no seat limit says nothing about places", async ({ page }) => {
+  await editor(page, "agent.freeform", GATES);
+  await page.getByText("Team: Draft and review").first().click();
+  await expect(page.getByText("at once")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "About seat limits" }),
   ).toHaveCount(0);
 });

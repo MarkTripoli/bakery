@@ -14,7 +14,11 @@ export type StageId =
   | "review"
   | "draft"
   | "approve"
-  | "publish";
+  | "publish"
+  | "script"
+  | "storyboard"
+  | "scenes"
+  | "cut";
 export type StageWait = "human_approval" | "automatic";
 
 const BUILD_STAGES: readonly StageId[] = [
@@ -35,8 +39,44 @@ export function isContentTask(task: TaskResponse): boolean {
   return task.taskType === CONTENT_TASK_TYPE;
 }
 
-export function stagesOf(task: TaskResponse): readonly StageId[] {
+const VIDEO_STAGES: readonly StageId[] = [
+  "script",
+  "storyboard",
+  "scenes",
+  "cut",
+  "approve",
+  "publish",
+];
+
+export function stagesOf(
+  task: TaskResponse,
+  video = false,
+): readonly StageId[] {
+  if (video) return VIDEO_STAGES;
   return isContentTask(task) ? CONTENT_STAGES : BUILD_STAGES;
+}
+
+function isVideoStage(key: string): key is StageId {
+  return (VIDEO_STAGES as readonly string[]).includes(key);
+}
+
+export function videoStage(
+  stages: readonly Readonly<{ key: string; state: string }>[],
+  stopped = false,
+): StageId | null {
+  if (stopped) return null;
+  const known = stages.flatMap((stage) =>
+    isVideoStage(stage.key) ? [{ key: stage.key, state: stage.state }] : []
+  );
+  if (known.length > 0 && known.every((stage) => stage.state === "done")) {
+    return null;
+  }
+  const live = known.find((stage) =>
+    stage.state === "running" || stage.state === "failed"
+  );
+  if (live !== undefined) return live.key;
+  const done = known.filter((stage) => stage.state === "done").at(-1);
+  return done?.key ?? "script";
 }
 
 export function contentStage(

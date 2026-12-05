@@ -1,6 +1,8 @@
 import { assertEquals } from "@std/assert";
 import { createTranslator } from "../../packages/i18n/src/index.ts";
 import {
+  capacityInline,
+  capacityLine,
   exitsLine,
   filledBy,
   handsToLine,
@@ -160,6 +162,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       filledBy: "Agent: Ada",
       handsTo: "Reviewer",
       onlyAfter: "—",
+      capacity: undefined,
       entry: true,
     },
     {
@@ -168,6 +171,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       filledBy: "Agent: Reviewer",
       handsTo: "Writer, done",
       onlyAfter: "—",
+      capacity: undefined,
       entry: false,
     },
     {
@@ -176,6 +180,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       filledBy: "Person: Editor",
       handsTo: "dropped",
       onlyAfter: "—",
+      capacity: undefined,
       entry: false,
     },
     {
@@ -184,6 +189,7 @@ Deno.test("the side panel lists seats, exits and limits", () => {
       filledBy: "Agent: Helper",
       handsTo: "Doesn't hand on",
       onlyAfter: "—",
+      capacity: undefined,
       entry: false,
     },
   ]);
@@ -288,4 +294,57 @@ Deno.test("the side panel adds an Only after column and says what a gate does", 
     "If a seat hands work on too early, Bakery sends it to the first seat still owed a turn.",
   );
   assertEquals(teamLimitLines(routeOf(authored), say).length, 3);
+});
+
+Deno.test("a seat's limit reads up to n at once, alone or beside its gate", () => {
+  const route = routeOf({
+    ...authored,
+    gates: [{ to: "reviewer", after: ["writer"] }],
+    seats: authored.seats.map((seat) =>
+      seat.id === "writer"
+        ? { ...seat, capacity: 3 }
+        : seat.id === "reviewer"
+        ? { ...seat, capacity: 2 }
+        : seat
+    ),
+  });
+  const seat = (id: string) => route.seats.find((one) => one.id === id)!;
+  assertEquals(capacityLine(seat("writer"), say), "Up to 3 at once");
+  assertEquals(capacityInline(seat("writer"), say), "up to 3 at once");
+  assertEquals(
+    seatGateLine(route, seat("writer"), say, "en"),
+    "Up to 3 at once",
+  );
+  assertEquals(
+    seatGateLine(route, seat("reviewer"), say, "en"),
+    "Up to 2 at once · only after Writer",
+  );
+  assertEquals(capacityLine(seat("lead"), say), undefined);
+  assertEquals(seatGateLine(route, seat("lead"), say, "en"), undefined);
+  assertEquals(
+    teamSeatRows(route, say, "en").map((row) => [row.id, row.capacity]),
+    [
+      ["writer", "Up to 3 at once"],
+      ["reviewer", "Up to 2 at once"],
+      ["lead", undefined],
+      ["spare", undefined],
+    ],
+  );
+});
+
+Deno.test("a seat limit that is not a whole number from 1 is not drawn", () => {
+  const route = routeOf({
+    ...authored,
+    seats: authored.seats.map((seat, index) => ({
+      ...seat,
+      capacity: [0, 1.5, "3", 4][index],
+    })),
+  });
+  assertEquals(
+    route.seats.map((seat) => [seat.id, seat.capacity]),
+    [["writer", undefined], ["reviewer", undefined], ["lead", undefined], [
+      "spare",
+      4,
+    ]],
+  );
 });

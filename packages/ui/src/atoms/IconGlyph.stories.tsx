@@ -46,6 +46,7 @@ const glyphs: readonly IconGlyphName[] = [
   "close",
   "error",
   "offline",
+  "film",
 ];
 
 const BaseContract: StoryObj = {

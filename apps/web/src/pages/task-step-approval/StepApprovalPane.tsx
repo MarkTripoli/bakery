@@ -1,10 +1,10 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { stepPhrase } from "../task-timeline.ts";
 import { useApprovalDecision } from "../task-delivery/use-approval-decision.ts";
-import { approvalCopy } from "./approval-copy.ts";
+import { approvalCopy, approvalSubject } from "./approval-copy.ts";
 import {
   type Decision,
   decisionOf,
@@ -17,6 +17,13 @@ import {
 } from "./model.ts";
 import { SeatHandover } from "./SeatHandover.tsx";
 import { useStepApproval } from "./use-step-approval.ts";
+import { MediaCutPlayer } from "../task-media/MediaCutPlayer.tsx";
+import {
+  lastRecutRound,
+  RECUT_POLL_LIMIT_MS,
+  recuttingCut,
+} from "../task-media/recut-limit.ts";
+import { mediaUnreadable, useRunCut } from "../task-media/use-run-media.ts";
 
 type Asking = "request_changes" | "reject" | null;
 
@@ -38,7 +45,7 @@ export function StepApprovalPane(
     layout: "rail" | "sheet";
     online: boolean;
     onClose: () => void;
-    onDecided: (decision: Decision) => void;
+    onDecided: (decision: Decision, announcement: string | null) => void;
   },
 ) {
   const { translate: t, locale, timeZone } = useI18n();
@@ -56,16 +63,49 @@ export function StepApprovalPane(
   const [problems, setProblems] = useState<readonly HandoverProblem[]>([]);
   const approval = read.approval ?? read.latest;
   const route = read.approval?.route ?? null;
+  const open = read.approval !== null;
+  const cut = useRunCut(content ? runId : null);
+  const media = cut.media;
+  const videoRead = media.data;
+  const video = videoRead !== undefined || mediaUnreadable(media);
+  const cutNotLoaded = cut.load === "loading" || cut.load === "failed";
+  const [unplayable, setUnplayable] = useState<string | null>(null);
+  const [approveBlocked, setApproveBlocked] = useState(false);
+  const shownCut = videoRead?.cuts[0];
+  const staleCut = open && shownCut !== undefined && shownCut.decision !== null;
+  const recutting = open
+    ? staleCut ? shownCut.number + 1 : null
+    : recuttingCut(videoRead);
+  const cutUnplayable = shownCut !== undefined &&
+    unplayable === shownCut.artifactVersionId;
+  const refetchMedia = media.refetch;
+  const [pollRound, setPollRound] = useState(0);
+  const [pollGaveUp, setPollGaveUp] = useState(false);
+  useEffect(() => {
+    setPollGaveUp(false);
+    if (!staleCut) return;
+    void refetchMedia();
+    const timer = setInterval(() => void refetchMedia(), 1000);
+    const limit = setTimeout(() => {
+      clearInterval(timer);
+      setPollGaveUp(true);
+    }, RECUT_POLL_LIMIT_MS);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(limit);
+    };
+  }, [staleCut, refetchMedia, pollRound]);
+  const lastRound = videoRead !== undefined && lastRecutRound(videoRead);
   const copy = approvalCopy(
     t,
-    content,
+    approvalSubject(content, video),
     read.step ? stepPhrase(t, read.step) : stepName(null),
+    lastRound,
   );
   const title = route === null
     ? copy.title
     : t("tasks.seatHandover.title", { seat: route.seatTitle });
   const locked = phase === "deciding" || phase === "unknown";
-  const open = read.approval !== null;
   const mine = read.approval?.mayDecide === true;
   const timeOf = (iso: string) =>
     formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
@@ -73,7 +113,15 @@ export function StepApprovalPane(
     formatDate(new Date(iso), locale, { timeZone, dateStyle: "medium" });
   const send = async (choice: Decision, comment: string) => {
     const result = await decide(choice, comment);
-    if (result === "idle") onDecided(choice);
+    if (result !== "idle") return;
+    onDecided(
+      choice,
+      choice !== "request_changes" || shownCut === undefined
+        ? null
+        : lastRound
+        ? t("tasks.video.recutStopped")
+        : t("tasks.video.recutAnnounce", { next: shownCut.number + 1 }),
+    );
   };
   const handOver = async () => {
     if (route === null) return;
@@ -84,7 +132,7 @@ export function StepApprovalPane(
       to: target,
       summary: summary.trim(),
     });
-    if (result === "idle") onDecided("approve");
+    if (result === "idle") onDecided("approve", null);
   };
   const endsRun = route !== null &&
     handoverChoices(route).some((choice) =>
@@ -146,6 +194,8 @@ export function StepApprovalPane(
     }
     : phase === "conflict" || phase === "error"
     ? { tone: "error" as const, text: refusalText() }
+    : recutting !== null
+    ? null
     : earlier !== null
     ? { tone: "information" as const, text: refusalText() }
     : !mine && open
@@ -203,7 +253,42 @@ export function StepApprovalPane(
               }}
             />
           )
-          : approval && <UI.Text>{approval.prompt}</UI.Text>}
+          : null}
+        {approval && (route === null || !mine) && recutting === null && (
+          <UI.Text>{approval.prompt}</UI.Text>
+        )}
+        {recutting === null
+          ? null
+          : staleCut && pollGaveUp
+          ? (
+            <UI.Stack gap="compact">
+              <UI.InlineNotice tone="warning" data-recut-slow={recutting}>
+                {t("tasks.video.recutSlow", { number: recutting })}
+              </UI.InlineNotice>
+              <UI.Inline variant="actions">
+                <UI.Button
+                  variant="outline"
+                  onClick={() => setPollRound((round) => round + 1)}
+                >
+                  {t("tasks.video.checkAgain")}
+                </UI.Button>
+              </UI.Inline>
+            </UI.Stack>
+          )
+          : (
+            <UI.InlineNotice tone="information" data-recutting={recutting}>
+              {t("tasks.video.recutting", { next: recutting })}
+            </UI.InlineNotice>
+          )}
+        {content
+          ? (
+            <MediaCutPlayer
+              runId={runId}
+              nameOf={read.nameOf}
+              onPlayFailed={setUnplayable}
+            />
+          )
+          : null}
         <UI.Link
           href="#task-run-artifacts"
           variant="sentence"
@@ -226,11 +311,20 @@ export function StepApprovalPane(
       </UI.Stack>
     </UI.PaneSection>
   );
-  const footer = !open || !mine ? null : phase === "unknown"
+  const approve = () => {
+    if (cutUnplayable || (content && cutNotLoaded)) {
+      setApproveBlocked(true);
+      return;
+    }
+    void send("approve", "");
+  };
+  const footerButtons = !open || !mine || recutting !== null
+    ? null
+    : phase === "unknown"
     ? (
       <UI.Button
         disabled={!online}
-        onClick={() => void (route === null ? send("approve", "") : handOver())}
+        onClick={() => route === null ? approve() : void handOver()}
       >
         {t("tasks.stepApproval.retry")}
       </UI.Button>
@@ -241,8 +335,7 @@ export function StepApprovalPane(
           variant="primary"
           disabled={locked || !online}
           loading={phase === "deciding"}
-          onClick={() =>
-            void (route === null ? send("approve", "") : handOver())}
+          onClick={route === null ? approve : () => void handOver()}
         >
           {route === null
             ? t("tasks.stepApproval.approve")
@@ -266,6 +359,26 @@ export function StepApprovalPane(
         </UI.Button>
       </>
     );
+  const footer = footerButtons === null ? null : (
+    <UI.Stack gap="compact">
+      <UI.Inline variant="actions">{footerButtons}</UI.Inline>
+      {approveBlocked && cutUnplayable
+        ? (
+          <UI.Text variant="error" role="alert">
+            {t("tasks.video.approveNeedsPlayableCut")}
+          </UI.Text>
+        )
+        : approveBlocked && content && cutNotLoaded
+        ? (
+          <UI.Text variant="error" role="alert">
+            {cut.load === "failed"
+              ? t("tasks.video.approveNeedsLoadedCut")
+              : t("tasks.video.loading")}
+          </UI.Text>
+        )
+        : null}
+    </UI.Stack>
+  );
   const asksChanges = asking === "request_changes";
   const dialog = (
     <UI.AlertDialog
@@ -290,16 +403,14 @@ export function StepApprovalPane(
     >
       <UI.Stack gap="standard">
         <UI.Text>
-          {asksChanges ? t("tasks.stepApproval.changesBody") : copy.rejectBody}
+          {asksChanges ? copy.changesBody : copy.rejectBody}
         </UI.Text>
         <UI.Field
           htmlFor={`${id}-note`}
           label={asksChanges
-            ? t("tasks.stepApproval.changesField")
+            ? copy.changesField
             : t("tasks.stepApproval.rejectField")}
-          error={asksChanges && empty
-            ? t("tasks.stepApproval.changesRequired")
-            : undefined}
+          error={asksChanges && empty ? copy.changesRequired : undefined}
           variant="textarea"
         >
           <textarea
@@ -336,7 +447,7 @@ export function StepApprovalPane(
           data-ui-region="step-approval-sheet"
         >
           {body}
-          {footer && <UI.Inline variant="actions">{footer}</UI.Inline>}
+          {footer}
         </UI.Sheet>
         {dialog}
       </>

@@ -49,12 +49,18 @@ import {
   stepTitle,
   stepTitleAmong,
   type TimelineRow,
+  unplacedStepTitle,
 } from "./task-timeline.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { GivenPanel } from "./task-given/GivenPanel.tsx";
 import { useStepGiven } from "./task-given/use-step-given.ts";
 import { TaskRunSectionView } from "./task-run-section-view.tsx";
-import { approvalCopy } from "./task-step-approval/approval-copy.ts";
+import {
+  approvalCopy,
+  approvalSubject,
+} from "./task-step-approval/approval-copy.ts";
+import { useRunMedia } from "./task-media/use-run-media.ts";
+import { recuttingCut, stoppedAtRecutLimit } from "./task-media/recut-limit.ts";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
@@ -299,7 +305,14 @@ export function TaskRunSection(
       repeated,
     )
     : stepName(null);
-  const copy = approvalCopy(t, content, approvalStepName);
+  const videoRead = useRunMedia(content ? runId : null).data;
+  const video = videoRead !== undefined;
+  const recutting = recuttingCut(videoRead);
+  const copy = approvalCopy(
+    t,
+    approvalSubject(content, video),
+    approvalStepName,
+  );
   const seatRoute = stepApproval.approval?.route ?? null;
   const seatLabel = seatRoute === null
     ? null
@@ -307,6 +320,7 @@ export function TaskRunSection(
     ? stepTitle(t, stepApproval.step)
     : seatRoute.seatTitle;
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
+  const recutStopped = stoppedAtRecutLimit(videoRead, run.data?.status);
   const stop = run.data?.status === "canceled"
     ? run.data.workflowStop ?? null
     : null;
@@ -468,6 +482,11 @@ export function TaskRunSection(
   const runLine = (() => {
     if (!validRun || !run.data) return null;
     const current = run.data;
+    if (recutStopped) {
+      return (
+        <UI.Text data-placement="line">{t("tasks.video.recutStopped")}</UI.Text>
+      );
+    }
     if (outcome !== null && outcomePerson !== null) {
       return (
         <UI.Text data-placement="line">
@@ -491,6 +510,18 @@ export function TaskRunSection(
           </UI.Text>
           <UI.Button onClick={onReviewStep}>
             {t("tasks.seatHandover.takeTurn")}
+          </UI.Button>
+        </>
+      );
+    }
+    if (recutting !== null && current.status === "running") {
+      return (
+        <>
+          <UI.Text data-placement="line">
+            {t("tasks.video.recutAnnounce", { next: recutting })}
+          </UI.Text>
+          <UI.Button onClick={onReviewStep}>
+            {copy.review}
           </UI.Button>
         </>
       );
@@ -540,9 +571,27 @@ export function TaskRunSection(
         return (
           <UI.Text data-placement="line">{t("tasks.run.line.queued")}</UI.Text>
         );
+      case "waiting_capacity":
+        if (current.seatWait !== null && current.seatWait !== undefined) {
+          return (
+            <UI.Text data-placement="line">
+              {t("tasks.run.line.seatWait", {
+                seat: unplacedStepTitle(t, current.seatWait.seat),
+                inUse: current.seatWait.inUse,
+                capacity: current.seatWait.capacity,
+              })}
+            </UI.Text>
+          );
+        }
+        return (
+          <UI.Text data-placement="line">
+            {t("tasks.run.line.started", {
+              time: timeOf(current.startedAt ?? current.createdAt),
+            })}
+          </UI.Text>
+        );
       case "running":
       case "waiting_input":
-      case "waiting_capacity":
         return (
           <UI.Text data-placement="line">
             {t("tasks.run.line.started", {
@@ -789,7 +838,9 @@ export function TaskRunSection(
             {validRun && run.data
               ? (
                 <UI.Badge
-                  tone={outcome !== null
+                  tone={recutStopped
+                    ? RUN_TONES.canceled
+                    : outcome !== null
                     ? outcome.decision === "reject" ? "danger" : "warning"
                     : stop !== null
                     ? "neutral"
@@ -797,7 +848,9 @@ export function TaskRunSection(
                     ? "warning"
                     : RUN_TONES[run.data.status]}
                 >
-                  {outcome !== null
+                  {recutStopped
+                    ? t("tasks.run.status.canceled")
+                    : outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
                     : stop !== null
                     ? t("tasks.run.stopped.badge")
@@ -921,7 +974,9 @@ export function TaskRunSection(
             {validRun && run.data
               ? (
                 <>
-                  {t("tasks.run.heading")}: {outcome !== null
+                  {t("tasks.run.heading")}: {recutStopped
+                    ? t("tasks.run.status.canceled")
+                    : outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
                     : stop !== null
                     ? t("tasks.run.stopped.badge")

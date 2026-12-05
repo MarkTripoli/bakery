@@ -410,6 +410,34 @@ test("someone outside the audience is told, and offered no decision", async ({ p
   await still(page, "step-approval-outside-audience");
 });
 
+test("a re-read of what you were asked that times out shows no error", async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  await review(page);
+  let timeouts = 0;
+  await page.route(`**/v1/runs/${runId}/requests/mine*`, (r) => {
+    timeouts += 1;
+    return r.fulfill({
+      status: 504,
+      contentType: "application/problem+json",
+      json: problem(504, "DEPENDENCY_TIMEOUT"),
+    });
+  });
+  await expect.poll(async () => {
+    await page.clock.runFor(16_000);
+    await page.evaluate(() => {
+      globalThis.dispatchEvent(new Event("offline"));
+      globalThis.dispatchEvent(new Event("online"));
+    });
+    return timeouts;
+  }).toBeGreaterThan(0);
+  await page.clock.runFor(1_000);
+  await expect(pane(page).first()).toBeVisible();
+  await expect(page.getByText("What you were asked did not load.")).toHaveCount(
+    0,
+  );
+});
+
 test("a run with no open step approval shows no review", async ({ page }) => {
   const state = await open(page);
   state.approvals = [];

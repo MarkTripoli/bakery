@@ -19,6 +19,7 @@ import {
 } from "./repository.ts";
 import {
   type ExternalEffectRow,
+  failedEffectResult,
   MAX_RECONCILIATION_EVIDENCE_BYTES,
   type ReconciliationEvidence,
   ReconciliationEvidenceSchema,
@@ -190,6 +191,7 @@ export async function reconcileEffect(
       return await record({
         confirmed: null,
         failureCode: checked.failureCode,
+        failedResult: failedEffectResult(checked.providerMessage),
         evidence: evidenceOf({
           attempt,
           requests: checked.requests,
