@@ -251206,7 +251206,7 @@
                       {
                         "type": "string",
                         "maxLength": 65536,
-                        "description": "Artifact kind the workflow declared for this slot, or null when it declared none."
+                        "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, and on a job admitted before kinds were recorded."
                       },
                       {
                         "type": "null",
@@ -260760,7 +260760,7 @@
                 {
                   "type": "string",
                   "maxLength": 65536,
-                  "description": "Artifact kind the workflow declared for this slot, or null when it declared none."
+                  "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, and on a job admitted before kinds were recorded."
                 },
                 {
                   "type": "null",
@@ -260839,7 +260839,7 @@
             "mediaType"
           ],
           "additionalProperties": false,
-          "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned."
+          "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind of a pinned file. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned."
         },
         "McpToolFailure": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -512410,7 +512410,7 @@
                   {
                     "type": "string",
                     "maxLength": 65536,
-                    "description": "Artifact kind the workflow declared for this slot, or null when it declared none."
+                    "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, and on a job admitted before kinds were recorded."
                   },
                   {
                     "type": "null",
@@ -521978,7 +521978,7 @@
             {
               "type": "string",
               "maxLength": 65536,
-              "description": "Artifact kind the workflow declared for this slot, or null when it declared none."
+              "description": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, and on a job admitted before kinds were recorded."
             },
             {
               "type": "null",
@@ -522057,7 +522057,7 @@
         "mediaType"
       ],
       "additionalProperties": false,
-      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned."
+      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind of a pinned file. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned."
     },
     "McpToolFailure": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

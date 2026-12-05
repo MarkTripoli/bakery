@@ -14,6 +14,7 @@ import {
 } from "@bakery/contracts/workspace-contract";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 import { sha256Hex } from "../../apps/worker/src/harness-common.ts";
+import { verifyContextTree } from "../../apps/worker/src/context-digest.ts";
 import {
   type ContextDocumentFacts,
   describeSeedingFault,
@@ -156,6 +157,34 @@ Deno.test("the index describes the same bytes that were written", async () => {
   }
 });
 
+Deno.test("a markdown pin is indexed with its kind and headings", async () => {
+  const dir = await scratch();
+  try {
+    const text = "# The brief\n\n## Acceptance\n";
+    const brief: Pin = {
+      ...await pin("brief", "brief.md", text),
+      mediaType: "text/markdown",
+      kind: "plan",
+    };
+    const result = await seedContext(
+      facts(dir),
+      [brief],
+      () => Promise.resolve(encoder.encode(text)),
+    );
+    assert(result.ok);
+    const index = await Deno.readTextFile(`${dir}/CONTEXT.md`);
+    assert(index.includes("| `brief.md` | `plan` |"));
+    assert(
+      index.includes(
+        "- `brief.md`\n  - `# The brief`\n  - `## Acceptance`\n",
+      ),
+    );
+    assertEquals(await verifyContextTree(dir, result.document), []);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
 Deno.test("a fault says which input and what disagreed", () => {
   // An operator reading this needs to know whether the pin or the write is
   // wrong, so both digests appear rather than just the word mismatch.
@@ -274,6 +303,7 @@ Deno.test("a lazy pin is listed in the context but its bytes are never fetched o
       digest: "c".repeat(64),
       sizeBytes: 64 * 1024 * 1024,
       mediaType: "application/octet-stream",
+      kind: "dataset",
       lazy: true,
       versionId: "33333333-3333-4333-8333-333333333333",
     };
@@ -307,7 +337,7 @@ Deno.test("a lazy pin is listed in the context but its bytes are never fetched o
     assert(index.includes("## Large inputs, read by range"));
     assert(
       index.includes(
-        "| `dataset` | `33333333-3333-4333-8333-333333333333` | `" +
+        "| `dataset` | `33333333-3333-4333-8333-333333333333` | `dataset` | `" +
           "c".repeat(64) + "` | 67108864 bytes | `application/octet-stream` |",
       ),
     );

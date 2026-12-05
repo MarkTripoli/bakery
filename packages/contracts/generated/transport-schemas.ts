@@ -31190,7 +31190,7 @@ const transportSchemas = {
         "sizeBytesMax": 1073741824,
         "filesMaxItems": 200
       },
-      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind when the workflow declared one. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned.",
+      "description": "One input slot a step declared, as admission pinned it: whether it holds a file or a folder, the declared slot name, the relative path inside the attempt context directory, the digest the worker verifies, the size and media type, and the artifact kind of a pinned file. The worker works from these pins alone, reading a large one by range from the pinned version, and never re-reads the artifact or folder, so it sees exactly what admission pinned.",
       "fieldDescriptions": {
         "entryKind": "file when the slot pins one file's bytes; folder when it pins a snapshot of a folder, listed in files.",
         "slot": "The name the workflow declared for this input, such as `brief`. It is also the file stem the worker writes under the context directory.",
@@ -31198,7 +31198,7 @@ const transportSchemas = {
         "digest": "For a file, the digest of the pinned bytes. For a folder, the digest of the canonical manifest of its files. The worker verifies it and refuses the attempt on a mismatch.",
         "sizeBytes": "Size of the pinned bytes in bytes; for a folder, the sum over its files.",
         "mediaType": "Media type of the pinned bytes, shown to the step so it knows how to read the file without guessing.",
-        "kind": "Artifact kind the workflow declared for this slot, or null when it declared none.",
+        "kind": "Artifact kind of the pinned file, shown in the step's context index. Null for a folder slot, and on a job admitted before kinds were recorded.",
         "files": "Every file of a folder slot's snapshot. Absent for a file slot.",
         "lazy": "True when a file slot is larger than the lazy threshold: its bytes do not ride along in the attempt context and are read by range. Absent otherwise, and on a folder slot, whose files carry their own marker.",
         "versionId": "The pinned artifact version a lazy file slot is read by range from; present only when lazy is true."

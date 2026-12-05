@@ -289,10 +289,15 @@ export async function pinStepContextInputs(
       size_bytes: number | string;
       media_type: string;
       publication_status: string;
+      artifact_type: string;
     }>(
-      `select id, artifact_id, sha256, size_bytes, media_type, publication_status
-         from bakery.artifact_versions
-        where organization_id = $1 and id = $2::uuid`,
+      `select version.id, version.artifact_id, version.sha256, version.size_bytes,
+              version.media_type, version.publication_status, artifact.artifact_type
+         from bakery.artifact_versions version
+         join bakery.artifacts artifact
+           on artifact.organization_id = version.organization_id
+          and artifact.id = version.artifact_id
+        where version.organization_id = $1 and version.id = $2::uuid`,
       [options.organizationId, reference.versionId],
     );
     const version = found.rows[0];
@@ -339,7 +344,7 @@ export async function pinStepContextInputs(
       digest: version.sha256,
       sizeBytes,
       mediaType: version.media_type,
-      kind: null,
+      kind: version.artifact_type,
       ...(readsByRange(sizeBytes)
         ? { lazy: true as const, versionId: version.id }
         : {}),
