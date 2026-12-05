@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { wakeSeatWaiters } from "../workflow-adapter/seat-capacity.ts";
 import { recordPullRequestLifecycle } from "./pull-request-lifecycle.ts";
 import type { FactWriteResult } from "./remote-facts.ts";
 
@@ -456,6 +457,15 @@ export async function observePullRequest(
       previousStatus: stored.status,
       read: observation,
     });
+    if (
+      stored.status === PullRequestStatus.Open &&
+      status !== PullRequestStatus.Open && stored.runId !== null
+    ) {
+      await wakeSeatWaiters(transaction, {
+        organizationId: observation.organizationId,
+        runId: stored.runId,
+      });
+    }
     return "written";
   }
   // Not written: the same state is stored, or a newer one is. A read of the
