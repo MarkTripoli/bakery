@@ -1,8 +1,7 @@
+import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
 type Json = Readonly<Record<string, unknown>>;
-
-const READ_ONLY_TOOLS = Object.freeze(["read", "grep", "glob"]);
 
 const BRIEF_REF = "$step.brief.artifact.versionId";
 const DRAFT_BUDGET = { maxTurns: 40, timeout: "30m", maxCostUsd: 3 } as const;
@@ -60,7 +59,7 @@ function agentStep(
     with: Object.freeze({
       prompt,
       ...budget,
-      allowedTools: READ_ONLY_TOOLS,
+      allowedTools: FREEFORM_READ_ONLY_TOOLS,
     }),
   });
 }

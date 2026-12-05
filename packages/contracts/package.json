@@ -16,6 +16,7 @@
     "./skill-md-rules": "./src/skill-md-rules.ts",
     "./skill-storage-reasons": "./src/skill-storage-reasons.ts",
     "./publish-refusals": "./src/publish-refusals.ts",
+    "./freeform-tools": "./src/freeform-tools.ts",
     "./source-reasons": "./src/source-reasons.ts",
     "./client-manifest": "./generated/client-manifest.ts",
     "./contracts": "./src/contracts.ts",

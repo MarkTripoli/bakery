@@ -1970,11 +1970,12 @@ async function executePiHarness(
 }
 
 /** Read-only tools a freeform session may ask for, and the Pi tool each one means. */
-const PI_FREEFORM_TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze({
-  Read: "read",
-  Glob: "find",
-  Grep: "grep",
-});
+export const PI_FREEFORM_TOOL_NAMES: Readonly<Record<string, string>> = Object
+  .freeze({
+    Read: "read",
+    Glob: "find",
+    Grep: "grep",
+  });
 const PI_FREEFORM_NAMING = Object.freeze({
   prefix: "PI_HARNESS",
   title: "The Pi harness could not complete the bounded task",
