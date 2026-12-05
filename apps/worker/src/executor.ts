@@ -1002,6 +1002,22 @@ function sleep(milliseconds: number): Promise<void> {
   return promise;
 }
 
+async function settledWithin<Settled, Late>(
+  work: Promise<Settled>,
+  milliseconds: number,
+  late: Late,
+): Promise<Settled | Late> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<Late>((resolve) => {
+    timer = setTimeout(() => resolve(late), milliseconds);
+  });
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function pumpNativeOutput(
   source: ReadableStream<Uint8Array>,
   channel: NativeOutputChannel,
@@ -1025,15 +1041,11 @@ async function drainNativeOutput(
   pumps: Promise<void>,
   output?: NativeOutputSink,
 ): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const bounded = new Promise<"timeout">((resolve) => {
-    timer = setTimeout(() => resolve("timeout"), 5_000);
-  });
-  const result = await Promise.race([
+  const result = await settledWithin(
     pumps.then(() => "drained" as const),
-    bounded,
-  ]);
-  if (timer !== undefined) clearTimeout(timer);
+    5_000,
+    "timeout" as const,
+  );
   if (result === "timeout" && output) {
     await Promise.all([
       output.sourceLost("stdout", "NATIVE_OUTPUT_DRAIN_TIMEOUT"),
@@ -1198,10 +1210,11 @@ async function probeCgroupRoot(
       : new NativeExecutorError("NATIVE_CGROUP_UNAVAILABLE");
   } finally {
     if (child && statusPromise) {
-      const exited = await Promise.race([
+      const exited = await settledWithin(
         statusPromise.then(() => true).catch(() => true),
-        sleep(100).then(() => false),
-      ]);
+        100,
+        false,
+      );
       if (!exited) {
         try {
           child.kill("SIGKILL");
@@ -1350,13 +1363,11 @@ async function cleanBoundary(
     timing,
     "NATIVE_CGROUP_CLEANUP_FAILED",
   );
-  const settled = await Promise.race([
+  const settled = await settledWithin(
     processStatus,
-    sleep(timing.terminationGraceMs).then(() => ({
-      settled: false,
-      exitedAt: null,
-    })),
-  ]);
+    timing.terminationGraceMs,
+    { settled: false, exitedAt: null },
+  );
   if (!settled.settled) {
     throw new NativeExecutorError("NATIVE_CGROUP_CLEANUP_FAILED", true);
   }
