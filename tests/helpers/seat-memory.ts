@@ -149,8 +149,13 @@ export async function seedSourceVersion(
   if (options.artifactId === undefined) {
     await fixture.pgDatabase.query(
       `insert into bakery.artifacts (id, organization_id, task_id, artifact_type, name)
-       values ($1, $2, $3, 'research', 'seat memory source')`,
-      [artifactId, fixture.organizationId, options.taskId],
+       values ($1, $2, $3, 'research', $4)`,
+      [
+        artifactId,
+        fixture.organizationId,
+        options.taskId,
+        `seat memory source ${artifactId}`,
+      ],
     );
   }
   await fixture.pgDatabase.query(
