@@ -458,7 +458,7 @@ Deno.test("a finished Claude step reads its stdout stream-json, never the raw JS
   const steps = archivedOutputSteps([read]);
   assertEquals(
     steps.map((step) => step.kind),
-    ["said", "used", "said", "result"],
+    ["said", "used", "result"],
   );
   assertEquals(
     steps[0].kind === "said" && steps[0].text,
@@ -478,10 +478,33 @@ Deno.test("a finished Claude step reads its stdout stream-json, never the raw JS
     ),
     false,
   );
-  assertEquals(archiveCounts(steps), { messages: 2, tools: 1 });
+  assertEquals(archiveCounts(steps), { messages: 1, tools: 1 });
   assertEquals(archivedDuration([read]), 561);
   const model = withArchivedOutput(buildSessionThread([]), steps);
   assertEquals(opensByDefault(model.turns[0], true, false), false);
+});
+
+Deno.test("a finished Claude thread shows its final answer once, as the result (#442 QA4)", async () => {
+  for (const name of ["quota-rate-limit", "quota-billing"]) {
+    const stdout = await Deno.readTextFile(
+      new URL(`../fixtures/claude-stream/${name}.jsonl`, import.meta.url),
+    );
+    const steps = archivedOutputSteps([
+      archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+        channel: "stdout",
+        text: stdout,
+      }]]),
+    ]);
+    const answer = steps.at(-1);
+    assertEquals(answer?.kind, "result");
+    assertEquals(
+      steps.filter((step) =>
+        (step.kind === "said" || step.kind === "result") &&
+        answer?.kind === "result" && step.text === answer.text
+      ).length,
+      1,
+    );
+  }
 });
 
 Deno.test("a stdout line that is not stream-json is one unreadable row (#442 M2)", () => {

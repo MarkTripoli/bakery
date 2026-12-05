@@ -389,6 +389,22 @@ type StreamReader = {
 const textOf = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
+function lastAnswerAt(parts: readonly AgentStreamPart[], text: string): number {
+  const at = parts.map((part) => part.kind === "said" && part.text === text)
+    .lastIndexOf(true);
+  if (at < 0) return -1;
+  return parts.slice(at + 1).some((part) => part.kind === "used") ? -1 : at;
+}
+
+function settleResult(reader: StreamReader, text: string): void {
+  const at = lastAnswerAt(reader.parts, text);
+  if (at < 0) {
+    reader.parts.push({ kind: "result", text });
+  } else {
+    reader.parts[at] = { kind: "result", text };
+  }
+}
+
 function readClaudeRecord(record: StreamRecord, reader: StreamReader): void {
   if (record.type === "assistant") {
     for (const block of contentOf(record)) {
@@ -416,7 +432,7 @@ function readClaudeRecord(record: StreamRecord, reader: StreamReader): void {
     }
   } else if (record.type === "result") {
     if (typeof record.result === "string" && record.result.trim() !== "") {
-      reader.parts.push({ kind: "result", text: record.result });
+      settleResult(reader, record.result);
     }
     if (typeof record.duration_ms === "number") {
       reader.durationMs = record.duration_ms;
@@ -571,11 +587,8 @@ function readerFor(
 function promoteAnswer(reader: StreamReader): void {
   if (reader.answer === null) return;
   if (reader.parts.some((part) => part.kind === "result")) return;
-  const at = reader.parts.map((part) =>
-    part.kind === "said" && part.text === reader.answer
-  ).lastIndexOf(true);
+  const at = lastAnswerAt(reader.parts, reader.answer);
   if (at < 0) return;
-  if (reader.parts.slice(at + 1).some((part) => part.kind === "used")) return;
   reader.parts[at] = { kind: "result", text: reader.answer };
 }
 
