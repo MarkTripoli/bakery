@@ -107,11 +107,19 @@ export function SeatHandover(
         )}
       <UI.Stack gap="tight">
         <UI.Text variant="strong">{fromLabel}</UI.Text>
-        <UI.Text>
-          {route.fromSeatTitle === null
-            ? firstVisitText
-            : route.fromSummary ?? ""}
-        </UI.Text>
+        {route.fromSeatTitle !== null && route.fromSummary === null
+          ? (
+            <UI.Text variant="hint">
+              {t("tasks.seatHandover.hidden", { seat: route.fromSeatTitle })}
+            </UI.Text>
+          )
+          : (
+            <UI.Text>
+              {route.fromSeatTitle === null
+                ? firstVisitText
+                : route.fromSummary}
+            </UI.Text>
+          )}
         {route.fromSeatTitle !== null && route.fromDocuments.length > 0
           ? route.fromDocuments.map((document) => (
             <UI.Link

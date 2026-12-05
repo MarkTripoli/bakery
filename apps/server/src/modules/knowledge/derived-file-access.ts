@@ -82,6 +82,33 @@ export async function withheldDerivedArtifactIds(
   );
 }
 
+export async function opensSourceFile(
+  tx: Query,
+  reader: DerivedReader,
+  fileId: string,
+): Promise<boolean> {
+  const { organizationId, principalId } = reader;
+  const isAdmin = await isOrganizationAdmin(tx, organizationId, principalId);
+  const [row] = await placedEntries(tx, organizationId, principalId, [fileId]);
+  if (!(row ? openToPerson(row, principalId, isAdmin) : isAdmin)) return false;
+  return (await withheldDerivedEntryIds(tx, reader, [fileId])).size === 0;
+}
+
+export async function opensTaskTarget(
+  tx: Query,
+  reader: DerivedReader,
+  taskId: string,
+): Promise<boolean> {
+  if (reader.context.agentSession !== undefined) return true;
+  const target = (await tx.query<{ file_id: string }>(
+    `select file_id from bakery.task_targets
+      where organization_id = $1 and task_id = $2`,
+    [reader.organizationId, taskId],
+  )).rows[0];
+  return target === undefined ||
+    await opensSourceFile(tx, reader, target.file_id);
+}
+
 async function withheldAmong(
   tx: Query,
   reader: DerivedReader,

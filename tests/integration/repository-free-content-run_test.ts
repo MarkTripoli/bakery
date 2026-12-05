@@ -1704,14 +1704,10 @@ Deno.test("a person who can no longer open the target cannot decide on its task 
       async () => {
         await post("restriction", { restricted: true }, 200);
         const open = await openApproval(fixture, task.id, dana.cookie);
-        const refusals = [];
-        for (
-          const decision of ["approve", "request_changes", "reject"] as const
-        ) {
-          const refused = await decide(fixture, open, decision, dana.cookie);
-          refusals.push([refused.status, (await refused.json()).reason]);
-        }
-        assertEquals(refusals, Array(3).fill([403, "target_hidden"]));
+        assertEquals(
+          await refusalsOf(fixture, open, dana.cookie),
+          Array(3).fill([403, "target_hidden"]),
+        );
         assertEquals(await openApproval(fixture, task.id, dana.cookie), open);
         await post(
           "grants",
@@ -1723,6 +1719,75 @@ Deno.test("a person who can no longer open the target cannot decide on its task 
     );
     const seen = await readTarget(fixture, task.id);
     assertEquals(seen.state, "needs_choice");
+  }, { env: presetBudgetEnv }));
+
+const removeForGood = async (
+  fixture: WorkerFixture,
+  file: { id: string; version: number },
+) => {
+  const trashed = await expectJson<Entry>(
+    await apiCall(
+      fixture,
+      fixture,
+      "DELETE",
+      `/v1/storage/entries/${file.id}`,
+      {
+        headers: { "if-match": `"${file.version}"` },
+      },
+    ),
+    200,
+  );
+  await expectJson(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/storage/entries/${file.id}/purge`,
+      { body: {}, headers: { "if-match": `"${trashed.version}"` } },
+    ),
+    200,
+  );
+};
+
+const refusalsOf = async (
+  fixture: WorkerFixture,
+  approval: { id: string; version: number },
+  cookie: string,
+) => {
+  const refusals = [];
+  for (const decision of ["approve", "request_changes", "reject"] as const) {
+    const refused = await decide(fixture, approval, decision, cookie);
+    refusals.push([refused.status, (await refused.json()).reason]);
+  }
+  return refusals;
+};
+
+Deno.test("permanently deleting the target does not open its decision to a person who lost the folder (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folderId } = await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const dana = await addMember(fixture, "dana", "developer");
+    const task = await targetedTask(fixture, plan);
+    await runToPublish(fixture, task, async () => {
+      await expectJson(
+        await apiCall(
+          fixture,
+          fixture,
+          "POST",
+          `/v1/storage/folders/${folderId}/restriction`,
+          { body: { restricted: true } },
+        ),
+        200,
+      );
+      await removeForGood(fixture, plan);
+      const open = await openApproval(fixture, task, dana.cookie);
+      assertEquals(
+        await refusalsOf(fixture, open, dana.cookie),
+        Array(3).fill([403, "target_hidden"]),
+      );
+      assertEquals(await openApproval(fixture, task, dana.cookie), open);
+    });
+    assertEquals((await readTarget(fixture, task)).fileState, "removed");
   }, { env: presetBudgetEnv }));
 
 Deno.test("access lost after approving still tells the person the result was not saved (#446)", () =>

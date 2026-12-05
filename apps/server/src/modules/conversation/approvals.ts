@@ -23,6 +23,10 @@ import { lockConversationScope } from "./postgres.ts";
 import { decideHumanApproval } from "../work/human-approval-store.ts";
 import { refuseDecisionWithoutTargetAccess } from "../work/task-targets.ts";
 import {
+  opensTaskTarget,
+  withheldDerivedArtifactIds,
+} from "../knowledge/derived-file-access.ts";
+import {
   approvalRouteOf,
   decidersSql,
   previousDocumentsSql,
@@ -482,6 +486,45 @@ async function loadApproval(
   return row;
 }
 
+async function readableApproval(
+  context: ActionContext,
+  transaction: PgTransactionClient,
+  organizationId: string,
+  principalId: string,
+  row: ApprovalRow,
+  mayDecide: boolean,
+) {
+  const approval = toApproval(row, mayDecide);
+  const route = approval.route;
+  if (!route || route.fromSeat === null) return approval;
+  const reader = { context, organizationId, principalId };
+  if (await opensTaskTarget(transaction, reader, row.task_id)) {
+    const withheld = await withheldDerivedArtifactIds(
+      transaction,
+      reader,
+      route.fromDocuments.map((document) => document.artifactId),
+    );
+    return {
+      ...approval,
+      route: {
+        ...route,
+        fromDocuments: route.fromDocuments.filter((document) =>
+          !withheld.has(document.artifactId)
+        ),
+      },
+    };
+  }
+  return {
+    ...approval,
+    route: {
+      ...route,
+      fromSummary: null,
+      fromStepKey: null,
+      fromDocuments: [],
+    },
+  };
+}
+
 async function mapApprovals(
   context: ActionContext,
   transaction: PgTransactionClient,
@@ -492,7 +535,11 @@ async function mapApprovals(
   const items = [];
   for (const row of rows) {
     items.push(
-      toApproval(
+      await readableApproval(
+        context,
+        transaction,
+        organizationId,
+        principalId,
         row,
         await approvalMayDecide(
           context,
@@ -766,7 +813,11 @@ export async function getApproval(context: ActionContext) {
   if (!id) notFound();
   const row = await loadApproval(transaction, organizationId, id);
   await assertMayDecide(transaction, organizationId, row, principalId);
-  return toApproval(
+  return await readableApproval(
+    context,
+    transaction,
+    organizationId,
+    principalId,
     row,
     await approvalMayDecide(
       context,
@@ -877,7 +928,11 @@ export async function decideApproval(
       applicationId: scope.rows[0]!.application_id,
       repositoryId: scope.rows[0]!.repository_id,
     });
-    return toApproval(
+    return await readableApproval(
+      context,
+      transaction,
+      organizationId,
+      principalId,
       await loadApproval(transaction, organizationId, id),
       false,
     );
@@ -1105,7 +1160,16 @@ export async function revokeApproval(
   const row = revoked.rows[0];
   if (!row) {
     const current = await loadApproval(transaction, organizationId, id);
-    if (current.status === "revoked") return toApproval(current, false);
+    if (current.status === "revoked") {
+      return await readableApproval(
+        context,
+        transaction,
+        organizationId,
+        principalId,
+        current,
+        false,
+      );
+    }
     if (current.status === "consumed") conflict("approval_consumed");
     conflict(`approval_not_revocable`);
   }
@@ -1132,7 +1196,14 @@ export async function revokeApproval(
     traceId: context.traceId,
     details: { reason: input.reason ?? null },
   });
-  return toApproval(row, false);
+  return await readableApproval(
+    context,
+    transaction,
+    organizationId,
+    principalId,
+    row,
+    false,
+  );
 }
 
 async function refusedAdmissionReason(

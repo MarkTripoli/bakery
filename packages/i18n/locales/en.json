@@ -4106,6 +4106,7 @@
   "tasks.seatHandover.title": "Your turn as {seat}",
   "tasks.seatHandover.from": "From {seat}",
   "tasks.seatHandover.fromTask": "From the task",
+  "tasks.seatHandover.hidden": "What {seat} handed over is hidden: you can no longer open the file this task changes. Ask for access to it.",
   "tasks.seatHandover.deciding": "The team reached its handoff limit, so you decide how the run ends.",
   "tasks.seatHandover.sendTo": "Send the work to",
   "tasks.seatHandover.choose": "Choose where the work goes",

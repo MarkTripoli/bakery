@@ -23,6 +23,7 @@ import {
   isOrganizationAdmin,
   mayEditAt,
 } from "../knowledge/folder-access-store.ts";
+import { opensSourceFile } from "../knowledge/derived-file-access.ts";
 import { commitArtifactVersion } from "../knowledge/persistence.ts";
 import { readBlobBytes } from "../knowledge/reads.ts";
 import { assertStoredBytes } from "../knowledge/stored-bytes.ts";
@@ -991,12 +992,42 @@ export async function refuseDecisionWithoutTargetAccess(
     [caller.organizationId, taskId],
   );
   const target = found.rows[0];
-  if (target && await seenTarget(caller, target.file_id) === "hidden") {
+  if (target && !await reachesDecisionTarget(caller, target.file_id)) {
     throw new StandardError({
       code: "AUTH_FORBIDDEN",
       params: { reason: "target_hidden" },
     });
   }
+}
+
+async function reachesDecisionTarget(
+  caller: Caller,
+  fileId: string,
+): Promise<boolean> {
+  const seen = await seenTarget(caller, fileId);
+  if (typeof seen !== "string") return true;
+  return seen === "removed" && await reachedRemovedTarget(caller, fileId);
+}
+
+async function reachedRemovedTarget(
+  caller: Caller,
+  fileId: string,
+): Promise<boolean> {
+  const { context, transaction, organizationId, principalId } = caller;
+  const kept = await transaction.query<{ artifact_id: string | null }>(
+    `select artifact_id from bakery.storage_entries
+      where organization_id = $1 and id = $2`,
+    [organizationId, fileId],
+  );
+  const artifactId = kept.rows[0]?.artifact_id;
+  if (artifactId && !await recordOwner(caller, artifactId, "view")) {
+    return false;
+  }
+  return await opensSourceFile(
+    transaction,
+    { context, organizationId, principalId },
+    fileId,
+  );
 }
 
 async function readableTask(

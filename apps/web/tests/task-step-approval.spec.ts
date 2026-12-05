@@ -1068,6 +1068,23 @@ test("a person seat links to what the previous seat wrote on that visit", async 
     .toHaveAttribute("href", `/tasks/${id}?at=step:${doneStepId}`);
 });
 
+test("a person seat says the handover is hidden once the task's file is closed to the person", async ({ page }) => {
+  await open(page, {
+    route: seatRoute({ fromSummary: null, fromStepKey: null }),
+    teamSteps: true,
+  });
+  await review(page, "Take your turn");
+  await expect(pane(page).getByText("From Writer")).toBeVisible();
+  await expect(
+    pane(page).getByText(
+      "What Writer handed over is hidden: you can no longer open the file this task changes. Ask for access to it.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "See what Writer wrote" }))
+    .toHaveCount(0);
+  await still(page, "step-approval-handover-hidden");
+});
+
 const unsaved = (
   fileState: "present" | "trashed" | "removed" | "hidden",
   fileName: string | null = "plan.md",

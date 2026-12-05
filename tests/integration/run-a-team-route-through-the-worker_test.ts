@@ -794,3 +794,113 @@ Deno.test({
       }
     }),
 });
+
+Deno.test({
+  name:
+    "a team turn names nothing the previous seat handed over to a person who lost the target folder (#446)",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeam(fixture, { personReviewer: true });
+      const dana = await addMember(fixture, "dana", "developer");
+      const org = fixture.organizationId;
+      await fixture.pgDatabase.query(
+        `update bakery.workflow_definitions set owner_principal_id = $2
+          where organization_id = $1`,
+        [org, dana.principalId],
+      );
+      const folder = await expectJson<{ id: string }>(
+        await apiCall(fixture, fixture, "POST", "/v1/storage/folders", {
+          body: { path: "/shared/handover" },
+        }),
+        201,
+      );
+      const plan = await expectJson<{ id: string; currentVersionId: string }>(
+        await apiCall(fixture, fixture, "PUT", "/v1/storage/files", {
+          body: {
+            path: "/shared/handover/plan.md",
+            mediaType: "text/markdown",
+            content: btoa("The old plan."),
+          },
+        }),
+        200,
+      );
+      await fixture.pgDatabase.query(
+        `insert into bakery.task_targets
+           (organization_id, task_id, file_id, base_version_id)
+         values ($1, $2, $3, $4)`,
+        [org, team.taskId, plan.id, plan.currentVersionId],
+      );
+      const worker = await claudeWorker(fixture);
+      try {
+        await dispatcher(team)("team@1.writer");
+        await worker.answerNext(handoff("reviewer", "Drafted the note."));
+        await team.engine.findNext(team.runId, team.owner);
+        type Turn = {
+          id: string;
+          route: {
+            fromSeatTitle: string;
+            fromSummary: string | null;
+            fromStepKey: string | null;
+            fromDocuments: unknown[];
+          };
+        };
+        const asDana = async <T>(path: string) =>
+          await expectJson<T>(
+            await apiCall(fixture, fixture, "GET", path, {
+              cookie: dana.cookie,
+            }),
+            200,
+          );
+        const handedOver = async () => {
+          const [listed] = (await asDana<{ items: Turn[] }>(
+            `/v1/approvals?taskId=${team.taskId}&limit=100`,
+          )).items;
+          assert(listed);
+          const read = await asDana<Turn>(`/v1/approvals/${listed.id}`);
+          assertEquals(read.route, listed.route);
+          const { fromSeatTitle, fromSummary, fromStepKey, fromDocuments } =
+            listed.route;
+          return {
+            fromSeatTitle,
+            fromSummary,
+            fromStepKey,
+            documents: fromDocuments.length,
+          };
+        };
+        const open = await handedOver();
+        assertEquals(
+          [open.fromSummary, open.fromStepKey, open.documents > 0],
+          ["Drafted the note.", "team@1.writer", true],
+        );
+        const post = async (path: string, body: unknown, status: number) =>
+          await expectJson(
+            await apiCall(
+              fixture,
+              fixture,
+              "POST",
+              `/v1/storage/folders/${folder.id}/${path}`,
+              { body },
+            ),
+            status,
+          );
+        await post("restriction", { restricted: true }, 200);
+        assertEquals(await handedOver(), {
+          fromSeatTitle: "Writer",
+          fromSummary: null,
+          fromStepKey: null,
+          documents: 0,
+        });
+        await post(
+          "grants",
+          { principalId: dana.principalId, level: "view" },
+          201,
+        );
+        assertEquals(await handedOver(), open);
+      } finally {
+        await worker.close();
+        await team.engine.releaseEngineOwner(team.owner);
+      }
+    }, { env: presetBudgetEnv }),
+});

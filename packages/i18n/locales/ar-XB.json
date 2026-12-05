@@ -9465,5 +9465,6 @@
   "tasks.seatHandover.instructions": "⟪Your instructions⟫",
   "library.editor.team.filled.step": "⟪Step: {name}⟫",
   "library.editor.team.filled.stepCannotRun": "⟪Can't run in a team yet. Make it an agent or a person.⟫",
-  "tasks.stepApproval.refusal.targetHidden": "⟪Your decision wasn't recorded: you can no longer open the file this task changes. Ask for access to it, then decide again.⟫"
+  "tasks.stepApproval.refusal.targetHidden": "⟪Your decision wasn't recorded: you can no longer open the file this task changes. Ask for access to it, then decide again.⟫",
+  "tasks.seatHandover.hidden": "⟪What {seat} handed over is hidden: you can no longer open the file this task changes. Ask for access to it.⟫"
 }
