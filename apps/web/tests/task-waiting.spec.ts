@@ -946,7 +946,10 @@ const REFUSED_FILES = [
 ] as const;
 
 for (const refused of REFUSED_FILES) {
-  test(`a step whose saved file failed its check says why on the run line and the step: it ${refused.broke} (#446)`, async ({ page }) => {
+  test(`a step whose saved file failed its check says why on the run line and the step: it ${refused.broke} (#446)`, async ({ page, isMobile }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
     await openWaiting(page, [], {
       runOver: { status: "failed", finishedAt: "2026-01-01T00:03:00.000Z" },
       steps: [{

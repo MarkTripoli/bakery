@@ -3598,7 +3598,10 @@ const REFUSED_FILES = [
 ] as const;
 
 for (const refused of REFUSED_FILES) {
-  test(`a run whose saved file failed its check says why on the card, once: it ${refused.broke} (#446)`, async ({ page }) => {
+  test(`a run whose saved file failed its check says why on the card, once: it ${refused.broke} (#446)`, async ({ page, isMobile }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
     await mockRun(page, FAILED_RUN);
     await quietTaskReads(page);
     await page.route(
