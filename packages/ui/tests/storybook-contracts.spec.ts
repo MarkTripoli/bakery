@@ -138,6 +138,19 @@ test.describe("Storybook assertion contracts", () => {
     expect(await page.evaluate(renderedContainmentIssues)).toEqual([]);
   });
 
+  test("reports text that spills out through a wrapper with no box of its own", async ({ page }) => {
+    await openByTitle(page, "Bakery/Atoms/Text");
+    await page.locator(".storybook-story").evaluate((story) => {
+      story.innerHTML =
+        '<div style="inline-size: 10px; margin-inline-start: 40px"><span style="display: contents">unbrokenunbrokenunbroken</span></div>';
+    });
+    expect(
+      (await page.evaluate(renderedContainmentIssues)).filter((issue) =>
+        issue.includes("content escapes horizontally")
+      ),
+    ).not.toEqual([]);
+  });
+
   test("rejects a truncation annotation without truncation CSS", async ({ page }) => {
     const fixture = await openRuntimeFixture(
       page,
