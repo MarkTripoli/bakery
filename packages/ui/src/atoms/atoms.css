@@ -162,6 +162,13 @@
 .ui-inline[data-line="row-action"] {
   padding-block-end: var(--space-3);
 }
+.ui-inline[data-line="media"] {
+  flex-wrap: nowrap;
+}
+.ui-inline[data-line="media"] > :last-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .ui-inline[data-line="help"] {
   align-items: flex-start;
   flex-wrap: nowrap;

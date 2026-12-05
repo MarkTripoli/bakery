@@ -62,7 +62,7 @@ async function contentAvailability(fixture: WorkerFixture) {
     page.items.filter((item) => item.availability !== null).map((item) =>
       item.id
     ),
-    ["content-factory"],
+    ["content-factory", "video-factory"],
   );
   return page.items.find((item) => item.id === "content-factory")!
     .availability!;
@@ -437,7 +437,11 @@ async function looseContentRun(fixture: WorkerFixture) {
   return { taskId: task.id, runId: run.id };
 }
 
-async function approveWait(fixture: WorkerFixture, taskId: string) {
+async function approveWait(
+  fixture: WorkerFixture,
+  taskId: string,
+  cookie?: string,
+) {
   const listed = await expectJson<
     { items: { id: string; version: number; status: string }[] }
   >(
@@ -446,6 +450,7 @@ async function approveWait(fixture: WorkerFixture, taskId: string) {
       fixture,
       "GET",
       `/v1/approvals?taskId=${taskId}&limit=100`,
+      { cookie },
     ),
     200,
   );
@@ -457,7 +462,7 @@ async function approveWait(fixture: WorkerFixture, taskId: string) {
       fixture,
       "POST",
       `/v1/approvals/${open.id}/decision`,
-      { body: { decision: "approve", expectedVersion: open.version } },
+      { body: { decision: "approve", expectedVersion: open.version }, cookie },
     ),
     200,
   );
@@ -578,7 +583,7 @@ type Target = {
   savedVersionId: string | null;
   savedRevision: number | null;
   fileName: string | null;
-  fileState: "present" | "trashed" | "removed";
+  fileState: "present" | "trashed" | "removed" | "hidden";
   resultVersionId: string | null;
 };
 const publishedText = "Upload retry is automatic.";
@@ -641,8 +646,13 @@ const targetTask = (
     },
   });
 
-const startContentRun = (fixture: WorkerFixture, taskId: string) =>
+const startContentRun = (
+  fixture: WorkerFixture,
+  taskId: string,
+  cookie?: string,
+) =>
   apiCall(fixture, fixture, "POST", `/v1/tasks/${taskId}/runs`, {
+    cookie,
     body: {
       presetId: "content-factory",
       executionMode: "cloud_only",
@@ -654,9 +664,10 @@ async function runToPublish(
   fixture: WorkerFixture,
   taskId: string,
   beforeApproval: () => Promise<unknown> = () => Promise.resolve(),
+  cookie?: string,
 ) {
   const run = await expectJson<{ id: string }>(
-    await startContentRun(fixture, taskId),
+    await startContentRun(fixture, taskId, cookie),
     201,
   );
   const engine = createBakeryPostgresWorkflowRepository({
@@ -686,7 +697,7 @@ async function runToPublish(
   const approval = await engine.findNext(run.id, owner);
   assertEquals(approval?.stepKey, "approve");
   await beforeApproval();
-  await approveWait(fixture, taskId);
+  await approveWait(fixture, taskId, cookie);
   assertEquals(await engine.completeApprovalWait(approval!, owner), true);
   await admitNext();
   assertEquals(await engine.findNext(run.id, owner), undefined);
@@ -977,6 +988,86 @@ Deno.test("a target is refused unless the person can edit the file and the workf
     );
   }, { env: presetBudgetEnv }));
 
+async function versionsOf(fixture: WorkerFixture, fileId: string) {
+  return (await expectJson<
+    {
+      items: {
+        revision: number;
+        mediaType: string;
+        makerKind: string;
+        agentName: string | null;
+      }[];
+    }
+  >(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/storage/files/${fileId}/versions`,
+    ),
+    200,
+  )).items;
+}
+
+async function putAs(
+  fixture: WorkerFixture,
+  name: string,
+  mediaType: string,
+) {
+  return await expectJson<Entry>(
+    await apiCall(fixture, fixture, "PUT", "/v1/storage/files", {
+      body: {
+        path: `${planFolder}/${name}`,
+        mediaType,
+        content: btoa("The old notes."),
+      },
+    }),
+    200,
+  );
+}
+
+Deno.test("a target takes only text files, keeps the file's type and names the agent that wrote the version (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    await targetDesk(fixture);
+    const photo = await putAs(fixture, "photo.png", "image/png");
+    const refused = await refusal(
+      await targetTask(fixture, {
+        fileId: photo.id,
+        baseVersionId: photo.currentVersionId,
+      }),
+      422,
+    );
+    assert(refused.includes("target_type_unsupported"), refused);
+
+    const notes = await putAs(fixture, "notes.txt", "text/plain");
+    const { jobs } = await runToPublish(
+      fixture,
+      await targetedTask(fixture, notes),
+    );
+    const [saved] = await versionsOf(fixture, notes.id);
+    assertEquals(
+      [saved!.revision, saved!.mediaType, saved!.makerKind],
+      [2, "text/plain", "agent"],
+    );
+    assert(saved!.agentName);
+
+    const record = await fileHolding(fixture, jobs[2]!.versionId);
+    const follow = await targetedTask(fixture, record);
+    const damaged = await fixture.pgDatabase.query<{ id: string }>(
+      `update bakery.artifact_versions
+          set content = overlay(content placing '\\x00'::bytea from 1 for 1)
+        where id = $1 and content is not null
+        returning id`,
+      [record.currentVersionId],
+    );
+    assertEquals(damaged.rows.length, 1);
+    const unstarted = await refusal(
+      await startContentRun(fixture, follow),
+      409,
+    );
+    assert(unstarted.includes("ARTIFACT_CONTENT_MISMATCH"), unstarted);
+  }, { env: presetBudgetEnv }));
+
 const targetedTask = async (
   fixture: WorkerFixture,
   file: { id: string; currentVersionId: string },
@@ -1206,6 +1297,10 @@ Deno.test("a reader of a file who cannot read the task is not told which task wr
       {
         items: {
           revision: number;
+          makerKind: string;
+          agentName: string | null;
+          sessionId: string | null;
+          attemptId: string | null;
           sourceTaskId: string | null;
           sourceTaskTitle: string | null;
         }[];
@@ -1229,10 +1324,117 @@ Deno.test("a reader of a file who cannot read the task is not told which task wr
     assertEquals(
       listed.items.map((item) => [
         item.revision,
+        item.makerKind,
+        item.sessionId,
+        item.attemptId,
         item.sourceTaskId,
         item.sourceTaskTitle,
       ]),
-      [[2, null, null], [1, null, null]],
+      [
+        [2, "agent", null, null, null, null],
+        [1, "person", null, null, null, null],
+      ],
     );
+    assert(listed.items[0]!.agentName);
     assertEquals(await sourcesOf(fixture, plan.id), [[2, task], [1, null]]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("an approver who can no longer open the target still learns the result was not saved (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folderId } = await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const developer = await addMember(fixture, "dana", "developer");
+    const task = await expectJson<{ id: string }>(
+      await targetTask(
+        fixture,
+        { fileId: plan.id, baseVersionId: plan.currentVersionId },
+        developer.cookie,
+      ),
+      201,
+    );
+    await runToPublish(
+      fixture,
+      task.id,
+      async () => {
+        await expectJson(
+          await apiCall(
+            fixture,
+            fixture,
+            "POST",
+            `/v1/storage/folders/${folderId}/restriction`,
+            { body: { restricted: true } },
+          ),
+          200,
+        );
+      },
+      developer.cookie,
+    );
+    const seen = await expectJson<Target>(
+      await apiCall(fixture, fixture, "GET", `/v1/tasks/${task.id}/target`, {
+        cookie: developer.cookie,
+      }),
+      200,
+    );
+    assertEquals(
+      [seen.state, seen.fileState, seen.fileName, seen.currentVersionId],
+      ["needs_choice", "hidden", null, null],
+    );
+    assert(seen.resultVersionId !== null);
+    const refused = await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/tasks/${task.id}/target/save`,
+      {
+        body: { saveAs: "new_file", currentVersionId: plan.currentVersionId },
+        cookie: developer.cookie,
+      },
+    );
+    assertEquals(refused.status, 404, await refused.text());
+    const owned = await readTarget(fixture, task.id);
+    assertEquals([owned.fileState, owned.fileName], ["present", "plan.md"]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a copy saved beside the target keeps a text type, even after the file turned into an image (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    await targetDesk(fixture);
+    const types = [];
+    for (
+      const [name, replacement] of [
+        ["memo.txt", "text/plain"],
+        ["turn.txt", "image/png"],
+      ] as const
+    ) {
+      const notes = await putAs(fixture, name, "text/plain");
+      const task = await targetedTask(fixture, notes);
+      await runToPublish(fixture, task, async () => {
+        await expectJson(
+          await apiCall(fixture, fixture, "PUT", "/v1/storage/files", {
+            body: {
+              path: `${planFolder}/${name}`,
+              mediaType: replacement,
+              content: btoa("Changed meanwhile."),
+            },
+            headers: { "if-match": `"${notes.version}"` },
+          }),
+          200,
+        );
+      });
+      const saved = await expectJson<Target>(
+        await saveTarget(
+          fixture,
+          task,
+          "new_file",
+          (await readTarget(fixture, task)).currentVersionId!,
+        ),
+        200,
+      );
+      const [copy] = await versionsOf(fixture, saved.savedFileId!);
+      assertEquals([copy!.makerKind, Boolean(copy!.agentName)], [
+        "agent",
+        true,
+      ]);
+      types.push(copy!.mediaType);
+    }
+    assertEquals(types, ["text/plain", "text/plain"]);
   }, { env: presetBudgetEnv }));

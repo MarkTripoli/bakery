@@ -14,13 +14,18 @@ const EXPLAINED_ISSUES = new Set([
   "attachment_unavailable",
   "attachment_too_large",
   "attachments_too_large",
+  "target_unavailable",
+  "target_type_unsupported",
+  "target_needs_approved_publish",
 ]);
 
 export function admissionRefusal(failure: ApiFailure): RunAdmissionRefusal {
   if (failure.kind !== "problem") return { code: "", title: "" };
   const { code, title, issueCodes } = failure.problem;
   const reason = issueCodes?.find((issue) => EXPLAINED_ISSUES.has(issue)) ??
-    failure.problem.reason;
+    (code === "ARTIFACT_CONTENT_MISMATCH"
+      ? "target_damaged"
+      : failure.problem.reason);
   return { code, title, ...(reason ? { reason } : {}) };
 }
 

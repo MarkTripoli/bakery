@@ -9,6 +9,7 @@ import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { still } from "./helpers/stills.ts";
+import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import {
   cancelRun,
   chooseRunAction,
@@ -2323,40 +2324,6 @@ test("two review rounds of one phase stay apart in the Step list while each row 
   await expect(timeline(page)).toContainText("Round 3 of 4");
 });
 
-/**
- * The reads around the run section (conversation, plan, delivery) answer
- * empty pages, so a still of the run section shows no unrelated error panel.
- */
-async function quietTaskReads(page: Page) {
-  for (
-    const pattern of [
-      "**/v1/runs/*/checks*",
-      "**/v1/runs/*/reviews*",
-      "**/v1/runs/*/delivery-decisions*",
-      "**/v1/pull-requests?*",
-      "**/v1/merge-attempts?*",
-      "**/v1/merge-entries?*",
-      "**/v1/approvals?*",
-      "**/v1/questions?*",
-      "**/v1/plan-revisions?*",
-      "**/v1/conversations/*/messages*",
-      "**/v1/conversations/*/turns*",
-      "**/v1/conversations/*/participants*",
-      "**/v1/conversations/*/workflow-definition-proposals*",
-      "**/v1/tasks/*/runs*",
-    ]
-  ) {
-    await page.route(
-      pattern,
-      (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
-    );
-  }
-  await page.route(
-    "**/v1/runs/*/requests/mine*",
-    (route) => route.fulfill({ json: { requests: [] } }),
-  );
-}
-
 /** What the server lets this person do to the run; the rest is not listed. */
 const allowing = (...allowed: string[]) => ({
   runId,
@@ -2819,6 +2786,38 @@ test("a truncated extract says so", async ({ page }) => {
   );
   await expect(pane.getByRole("region", { name: "Preview" }))
     .toBeVisible();
+});
+
+test("a brief the server refuses as not matching its record says so in the pane (#446)", async ({ page }) => {
+  await mockArtifact(page);
+  await page.route(
+    /\/v1\/artifact-versions\/[^/]+\/(content|extract)(\?|$)/,
+    (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          type: "https://bakery.example/problems/artifact-content-mismatch",
+          title: "ARTIFACT_CONTENT_MISMATCH",
+          detail: "Stubbed ARTIFACT_CONTENT_MISMATCH.",
+          status: 409,
+          code: "ARTIFACT_CONTENT_MISMATCH",
+          requestId: id,
+          traceId: artifactId,
+          retryable: false,
+        },
+      }),
+  );
+  await page.goto(`/tasks/${id}`);
+  const pane = page.getByRole("complementary", {
+    name: "Artifact",
+    exact: true,
+  });
+  await expect(pane.getByText("This file does not match its record"))
+    .toBeVisible();
+  await expect(pane.getByRole("link", { name: "Open", exact: true }))
+    .toBeVisible();
+  await still(page, "task-artifact-pane-refused", pane);
 });
 
 test("an unsupported media type says no preview and never asks for the bytes", async ({ page }) => {

@@ -895,17 +895,27 @@ Deno.test("a file larger than one chunk downloads whole while the store only han
       asked.push(length);
       return readRange(key, size, offset, length);
     };
-    const served = await call(
-      fixture,
-      `/v1/storage/files/${(await saved.json()).id}/content`,
-      { method: "GET" },
-    );
+    const fileId = (await saved.json()).id;
+    const served = await call(fixture, `/v1/storage/files/${fileId}/content`, {
+      method: "GET",
+    });
     assertEquals(served.status, 200);
     assertEquals(
       await sha256Bytes(new Uint8Array(await served.arrayBuffer())),
       sha256,
     );
-    assertEquals(asked, [BLOB_CHUNK_BYTES, 1_048_576]);
+    const pass = [BLOB_CHUNK_BYTES, 1_048_576];
+    assertEquals(asked, [...pass, ...pass]);
+    store.readRange = async (key, size, offset, length) => {
+      const chunk = await readRange(key, size, offset, length);
+      chunk[0] ^= 1;
+      return chunk;
+    };
+    const damaged = await call(fixture, `/v1/storage/files/${fileId}/content`, {
+      method: "GET",
+    });
+    assertEquals(damaged.status, 409);
+    assertEquals((await damaged.json()).code, "ARTIFACT_CONTENT_MISMATCH");
   }));
 
 Deno.test("an uploaded file becomes a pinned version of a task attachment (#446)", () =>
