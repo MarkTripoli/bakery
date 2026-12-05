@@ -1,7 +1,7 @@
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { agentReadableFileIds } from "./agent-file-guard.ts";
-import { withheldCopyEntryIds } from "./copied-file-access.ts";
+import { withheldDerivedEntryIds } from "./derived-file-access.ts";
 import { openToPerson, placedEntries } from "./folder-access-store.ts";
 import { hiddenEntryIds, reviewerIsolationOf } from "./reviewer-isolation.ts";
 
@@ -45,7 +45,7 @@ export async function readEntryStandings(
     organizationId,
     files.map((row) => row.id),
   );
-  const copies = await withheldCopyEntryIds(
+  const derived = await withheldDerivedEntryIds(
     transaction,
     reader,
     files.map((row) => row.id),
@@ -53,7 +53,7 @@ export async function readEntryStandings(
   const visible = new Set(
     open.filter((row) =>
       row.kind !== "file" ||
-      (readable.has(row.id) && !withheld.has(row.id) && !copies.has(row.id))
+      (readable.has(row.id) && !withheld.has(row.id) && !derived.has(row.id))
     ).map((row) => row.id),
   );
   return new Map(rows.map((row) => [row.id, {

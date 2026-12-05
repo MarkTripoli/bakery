@@ -21,7 +21,7 @@ import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { StandardError, unprocessable } from "@bakery/contracts/http";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
-import { withheldCopyVersionIds } from "./copied-file-access.ts";
+import { withheldDerivedVersionIds } from "./derived-file-access.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 
 /**
@@ -191,7 +191,7 @@ async function planCandidate(
     throw error;
   }
 
-  const copies = await withheldCopyVersionIds(
+  const derived = await withheldDerivedVersionIds(
     work.transaction,
     {
       context,
@@ -200,7 +200,7 @@ async function planCandidate(
     },
     [identity.id],
   );
-  if (copies.size) return "not_found";
+  if (derived.size) return "not_found";
 
   const sizeBytes = Number(identity.size_bytes);
   const entry: ArtifactVersionIndexEntry = {

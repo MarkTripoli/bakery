@@ -60,7 +60,7 @@ import {
   hiddenVersionIds,
   reviewerIsolationOf,
 } from "./reviewer-isolation.ts";
-import { withheldCopyEntryIds } from "./copied-file-access.ts";
+import { withheldDerivedEntryIds } from "./derived-file-access.ts";
 import { readEntryStandings } from "./entry-standing.ts";
 import { declaredArtifactVersionIds } from "../work/declared-input-versions.ts";
 import { type StoragePolicy, storageQueryOf } from "./storage-tree.ts";
@@ -250,7 +250,7 @@ export async function readableEntry(
     hiddenFromReviewer();
   }
   const reading = { context, organizationId, principalId };
-  if ((await withheldCopyEntryIds(tx, reading, [row.id])).size) notFound();
+  if ((await withheldDerivedEntryIds(tx, reading, [row.id])).size) notFound();
   return { ...row, path: above.rows[0].path };
 }
 
@@ -607,14 +607,14 @@ export function createFolderLister(secret: string) {
       organizationId,
       entryIds: page.map((row) => row.id),
     });
-    const copies = await withheldCopyEntryIds(
+    const derived = await withheldDerivedEntryIds(
       tx,
       { context, organizationId, principalId },
       page.map((row) => row.id),
     );
     const rows = page.filter((row) =>
       !hidden.has(row.id) &&
-      !copies.has(row.id) &&
+      !derived.has(row.id) &&
       !later.has(row.id) &&
       (bound === null ||
         (row.system_key !== null && bound.has(row.system_key)) ||

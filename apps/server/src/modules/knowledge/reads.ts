@@ -12,7 +12,7 @@ import {
 } from "../../platform/cursor.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { readBlobProbe } from "./blob-probes.ts";
-import { withheldCopyArtifactIds } from "./copied-file-access.ts";
+import { withheldDerivedArtifactIds } from "./derived-file-access.ts";
 import { storedMediaSafety } from "./media.ts";
 import { assertStoredBytes } from "./stored-bytes.ts";
 import {
@@ -607,13 +607,13 @@ export function createArtifactReadHandlers(
         organizationId,
         page.map((row) => row.id),
       );
-      const copies = await withheldCopyArtifactIds(
+      const derived = await withheldDerivedArtifactIds(
         transaction,
         { context, organizationId, principalId },
         page.map((row) => row.id),
       );
       const items = page.filter((row) =>
-        !hidden.has(row.id) && !copies.has(row.id)
+        !hidden.has(row.id) && !derived.has(row.id)
       );
       const last = page.at(-1);
       return {

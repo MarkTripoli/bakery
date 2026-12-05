@@ -22,7 +22,7 @@ import {
 } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import { isPostgresDeadlock } from "../../../platform/postgres-errors.ts";
-import { refuseRouteToWithheldCopy } from "../../knowledge/copied-file-access.ts";
+import { refuseRouteToWithheldDerived } from "../../knowledge/derived-file-access.ts";
 import { AuthImplementedAction } from "@bakery/contracts/implemented-actions";
 import {
   lockInstallationPrincipals,
@@ -1014,7 +1014,7 @@ export class PostgresAuthorityRunner implements ActionAuthorityRunner {
               .catch((denied) =>
                 authorizeOwnRequestRead(action, actor, denied)
               );
-            await refuseRouteToWithheldCopy(
+            await refuseRouteToWithheldDerived(
               transaction,
               {
                 context,

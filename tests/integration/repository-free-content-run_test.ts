@@ -1357,19 +1357,10 @@ async function memorySourceName(
   return sources.get(versionId)?.name;
 }
 
-async function attachedCopyOf(fixture: WorkerFixture, taskId: string) {
-  const [copy] = (await expectJson<
-    { items: { id: string; currentVersionId: string }[] }
-  >(
-    await apiCall(
-      fixture,
-      fixture,
-      "GET",
-      `/v1/artifacts?taskId=${taskId}&artifactType=attachment&limit=50`,
-    ),
-    200,
-  )).items;
-  assert(copy);
+async function filedAs(
+  fixture: WorkerFixture,
+  artifact: { id: string; name: string; currentVersionId: string },
+) {
   const { file } = await expectJson<
     { file: { id: string; parentId: string } }
   >(
@@ -1377,51 +1368,90 @@ async function attachedCopyOf(fixture: WorkerFixture, taskId: string) {
       fixture,
       fixture,
       "GET",
-      `/v1/storage/file-versions/${copy.currentVersionId}`,
+      `/v1/storage/file-versions/${artifact.currentVersionId}`,
     ),
     200,
   );
   return {
-    artifactId: copy.id,
-    versionId: copy.currentVersionId,
+    artifactId: artifact.id,
+    name: artifact.name,
+    versionId: artifact.currentVersionId,
     entryId: file.id,
     folderId: file.parentId,
   };
 }
 
-async function copyReach(
+type Filed = Awaited<ReturnType<typeof filedAs>>;
+
+async function artifactsOf(fixture: WorkerFixture, taskId: string) {
+  return (await expectJson<
+    {
+      items: {
+        id: string;
+        name: string;
+        artifactType: string;
+        currentVersionId: string;
+      }[];
+    }
+  >(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/artifacts?taskId=${taskId}&limit=50`,
+    ),
+    200,
+  )).items;
+}
+
+async function attachedCopyOf(fixture: WorkerFixture, taskId: string) {
+  const copy = (await artifactsOf(fixture, taskId)).find((item) =>
+    item.artifactType === "attachment"
+  );
+  assert(copy);
+  return await filedAs(fixture, copy);
+}
+
+async function runDocumentsOf(fixture: WorkerFixture, taskId: string) {
+  const documents = (await artifactsOf(fixture, taskId)).filter((item) =>
+    item.artifactType !== "attachment"
+  );
+  assert(documents.length > 0);
+  const filed: Filed[] = [];
+  for (const item of documents) filed.push(await filedAs(fixture, item));
+  return filed;
+}
+
+async function fileReach(
   fixture: WorkerFixture,
   taskId: string,
-  runId: string,
-  copy: Awaited<ReturnType<typeof attachedCopyOf>>,
+  filed: Filed,
   cookie?: string,
 ): Promise<Reach> {
   const opens: Record<string, string> = {
-    artifact: `/v1/artifacts/${copy.artifactId}`,
-    versions: `/v1/artifacts/${copy.artifactId}/versions`,
-    comments: `/v1/artifacts/${copy.artifactId}/comments`,
-    content: `/v1/artifact-versions/${copy.versionId}/content`,
-    extract: `/v1/artifact-versions/${copy.versionId}/extract`,
-    probe: `/v1/artifact-versions/${copy.versionId}/probe`,
-    versionComments: `/v1/artifact-versions/${copy.versionId}/comments`,
-    fileVersion: `/v1/storage/file-versions/${copy.versionId}`,
-    fileContent: `/v1/storage/files/${copy.entryId}/content`,
-    fileVersions: `/v1/storage/files/${copy.entryId}/versions`,
+    artifact: `/v1/artifacts/${filed.artifactId}`,
+    versions: `/v1/artifacts/${filed.artifactId}/versions`,
+    comments: `/v1/artifacts/${filed.artifactId}/comments`,
+    content: `/v1/artifact-versions/${filed.versionId}/content`,
+    extract: `/v1/artifact-versions/${filed.versionId}/extract`,
+    probe: `/v1/artifact-versions/${filed.versionId}/probe`,
+    versionComments: `/v1/artifact-versions/${filed.versionId}/comments`,
+    fileVersion: `/v1/storage/file-versions/${filed.versionId}`,
+    fileContent: `/v1/storage/files/${filed.entryId}/content`,
+    fileVersions: `/v1/storage/files/${filed.entryId}/versions`,
   };
+  const query = encodeURIComponent(filed.name.replace(/\.md$/, ""));
   const lists: Record<string, [string, string]> = {
-    taskList: [
-      `/v1/artifacts?taskId=${taskId}&artifactType=attachment&limit=50`,
-      copy.artifactId,
-    ],
-    allArtifacts: ["/v1/artifacts?limit=100", copy.artifactId],
+    taskList: [`/v1/artifacts?taskId=${taskId}&limit=50`, filed.artifactId],
+    allArtifacts: ["/v1/artifacts?limit=100", filed.artifactId],
     folder: [
-      `/v1/storage/folders/${copy.folderId}/entries?limit=50`,
-      copy.entryId,
+      `/v1/storage/folders/${filed.folderId}/entries?limit=50`,
+      filed.entryId,
     ],
-    fileSearch: ["/v1/files/search?query=plan&limit=50", copy.entryId],
+    fileSearch: [`/v1/files/search?query=${query}&limit=50`, filed.entryId],
     librarySearch: [
-      "/v1/library/search?query=plan&kind=artifact&limit=50",
-      copy.artifactId,
+      `/v1/library/search?query=${query}&kind=artifact&limit=50`,
+      filed.artifactId,
     ],
   };
   const reach: Record<string, boolean> = {};
@@ -1454,9 +1484,9 @@ async function copyReach(
           },
         },
         candidates: [{
-          itemId: "copy",
+          itemId: "file",
           kind: "artifact",
-          artifactVersionId: copy.versionId,
+          artifactVersionId: filed.versionId,
           startByte: 0,
           maxBytes: 4_096,
         }],
@@ -1465,13 +1495,32 @@ async function copyReach(
     200,
   );
   reach.contextPack = !JSON.stringify(pack).includes("not_found");
-  const given = await get(`/v1/runs/${runId}/steps/draft/given`);
+  return reach;
+}
+
+async function copyReach(
+  fixture: WorkerFixture,
+  taskId: string,
+  runId: string,
+  copy: Filed,
+  cookie?: string,
+): Promise<Reach> {
   const listed = await expectJson<{ documents: { name: string }[] }>(
-    given,
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/runs/${runId}/steps/draft/given`,
+      {
+        cookie,
+      },
+    ),
     200,
   );
-  reach.stepGiven = listed.documents.some((item) => item.name === "plan.md");
-  return reach;
+  return {
+    ...await fileReach(fixture, taskId, copy, cookie),
+    stepGiven: listed.documents.some((item) => item.name === "plan.md"),
+  };
 }
 
 const allReach = (reach: Reach, open: boolean) =>
@@ -1543,6 +1592,71 @@ Deno.test("attached files follow folder access (#446)", () =>
     assertEquals(await seenBy(eli.cookie), allReach(before, false));
     assertEquals(await citedName(dana.principalId), "plan.md");
     assertEquals(await citedName(eli.principalId), null);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("what a run writes about a file follows that file's folder access (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folderId } = await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const dana = await addMember(fixture, "dana", "developer");
+    const task = await expectJson<{ id: string }>(
+      await targetTask(
+        fixture,
+        { fileId: plan.id, baseVersionId: plan.currentVersionId },
+        dana.cookie,
+      ),
+      201,
+    );
+    let documents: Filed[] = [];
+    const seenBy = async (cookie?: string) => {
+      const seen: Reach[] = [];
+      for (const document of documents) {
+        seen.push(await fileReach(fixture, task.id, document, cookie));
+      }
+      return seen;
+    };
+    const all = (seen: Reach[], open: boolean) =>
+      seen.map((reach) => allReach(reach, open));
+    await runToPublish(
+      fixture,
+      task.id,
+      async () => {
+        documents = await runDocumentsOf(fixture, task.id);
+        const before = await seenBy(dana.cookie);
+        assertEquals(before, all(before, true));
+        await expectJson(
+          await apiCall(
+            fixture,
+            fixture,
+            "POST",
+            `/v1/storage/folders/${folderId}/restriction`,
+            { body: { restricted: true } },
+          ),
+          200,
+        );
+        assertEquals(await seenBy(dana.cookie), all(before, false));
+      },
+      dana.cookie,
+    );
+    const { resultVersionId } = await readTarget(fixture, task.id);
+    assert(documents.some((item) => item.versionId === resultVersionId));
+    const eli = await addMember(fixture, "eli", "developer");
+    const admin = await seenBy();
+    assertEquals(admin, all(admin, true));
+    assertEquals(await seenBy(dana.cookie), all(admin, false));
+    assertEquals(await seenBy(eli.cookie), all(admin, false));
+    await expectJson(
+      await apiCall(
+        fixture,
+        fixture,
+        "POST",
+        `/v1/storage/folders/${folderId}/grants`,
+        { body: { principalId: dana.principalId, level: "view" } },
+      ),
+      201,
+    );
+    assertEquals(await seenBy(dana.cookie), all(admin, true));
+    assertEquals(await seenBy(eli.cookie), all(admin, false));
   }, { env: presetBudgetEnv }));
 
 Deno.test("an approver who can no longer open the target still learns the result was not saved (#446)", () =>

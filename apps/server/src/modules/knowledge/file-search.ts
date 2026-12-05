@@ -19,7 +19,7 @@ import {
   StorageNameError,
   storageQueryOf,
 } from "./storage-tree.ts";
-import { withheldCopyEntryIds } from "./copied-file-access.ts";
+import { withheldDerivedEntryIds } from "./derived-file-access.ts";
 import { deniedEntriesCte } from "./folder-access-store.ts";
 import { hiddenEntryIds, reviewerIsolationOf } from "./reviewer-isolation.ts";
 import { agentReadableFileIds } from "./agent-file-guard.ts";
@@ -708,7 +708,7 @@ export function createFileSearchHandler(
           row.sort_id
         ),
       );
-      const copies = await withheldCopyEntryIds(
+      const derived = await withheldDerivedEntryIds(
         transaction,
         { context, organizationId, principalId },
         fetched.filter((row) => row.source === "files").map((row) =>
@@ -717,7 +717,7 @@ export function createFileSearchHandler(
       );
       const reviewed = fetched.filter((row) =>
         row.source !== "files" ||
-        (!hidden.has(row.sort_id) && !copies.has(row.sort_id))
+        (!hidden.has(row.sort_id) && !derived.has(row.sort_id))
       );
       const refused = context.agentSession === undefined
         ? new Set<string>()

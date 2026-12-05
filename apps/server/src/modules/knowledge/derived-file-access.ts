@@ -7,7 +7,7 @@ import {
   placedEntries,
 } from "./folder-access-store.ts";
 
-export type CopyReader = Readonly<{
+export type DerivedReader = Readonly<{
   context: Pick<ActionContext, "agentSession">;
   organizationId: string;
   principalId: string;
@@ -15,24 +15,27 @@ export type CopyReader = Readonly<{
 
 type Query = Pick<PgTransactionClient, "query">;
 
-function isFileCopySql(artifact: string): string {
-  return `${artifact}.artifact_type = 'attachment' and exists (
-    select 1 from bakery.artifact_versions copied
-     where copied.organization_id = ${artifact}.organization_id
-       and copied.artifact_id = ${artifact}.id
-       and copied.metadata ? 'targetVersionId')`;
+function carriesTargetFileSql(artifact: string): string {
+  return `exists (
+    select 1 from bakery.artifact_versions carried
+     where carried.organization_id = ${artifact}.organization_id
+       and carried.artifact_id = ${artifact}.id
+       and (carried.run_step_id is not null
+         or carried.agent_session_id is not null
+         or ${artifact}.artifact_type = 'attachment'
+            and carried.metadata ? 'targetVersionId'))`;
 }
 
-const COPY_SOURCES = `with recursive source(copy_id, file_id) as (
+const TARGET_SOURCES = `with recursive source(derived_id, file_id) as (
   select artifact.id, target.file_id
     from bakery.artifacts artifact
     join bakery.task_targets target
       on target.organization_id = artifact.organization_id
      and target.task_id = artifact.task_id
    where artifact.organization_id = $1::uuid
-     and artifact.id = any($2::uuid[]) and ${isFileCopySql("artifact")}
+     and artifact.id = any($2::uuid[]) and ${carriesTargetFileSql("artifact")}
   union
-  select source.copy_id, target.file_id
+  select source.derived_id, target.file_id
     from source
     join bakery.storage_entries entry
       on entry.organization_id = $1::uuid and entry.id = source.file_id
@@ -42,20 +45,20 @@ const COPY_SOURCES = `with recursive source(copy_id, file_id) as (
     join bakery.task_targets target
       on target.organization_id = artifact.organization_id
      and target.task_id = artifact.task_id
-   where ${isFileCopySql("artifact")}
-) select copy_id, file_id from source`;
+   where ${carriesTargetFileSql("artifact")}
+) select derived_id, file_id from source`;
 
-export async function withheldCopyArtifactIds(
+export async function withheldDerivedArtifactIds(
   tx: Query,
-  reader: CopyReader,
+  reader: DerivedReader,
   artifactIds: readonly string[],
 ): Promise<Set<string>> {
   const { context, organizationId, principalId } = reader;
   if (context.agentSession !== undefined || artifactIds.length === 0) {
     return new Set();
   }
-  const sources = (await tx.query<{ copy_id: string; file_id: string }>(
-    COPY_SOURCES,
+  const sources = (await tx.query<{ derived_id: string; file_id: string }>(
+    TARGET_SOURCES,
     [organizationId, artifactIds],
   )).rows;
   if (sources.length === 0) return new Set();
@@ -74,14 +77,14 @@ export async function withheldCopyArtifactIds(
   };
   return new Set(
     sources.filter((source) => !opens(source.file_id)).map((source) =>
-      source.copy_id
+      source.derived_id
     ),
   );
 }
 
 async function withheldAmong(
   tx: Query,
-  reader: CopyReader,
+  reader: DerivedReader,
   ids: readonly string[],
   artifactOfSql: string,
 ): Promise<Set<string>> {
@@ -92,7 +95,7 @@ async function withheldAmong(
     artifactOfSql,
     [reader.organizationId, ids],
   )).rows;
-  const withheld = await withheldCopyArtifactIds(
+  const withheld = await withheldDerivedArtifactIds(
     tx,
     reader,
     named.map((row) => row.artifact_id),
@@ -102,9 +105,9 @@ async function withheldAmong(
   );
 }
 
-export function withheldCopyEntryIds(
+export function withheldDerivedEntryIds(
   tx: Query,
-  reader: CopyReader,
+  reader: DerivedReader,
   entryIds: readonly string[],
 ): Promise<Set<string>> {
   return withheldAmong(
@@ -117,9 +120,9 @@ export function withheldCopyEntryIds(
   );
 }
 
-export function withheldCopyVersionIds(
+export function withheldDerivedVersionIds(
   tx: Query,
-  reader: CopyReader,
+  reader: DerivedReader,
   versionIds: readonly string[],
 ): Promise<Set<string>> {
   return withheldAmong(
@@ -169,9 +172,9 @@ const ROUTE_ARTIFACT: ReadonlyArray<readonly [string, string]> = [
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function refuseRouteToWithheldCopy(
+export async function refuseRouteToWithheldDerived(
   tx: Query,
-  reader: CopyReader,
+  reader: DerivedReader,
   path: string,
   routeId: string | undefined,
 ): Promise<void> {
@@ -183,7 +186,7 @@ export async function refuseRouteToWithheldCopy(
     reader.organizationId,
     routeId,
   ])).rows;
-  const withheld = await withheldCopyArtifactIds(
+  const withheld = await withheldDerivedArtifactIds(
     tx,
     reader,
     named.map((row) => row.artifact_id),
