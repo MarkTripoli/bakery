@@ -5,6 +5,7 @@ export type CounterScope = Readonly<{
   organizationId: string;
   workflowId: string;
   runId: string;
+  limitedSteps: string;
 }>;
 
 export type CounterSource = (
@@ -40,7 +41,7 @@ async function countOtherRuns(
   transaction: PgTransactionClient,
   scope: CounterScope,
   statuses: readonly string[],
-  admittedQueued: boolean,
+  options: Readonly<{ admittedQueued?: true; reached?: string }> = {},
 ): Promise<number> {
   const counted = await transaction.query<{ total: number }>(
     `select count(*)::integer as total
@@ -55,13 +56,18 @@ async function countOtherRuns(
                select 1 from bakery.run_steps step
                 where step.organization_id = run.organization_id
                   and step.run_id = run.id
-                  and step.status in ('pending', 'running', 'waiting'))))`,
+                  and step.status in ('pending', 'running', 'waiting'))))
+        and ($6::text is null or exists (
+               select 1 from bakery.run_steps step
+                where step.organization_id = run.organization_id
+                  and step.run_id = run.id and step.step_key ~ $6))`,
     [
       scope.organizationId,
       scope.workflowId,
       [...statuses],
       scope.runId,
-      admittedQueued,
+      options.admittedQueued ?? false,
+      options.reached ?? null,
     ],
   );
   return counted.rows[0]?.total ?? 0;
@@ -71,14 +77,14 @@ const BUILT_IN_COUNTER_SOURCES: Readonly<
   Record<WorkflowCounterKey, CounterSource>
 > = {
   items_held: (transaction, scope) =>
-    countOtherRuns(transaction, scope, [
-      "running",
-      "waiting_input",
-      "paused",
-      "canceling",
-    ], true),
+    countOtherRuns(
+      transaction,
+      scope,
+      ["running", "waiting_input", "paused", "canceling"],
+      { admittedQueued: true, reached: scope.limitedSteps },
+    ),
   items_waiting_people: (transaction, scope) =>
-    countOtherRuns(transaction, scope, ["waiting_input"], false),
+    countOtherRuns(transaction, scope, ["waiting_input"]),
   open_pull_requests: async (transaction, scope) => {
     const counted = await transaction.query<{ total: number }>(
       `select count(*)::integer as total

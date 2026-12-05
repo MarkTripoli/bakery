@@ -13,7 +13,12 @@ import { WORKFLOW_COUNTER_KEYS } from "../../packages/contracts/src/workflow-com
 import { compiled } from "../helpers/workflow-interpreter.ts";
 
 const noTransaction = {} as PgTransactionClient;
-const scope = { organizationId: "org", workflowId: "workflow", runId: "run" };
+const scope = {
+  organizationId: "org",
+  workflowId: "workflow",
+  runId: "run",
+  limitedSteps: "^team@[0-9]+\\.writer$",
+};
 
 const seat = (id: string, handsTo: string[], extra = {}) => ({
   id,

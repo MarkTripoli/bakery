@@ -929,23 +929,26 @@ export function TeamPanelBody(
                         } as never)}
                       </UI.Text>
                     )}
-                  {row.capacity === undefined
+                  {row.capacity === undefined && row.waits === undefined
                     ? null
                     : (
                       <UI.Text variant="muted" data-hung-tip>
                         {row.capacity}
-                        <UI.HelpTip
-                          label={say(
-                            "library.editor.team.panel.capacityHelpLabel",
-                          )}
-                        >
-                          {say("library.editor.team.panel.capacityHelp")}
-                        </UI.HelpTip>
+                        {row.capacity === undefined ? null : (
+                          <UI.HelpTip
+                            label={say(
+                              "library.editor.team.panel.capacityHelpLabel",
+                            )}
+                          >
+                            {say("library.editor.team.panel.capacityHelp")}
+                          </UI.HelpTip>
+                        )}
+                        {row.capacity !== undefined && row.waits !== undefined
+                          ? " · "
+                          : null}
+                        {row.waits}
                       </UI.Text>
                     )}
-                  {row.waits === undefined
-                    ? null
-                    : <UI.Text variant="muted">{row.waits}</UI.Text>}
                 </UI.Stack>
               ),
             },

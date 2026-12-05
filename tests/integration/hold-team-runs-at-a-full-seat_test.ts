@@ -118,31 +118,30 @@ async function publishSteps(
 const publishTeam = (fixture: WorkerFixture, shape: TeamShape) =>
   publishSteps(fixture, (agent) => [teamStep(agent, shape)]);
 
+const noteStep = (agent: string) => {
+  const note = seat("note", agent, []);
+  return {
+    id: note.id,
+    uses: note.uses,
+    agentVersionId: agent,
+    with: note.with,
+    files: { write: [] },
+  };
+};
+
 const publishFanOutTeam = (fixture: WorkerFixture) =>
-  publishSteps(fixture, (agent) => {
-    const note = seat("note", agent, []);
-    return [{
-      id: "fan",
-      parallel: {
-        maxConcurrency: 2,
-        join: "all-required",
-        failurePolicy: "stop-dependent",
-        branches: [
-          {
-            id: "side",
-            steps: [{
-              id: note.id,
-              uses: note.uses,
-              agentVersionId: agent,
-              with: note.with,
-              files: { write: [] },
-            }],
-          },
-          { id: "main", steps: [teamStep(agent, { writerCapacity: 1 })] },
-        ],
-      },
-    }];
-  });
+  publishSteps(fixture, (agent) => [{
+    id: "fan",
+    parallel: {
+      maxConcurrency: 2,
+      join: "all-required",
+      failurePolicy: "stop-dependent",
+      branches: [
+        { id: "side", steps: [noteStep(agent)] },
+        { id: "main", steps: [teamStep(agent, { writerCapacity: 1 })] },
+      ],
+    },
+  }]);
 
 const publishLoopedTeam = (fixture: WorkerFixture, shape: TeamShape) =>
   publishSteps(fixture, (agent) => {
@@ -1362,6 +1361,120 @@ Deno.test({
 
         assertEquals(again?.stepKey, "team@3.writer");
         assertEquals((await statusOf(waitingRun)).status, "waiting_capacity");
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+const itemsHeldOn = (seatId: string) => ({
+  counterLimits: [{ counter: "items_held", max: 1, seats: [seatId] }],
+});
+
+async function openRuns(
+  fixture: WorkerFixture,
+  stepsFor: (agent: string) => readonly unknown[],
+) {
+  const team = await publishSteps(fixture, stepsFor);
+  const engine = createBakeryPostgresWorkflowRepository({
+    database: fixture.pgDatabase,
+    maxAttempts: 3,
+    budgetPolicy: presetBudgetPolicy,
+  });
+  return async (title: string) => {
+    const runId = await startRun(fixture, team, title);
+    const owner = await engine.acquireEngineOwner(
+      runId,
+      crypto.randomUUID(),
+      300_000,
+    );
+    assert(owner !== undefined);
+    const ask = async () => await engine.findNext(runId, owner);
+    return {
+      runId,
+      ask: async () => (await ask())?.stepKey,
+      start: async () => {
+        const key = await ask();
+        assert(key !== undefined);
+        const admission = await engine.admit(key, owner);
+        assert(admission.jobId !== undefined, JSON.stringify(admission));
+        return key.stepKey;
+      },
+      letGo: async () =>
+        assertEquals(await engine.releaseEngineOwner(owner), true),
+      status: async () =>
+        (await expectJson<{ status: string }>(
+          await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`),
+          200,
+        )).status,
+    };
+  };
+}
+
+Deno.test({
+  name:
+    "a run still on an earlier step neither holds the items limit nor gets past a run waiting on it",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const open = await openRuns(fixture, (agent) => [
+        noteStep(agent),
+        { ...teamStep(agent, itemsHeldOn("writer")), needs: ["note"] },
+      ]);
+      const worker = await claudeWorker(fixture);
+      try {
+        const first = await open("First note");
+        await first.start();
+        await worker.answerNext("Noted.");
+        const second = await open("Second note");
+        await second.start();
+        await worker.answerNext("Noted.");
+
+        assertEquals(await first.ask(), "team@1.writer");
+        assertEquals(await second.ask(), undefined);
+        await second.letGo();
+        const third = await open("Third note");
+        await third.start();
+        await worker.answerNext("Noted.");
+        assertEquals(await third.ask(), undefined);
+        await third.letGo();
+
+        await cancelRun(fixture, first.runId);
+
+        assertEquals(
+          [await second.status(), await third.status()],
+          ["queued", "waiting_capacity"],
+        );
+      } finally {
+        await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "the first run to reach a seat the items limit holds takes it, and the next one waits",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const open = await openRuns(
+        fixture,
+        (agent) => [teamStep(agent, itemsHeldOn("reviewer"))],
+      );
+      const worker = await claudeWorker(fixture);
+      try {
+        const first = await open("First note");
+        await first.start();
+        await worker.answerNext(handoff("reviewer", "Drafted."));
+        const second = await open("Second note");
+        await second.start();
+        await worker.answerNext(handoff("reviewer", "Drafted."));
+
+        assertEquals(await first.ask(), "team@2.reviewer");
+        assertEquals(await second.ask(), undefined);
+        assertEquals(await second.status(), "waiting_capacity");
       } finally {
         await worker.close();
       }

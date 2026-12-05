@@ -657,7 +657,11 @@ exit: a handoff to `to` before every seat in `after` has had a turn in this run
 is sent to the first seat still owed one, and that visit is told the name the work
 was heading to in `gatedFor`. The deciding visit is not gated. Every visit is a
 new session: nothing resumes an earlier one. A
-run starts only a team whose seats are all `agent.freeform`.
+run starts only a team whose seats are all `agent.freeform`. A route's
+`counterLimits` hold the listed seats while a counter over the workflow's other
+runs is at its `max`: `items_held` counts the runs in progress that have reached
+one of those seats, so a run still on an earlier step neither holds the limit nor
+passes a run waiting on it.
 
 `CheckOutput.failedCheckIds` is empty when all required checks pass and
 otherwise lists the check run IDs of the required observations that did not

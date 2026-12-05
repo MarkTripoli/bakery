@@ -145,6 +145,20 @@ export function seatLimitInline(
   return parts.length === 0 ? undefined : parts.join(" · ");
 }
 
+function seatWaitsAfterCapacity(
+  route: TreeRoute,
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  const waits = seatWaits(
+    route,
+    seat,
+    translate,
+    "library.editor.team.waitsInline",
+  );
+  return waits.length === 0 ? undefined : waits.join(" · ");
+}
+
 export function seatWaitsLine(
   route: TreeRoute,
   seat: TreeSeat,
@@ -301,7 +315,9 @@ export function teamSeatRows(
         .join(", "),
     onlyAfter: gateCell(route, seat.id, translate, locale),
     capacity: capacityLine(seat, translate),
-    waits: seatWaitsLine(route, seat, translate),
+    waits: seat.capacity === undefined
+      ? seatWaitsLine(route, seat, translate)
+      : seatWaitsAfterCapacity(route, seat, translate),
     entry: seat.id === route.entry,
   }));
 }

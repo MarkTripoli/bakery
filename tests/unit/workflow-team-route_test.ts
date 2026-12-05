@@ -386,7 +386,7 @@ Deno.test("team limits and counter waits are said in the limits list and on the 
   assertEquals(
     teamSeatRows(route, say, "en").map((row) => [row.capacity, row.waits]),
     [
-      ["Up to 3 at\u00a0once", "Waits at 5 open pull requests"],
+      ["Up to 3 at\u00a0once", "waits at 5 open pull requests"],
       [undefined, "Waits at 5 open pull requests"],
       [undefined, undefined],
       [undefined, undefined],
