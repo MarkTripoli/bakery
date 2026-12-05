@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "9b61120abd97438d096b2e02e10343f6d6fec7e4",
+    "5578277523fcce0bff6b5d53115ee68d8aa56f55",
   ];
+  const seatMemoryOnMainBase = "9b61120abd97438d096b2e02e10343f6d6fec7e4";
+  const seatMemoryOnMainDigest =
+    "sha256:35c289144c067da405bd8cfe3d713781bfbfbdff11f3b551632ef65bcbe4b78d";
   const maySaveBase = "93e1eac1afb402fa770c1d02f7789d6444b53430";
   const maySaveDigest =
     "sha256:b624ff7364e70a4927e583090fa7ba09ac7e364cb5e892d9ff34dd1f53803e5a";
@@ -1494,6 +1497,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    seatMemoryOnMain,
     maySave,
     seatMemory,
     writtenRevise,
@@ -1552,6 +1556,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      seatMemoryOnMain,
       maySave,
       seatMemory,
       writtenRevise,
@@ -1613,6 +1618,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[seatMemoryOnMainBase], seatMemoryOnMainDigest],
       [[maySaveBase], maySaveDigest],
       [[seatMemoryBase], seatMemoryDigest],
       [[writtenReviseBase], writtenReviseDigest],
