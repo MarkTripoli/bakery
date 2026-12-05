@@ -1,3 +1,4 @@
+import "../helpers/private-local-storage.ts";
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import type {
   BakeryApiClient,

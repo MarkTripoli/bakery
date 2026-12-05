@@ -371,6 +371,7 @@ Deno.test("Bakery migrations follow the globally unique migration sequence", asy
       "0422_run_input_folder_files_index",
       "0423_run_seat_wait",
       "0424_output_finalization_without_application",
+      "0425_probe_request_reopen_grant",
       "0427_seat_memory_entries",
     ],
   );

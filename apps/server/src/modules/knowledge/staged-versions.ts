@@ -27,6 +27,7 @@ import {
   validateProbedArtifactKindDocument,
 } from "@bakery/contracts/artifact-kinds";
 import { resolveArtifactKindBinding } from "../artifact-kinds/publication-gate.ts";
+import { closeStepsAwaitingProbe } from "../execution/step-finalize.ts";
 import { reconcileCoordinationForCommittedOutput } from "../work/coordination-projection.ts";
 import type { ProbeSubject } from "./blob-probes.ts";
 
@@ -36,20 +37,6 @@ export const ARTIFACT_PUBLICATION_STATUSES = Object.freeze(
 );
 export type ArtifactPublicationStatus =
   typeof ARTIFACT_PUBLICATION_STATUSES[number];
-
-/**
- * The refusal reason of a staged version whose probe request reached the attempt
- * ceiling: the host never produced an answer, so the version cannot be judged
- * and is refused rather than left staged for ever.
- */
-export const PROBE_ABANDONED_REASON = "probe-abandoned";
-
-/**
- * The refusal reason of a staged version whose subject's bytes are gone (purged,
- * or never stored) before its probe ran: there is nothing to judge and never will
- * be, so the version is refused rather than left staged for ever.
- */
-export const BYTES_MISSING_REASON = "bytes-missing";
 
 /** Probe refusals that are about the file, and so refuse a staged version. */
 const FILE_FAULT_CODES: ReadonlySet<string> = new Set([
@@ -219,6 +206,11 @@ export async function settleStagedVersions(
     }
     promoted++;
   }
+  await closeStepsAwaitingProbe(transaction, {
+    organizationId: input.organizationId,
+    versionIds: rows.map((row) => row.id),
+    traceId: crypto.randomUUID(),
+  });
   return { promoted, refused };
 }
 
@@ -228,7 +220,7 @@ export async function settleStagedVersions(
  * Scoped by organization like the settle.
  */
 export async function refuseStagedVersions(
-  transaction: Pick<PgTransactionClient, "query">,
+  transaction: PgTransactionClient,
   input: Readonly<{
     organizationId: string;
     subject: ProbeSubject;
@@ -246,8 +238,14 @@ export async function refuseStagedVersions(
             refused_kind_version_id = null, refused_rule_type = null,
             refused_reason = $3
       where organization_id = $1 and ${match}
-        and publication_status = 'staged'`,
+        and publication_status = 'staged'
+      returning id`,
     [input.organizationId, value, input.reason],
   );
-  return result.rowCount ?? 0;
+  await closeStepsAwaitingProbe(transaction, {
+    organizationId: input.organizationId,
+    versionIds: result.rows.map((row) => String((row as { id: string }).id)),
+    traceId: crypto.randomUUID(),
+  });
+  return result.rows.length;
 }
