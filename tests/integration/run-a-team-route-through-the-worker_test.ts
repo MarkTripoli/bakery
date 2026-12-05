@@ -635,8 +635,28 @@ Deno.test({
         const { deciders, ...shape } = approval.route as {
           deciders: { principalId: string; displayName: string }[];
         };
-        assertEquals(deciders.length, 1);
-        assertEquals(deciders[0]!.displayName.length > 0, true);
+        const owner = await fixture.pgDatabase.query<{
+          id: string;
+          name: string;
+        }>(
+          `select principal.id, principal.display_name as name
+             from bakery.workflow_runs run
+             join bakery.workflow_versions version
+               on version.organization_id = run.organization_id
+              and version.id = run.workflow_version_id
+             join bakery.workflow_definitions definition
+               on definition.organization_id = version.organization_id
+              and definition.id = version.workflow_id
+             join bakery.principals principal
+               on principal.id = definition.owner_principal_id
+            where run.id = $1`,
+          [team.runId],
+        );
+        assertEquals(owner.rows.length, 1);
+        assertEquals(deciders, [{
+          principalId: owner.rows[0]!.id,
+          displayName: owner.rows[0]!.name,
+        }]);
         assertEquals(shape, {
           seat: "reviewer",
           seatTitle: "Reviewer",
