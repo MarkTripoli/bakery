@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "323016afb25960581c1cd3d5814d057050361984"
+    "93e1eac1afb402fa770c1d02f7789d6444b53430"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:c3792da320d1cbc63b27510f945c99d1a59c714bfdc9e7762e9a7ff4cfb1ddd8",
-  "reason": "Text content for tasks (#442): a run's output stream may have no application (applicationId nullable), onto main 323016af. The earlier approval for 39c99858 is displaced.",
+  "targetCompatibilityDigest": "sha256:b624ff7364e70a4927e583090fa7ba09ac7e364cb5e892d9ff34dd1f53803e5a",
+  "reason": "A task target read says whether the reader may save the result into the file (TaskTarget.maySave, required) (#446), onto main 93e1eac1. The earlier approval for 323016af is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "323016afb25960581c1cd3d5814d057050361984"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:c3792da320d1cbc63b27510f945c99d1a59c714bfdc9e7762e9a7ff4cfb1ddd8",
+      "reason": "Text content for tasks (#442): a run's output stream may have no application (applicationId nullable), onto main 323016af. The earlier approval for 39c99858 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -133,6 +133,7 @@ export function registerPlanCases(): void {
   registerReviewCases();
   registerPhaseCases();
   registerDisputeCases();
+  registerFailedRepairCases();
 }
 
 const DISPUTE = "The retry is already bounded by the caller.";
@@ -155,6 +156,30 @@ async function writtenDocument(world: LoopWorld, versionId: string) {
 
 const documentVersion = (step: { output: unknown }) =>
   (step.output as { document: { versionId: string } }).document.versionId;
+
+function registerFailedRepairCases(): void {
+  for (
+    const [what, phases, failing] of [
+      ["a repair that fails", false, "repair"],
+      ["a repair that fails in a phase", true, "repair"],
+      ["a check that fails to run inside a repair round", false, "check"],
+    ] as const
+  ) {
+    loopTest(
+      `${what} ends the plan run failed, never completed (#429)`,
+      () =>
+        withReviewedRun(async (world) => {
+          const first = await world.review(0);
+          await accept(first, first.report([blocker()]));
+          if (failing === "check") await world.repair(1, HEADS[1]);
+          await world.failStep(failing, 1);
+          assertEquals(await world.nextKey(), undefined);
+          assertEquals(await world.runStatus(), "failed");
+          assertEquals(await planFailures(world), ["delivery_repair_failed"]);
+        }, { plan: { repairs: 2, phases } }),
+    );
+  }
+}
 
 type RunFolderEntry = {
   id: string;
