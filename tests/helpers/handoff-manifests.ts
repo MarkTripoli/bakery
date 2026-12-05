@@ -27,6 +27,10 @@ export async function liveAttempt(fixture: WorkerFixture, name: string) {
     fixture.organizationId,
     fixture.principalId,
   );
+  await fixture.pgDatabase.query(
+    "update bakery.agent_sessions set status = 'starting' where id = $1",
+    [job.sessionId],
+  );
   const assignment = await claimAssignment(fixture, worker);
   assertEquals(assignment.jobId, job.jobId);
   return { worker, job, assignment };

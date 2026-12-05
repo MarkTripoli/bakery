@@ -290,7 +290,7 @@ async function exactCandidate(
     [live.assignment.attemptId],
   );
   await fixture.pgDatabase.query(
-    "update bakery.agent_sessions set status = 'active', resume_ref = $2::jsonb where id = $1",
+    "update bakery.agent_sessions set resume_ref = $2::jsonb where id = $1",
     [
       live.job.sessionId,
       JSON.stringify({
