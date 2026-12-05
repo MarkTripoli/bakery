@@ -1558,6 +1558,8 @@ Deno.test("attached files follow folder access (#446)", () =>
     const run = await runToPublish(
       fixture,
       task.id,
+      undefined,
+      dana.cookie,
       async () => {
         copy = await attachedCopyOf(fixture, task.id);
         runId = (await fixture.pgDatabase.query<{ id: string }>(
@@ -1576,7 +1578,6 @@ Deno.test("attached files follow folder access (#446)", () =>
           200,
         );
       },
-      dana.cookie,
     );
     assertEquals(run.runId, runId);
     assert(copy);
