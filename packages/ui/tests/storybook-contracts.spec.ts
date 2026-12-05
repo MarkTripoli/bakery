@@ -5,6 +5,7 @@ import {
   catalog,
   openByTitle,
   openRuntimeFixture,
+  renderedContainmentIssues,
   runtimeAssertions,
   storyPath,
   tokenManifest,
@@ -126,6 +127,15 @@ test.describe("Storybook assertion contracts", () => {
     });
     await expect(runtimeAssertions(page, fixture.runtimeCase, fixture.context))
       .rejects.toMatchObject({ reason: "containment" });
+  });
+
+  test("does not report content that is not drawn as escaping its box", async ({ page }) => {
+    await openByTitle(page, "Bakery/Atoms/Text");
+    await page.locator(".storybook-story").evaluate((story) => {
+      story.innerHTML =
+        '<div style="position: relative; block-size: 20px"><span style="position: absolute; inset-block-start: 20px; block-size: 100px">open panel</span><span style="display: none">not drawn</span></div>';
+    });
+    expect(await page.evaluate(renderedContainmentIssues)).toEqual([]);
   });
 
   test("rejects a truncation annotation without truncation CSS", async ({ page }) => {
