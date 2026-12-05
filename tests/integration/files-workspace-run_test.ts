@@ -692,6 +692,10 @@ Deno.test("a writing step the engine settles adds no revision while another run'
     const publish = await engine.findNext(run.id, owner);
     assert(publish);
     await engine.admit(publish, owner);
+    assertEquals(
+      (await stepState(fixture, run.id, publish.stepKey)).status,
+      "completed",
+    );
     const described = await chainFiles(fixture, run.id);
     assert(
       described.at(-1)!.step !== publish.stepKey,
