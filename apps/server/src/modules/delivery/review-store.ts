@@ -18,6 +18,7 @@ import {
   loopSnapshotOf,
   planNextCycleUsd,
 } from "./plan-run-view.ts";
+import { latestRepairOfItem } from "./repair-disputes.ts";
 import type {
   DecisionBudget,
   DecisionReviewStatus,
@@ -232,6 +233,7 @@ export type RunLoopFacts = {
   readonly decisionCount: number;
   /** Decisions already recorded, with the output digest of each failed check. */
   readonly priorDecisions: readonly PriorDecision[];
+  readonly disputedFingerprints: readonly string[];
   /** Every session of every implementing step, all iterations. */
   readonly implementing: readonly ImplementingSession[];
 };
@@ -447,6 +449,12 @@ export async function loadRunLoopFacts(
   return {
     snapshot,
     stepOutputs,
+    disputedFingerprints: (await latestRepairOfItem(transaction, {
+      organizationId,
+      runId,
+      snapshot,
+      item,
+    }))?.disputedFingerprints ?? [],
     reviewLoop,
     cycleCount: Number(cycles.rows[0]?.count ?? 0),
     decisionCount: decisions.rows.length,

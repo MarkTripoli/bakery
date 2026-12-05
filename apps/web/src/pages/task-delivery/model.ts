@@ -101,13 +101,21 @@ export type StopReason =
   | "stale_evidence"
   | "checks_unavailable"
   | "repeated_blocker"
+  | "dispute_upheld"
   | "repair_cycles_exhausted"
   | "repair_time_exhausted"
   | "repair_budget_exhausted"
   | "reviewer_unavailable"
   | "review_failed";
 
+export type DeliveryDispute = Readonly<{
+  findingBody: string;
+  reviewArtifactId: string | null;
+  fixReportArtifactId: string | null;
+}>;
+
 export type DeliveryDecision = Readonly<{
+  dispute?: DeliveryDispute;
   id: string;
   ordinal: number;
   decision: "proceed" | "repair" | "stop";
@@ -419,7 +427,10 @@ export type DeliveryInput = Readonly<{
   mayDeploy?: boolean;
   phase?: DeliveryPhase;
   paused: boolean;
+  runEnded?: RunEnding | null;
 }>;
+
+export type RunEnding = "failed" | "seatCapped" | "canceled" | "needsPerson";
 
 export type CheckRow = Readonly<{
   id: string;
@@ -484,6 +495,13 @@ export type ReleaseView = Readonly<{
 export type NowCard =
   | Readonly<{ kind: "checking" }>
   | Readonly<{ kind: "fixing"; attempt: number; max: number }>
+  | Readonly<
+    {
+      kind: "ended";
+      ending: RunEnding;
+      fix: Readonly<{ attempt: number; max: number }> | null;
+    }
+  >
   | Readonly<{ kind: "paused" }>
   | Readonly<{ kind: "clean" }>
   | Readonly<{ kind: "approval" }>
@@ -535,6 +553,7 @@ export type NowCard =
       blocking: number;
       unavailableChecks: number;
       findingTitle: string | null;
+      dispute?: DeliveryDispute;
       phase?: DeliveryPhase;
       /** A merge attempt on this pull request merged, so "Nothing was merged." would be false. */
       merged: boolean;
@@ -586,6 +605,7 @@ export type DeliveryModel = Readonly<{
   headSha: string | null;
   baseSha: string | null;
   outOfDate: boolean;
+  runEnded: boolean;
   /** The results are older only because the pull request now ends elsewhere: nothing is re-running. */
   pullRequestMoved: boolean;
   checks: Readonly<{
@@ -642,6 +662,7 @@ const STOP_REASONS: ReadonlySet<string> = new Set<StopReason>([
   "stale_evidence",
   "checks_unavailable",
   "repeated_blocker",
+  "dispute_upheld",
   "repair_cycles_exhausted",
   "repair_time_exhausted",
   "repair_budget_exhausted",
@@ -659,6 +680,7 @@ const SEVERITY_ORDER: Readonly<Record<FindingSeverity, number>> = {
 /** The stops that are about findings a person can accept anyway. */
 const FINDING_STOPS: ReadonlySet<string> = new Set<StopReason>([
   "repeated_blocker",
+  "dispute_upheld",
   "repair_cycles_exhausted",
   "repair_time_exhausted",
   "repair_budget_exhausted",
@@ -667,6 +689,22 @@ const FINDING_STOPS: ReadonlySet<string> = new Set<StopReason>([
 const DEFAULT_MAX_REPAIRS = 2;
 
 export const shortSha = (sha: string): string => sha.slice(0, 7);
+
+function namedFinding(
+  decision: DeliveryDecision,
+  firstBlockingBody: string | undefined,
+): Readonly<{ findingTitle: string | null; dispute?: DeliveryDispute }> {
+  const dispute = decision.reason === "dispute_upheld"
+    ? decision.dispute
+    : undefined;
+  const body = decision.reason === "dispute_upheld"
+    ? dispute?.findingBody
+    : firstBlockingBody;
+  return {
+    findingTitle: body === undefined ? null : findingTitle(body),
+    ...(dispute ? { dispute } : {}),
+  };
+}
 
 const byCreatedAt = <T extends { createdAt: string }>(
   left: T,
@@ -1126,6 +1164,7 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     headSha,
     baseSha: input.baseSha,
     outOfDate,
+    runEnded: !!input.runEnded,
     pullRequestMoved,
     checks,
     review,
@@ -1135,17 +1174,20 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     merge,
     now: release === null
       ? mergeNow(
-        nowCard({
-          input,
-          latestDecision,
-          repairs,
-          maxRepairs,
-          checks,
-          review,
-          open,
-          approval,
-          outOfDate,
-        }),
+        whenRunEnded(
+          nowCard({
+            input,
+            latestDecision,
+            repairs,
+            maxRepairs,
+            checks,
+            review,
+            open,
+            approval,
+            outOfDate,
+          }),
+          input.runEnded,
+        ),
         merge,
         input.paused,
       )
@@ -1279,6 +1321,24 @@ function mergeNow(
 export const stoppedAtLimit = (stop: DeliveryInput["limitStop"]): boolean =>
   !!stop && stop.allowed < stop.max;
 
+export const namesNextStep = (now: NowCard): boolean =>
+  now.kind === "stopped" || now.kind === "limit" ||
+  now.kind === "checksFailed" || now.kind === "ended";
+
+function whenRunEnded(
+  now: NowCard,
+  ending: RunEnding | null | undefined,
+): NowCard {
+  if (!ending) return now;
+  if (now.kind === "checking") return { kind: "ended", ending, fix: null };
+  if (now.kind !== "fixing") return now;
+  return {
+    kind: "ended",
+    ending,
+    fix: { attempt: now.attempt, max: now.max },
+  };
+}
+
 function nowCard(
   {
     input,
@@ -1338,7 +1398,7 @@ function nowCard(
         blocking: latestDecision.blockingFingerprints.length ||
           blocking.length,
         unavailableChecks: checks.unavailable,
-        findingTitle: blocking[0] ? findingTitle(blocking[0].body) : null,
+        ...namedFinding(latestDecision, blocking[0]?.body),
         ...(input.phase ? { phase: input.phase } : {}),
         merged,
       };
