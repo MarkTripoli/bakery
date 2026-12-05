@@ -43043,6 +43043,7 @@ const transportSchemas = {
         "deciding",
         "fromSeat",
         "fromSeatTitle",
+        "fromSeatStuck",
         "fromSummary",
         "fromStepKey",
         "targets",
@@ -43056,6 +43057,7 @@ const transportSchemas = {
         "deciding": "boolean",
         "fromSeat": "string|null",
         "fromSeatTitle": "string|null",
+        "fromSeatStuck": "boolean",
         "fromSummary": "string|null",
         "fromStepKey": "string|null",
         "targets": "ApprovalRouteTarget[]",
@@ -43063,7 +43065,9 @@ const transportSchemas = {
         "deciders": "ApprovalDecider[]",
         "fromDocuments": "ApprovalRouteDocument[]"
       },
-      "optionalFields": [],
+      "optionalFields": [
+        "fromSeatStuck"
+      ],
       "nullableFields": [
         "fromSeat",
         "fromSeatTitle",
@@ -43075,9 +43079,10 @@ const transportSchemas = {
       "fieldDescriptions": {
         "seat": "Identifier of the seat the person answers as.",
         "seatTitle": "The seat's plain name: its id with the first letter capitalized and hyphens and underscores as spaces.",
-        "deciding": "True on the visit after the team used up its handoffs, when only exits are offered.",
+        "deciding": "True on the visit where the team has to end, because its handoffs are used up or a seat got stuck; only exits are offered.",
         "fromSeat": "Seat that handed the work in; null on the first visit, when the work comes from the task.",
         "fromSeatTitle": "Plain name of fromSeat; null on the first visit.",
+        "fromSeatStuck": "True on a deciding visit reached because fromSeat got stuck twice and handed nothing on.",
         "fromSummary": "The previous seat's handover note, in full; null on the first visit.",
         "fromStepKey": "Run step key of the previous seat's visit, so a reader can list its documents; null on the first visit.",
         "targets": "Where the person may send the work, seats first in route order and then exits.",

@@ -15,6 +15,11 @@ import {
   noop,
   type Step,
 } from "../helpers/workflow-interpreter.ts";
+import { HumanApprovalInputSchema } from "../../packages/contracts/src/human-approval.ts";
+import {
+  approvalRouteOf,
+  personSeatStepInput,
+} from "../../apps/server/src/modules/work/person-seat.ts";
 
 const seat = (id: string, handsTo: string[]): Step => ({
   id,
@@ -104,6 +109,78 @@ Deno.test("a seat that stops twice is stuck and the escalation seat decides how 
     stuckSeat: "writer",
   });
   assertEquals(run.next, { kind: "finished" });
+});
+
+const personSeat = (id: string, handsTo: string[]): Step => ({
+  id,
+  uses: "human.approval",
+  with: { prompt: "Take your turn." },
+  handsTo,
+});
+
+const inputOf = (step: Dispatch) => {
+  assert(step.kind === "action");
+  return HumanApprovalInputSchema.parse(step.input);
+};
+
+Deno.test("a person escalation seat is told which seat got stuck and sees its last visit", async () => {
+  const run = drive(
+    await compiled([team({
+      seats: [
+        seat("writer", ["reviewer"]),
+        seat("reviewer", ["writer", "done"]),
+        personSeat("lead", ["done"]),
+      ],
+    })]),
+    scripted([
+      handed("reviewer"),
+      handed("writer"),
+      stopped(),
+      stopped(),
+      handed("done"),
+    ]),
+    {},
+    nextStepWithStuckSeats,
+  );
+  const deciding = run.dispatched[4]!;
+  assertEquals(inputOf(deciding).route, {
+    seat: "lead",
+    handsTo: ["done"],
+    deciding: true,
+    stuckSeat: "writer",
+    fromSeat: "writer",
+  });
+  const read = approvalRouteOf(
+    deciding.key,
+    personSeatStepInput(deciding.key, inputOf(deciding).route!, {}),
+    null,
+  );
+  assertEquals(read?.fromSeatStuck, true);
+  assertEquals(read?.fromSeatTitle, "Writer");
+  assertEquals(read?.fromSummary, null);
+  assertEquals(read?.fromStepKey, run.dispatched[3]!.key);
+});
+
+Deno.test("a person seat in a team gets no stuck rule on its own turn", async () => {
+  const run = drive(
+    await compiled([team({
+      entry: "lead",
+      seats: [personSeat("lead", ["writer"]), seat("writer", ["done"])],
+    })]),
+    scripted([handed("writer"), handed("done")]),
+    {},
+    nextStepWithStuckSeats,
+  );
+  const first = inputOf(run.dispatched[0]!).route!;
+  assertEquals(first, { seat: "lead", handsTo: ["writer"] });
+  assertEquals(
+    approvalRouteOf(
+      run.dispatched[0]!.key,
+      personSeatStepInput(run.dispatched[0]!.key, first, {}),
+      null,
+    )?.fromSeatStuck,
+    undefined,
+  );
 });
 
 Deno.test("a deciding seat that stops twice fails the run", async () => {

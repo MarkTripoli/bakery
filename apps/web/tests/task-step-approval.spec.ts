@@ -870,6 +870,27 @@ test("on the deciding visit a person seat offers only the exits", async ({ page 
     .toHaveText("The run ended.");
 });
 
+test("after a seat got stuck, the person seat is told which one and offers only the exits", async ({ page }) => {
+  await open(page, {
+    route: seatRoute({
+      seat: "lead",
+      seatTitle: "Lead",
+      deciding: true,
+      fromSeatStuck: true,
+      fromSummary: null,
+      fromStepKey: "team@2.writer",
+    }),
+  });
+  await review(page, "Take your turn");
+  await expect(
+    page.getByText("Writer got stuck twice, so you decide how the run ends."),
+  ).toBeVisible();
+  await expect(page.getByText("From Writer")).toBeVisible();
+  await expect(page.getByText(/handoff limit/)).toHaveCount(0);
+  await expect(pane(page).getByRole("radio")).toHaveCount(1);
+  await still(page, "step-approval-person-seat-stuck");
+});
+
 test("the run line names the person seat's turn and opens it", async ({ page }) => {
   await open(page, { route: seatRoute(), teamSteps: true });
   await expect(page.getByText(/^Reviewer.*: waiting for you$/)).toBeVisible();

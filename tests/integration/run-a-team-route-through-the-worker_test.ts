@@ -54,6 +54,7 @@ async function startTeam(
     gates?: { to: string; after: string[] }[];
     writerHandsTo?: string[];
     personReviewer?: boolean;
+    escalation?: string;
   } = {},
 ) {
   const {
@@ -738,6 +739,117 @@ Deno.test({
         );
       } finally {
         await worker.close();
+      }
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name:
+    "a person escalation seat takes over a stuck seat, reads which one and what it wrote, and ends the run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeam(fixture, {
+        personReviewer: true,
+        escalation: "reviewer",
+      });
+      const worker = await claudeWorker(fixture);
+      try {
+        const dispatch = dispatcher(team);
+        await dispatch("team@1.writer");
+        await worker.answerNext("I wrote the note.");
+        await dispatch("team@2.writer");
+        await worker.answerNext("Still writing the note.");
+
+        const turn = await team.engine.findNext(team.runId, team.owner);
+        assertEquals(turn?.stepKey, "team@3.reviewer");
+        const listed = await expectJson<{
+          items: {
+            id: string;
+            version: number;
+            route: {
+              deciding: boolean;
+              fromSeat: string | null;
+              fromSeatStuck?: boolean;
+              fromSummary: string | null;
+              fromStepKey: string | null;
+              targets: { name: string; exit: boolean }[];
+              fromDocuments: unknown[];
+            };
+          }[];
+        }>(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/approvals?taskId=${team.taskId}&limit=100`,
+          ),
+          200,
+        );
+        const approval = listed.items[0]!;
+        assertEquals(
+          [
+            approval.route.deciding,
+            approval.route.fromSeat,
+            approval.route.fromSeatStuck,
+            approval.route.fromSummary,
+            approval.route.fromStepKey,
+          ],
+          [true, "writer", true, null, "team@2.writer"],
+        );
+        assertEquals(approval.route.targets.map((target) => target.name), [
+          "done",
+        ]);
+        assert(approval.route.fromDocuments.length > 0);
+        const steps = await expectJson<{
+          items: { stepKey: string; passes?: { stuckSeat?: string }[] }[];
+        }>(
+          await apiCall(
+            fixture,
+            fixture,
+            "GET",
+            `/v1/runs/${team.runId}/steps?limit=100`,
+          ),
+          200,
+        );
+        assertEquals(
+          steps.items.find((step) => step.stepKey === "team@3.reviewer")
+            ?.passes?.at(-1)?.stuckSeat,
+          "writer",
+        );
+        await expectJson(
+          await apiCall(
+            fixture,
+            fixture,
+            "POST",
+            `/v1/approvals/${approval.id}/decision`,
+            {
+              body: {
+                expectedVersion: approval.version,
+                decision: "approve",
+                handoff: { to: "done", summary: "Ship what is there." },
+              },
+            },
+          ),
+          200,
+        );
+        assertEquals(
+          await team.engine.completeApprovalWait(turn!, team.owner),
+          true,
+        );
+        assertEquals(
+          await team.engine.findNext(team.runId, team.owner),
+          undefined,
+        );
+        assertEquals(await runStops(fixture, team.runId), [
+          "completed",
+          undefined,
+          undefined,
+        ]);
+      } finally {
+        await worker.close();
+        await team.engine.releaseEngineOwner(team.owner);
       }
     }, { env: presetBudgetEnv }),
 });

@@ -193,6 +193,16 @@ type RouteVisit = {
   stuckSeat?: string;
 };
 
+function handedIn(
+  received: RouteSummary | undefined,
+  unfinishedBy: string | undefined,
+): Pick<RouteVisit, "fromSeat" | "fromSummary"> {
+  if (unfinishedBy !== undefined) return { fromSeat: unfinishedBy };
+  return received === undefined
+    ? {}
+    : { fromSeat: received.seat, fromSummary: received.summary };
+}
+
 function stuckRule(
   struckBefore: boolean,
   seat: string,
@@ -924,9 +934,10 @@ class Run {
         frames: scope.frames,
         each: scope.each,
       };
+      const person = seat.step.action === PERSON_SEAT_ACTION;
       const handsTo = deciding
         ? node.exits
-        : seat.step.action === PERSON_SEAT_ACTION
+        : person
         ? [...seat.handsTo]
         : [...seat.handsTo, ROUTE_ESCALATE];
       const walk = this.walkAction(seat.step, visit, {
@@ -935,10 +946,8 @@ class Run {
         ...(deciding ? { deciding } : {}),
         ...(refused === undefined ? {} : { pingPongWith: refused }),
         ...(gatedFor === undefined ? {} : { gatedFor }),
-        ...(received === undefined
-          ? {}
-          : { fromSeat: received.seat, fromSummary: received.summary }),
-        ...(this.stuckSeats
+        ...handedIn(received, person ? stuckSeat : undefined),
+        ...(this.stuckSeats && !person
           ? stuckRule(struck.has(seat.step.id), seat.step.id, node.escalation)
           : {}),
         ...(extraTurnAfter === undefined ? {} : { extraTurnAfter }),

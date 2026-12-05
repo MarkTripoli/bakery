@@ -4115,6 +4115,7 @@
   "tasks.seatHandover.from": "From {seat}",
   "tasks.seatHandover.fromTask": "From the task",
   "tasks.seatHandover.deciding": "The team reached its handoff limit, so you decide how the run ends.",
+  "tasks.seatHandover.decidingStuck": "{seat} got stuck twice, so you decide how the run ends.",
   "tasks.seatHandover.sendTo": "Send the work to",
   "tasks.seatHandover.choose": "Choose where the work goes",
   "tasks.seatHandover.endRun": "End the run: {exit}",

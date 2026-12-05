@@ -109213,7 +109213,7 @@ export const clientManifest = {
             },
             "deciding": {
               "type": "boolean",
-              "description": "True on the visit after the team used up its handoffs, when only exits are offered."
+              "description": "True on the visit where the team has to end, because its handoffs are used up or a seat got stuck; only exits are offered."
             },
             "fromSeat": {
               "anyOf": [
@@ -109242,6 +109242,10 @@ export const clientManifest = {
                 }
               ],
               "description": "ApprovalRoute.fromSeatTitle may be null in this transport value."
+            },
+            "fromSeatStuck": {
+              "description": "True on a deciding visit reached because fromSeat got stuck twice and handed nothing on.",
+              "type": "boolean"
             },
             "fromSummary": {
               "anyOf": [
@@ -110197,7 +110201,7 @@ export const clientManifest = {
                   },
                   "deciding": {
                     "type": "boolean",
-                    "description": "True on the visit after the team used up its handoffs, when only exits are offered."
+                    "description": "True on the visit where the team has to end, because its handoffs are used up or a seat got stuck; only exits are offered."
                   },
                   "fromSeat": {
                     "anyOf": [
@@ -110226,6 +110230,10 @@ export const clientManifest = {
                       }
                     ],
                     "description": "ApprovalRoute.fromSeatTitle may be null in this transport value."
+                  },
+                  "fromSeatStuck": {
+                    "description": "True on a deciding visit reached because fromSeat got stuck twice and handed nothing on.",
+                    "type": "boolean"
                   },
                   "fromSummary": {
                     "anyOf": [
