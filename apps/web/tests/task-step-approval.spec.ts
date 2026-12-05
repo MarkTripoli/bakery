@@ -160,6 +160,8 @@ type OpenOptions = {
   mayDecide?: boolean;
   unreadable?: boolean;
   waitingFor?: { principalId: string; displayName: string }[];
+  target?: (route: Route) => Promise<void>;
+  finished?: boolean;
 };
 
 async function open(page: Page, options: OpenOptions = {}): Promise<State> {
@@ -179,6 +181,11 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     stepStatus: "waiting",
     push: () => {},
   };
+  if (options.finished) {
+    state.approvals = [answered("approve")];
+    state.runStatus = "completed";
+    state.stepStatus = "completed";
+  }
   await mockAuthenticatedSession(page);
   await page.route(`**/v1/tasks/${id}`, (r) => r.fulfill({ json: task }));
   await page.route(
@@ -296,6 +303,9 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     ];
     await r.fulfill({ json: state.approvals[0] });
   });
+  if (options.target) {
+    await page.route(`**/v1/tasks/${id}/target`, options.target);
+  }
   const sockets: WebSocketRoute[] = [];
   const requests = new Map<WebSocketRoute, string>();
   let sequence = 1;
@@ -1045,4 +1055,113 @@ test("a person seat links to what the previous seat wrote on that visit", async 
   await review(page, "Take your turn");
   await expect(page.getByRole("link", { name: "See what Writer wrote" }))
     .toHaveAttribute("href", `/tasks/${id}?at=step:${doneStepId}`);
+});
+
+const unsaved = (
+  fileState: "present" | "trashed" | "removed" | "hidden",
+  fileName: string | null = "plan.md",
+) => {
+  const unseen = fileState === "removed" || fileState === "hidden";
+  return {
+    fileId: uuid(60),
+    fileName,
+    fileState,
+    baseVersionId: uuid(61),
+    baseRevision: unseen ? null : 1,
+    currentVersionId: unseen ? null : uuid(63),
+    currentRevision: unseen ? null : 2,
+    state: "needs_choice",
+    resultVersionId: uuid(62),
+    savedFileId: null,
+    savedFileName: null,
+    savedVersionId: null,
+    savedRevision: null,
+  };
+};
+
+const MOVED = "The file changed since the version this task started from.";
+
+for (
+  const [name, target, said, moved] of [
+    [
+      "moved",
+      unsaved("present"),
+      "Bakery didn't save the result to plan.md.",
+      true,
+    ],
+    [
+      "trashed",
+      unsaved("trashed"),
+      "Bakery didn't save the result to plan.md.",
+      false,
+    ],
+    [
+      "deleted",
+      unsaved("removed", null),
+      "Bakery didn't save the result to the file.",
+      false,
+    ],
+    [
+      "hidden",
+      unsaved("hidden", null),
+      "Bakery didn't save the result to the file.",
+      false,
+    ],
+  ] as const
+) {
+  test(`a result that was not saved to a ${name} file says so and links to it (#446)`, async ({ page }) => {
+    await open(page, {
+      finished: true,
+      target: (route) => route.fulfill({ json: target }),
+    });
+    await expect(page.getByRole("button", { name: /^Review the/ }))
+      .toHaveCount(0);
+    const result = page.getByRole("region", { name: "Save the result" });
+    await expect(result).toContainText(said);
+    await expect(result.getByText(MOVED, { exact: false }))
+      .toHaveCount(moved ? 1 : 0);
+    await expect(result.getByRole("link", { name: "See the result" }))
+      .toBeVisible();
+    await still(page, `task-target-unsaved-${name}`);
+  });
+}
+
+test("a save state that cannot be read says so and Try again reads it (#446)", async ({ page }) => {
+  const outage = { on: true };
+  await open(page, {
+    target: (route) =>
+      outage.on
+        ? route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          json: {
+            type: "about:blank",
+            title: "INTERNAL",
+            status: 500,
+            code: "INTERNAL",
+            detail: "failed",
+            requestId: uuid(110),
+            traceId: uuid(111),
+            retryable: false,
+          },
+        })
+        : route.fulfill({ json: unsaved("present") }),
+  });
+  const failed = page.getByText("Couldn't check where this result was saved.");
+  await expect(failed).toBeVisible();
+  await page.exposeFunction("endOutage", () => {
+    outage.on = false;
+  });
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await retry.evaluate((button) =>
+    button.addEventListener(
+      "click",
+      () => (globalThis as unknown as { endOutage: () => void }).endOutage(),
+      { capture: true },
+    )
+  );
+  await retry.click();
+  await expect(page.getByRole("region", { name: "Save the result" }))
+    .toBeVisible();
+  await expect(failed).toHaveCount(0);
 });

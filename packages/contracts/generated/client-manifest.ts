@@ -857,7 +857,8 @@ export const clientManifest = {
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "IDEMPOTENCY_IN_FLIGHT",
         "INSTALLATION_QUIESCED",
-        "INSTALLATION_RESTORING"
+        "INSTALLATION_RESTORING",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -7871,7 +7872,8 @@ export const clientManifest = {
         "RESOURCE_NOT_FOUND",
         "SCOPE_REQUIRED",
         "MALFORMED_REQUEST",
-        "ARTIFACT_CONTENT_EXPIRED"
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -7949,7 +7951,8 @@ export const clientManifest = {
         "SCOPE_REQUIRED",
         "UNPROCESSABLE",
         "MALFORMED_REQUEST",
-        "ARTIFACT_CONTENT_EXPIRED"
+        "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH"
       ],
       "organizationContext": "required_authenticated_context",
       "implemented": true
@@ -12170,6 +12173,7 @@ export const clientManifest = {
         "RESOURCE_NOT_FOUND",
         "UNPROCESSABLE",
         "ARTIFACT_CONTENT_EXPIRED",
+        "ARTIFACT_CONTENT_MISMATCH",
         "RANGE_NOT_SATISFIABLE"
       ],
       "organizationContext": "required_authenticated_context",
@@ -46037,6 +46041,15 @@ export const clientManifest = {
                 ],
                 "additionalProperties": false
               },
+              "stage": {
+                "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+                "type": "string",
+                "enum": [
+                  "plan",
+                  "implement",
+                  "review"
+                ]
+              },
               "workflowStop": {
                 "description": "Run.workflowStop may be null in this transport value.",
                 "anyOf": [
@@ -61253,6 +61266,7 @@ export const clientManifest = {
                   "stale_evidence",
                   "checks_unavailable",
                   "repeated_blocker",
+                  "dispute_upheld",
                   "repair_cycles_exhausted",
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
@@ -61413,6 +61427,53 @@ export const clientManifest = {
                 "additionalProperties": false,
                 "description": "Loop bounds the decision was taken under, frozen when the run was admitted."
               },
+              "dispute": {
+                "description": "The finding the repair disputed and the review still blocks on, with the two documents to read; present only when the reason is dispute_upheld.",
+                "type": "object",
+                "properties": {
+                  "findingBody": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "The reviewer's explanation of the disputed finding, as the latest review recorded it. DeliveryDispute.findingBody must contain at most 500 characters."
+                  },
+                  "reviewArtifactId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Artifact holding the latest review document, or null when the review step writes none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "DeliveryDispute.reviewArtifactId may be null in this transport value."
+                  },
+                  "fixReportArtifactId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "Artifact holding the fix report that disputed the finding, or null when the repair step writes none."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "DeliveryDispute.fixReportArtifactId may be null in this transport value."
+                  }
+                },
+                "required": [
+                  "findingBody",
+                  "reviewArtifactId",
+                  "fixReportArtifactId"
+                ],
+                "additionalProperties": false
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -61552,6 +61613,7 @@ export const clientManifest = {
                   "stale_evidence",
                   "checks_unavailable",
                   "repeated_blocker",
+                  "dispute_upheld",
                   "repair_cycles_exhausted",
                   "repair_time_exhausted",
                   "repair_budget_exhausted",
@@ -69732,6 +69794,15 @@ export const clientManifest = {
             "title"
           ],
           "additionalProperties": false
+        },
+        "stage": {
+          "description": "The stage the run has reached: plan, implement or review; absent when the run's plan builds no code. Served by runs.get; omitted by other run responses.",
+          "type": "string",
+          "enum": [
+            "plan",
+            "implement",
+            "review"
+          ]
         },
         "workflowStop": {
           "description": "Run.workflowStop may be null in this transport value.",
@@ -98528,6 +98599,7 @@ export const clientManifest = {
                         "stale_evidence",
                         "checks_unavailable",
                         "repeated_blocker",
+                        "dispute_upheld",
                         "repair_cycles_exhausted",
                         "repair_time_exhausted",
                         "repair_budget_exhausted",
@@ -99420,6 +99492,7 @@ export const clientManifest = {
                               "stale_evidence",
                               "checks_unavailable",
                               "repeated_blocker",
+                              "dispute_upheld",
                               "repair_cycles_exhausted",
                               "repair_time_exhausted",
                               "repair_budget_exhausted",
@@ -106982,6 +107055,10 @@ export const clientManifest = {
                   }
                 ],
                 "description": "The preset's complete workflow definition in the published grammar, the document the digest covers: what the read-only page draws and what Make a copy keeps, approvals, repeats and limits included."
+              },
+              "acceptsTarget": {
+                "type": "boolean",
+                "description": "True when a task that names a file to change can start a run of this preset: it publishes its result exactly once, after an approval. Starting any other preset on such a task answers 422 target_needs_approved_publish."
               }
             },
             "required": [
@@ -106992,7 +107069,8 @@ export const clientManifest = {
               "steps",
               "defaultBudgetLimitUsd",
               "availability",
-              "definition"
+              "definition",
+              "acceptsTarget"
             ],
             "additionalProperties": false,
             "description": "One code-owned workflow preset: its pinned revision and digest, ordered steps, default run budget, and its availability."
@@ -141406,7 +141484,7 @@ export const clientManifest = {
             {
               "type": "string",
               "maxLength": 65536,
-              "description": "The target file's current name; null once the file has been permanently removed."
+              "description": "The target file's current name; null once the file has been permanently removed, or when the reader cannot view it."
             },
             {
               "type": "null",
@@ -141420,9 +141498,10 @@ export const clientManifest = {
           "enum": [
             "present",
             "trashed",
-            "removed"
+            "removed",
+            "hidden"
           ],
-          "description": "present, trashed or removed. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed."
+          "description": "present, trashed, removed or hidden. Nothing can be saved to a trashed file until someone restores it, and a removed file is gone for good; saving then answers 409 target_trashed or target_removed. hidden means the reader can see the task but not the file."
         },
         "baseVersionId": {
           "type": "string",
@@ -141451,7 +141530,7 @@ export const clientManifest = {
               "type": "string",
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-              "description": "The version the file shows now; null when it has none or the file has been removed."
+              "description": "The version the file shows now; null when it has none, the file has been removed or the reader cannot view it."
             },
             {
               "type": "null",

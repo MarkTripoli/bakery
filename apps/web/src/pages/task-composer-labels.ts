@@ -89,11 +89,28 @@ export function presetCopy(t: Translator, id: string) {
   }
 }
 
+type TargetSaves = Readonly<
+  { name: string; revision: number; currentRevision: number }
+>;
+
+function targetNote(
+  t: Translator,
+  { name, revision, currentRevision }: TargetSaves,
+): string {
+  return revision < currentRevision
+    ? t("tasks.composer.target.olderNote", { name, number: revision })
+    : t("tasks.composer.target.startNote", {
+      name,
+      number: currentRevision + 1,
+    });
+}
+
 export function composerLabels(
   t: Translator,
   /** The smallest budget that works, already formatted, when the server says. */
   minimumBudget: string | null = null,
   repositoryFree = false,
+  target: Readonly<{ saves: TargetSaves | null }> | null = null,
   videoBudget: string | null = null,
 ): TaskComposerLabels {
   const video = videoBudget !== null;
@@ -113,11 +130,13 @@ export function composerLabels(
       maintenance: t("tasks.composer.taskType.maintenance"),
     },
     description: t("tasks.composer.description"),
-    brief: t(video ? "tasks.composer.videoBrief" : "tasks.composer.brief"),
-    briefHint: t(
-      video ? "tasks.composer.videoBriefHint" : "tasks.composer.briefHint",
-    ),
-    briefStartNote: t(
+    brief: target !== null
+      ? t("tasks.composer.target.brief")
+      : t(video ? "tasks.composer.videoBrief" : "tasks.composer.brief"),
+    briefHint: target !== null
+      ? t("tasks.composer.target.briefHint")
+      : t(video ? "tasks.composer.videoBriefHint" : "tasks.composer.briefHint"),
+    briefStartNote: target?.saves ? targetNote(t, target.saves) : t(
       video
         ? "tasks.composer.videoBriefStartNote"
         : "tasks.composer.briefStartNote",

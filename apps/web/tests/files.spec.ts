@@ -407,6 +407,143 @@ for (
       await expect(page.getByTestId("file-details")).toHaveCount(0);
     });
 
+    test("Change this opens a new task on the version being shown (#446)", async ({ page }) => {
+      await filesFixture(page);
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+      const panel = page.getByTestId("file-details");
+      const change = panel.getByRole("button", { name: "Change this" });
+      await expect(change).toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "files-change-this");
+      await change.click();
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/new\\?file=${uuid(40)}&version=${uuid(502)}`),
+      );
+    });
+
+    for (const width of [1440, 1280]) {
+      test(`with a file's panel open the Changed date stays on one line in its column at ${width}px (#446)`, async ({ page }) => {
+        test.skip(
+          viewport.name === "phone",
+          "a phone shows the file as a page",
+        );
+        await page.setViewportSize({ width, height: 900 });
+        await filesFixture(page);
+        await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+        await expect(page.getByTestId("file-details")).toBeVisible();
+        const date = await page.getByRole("row").filter({ hasText: "plan.md" })
+          .getByRole("cell").last().evaluate((cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const rects = [...range.getClientRects()];
+            return {
+              lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+              spills: cell.scrollWidth > cell.clientWidth,
+            };
+          });
+        expect(date).toEqual({ lines: 1, spills: false });
+      });
+
+      test(`with a file's panel open a video row keeps its poster beside the name at ${width}px (#446)`, async ({ page }) => {
+        test.skip(
+          viewport.name === "phone",
+          "a phone shows the file as a page",
+        );
+        await page.setViewportSize({ width, height: 900 });
+        await filesFixture(page, {
+          tree: TREE.map((entry) =>
+            entry.id === 41
+              ? { ...entry, durationMs: 30_000, madeByStepKey: "render_cut" }
+              : entry
+          ),
+        });
+        await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+        await expect(page.getByTestId("file-details")).toBeVisible();
+        const row = page.locator(`[data-entry-id="${uuid(41)}"]`);
+        const poster = (await row.locator('[data-ui-component="mediaPoster"]')
+          .boundingBox())!;
+        const link = row.locator('[data-name="true"]');
+        const name = (await link.boundingBox())!;
+        expect(name.x).toBeGreaterThanOrEqual(poster.x + poster.width);
+        expect(name.y).toBeLessThan(poster.y + poster.height);
+        expect((await row.boundingBox())!.height).toBeLessThanOrEqual(64);
+        expect(
+          await link.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return new Set(
+              [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+            ).size;
+          }),
+        ).toBe(1);
+        expect(
+          await page.getByRole("columnheader").evaluateAll((cells) =>
+            cells.filter((cell) => cell.scrollWidth > cell.clientWidth).length
+          ),
+        ).toBe(0);
+        await still(page, `files-video-row-panel-${width}`);
+      });
+    }
+
+    test("Change this on an older version names that version, not the current one (#446)", async ({ page }) => {
+      await filesFixture(page);
+      await page.goto(
+        `/files/projects/web-app?file=${uuid(40)}&tab=details&version=1`,
+      );
+      await page.getByTestId("file-details").getByRole("button", {
+        name: "Change this",
+      }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/tasks/new\\?file=${uuid(40)}&version=${uuid(501)}`),
+      );
+    });
+
+    test("a file that is not text offers no Change this (#446)", async ({ page }) => {
+      await filesFixture(page, {
+        versions: [{
+          revision: 1,
+          isCurrent: true,
+          sizeBytes: 90,
+          mediaType: "image/png",
+        }],
+      });
+      await page.goto(`/files/projects/web-app/media?file=${uuid(43)}`);
+      const panel = page.getByTestId("file-details");
+      await expect(panel.getByRole("button", { name: "Download" }))
+        .toBeVisible();
+      await expect(panel.getByRole("button", { name: "Change this" }))
+        .toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "files-change-this-hidden");
+    });
+
+    test("a version a task made names that task, linked to it (#446)", async ({ page }) => {
+      await filesFixture(page, {
+        versions: [
+          {
+            revision: 2,
+            isCurrent: true,
+            sizeBytes: 4200,
+            makerKind: "agent",
+            agentName: "Reviewer",
+            sourceTaskId: 700,
+            sourceTaskTitle: "Tighten the summary",
+          },
+          { revision: 1, isCurrent: false, sizeBytes: 3900 },
+        ],
+      });
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
+      const panel = page.getByTestId("file-details");
+      await expect(panel.getByText("From task", { exact: false }))
+        .toBeVisible();
+      await expect(panel.getByRole("link", { name: /Tighten the summary/ }))
+        .toHaveAttribute("href", `/tasks/${uuid(700)}`);
+      await page.getByRole("tab", { name: "Versions" }).click();
+      await expect(panel).toContainText("from task Tighten the summary");
+      await page.mouse.move(700, 700);
+      await still(page, "files-from-task");
+    });
+
     test("the preview shows the current text, and an older version says it is not the current one", async ({ page }) => {
       const { seen } = await filesFixture(page);
       await page.goto(`/files/projects/web-app?file=${uuid(40)}`);
@@ -1156,6 +1293,8 @@ for (
       await expect(page.getByText(/The contents were removed on/))
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Download" }))
+        .toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Change this" }))
         .toHaveCount(0);
       // Nothing waits on a person, so the notice is not in the warning tone.
       await expect(

@@ -348,7 +348,7 @@ function Settled(
       </Line>,
     );
   } else {
-    if (checks.running > 0) {
+    if (checks.running > 0 && !model.runEnded) {
       lines.push(
         <Line done={false} key="checks" testId="delivery-settled-checks">
           <UI.Text>
@@ -375,11 +375,13 @@ function Settled(
         </Line>,
       );
     } else if (review.status === "running" || review.olderSha !== null) {
-      lines.push(
-        <Line done={false} key="review" testId="delivery-settled-review">
-          <UI.Text>{t("tasks.delivery.settled.reviewInProgress")}</UI.Text>
-        </Line>,
-      );
+      if (!model.runEnded) {
+        lines.push(
+          <Line done={false} key="review" testId="delivery-settled-review">
+            <UI.Text>{t("tasks.delivery.settled.reviewInProgress")}</UI.Text>
+          </Line>,
+        );
+      }
     } else if (review.status === "approved") {
       lines.push(
         <Line done key="review" testId="delivery-settled-review">
@@ -395,10 +397,7 @@ function Settled(
     });
     lines.push(
       <Line done key="accepted" testId="delivery-review-accepted">
-        <UI.Text>
-          <UI.Text variant="strong">
-            {t("tasks.delivery.settled.acceptedLead")}
-          </UI.Text>{" "}
+        <LedText lead={t("tasks.delivery.settled.acceptedLead")}>
           {review.accepted.by === null
             ? t("tasks.delivery.settled.acceptedNoName", {
               date,
@@ -409,7 +408,7 @@ function Settled(
               date,
               reason: review.accepted.reason,
             })}
-        </UI.Text>
+        </LedText>
       </Line>,
     );
   }
@@ -617,6 +616,17 @@ function ChecksTable(
   );
 }
 
+function LedText(
+  { children, lead }: Readonly<{ children: ReactNode; lead: string }>,
+) {
+  return (
+    <UI.Stack gap="none">
+      <UI.Text variant="strong">{lead}</UI.Text>
+      <UI.Text>{children}</UI.Text>
+    </UI.Stack>
+  );
+}
+
 function ReleaseGroup(
   { goBackButton, known, release }: Readonly<{
     goBackButton: ReactNode;
@@ -635,20 +645,16 @@ function ReleaseGroup(
       <UI.Text variant="strong">
         {t("tasks.delivery.release.details.title")}
       </UI.Text>
-      <UI.Text>
-        <UI.Text variant="strong">
-          {t("tasks.delivery.release.details.this")}
-        </UI.Text>{" "}
+      <LedText lead={t("tasks.delivery.release.details.this")}>
         <ReferenceText known={known} text={details.thisRelease} />
-      </UI.Text>
-      {details.before === null ? null : (
-        <UI.Text>
-          <UI.Text variant="strong">
-            {t("tasks.delivery.release.details.before")}
-          </UI.Text>{" "}
-          <ReferenceText known={known} text={details.before} />
-        </UI.Text>
-      )}
+      </LedText>
+      {details.before === null
+        ? null
+        : (
+          <LedText lead={t("tasks.delivery.release.details.before")}>
+            <ReferenceText known={known} text={details.before} />
+          </LedText>
+        )}
       {goBackButton}
     </UI.Stack>
   );
@@ -756,12 +762,9 @@ function Details(
       summary={t("tasks.delivery.links.details")}
     >
       <UI.Stack>
-        <UI.Text>
-          <UI.Text variant="strong">
-            {t("tasks.delivery.details.commit")}
-          </UI.Text>{" "}
+        <LedText lead={t("tasks.delivery.details.commit")}>
           <ReferenceText known={known} text={commit} />
-        </UI.Text>
+        </LedText>
         {model.release === null ? null : (
           <ReleaseGroup
             goBackButton={goBackButton}

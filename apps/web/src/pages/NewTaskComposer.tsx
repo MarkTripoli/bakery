@@ -2,6 +2,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -74,6 +75,9 @@ import {
   publishAttachments,
 } from "./task-attachments/attachments.ts";
 import { attachmentUploads } from "./files/use-uploads.ts";
+import { TargetFile } from "./task-targets/TargetFile.tsx";
+import type { TaskTargetFile } from "./task-targets/target-search.ts";
+import { savesTo, useTargetFile } from "./task-targets/use-task-target.ts";
 
 type Values = UI.TaskComposerValues;
 
@@ -167,10 +171,11 @@ function useOnlineStatus(onBack: () => Promise<unknown>) {
  * same-key retry whenever the server's outcome is unknown.
  */
 export function NewTaskComposer(
-  { actions, draft, layout }: {
+  { actions, draft, layout, target }: {
     actions?: ReactNode;
     draft: RefObject<ComposerDraft | null>;
     layout: "rail" | "sheet";
+    target?: TaskTargetFile;
   },
 ) {
   const api = useBakeryApi();
@@ -262,17 +267,44 @@ export function NewTaskComposer(
     enabled: organizationId !== null,
     placeholderData: (previous) => previous,
   });
+  const [targetRemoved, setTargetRemoved] = useState(false);
+  const [targetProblem, setTargetProblem] = useState<
+    "target_unavailable" | "target_needs_approved_publish" | null
+  >(null);
+  const [typeRefusals, setTypeRefusals] = useState(0);
+  const typeError = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (typeRefusals > 0) focusAfterPaint(() => typeError.current);
+  }, [typeRefusals]);
+  const refuseType = () => setTypeRefusals((count) => count + 1);
+  const requestedTarget = targetRemoved ? undefined : target;
+  const targeting = requestedTarget !== undefined;
+  const targetFile = useTargetFile(requestedTarget);
+  const offered = (presets.data?.items ?? []).filter((item) =>
+    !targeting || item.acceptsTarget
+  );
   const { online, recovering } = useOnlineStatus(() =>
     Promise.all([repositories.refetch(), presets.refetch()])
   );
   const repository = repositories.data?.items.find((item) =>
     item.id === values.repositoryId
   );
-  const preset = presets.data?.items.find((item) =>
-    item.id === values.presetId
-  );
+  const preset = offered.find((item) => item.id === values.presetId);
   const media = preset?.availability?.media;
   const mediaConnections = media?.connections ?? [];
+  const targetReasonId = useId();
+  const noWorkflowReasonId = useId();
+  const noWorkflow = targeting && presets.data !== undefined &&
+    offered.length === 0;
+  const targetUnread = targeting && targetFile.state !== "ready";
+  const submitBlock = targetUnread || (targeting && preset === undefined)
+    ? {
+      describedBy: [
+        targetUnread ? targetReasonId : null,
+        noWorkflow ? noWorkflowReasonId : null,
+      ].filter(Boolean).join(" ") || undefined,
+    }
+    : undefined;
   const declaresGates = preset !== undefined &&
     presetDeclaresGates(preset.definition);
   const repositoryFree = preset !== undefined &&
@@ -321,6 +353,26 @@ export function NewTaskComposer(
     if (only !== undefined) change("presetId", only.id);
   }, [noRepository, values.presetId, presets.data]);
 
+  useEffect(() => {
+    if (!targeting || offered.length === 0) return;
+    if (offered.some((item) => item.id === values.presetId)) return;
+    change("presetId", offered[0].id);
+  }, [targeting, values.presetId, presets.data]);
+
+  const removeTarget = () => {
+    setTargetRemoved(true);
+    setTargetProblem(null);
+  };
+  const targetInput = requestedTarget !== undefined &&
+      targetFile.state === "ready"
+    ? {
+      target: {
+        fileId: requestedTarget.fileId,
+        baseVersionId: requestedTarget.versionId,
+      },
+    }
+    : {};
+
   const minimumBudget = preset?.availability?.minimumBudgetLimitUsd ?? null;
   const labels = composerLabels(
     t,
@@ -329,6 +381,7 @@ export function NewTaskComposer(
         .format(Number(minimumBudget))
       : minimumBudget,
     repositoryFree,
+    targeting ? { saves: savesTo(targetFile) } : null,
     preset?.id === VIDEO_PRESET_ID
       ? validBudget(values.budget)
         ? new Intl.NumberFormat(locale, { style: "currency", currency: "USD" })
@@ -336,7 +389,7 @@ export function NewTaskComposer(
         : values.budget
       : null,
   );
-  const planning = planFirst && !repositoryFree;
+  const planning = planFirst && !repositoryFree && !targeting;
   const setupReasons = !planning && (repository || repositoryFree) &&
       preset?.availability
     ? composerSetupReasons(
@@ -384,8 +437,24 @@ export function NewTaskComposer(
       if (failure === "unknown") return setPhase("unknown");
       if (intentKey !== null) clearIntent(store, intentKey);
       record.current = null;
-      if (problemReason(created.error) === "default_branch_changed") {
+      const reason = problemReason(created.error);
+      if (reason === "default_branch_changed") {
         setBranchChangedFor(current.submission.task.repositoryId ?? null);
+        return setPhase("idle");
+      }
+      const issues = created.error.kind === "problem"
+        ? created.error.problem.issueCodes ?? []
+        : [];
+      if (issues.includes("target_type_unsupported")) {
+        refuseType();
+        return setPhase("idle");
+      }
+      const refusal = issues.find((code) =>
+        code === "target_unavailable" ||
+        code === "target_needs_approved_publish"
+      );
+      if (refusal !== undefined) {
+        setTargetProblem(refusal);
         return setPhase("idle");
       }
       return setPhase(
@@ -508,7 +577,7 @@ export function NewTaskComposer(
     if (repository === undefined) return null;
     const profileId = repository.activeProfileId;
     if (
-      !planFirst && preset !== undefined &&
+      !planning && preset !== undefined &&
       (profileId === null || !validBudget(values.budget))
     ) {
       return null;
@@ -520,9 +589,10 @@ export function NewTaskComposer(
       taskType: values.taskType,
       title: values.title.trim(),
       description: values.description,
-      ...(planFirst ? { approvalPolicy: { plan: "human_approval" } } : {}),
+      ...targetInput,
+      ...(planning ? { approvalPolicy: { plan: "human_approval" } } : {}),
     };
-    const run: RunCreate | null = planFirst || preset === undefined ||
+    const run: RunCreate | null = planning || preset === undefined ||
         profileId === null
       ? null
       : {
@@ -532,7 +602,7 @@ export function NewTaskComposer(
         budgetLimitUsd: values.budget.trim(),
         ...(declaresGates ? { gates: approval ? "plan" : "none" } : {}),
       };
-    return { task, run, ...(planFirst ? { brief: briefOf(task) } : {}) };
+    return { task, run, ...(planning ? { brief: briefOf(task) } : {}) };
   };
 
   const writingTask = (presetId: RunCreate["presetId"]) =>
@@ -542,6 +612,7 @@ export function NewTaskComposer(
           taskType: CONTENT_TASK_TYPE,
           title: values.title.trim(),
           description: values.description,
+          ...targetInput,
         },
         run: {
           presetId,
@@ -565,10 +636,15 @@ export function NewTaskComposer(
       setDescriptionRefusals((count) => count + 1);
       return setDescriptionCount(values.description.length);
     }
+    if (targetFile.state === "ready" && !targetFile.textual) {
+      return refuseType();
+    }
     if (repositoryFree && values.description.trim() === "") {
       setDescriptionRefusals((count) => count + 1);
       return setBriefMissing(true);
     }
+    if (submitBlock !== undefined) return;
+    setTargetProblem(null);
     if (repositoryFree && media !== undefined) {
       if (mediaConnections.length === 0) {
         return setMediaError(
@@ -713,18 +789,45 @@ export function NewTaskComposer(
           </UI.InlineNotice>
         </div>
       )}
+      {targetProblem !== null && (
+        <div role="alert">
+          <UI.InlineNotice tone="error">
+            {targetProblem === "target_unavailable"
+              ? t("tasks.composer.target.unavailable", {
+                name: targetFile.state === "ready" ? targetFile.name : "",
+              })
+              : t("tasks.composer.target.needsApproval")}
+          </UI.InlineNotice>
+        </div>
+      )}
+      {noWorkflow && (
+        <div id={noWorkflowReasonId}>
+          <UI.InlineNotice tone="error">
+            {t("tasks.composer.target.noWorkflow")}
+          </UI.InlineNotice>
+        </div>
+      )}
       <DropArea onFiles={adding}>
         <UI.TaskComposerForm
           attachments={
-            <AttachmentField
-              add={adding}
-              error={attachmentError}
-              errorRef={attachError}
-              frozen={sent}
-              items={attached}
-              overflowed={overflowed && attached.length >= MAX_ATTACHMENTS}
-              uploads={uploads}
-            />
+            <>
+              <TargetFile
+                typeRefused={typeRefusals > 0}
+                errorRef={typeError}
+                target={targetFile}
+                reasonId={targetReasonId}
+                onRemove={sent === null ? removeTarget : null}
+              />
+              <AttachmentField
+                add={adding}
+                error={attachmentError}
+                errorRef={attachError}
+                frozen={sent}
+                items={attached}
+                overflowed={overflowed && attached.length >= MAX_ATTACHMENTS}
+                uploads={uploads}
+              />
+            </>
           }
           approval={declaresGates
             ? {
@@ -743,14 +846,15 @@ export function NewTaskComposer(
           onDiscard={discard}
           onRetry={retry}
           onSubmit={submit}
-          planFirst={{
+          planFirst={targeting ? undefined : {
             label: t("tasks.composer.planFirst"),
             hint: t("tasks.composer.planFirstHint"),
             submit: t("tasks.composer.submitPlan"),
             checked: planFirst,
             onChange: setPlanFirst,
           }}
-          presets={(presets.data?.items ?? []).map((item) => {
+          workflowRequired={targeting}
+          presets={offered.map((item) => {
             const copy = presetCopy(t, item.id);
             const free = isRepositoryFreePreset(item.id);
             const unavailable = noRepository && !free;
@@ -781,10 +885,13 @@ export function NewTaskComposer(
             label: `${item.owner}/${item.name}`,
           }))}
           setupReasons={setupReasons}
+          submitBlock={submitBlock}
           submitState={phase}
           descriptionError={briefMissing
             ? t(
-              preset?.id === VIDEO_PRESET_ID
+              targeting
+                ? "tasks.composer.target.briefMissing"
+                : preset?.id === VIDEO_PRESET_ID
                 ? "tasks.composer.videoBriefMissing"
                 : "tasks.composer.briefMissing",
             )

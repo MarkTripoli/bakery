@@ -10,6 +10,7 @@ export type WorkflowStage = {
   /** Translated policy line, for example "Waits for your approval". */
   detail: string;
   current?: boolean;
+  tone?: "muted" | "danger";
 };
 
 export type WorkflowStageStripProps =
@@ -49,6 +50,7 @@ export function WorkflowStageStrip(
             className="ui-stage-strip__stage"
             data-current={stage.current ? "true" : undefined}
             data-stage={stage.id}
+            data-tone={stage.tone}
             key={stage.id}
           >
             <span className="ui-stage-strip__title">{stage.title}</span>

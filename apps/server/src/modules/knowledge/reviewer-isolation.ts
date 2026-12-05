@@ -32,7 +32,11 @@ export function reviewerIsolationOf(
   if (session === undefined) return Promise.resolve(null);
   const known = memo.get(session);
   if (known !== undefined) return known;
-  const found = lookUp(tx, organizationId, session.attemptId);
+  const found = reviewerIsolationOfAttempt(
+    tx,
+    organizationId,
+    session.attemptId,
+  );
   memo.set(session, found);
   return found;
 }
@@ -59,7 +63,7 @@ export async function reviewerStepsAmong<
   );
 }
 
-async function lookUp(
+export async function reviewerIsolationOfAttempt(
   tx: Query,
   organizationId: string,
   attemptId: string,
@@ -152,11 +156,34 @@ function workingHiddenSql(v: string, tree: string, own: string): string {
        and producer.step_id is distinct from ${own}::uuid)`;
 }
 
-/** SQL that is true when record-area version `v` of artifact `a` is a transcript of another step. */
+function writerOnlySql(a: string): string {
+  return `((${a}.artifact_type = 'log'
+      and starts_with(${a}.name, 'output-transcript/'))
+    or exists (
+      select 1 from bakery.artifact_kind_versions kind
+       where kind.organization_id = ${a}.organization_id
+         and kind.id = ${a}.kind_version_id
+         and kind.definition->>'readableBy' = 'writers'))`;
+}
+
 function artifactHiddenSql(v: string, a: string, own: string): string {
-  return `(${a}.artifact_type = 'log'
-    and starts_with(${a}.name, 'output-transcript/')
+  return `(${writerOnlySql(a)}
     and ${v}.run_step_id is distinct from ${own}::uuid)`;
+}
+
+export async function anyWriterOnlyArtifact(
+  tx: Query,
+  organizationId: string,
+  artifactIds: readonly string[],
+): Promise<boolean> {
+  const found = await tx.query(
+    `select 1 from bakery.artifacts a
+      where a.organization_id = $1 and a.id = any($2::uuid[])
+        and ${writerOnlySql("a")}
+      limit 1`,
+    [organizationId, artifactIds],
+  );
+  return found.rows.length > 0;
 }
 
 /**
@@ -213,7 +240,6 @@ export async function hiddenVersionIds(
   return new Set(found.rows.map((row) => row.id));
 }
 
-/** The artifacts among `artifactIds` the reviewer may not see: another step's transcripts. */
 export async function hiddenArtifactIds(
   tx: Query,
   isolation: ReviewerIsolation | null,
@@ -227,8 +253,7 @@ export async function hiddenArtifactIds(
          on av.organization_id = a.organization_id
         and av.id = a.current_version_id
       where a.organization_id = $1 and a.id = any($2::uuid[])
-        and a.artifact_type = 'log'
-        and starts_with(a.name, 'output-transcript/')
+        and ${writerOnlySql("a")}
         and (av.id is null or av.run_step_id is distinct from $3::uuid)`,
     [organizationId, artifactIds, isolation.ownStepId],
   );

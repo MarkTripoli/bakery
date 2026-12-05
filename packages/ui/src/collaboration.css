@@ -1709,6 +1709,12 @@
   color: var(--color-selection);
   font-weight: var(--weight-semibold);
 }
+.ui-stage-strip__stage[data-current="true"][data-tone="muted"] .ui-stage-strip__title {
+  color: var(--color-fg-muted);
+}
+.ui-stage-strip__stage[data-current="true"][data-tone="danger"] .ui-stage-strip__title {
+  color: var(--color-destructive);
+}
 .ui-stage-strip__summary {
   align-items: center;
   display: flex;
