@@ -63,7 +63,10 @@ Deno.test("probedMediaType passes the detected type and fails another one", () =
   assertEquals(findings.length, 1);
   assertEquals(findings[0].ruleType, "probedMediaType");
   assertEquals(findings[0].unavailable, false);
-  assert(findings[0].message.includes("image/gif"));
+  assertEquals(
+    findings[0].message,
+    "A render must be image/png, and this file is image/gif.",
+  );
 });
 
 Deno.test("maxPixels passes at the bound, fails over it, and is unavailable for a non-image", () => {
@@ -73,9 +76,17 @@ Deno.test("maxPixels passes at the bound, fails over it, and is unavailable for 
   assertEquals(over.length, 1);
   assertEquals(over[0].ruleType, "maxPixels");
   assertEquals(over[0].unavailable, false);
+  assertEquals(
+    over[0].message,
+    "A render can be at most 16 pixels, and this file is 20 pixels.",
+  );
   const notImage = validateProbedArtifactKindDocument(definition, video(1000));
   assertEquals(notImage.length, 1);
   assertEquals(notImage[0].unavailable, true);
+  assertEquals(
+    notImage[0].message,
+    "A render must be an image, and this file is a video.",
+  );
   // An image the probe could not measure is not a pass either.
   const unmeasured = validateProbedArtifactKindDocument(definition, {
     status: "described",
@@ -84,6 +95,10 @@ Deno.test("maxPixels passes at the bound, fails over it, and is unavailable for 
     byteLength: 10,
   });
   assertEquals(unmeasured[0].unavailable, true);
+  assertEquals(
+    unmeasured[0].message,
+    "A render can be at most 16 pixels, and Bakery couldn't measure this image.",
+  );
 });
 
 Deno.test("maxDurationSeconds passes at the bound, fails over it, and is unavailable without a duration", () => {
@@ -93,6 +108,24 @@ Deno.test("maxDurationSeconds passes at the bound, fails over it, and is unavail
   assertEquals(over.length, 1);
   assertEquals(over[0].ruleType, "maxDurationSeconds");
   assertEquals(over[0].unavailable, false);
+  assertEquals(
+    over[0].message,
+    "A render can last at most 3 seconds, and this file lasts 3.001 seconds.",
+  );
+  assertEquals(
+    validateProbedArtifactKindDocument(
+      {
+        ...kind([rule("maxDurationSeconds", { value: 1 })]),
+        name: "Audio cut",
+      },
+      video(2000),
+    )[0].message,
+    "An audio cut can last at most 1 second, and this file lasts 2 seconds.",
+  );
+  assertEquals(
+    validateProbedArtifactKindDocument(definition, png(2, 2))[0].message,
+    "A render must be audio or video, and this file is an image.",
+  );
   assertEquals(
     validateProbedArtifactKindDocument(definition, video())[0].unavailable,
     true,

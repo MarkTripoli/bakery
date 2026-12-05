@@ -1,3 +1,4 @@
+import "../helpers/private-local-storage.ts";
 import { assertEquals } from "@std/assert";
 import {
   clearGitHubConnectHandoff,

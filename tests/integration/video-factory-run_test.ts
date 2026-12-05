@@ -1209,15 +1209,19 @@ Deno.test("a cut the probe refuses fails the render with the probe's reason and 
         () => probeTick(fixture, SCENES * 1000),
       );
       const failedRender = (await fixture.pgDatabase.query<
-        { status: string; error: { code: string; message: string } }
+        {
+          status: string;
+          error: { code: string; message: string; fileCheck: string };
+        }
       >(
         "select status, error from bakery.run_steps where run_id = $1 and step_key = 'render'",
         [run.id],
       )).rows[0];
       assertEquals(failedRender?.status, "failed");
       assertEquals(failedRender?.error.code, "TOOL_CALL_FILE_PROBE_REFUSED");
+      assertEquals(failedRender?.error.fileCheck, "refused");
       assert(
-        failedRender?.error.message.includes("at most 1 seconds"),
+        failedRender?.error.message.includes("can last at most 1 second,"),
         failedRender?.error.message,
       );
       const steps = await stepsOf(fixture, run.id);
