@@ -723,6 +723,25 @@ Deno.test("a finished Pi step reads its rpc events, never the raw JSON (#442 M2)
   assertEquals(noRawJson(steps), false);
 });
 
+Deno.test("a real stored Pi run reads as one agent message and its tool call (#442)", async () => {
+  const stored = await Deno.readTextFile(
+    new URL("../fixtures/pi-stream/stored-stdout.jsonl", import.meta.url),
+  );
+  const steps = archivedOutputSteps([
+    archivedRead("99999999-9999-4999-8999-999999999999", true, [[{
+      channel: "stdout",
+      text: stored,
+    }]]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["said", "used"]);
+  assertEquals(steps[0].kind === "said" && steps[0].text, "hello\n\nworld");
+  const read = steps[1];
+  assertEquals(read.kind === "used" && read.tool, "read");
+  assertEquals(read.kind === "used" && read.target, "notes.txt");
+  assertEquals(noRawJson(steps), false);
+  assertEquals(archiveCounts(steps), { messages: 1, tools: 1 });
+});
+
 Deno.test("a JSON line no harness writes is one unreadable row (#442 M2)", () => {
   const steps = archivedOutputSteps([
     archivedRead("99999999-9999-4999-8999-999999999999", true, [[{

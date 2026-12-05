@@ -2327,16 +2327,23 @@ button.ui-activity-line__row:hover {
   block-size: 1px;
 }
 
+.ui-session-thread:has(> .ui-session-thread__jump) {
+  padding-block-end: calc(var(--target-min) + var(--space-4));
+}
+
 .ui-session-thread__jump {
+  align-items: flex-end;
+  block-size: 0;
   display: flex;
   inset-block-end: var(--space-4);
   justify-content: center;
+  margin-block-start: calc(var(--space-4) * -1);
   pointer-events: none;
   position: sticky;
 }
 
 .ui-session-thread__jump .ui-button {
-  box-shadow: var(--shadow-subtle);
+  box-shadow: var(--shadow-overlay);
   min-block-size: var(--target-min);
   pointer-events: auto;
 }

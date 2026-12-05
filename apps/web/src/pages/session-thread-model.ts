@@ -514,6 +514,14 @@ function piArguments(value: unknown): unknown {
   }
 }
 
+function piText(text: string): string {
+  return text
+    .replace(/\r\n?|\u2028/g, "\n")
+    .replace(/\u2029/g, "\n\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
 function readPiRecord(record: StreamRecord, reader: StreamReader): void {
   if (record.type === "tool_execution_end") {
     if (typeof record.toolCallId === "string") {
@@ -530,9 +538,10 @@ function readPiRecord(record: StreamRecord, reader: StreamReader): void {
   const texts: string[] = [];
   for (const block of contentOf(record)) {
     if (block.type === "text" && typeof block.text === "string") {
-      if (block.text.trim() !== "") {
-        reader.parts.push({ kind: "said", text: block.text });
-        texts.push(block.text);
+      const text = piText(block.text);
+      if (text.trim() !== "") {
+        reader.parts.push({ kind: "said", text });
+        texts.push(text);
       }
     } else if (block.type === "toolCall" && typeof block.name === "string") {
       const input = piArguments(block.arguments);
@@ -566,6 +575,7 @@ function promoteAnswer(reader: StreamReader): void {
     part.kind === "said" && part.text === reader.answer
   ).lastIndexOf(true);
   if (at < 0) return;
+  if (reader.parts.slice(at + 1).some((part) => part.kind === "used")) return;
   reader.parts[at] = { kind: "result", text: reader.answer };
 }
 

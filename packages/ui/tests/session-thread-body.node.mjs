@@ -113,12 +113,22 @@ function rulesOf(selector) {
     .map(([, , body]) => body);
 }
 
-test("jump to latest floats 16px above the edge as a raised secondary button", () => {
+test("jump to latest floats 16px above the visible bottom, takes no height and never covers the thread's end", () => {
   const [jump] = rulesOf(".ui-session-thread__jump");
   assert.match(jump, /inset-block-end: var\(--space-4\);/);
   assert.match(jump, /position: sticky;/);
+  assert.match(jump, /block-size: 0;/);
+  assert.match(jump, /align-items: flex-end;/);
+  assert.match(jump, /margin-block-start: calc\(var\(--space-4\) \* -1\);/);
+  const [reserved] = rulesOf(
+    ".ui-session-thread:has(> .ui-session-thread__jump)",
+  );
+  assert.match(
+    reserved,
+    /padding-block-end: calc\(var\(--target-min\) \+ var\(--space-4\)\);/,
+  );
   const [button] = rulesOf(".ui-session-thread__jump .ui-button");
-  assert.match(button, /box-shadow: var\(--shadow-subtle\);/);
+  assert.match(button, /box-shadow: var\(--shadow-overlay\);/);
   assert.match(button, /min-block-size: var\(--target-min\);/);
   const source = readFileSync(
     new URL("../src/organisms/SessionThread.tsx", import.meta.url),
