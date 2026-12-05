@@ -5,7 +5,11 @@ import {
 } from "@bakery/contracts/workflow-action-registry";
 import { jobHarnessOf } from "./harness-dispatch.ts";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
-import { parseStdioAllowlist } from "./stdio-mcp.ts";
+import {
+  parseStdioAllowlist,
+  stdioInstalledCopy,
+  stdioWorkDir,
+} from "./stdio-mcp.ts";
 import { DF_EXECUTABLE } from "./machine-checks.ts";
 import { assertAbsolutePath } from "./storage.ts";
 import { WORKER_SPOOL_MIN_BYTES, WORKER_SPOOL_MIN_RECORDS } from "./types.ts";
@@ -105,6 +109,7 @@ export type WorkerConfig = {
   spoolMaxBytes: number;
   outputRedactionSecrets?: string[];
   mcpStdioAllowlist?: string[];
+  mcpStdioWorkDir?: string;
   shutdownReceiptLaunchId?: string;
   /** Test-only directory the scripted harness uses for its start and release files. */
   scriptedHarnessDir?: string;
@@ -585,6 +590,7 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_SPOOL_BYTES",
   "BAKERY_WORKER_OUTPUT_REDACTION_SECRETS",
   "BAKERY_WORKER_MCP_STDIO_ALLOWLIST",
+  "BAKERY_WORKER_MCP_STDIO_PROGRAMS",
   "BAKERY_WORKER_LAUNCH_ID",
   "BAKERY_WORKER_SCRIPTED_HARNESS_DIR",
   "BAKERY_CLAUDE_AUTH_SOURCE_DIR",
@@ -729,6 +735,26 @@ function assertCgroupRoot(value: string, field: string): string {
 
 const TOOL_GATEWAY_LISTEN_GRANT = "127.0.0.1:0";
 
+function launchStateDir(env: Record<string, string | undefined>): string {
+  return launchPath(
+    env.BAKERY_WORKER_STATE_DIR?.trim() || defaultStateDir(env),
+    "BAKERY_WORKER_STATE_DIR",
+  );
+}
+
+export function readStdioProgramInstall(
+  env: Record<string, string | undefined>,
+): { programs: string[]; allowlist: string[]; workDir: string } {
+  return {
+    programs: (env.BAKERY_WORKER_MCP_STDIO_PROGRAMS ?? "").split(",")
+      .map((entry) => entry.trim())
+      .filter((entry) => entry !== "")
+      .map((entry) => launchPath(entry, "BAKERY_WORKER_MCP_STDIO_PROGRAMS")),
+    allowlist: parseStdioAllowlist(env.BAKERY_WORKER_MCP_STDIO_ALLOWLIST),
+    workDir: stdioWorkDir(launchStateDir(env)),
+  };
+}
+
 export function readWorkerLaunchPermissions(
   env: Record<string, string | undefined>,
   root: string,
@@ -742,10 +768,8 @@ export function readWorkerLaunchPermissions(
     requiredText(env, "BAKERY_SERVER_URL"),
     environment,
   );
-  const stateDir = launchPath(
-    env.BAKERY_WORKER_STATE_DIR?.trim() || defaultStateDir(env),
-    "BAKERY_WORKER_STATE_DIR",
-  );
+  const stateDir = launchStateDir(env);
+  const stdio = readStdioProgramInstall(env);
   const nativeCgroupRoot = env.BAKERY_WORKER_CGROUP_ROOT?.trim()
     ? assertCgroupRoot(
       env.BAKERY_WORKER_CGROUP_ROOT,
@@ -779,6 +803,7 @@ export function readWorkerLaunchPermissions(
     }),
     stateDir,
     ...harnessRepositories,
+    ...stdio.programs,
     ...autodetectableAgents(env).flatMap((agent) =>
       programCandidates(env.PATH, agent.program)
     ),
@@ -820,10 +845,15 @@ export function readWorkerLaunchPermissions(
         ? [`${ingestUrl.hostname}:${ingestUrl.port || "443"}`]
         : []),
     ],
-    run: workerRunExecutables(
-      Deno.execPath(),
-      ...codingHarnesses.map((harness) => harness.executable),
-    ),
+    run: [
+      ...workerRunExecutables(
+        Deno.execPath(),
+        ...codingHarnesses.map((harness) => harness.executable),
+      ),
+      ...stdio.allowlist.map((digest) =>
+        stdioInstalledCopy(stdio.workDir, digest)
+      ),
+    ],
     sys: ["uid"],
   };
 }
@@ -1038,6 +1068,7 @@ export function readWorkerConfig(
     mcpStdioAllowlist: parseStdioAllowlist(
       env.BAKERY_WORKER_MCP_STDIO_ALLOWLIST,
     ),
+    mcpStdioWorkDir: stdioWorkDir(stateDir),
     ...(shutdownReceiptLaunchId ? { shutdownReceiptLaunchId } : {}),
     ...(scriptedHarnessDir ? { scriptedHarnessDir } : {}),
     ...(harnessConfiguration.codingHarness
