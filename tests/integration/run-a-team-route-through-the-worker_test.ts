@@ -632,9 +632,32 @@ Deno.test({
         );
         assertEquals(listed.items.length, 1);
         const approval = listed.items[0]!;
-        const { deciders, ...shape } = approval.route as {
+        const { deciders, fromDocuments, ...shape } = approval.route as {
           deciders: { principalId: string; displayName: string }[];
+          fromDocuments: unknown[];
         };
+        const writerDocuments = await fixture.pgDatabase.query<{
+          artifactId: string;
+          versionId: string;
+          name: string;
+        }>(
+          `select artifact.id as "artifactId", saved.id as "versionId",
+                  artifact.name
+             from bakery.run_steps step
+             join bakery.artifact_versions saved
+               on saved.organization_id = step.organization_id
+              and saved.run_step_id = step.id
+             join bakery.artifacts artifact
+               on artifact.organization_id = saved.organization_id
+              and artifact.id = saved.artifact_id
+            where step.run_id = $1
+              and step.step_key = 'team@1.writer'
+              and artifact.artifact_type <> 'log'
+            order by artifact.name`,
+          [team.runId],
+        );
+        assert(writerDocuments.rows.length > 0);
+        assertEquals(fromDocuments, writerDocuments.rows);
         const owner = await fixture.pgDatabase.query<{
           id: string;
           name: string;
@@ -671,7 +694,6 @@ Deno.test({
             { name: "done", title: "Done", exit: true },
           ],
           handoff: null,
-          fromDocuments: [],
         });
         const steps = await expectJson<{
           items: { stepKey: string; waitingFor?: unknown }[];
