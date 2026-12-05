@@ -170,6 +170,7 @@ Deno.test("dispatch records the facts the step's agent was given, with their rev
         documentsHidden: 0,
         documentsGone: 0,
         documentsUnchecked: 0,
+        folders: [],
       });
       assertEquals(parsed.facts[0].recordedAt, recorded.facts[0].recordedAt);
     } finally {
