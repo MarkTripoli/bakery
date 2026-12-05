@@ -327,15 +327,38 @@ test.describe("what agents did, in the run record", () => {
       "Reached its turn limit before handing the work on. Bakery gives it one more turn. What it wrote is kept.",
     );
     await expect(row(page, "Writer · turn 2")).toContainText(
-      "One more turn to finish or hand the work on.",
-    );
-    await expect(row(page, "Writer · turn 2")).toContainText(
       "Stopped again, so Lead decides how the run ends.",
+    );
+    await expect(row(page, "Writer · turn 2")).not.toContainText(
+      "One more turn",
     );
     await expect(row(page, "Lead · turn 3")).toContainText(
       "Deciding how the run ends: Writer got stuck twice.",
     );
     await still(page, "run-stuck-seat-escalated");
+  });
+
+  test("the extra turn a stuck seat gets says why it is there", async ({ page }) => {
+    await open(page, {
+      steps: [
+        turnOf(21, "team@1.writer", "failed", {
+          ifStuck: "extra_turn",
+        }, "FREEFORM_HANDOFF_CAPPED_TIME"),
+        turnOf(22, "team@2.writer", "running", {
+          extraTurn: true,
+          ifStuck: "escalate",
+          escalation: "lead",
+        }),
+      ],
+      activity: [],
+    });
+    await expect(row(page, "Writer · turn 1")).toContainText(
+      "Reached its time limit before handing the work on.",
+    );
+    await expect(row(page, "Writer · turn 2")).toContainText(
+      "One more turn to finish or hand the work on.",
+    );
+    await still(page, "run-stuck-seat-extra-turn");
   });
 
   test("a stuck seat with nobody left to decide fails the run and says what to do", async ({ page }) => {
