@@ -59,6 +59,8 @@ function fakeClient(
   const settled: Settled[] = [];
   let remoteCalls = 0;
   const client = {
+    attemptContextRange: () =>
+      Promise.reject(new Error("UNEXPECTED_CONTEXT_RANGE")),
     effectiveTools: () => Promise.resolve({ value: { tools } }),
     invokeTool: () => {
       remoteCalls++;
