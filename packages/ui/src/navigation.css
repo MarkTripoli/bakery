@@ -207,7 +207,7 @@ a.bakery-application-rail__link:hover {
   container: bakery-brand / inline-size;
 }
 
-@container bakery-brand (max-inline-size: 6.5rem) {
+@container bakery-brand (max-width: 104px) {
   .bakery-sidebar__product {
     display: none;
   }
