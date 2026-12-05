@@ -26,7 +26,8 @@ import {
   gateArtifactPublication,
   resolveArtifactKindBinding,
 } from "../artifact-kinds/publication-gate.ts";
-import { declaredDocumentKind } from "../artifact-kinds/step-document-kind.ts";
+import { declaredDocumentSlot } from "../artifact-kinds/step-document-kind.ts";
+import { stepDocumentArtifact, unchangedStepVersion } from "./step-document.ts";
 import {
   hasProbeBackedRules,
   withDocumentPhases,
@@ -44,7 +45,11 @@ import {
   validateArtifactUpload,
 } from "./bytes.ts";
 import { assertParentVersion } from "./authority.ts";
-import { projectArtifactEntry, storageQueryOf } from "./storage-tree.ts";
+import {
+  projectArtifactEntry,
+  stepPlaceOf,
+  storageQueryOf,
+} from "./storage-tree.ts";
 import { DRAFT_SOURCE_METADATA_KEYS } from "./draft-source-metadata.ts";
 import { reconcileCoordinationForCommittedOutput } from "../work/coordination-projection.ts";
 
@@ -381,6 +386,30 @@ export async function commitArtifactVersion(
   return response;
 }
 
+async function recordPublication(
+  transaction: PgTransactionClient,
+  input: Readonly<{
+    organizationId: string;
+    attemptId: string;
+    workerHostId: string;
+    idempotencyKey: string;
+    requestDigest: string;
+    response: Record<string, unknown>;
+  }>,
+): Promise<void> {
+  await transaction.query(
+    `insert into bakery.artifact_publication_replays (organization_id,attempt_id,worker_host_id,idempotency_key,request_digest,response) values ($1,$2,$3,$4,$5,$6)`,
+    [
+      input.organizationId,
+      input.attemptId,
+      input.workerHostId,
+      input.idempotencyKey,
+      input.requestDigest,
+      input.response,
+    ],
+  );
+}
+
 export async function publishArtifact(
   transaction: PgTransactionClient,
   identity: WorkerIdentity,
@@ -462,30 +491,72 @@ export async function publishArtifact(
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
   const digest = input.contentSha256 ?? await sha256Bytes(input.content);
-  const artifact = await transaction.query<
-    {
-      id: string;
-      revision: number;
-      version: number;
-      current_version_id: string | null;
-    }
-  >(
-    `insert into bakery.artifacts (organization_id, task_id, artifact_type, name) values ($1,$2,$3,$4) on conflict (organization_id, task_id, artifact_type, name) do update set updated_at=now() returning id, revision, version, current_version_id`,
-    [scope.organization_id, scope.task_id, input.artifactType, input.name],
-  );
-  const parent = artifact.rows[0];
+  const slot = input.artifactType === "other"
+    ? await declaredDocumentSlot(
+      transaction,
+      scope.organization_id,
+      scope.run_step_id,
+    )
+    : undefined;
+  const parent = slot === undefined
+    ? (await transaction.query<
+      {
+        id: string;
+        revision: number;
+        version: number;
+        current_version_id: string | null;
+      }
+    >(
+      `insert into bakery.artifacts (organization_id, task_id, artifact_type, name) values ($1,$2,$3,$4) on conflict (organization_id, task_id, artifact_type, name) do update set updated_at=now() returning id, revision, version, current_version_id`,
+      [scope.organization_id, scope.task_id, input.artifactType, input.name],
+    )).rows[0]
+    : await stepDocumentArtifact(transaction, {
+      organizationId: scope.organization_id,
+      taskId: scope.task_id,
+      runStepId: scope.run_step_id,
+      slot,
+    });
   if (
     !Number.isSafeInteger(parent.revision) || parent.revision < 1 ||
     !Number.isSafeInteger(parent.version) || parent.version < 1
   ) {
     throw new StandardError({ code: "INTERNAL" });
   }
-  assertParentVersion(parent.current_version_id, input.parentVersionId);
-  // The artifact appears in the storage tree under its work item in the same
-  // transaction that made it (#444); no artifact or version row changes.
+  if (slot !== undefined && parent.current_version_id !== null) {
+    const unchanged = await unchangedStepVersion(transaction, {
+      organizationId: scope.organization_id,
+      runStepId: scope.run_step_id,
+      currentVersionId: parent.current_version_id,
+      sha256: digest,
+      mediaType: input.contentType,
+    });
+    if (unchanged !== undefined) {
+      assertArtifactVersionResponse(unchanged);
+      await recordPublication(transaction, {
+        organizationId: scope.organization_id,
+        attemptId,
+        workerHostId: identity.host.id,
+        idempotencyKey: input.idempotencyKey,
+        requestDigest,
+        response: unchanged,
+      });
+      return { response: unchanged, replayed: false };
+    }
+  }
+  const parentVersionId = input.parentVersionId ??
+    (slot === undefined || parent.current_version_id === null
+      ? undefined
+      : `"${parent.current_version_id}"`);
+  assertParentVersion(parent.current_version_id, parentVersionId);
   await projectArtifactEntry(storageQueryOf(transaction), {
     organizationId: scope.organization_id,
     artifactId: parent.id,
+    producedBy: slot === undefined
+      ? await stepPlaceOf(storageQueryOf(transaction), {
+        organizationId: scope.organization_id,
+        runStepId: scope.run_step_id,
+      })
+      : undefined,
   });
   const response = await commitArtifactVersion(transaction, {
     scope: {
@@ -502,7 +573,7 @@ export async function publishArtifact(
       currentVersionId: parent.current_version_id,
     },
     version: {
-      parentVersionId: input.parentVersionId ?? null,
+      parentVersionId: parentVersionId ?? null,
       runStepId: input.runStepId ?? scope.run_step_id,
       authorId: identity.host.principal_id,
       subjectHeadSha: input.subjectHeadSha ?? null,
@@ -531,29 +602,20 @@ export async function publishArtifact(
       },
     },
     traceId,
-    documentKind: input.artifactType === "other"
-      ? await declaredDocumentKind(
-        transaction,
-        scope.organization_id,
-        scope.run_step_id,
-      )
-      : undefined,
+    documentKind: slot?.kind,
     provenance: await attemptVersionProvenance(
       transaction,
       scope.organization_id,
       attemptId,
     ),
   });
-  await transaction.query(
-    `insert into bakery.artifact_publication_replays (organization_id,attempt_id,worker_host_id,idempotency_key,request_digest,response) values ($1,$2,$3,$4,$5,$6)`,
-    [
-      scope.organization_id,
-      attemptId,
-      identity.host.id,
-      input.idempotencyKey,
-      requestDigest,
-      response,
-    ],
-  );
+  await recordPublication(transaction, {
+    organizationId: scope.organization_id,
+    attemptId,
+    workerHostId: identity.host.id,
+    idempotencyKey: input.idempotencyKey,
+    requestDigest,
+    response,
+  });
   return { response, replayed: false };
 }
