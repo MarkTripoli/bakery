@@ -26,7 +26,7 @@ export function WaitingFor(
   const scope = useProtectedScope();
   const { translate, locale, timeZone } = useI18n();
   const read = useQuery(runRequestsQueryOptions(api, scope, runId));
-  if (read.isError) {
+  if (read.isError && read.data === undefined) {
     return [403, 404].includes(failureStatus(read.error) ?? 0)
       ? null
       : (

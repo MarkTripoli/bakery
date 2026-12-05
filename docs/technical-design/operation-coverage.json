@@ -1196,6 +1196,9 @@
     "tests/native/native-worker-executor_test.ts": {
       "reason": "Needs a writable cgroup root, which only some hosts grant."
     },
+    "tests/native/worker-starts-under-run-worker_test.ts": {
+      "reason": "Needs a writable cgroup root, which only some hosts grant."
+    },
     "tests/e2e/run-plugin-jobs-behind-an-isolated-install-scoped-broker_test.ts": {
       "reason": "Needs the plugin broker image built on the host."
     },
