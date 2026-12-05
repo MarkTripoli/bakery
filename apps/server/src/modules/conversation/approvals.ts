@@ -37,7 +37,11 @@ import {
   assertAgentMayTarget,
 } from "../auth/application/agent-power-grants.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
-import { mayActOnQuestion } from "../auth/application/run-grants.ts";
+import {
+  mayActOnApproval,
+  targetRemovedApprovalSql,
+} from "../work/approval-deciders.ts";
+import { isOrganizationAdmin } from "../knowledge/folder-access-store.ts";
 import { effectivePermissions } from "../auth/application/authorize.ts";
 import {
   approvalPolicyDigest,
@@ -596,7 +600,8 @@ export function createApprovalsListHandler(secret: string) {
           and ($4::text is null or (${EFFECTIVE_STATUS}) = $4)
           and ($5::timestamptz is null or (q.created_at, q.id) < ($5, $6::uuid))
           and (q.audience ->> 'type' <> 'principals'
-               or q.audience -> 'principalIds' @> to_jsonb($8::text))
+               or q.audience -> 'principalIds' @> to_jsonb($8::text)
+               or ($9::boolean and ${targetRemovedApprovalSql("q")}))
         order by q.created_at desc, q.id desc
         limit $7`,
       [
@@ -608,6 +613,7 @@ export function createApprovalsListHandler(secret: string) {
         position?.id ?? null,
         limit + 1,
         principalId,
+        await isOrganizationAdmin(transaction, organizationId, principalId),
       ],
     );
     const visible = result.rows.slice(0, limit);
@@ -630,11 +636,6 @@ export function createApprovalsListHandler(secret: string) {
   };
 }
 
-/**
- * An approval private to named principals does not exist for anyone else,
- * unless they were given the right to decide exactly this one (#456): that
- * grant replaces the audience check for this row and reaches nothing else.
- */
 async function assertMayDecide(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -642,7 +643,7 @@ async function assertMayDecide(
   principalId: string,
 ): Promise<void> {
   if (
-    !await mayActOnQuestion(
+    !await mayActOnApproval(
       transaction,
       organizationId,
       principalId,
@@ -733,7 +734,7 @@ async function approvalMayDecide(
       return false;
     }
   } else if (row.status !== "open") return false;
-  return await mayActOnQuestion(
+  return await mayActOnApproval(
     transaction,
     organizationId,
     principalId,

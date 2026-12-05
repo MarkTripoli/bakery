@@ -1109,6 +1109,13 @@ for (
     await expect(pane(page).getByText(sentence)).toBeVisible();
     await expect(page.getByRole("link", { name: "See what Writer wrote" }))
       .toHaveCount(0);
+    await expect(pane(page).getByRole("radio").first()).toBeDisabled();
+    await expect(pane(page).locator('textarea[name="handover-summary"]'))
+      .toBeDisabled();
+    for (const name of ["Hand over", "Request changes", "Reject"]) {
+      await expect(page.getByRole("button", { name, exact: true }))
+        .toBeDisabled();
+    }
     await still(page, frame);
   });
 }

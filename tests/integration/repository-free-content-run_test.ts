@@ -685,6 +685,7 @@ async function runToPublish(
   beforeApproval: () => Promise<unknown> = () => Promise.resolve(),
   cookie?: string,
   beforePublish: () => Promise<unknown> = () => Promise.resolve(),
+  approver: { cookie?: string } = { cookie },
 ) {
   const run = await expectJson<{ id: string }>(
     await startContentRun(fixture, taskId, cookie),
@@ -717,7 +718,7 @@ async function runToPublish(
   const approval = await engine.findNext(run.id, owner);
   assertEquals(approval?.stepKey, "approve");
   await beforeApproval();
-  await approveWait(fixture, taskId, cookie);
+  await approveWait(fixture, taskId, approver.cookie);
   await beforePublish();
   assertEquals(await engine.completeApprovalWait(approval!, owner), true);
   await admitNext();
@@ -1786,12 +1787,43 @@ const refusalsOf = async (
   return refusals;
 };
 
+const OUT_OF_REACH = {
+  onTask: false,
+  anywhere: false,
+  read: 404,
+  mayDecide: false,
+};
+
+async function approvalReach(
+  fixture: WorkerFixture,
+  taskId: string,
+  approvalId: string,
+  cookie?: string,
+) {
+  const get = (path: string) =>
+    apiCall(fixture, fixture, "GET", path, { cookie });
+  const listed = async (query: string) =>
+    (await expectJson<{ items: { id: string }[] }>(
+      await get(`/v1/approvals?${query}limit=100`),
+      200,
+    )).items.some((item) => item.id === approvalId);
+  const read = await get(`/v1/approvals/${approvalId}`);
+  const body = await read.json();
+  return {
+    onTask: await listed(`taskId=${taskId}&`),
+    anywhere: await listed(""),
+    read: read.status,
+    mayDecide: body.mayDecide ?? false,
+  };
+}
+
 for (const [how, remove] of PERMANENT_DELETES) {
   Deno.test(`only an administrator decides once the target is ${how} (#446)`, () =>
     withWorkerFixture(async (fixture) => {
       await targetDesk(fixture);
       const plan = await putPlan(fixture, "The old plan.");
       const dana = await addMember(fixture, "dana", "developer");
+      const eli = await addMember(fixture, "eli", "developer");
       const task = (await expectJson<{ id: string }>(
         await targetTask(
           fixture,
@@ -1804,20 +1836,31 @@ for (const [how, remove] of PERMANENT_DELETES) {
         fixture,
         task,
         async () => {
-          await remove(fixture, plan);
           const open = await openApproval(fixture, task, dana.cookie);
+          assertEquals(
+            await approvalReach(fixture, task, open.id),
+            OUT_OF_REACH,
+          );
+          await remove(fixture, plan);
           assertEquals(
             await refusalsOf(fixture, open, dana.cookie),
             Array(3).fill([403, "target_deleted"]),
           );
           assertEquals(await openApproval(fixture, task, dana.cookie), open);
-          await fixture.pgDatabase.query(
-            `update bakery.organization_memberships set role = 'admin'
-              where organization_id = $1 and principal_id = $2`,
-            [fixture.organizationId, dana.principalId],
+          assertEquals(
+            await approvalReach(fixture, task, open.id, eli.cookie),
+            OUT_OF_REACH,
           );
+          assertEquals(await approvalReach(fixture, task, open.id), {
+            onTask: true,
+            anywhere: true,
+            read: 200,
+            mayDecide: true,
+          });
         },
         dana.cookie,
+        undefined,
+        {},
       );
       assertEquals((await readTarget(fixture, task)).fileState, "removed");
     }, { env: presetBudgetEnv }));

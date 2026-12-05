@@ -127,6 +127,10 @@ export function StepApprovalPane(
   const targetDeleted = hiddenTarget.isPending
     ? undefined
     : hiddenTarget.data?.fileState === "removed";
+  const refusedForTarget = handoverHidden &&
+    (hiddenTarget.isPending || hiddenTarget.data?.fileState === "hidden" ||
+      hiddenTarget.data?.fileState === "removed");
+  const unavailable = locked || !online || refusedForTarget;
   const timeOf = (iso: string) =>
     formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
   const dateOf = (iso: string) =>
@@ -276,7 +280,7 @@ export function StepApprovalPane(
               target={target}
               summary={summary}
               problems={problems}
-              disabled={locked || !online}
+              disabled={unavailable}
               t={t}
               onTarget={(name) => {
                 setTarget(name);
@@ -351,7 +355,7 @@ export function StepApprovalPane(
     : phase === "unknown"
     ? (
       <UI.Button
-        disabled={!online}
+        disabled={!online || refusedForTarget}
         onClick={() => route === null ? approve() : void handOver()}
       >
         {t("tasks.stepApproval.retry")}
@@ -361,7 +365,7 @@ export function StepApprovalPane(
       <>
         <UI.Button
           variant="primary"
-          disabled={locked || !online}
+          disabled={unavailable}
           loading={phase === "deciding"}
           onClick={route === null ? approve : () => void handOver()}
         >
@@ -373,14 +377,14 @@ export function StepApprovalPane(
         </UI.Button>
         <UI.Button
           variant="outline"
-          disabled={locked || !online}
+          disabled={unavailable}
           onClick={() => setAsking("request_changes")}
         >
           {t("tasks.stepApproval.requestChanges")}
         </UI.Button>
         <UI.Button
           variant="destructive-outline"
-          disabled={locked || !online}
+          disabled={unavailable}
           onClick={() => setAsking("reject")}
         >
           {t("tasks.stepApproval.reject")}
