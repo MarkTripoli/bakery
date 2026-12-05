@@ -1808,12 +1808,26 @@ function shapeRouteSeat(
   action["role"] = id;
   const step = shapeAction(context, action, path, id, [], undefined);
   if (!step) return undefined;
+  if (continuesOnRequestChanges(raw)) {
+    report(
+      context,
+      [...path, "with", "onRequestChanges"],
+      "route_seat_changes_continue",
+    );
+    return undefined;
+  }
   context.locations.set(step, path);
   return {
     handsTo: [...handsTo].sort(),
     ...(capacity === undefined ? {} : { capacity }),
     step,
   };
+}
+
+function continuesOnRequestChanges(raw: Raw): boolean {
+  const settings = raw["with"];
+  return raw["uses"] === "human.approval" && isPlainObject(settings) &&
+    settings["onRequestChanges"] === "continue";
 }
 
 function checkRouteGraph(

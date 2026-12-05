@@ -9771,6 +9771,12 @@
           "type": "enum(end_run|continue)",
           "required": false,
           "description": "What request changes does to the run. end_run, the default, ends it with the changes_requested outcome; continue completes the step with that decision so a later step, such as a re-cut loop, acts on the note."
+        },
+        {
+          "name": "route",
+          "type": "RouteVisit",
+          "required": false,
+          "description": "Set by the engine when the step is a person's seat in a team: the visit the person answers. The approval then hands the work on, and approve must name one of handsTo."
         }
       ]
     },
@@ -11583,6 +11589,12 @@
           "description": "Reviewer comment. For `request_changes` it is appended to the conversation as an agent request and starts a new coordinator turn."
         },
         {
+          "name": "handoff",
+          "type": "ApprovalHandoff",
+          "required": false,
+          "description": "Required with approve on a person's team seat and refused anywhere else: where the work goes next and the handover note."
+        },
+        {
           "name": "expectedVersion",
           "type": "integer",
           "required": true,
@@ -11595,7 +11607,8 @@
       "rules": [
         "Human principals only: service accounts, worker identities and agent sessions are refused with AUTH_FORBIDDEN approval_requires_human even when their role carries approval:decide.",
         "The first decision wins by compare-and-swap; an identical replay returns the stored decision and a conflicting later decision fails with STATE_CONFLICT approval_decided.",
-        "Merge and deploy approval subjects return STATE_CONFLICT unsupported until those effects exist."
+        "Merge and deploy approval subjects return STATE_CONFLICT unsupported until those effects exist.",
+        "On a team seat, approve without a handoff or with a target the visit cannot hand to fails with VALIDATION_FAILED handoff_required or handoff_target_invalid; a handoff on any other approval fails with handoff_unexpected."
       ],
       "description": "Records the human decision on an open approval bound to an exact plan revision digest, stage scope, policy digest and expiry."
     },
@@ -16993,6 +17006,31 @@
         "Installation administrator with a browser session. Idempotency-Key is required. The test starts one tiny sandbox, destroys it, and gives up after 60 seconds."
       ],
       "description": "Tests a saved sandbox provider by starting and destroying one tiny sandbox, and records the result as its status."
+    },
+    "ApprovalHandoff": {
+      "description": "Where a person in a team seat sends the work, and the note the next seat reads first.",
+      "fields": [
+        {
+          "name": "to",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "A seat or exit the visit may hand the work to, or escalate; anything outside the visit's handsTo is refused."
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 1200
+          },
+          "description": "What the person did and what the next seat should know; saved with the run's result when it names an exit."
+        }
+      ]
     }
   },
   "projections": {
@@ -23869,7 +23907,8 @@
         "version",
         "handoffManifest",
         "passes",
-        "review"
+        "review",
+        "waitingFor"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -23887,7 +23926,8 @@
         "version": "integer",
         "handoffManifest": "RunStepHandoffManifest|null",
         "passes": "StepPass[]",
-        "review": "StepReview"
+        "review": "StepReview",
+        "waitingFor": "ApprovalDecider[]"
       },
       "nullableFields": [
         "output",
@@ -23913,15 +23953,20 @@
         "version": "Optimistic-concurrency version used when updating the record.",
         "handoffManifest": "The newest handoff manifest an attempt of this step saved, so a reader can tell the step has somewhere to continue from; null until one is saved. Read the whole manifest with GET /v1/handoff-manifests/{id}.",
         "passes": "The loops this step's key sits in, outermost first, read from the plan the run froze; absent when the step is in no loop or the plan cannot say.",
-        "review": "Present when the step ran in a reviewer's session; absent for any other step."
+        "review": "Present when the step ran in a reviewer's session; absent for any other step.",
+        "waitingFor": "On a waiting person seat turn whose approval names its people: who may take the turn, as active organization members by name order, at most 10. Shown to anyone who can read the run, so the run line can say who it waits for without opening the approval to them; absent otherwise."
       },
       "optionalFields": [
         "passes",
-        "review"
+        "review",
+        "waitingFor"
       ],
       "fieldBounds": {
         "passes": {
           "maxItems": 8
+        },
+        "waitingFor": {
+          "maxItems": 10
         }
       }
     },
@@ -34775,6 +34820,7 @@
         "createdAt",
         "updatedAt",
         "version",
+        "route",
         "mayDecide"
       ],
       "fieldTypes": {
@@ -34803,7 +34849,8 @@
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "mayDecide": "boolean"
+        "mayDecide": "boolean",
+        "route": "ApprovalRoute"
       },
       "nullableFields": [
         "turnId",
@@ -34845,8 +34892,12 @@
         "createdAt": "UTC timestamp when the approval was requested.",
         "updatedAt": "UTC timestamp when the approval last changed.",
         "version": "Optimistic-concurrency version used when deciding.",
-        "mayDecide": "True when the person asking may decide this approval now: it is open, or it expired while its plan or reviewed commit is still the current one so a new decision can be recorded, and the person is named in its audience or holds a grant for it and may decide approvals. The web shows decision buttons only when this is true."
-      }
+        "mayDecide": "True when the person asking may decide this approval now: it is open, or it expired while its plan or reviewed commit is still the current one so a new decision can be recorded, and the person is named in its audience or holds a grant for it and may decide approvals. The web shows decision buttons only when this is true.",
+        "route": "For a person's seat in a team, the visit the approval answers: what came in and where the work may go; absent for every other approval."
+      },
+      "optionalFields": [
+        "route"
+      ]
     },
     "Page<PlanRevision>": {
       "pageOf": "PlanRevision",
@@ -42963,6 +43014,130 @@
         "savedFileName": "Name of the file the result was saved to; null with savedFileId.",
         "savedVersionId": "The version that holds the saved result; null with savedFileId.",
         "savedRevision": "Revision number of the saved version; null with savedVersionId."
+      }
+    },
+    "ApprovalRoute": {
+      "fields": [
+        "seat",
+        "seatTitle",
+        "deciding",
+        "fromSeat",
+        "fromSeatTitle",
+        "fromSummary",
+        "fromStepKey",
+        "targets",
+        "handoff",
+        "deciders",
+        "fromDocuments"
+      ],
+      "fieldTypes": {
+        "seat": "string",
+        "seatTitle": "string",
+        "deciding": "boolean",
+        "fromSeat": "string|null",
+        "fromSeatTitle": "string|null",
+        "fromSummary": "string|null",
+        "fromStepKey": "string|null",
+        "targets": "ApprovalRouteTarget[]",
+        "handoff": "ApprovalRouteHandoff|null",
+        "deciders": "ApprovalDecider[]",
+        "fromDocuments": "ApprovalRouteDocument[]"
+      },
+      "optionalFields": [],
+      "nullableFields": [
+        "fromSeat",
+        "fromSeatTitle",
+        "fromSummary",
+        "fromStepKey",
+        "handoff"
+      ],
+      "description": "One person's turn in a team: the seat, the work handed in and the places it may go next.",
+      "fieldDescriptions": {
+        "seat": "Identifier of the seat the person answers as.",
+        "seatTitle": "The seat's plain name: its id with the first letter capitalized and hyphens and underscores as spaces.",
+        "deciding": "True on the visit after the team used up its handoffs, when only exits are offered.",
+        "fromSeat": "Seat that handed the work in; null on the first visit, when the work comes from the task.",
+        "fromSeatTitle": "Plain name of fromSeat; null on the first visit.",
+        "fromSummary": "The previous seat's handover note, in full; null on the first visit.",
+        "fromStepKey": "Run step key of the previous seat's visit, so a reader can list its documents; null on the first visit.",
+        "targets": "Where the person may send the work, seats first in route order and then exits.",
+        "handoff": "The handoff the person chose, once decided; null while open.",
+        "deciders": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task.",
+        "fromDocuments": "The documents the previous seat saved on the visit that handed the work in, newest version of each, by name, at most 10; empty on the first visit or when it saved none."
+      }
+    },
+    "ApprovalRouteDocument": {
+      "fields": [
+        "artifactId",
+        "versionId",
+        "name"
+      ],
+      "fieldTypes": {
+        "artifactId": "uuid",
+        "versionId": "uuid",
+        "name": "string"
+      },
+      "optionalFields": [],
+      "nullableFields": [],
+      "description": "One document the previous seat saved on the visit that handed the work in.",
+      "fieldDescriptions": {
+        "artifactId": "UUID of the document, to open it on its task.",
+        "versionId": "UUID of the version that visit saved.",
+        "name": "The document's display name."
+      }
+    },
+    "ApprovalDecider": {
+      "fields": [
+        "principalId",
+        "displayName"
+      ],
+      "fieldTypes": {
+        "principalId": "string",
+        "displayName": "string"
+      },
+      "optionalFields": [],
+      "nullableFields": [],
+      "description": "One person who may take a team turn.",
+      "fieldDescriptions": {
+        "principalId": "UUID of the person.",
+        "displayName": "The person's display name in this organization."
+      }
+    },
+    "ApprovalRouteTarget": {
+      "fields": [
+        "name",
+        "title",
+        "exit"
+      ],
+      "fieldTypes": {
+        "name": "string",
+        "title": "string",
+        "exit": "boolean"
+      },
+      "optionalFields": [],
+      "nullableFields": [],
+      "description": "One place a person's team turn may send the work.",
+      "fieldDescriptions": {
+        "name": "The seat or exit identifier, or escalate, sent back as handoff.to.",
+        "title": "Plain name: the id with the first letter capitalized and hyphens and underscores as spaces.",
+        "exit": "True when choosing it ends the team with this exit."
+      }
+    },
+    "ApprovalRouteHandoff": {
+      "fields": [
+        "to",
+        "summary"
+      ],
+      "fieldTypes": {
+        "to": "string",
+        "summary": "string"
+      },
+      "optionalFields": [],
+      "nullableFields": [],
+      "description": "The handoff a person recorded on a team turn.",
+      "fieldDescriptions": {
+        "to": "Seat or exit the work was sent to.",
+        "summary": "The person's handover note."
       }
     },
     "WorkflowPresetTurnedOffAgent": {

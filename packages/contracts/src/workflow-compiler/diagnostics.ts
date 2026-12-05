@@ -134,6 +134,7 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "route_counter_invalid",
     "route_name_conflict",
     "route_seat_unknown",
+    "route_seat_changes_continue",
     "route_target_unknown",
     "route_seat_unreachable",
     "route_exit_unreachable",
@@ -332,6 +333,8 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "A route counter limit names open_pull_requests, items_held or items_waiting_people, and each counter has at most one limit.",
   route_name_conflict: "A seat and an exit of one route share an id.",
   route_seat_unknown: "The route entry or escalation is not one of its seats.",
+  route_seat_changes_continue:
+    "A person's seat in a team cannot set onRequestChanges to continue: request changes ends the run there, and the person hands the work back to a seat to ask for more.",
   route_target_unknown:
     "A seat hands the work to something that is not a seat or exit of its route.",
   route_seat_unreachable:

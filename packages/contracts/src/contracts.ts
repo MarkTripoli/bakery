@@ -2109,6 +2109,7 @@ const actionSpecs: Record<
       decidedBy: "uuid",
       decidedAt: "timestamp",
       approvalId: "uuid",
+      handoff: "RouteHandoff?",
     },
     bounds: { note: { maxLength: 4000 } },
     meanings: {
@@ -2122,6 +2123,8 @@ const actionSpecs: Record<
         "UTC instant of the decision, so the run can report how long the wait lasted.",
       approvalId:
         "The approval record the decision was made on, referenced by the decisions ledger and the inbox.",
+      handoff:
+        "Where a person on a team seat sent the work and their handover note; present exactly when the step was a team seat visit that was approved.",
     },
   },
   SplitOutput: {

@@ -5,7 +5,7 @@ import type {
   TreeRoute,
   TreeSeat,
 } from "./workflow-tree.ts";
-import { stepName } from "./workflow-state.ts";
+import { ACTION_TITLES, stepName } from "./workflow-state.ts";
 import { formatList, type SupportedLocale } from "@bakery/i18n";
 
 export type Say = (
@@ -226,9 +226,16 @@ export function escalationName(
     : targetName(route, route.escalation, translate);
 }
 
+const AGENT_SEAT_ACTION = "agent.freeform";
+const PERSON_SEAT_ACTION = "human.approval";
+const RUNNABLE_SEATS: ReadonlySet<string> = new Set([
+  AGENT_SEAT_ACTION,
+  PERSON_SEAT_ACTION,
+]);
+
 export function holdsSeatRunsCannotStart(route: TreeRoute): boolean {
   return route.seats.some((seat) =>
-    seat.workflow !== undefined || seat.step.uses !== "agent.freeform"
+    seat.workflow !== undefined || !RUNNABLE_SEATS.has(seat.step.uses)
   );
 }
 
@@ -257,9 +264,15 @@ export function filledBy(
       name: seat.workflow,
     });
   }
-  if (step.uses === "human.approval") {
+  if (step.uses === PERSON_SEAT_ACTION) {
     return say(translate, "library.editor.team.filled.person", {
       name: step.role ?? seatName(seat, translate),
+    });
+  }
+  if (step.uses !== AGENT_SEAT_ACTION) {
+    const action = ACTION_TITLES[step.uses];
+    return say(translate, "library.editor.team.filled.step", {
+      name: action === undefined ? step.uses : say(translate, action),
     });
   }
   const agent =
@@ -269,6 +282,17 @@ export function filledBy(
       step.role ??
       seatName(seat, translate);
   return say(translate, "library.editor.team.filled.agent", { name: agent });
+}
+
+export function cannotRunLine(
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  return seat.workflow === undefined &&
+      seat.step.uses !== PERSON_SEAT_ACTION &&
+      seat.step.uses !== AGENT_SEAT_ACTION
+    ? say(translate, "library.editor.team.filled.stepCannotRun")
+    : undefined;
 }
 
 export function handsToLine(

@@ -600,3 +600,26 @@ Deno.test("a route refuses a counter limit with an unknown counter, bad max or s
     );
   }
 });
+
+Deno.test("a person's seat cannot keep the run going on request changes", async () => {
+  const person = (settings: Raw) =>
+    team({
+      seats: [
+        seat("writer", ["reviewer"]),
+        seat("reviewer", ["writer", "done"], {
+          uses: "human.approval",
+          with: { prompt: "Review the draft.", ...settings },
+        }),
+      ],
+    });
+  assertEquals(await diagnose([person({ onRequestChanges: "continue" })]), [
+    [
+      "route_seat_changes_continue",
+      "/steps/0/route/seats/1/with/onRequestChanges",
+    ],
+  ]);
+  const ending = await compileWorkflowDocument(
+    workflow([person({ onRequestChanges: "end_run" })]),
+  );
+  assert(ending.ok);
+});
