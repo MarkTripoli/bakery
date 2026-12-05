@@ -346,7 +346,7 @@ Deno.test("after a crash mid-sleep the next engine run sleeps only what is left,
     );
     assertEquals(firstSleeps.length, 1);
     // The process never released its owner: the lease is still stretched.
-    await backdate(fixture, seeded, 600);
+    await backdate(fixture, seeded, 2600);
     await fixture.pgDatabase.query(
       `update bakery.workflow_runs
           set engine_owner_token = 'crashed',
@@ -380,11 +380,9 @@ Deno.test("after a crash mid-sleep the next engine run sleeps only what is left,
       { status: "completed" },
     );
     assertEquals(secondSleeps.length, 1);
-    // Never more than what was left (the 30 s less the 600 ms that passed),
-    // however long the host took between the two runs.
     assert(
-      secondSleeps[0] > 0 && secondSleeps[0] <= 29_400,
-      `slept ${secondSleeps[0]} after 600 of 30000 had passed`,
+      secondSleeps[0] > 0 && secondSleeps[0] <= 28_000,
+      `slept ${secondSleeps[0]} after 2600 of 30000 had passed`,
     );
     assertEquals((await waitRow(fixture, seeded)).status, "completed");
     // The engine never moved the start: the only change is the time the
@@ -396,6 +394,26 @@ Deno.test("after a crash mid-sleep the next engine run sleeps only what is left,
       [seeded.job.runId, startBeforeSecondRun, secondSleeps[0] + 50],
     );
     assertEquals(unmoved.rows[0].ok, true);
+  }));
+
+Deno.test("a wait is due when the engine wakes, though Inngest sleeps whole seconds only (#454)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { seeded } = await atTheWait(fixture, longPlan);
+    await backdate(fixture, seeded, 100);
+    await seeded.repository.releaseEngineOwner(seeded.owner);
+    const { handler } = engineFor(fixture);
+    assertEquals(
+      await handler({
+        event: eventFor(seeded.job.runId),
+        step: recordingStep([], {
+          sleep: async (_id, ms) => {
+            await backdate(fixture, seeded, Math.floor(ms / 1000) * 1000);
+          },
+        }),
+      }),
+      { status: "completed" },
+    );
+    assertEquals((await waitRow(fixture, seeded)).status, "completed");
   }));
 
 Deno.test("a wait already past its time is completed without sleeping", () =>
