@@ -1478,6 +1478,7 @@ export function createEventsSocketHandler(
     clock: ClockRow,
     pageLimit: number,
   ): Promise<ScanResult | undefined> {
+    await assertSession(state);
     const outcome = await withPgTransaction(
       options.database,
       async (transaction) => {

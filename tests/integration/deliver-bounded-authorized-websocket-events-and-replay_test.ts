@@ -1564,13 +1564,17 @@ async function openReplayProbe(fixture: EventsSocketFixture) {
   const connect = fixture.runtimePgDatabase.connect.bind(
     fixture.runtimePgDatabase,
   );
+  const interpose = async (): Promise<void> => {
+    if (betweenPages && trace.includes("events")) {
+      const change = betweenPages;
+      betweenPages = undefined;
+      await change();
+    }
+  };
+  const persistence = createPostgresAuthPersistence(fixture.runtimePgDatabase);
   const database = {
     connect: async () => {
-      if (betweenPages && trace.includes("events")) {
-        const change = betweenPages;
-        betweenPages = undefined;
-        await change();
-      }
+      await interpose();
       const client = await connect();
       const query = client.query.bind(client);
       const tracedQuery = async <R extends QueryResultRow = QueryResultRow>(
@@ -1595,7 +1599,13 @@ async function openReplayProbe(fixture: EventsSocketFixture) {
   } as PgDatabase;
   const handler = createEventsSocketHandler({
     database,
-    store: createPostgresAuthPersistence(fixture.runtimePgDatabase),
+    store: {
+      ...persistence,
+      findSessionState: async (token) => {
+        await interpose();
+        return await persistence.findSessionState(token);
+      },
+    },
     secret: fixture.config.auth!.secret,
     publicBaseUrl: fixture.config.publicBaseUrl,
     limits: {
@@ -1746,6 +1756,33 @@ Deno.test(
           } finally {
             await client.close();
             await setRole(previous.rows[0]!.role);
+          }
+        },
+      );
+
+      await test.step(
+        "applies the first read's checks to the later pages",
+        async () => {
+          const signed = fixture.cookie.slice(
+            "better-auth.session_token=".length,
+          );
+          const token = signed.slice(0, signed.lastIndexOf("."));
+          const client = await replay(async () => {
+            const ended = await fixture.pgDatabase.query(
+              "delete from public.session where token = $1",
+              [token],
+            );
+            assertEquals(ended.rowCount, 1);
+          });
+          try {
+            assertEquals(await nextSequences(client), [sequences[0]]);
+            const refused = frameOfType(await nextFrame(client), "problem");
+            assertEquals(refused.problem.code, "AUTH_INVALID");
+            const closed = await client.next(2_000);
+            assert(typeof closed !== "string");
+            assertEquals(closed.code, 1008);
+          } finally {
+            await client.close();
           }
         },
       );
