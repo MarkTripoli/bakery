@@ -28,9 +28,7 @@
   "shell.health.version": "⟪Version {version}⟫",
   "shell.navigation.access": "⟪Your access⟫",
   "shell.navigation.appearance": "⟪Appearance⟫",
-  "shell.navigation.applications": "⟪Applications⟫",
   "shell.navigation.applicationsShort": "⟪Apps⟫",
-  "shell.navigation.automations": "⟪Automations⟫",
   "shell.navigation.breadcrumb": "⟪Breadcrumb⟫",
   "shell.navigation.clients": "⟪Connected clients⟫",
   "shell.navigation.closeNavigation": "⟪Close navigation⟫",
@@ -9395,5 +9393,7 @@
   "library.editor.team.panel.capacityHelpLabel": "⟪About seat limits⟫",
   "library.editor.team.panel.capacityHelp": "⟪Across every run of this team. Runs wait for a free place.⟫",
   "library.editor.publish.teamSeatCapacity": "⟪{name}: {seat} takes up to {max, number} at once. Before: {was}.⟫",
-  "library.editor.publish.teamSeatNoCapacity": "⟪{name}: {seat} has no limit. Before: {was}.⟫"
+  "library.editor.publish.teamSeatNoCapacity": "⟪{name}: {seat} has no limit. Before: {was}.⟫",
+  "shell.navigation.applications": "⟪Applica­tions⟫",
+  "shell.navigation.automations": "⟪Automa­tions⟫"
 }
