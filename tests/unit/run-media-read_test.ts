@@ -310,6 +310,10 @@ Deno.test("a scene's reason carries no internal codes (#442)", () => {
     "The tool render_video timed out",
   );
   assertEquals(
+    plainReason("The render did not finish (timeout)."),
+    "The render did not finish (timeout).",
+  );
+  assertEquals(
     plainReason("Missing required field (aspect_ratio)."),
     "Missing required field (aspect_ratio).",
   );

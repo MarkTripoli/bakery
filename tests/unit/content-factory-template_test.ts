@@ -56,6 +56,7 @@ Deno.test("each content factory step after the brief says what it does (#442)", 
       undefined,
       "Write the draft",
       "Review the draft",
+      "Revise the draft",
       "Approve the draft",
       "Publish a document",
     ],
@@ -83,6 +84,7 @@ Deno.test("the content factory uses only actions a run can admit (#442)", () => 
     "task.brief",
     "agent.freeform",
     "agent.freeform",
+    "agent.freeform",
     "human.approval",
     "artifact.publish",
   ]);
@@ -91,13 +93,24 @@ Deno.test("the content factory uses only actions a run can admit (#442)", () => 
   }
 });
 
-Deno.test("publish receives the draft's artifact reference out of a freeform step's output (#442)", async () => {
+Deno.test("publish receives the revised draft, and the revise step reads the draft and the review (#442)", async () => {
   const { document } = await compile();
   const draft = {
     artifactId: crypto.randomUUID(),
     versionId: crypto.randomUUID(),
     sha256: "a".repeat(64),
   };
+  const review = {
+    artifactId: crypto.randomUUID(),
+    versionId: crypto.randomUUID(),
+    sha256: "c".repeat(64),
+  };
+  const revised = {
+    artifactId: crypto.randomUUID(),
+    versionId: crypto.randomUUID(),
+    sha256: "d".repeat(64),
+  };
+  let reviseInputs: unknown;
   const outputs: Record<string, JsonValue> = {
     brief: {
       artifact: {
@@ -114,7 +127,12 @@ Deno.test("publish receives the draft's artifact reference out of a freeform ste
     review: {
       sessionId: crypto.randomUUID(),
       status: "completed",
-      artifacts: [],
+      artifacts: [review],
+    },
+    revise: {
+      sessionId: crypto.randomUUID(),
+      status: "completed",
+      artifacts: [revised],
     },
     approve: {
       decision: "approve",
@@ -148,6 +166,9 @@ Deno.test("publish receives the draft's artifact reference out of a freeform ste
     });
     assert(next.kind === "dispatch");
     const key = next.step.key;
+    if (key === "revise") {
+      reviseInputs = (next.step as ActionDispatch).inputs;
+    }
     if (key === "publish") {
       publishInput = (next.step as ActionDispatch).input;
       break;
@@ -161,5 +182,8 @@ Deno.test("publish receives the draft's artifact reference out of a freeform ste
   }
   const parsed = contractSchemas.ArtifactPublishInput.safeParse(publishInput);
   assert(parsed.success, JSON.stringify(publishInput));
-  assertEquals<unknown>(parsed.data.artifact, draft);
+  assertEquals<unknown>(parsed.data.artifact, revised);
+  const handed = JSON.stringify(reviseInputs);
+  assert(handed.includes(draft.versionId), handed);
+  assert(handed.includes(review.versionId), handed);
 });

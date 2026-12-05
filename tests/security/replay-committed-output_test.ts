@@ -140,7 +140,7 @@ Deno.test("reader cursors bind principal organization stream and filters while a
     assert(first.binding.runStepId);
     assert(first.binding.conversationId);
     const combined = await client.actions["output.streams.list"]({
-      applicationId: first.binding.applicationId,
+      applicationId: first.binding.applicationId ?? undefined,
       taskId: first.binding.taskId,
       runStepId: first.binding.runStepId,
       conversationId: first.binding.conversationId,

@@ -175,6 +175,7 @@ export function mcpWriteFailure(error: unknown): McpWriteResult {
           : { providerCostUsd: error.providerCostUsd }),
       };
     }
+    if (error.beforeSend) return { kind: "unreached" };
   }
   return { kind: "unknown" };
 }
