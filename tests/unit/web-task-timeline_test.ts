@@ -418,7 +418,7 @@ Deno.test("requests from two turns of a team read apart", () => {
   );
 });
 
-Deno.test("a step whose saved file failed its check says why, and the run takes that line (#446)", () => {
+Deno.test("the run takes the line of a step whose saved file failed its check, and the step row repeats nothing (#446)", () => {
   const failed = (fileCheck: string) =>
     step("s1", { status: "failed", error: { fileCheck, message: "raw" } });
   const reasons = [
@@ -432,7 +432,8 @@ Deno.test("a step whose saved file failed its check says why, and the run takes 
   ];
   for (const [fileCheck, name] of reasons) {
     const key = `tasks.timeline.fileCheck.${name}`;
-    assertEquals(stepTimelineEvents([failed(fileCheck)], t)[0].reason, key);
+    const [row] = stepTimelineEvents([failed(fileCheck)], t);
+    assertEquals([row.reason, row.status], [undefined, "failed"]);
     assertEquals<unknown>(runFileCheckLine([step("s0"), failed(fileCheck)]), {
       key,
     });

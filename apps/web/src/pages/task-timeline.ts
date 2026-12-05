@@ -566,7 +566,7 @@ export function stepTimelineEvents(
         : budgetKey
         ? t(budgetKey)
         : fileLine
-        ? t(fileLine.key, fileLine.values)
+        ? undefined
         : publishRefusal(step) ?? plainStepReason(step),
       time: step.finishedAt ?? step.startedAt ?? step.createdAt,
       timeLabel: formatTime(

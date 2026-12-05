@@ -949,7 +949,7 @@ const REFUSED_FILES = [
 ] as const;
 
 for (const refused of REFUSED_FILES) {
-  test(`a step whose saved file failed its check says why on the run line and the step: it ${refused.broke} (#446)`, async ({ page, isMobile }) => {
+  test(`a step whose saved file failed its check says why once, on the run line: it ${refused.broke} (#446)`, async ({ page, isMobile }) => {
     await page.setViewportSize(
       isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     );
@@ -968,10 +968,11 @@ for (const refused of REFUSED_FILES) {
         },
       }],
     });
-    await expect(page.getByRole("list", { name: "Run steps" }))
-      .toContainText(refused.sentence);
     await expect(page.locator('[data-placement="line"]'))
       .toHaveText(refused.sentence);
+    await expect(page.getByRole("list", { name: "Run steps" }))
+      .toContainText("Failed");
+    await expect(page.getByText(refused.sentence)).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toBeVisible();
     await expect(page.getByText(refused.facts.fileCheck, { exact: true }))

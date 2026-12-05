@@ -3656,7 +3656,8 @@ for (const refused of REFUSED_FILES) {
       .toContainText(refused.sentence);
     await expect(page.locator('[data-placement="line"]')).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Run steps" }))
-      .toContainText(refused.sentence);
+      .toContainText("Failed");
+    await expect(page.getByText(refused.sentence)).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toBeVisible();
     await still(page, refused.still);
