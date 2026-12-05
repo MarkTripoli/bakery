@@ -63,7 +63,7 @@ async function contentAvailability(fixture: WorkerFixture) {
     page.items.filter((item) => item.availability !== null).map((item) =>
       item.id
     ),
-    ["content-factory"],
+    ["content-factory", "video-factory"],
   );
   return page.items.find((item) => item.id === "content-factory")!
     .availability!;
