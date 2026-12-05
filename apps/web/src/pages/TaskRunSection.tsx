@@ -1315,6 +1315,7 @@ export function TaskRunSection(
                       <UI.Stack gap="none" data-landing-step={selectedStepId}>
                         <SessionStepThread
                           key={selectedStepId}
+                          stepId={selectedStepId}
                           taskId={taskId}
                           source={selectedThread}
                           // With one step there is no Step select to say which step this is.

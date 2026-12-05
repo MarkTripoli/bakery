@@ -11,6 +11,7 @@ import {
   type SessionFeedItem,
   type SessionStep,
   type SessionTurn,
+  withArchivedOutput,
 } from "./session-thread-model.ts";
 
 export type { SessionFeedItem } from "./session-thread-model.ts";
@@ -18,6 +19,8 @@ export type SessionThreadItem = SessionFeedItem;
 
 /** An invisible marker that lets a translated sentence carry a data part. */
 const SLOT = "\u2063";
+
+const NO_ARCHIVED_OUTPUT: readonly SessionStep[] = [];
 
 type Translate = ReturnType<typeof useI18n>["translate"];
 
@@ -40,9 +43,10 @@ function stepView(
     locale: string | undefined;
     translate: Translate;
     renderArtifact: SessionThreadProps["renderArtifact"];
+    openOutput: boolean;
   },
 ): UI.SessionThreadStep {
-  const { clock, locale, renderArtifact, translate } = context;
+  const { clock, locale, openOutput, renderArtifact, translate } = context;
   const time = relativeTime(step.occurredAt, locale, clock);
   const common = {
     key: step.id,
@@ -96,7 +100,7 @@ function stepView(
         ),
         // Output with errors opens itself: why a run stopped is what a reader
         // should not have to ask for.
-        output: { text: step.text, defaultOpen: step.errors },
+        output: { text: step.text, defaultOpen: openOutput || step.errors },
       };
     case "artifact": {
       const link = renderArtifact
@@ -159,6 +163,7 @@ function summaryOf(turn: SessionTurn, translate: Translate): string {
 
 export type SessionThreadProps = {
   items: readonly SessionThreadItem[];
+  archivedOutput?: readonly SessionStep[];
   /** The session is running: its newest turn opens its work. */
   running?: boolean;
   /** The session's own status; a failed one is said by the now line, not twice. */
@@ -190,6 +195,7 @@ function usageArgs(locale: string | undefined, turn: SessionTurn) {
  */
 export function SessionThread(
   {
+    archivedOutput = NO_ARCHIVED_OUTPUT,
     highlightedItemId,
     items,
     loadingEarlier,
@@ -202,7 +208,12 @@ export function SessionThread(
   }: SessionThreadProps,
 ) {
   const { locale, translate } = useI18n();
-  const model = useMemo(() => buildSessionThread(items), [items]);
+  const kept = useMemo(() => buildSessionThread(items), [items]);
+  const model = useMemo(
+    () => withArchivedOutput(kept, archivedOutput),
+    [kept, archivedOutput],
+  );
+  const archiveShown = model !== kept;
   // One clock for the whole render, so two rows a second apart cannot disagree
   // about how long ago they were.
   const clock = useMemo(() => new Date(), [items]);
@@ -239,20 +250,35 @@ export function SessionThread(
               : "session.thread.started",
           ),
           summary: summaryOf(turn, translate) || undefined,
-          defaultOpen: opensByDefault(
+          defaultOpen: archiveShown || opensByDefault(
             turn,
             index === model.turns.length - 1,
             running,
           ),
           steps: turn.steps.map((step) =>
-            stepView(step, { clock, locale, translate, renderArtifact })
+            stepView(step, {
+              clock,
+              locale,
+              translate,
+              renderArtifact,
+              openOutput: archiveShown,
+            })
           ),
           usage: turn.usage
             ? translate("session.thread.usage", usageArgs(locale, turn))
             : undefined,
         };
       }),
-    [model, locale, clock, translate, running, renderArtifact, truncated],
+    [
+      model,
+      archiveShown,
+      locale,
+      clock,
+      translate,
+      running,
+      renderArtifact,
+      truncated,
+    ],
   );
   const end = model.end &&
       !(model.end.outcome === "failed" && sessionStatus === "failed")

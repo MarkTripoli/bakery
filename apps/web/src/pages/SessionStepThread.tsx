@@ -1,10 +1,15 @@
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
+import { useBakeryApi } from "../api/context.tsx";
+import { archivedStepOutputQueryOptions } from "../api/query.ts";
+import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { RouterLink } from "../app/router-link.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SessionNow, type SessionNowState } from "./session-now.tsx";
 import { SessionThread } from "./session-thread.tsx";
 import {
+  archivedOutputSteps,
   buildSessionThread,
   LIVE_SESSION_STATUSES as LIVE,
   relativeTime,
@@ -25,8 +30,9 @@ import {
  * saying so. A failed read still offers the raw output.
  */
 export function SessionStepThread(
-  { highlightedItemId, rawOutput, source, stepName, taskId }: {
+  { highlightedItemId, rawOutput, source, stepId, stepName, taskId }: {
     highlightedItemId?: string;
+    stepId: string;
     /**
      * The step's name, given when no Step select is drawn (a run with one step),
      * so the sentence about its session says which step it means.
@@ -39,8 +45,20 @@ export function SessionStepThread(
   },
 ) {
   const { translate } = useI18n();
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
   const offline = useOffline();
   const failedOffline = useRef(false);
+  const keptNothing = source.phase === "ready" &&
+    buildSessionThread(source.items).turns.length === 0;
+  const archived = useQuery({
+    ...archivedStepOutputQueryOptions(api, scope, taskId, stepId),
+    enabled: keptNothing && scope.organizationId !== null,
+  });
+  const archivedOutput = useMemo(
+    () => archivedOutputSteps(archived.data ?? []),
+    [archived.data],
+  );
   useEffect(() => {
     if (offline) {
       if (source.phase === "error") failedOffline.current = true;
@@ -121,6 +139,7 @@ export function SessionStepThread(
         )
         : null}
       <SessionThread
+        archivedOutput={archivedOutput}
         items={source.items}
         running={source.session ? LIVE.has(source.session.status) : false}
         sessionStatus={source.session?.status}

@@ -276,6 +276,56 @@ export function buildSessionThread(
   };
 }
 
+export type ArchivedOutputRead = Readonly<{
+  stream: Readonly<{
+    streamId: string;
+    closed: boolean;
+    createdAt: string;
+    archivedAt: string | null;
+  }>;
+  batches: readonly Readonly<{
+    parts: readonly Readonly<{ channel: string; text: string }>[];
+  }>[];
+}>;
+
+export function archivedOutputSteps(
+  reads: readonly ArchivedOutputRead[],
+): SessionStep[] {
+  return reads.flatMap((read) => {
+    if (!read.stream.closed) return [];
+    const parts = read.batches.flatMap((batch) =>
+      batch.parts.filter((part) => part.channel !== "status")
+    );
+    if (parts.length === 0) return [];
+    const text = parts.map((part) => part.text).join("\n");
+    return [{
+      kind: "output" as const,
+      id: `archived-${read.stream.streamId}`,
+      text,
+      lines: text.split("\n").length,
+      errors: parts.some((part) => part.channel === "stderr"),
+      occurredAt: read.stream.archivedAt ?? read.stream.createdAt,
+    }];
+  });
+}
+
+export function withArchivedOutput(
+  model: SessionThreadModel,
+  steps: readonly SessionStep[],
+): SessionThreadModel {
+  if (model.turns.length > 0 || steps.length === 0) return model;
+  return {
+    ...model,
+    turns: [{
+      message: null,
+      receipt: false,
+      steps,
+      usage: null,
+      counts: { steps: steps.length, files: 0, failed: 0 },
+    }],
+  };
+}
+
 /** Folder and file name of a path, so the folder can truncate and the name never. */
 export function splitPath(path: string): { folder: string; name: string } {
   const slash = path.lastIndexOf("/");

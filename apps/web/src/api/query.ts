@@ -4385,6 +4385,43 @@ export function outputStreamsQueryOptions(
   });
 }
 
+export function archivedStepOutputQueryOptions(
+  client: Pick<BakeryApiClient, "output">,
+  scope: ApiScope,
+  taskId: string,
+  runStepId: string,
+) {
+  return queryOptions({
+    queryKey: protectedQueryKey(scope, "output.streams.archived", {
+      taskId,
+      runStepId,
+    }),
+    queryFn: async ({ signal }) => {
+      const organizationId = scope.organizationId;
+      if (!organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      const listed = unwrap(
+        await client.output.list(organizationId, {
+          taskId,
+          runStepId,
+          limit: 32,
+        }, signal),
+      );
+      const closed = listed.items.filter((stream) => stream.closed);
+      return await Promise.all(
+        closed.map(async (stream) =>
+          unwrap(
+            await client.output.read(organizationId, stream.streamId, signal),
+          )
+        ),
+      );
+    },
+    retry: retryNetworkOnce,
+    staleTime: Infinity,
+  });
+}
+
 export function runOutputStepIdsQueryOptions(
   client: Pick<BakeryApiClient, "listRunSteps">,
   scope: ApiScope,

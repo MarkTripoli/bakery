@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import {
+  archivedOutputSteps,
   backoffDelay,
   buildSessionThread,
   createFeedWindow,
@@ -12,6 +13,7 @@ import {
   type SessionFeedItem,
   splitPath,
   summarizeNow,
+  withArchivedOutput,
 } from "../../apps/web/src/pages/session-thread-model.ts";
 
 // #405: the grouping rules of the agent thread, as plain functions.
@@ -359,4 +361,86 @@ Deno.test("an ended session with no kept messages says how it ended, a live one 
       body: "session.thread.empty.body",
     });
   }
+});
+
+const archivedRead = (
+  streamId: string,
+  closed: boolean,
+  parts: {
+    channel: "assistant" | "stdout" | "stderr" | "status";
+    text: string;
+  }[][],
+) => ({
+  stream: {
+    streamId,
+    closed,
+    capture: "complete" as const,
+    archive: "archived" as const,
+    highwater: String(parts.length),
+    createdAt: "2026-12-05T09:00:00.000Z",
+    archivedAt: "2026-12-05T09:02:00.000Z",
+  },
+  batches: parts.map((batch, index) => ({
+    sessionId: "33333333-3333-4333-8333-333333333333",
+    writerGeneration: "1",
+    batchId: `44444444-4444-4444-8444-${String(index).padStart(12, "0")}`,
+    sequence: String(index + 1),
+    parts: batch.map((part, at) => ({
+      itemId: `item-${index}-${at}`,
+      ...part,
+    })),
+    capture: "capturing" as const,
+    reason: null,
+    digest: "d".repeat(64),
+  })),
+});
+
+Deno.test("a finished step with no kept messages shows its archived output (#442 F6)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [
+      [{ channel: "status", text: "started" }, {
+        channel: "assistant",
+        text: "# Release note",
+      }],
+      [{ channel: "assistant", text: "Bakery now writes text." }],
+    ]),
+  ]);
+  assertEquals(steps, [{
+    kind: "output",
+    id: "archived-55555555-5555-4555-8555-555555555555",
+    text: "# Release note\nBakery now writes text.",
+    lines: 2,
+    errors: false,
+    occurredAt: "2026-12-05T09:02:00.000Z",
+  }]);
+  const model = withArchivedOutput(buildSessionThread([]), steps);
+  assertEquals(model.turns.length, 1);
+  assertEquals(model.turns[0].message, null);
+  assertEquals(model.turns[0].steps, steps);
+  assertEquals(model.turns[0].counts, { steps: 1, files: 0, failed: 0 });
+});
+
+Deno.test("an open stream or a thread with turns keeps the archive out (#442 F6)", () => {
+  assertEquals(
+    archivedOutputSteps([
+      archivedRead("66666666-6666-4666-8666-666666666666", false, [[{
+        channel: "assistant",
+        text: "still writing",
+      }]]),
+      archivedRead("77777777-7777-4777-8777-777777777777", true, [[{
+        channel: "status",
+        text: "done",
+      }]]),
+    ]),
+    [],
+  );
+  const kept = buildSessionThread([said(1, "agent")]);
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [[{
+      channel: "stderr",
+      text: "warn",
+    }]]),
+  ]);
+  assertEquals(steps[0].kind === "output" && steps[0].errors, true);
+  assertEquals(withArchivedOutput(kept, steps), kept);
 });
