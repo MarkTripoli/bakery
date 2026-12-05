@@ -503,6 +503,7 @@ Deno.test("a step's session is finished when a person takes over and completes i
           mode: "complete",
           artifactId: artifact.artifactId,
           versionId: artifact.versionId,
+          reason: "The agent was stuck; I wrote the brief.",
         },
       },
     );
