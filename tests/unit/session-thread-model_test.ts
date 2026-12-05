@@ -3,6 +3,7 @@ import {
   backoffDelay,
   buildSessionThread,
   createFeedWindow,
+  emptyThreadCopy,
   formatUsage,
   MAX_STEP_LINES,
   opensByDefault,
@@ -340,4 +341,16 @@ Deno.test("the reconnect wait doubles from one second and stops at fifteen", () 
     15_000,
     15_000,
   ]);
+});
+
+Deno.test("a finished session with no kept messages says so, a live one waits for them (#442)", () => {
+  assertEquals(emptyThreadCopy("finished"), {
+    title: "session.thread.empty.finished",
+  });
+  for (const status of [undefined, "starting", "active", "waiting"]) {
+    assertEquals(emptyThreadCopy(status), {
+      title: "session.thread.empty.title",
+      body: "session.thread.empty.body",
+    });
+  }
 });

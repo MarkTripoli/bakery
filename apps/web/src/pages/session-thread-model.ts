@@ -387,6 +387,20 @@ export const LIVE_SESSION_STATUSES: ReadonlySet<string> = new Set([
   "waiting",
 ]);
 
+export type EmptyThreadCopy = Readonly<{
+  title: "session.thread.empty.finished" | "session.thread.empty.title";
+  body?: "session.thread.empty.body";
+}>;
+
+export function emptyThreadCopy(sessionStatus?: string): EmptyThreadCopy {
+  return sessionStatus === "finished"
+    ? { title: "session.thread.empty.finished" }
+    : {
+      title: "session.thread.empty.title",
+      body: "session.thread.empty.body",
+    };
+}
+
 /** The session a step's thread shows: the newest one still running, else the newest. */
 export function pickSession<
   Session extends { status: string; createdAt: string },

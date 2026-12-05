@@ -9448,5 +9448,6 @@
   "tasks.artifactPane.draft.revised": "⟪Draft 2 (revised)⟫",
   "tasks.video.recutSlowLine": "⟪Cut {number} is taking longer than usual⟫",
   "tasks.video.recutSlowHint": "⟪Check again in a few minutes.⟫",
-  "tasks.video.readFailedShort": "⟪Couldn't load the video.⟫"
+  "tasks.video.readFailedShort": "⟪Couldn't load the video.⟫",
+  "session.thread.empty.finished": "⟪This step finished. Bakery kept no messages for it.⟫"
 }

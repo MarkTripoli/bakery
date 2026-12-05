@@ -3,6 +3,7 @@ import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   buildSessionThread,
+  emptyThreadCopy,
   formatUsage,
   MAX_STEP_LINES,
   opensByDefault,
@@ -261,14 +262,15 @@ export function SessionThread(
       reason: model.end.reason ?? undefined,
     }
     : undefined;
+  const emptyCopy = emptyThreadCopy(sessionStatus);
   return (
     <UI.SessionThread
       turns={turns}
       end={end}
       empty={
         <UI.EmptyState
-          title={translate("session.thread.empty.title")}
-          description={translate("session.thread.empty.body")}
+          title={translate(emptyCopy.title)}
+          description={emptyCopy.body ? translate(emptyCopy.body) : undefined}
         />
       }
       maxSteps={MAX_STEP_LINES}
