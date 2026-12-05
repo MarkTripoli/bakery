@@ -2334,7 +2334,7 @@ button.ui-activity-line__row:hover {
   justify-content: center;
   padding-block: var(--space-4);
   position: sticky;
-  z-index: 1;
+  z-index: var(--layer-sticky);
 }
 
 .ui-session-thread__jump .ui-button {
