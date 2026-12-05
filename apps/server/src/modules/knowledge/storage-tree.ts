@@ -327,6 +327,46 @@ export async function ensureWorkItemFolder(
   return folderId;
 }
 
+export type StepPlace = Readonly<{ runId: string; stepKey: string }>;
+
+export async function stepPlaceOf(
+  db: StorageQuery,
+  input: { organizationId: string; runStepId: string },
+): Promise<StepPlace> {
+  const found = await db.query<{ run_id: string; step_key: string }>(
+    `select run_id, step_key from bakery.run_steps
+      where organization_id = $1 and id = $2`,
+    [input.organizationId, input.runStepId],
+  );
+  const row = found.rows[0];
+  if (!row) throw new Error("STORAGE_RUN_STEP_NOT_FOUND");
+  return { runId: row.run_id, stepKey: row.step_key };
+}
+
+async function stepFolderId(
+  db: StorageQuery,
+  input: { organizationId: string; taskId: string; place: StepPlace },
+): Promise<string | undefined> {
+  const found = await db.query<{ id: string }>(
+    `select id from bakery.storage_entries
+      where organization_id = $1 and system_key = $2`,
+    [input.organizationId, `task:${input.taskId}:runs`],
+  );
+  const runsId = found.rows[0]?.id;
+  if (!runsId) throw new Error("STORAGE_RUNS_FOLDER_MISSING");
+  let folderId: string = runsId;
+  for (const segment of [input.place.runId, input.place.stepKey]) {
+    const child = await ensureChildFolder(db, {
+      organizationId: input.organizationId,
+      parentId: folderId,
+      segment: flatName(segment, input.place.runId),
+    });
+    if (child === undefined) return undefined;
+    folderId = child;
+  }
+  return folderId;
+}
+
 /**
  * A folder of this name under `parentId`, made if it is missing. Returns
  * undefined when the name is taken by a file, so the caller can fall back.
@@ -416,21 +456,9 @@ async function attachmentsFolderId(
   return row.id;
 }
 
-/**
- * Projects one existing artifact as a file entry under its work item's folder,
- * without moving data. Idempotent: an artifact that already has an entry keeps
- * it.
- *
- * It never fails the write it rides on. An artifact name is a document name and
- * may be a path (`output-transcript/<session>/manifest`): when every segment is
- * a valid name, the leading segments become folders and the last the file;
- * otherwise the name is made safe and kept flat. Two artifacts whose names
- * collide get `name (type)`, then `name (type id)`, and the last resort is the
- * artifact's own id, so none is dropped and none can fail.
- */
 export async function projectArtifactEntry(
   db: StorageQuery,
-  input: { organizationId: string; artifactId: string },
+  input: { organizationId: string; artifactId: string; producedBy?: StepPlace },
 ): Promise<string | undefined> {
   const existing = await db.query<{ id: string }>(
     `select id from bakery.storage_entries
@@ -453,14 +481,22 @@ export async function projectArtifactEntry(
   });
 
   const attached = row.artifact_type === "attachment";
+  const stepFolder = input.producedBy === undefined
+    ? undefined
+    : await stepFolderId(db, {
+      organizationId: input.organizationId,
+      taskId: row.task_id,
+      place: input.producedBy,
+    });
+  const homeId = stepFolder ?? workItemId;
   let parentId = attached
     ? await attachmentsFolderId(db, input.organizationId, row.task_id)
-    : workItemId;
+    : homeId;
   let leaf = flatName(row.name, input.artifactId);
   const segments = attached ? [] : row.name.split("/");
   if (segments.length > 1) {
     try {
-      let current: string | undefined = workItemId;
+      let current: string | undefined = homeId;
       for (const segment of segments.slice(0, -1)) {
         current = await ensureChildFolder(db, {
           organizationId: input.organizationId,
@@ -477,7 +513,7 @@ export async function projectArtifactEntry(
       }
     } catch (error) {
       if (!(error instanceof StorageNameError)) throw error;
-      parentId = workItemId;
+      parentId = homeId;
       leaf = flatName(row.name, input.artifactId);
     }
   }

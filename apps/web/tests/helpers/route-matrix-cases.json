@@ -248,6 +248,18 @@
     "path": "/installation/monitoring"
   },
   {
+    "id": "installation-sandbox-providers",
+    "path": "/installation/sandbox-providers"
+  },
+  {
+    "id": "installation-sandbox-provider-new",
+    "path": "/installation/sandbox-providers/new"
+  },
+  {
+    "id": "installation-sandbox-provider",
+    "path": "/installation/sandbox-providers/$providerId"
+  },
+  {
     "id": "installation-usage",
     "path": "/installation/usage"
   },

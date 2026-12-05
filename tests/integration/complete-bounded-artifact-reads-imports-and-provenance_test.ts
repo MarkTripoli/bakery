@@ -6,11 +6,11 @@ import {
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { createBakeryApiClient } from "../../apps/web/src/api/client.ts";
 import {
-  createTrustedRepositoryResolver,
   importArtifactVersion,
   prepareArtifactVersionImport,
   proveArtifactVersionImport,
 } from "../../apps/server/src/modules/knowledge/import.ts";
+import { createTrustedRepositoryResolver } from "../../apps/server/src/modules/knowledge/trusted-repositories.ts";
 import {
   authTestOrigin,
   cleanupAuthFixture,
