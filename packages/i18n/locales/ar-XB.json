@@ -9291,5 +9291,7 @@
   "files.kind.artifact.plan": "⟪Plan⟫",
   "files.kind.artifact.research": "⟪Research⟫",
   "files.kind.artifact.review": "⟪Review⟫",
-  "files.upload.overTotal": "⟪Files of {small} or less can add up to {limit}, and this one would go past that. Remove one of them, then try again.⟫"
+  "files.upload.overTotal": "⟪Files of {small} or less can add up to {limit}, and this one would go past that. Remove one of them, then try again.⟫",
+  "tasks.delivery.now.stopped.dispute.nextOne": "⟪Read it, then send a message with Ask agent to start a new run.⟫",
+  "tasks.delivery.now.stopped.dispute.nextNone": "⟪Send a message with Ask agent to start a new run.⟫"
 }

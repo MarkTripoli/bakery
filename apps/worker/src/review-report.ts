@@ -39,7 +39,6 @@ export const REVIEW_LINE_MAX = 2_147_483_647;
 /** Postgres `text` cannot hold U+0000, so no report text may carry one. */
 const NUL = "\u0000";
 const REPEATS_MAX_LENGTH = 128;
-const FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
 
 /**
  * True when `text` can be a reported path or detail the way the server
@@ -188,14 +187,21 @@ function isRepresentable(finding: ReviewWireFinding): boolean {
     (finding.line === null || wireLine(finding.line) === finding.line);
 }
 
+const GIVEN_FINDING_ID = /Finding id: `([0-9a-f]{64})`/g;
+
+export function findingIdsIn(document: string): string[] {
+  return [...document.matchAll(GIVEN_FINDING_ID)].map((match) => match[1]);
+}
+
 function adoptRepeatedFingerprints(
   wire: readonly ReviewWireFinding[],
   findings: readonly ReviewerFinding[],
+  given: ReadonlySet<string>,
 ): ReviewWireFinding[] {
   const claimed = new Set(wire.map((finding) => finding.fingerprint));
   return wire.map((finding, index) => {
     const repeats = findings[index].repeats ?? "";
-    if (!FINGERPRINT_PATTERN.test(repeats) || claimed.has(repeats)) {
+    if (!given.has(repeats) || claimed.has(repeats)) {
       return finding;
     }
     claimed.add(repeats);
@@ -268,13 +274,16 @@ export type AssembledReview =
 export async function assembleReviewReport(
   identity: ReviewIdentity,
   findings: readonly ReviewerFinding[],
+  givenFindingIds: ReadonlySet<string> = new Set(),
 ): Promise<AssembledReview> {
   const reviewId = crypto.randomUUID();
   const all = await Promise.all(findings.map(wireFinding));
   // Every finding the model gave, before duplicates collapse or the byte rule
   // drops any: an unusable one refuses the answer instead of vanishing.
   if (!all.every(isRepresentable)) return { status: "invalid" };
-  const wire = collapseDuplicates(adoptRepeatedFingerprints(all, findings));
+  const wire = collapseDuplicates(
+    adoptRepeatedFingerprints(all, findings, givenFindingIds),
+  );
   const reportOf = (
     candidate: readonly ReviewWireFinding[],
   ): ReviewReport => ({

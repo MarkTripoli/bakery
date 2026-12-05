@@ -81,6 +81,11 @@ export type DeliverySectionViewProps = Readonly<{
 /** The Now card's title takes focus after a decision, so it is announced. */
 const NOW_TITLE_ID = "delivery-now-title";
 const NOTICE_ID = "delivery-approval-notice";
+const DISPUTE_NEXT_STEP = [
+  "tasks.delivery.now.stopped.dispute.nextNone",
+  "tasks.delivery.now.stopped.dispute.nextOne",
+  "tasks.delivery.now.stopped.dispute.next",
+] as const;
 
 type Translate = ReturnType<typeof useI18n>["translate"];
 
@@ -333,7 +338,11 @@ function stoppedCopy(
             title: now.findingTitle,
           }),
       );
-    case "dispute_upheld":
+    case "dispute_upheld": {
+      const documents = [
+        now.dispute?.reviewArtifactId,
+        now.dispute?.fixReportArtifactId,
+      ].filter(Boolean).length;
       return {
         title: t("tasks.delivery.now.stopped.dispute.title"),
         body: `${
@@ -342,9 +351,10 @@ function stoppedCopy(
             : t("tasks.delivery.now.stopped.dispute.body", {
               title: now.findingTitle,
             })
-        } ${t("tasks.delivery.now.stopped.dispute.next")}`,
+        } ${t(DISPUTE_NEXT_STEP[documents])}`,
         action: "readDispute",
       };
+    }
     case "checks_unavailable":
       return tell(
         t("tasks.delivery.now.stopped.checks.title"),
@@ -954,7 +964,7 @@ function ReadyView(
     : copyAction === "moreTries"
     ? moreTriesButton
     : copyAction === "readDispute"
-    ? <UI.Inline>{disputeLinks}</UI.Inline>
+    ? disputeLinks.length === 0 ? null : <UI.Inline>{disputeLinks}</UI.Inline>
     : copyAction === "merge"
     ? mergeButton("primary")
     : copyAction === "mergeAgain"

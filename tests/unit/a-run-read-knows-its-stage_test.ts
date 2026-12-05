@@ -4,6 +4,7 @@ import { buildWorkflowPlan } from "@bakery/contracts/workflow-compiler";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 import { runStageOf } from "../../apps/server/src/modules/workflow-adapter/run-stage.ts";
+import { stageEnding } from "../../apps/web/src/pages/task-conversation/model.ts";
 import { compiled, noop } from "../helpers/workflow-interpreter.ts";
 
 const deliver = async () => {
@@ -25,6 +26,13 @@ const deliver = async () => {
     keyOf,
   };
 };
+
+Deno.test("a run read without a stage shows no ending", () => {
+  assertEquals(stageEnding({ status: "failed" }), undefined);
+  assertEquals(stageEnding({ status: "needs_human" }), undefined);
+  assertEquals(stageEnding({ status: "canceled" }), undefined);
+  assertEquals(stageEnding({ status: "failed", stage: "plan" }), "failed");
+});
 
 Deno.test("a run with no step yet is planning", async () => {
   const { stage } = await deliver();

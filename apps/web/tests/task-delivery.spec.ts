@@ -1001,9 +1001,32 @@ test("a disputed stop with no documents to open says what happened and offers no
   await page.goto(`/tasks/${id}`);
   const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
   await expect(now).toContainText(
-    "The fix disputed a blocking finding, and the next review still blocks on it. Read both, then send a message with Ask agent to start a new run.",
+    "The fix disputed a blocking finding, and the next review still blocks on it. Send a message with Ask agent to start a new run.",
   );
+  await expect(now).not.toContainText("Read");
   await expect(now.getByRole("link")).toHaveCount(0);
+  await expect(now.locator(".ui-inline:empty")).toHaveCount(0);
+});
+
+test("a disputed stop with one document links it and says to read it (#429)", async ({ page }) => {
+  await mockRun(page, FAILED_RUN);
+  await mockDelivery(
+    page,
+    disputed({
+      ...disputeStop,
+      dispute: {
+        findingBody: DISPUTED_FINDING,
+        reviewArtifactId: null,
+        fixReportArtifactId: uuid(702),
+      },
+    }),
+  );
+  await page.goto(`/tasks/${id}`);
+  const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
+  await expect(now).toContainText(
+    "and the next review still blocks on it. Read it, then send a message with Ask agent to start a new run.",
+  );
+  await expect(now.getByRole("link")).toHaveText(["Open the fix report"]);
 });
 
 const allowanceAnswer = () => ({

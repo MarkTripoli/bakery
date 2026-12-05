@@ -1,9 +1,14 @@
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { loopItemOf, loopSnapshotOf } from "./plan-run-view.ts";
+import { latestRepairOfItem } from "./repair-disputes.ts";
 
 type DisputeRow = {
+  run_id: string;
+  snapshot: unknown;
+  review_step_key: string;
+  fingerprint: string;
   finding_body: string;
   review_artifact_id: string | null;
-  fix_report_artifact_id: string | null;
 };
 
 export type DeliveryDispute = Readonly<{
@@ -36,11 +41,15 @@ export async function loadDeliveryDispute(
   organizationId: string,
   decisionId: string,
 ): Promise<DeliveryDispute | null> {
-  const found = await transaction.query<DisputeRow>(
-    `select finding.body as finding_body,
-            review_step.output #>> '{document,artifactId}' as review_artifact_id,
-            repair.artifact_id as fix_report_artifact_id
+  const blocking = await transaction.query<DisputeRow>(
+    `select decision.run_id, run.snapshot,
+            review_step.step_key as review_step_key,
+            blocking.fingerprint, finding.body as finding_body,
+            review_step.output #>> '{document,artifactId}' as review_artifact_id
        from bakery.delivery_decisions decision
+       join bakery.workflow_runs run
+         on run.organization_id = decision.organization_id
+        and run.id = decision.run_id
        join bakery.review_cycles cycle
          on cycle.organization_id = decision.organization_id
         and cycle.id = decision.review_cycle_id
@@ -54,30 +63,31 @@ export async function loadDeliveryDispute(
          on finding.organization_id = cycle.organization_id
         and finding.review_cycle_id = cycle.id
         and finding.fingerprint = blocking.fingerprint
-      cross join lateral (
-         select step.output #>> '{document,artifactId}' as artifact_id
-           from bakery.run_steps step
-           join bakery.jobs job
-             on job.organization_id = step.organization_id
-            and job.run_step_id = step.id
-          where step.organization_id = decision.organization_id
-            and step.run_id = decision.run_id
-            and job.action = 'harness.repair'
-            and step.output -> 'disputes' @> jsonb_build_array(
-              jsonb_build_object('fingerprint', blocking.fingerprint)
-            )
-          order by step.position desc, step.iteration desc, step.id desc
-          limit 1
-       ) as repair
       where decision.organization_id = $1 and decision.id = $2
-      order by blocking.position
-      limit 1`,
+      order by blocking.position`,
     [organizationId, decisionId],
   );
-  const row = found.rows[0];
-  return row === undefined ? null : {
+  const first = blocking.rows[0];
+  if (first === undefined) return null;
+  const run = {
+    organizationId,
+    runId: first.run_id,
+    snapshot: await loopSnapshotOf(transaction, {
+      organizationId,
+      runId: first.run_id,
+      snapshot: first.snapshot,
+    }),
+  };
+  const repair = await latestRepairOfItem(transaction, {
+    ...run,
+    item: loopItemOf(run.snapshot, first.review_step_key),
+  });
+  const row = blocking.rows.find(({ fingerprint }) =>
+    repair?.disputedFingerprints.includes(fingerprint)
+  );
+  return repair === null || row === undefined ? null : {
     findingBody: row.finding_body,
     reviewArtifactId: row.review_artifact_id,
-    fixReportArtifactId: row.fix_report_artifact_id,
+    fixReportArtifactId: repair.fixReportArtifactId,
   };
 }

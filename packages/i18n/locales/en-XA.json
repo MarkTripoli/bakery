@@ -9291,5 +9291,7 @@
   "files.kind.artifact.plan": "⟦Þļàñ⟧",
   "files.kind.artifact.research": "⟦Ŕëšëàŕçĥ…⟧",
   "files.kind.artifact.review": "⟦Ŕëṽïëŵ…⟧",
-  "files.upload.overTotal": "⟦Ƒïļëš ôƒ {small} ôŕ ļëšš çàñ àðð ûþ ŧô {limit}, àñð ŧĥïš ôñë ŵôûļð ĝô þàšŧ ŧĥàŧ. Ŕëɱôṽë ôñë ôƒ ŧĥëɱ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "files.upload.overTotal": "⟦Ƒïļëš ôƒ {small} ôŕ ļëšš çàñ àðð ûþ ŧô {limit}, àñð ŧĥïš ôñë ŵôûļð ĝô þàšŧ ŧĥàŧ. Ŕëɱôṽë ôñë ôƒ ŧĥëɱ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.delivery.now.stopped.dispute.nextOne": "⟦Ŕëàð ïŧ, ŧĥëñ šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.delivery.now.stopped.dispute.nextNone": "⟦Šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

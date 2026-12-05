@@ -232,6 +232,30 @@ function registerDisputeCases(): void {
   );
 
   loopTest(
+    "a dispute an earlier repair made no longer counts once a later repair claims the finding is fixed (#429)",
+    () =>
+      withReviewedRun(async (world) => {
+        const reviewed = async (iteration: number, report: unknown[]) => {
+          const review = await world.review(iteration);
+          await accept(review, review.report(report as never));
+          return (await world.decisions()).at(-1)!.reason;
+        };
+        await reviewed(0, [blocker()]);
+        await world.repair(1, HEADS[0], undefined, [
+          { fingerprint: fingerprintOf(1), evidence: DISPUTE },
+        ]);
+        await world.check(1, HEADS[0]);
+        await reviewed(1, [blocker(20, 2)]);
+        await world.repair(2, HEADS[1]);
+        await world.check(2, HEADS[1]);
+        await reviewed(2, [blocker()]);
+        await world.repair(3, HEADS[2]);
+        await world.check(3, HEADS[2]);
+        assertEquals(await reviewed(3, [blocker()]), "repeated_blocker");
+      }, { plan: { repairs: 4, documents: true } }),
+  );
+
+  loopTest(
     "a repair cannot dispute a finding it was not given (#429)",
     () =>
       withReviewedRun(async (world) => {

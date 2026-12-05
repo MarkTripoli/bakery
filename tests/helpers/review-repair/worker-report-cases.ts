@@ -14,6 +14,7 @@ import {
 import { REVIEWER_FAULTS } from "../../../apps/worker/src/reviewer.ts";
 import {
   assembleReviewReport,
+  findingIdsIn,
   REVIEW_LINE_MAX,
   type ReviewerFinding,
   ReviewerModelOutputSchema,
@@ -538,29 +539,37 @@ export function registerWorkerReportCases(): void {
         category: "correctness",
         title: "Earlier title",
       });
+      const unseen = "a".repeat(64);
       const own = directFinding({ title: "Present under its own key" });
       const ownFingerprint = await findingFingerprint({
         path: own.path,
         category: own.category,
         title: own.title,
       });
-      const assembled = await assembleReviewReport(DIRECT_IDENTITY, [
-        directFinding({ title: "Reworded", repeats: earlier }),
-        directFinding({ title: "Also claims it", repeats: earlier }),
-        own,
-        directFinding({
-          title: "Claims a present one",
-          repeats: ownFingerprint,
-        }),
-        directFinding({ title: "Not an id", repeats: "the first one" }),
-        directFinding({ title: "New", repeats: null }),
-      ]);
+      const assembled = await assembleReviewReport(
+        DIRECT_IDENTITY,
+        [
+          directFinding({ title: "Reworded", repeats: earlier }),
+          directFinding({ title: "Also claims it", repeats: earlier }),
+          own,
+          directFinding({
+            title: "Claims a present one",
+            repeats: ownFingerprint,
+          }),
+          directFinding({ title: "Not an id", repeats: "the first one" }),
+          directFinding({ title: "New", repeats: null }),
+          directFinding({ title: "Claims an id never given", repeats: unseen }),
+        ],
+        new Set(findingIdsIn(`Finding id: \`${earlier}\`
+Finding id: \`${ownFingerprint}\``)),
+      );
       assert(assembled.status === "ok");
       const report = assembled.report as unknown as Record<string, unknown>;
       const fingerprints = findingsOf(report).map((finding) =>
         finding.fingerprint
       );
-      assertEquals(fingerprints.length, 6);
+      assertEquals(fingerprints.length, 7);
+      assertEquals(fingerprints.includes(unseen), false);
       assertEquals(
         fingerprints.filter((value) => value === earlier).length,
         1,
@@ -569,7 +578,7 @@ export function registerWorkerReportCases(): void {
         fingerprints.filter((value) => value === ownFingerprint).length,
         1,
       );
-      assertEquals(new Set(fingerprints).size, 6);
+      assertEquals(new Set(fingerprints).size, 7);
       assertSendable(report, DIRECT_IDENTITY);
     },
   );

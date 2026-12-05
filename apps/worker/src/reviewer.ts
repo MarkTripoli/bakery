@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
@@ -35,6 +36,7 @@ import {
   type WorkerExecutor,
 } from "./executor.ts";
 import {
+  type HarnessContext,
   prepareHarnessContext,
   type ReadAttemptContext,
 } from "./harness-context.ts";
@@ -50,6 +52,7 @@ import {
 import type { NativeOutputSink } from "./native-output.ts";
 import {
   assembleReviewReport,
+  findingIdsIn,
   ReviewerModelOutputSchema,
   reviewerOutputJsonSchema,
   reviewPinsFromProfile,
@@ -557,6 +560,17 @@ function containsSecret(text: string, secrets: readonly string[]): boolean {
   return secrets.some((secret) => secret.length > 0 && text.includes(secret));
 }
 
+async function findingIdsGiven(
+  context: Extract<HarnessContext, { ok: true }>,
+): Promise<ReadonlySet<string>> {
+  const { contextDir, document } = context;
+  if (contextDir === undefined || document === undefined) return new Set();
+  const documents = await Promise.all(
+    document.inputs.map(({ path }) => readFile(join(contextDir, path), "utf8")),
+  );
+  return new Set(documents.flatMap(findingIdsIn));
+}
+
 async function executeReview(
   assignment: JobAssignment,
   signal: AbortSignal,
@@ -771,6 +785,7 @@ async function executeReview(
         false,
       );
     }
+    const givenFindingIds = await findingIdsGiven(context);
     const prompt = reviewPrompt({
       contextSection: context.promptSection,
       phase,
@@ -912,12 +927,16 @@ async function executeReview(
         false,
       );
     }
-    const assembled = await assembleReviewReport({
-      sessionId,
-      headSha: revision,
-      baseSha: pins.baseSha,
-      policyDigest: pins.policyDigest,
-    }, answer.data.findings);
+    const assembled = await assembleReviewReport(
+      {
+        sessionId,
+        headSha: revision,
+        baseSha: pins.baseSha,
+        policyDigest: pins.policyDigest,
+      },
+      answer.data.findings,
+      givenFindingIds,
+    );
     if (assembled.status === "findings_limit") {
       return reviewerFault(
         REVIEWER_FAULTS.findingsLimit,
