@@ -1095,7 +1095,14 @@ for (
     await open(page, {
       route: seatRoute({ fromSummary: null, fromStepKey: null }),
       teamSteps: true,
-      target: (route) => route.fulfill({ json: unsaved(fileState, null) }),
+      target: (route) =>
+        route.fulfill({
+          json: {
+            ...unsaved(fileState, null),
+            state: "awaiting_result",
+            resultVersionId: null,
+          },
+        }),
     });
     await review(page, "Take your turn");
     await expect(pane(page).getByText("From Writer")).toBeVisible();
