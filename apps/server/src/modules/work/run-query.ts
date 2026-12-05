@@ -40,7 +40,7 @@ import { loadRepairAllowances } from "../delivery/repair-tries.ts";
 import { withSeatDeciders } from "./person-seat.ts";
 import {
   readLimitStop,
-  readSeatLimitStop,
+  readSeatStops,
 } from "../workflow-adapter/limit-stop.ts";
 import { readWorkflowStop } from "./human-approval-store.ts";
 import { readSeatWait } from "../workflow-adapter/seat-capacity.ts";
@@ -480,8 +480,7 @@ export function createRunQueryHandlers(secret: string) {
         seatWait: run.status === "waiting_capacity"
           ? await readSeatWait(transaction, { organizationId, runId: run.id })
           : null,
-        seatLimitStop: run.status === "failed" &&
-          await readSeatLimitStop(transaction, organizationId, run.id),
+        ...await readSeatStops(transaction, organizationId, run),
         workflowStop: run.status === "canceled"
           ? await readWorkflowStop(transaction, organizationId, run.id)
           : null,

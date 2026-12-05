@@ -274,7 +274,7 @@ export function plainReason(message: string): string | null {
       (whole, code: string) => isOwnCode(code) ? "" : whole,
     )
     .replace(
-      /\s*\(([A-Za-z0-9_]+)\)(?=[.!?]?\s*$)/,
+      /\s*\(([A-Za-z0-9]+_[A-Za-z0-9_]+)\)(?=[.!?]?\s*$)/,
       (whole, code: string) => isOwnCode(code) ? "" : whole,
     )
     .trim();

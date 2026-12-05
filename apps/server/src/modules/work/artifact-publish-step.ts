@@ -6,9 +6,52 @@ import type {
   EngineStepResult,
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
-import { settleTaskTarget } from "./task-targets.ts";
+import { createTranslator } from "@bakery/i18n";
+import type { PublishRefusalCode } from "@bakery/contracts/publish-refusals";
+import { type RefusalReason, settleTaskTarget } from "./task-targets.ts";
 
 export const ARTIFACT_PUBLISH_ACTION = "artifact.publish";
+const translate = createTranslator({ locale: "en", surface: "server" });
+
+const REFUSAL_COPY: Readonly<
+  Record<
+    RefusalReason,
+    Readonly<{
+      code: PublishRefusalCode;
+      key: Parameters<typeof translate>[0];
+    }>
+  >
+> = {
+  not_approved_by_person: {
+    code: "PUBLISH_NOT_APPROVED_BY_PERSON",
+    key: "tasks.publish.notApprovedByPerson",
+  },
+  approver_inactive: {
+    code: "PUBLISH_APPROVER_INACTIVE",
+    key: "tasks.publish.approverInactive",
+  },
+  approver_cannot_see_task: {
+    code: "PUBLISH_APPROVER_CANNOT_SEE_TASK",
+    key: "tasks.publish.approverCannotSeeTask",
+  },
+  approver_cannot_save: {
+    code: "ARTIFACT_PUBLISH_APPROVER_CANNOT_SAVE",
+    key: "tasks.publish.approverCannotSave",
+  },
+};
+
+export function publishRefusal(
+  reason: RefusalReason,
+  approver: string | null,
+): Readonly<{ code: string; message: string }> {
+  const copy = REFUSAL_COPY[reason];
+  return {
+    code: copy.code,
+    message: translate(copy.key, {
+      approver: approver ?? translate("tasks.publish.unnamedApprover"),
+    }),
+  };
+}
 
 type StoredVersion = Readonly<{
   artifact_id: string;
@@ -98,8 +141,10 @@ export function createArtifactPublishStepRunner(
       return found.rows[0];
     });
     const judged = judgePublication(request.taskId, reference, stored);
-    if (judged.kind === "completed") {
-      await withPgTransaction(deps.database, (tx) =>
+    if (judged.kind !== "completed") return judged;
+    const publication = await withPgTransaction(
+      deps.database,
+      (tx) =>
         settleTaskTarget(tx, {
           organizationId: request.organizationId,
           taskId: request.taskId,
@@ -107,9 +152,21 @@ export function createArtifactPublishStepRunner(
           traceId: request.traceId,
           resultVersionId: reference.versionId,
           blobStore: deps.blobStore,
-        }));
+        }),
+    );
+    if (publication.kind === "refused") {
+      const refusal = publishRefusal(publication.reason, publication.approver);
+      return failed(refusal.code, refusal.message);
     }
-    return judged;
+    if (publication.kind === "not_current") {
+      return failed(
+        "PUBLISH_ARTIFACT_NOT_CURRENT",
+        "The approved version was withdrawn or purged, so nothing was published.",
+      );
+    }
+    return publication.kind === "published"
+      ? { kind: "completed", output: { artifact: publication.document } }
+      : judged;
   }
 
   return {

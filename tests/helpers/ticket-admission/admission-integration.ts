@@ -256,10 +256,11 @@ Deno.test("issue 442: a source naming content-factory is admitted with no reposi
           ? []
           : [[step.id, step.agentVersionId]]
       ),
-      [["draft", agents.writerVersionId], [
-        "review",
-        agents.reviewerVersionId,
-      ]],
+      [
+        ["draft", agents.writerVersionId],
+        ["review", agents.reviewerVersionId],
+        ["revise", agents.writerVersionId],
+      ],
     );
   }));
 

@@ -69,7 +69,7 @@ const asRevision2 = { interpreter: nextStepWithGroups };
 
 Deno.test("revision 1 still refuses a group by name; revision 2 stays deployed", async () => {
   // still resume on it.
-  assertEquals(CURRENT_INTERPRETER_REVISION, "8");
+  assertEquals(CURRENT_INTERPRETER_REVISION, "9");
   assertEquals(Object.keys(INTERPRETER_REVISIONS), [
     "1",
     "2",
@@ -79,6 +79,7 @@ Deno.test("revision 1 still refuses a group by name; revision 2 stays deployed",
     "6",
     "7",
     "8",
+    "9",
   ]);
   assert(INTERPRETER_REVISIONS["1"] === nextStep);
   assert(INTERPRETER_REVISIONS["2"] === nextStepWithGroups);

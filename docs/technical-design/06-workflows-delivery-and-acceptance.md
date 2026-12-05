@@ -626,7 +626,7 @@ HealthOutput         = {deploymentId: uuid, status: enum(healthy|degraded|failed
 FreeformInput        = {prompt: string minLength=1, maxTurns: integer 1..50, timeout: duration, maxCostUsd: number 0..100, allowedTools: string[] maxItems=20, route?: RouteVisit}
 FreeformOutput       = {sessionId: uuid, artifacts: ArtifactRef[], status: enum(completed|failed|canceled|timed_out), handoff?: RouteHandoff, claudeCodeVersion?: string|null, codexVersion?: string|null, piVersion?: string|null, model?: string|null, telemetry?: FreeformTelemetry}
 FreeformTelemetry    = {total_cost_usd?: number|null >= 0, tokens?: integer >= 0, cost_usd?: number >= 0, unpriced_tokens?: integer >= 0}
-RouteVisit           = {seat: string 1..64, handsTo: string[] 1..33, deciding?: boolean, pingPongWith?: string 0..64, gatedFor?: string 0..64, fromSeat?: string 0..64, fromSummary?: string 0..1200}
+RouteVisit           = {seat: string 1..64, handsTo: string[] 1..33, deciding?: boolean, pingPongWith?: string 0..64, gatedFor?: string 0..64, fromSeat?: string 0..64, fromSummary?: string 0..1200, extraTurnAfter?: enum(turns|cost|time|missing|unreadable|off_path), ifStuck?: enum(extra_turn|escalate|fail), escalation?: string 0..64, stuckSeat?: string 0..64}
 RouteHandoff         = {to: string 1..64, summary: string 1..1200}
 EmptyInput           = {}
 EmptyOutput          = {}
@@ -644,10 +644,13 @@ BillingConfig         = {provider: string minLength=1, billingAccountId: string 
 
 A team visit tells the session its seat, the names it may hand to and the
 previous seat's summary. The session ends its answer with a `handoff` block that
-becomes `RouteHandoff`; a session stopped by its turn, cost or time limit
-before writing a valid block fails once, naming the limit. Otherwise a missing
-or invalid block is a retryable fault, and
-each seat visit gets at least two attempts. Once the team's `maxHops` handoffs
+becomes `RouteHandoff`. A turn that ends without a valid block, or is stopped by
+its turn, cost or time limit before writing one, fails with a code that names the
+cause. The seat then gets one extra turn, told why in `extraTurnAfter`, which
+does not count against `maxHops`. A seat that stops a second time is stuck: the
+escalation seat gets a deciding visit naming it in `stuckSeat`, and when the
+stuck seat is the escalation seat the run fails. `ifStuck` says which of the three
+the visit is up against. Once the team's `maxHops` handoffs
 are used up, the escalation seat gets one more, deciding visit whose only names
 are the exits. The same two seats may pass the work between them `maxPingPong`
 times, three when the team names none; the next such handoff sends the run to the
@@ -2038,8 +2041,11 @@ loop reads it.
   The kernel imports nothing from the delivery module; the host composes the two
   where it builds the engine.
 - **Decisions.** `repair` appends nothing: the plan's `repeat` runs the next
-  round and its `max` bounds it. `proceed` opens the run-stage approval exactly
-  as for any run. `stop` appends no `delivery_gate` row (a plan's rows are
+  round and its `max` bounds it. If a step of that round fails or times out, the
+  engine halts the run with `delivery_repair_failed`, so the run and its task
+  fail and no later step or phase runs, whatever the definition does with the
+  repeat's outcome. `proceed` opens the run-stage approval exactly as for any
+  run. `stop` appends no `delivery_gate` row (a plan's rows are
   all stored at iteration 0); the engine halts the run with
   `delivery_loop_stopped` on its next pass, whatever the plan would have run
   next, and the gate reports `decision_stop:<reason>`. A terminal reviewer

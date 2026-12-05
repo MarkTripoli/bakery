@@ -1,3 +1,4 @@
+import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
 import { MAX_DOCUMENT_PHASES } from "./artifact-kinds.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
@@ -16,12 +17,6 @@ export type DeliverTemplateId = typeof DELIVER_TEMPLATE_IDS[number];
 export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   { construct: string; design: string; stand_in: string }
 >[] = Object.freeze([
-  {
-    construct: "typed facts read from a step's document",
-    design: "A2",
-    stand_in:
-      "the document is held to its kind; no fact is read from it, so nothing branches on its contents",
-  },
   {
     construct:
       "document reviews over the candidate checkout that feed the review decision",
@@ -67,8 +62,6 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
 const PHASE_HEADINGS =
   'Start each phase with a heading written "## Phase 1: Title", numbered from 1 with no gaps, at most twelve phases.';
 
-const READ_ONLY_TOOLS = Object.freeze(["read", "grep", "glob"]);
-
 export const DELIVER_OUTPUT_KINDS = Object.freeze(
   {
     questions: "bakery-research-questions",
@@ -104,7 +97,7 @@ function writer(
     with: Object.freeze({
       prompt,
       ...budget,
-      allowedTools: READ_ONLY_TOOLS,
+      allowedTools: FREEFORM_READ_ONLY_TOOLS,
     }),
   });
 }
