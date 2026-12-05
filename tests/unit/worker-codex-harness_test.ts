@@ -973,7 +973,7 @@ Deno.test({
     const brief = await pinnedBrief();
     const turns = Array.from({ length: 22 }, () => turnStart());
     const run = await freeformRun(
-      [...turns, answer("half a plan"), "sleep 60"].join("\n"),
+      [answer("half a plan"), ...turns, "sleep 60"].join("\n"),
       {},
       30_000,
       brief,
