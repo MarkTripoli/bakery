@@ -32466,6 +32466,29 @@ export const clientManifest = {
           "type": "string",
           "maxLength": 4000
         },
+        "handoff": {
+          "description": "Required with approve on a person's team seat and refused anywhere else: where the work goes next and the handover note.",
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "A seat or exit the visit may hand the work to, or escalate; anything outside the visit's handsTo is refused. ApprovalHandoff.to must contain at least 1 characters. ApprovalHandoff.to must contain at most 64 characters."
+            },
+            "summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1200,
+              "description": "What the person did and what the next seat should know; saved with the run's result when it names an exit. ApprovalHandoff.summary must contain at least 1 characters. ApprovalHandoff.summary must contain at most 1200 characters."
+            }
+          },
+          "required": [
+            "to",
+            "summary"
+          ],
+          "additionalProperties": false
+        },
         "expectedVersion": {
           "type": "integer",
           "minimum": 1,
@@ -108759,6 +108782,154 @@ export const clientManifest = {
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when deciding."
         },
+        "route": {
+          "description": "For a person's seat in a team, the visit the approval answers: what came in and where the work may go; absent for every other approval.",
+          "type": "object",
+          "properties": {
+            "seat": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Identifier of the seat the person answers as."
+            },
+            "seatTitle": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The seat's plain name: its id with the first letter capitalized and hyphens and underscores as spaces."
+            },
+            "deciding": {
+              "type": "boolean",
+              "description": "True on the visit after the team used up its handoffs, when only exits are offered."
+            },
+            "fromSeat": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Seat that handed the work in; null on the first visit, when the work comes from the task."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ApprovalRoute.fromSeat may be null in this transport value."
+            },
+            "fromSeatTitle": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Plain name of fromSeat; null on the first visit."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ApprovalRoute.fromSeatTitle may be null in this transport value."
+            },
+            "fromSummary": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The previous seat's handover note, in full; null on the first visit."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ApprovalRoute.fromSummary may be null in this transport value."
+            },
+            "fromStepKey": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Run step key of the previous seat's visit, so a reader can list its documents; null on the first visit."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ApprovalRoute.fromStepKey may be null in this transport value."
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The seat or exit identifier, or escalate, sent back as handoff.to."
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Plain name: the id with the first letter capitalized and hyphens and underscores as spaces."
+                  },
+                  "exit": {
+                    "type": "boolean",
+                    "description": "True when choosing it ends the team with this exit."
+                  }
+                },
+                "required": [
+                  "name",
+                  "title",
+                  "exit"
+                ],
+                "additionalProperties": false,
+                "description": "Where the person may send the work, seats first in route order and then exits. Each array item follows this format."
+              },
+              "description": "Where the person may send the work, seats first in route order and then exits."
+            },
+            "handoff": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "to": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Seat or exit the work was sent to."
+                    },
+                    "summary": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The person's handover note."
+                    }
+                  },
+                  "required": [
+                    "to",
+                    "summary"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The handoff the person chose, once decided; null while open."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "ApprovalRoute.handoff may be null in this transport value."
+            }
+          },
+          "required": [
+            "seat",
+            "seatTitle",
+            "deciding",
+            "fromSeat",
+            "fromSeatTitle",
+            "fromSummary",
+            "fromStepKey",
+            "targets",
+            "handoff"
+          ],
+          "additionalProperties": false
+        },
         "mayDecide": {
           "type": "boolean",
           "description": "True when the person asking may decide this approval now: it is open, or it expired while its plan or reviewed commit is still the current one so a new decision can be recorded, and the person is named in its audience or holds a grant for it and may decide approvals. The web shows decision buttons only when this is true."
@@ -109534,6 +109705,154 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when deciding."
+              },
+              "route": {
+                "description": "For a person's seat in a team, the visit the approval answers: what came in and where the work may go; absent for every other approval.",
+                "type": "object",
+                "properties": {
+                  "seat": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Identifier of the seat the person answers as."
+                  },
+                  "seatTitle": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The seat's plain name: its id with the first letter capitalized and hyphens and underscores as spaces."
+                  },
+                  "deciding": {
+                    "type": "boolean",
+                    "description": "True on the visit after the team used up its handoffs, when only exits are offered."
+                  },
+                  "fromSeat": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Seat that handed the work in; null on the first visit, when the work comes from the task."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ApprovalRoute.fromSeat may be null in this transport value."
+                  },
+                  "fromSeatTitle": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Plain name of fromSeat; null on the first visit."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ApprovalRoute.fromSeatTitle may be null in this transport value."
+                  },
+                  "fromSummary": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "The previous seat's handover note, in full; null on the first visit."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ApprovalRoute.fromSummary may be null in this transport value."
+                  },
+                  "fromStepKey": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Run step key of the previous seat's visit, so a reader can list its documents; null on the first visit."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ApprovalRoute.fromStepKey may be null in this transport value."
+                  },
+                  "targets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "The seat or exit identifier, or escalate, sent back as handoff.to."
+                        },
+                        "title": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Plain name: the id with the first letter capitalized and hyphens and underscores as spaces."
+                        },
+                        "exit": {
+                          "type": "boolean",
+                          "description": "True when choosing it ends the team with this exit."
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "title",
+                        "exit"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Where the person may send the work, seats first in route order and then exits. Each array item follows this format."
+                    },
+                    "description": "Where the person may send the work, seats first in route order and then exits."
+                  },
+                  "handoff": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "to": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Seat or exit the work was sent to."
+                          },
+                          "summary": {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The person's handover note."
+                          }
+                        },
+                        "required": [
+                          "to",
+                          "summary"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The handoff the person chose, once decided; null while open."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "ApprovalRoute.handoff may be null in this transport value."
+                  }
+                },
+                "required": [
+                  "seat",
+                  "seatTitle",
+                  "deciding",
+                  "fromSeat",
+                  "fromSeatTitle",
+                  "fromSummary",
+                  "fromStepKey",
+                  "targets",
+                  "handoff"
+                ],
+                "additionalProperties": false
               },
               "mayDecide": {
                 "type": "boolean",

@@ -3,9 +3,11 @@ import {
   DONE_STOP_OUTCOME,
   HUMAN_APPROVAL_EVENT,
   HUMAN_APPROVAL_WAIT_LIMIT_MS,
+  type HumanApprovalHandoff,
+  refuseApprovalHandoff,
   validateDecisionLedgerEntry,
 } from "@bakery/contracts/human-approval";
-import { StandardError } from "@bakery/contracts/http";
+import { StandardError, unprocessable } from "@bakery/contracts/http";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
@@ -28,6 +30,7 @@ import {
   resolveApprover,
   type RunWait,
 } from "./human-approval.ts";
+import { PersonSeatStepInputSchema } from "./person-seat.ts";
 
 /**
  * The writers behind the `human.approval` step.
@@ -505,6 +508,7 @@ export async function decideHumanApproval(
     principalId: string;
     decision: "approve" | "request_changes" | "reject";
     note?: string;
+    handoff?: HumanApprovalHandoff;
     expectedVersion: number;
     actorKind: LedgerActorKind;
     /** Session that made the call, when an agent acted (O50). */
@@ -548,6 +552,19 @@ export async function decideHumanApproval(
   ) {
     conflict("approval_unavailable");
   }
+  const seat = await transaction.query<{ input: unknown }>(
+    `select step.input from bakery.run_steps step
+      where step.organization_id = $1 and step.run_id = $2
+        and step.dispatch #>> '{wait,approvalId}' = $3::text`,
+    [input.organizationId, row.run_id, input.approvalId],
+  );
+  const stored = PersonSeatStepInputSchema.safeParse(seat.rows[0]?.input);
+  const refusal = refuseApprovalHandoff(
+    stored.success ? stored.data.route : null,
+    input.decision,
+    input.handoff,
+  );
+  if (refusal !== null) throw unprocessable(["handoff"], refusal);
 
   const swapped = await transaction.query<{ version: number }>(
     `update bakery.questions
@@ -572,6 +589,7 @@ export async function decideHumanApproval(
         ...(input.note === undefined || input.note.trim() === ""
           ? {}
           : { note: input.note }),
+        ...(input.handoff === undefined ? {} : { handoff: input.handoff }),
       }),
     ],
   );
@@ -631,7 +649,8 @@ export async function decideHumanApproval(
                   'decision', $3::text, 'note', $4::text,
                   'decidedBy', $5::uuid, 'decidedAt', clock_timestamp(),
                   'approvalId', $2::uuid
-                ),
+                ) || case when $7::jsonb is null then '{}'::jsonb
+                       else jsonb_build_object('handoff', $7::jsonb) end,
                 finished_at = clock_timestamp(),
                 updated_at = clock_timestamp(), version = version + 1
           where organization_id = $1 and run_id = $6 and status = 'waiting'
@@ -646,6 +665,7 @@ export async function decideHumanApproval(
             : input.note,
           input.principalId,
           row.run_id,
+          input.handoff === undefined ? null : JSON.stringify(input.handoff),
         ],
       );
     }

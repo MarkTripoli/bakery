@@ -72,10 +72,79 @@ export const HumanApprovalInputSchema = z.object({
   allowRequestChanges: z.boolean().optional().describe(
     "Whether the step also offers request changes. Defaults to true, matching the three shipped approval decisions.",
   ),
+  route: z.lazy(() => HumanApprovalRouteSchema).optional().describe(
+    "Set by the engine when the step is a person's seat in a team: the visit the person answers. Approve must then hand the work to one of its handsTo.",
+  ),
 }).strict().describe(
   "Input of a human.approval step: what the approver is asked, who may answer, and how the choices are labelled.",
 );
 export type HumanApprovalInput = z.output<typeof HumanApprovalInputSchema>;
+
+const seatName = (description: string) =>
+  z.string().min(1).max(64).describe(description);
+
+export const HumanApprovalRouteSchema = z.object({
+  seat: seatName("The seat the person answers as."),
+  handsTo: z.array(
+    seatName("A seat, exit or escalate the person may send the work to."),
+  ).min(1).max(33).describe(
+    "Every name this visit may hand the work to; only exits on a deciding visit.",
+  ),
+  deciding: z.boolean().optional().describe(
+    "True on the visit after the team used up its handoffs; it has to pick an exit.",
+  ),
+  pingPongWith: z.string().max(64).optional().describe(
+    "On a deciding visit reached through a pair passing work back and forth, the seat the refused handoff named.",
+  ),
+  gatedFor: z.string().max(64).optional().describe(
+    "On a visit the gates sent the work to, the seat or exit the previous seat tried to hand it to.",
+  ),
+  fromSeat: z.string().max(64).optional().describe(
+    "Seat that handed the work in; absent on the first visit.",
+  ),
+  fromSummary: z.string().max(1200).optional().describe(
+    "The previous seat's handover note; absent on the first visit.",
+  ),
+}).strict().describe(
+  "One person's turn in a team route, as the engine dispatches it to a human.approval seat.",
+);
+export type HumanApprovalRoute = z.output<typeof HumanApprovalRouteSchema>;
+
+export const HumanApprovalHandoffSchema = z.object({
+  to: seatName("Seat, exit or escalate the person sends the work to."),
+  summary: z.string().min(1).max(1200).describe(
+    "What the person did and what the next seat should know.",
+  ),
+}).strict().describe(
+  "Where a person in a team seat sends the work, with the note the next seat reads first.",
+);
+export type HumanApprovalHandoff = z.output<typeof HumanApprovalHandoffSchema>;
+
+export type HumanApprovalHandoffRefusal =
+  | "handoff_required"
+  | "handoff_target_invalid"
+  | "handoff_unexpected";
+
+export function refuseApprovalHandoff(
+  route: HumanApprovalRoute | null,
+  decision: HumanApprovalDecision,
+  handoff: HumanApprovalHandoff | undefined,
+): HumanApprovalHandoffRefusal | null {
+  if (route === null || decision !== "approve") {
+    return handoff === undefined ? null : "handoff_unexpected";
+  }
+  if (handoff === undefined || handoff.summary.trim() === "") {
+    return "handoff_required";
+  }
+  return route.handsTo.includes(handoff.to) ? null : "handoff_target_invalid";
+}
+
+export function seatTitle(name: string): string {
+  const spaced = name.replace(/[-_]+/g, " ").trim();
+  return spaced.length === 0
+    ? name
+    : spaced[0]!.toUpperCase() + spaced.slice(1);
+}
 
 /** Output of a `human.approval` step. */
 export const HumanApprovalOutputSchema = z.object({

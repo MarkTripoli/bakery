@@ -50,6 +50,7 @@ import {
   workspaceRefusalError,
 } from "../work/files-workspaces.ts";
 import { requestHumanApproval, stopRun } from "../work/human-approval-store.ts";
+import { personSeatStepInput } from "../work/person-seat.ts";
 import {
   budgetContentDigest,
   type BudgetPolicy,
@@ -1256,11 +1257,23 @@ async function appendApprovalWait(
        dispatch, started_at
      )
      select $1, $2, $3, coalesce(max(position), 0) + 1, 0, 'waiting',
-            '{}'::jsonb, $4::jsonb, clock_timestamp()
+            $5::jsonb, $4::jsonb, clock_timestamp()
        from bakery.run_steps
       where organization_id = $1 and run_id = $2
      on conflict (run_id, step_key, iteration) do nothing`,
-    [context.organizationId, context.runId, planned.key, JSON.stringify(wait)],
+    [
+      context.organizationId,
+      context.runId,
+      planned.key,
+      JSON.stringify(wait),
+      JSON.stringify(
+        input.data.route === undefined ? {} : personSeatStepInput(
+          planned.key,
+          input.data.route,
+          context.runSnapshot,
+        ),
+      ),
+    ],
   );
   return key;
 }
@@ -2328,7 +2341,11 @@ export function createBakeryPostgresWorkflowRepository(options: {
                     'decidedBy', answer.decided_by,
                     'decidedAt', answer.decided_at,
                     'approvalId', answer.id
-                  ),
+                  ) || case when answer.answer ? 'handoff'
+                       then jsonb_build_object(
+                         'handoff', answer.answer -> 'handoff'
+                       )
+                       else '{}'::jsonb end,
                   finished_at = clock_timestamp(),
                   updated_at = clock_timestamp(), version = step.version + 1
              from bakery.workflow_runs run, bakery.questions answer

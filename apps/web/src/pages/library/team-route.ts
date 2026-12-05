@@ -100,9 +100,14 @@ export function escalationName(
     : targetName(route, route.escalation, translate);
 }
 
+const RUNNABLE_SEATS: ReadonlySet<string> = new Set([
+  "agent.freeform",
+  "human.approval",
+]);
+
 export function holdsSeatRunsCannotStart(route: TreeRoute): boolean {
   return route.seats.some((seat) =>
-    seat.workflow !== undefined || seat.step.uses !== "agent.freeform"
+    seat.workflow !== undefined || !RUNNABLE_SEATS.has(seat.step.uses)
   );
 }
 
