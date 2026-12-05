@@ -270,7 +270,9 @@ async function outcomeNotices(fixture: WorkerFixture, runId: string) {
       order by notification.kind, step.step_key`,
     [runId],
   );
-  return found.rows.map((row) => `${row.kind} ${row.stepKey}`);
+  return found.rows.map((row) =>
+    row.stepKey === null ? row.kind : `${row.kind} ${row.stepKey}`
+  );
 }
 
 const dispatcher =
@@ -635,7 +637,7 @@ Deno.test({
           true,
         ]);
         assertEquals(await outcomeNotices(fixture, team.runId), [
-          "run_failed team@2.writer",
+          "run_failed",
           "step_failed team@2.writer",
         ]);
       } finally {
@@ -696,7 +698,7 @@ Deno.test({
           false,
         ]);
         assertEquals(await outcomeNotices(fixture, team.runId), [
-          "run_completed team@4.writer",
+          "run_completed",
         ]);
       } finally {
         await worker.close();
@@ -762,7 +764,7 @@ Deno.test({
           "completed",
         );
         assertEquals(await outcomeNotices(fixture, team.runId), [
-          "run_completed team@3.reviewer",
+          "run_completed",
         ]);
       } finally {
         await worker.close();
