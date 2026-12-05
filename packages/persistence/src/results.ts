@@ -4,6 +4,7 @@ import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { appendAttemptEvent } from "./event-journal.ts";
 import type { AttemptRow, RequestMetadata } from "./types.ts";
 import { IDEMPOTENCY_REPLAY_TTL_SECONDS } from "./constants.ts";
+import { endSessionsOfEndedSteps } from "./agent-sessions.ts";
 
 export type LeaseRenewalReplay = {
   requestDigest: string;
@@ -289,12 +290,6 @@ export function carriesPlanRuntime(snapshot: unknown): boolean {
     !Array.isArray(snapshot) && Object.hasOwn(snapshot, "runtime");
 }
 
-const SESSION_END_BY_STEP = {
-  completed: "finished",
-  failed: "failed",
-  canceled: "interrupted",
-} as const;
-
 async function finalizeRunStep(
   transaction: PgTransactionClient,
   options: {
@@ -360,13 +355,10 @@ async function finalizeRunStep(
   if (stepVersion === undefined) {
     throw new StandardError({ code: "STATE_CONFLICT" });
   }
-  await transaction.query(
-    `update bakery.agent_sessions
-        set status = $3, updated_at = current_timestamp, version = version + 1
-      where organization_id = $1 and run_step_id = $2
-        and status in ('starting', 'active', 'waiting')`,
-    [attempt.organizationId, jobRow.run_step_id, SESSION_END_BY_STEP[status]],
-  );
+  await endSessionsOfEndedSteps(transaction, {
+    organizationId: attempt.organizationId,
+    runId: jobRow.run_id,
+  });
   const runState = await transaction.query<{
     status: string;
     version: number;
