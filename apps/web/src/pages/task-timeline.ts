@@ -394,25 +394,35 @@ export type EndedRunLine =
   | Readonly<{ kind: "seatCapped" }>
   | Readonly<{ kind: "fileCheck"; line: FileCheckLine }>
   | Readonly<{ kind: "reason"; text: string }>
+  | Readonly<{ kind: "unexplained" }>
   | Readonly<{ kind: "none" }>;
+
+export function unexplainedFailureKey(
+  viewer: Readonly<{ readsOutput: boolean; startsRuns: boolean }>,
+) {
+  if (!viewer.readsOutput) return "tasks.run.line.stepFailedAskOwner" as const;
+  return viewer.startsRuns
+    ? "tasks.run.line.stepFailed" as const
+    : "tasks.run.line.stepFailedReadOutput" as const;
+}
 
 export function endedRunLine(
   t: Translator,
   run: Readonly<{ status: "failed" | "canceled"; seatLimitStop: boolean }>,
-  steps: readonly Pick<RunStep, "status" | "error">[],
+  steps: readonly Pick<RunStep, "status" | "error" | "stepKey" | "passes">[],
   content: boolean,
 ): EndedRunLine {
   if (run.status === "canceled") return { kind: "canceled" };
   if (run.seatLimitStop) return { kind: "seatCapped" };
   const line = runFileCheckLine(steps);
   if (line) return { kind: "fileCheck", line };
-  const failedStep = content
-    ? steps.find((step) => step.status === "failed")
-    : undefined;
-  return failedStep === undefined ? { kind: "none" } : {
-    kind: "reason",
-    text: knownFailureWords(t, failedStep) ?? t("tasks.run.line.stepFailed"),
-  };
+  const failedStep = steps.find((step) => step.status === "failed");
+  if (failedStep === undefined || rowExplains(stuckTurnOf(t, failedStep))) {
+    return { kind: "none" };
+  }
+  const words = knownFailureWords(t, failedStep);
+  if (words === undefined) return { kind: "unexplained" };
+  return content ? { kind: "reason", text: words } : { kind: "none" };
 }
 
 function faultCodeOf(step: Pick<RunStep, "error">): string {
@@ -436,7 +446,10 @@ export type StuckTurn = Readonly<{
   failure?: string;
 }>;
 
-export function stuckTurnOf(t: Translator, step: RunStep): StuckTurn {
+export function stuckTurnOf(
+  t: Translator,
+  step: Pick<RunStep, "status" | "error" | "stepKey" | "passes">,
+): StuckTurn {
   const turn = step.passes?.filter((pass) => pass.loop === "route").at(-1);
   const looped = loopedStep(step.stepKey);
   if (turn === undefined || looped === null) return {};
@@ -470,6 +483,10 @@ export function stuckTurnOf(t: Translator, step: RunStep): StuckTurn {
     }),
   };
 }
+
+const rowExplains = (stuck: StuckTurn): boolean =>
+  stuck.failure !== undefined ||
+  stuck.badge !== undefined && stuck.note !== undefined;
 
 const FILE_CHECK_LINES = {
   "probe-abandoned": "tasks.timeline.fileCheck.abandoned",
@@ -545,10 +562,9 @@ export function stepTimelineEvents(
         ? {}
         : { gateNote: gateNoteOf(t, step)! }),
       ...(stuck.note === undefined ? {} : { turnNote: stuck.note }),
-      reason: step.status !== "failed" || stuck.note !== undefined &&
-          stuck.badge !== undefined
+      reason: step.status !== "failed"
         ? undefined
-        : stuck.failure !== undefined
+        : rowExplains(stuck)
         ? stuck.failure
         : fileLine
         ? undefined

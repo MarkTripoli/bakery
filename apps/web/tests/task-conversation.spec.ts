@@ -428,7 +428,7 @@ async function mockWorld(page: Page, state: World) {
           role: state.role,
           capabilities: [
             ...state.canShare ? ["conversation:share"] : [],
-            ...state.canWrite ? ["task:write"] : [],
+            ...state.canWrite ? ["task:write", "run:write"] : [],
             ...state.canManageWorkflows ? ["workflow:manage"] : [],
           ],
         },
@@ -6667,7 +6667,7 @@ test.describe("a written content task", () => {
           retryable: false,
         }],
       ],
-      {},
+      { canWrite: true },
       null,
       "failed",
     );
@@ -6684,6 +6684,29 @@ test.describe("a written content task", () => {
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toBeVisible();
     await still(page, "content-task-draft-failed");
+    await page.getByText("Raw output", { exact: true }).first().click();
+    await expect(page.getByText(recorded)).toHaveCount(0);
+  });
+
+  test("someone who can't start a run is only sent to Raw output (#1020)", async ({ page }) => {
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", { message: "fatal: boom" }],
+      ],
+      {},
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(
+      "This step failed, and Bakery couldn't tell why. Open Raw output on the step to see what it wrote.",
+    );
+    await expect(page.getByText("Raw output", { exact: true }).first())
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toHaveCount(0);
+    await expect(page.getByText("fatal: boom")).toHaveCount(0);
   });
 
   test("Start a new run on a failed content run starts one with the Start run action (#442)", async ({ page }) => {
@@ -8031,8 +8054,7 @@ test.describe("a video task's approval", () => {
   });
 });
 
-test("a guest whose output reads are refused sees one line in the run and no outputs, delivery or badge", async ({ page }) => {
-  await openRun(page, "running", { role: "guest" });
+async function refuseGuestOutputs(page: Page) {
   await page.route(
     "**/v1/artifacts?*",
     (route) =>
@@ -8069,6 +8091,11 @@ test("a guest whose output reads are refused sees one line in the run and no out
         nextCursor: null,
       },
     }));
+}
+
+test("a guest whose output reads are refused sees one line in the run and no outputs, delivery or badge", async ({ page }) => {
+  await openRun(page, "running", { role: "guest" });
+  await refuseGuestOutputs(page);
   await page.reload();
   const lines = page.getByTestId("outputs-no-access");
   await expect(lines).toHaveCount(1);
@@ -8090,4 +8117,21 @@ test("a guest whose output reads are refused sees one line in the run and no out
   await expect(page.getByRole("heading", { name: "Current run" }))
     .toBeVisible();
   await expect(page.getByText(/Connection unknown/)).toHaveCount(0);
+});
+
+test("a guest sent no Raw output is told to ask the task's owner why a step failed (#1020)", async ({ page }) => {
+  await openRun(page, "failed", { role: "guest" }, [{
+    ...stepFixture,
+    status: "failed",
+    error: { message: "fatal: boom" },
+  }]);
+  await refuseGuestOutputs(page);
+  await page.reload();
+  await expect(page.locator('[data-placement="line"]')).toHaveText(
+    "This step failed, and Bakery couldn't tell why. Ask the task's owner to look at it.",
+  );
+  await expect(page.getByText("Raw output", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toHaveCount(0);
+  await expect(page.getByText("fatal: boom")).toHaveCount(0);
 });

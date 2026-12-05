@@ -11,6 +11,7 @@ import {
   stepTimelineEvents,
   stepTitle,
   stuckTurnOf,
+  unexplainedFailureKey,
 } from "../../apps/web/src/pages/task-timeline.ts";
 import { harnessFault } from "../../apps/worker/src/harness-common.ts";
 
@@ -352,7 +353,7 @@ Deno.test("a failed step reads as one of Bakery's sentences (#1020)", () => {
   ) {
     assertEquals(said(error), [
       undefined,
-      reasonLine("tasks.run.line.stepFailed"),
+      { kind: "unexplained" },
     ]);
   }
   for (
@@ -368,6 +369,40 @@ Deno.test("a failed step reads as one of Bakery's sentences (#1020)", () => {
   assertEquals(
     said({ code: "PUBLISH_APPROVER_INACTIVE", message: "Nothing published." }),
     ["Nothing published.", reasonLine("Nothing published.")],
+  );
+});
+
+Deno.test("an unexplained failure only asks for what the viewer can do (#1020)", () => {
+  assertEquals(
+    [true, false].flatMap((readsOutput) =>
+      [true, false].map((startsRuns) =>
+        unexplainedFailureKey({ readsOutput, startsRuns })
+      )
+    ),
+    [
+      "tasks.run.line.stepFailed",
+      "tasks.run.line.stepFailedReadOutput",
+      "tasks.run.line.stepFailedAskOwner",
+      "tasks.run.line.stepFailedAskOwner",
+    ],
+  );
+});
+
+Deno.test("a run without content says only what no step row does (#1020)", () => {
+  const ended = (failed: ReturnType<typeof step>) =>
+    endedRunLine(
+      t,
+      { status: "failed", seatLimitStop: false },
+      [failed],
+      false,
+    );
+  assertEquals(
+    ended(step("d", { status: "failed", error: { message: "fatal: boom" } })),
+    { kind: "unexplained" },
+  );
+  assertEquals(
+    ended(step("d", { status: "failed", error: { code: "quota_exceeded" } })),
+    { kind: "none" },
   );
 });
 
@@ -466,7 +501,7 @@ Deno.test("an ended run says why, else what to do first, before its Start a new 
       [failedDraft],
       true,
     ),
-    { kind: "reason", text: "tasks.run.line.stepFailed" },
+    { kind: "unexplained" },
   );
   assertEquals(
     endedRunLine(
@@ -475,7 +510,7 @@ Deno.test("an ended run says why, else what to do first, before its Start a new 
       [failedDraft],
       false,
     ),
-    { kind: "none" },
+    { kind: "unexplained" },
   );
   assertEquals(
     endedRunLine(t, { status: "failed", seatLimitStop: false }, [], true),

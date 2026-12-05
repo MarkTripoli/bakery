@@ -13,6 +13,7 @@ import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
   artifactsListQueryOptions,
+  effectiveAccessQueryOptions,
   runControlCapabilitiesQueryOptions,
   runQueryOptions,
   runStepsListQueryOptions,
@@ -54,6 +55,7 @@ import {
   stepTitleAmong,
   stuckTurnOf,
   type TimelineRow,
+  unexplainedFailureKey,
 } from "./task-timeline.ts";
 import { seatWaitLine } from "./seat-wait-line.ts";
 import { focusAfterPaint } from "../app/focus.ts";
@@ -270,6 +272,9 @@ export function TaskRunSection(
   });
   const outputsRefused = guest && outputsRead.isError &&
     refuses(outputsRead.error);
+  const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const mayStartRuns = access.data === undefined ||
+    access.data.capabilities.includes("run:write");
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
   const [changed, setChanged] = useState<
@@ -705,6 +710,8 @@ export function TaskRunSection(
               publishRefusal(step) !== undefined
             ) ||
             (activeRun && !outputsRefused && runWithoutCardStep !== runId));
+        const offersNewRun = startRun !== undefined && mayStartRuns &&
+          runOfferingTries !== runId;
         const line = ended.kind === "canceled"
           ? t("tasks.run.line.canceled", {
             time: timeOf(current.finishedAt ?? current.updatedAt),
@@ -717,29 +724,29 @@ export function TaskRunSection(
           ? t(ended.line.key, ended.line.values)
           : ended.kind === "reason"
           ? ended.text
+          : ended.kind === "unexplained"
+          ? t(unexplainedFailureKey({
+            readsOutput: !outputsRefused,
+            startsRuns: offersNewRun,
+          }))
           : undefined;
         return (
           <UI.Stack gap="compact">
             {line === undefined
               ? null
               : <UI.Text data-placement="line">{line}</UI.Text>}
-            {startRun === undefined || runOfferingTries === runId
-              ? null
-              : (
-                <UI.Inline>
-                  <UI.Button
-                    variant="secondary"
-                    disabled={restarting}
-                    onClick={() => setRestarting(true)}
-                  >
-                    {t("tasks.run.startNew")}
-                  </UI.Button>
-                </UI.Inline>
-              )}
-            {startRun !== undefined && runOfferingTries !== runId &&
-                restarting
-              ? startRun
-              : null}
+            {!offersNewRun ? null : (
+              <UI.Inline>
+                <UI.Button
+                  variant="secondary"
+                  disabled={restarting}
+                  onClick={() => setRestarting(true)}
+                >
+                  {t("tasks.run.startNew")}
+                </UI.Button>
+              </UI.Inline>
+            )}
+            {offersNewRun && restarting ? startRun : null}
           </UI.Stack>
         );
       }

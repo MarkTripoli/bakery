@@ -635,7 +635,7 @@ async function mockDelivery(page: Page, scenario: Scenario) {
         json: {
           organizationId: MOCK_ORGANIZATION_ID,
           role: scenario.role ?? "admin",
-          capabilities: [],
+          capabilities: ["run:write"],
         },
       }),
   );
@@ -1360,7 +1360,7 @@ test("someone who cannot allow more tries is told who can, and one whose role ho
         json: {
           organizationId: MOCK_ORGANIZATION_ID,
           role: "developer",
-          capabilities: ["review:accept"],
+          capabilities: ["review:accept", "run:write"],
         },
       }),
   );
