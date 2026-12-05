@@ -1048,6 +1048,28 @@
     {
       "group": "Work",
       "method": "GET",
+      "path": "/v1/runs/{id}/media",
+      "action": "runs.media",
+      "access": "Developer",
+      "permission": "run:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "IdPath",
+      "output": "RunMedia",
+      "event": "",
+      "mcp": "bakery_runs_media",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Work",
+      "method": "GET",
       "path": "/v1/output-streams",
       "action": "output.streams.list",
       "access": "Developer",

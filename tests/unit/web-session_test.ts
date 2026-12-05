@@ -520,6 +520,7 @@ function fakeApi(
     listWorkflowEditProposals: rejecting,
     getWorkflowEditProposal: rejecting,
     decideWorkflowEditProposal: rejecting,
+    readRunMedia: rejecting,
   };
 }
 

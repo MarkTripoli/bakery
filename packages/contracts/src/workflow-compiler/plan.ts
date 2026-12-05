@@ -185,6 +185,54 @@ function flatten(
   });
 }
 
+function collectSeatCapacities(
+  into: Map<string, number>,
+  nodes: readonly WorkflowNode[],
+  prefix: readonly string[],
+): void {
+  for (const node of nodes) {
+    const here = [...prefix, node.id];
+    switch (node.kind) {
+      case "route":
+        for (const seat of node.seats) {
+          if (seat.capacity !== undefined) {
+            into.set([...here, seat.step.id].join("."), seat.capacity);
+          }
+        }
+        break;
+      case "repeat":
+        if (node.seed.form === "sequence") {
+          collectSeatCapacities(into, node.seed.steps, here);
+        }
+        collectSeatCapacities(into, node.steps, here);
+        break;
+      case "sequence":
+      case "forEach":
+        collectSeatCapacities(into, node.steps, here);
+        break;
+      case "branch":
+        collectSeatCapacities(into, node.then, here);
+        collectSeatCapacities(into, node.else, here);
+        break;
+      case "parallel":
+        for (const lane of node.lanes) {
+          collectSeatCapacities(into, lane.steps, [...here, lane.id]);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+export function routeSeatCapacities(
+  document: WorkflowSemanticDocument,
+): ReadonlyMap<string, number> {
+  const capacities = new Map<string, number>();
+  collectSeatCapacities(capacities, document.steps, []);
+  return capacities;
+}
+
 /** Builds the flattened plan of a document that passed every other pass. */
 export function buildWorkflowPlan(
   document: WorkflowSemanticDocument,

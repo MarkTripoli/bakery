@@ -566,14 +566,46 @@ for (
       });
 
       for (
-        const [kind, reasons] of [
-          ["the writing agent is disabled", ["coding_agent_disabled"]],
-          ["the budget is below the reservation", ["budget_below_reservation"]],
-          ["the read is ready with no agent reason", []],
-          ["the read fails", null],
+        const [kind, reasons, extra, expected] of [
+          [
+            "the writing agent is turned off",
+            ["coding_agent_disabled"],
+            {
+              minimumBudgetLimitUsd: null,
+              turnedOffAgent: {
+                id: "00000000-0000-4000-8000-0000000000a7",
+                name: "Writer",
+              },
+            },
+            "Written content can't start: its agent Writer is turned off.",
+          ],
+          [
+            "the budget is below the reservation",
+            ["budget_below_reservation"],
+            { minimumBudgetLimitUsd: "7.50", availableBudgetUsd: "5.00" },
+            "Written content needs $7.50 to start, and $5.00 is left. Ask an administrator to raise your budget.",
+          ],
+          [
+            "a required check is missing",
+            ["required_check_missing"],
+            { minimumBudgetLimitUsd: null },
+            "Written content can't start: a check this repository requires is not in the workflow.",
+          ],
+          [
+            "the read is ready with no agent reason",
+            [],
+            { minimumBudgetLimitUsd: null },
+            "Written content can't start right now. Nothing was started.",
+          ],
+          [
+            "the read fails",
+            null,
+            { minimumBudgetLimitUsd: null },
+            "Bakery couldn't read the Written content workflow.",
+          ],
         ] as const
       ) {
-        test(`Start work with Written content refused for setup when ${kind} shows the refusal card (${role})`, async ({ page }) => {
+        test(`Start work with Written content refused when ${kind} keeps the dialog open with the reason under Workflow (${role})`, async ({ page }) => {
           const seen = await issuesFixture(page, {
             open: SEEDS,
             role,
@@ -610,12 +642,17 @@ for (
                     steps: [{ id: "brief", uses: "task.brief" }],
                     acceptsTarget: false,
                     defaultBudgetLimitUsd: "5.00",
-                    availability: {
-                      minimumBudgetLimitUsd: null,
-                      ...(after && id === "content-factory"
-                        ? { status: "setup_required", reasons: [...reasons!] }
-                        : { status: "ready", reasons: [] }),
-                    },
+                    availability: after && id === "content-factory"
+                      ? {
+                        ...extra,
+                        status: "setup_required",
+                        reasons: [...reasons!],
+                      }
+                      : {
+                        minimumBudgetLimitUsd: extra.minimumBudgetLimitUsd,
+                        status: "ready",
+                        reasons: [],
+                      },
                   })
                 ),
                 nextCursor: null,
@@ -626,23 +663,47 @@ for (
           await card(page).first().getByRole("button", { name: "Start work" })
             .click();
           const dialog = page.getByRole("alertdialog");
-          await dialog.getByLabel("Workflow").selectOption("content-factory");
+          const workflow = dialog.getByLabel("Workflow");
+          await workflow.selectOption("content-factory");
           await dialog.getByRole("button", { name: "Start work" }).click();
+          await expect(dialog).toContainText(expected);
+          await expect(workflow).toHaveValue("content-factory");
+          await expect(dialog.getByRole("button", { name: "Start work" }))
+            .toBeEnabled();
+          await expect(page.getByText("See why in the card")).toHaveCount(0);
           await expect(page.getByText("This issue cannot start yet."))
-            .toBeVisible();
-          await expect(
-            page.getByText(
-              "Written content needs default agents. Set them in Default agents.",
-            ),
-          ).toHaveCount(0);
+            .toHaveCount(0);
+          await expect(dialog).not.toContainText("preset setup required");
+          await expect(dialog).not.toContainText("availability:");
+          await expect(dialog.getByRole("link", { name: "Budgets" }))
+            .toHaveCount(0);
+          if (reasons !== null && reasons[0] === "coding_agent_disabled") {
+            if (role === "admin") {
+              await expect(dialog.getByRole("link", { name: "Open Writer" }))
+                .toHaveAttribute(
+                  "href",
+                  "/library/agents/00000000-0000-4000-8000-0000000000a7",
+                );
+            } else {
+              await expect(dialog).toContainText(
+                "Ask an administrator to turn it on.",
+              );
+              await expect(dialog.getByRole("link", { name: "Open Writer" }))
+                .toHaveCount(0);
+            }
+          }
+          if (reasons === null) {
+            await dialog.getByRole("button", { name: "Try again" }).click();
+            await expect.poll(() => seen.starts.length).toBe(2);
+          }
           await page.mouse.move(700, 700);
           await still(
             page,
-            `issue-start-refused-${
-              reasons === null ? "read-failed" : reasons[0] ?? "ready"
-            }`,
+            `start-work-refused-${
+              reasons === null ? "read-failed" : reasons[0] ?? "other"
+            }-${role}`,
           );
-          expect(seen.starts).toHaveLength(1);
+          expect(seen.starts.length).toBeGreaterThanOrEqual(1);
         });
       }
 

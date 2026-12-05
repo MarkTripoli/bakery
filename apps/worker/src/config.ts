@@ -727,6 +727,8 @@ function assertCgroupRoot(value: string, field: string): string {
   return path;
 }
 
+const TOOL_GATEWAY_LISTEN_GRANT = "127.0.0.1:0";
+
 export function readWorkerLaunchPermissions(
   env: Record<string, string | undefined>,
   root: string,
@@ -811,6 +813,9 @@ export function readWorkerLaunchPermissions(
     ],
     net: [
       `${hostname}:${port}`,
+      ...(enablesHarness(codingHarnesses, "claude")
+        ? [TOOL_GATEWAY_LISTEN_GRANT]
+        : []),
       ...(ingestUrl
         ? [`${ingestUrl.hostname}:${ingestUrl.port || "443"}`]
         : []),

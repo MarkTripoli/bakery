@@ -209,6 +209,7 @@ type Route = {
   readonly maxHops: unknown;
   readonly maxPingPong: unknown;
   readonly gates: ReadonlyMap<string, readonly string[]>;
+  readonly capacities: ReadonlyMap<string, number>;
   readonly exits: readonly string[];
   readonly entry: string;
   readonly escalation: string;
@@ -229,9 +230,17 @@ function routeOf(node: Held): Route {
     ...rest
   } = route;
   const { route: _route, ...outside } = node;
+  const seats = Array.isArray(route.seats) ? route.seats.filter(isObject) : [];
   return {
     maxHops,
     maxPingPong,
+    capacities: new Map(
+      seats.flatMap((seat) =>
+        typeof seat.id === "string" && typeof seat.capacity === "number"
+          ? [[seat.id, seat.capacity] as const]
+          : []
+      ),
+    ),
     gates: new Map(
       (Array.isArray(gates) ? gates : []).filter(isObject).flatMap((gate) =>
         typeof gate.to === "string" && Array.isArray(gate.after)
@@ -251,8 +260,14 @@ function routeOf(node: Held): Route {
       : [],
     entry,
     escalation: typeof escalation === "string" ? escalation : entry,
-    seats: Array.isArray(route.seats) ? route.seats.filter(isObject) : [],
-    rest: canonicalJson([rest, outside]),
+    seats,
+    rest: canonicalJson([
+      {
+        ...rest,
+        seats: seats.map(({ capacity: _capacity, ...seat }) => seat),
+      },
+      outside,
+    ]),
   };
 }
 
@@ -262,6 +277,11 @@ function gatedTargets(now: Route, was: Route): readonly string[] {
       (now.gates.get(target) ?? []).join() !==
         (was.gates.get(target) ?? []).join(),
   );
+}
+
+function capacityChangedSeats(now: Route, was: Route): readonly string[] {
+  return [...new Set([...now.capacities.keys(), ...was.capacities.keys()])]
+    .filter((id) => now.capacities.get(id) !== was.capacities.get(id));
 }
 
 function seatNameOf(route: Route, id: string): string {
@@ -362,6 +382,29 @@ export function publishChanges(
             was: phrase(was),
           },
         ));
+      }
+      for (const id of capacityChangedSeats(now, was)) {
+        const max = now.capacities.get(id);
+        const before = was.capacities.get(id);
+        const phrase = (value: number | undefined) =>
+          value === undefined
+            ? translate("library.editor.team.noLimit")
+            : translate("library.editor.team.capacityInline", { max: value });
+        const present = now.seats.some((one) => one.id === id) ? now : was;
+        teams.push(
+          max === undefined
+            ? translate("library.editor.publish.teamSeatNoCapacity", {
+              name: team,
+              seat: seatNameOf(present, id),
+              was: phrase(before),
+            })
+            : translate("library.editor.publish.teamSeatCapacity", {
+              name: team,
+              seat: seatNameOf(present, id),
+              max,
+              was: phrase(before),
+            }),
+        );
       }
       if (now.entry !== was.entry) {
         teams.push(translate("library.editor.publish.teamEntry", {

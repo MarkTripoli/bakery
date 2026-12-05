@@ -36,6 +36,13 @@ export type FreeformRequest = Readonly<{
   route?: FreeformRoute;
 }>;
 
+function withFeedback(prompt: string, feedback: string | null | undefined) {
+  if (feedback === undefined || feedback === null || feedback.trim() === "") {
+    return prompt;
+  }
+  return `${prompt}\n\nWhat the person asked to change:\n${feedback}`;
+}
+
 export type FreeformRoute = Readonly<{
   seat: string;
   handsTo: readonly string[];
@@ -160,10 +167,16 @@ export function readFreeformRequest(
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     return invalid("The freeform input was not an object.");
   }
-  // The server may add its own keys (notes, profile); the contract is the
-  // registered fields only.
   const registered = Object.fromEntries(
-    ["prompt", "maxTurns", "timeout", "maxCostUsd", "allowedTools", "route"]
+    [
+      "prompt",
+      "maxTurns",
+      "timeout",
+      "maxCostUsd",
+      "allowedTools",
+      "route",
+      "feedback",
+    ]
       .flatMap((key) =>
         key in raw ? [[key, (raw as Record<string, unknown>)[key]]] : []
       ),
@@ -180,6 +193,7 @@ export function readFreeformRequest(
     maxCostUsd: number;
     allowedTools: string[];
     route?: FreeformRoute;
+    feedback?: string | null;
   };
   const timeoutMs = parseFreeformTimeout(input.timeout);
   if (timeoutMs === null) {
@@ -188,7 +202,10 @@ export function readFreeformRequest(
     );
   }
   return {
-    prompt: withStepNotes(withRoutePrompt(input.prompt, input.route), raw),
+    prompt: withStepNotes(
+      withFeedback(withRoutePrompt(input.prompt, input.route), input.feedback),
+      raw,
+    ),
     maxTurns: input.maxTurns,
     timeoutMs,
     maxCostUsd: input.maxCostUsd,

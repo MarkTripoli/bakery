@@ -48,6 +48,7 @@ type PresetIdIsClosed = Expect<
     | "deliver-full"
     | "deliver-prd"
     | "content-factory"
+    | "video-factory"
   >
 >;
 const _presetIdIsClosed: PresetIdIsClosed = true;

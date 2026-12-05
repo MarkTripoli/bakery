@@ -423,6 +423,7 @@ export type WorkflowForEachNode = {
 };
 export type WorkflowRouteSeat = {
   handsTo: string[];
+  capacity?: number | undefined;
   step: WorkflowActionNode;
 };
 export type WorkflowRouteGate = {
@@ -691,6 +692,11 @@ const routeSeatSchema = z.object({
     WORKFLOW_COMPILER_LIMITS.routeSeats + WORKFLOW_COMPILER_LIMITS.routeExits,
   ).describe(
     "Sorted, duplicate-free seats and exits a visit to this seat may hand the work to; escalation is always allowed besides these.",
+  ),
+  capacity: z.number().int().min(1).max(
+    WORKFLOW_COMPILER_LIMITS.routeSeatCapacity,
+  ).optional().describe(
+    "Most visits to this seat that may be live at once across every run of the workflow; a run whose next visit would exceed it waits for a place. Absent means no limit.",
   ),
   step: actionNodeSchema,
 }).strict().describe(
