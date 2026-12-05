@@ -217,6 +217,40 @@ a.bakery-application-rail__link:hover {
   padding-block: var(--space-1);
 }
 
+.bakery-sidebar--labelled .bakery-sidebar__workspace,
+.bakery-sidebar--labelled .bakery-sidebar__footer,
+.bakery-sidebar--drawer .bakery-sidebar__workspace,
+.bakery-sidebar--drawer .bakery-sidebar__footer {
+  container: bakery-account / inline-size;
+}
+
+.bakery-workspace-switcher__narrow-glyph {
+  display: none;
+  flex: none;
+}
+
+@container bakery-account (max-width: 104px) {
+  .bakery-user-menu__name,
+  .bakery-workspace-switcher__name {
+    block-size: 1px;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+  }
+
+  .bakery-workspace-switcher__narrow-glyph {
+    display: flex;
+  }
+
+  .bakery-user-menu__trigger,
+  .bakery-workspace-switcher__trigger {
+    justify-content: center;
+  }
+}
+
 .bakery-sidebar__spacer {
   flex: 1 1 auto;
 }

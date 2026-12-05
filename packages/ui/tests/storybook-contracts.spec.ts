@@ -76,6 +76,14 @@ test.describe("Storybook assertion contracts", () => {
       .toHaveCSS("hyphens", "auto");
     await expect(rail.getByRole("link", { name: "Automations", exact: true }))
       .toBeVisible();
+    for (const block of ["user-menu", "workspace-switcher"]) {
+      const trigger = rail.locator(`.bakery-${block}__trigger`);
+      const name = rail.locator(`.bakery-${block}__name`);
+      await expect(name).toHaveCSS("inline-size", "1px");
+      await expect(trigger).toHaveAttribute("title", await name.innerText());
+      await expect(rail.getByRole("button", { name: await name.innerText() }))
+        .toBeVisible();
+    }
     expect(
       await rail.evaluate((node) => node.scrollWidth - node.clientWidth),
     ).toBeLessThanOrEqual(0);

@@ -68,7 +68,6 @@ export type PlanSeed = Readonly<{
   inputs?: Readonly<Record<string, string | number | boolean>>;
 }>;
 export type SeedWorkflowOptions = Readonly<{
-  /** The plan the run is seeded with; by default two implement steps in order. */
   plan?: (ids: { repositoryId: string; agentVersionId: string }) => PlanSeed;
   /** Worker slots (default 1): a claim per slot may be held at once. */
   slots?: number;
