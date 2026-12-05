@@ -348,7 +348,7 @@ function Settled(
       </Line>,
     );
   } else {
-    if (checks.running > 0) {
+    if (checks.running > 0 && !model.runEnded) {
       lines.push(
         <Line done={false} key="checks" testId="delivery-settled-checks">
           <UI.Text>
@@ -375,11 +375,13 @@ function Settled(
         </Line>,
       );
     } else if (review.status === "running" || review.olderSha !== null) {
-      lines.push(
-        <Line done={false} key="review" testId="delivery-settled-review">
-          <UI.Text>{t("tasks.delivery.settled.reviewInProgress")}</UI.Text>
-        </Line>,
-      );
+      if (!model.runEnded) {
+        lines.push(
+          <Line done={false} key="review" testId="delivery-settled-review">
+            <UI.Text>{t("tasks.delivery.settled.reviewInProgress")}</UI.Text>
+          </Line>,
+        );
+      }
     } else if (review.status === "approved") {
       lines.push(
         <Line done key="review" testId="delivery-settled-review">

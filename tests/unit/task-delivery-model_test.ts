@@ -1471,6 +1471,13 @@ Deno.test("a run that ended turns a checking or fixing card into one that says i
   assert(namesNextStep(deliveryModel(input({ runEnded: "failed" })).now));
 });
 
+Deno.test("a run that needs a person stops claiming the checks are going on", () => {
+  const model = deliveryModel(input({ runEnded: "needsPerson" }));
+  assertEquals(model.now, { kind: "ended", ending: "needsPerson", fix: null });
+  assertEquals(model.runEnded, true);
+  assertEquals(deliveryModel(input()).runEnded, false);
+});
+
 Deno.test("a run that ended keeps a card that already says what happened", () => {
   const stopped = {
     reviews: [review({ status: "changes_requested" })],

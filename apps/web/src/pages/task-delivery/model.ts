@@ -430,7 +430,7 @@ export type DeliveryInput = Readonly<{
   runEnded?: RunEnding | null;
 }>;
 
-export type RunEnding = "failed" | "seatCapped" | "canceled";
+export type RunEnding = "failed" | "seatCapped" | "canceled" | "needsPerson";
 
 export type CheckRow = Readonly<{
   id: string;
@@ -605,6 +605,7 @@ export type DeliveryModel = Readonly<{
   headSha: string | null;
   baseSha: string | null;
   outOfDate: boolean;
+  runEnded: boolean;
   /** The results are older only because the pull request now ends elsewhere: nothing is re-running. */
   pullRequestMoved: boolean;
   checks: Readonly<{
@@ -1163,6 +1164,7 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     headSha,
     baseSha: input.baseSha,
     outOfDate,
+    runEnded: !!input.runEnded,
     pullRequestMoved,
     checks,
     review,

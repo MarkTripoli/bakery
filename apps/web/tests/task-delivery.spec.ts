@@ -3511,6 +3511,11 @@ const RUN_ENDINGS = [
     { ...FAILED_RUN, status: "canceled" },
     "The run was canceled, so nothing is working on this now. Send a message with Ask agent to try again.",
   ],
+  [
+    "needs_human",
+    { status: "needs_human" },
+    "The run stopped because it needs a person to decide. Read what it found, then send a message with Ask agent to go on.",
+  ],
 ] as const;
 
 for (const [ending, over, body] of RUN_ENDINGS) {
@@ -3538,6 +3543,31 @@ for (const [ending, over, body] of RUN_ENDINGS) {
       ).toHaveCount(0);
     });
   }
+}
+
+const FIXED_AFTER_REVIEW: Scenario = {
+  checks: [{ name: "tests", head: NEW, result: "pending", minute: 3 }],
+  reviews: [{ status: "changes_requested", head: OLD, minute: 1 }],
+};
+
+test("a running run says its review is in progress after a new head (#429)", async ({ page }) => {
+  const section = await openDelivery(page, FIXED_AFTER_REVIEW);
+  await expect(section.getByTestId("delivery-settled-review")).toHaveText(
+    "Review in progress",
+  );
+});
+
+for (const [ending, over] of RUN_ENDINGS) {
+  test(`a ${ending} run shows no check or review as in progress after a new head (#429)`, async ({ page }) => {
+    await mockRun(page, over);
+    await mockDelivery(page, FIXED_AFTER_REVIEW);
+    await page.goto(`/tasks/${id}`);
+    await expect(
+      page.getByTestId("delivery-now").getByRole("heading"),
+    ).toHaveText("Stopped before the checks finished");
+    await expect(page.getByTestId("delivery-settled-review")).toHaveCount(0);
+    await expect(page.getByTestId("delivery-settled-checks")).toHaveCount(0);
+  });
 }
 
 test("a run stopped by a seat limit keeps its line and the card gives no second instruction (#429)", async ({ page }) => {

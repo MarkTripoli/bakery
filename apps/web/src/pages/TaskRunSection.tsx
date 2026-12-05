@@ -203,11 +203,11 @@ function BlockedNotice(
   );
 }
 
-/** Read the task's authoritative current run, never infer one from list order. */
 function runEnding(
   run: Readonly<{ status: string; seatLimitStop?: unknown }>,
 ): RunEnding | null {
   if (run.status === "canceled") return "canceled";
+  if (run.status === "needs_human") return "needsPerson";
   if (run.status !== "failed") return null;
   return run.seatLimitStop ? "seatCapped" : "failed";
 }
