@@ -2293,6 +2293,8 @@ test("a file that can't be found says so and can be removed; nothing is sent wit
   await expect(page.getByText(
     "It may have been removed, or you may not have access to it.",
   )).toBeVisible();
+  await expect(page.getByRole("textbox", { name: /^What to change/ }))
+    .toBeVisible();
   await field.title(page).fill("Tighten the summary");
   await expect(field.start(page)).toBeDisabled();
   await expect(field.start(page)).toHaveAccessibleDescription(
@@ -2301,6 +2303,8 @@ test("a file that can't be found says so and can be removed; nothing is sent wit
   await still(page, "task-composer-target-gone");
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByText("This version was not found.")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: /^What to change/ }))
+    .toHaveCount(0);
   await expect(field.create(page).or(field.start(page))).toBeEnabled();
   expect(seen.tasks).toHaveLength(0);
 });
@@ -2313,6 +2317,11 @@ test("a file read that fails says so, offers Try again and holds Create until th
   await expect(page.getByText("Couldn't load this file's details."))
     .toBeVisible();
   await expect(page.getByText("This version was not found.")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: /^What to change/ }))
+    .toBeVisible();
+  await expect(page.getByText(
+    "Say what should be different. The agent works on this version.",
+  )).toBeVisible();
   await field.title(page).fill("Tighten the summary");
   await expect(field.start(page)).toBeDisabled();
   await expect(field.start(page)).toHaveAccessibleDescription(

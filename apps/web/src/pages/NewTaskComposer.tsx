@@ -340,8 +340,12 @@ export function NewTaskComposer(
         .format(Number(minimumBudget))
       : minimumBudget,
     repositoryFree,
-    targetFile.state === "ready"
-      ? { name: targetFile.name, next: targetFile.currentRevision + 1 }
+    targeting
+      ? {
+        saves: targetFile.state === "ready"
+          ? { name: targetFile.name, next: targetFile.currentRevision + 1 }
+          : null,
+      }
       : null,
   );
   const planning = planFirst && !repositoryFree && !targeting;
