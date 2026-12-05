@@ -21,7 +21,7 @@ export const Contract: StoryObj = {
     const [work] = canvas.getAllByRole("link", { name: "Work" });
     await expect(work).toHaveAttribute("aria-current", "page");
     // Unshipped destinations are inert text, never a dead link.
-    await expect(canvas.queryAllByRole("link", { name: /Applications/ }))
+    await expect(canvas.queryAllByRole("link", { name: /Applica\u00adtions/ }))
       .toHaveLength(0);
   },
 };

@@ -59,8 +59,8 @@ const gates = (...pairs: [string, string[]][]) => ({
   gates: pairs.map(([to, after]) => ({ to, after })),
 });
 
-Deno.test("revision 8 is the current interpreter", () => {
-  assertEquals(CURRENT_INTERPRETER_REVISION, "8");
+Deno.test("revision 8 is kept beside the current interpreter", () => {
+  assertEquals(CURRENT_INTERPRETER_REVISION, "9");
   assert(revisionEight === nextStepWithRouteGates);
 });
 

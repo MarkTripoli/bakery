@@ -6,6 +6,7 @@ import {
   stepLabels,
   stepTimelineEvents,
   stepTitle,
+  stuckTurnOf,
 } from "../../apps/web/src/pages/task-timeline.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -236,6 +237,10 @@ Deno.test("only a seat stopped by its limit is told to raise it", () => {
       t,
     )[0]!.reason;
   assertEquals(reason("FREEFORM_HANDOFF_CAPPED"), "tasks.timeline.seatCapped");
+  assertEquals(
+    reason("FREEFORM_HANDOFF_CAPPED_TIME"),
+    "tasks.timeline.seatCapped",
+  );
   assertEquals(reason("FREEFORM_HANDOFF_INVALID"), undefined);
 });
 
@@ -263,4 +268,87 @@ Deno.test("requests from two turns of a team read apart", () => {
     stepWords(named, { stepKey: null } as RunRequestResponse),
     null,
   );
+});
+
+const turn = (
+  status: string,
+  pass: Record<string, unknown>,
+  code?: string,
+) =>
+  step("s1", {
+    stepKey: "team@2.writer",
+    status,
+    error: code === undefined ? null : { code },
+    passes: [{ loop: "route", pass: 2, max: 9, ...pass }],
+  });
+
+Deno.test("a stopped team turn says why and that one more turn follows", () => {
+  const stopped = turn(
+    "failed",
+    { ifStuck: "extra_turn" },
+    "FREEFORM_HANDOFF_CAPPED_COST",
+  );
+  assertEquals(stuckTurnOf(spoken, stopped), {
+    badge: "tasks.run.stuck.badge.stopped()",
+    note: "tasks.run.stuck.limit(cost)",
+  });
+  const [row] = stepTimelineEvents([stopped], spoken);
+  assertEquals(
+    [row.status, row.description, row.reason, row.turnNote],
+    ["blocked", "", undefined, "tasks.run.stuck.limit(cost)"],
+  );
+  assertEquals(
+    stuckTurnOf(
+      spoken,
+      turn(
+        "failed",
+        { ifStuck: "extra_turn" },
+        "FREEFORM_HANDOFF_OFF_PATH",
+      ),
+    ).note,
+    "tasks.run.stuck.handoff(off_path)",
+  );
+});
+
+Deno.test("a second stop names who decides, and the last one says what to do next", () => {
+  assertEquals(
+    stuckTurnOf(
+      spoken,
+      turn(
+        "failed",
+        { ifStuck: "escalate", escalation: "lead", extraTurn: true },
+        "FREEFORM_HANDOFF_MISSING",
+      ),
+    ),
+    {
+      badge: "tasks.run.stuck.badge.stuck()",
+      note: "tasks.run.stuck.again(Lead)",
+    },
+  );
+  const [row] = stepTimelineEvents([
+    turn(
+      "failed",
+      { ifStuck: "fail", extraTurn: true },
+      "FREEFORM_HANDOFF_CAPPED_TIME",
+    ),
+  ], spoken);
+  assertEquals(
+    [row.status, row.reason, row.turnNote],
+    ["failed", "tasks.run.stuck.failed(Writer)", undefined],
+  );
+});
+
+Deno.test("an extra turn and a deciding turn say why they exist", () => {
+  assertEquals(
+    stuckTurnOf(
+      spoken,
+      turn("running", { extraTurn: true, ifStuck: "escalate" }),
+    ),
+    { note: "tasks.run.stuck.extraTurn()" },
+  );
+  assertEquals(
+    stuckTurnOf(spoken, turn("running", { stuckSeat: "writer" })),
+    { note: "tasks.run.stuck.deciding(Writer)" },
+  );
+  assertEquals(stuckTurnOf(spoken, step("s2")), {});
 });

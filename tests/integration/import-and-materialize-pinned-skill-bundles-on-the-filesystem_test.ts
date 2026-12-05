@@ -47,6 +47,10 @@ Deno.test("clean tenant creates, publishes, and reads exact local skill bytes an
       await observe("read");
       return await realStore.read(key, digest, size);
     },
+    async readRange(key: string, size: number, offset: number, length: number) {
+      await observe("read");
+      return await realStore.readRange(key, size, offset, length);
+    },
     stat: realStore.stat.bind(realStore),
   };
   try {
