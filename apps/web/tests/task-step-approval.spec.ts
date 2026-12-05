@@ -879,6 +879,11 @@ test("after a seat got stuck, the person seat is told which one and offers only 
       fromSeatStuck: true,
       fromSummary: null,
       fromStepKey: "team@2.writer",
+      fromDocuments: [{
+        artifactId: "018f0000-0000-7000-8000-0000000000d1",
+        versionId: "018f0000-0000-7000-8000-0000000000d2",
+        name: "invoice-export-notes.md",
+      }],
     }),
   });
   await review(page, "Take your turn");
@@ -886,6 +891,9 @@ test("after a seat got stuck, the person seat is told which one and offers only 
     page.getByText("Writer got stuck twice, so you decide how the run ends."),
   ).toBeVisible();
   await expect(page.getByText("From Writer")).toBeVisible();
+  await expect(
+    pane(page).getByRole("link", { name: "invoice-export-notes.md" }),
+  ).toBeVisible();
   await expect(page.getByText(/handoff limit/)).toHaveCount(0);
   await expect(pane(page).getByRole("radio")).toHaveCount(1);
   await still(page, "step-approval-person-seat-stuck");
