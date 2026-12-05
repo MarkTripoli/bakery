@@ -1,0 +1,6 @@
+2026-12-05T03:34:47.978Z second waits running waiting_capacity
+2026-12-05T03:34:51.088Z first writer released running waiting_capacity
+2026-12-05T03:34:54.390Z first handed to its reviewer running waiting_capacity
+2026-12-05T03:34:58.230Z second still waits running waiting_capacity
+2026-12-05T03:35:01.294Z first reviewer released running waiting_capacity
+2026-12-05T03:35:07.523Z second started, no reload completed running
