@@ -113,19 +113,18 @@ function rulesOf(selector) {
     .map(([, , body]) => body);
 }
 
-test("jump to latest floats 16px above the visible bottom, takes no height and never covers the thread's end", () => {
+test("jump to latest sits on a solid band at the visible bottom, its button 16px up, so no thread content shows under it", () => {
   const [jump] = rulesOf(".ui-session-thread__jump");
-  assert.match(jump, /inset-block-end: var\(--space-4\);/);
   assert.match(jump, /position: sticky;/);
-  assert.match(jump, /block-size: 0;/);
-  assert.match(jump, /align-items: flex-end;/);
-  assert.match(jump, /margin-block-start: calc\(var\(--space-4\) \* -1\);/);
-  const [reserved] = rulesOf(
-    ".ui-session-thread:has(> .ui-session-thread__jump)",
-  );
-  assert.match(
-    reserved,
-    /padding-block-end: calc\(var\(--target-min\) \+ var\(--space-4\)\);/,
+  assert.match(jump, /inset-block-end: 0;/);
+  assert.match(jump, /padding-block: var\(--space-4\);/);
+  assert.match(jump, /background: var\(--color-surface\);/);
+  assert.match(jump, /justify-content: center;/);
+  assert.doesNotMatch(jump, /pointer-events: none;/);
+  assert.doesNotMatch(jump, /block-size: 0;/);
+  assert.deepEqual(
+    rulesOf(".ui-session-thread:has(> .ui-session-thread__jump)"),
+    [],
   );
   const [button] = rulesOf(".ui-session-thread__jump .ui-button");
   assert.match(button, /box-shadow: var\(--shadow-overlay\);/);
