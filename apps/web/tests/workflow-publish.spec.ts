@@ -288,6 +288,7 @@ test.describe("workflow editor: what publishing changes", () => {
       "Draft and review: checker has no limit. Before: up to 2 at once.",
     );
     await expect(dialog).not.toContainText("Changed:");
+    await expect(dialog).toContainText("No problems found.");
     await still(page, "publish-team-seat-limits");
   });
 
@@ -327,6 +328,7 @@ test.describe("workflow editor: what publishing changes", () => {
       "Draft and review: writer and reviewer wait at 5 open pull requests. Before: at 3 open pull requests.",
     );
     await expect(dialog).not.toContainText("Changed:");
+    await expect(dialog).toContainText("No problems found.");
     await still(page, "publish-team-limits");
   });
 
