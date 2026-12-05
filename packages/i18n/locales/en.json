@@ -4157,7 +4157,7 @@
   "tasks.target.forbidden": "You can't change {name}. Ask for edit access to it. The result stays in this task.",
   "tasks.target.trashed": "{name} is in Trash, so the result isn't saved yet. Restore it in Files, then choose here. The result stays in this task.",
   "tasks.target.removed": "The file this task changed was deleted. The result stays in this task.",
-  "tasks.target.unseen": "Bakery didn't save the result to the file.",
+  "tasks.target.unseen": "Bakery didn't save the result: you can no longer open the file this task changes. Ask for access to it. The result stays in this task.",
   "tasks.target.openFiles": "Open Files",
   "tasks.target.seeResult": "See the result",
   "tasks.target.savedVersion": "Saved as version {number} of {name}.",

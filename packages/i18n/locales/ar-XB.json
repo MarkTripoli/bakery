@@ -9439,5 +9439,5 @@
   "library.editor.team.panel.capacityHelp": "⟪Across every run of this team. Runs wait for a free place.⟫",
   "library.editor.publish.teamSeatCapacity": "⟪{name}: {seat} takes up to {max, number} at once. Before: {was}.⟫",
   "library.editor.publish.teamSeatNoCapacity": "⟪{name}: {seat} has no limit. Before: {was}.⟫",
-  "tasks.target.unseen": "⟪Bakery didn't save the result to the file.⟫"
+  "tasks.target.unseen": "⟪Bakery didn't save the result: you can no longer open the file this task changes. Ask for access to it. The result stays in this task.⟫"
 }

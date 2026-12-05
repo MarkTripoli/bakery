@@ -991,7 +991,8 @@ for (
         currentRevision: null,
         baseRevision: null,
       },
-      said: "Bakery didn't save the result to the file.",
+      said:
+        "Bakery didn't save the result: you can no longer open the file this task changes. Ask for access to it. The result stays in this task.",
       files: 0,
     },
   ]
