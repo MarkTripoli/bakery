@@ -846,6 +846,7 @@ export type StorageFileUse = StorageFileUsePage["items"][number];
 
 export type StorageFileAtVersion = ClientOutputMap["StorageFileAtVersion"];
 export type TaskTarget = ClientOutputMap["TaskTarget"];
+export type TaskTargetSave = ClientInputMap["TaskTargetSave"];
 export type BlobUploadLimits = ClientOutputMap["BlobUploadLimits"];
 export type BlobUploadSession = ClientOutputMap["BlobUploadSession"];
 export type UploadedBlob = ClientOutputMap["Blob"];
@@ -876,6 +877,12 @@ export type BakeryApiClient = {
       organizationId: string,
       taskId: string,
       signal?: AbortSignal,
+    ) => Promise<ApiResult<TaskTarget>>;
+    readonly save: (
+      organizationId: string,
+      taskId: string,
+      input: TaskTargetSave,
+      idempotencyKey: string,
     ) => Promise<ApiResult<TaskTarget>>;
   };
   readonly files: {
@@ -5055,6 +5062,24 @@ export function createBakeryApiClient({
             data: await scoped.actions["taskTargets.get"]({ id: taskId }, {
               signal,
             }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async save(org, taskId, input, idempotencyKey) {
+        const scoped = createBakeryClient({
+          baseUrl,
+          fetch: fetchImpl,
+          getContext: () => ({ organizationId: org }),
+        });
+        try {
+          return {
+            ok: true,
+            data: await scoped.actions["taskTargets.save"](
+              { id: taskId, ...input },
+              { idempotencyKey },
+            ),
           };
         } catch (error) {
           return failed(error);
