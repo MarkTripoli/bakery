@@ -420,7 +420,7 @@ async function queuedStepWithStartingSession(fixture: PresetFixture) {
        harness, status
      )
      select job.organization_id, job.run_step_id, task.conversation_id,
-            job.agent_version_id, 'codex', 'starting'
+            coalesce(job.agent_version_id, $2), 'codex', 'starting'
        from bakery.jobs job
        join bakery.run_steps step
          on step.organization_id = job.organization_id and step.id = job.run_step_id
@@ -434,7 +434,7 @@ async function queuedStepWithStartingSession(fixture: PresetFixture) {
            where existing.organization_id = job.organization_id
              and existing.run_step_id = job.run_step_id
         )`,
-    [admission.jobId],
+    [admission.jobId, agent],
   );
   const session = await fixture.pgDatabase.query<
     { id: string; status: string; taskId: string }
