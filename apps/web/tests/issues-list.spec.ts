@@ -171,6 +171,10 @@ for (
       const words = await line(206).boundingBox();
       expect(words!.y).toBeGreaterThanOrEqual(status!.y + status!.height);
       expect(words!.x + words!.width).toBeLessThanOrEqual(viewport.width);
+      const box = await row(page, 206).boundingBox();
+      expect(status!.y - box!.y).toBeGreaterThanOrEqual(8);
+      expect(box!.y + box!.height - (words!.y + words!.height))
+        .toBeGreaterThanOrEqual(8);
       await expect(
         row(page, 204).getByRole("link", {
           name: /Waiting for approval of the plan/,

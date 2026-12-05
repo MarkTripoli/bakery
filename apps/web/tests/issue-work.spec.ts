@@ -37,6 +37,12 @@ const ONE_REPOSITORY: WorkSeed = {
   }],
 };
 
+const FINISHED: WorkSeed = {
+  ...ONE_REPOSITORY,
+  progress: "completed",
+  targets: [{ ...ONE_REPOSITORY.targets[0]!, status: "completed" }],
+};
+
 const TWO_REPOSITORIES: WorkSeed = {
   issue: 201,
   progress: "active",
@@ -158,7 +164,7 @@ for (
       await issuesFixture(page, {
         open: [{
           ...ISSUE,
-          request: requestOf(ONE_REPOSITORY),
+          request: requestOf(FINISHED),
           delivery: {
             taskId: uuid(8300),
             state: "finished",
@@ -166,7 +172,7 @@ for (
             pullRequestNumber: 214,
           },
         }],
-        work: ONE_REPOSITORY,
+        work: FINISHED,
       });
       await page.goto(`/issues/${uuid(ISSUE.number)}`);
       const line = section(page).getByTestId("issue-delivery-line");

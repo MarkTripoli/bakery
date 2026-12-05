@@ -318,7 +318,7 @@ export function IssuesList(
       captionHidden
       variant="ruled"
       inset="edge"
-      rowSize="double"
+      rowSize="auto"
       rows={[...rows]}
       state="ready"
       emptyMessage={translate("issues.filter.empty" as never)}
