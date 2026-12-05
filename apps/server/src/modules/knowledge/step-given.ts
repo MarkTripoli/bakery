@@ -6,7 +6,6 @@ import {
 } from "@bakery/contracts/artifact-kinds";
 import { toIso } from "../work/postgres.ts";
 import { readDirectInputVersionIds } from "../work/run-input-pins.ts";
-import { withheldCopyVersionIds } from "./copied-file-access.ts";
 import { resolveMemorySources } from "./memory-source-state.ts";
 import type { StepFact } from "./step-facts.ts";
 import {
@@ -224,6 +223,8 @@ async function readGivenDocuments(
 
   const sources = await resolveMemorySources(transaction, {
     organizationId: input.organizationId,
+    context: input.context,
+    principalId: input.principalId,
     readerMayRead: input.readerMayRead,
     versionIds: pins.map((pin) => pin.artifactVersionId),
   });
@@ -232,15 +233,8 @@ async function readGivenDocuments(
   let documentsHidden = folders.hidden;
   let documentsGone = folders.gone;
   let documentsUnchecked = folders.unchecked;
-  const copies = await withheldCopyVersionIds(
-    transaction,
-    input,
-    pins.map((pin) => pin.artifactVersionId),
-  );
   for (const pin of pins) {
-    const source = copies.has(pin.artifactVersionId)
-      ? { state: "no_access" as const }
-      : sources.get(pin.artifactVersionId);
+    const source = sources.get(pin.artifactVersionId);
     const state: GivenDocumentState = source?.state === "available"
       ? "available"
       : source?.state === "deleted"

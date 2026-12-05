@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { WorkerApiClient } from "../../apps/worker/src/client.ts";
 import { executeTaskBrief } from "../../apps/worker/src/task-brief.ts";
+import { resolveMemorySources } from "../../apps/server/src/modules/knowledge/memory-source-state.ts";
 import type { WorkerResultRequest } from "../../apps/worker/src/types.ts";
 import { createArtifactPublishStepRunner } from "../../apps/server/src/modules/work/artifact-publish-step.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
@@ -1341,6 +1342,21 @@ Deno.test("a reader of a file who cannot read the task is not told which task wr
 
 type Reach = Readonly<Record<string, boolean>>;
 
+async function memorySourceName(
+  fixture: WorkerFixture,
+  versionId: string,
+  principalId: string,
+) {
+  const sources = await resolveMemorySources(fixture.pgDatabase, {
+    organizationId: fixture.organizationId,
+    context: {},
+    principalId,
+    readerMayRead: true,
+    versionIds: [versionId],
+  });
+  return sources.get(versionId)?.name;
+}
+
 async function attachedCopyOf(fixture: WorkerFixture, taskId: string) {
   const [copy] = (await expectJson<
     { items: { id: string; currentVersionId: string }[] }
@@ -1509,6 +1525,10 @@ Deno.test("attached files follow folder access (#446)", () =>
     assertEquals(await seenBy(dana.cookie), allReach(before, false));
     assertEquals(await seenBy(eli.cookie), allReach(before, false));
     assertEquals(await seenBy(), allReach(before, true));
+    const citedName = (principalId: string) =>
+      memorySourceName(fixture, copy!.versionId, principalId);
+    assertEquals(await citedName(dana.principalId), null);
+    assertEquals(await citedName(eli.principalId), null);
     await expectJson(
       await apiCall(
         fixture,
@@ -1521,6 +1541,8 @@ Deno.test("attached files follow folder access (#446)", () =>
     );
     assertEquals(await seenBy(dana.cookie), allReach(before, true));
     assertEquals(await seenBy(eli.cookie), allReach(before, false));
+    assertEquals(await citedName(dana.principalId), "plan.md");
+    assertEquals(await citedName(eli.principalId), null);
   }, { env: presetBudgetEnv }));
 
 Deno.test("an approver who can no longer open the target still learns the result was not saved (#446)", () =>
