@@ -1,13 +1,33 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "1b6fd9ac833246cfef528b6b8ac064399576f199"
+    "ed424e7dc771c66bb5493ca4133d2f39bb9af226"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:2fb1c51517142d15f11c34413764d7cb369581f888799bd88f924b1f96dcfe8e",
-  "reason": "Workflow presets say whether they accept a file to change (acceptsTarget, required), the artifact content, extract, storage content and run start reads declare ARTIFACT_CONTENT_MISMATCH, and a task's target read answers fileState hidden to a reader who cannot view the file (#446), onto main 1b6fd9ac. The earlier approval for 66ea4ee2 is displaced.",
+  "targetCompatibilityDigest": "sha256:002a8f891a5dde6b2c33167cb710ca2651a50f39d18807cf4dd0c6d686aa1434",
+  "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run and the seats a counter holds, with a capacity up to 1000, onto main ed424e7d. The earlier approval for 8188d3c8 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "8188d3c87a25308f3891352e0e95720c39b8d2cd"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:928e2d816dd9fdeafbe0376291a94434ff26b72efb1204d0371a4189bb265541",
+      "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run and the seats a counter holds, with a capacity up to 1000, onto main 8188d3c8. The earlier approval for 1b6fd9ac is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "1b6fd9ac833246cfef528b6b8ac064399576f199"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:2fb1c51517142d15f11c34413764d7cb369581f888799bd88f924b1f96dcfe8e",
+      "reason": "Workflow presets say whether they accept a file to change (acceptsTarget, required), the artifact content, extract, storage content and run start reads declare ARTIFACT_CONTENT_MISMATCH, and a task's target read answers fileState hidden to a reader who cannot view the file (#446), onto main 1b6fd9ac. The earlier approval for 66ea4ee2 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
