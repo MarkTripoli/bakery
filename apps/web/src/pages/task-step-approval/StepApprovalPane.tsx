@@ -343,7 +343,10 @@ export function StepApprovalPane(
             />
           )
           : null}
-        <RunArtifactsLink label={t("tasks.stepApproval.seeWrote")} />
+        <RunArtifactsLink
+          label={t("tasks.stepApproval.seeWrote")}
+          onLeave={layout === "sheet" ? onClose : undefined}
+        />
         {open && targeted.kind === "movedBeforeApproval" && (
           <UI.InlineNotice tone="warning">
             <UI.Stack gap="compact">

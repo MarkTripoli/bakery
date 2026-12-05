@@ -492,6 +492,7 @@ input.ui-one-time-code-input[data-kind="totp"] {
   max-inline-size: 280px; /* auth.css:21 .otp-input */
 }
 .ui-text-input:disabled,
+.ui-field--textarea textarea:disabled:not(.ui-text-input),
 .ui-password-input[data-state="disabled"] .ui-password-input__field,
 .ui-one-time-code-input:disabled {
   cursor: not-allowed;
