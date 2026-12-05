@@ -23,7 +23,7 @@ type Reference = Readonly<{
   sha256: string;
 }>;
 
-function referenceOf(value: unknown): Reference | null {
+export function referenceOf(value: unknown): Reference | null {
   if (typeof value !== "object" || value === null) return null;
   const { artifactId, versionId, sha256 } = value as Record<string, unknown>;
   return typeof artifactId === "string" && typeof versionId === "string" &&
