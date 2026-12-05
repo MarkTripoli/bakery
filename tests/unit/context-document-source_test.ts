@@ -78,7 +78,7 @@ Deno.test("an unnamed slot is either refused or a known gap, never silently new"
     .at(-1);
   assertEquals(
     row,
-    "| " + "``" + " | `brief/notes.md` | `" + "a".repeat(64) +
+    "| " + "``" + " | `brief/notes.md` | none | `" + "a".repeat(64) +
       "` | 42 bytes | `text/markdown` |",
   );
 });

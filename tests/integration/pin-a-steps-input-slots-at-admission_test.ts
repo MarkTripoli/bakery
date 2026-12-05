@@ -140,7 +140,7 @@ Deno.test("admission pins a declared slot onto the job and the claim hands it to
       digest: version.sha256,
       sizeBytes: version.sizeBytes,
       mediaType: "text/markdown",
-      kind: null,
+      kind: "document",
     }];
     const jobs = await gateJob(fixture, seeded.job.runId);
     assertEquals(jobs.length, 1);

@@ -493,6 +493,54 @@ async function recordOutcome(
   );
 }
 
+async function wakeRunWaitingOnApproval(
+  transaction: PgTransactionClient,
+  input: {
+    organizationId: string;
+    applicationId: string;
+    repositoryId: string | null;
+    taskId: string;
+    conversationId: string | null;
+    runId: string;
+    approvalId: string;
+    traceId: string;
+  },
+): Promise<void> {
+  const live = await transaction.query<{ version: number }>(
+    `select version from bakery.workflow_runs
+      where organization_id = $1 and id = $2
+        and status in ('queued', 'running')
+      for update`,
+    [input.organizationId, input.runId],
+  );
+  const run = live.rows[0];
+  if (run === undefined) return;
+  const nextVersion = run.version + 1;
+  await appendDomainEvent(transaction, {
+    organizationId: input.organizationId,
+    applicationId: input.applicationId,
+    repositoryId: input.repositoryId,
+    taskId: input.taskId,
+    conversationId: input.conversationId,
+    eventType: "run.requested",
+    aggregateId: input.runId,
+    aggregateVersion: nextVersion,
+    payload: { runId: input.runId },
+    traceId: input.traceId,
+    outboxDeliveryKey: `run:${input.runId}:approval:${input.approvalId}`,
+  });
+  const bumped = await transaction.query<{ version: number }>(
+    `update bakery.workflow_runs
+        set updated_at = clock_timestamp(), version = version + 1
+      where organization_id = $1 and id = $2
+      returning version`,
+    [input.organizationId, input.runId],
+  );
+  if (bumped.rows[0]?.version !== nextVersion) {
+    throw new Error("WORKFLOW_APPROVAL_WAKE_CONFLICT");
+  }
+}
+
 async function stepContinuesOnRequestChanges(
   transaction: PgTransactionClient,
   input: Readonly<
@@ -699,6 +747,16 @@ export async function decideHumanApproval(
       runId: row.run_id,
       outcome,
       ...(input.note === undefined ? {} : { reason: input.note }),
+    });
+    await wakeRunWaitingOnApproval(transaction, {
+      organizationId: input.organizationId,
+      applicationId: input.applicationId,
+      repositoryId: input.repositoryId,
+      taskId: row.task_id,
+      conversationId: row.conversation_id,
+      runId: row.run_id,
+      approvalId: input.approvalId,
+      traceId: input.traceId,
     });
     await appendDomainEvent(transaction, {
       organizationId: input.organizationId,
