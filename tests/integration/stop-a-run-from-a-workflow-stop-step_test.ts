@@ -202,15 +202,22 @@ for (
         [ended.run.status, ended.task.status, ended.run.owner],
         [ending, ending, null],
       );
-      const events = await fixture.pgDatabase.query<{ type: string }>(
-        `select event_type as type from bakery.domain_events
-          where aggregate_id in ($1, $2)
-            and event_type in ('run.updated', 'tasks.updated')
-          order by event_type`,
+      const announced = await fixture.pgDatabase.query<{ type: string }>(
+        `select event.event_type as type from bakery.domain_events as event
+           join (
+             select id, version, 'run.updated' as type
+               from bakery.workflow_runs where id = $1
+             union all
+             select id, version, 'tasks.updated' from bakery.tasks where id = $2
+           ) as latest
+             on latest.id = event.aggregate_id
+            and latest.version = event.aggregate_version
+            and latest.type = event.event_type
+          order by event.event_type`,
         [seeded.job.runId, seeded.job.taskId],
       );
       assertEquals(
-        events.rows.map((event) => event.type),
+        announced.rows.map((event) => event.type),
         ["run.updated", "tasks.updated"],
       );
     }));
