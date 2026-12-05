@@ -1,4 +1,8 @@
-import type { Translator } from "@bakery/i18n";
+import {
+  formatList,
+  type SupportedLocale,
+  type Translator,
+} from "@bakery/i18n";
 import { unplacedStepTitle } from "./task-timeline.ts";
 
 type SeatWaitFacts = Readonly<{
@@ -6,6 +10,7 @@ type SeatWaitFacts = Readonly<{
   team: string;
   seat: string;
   counter?: "open_pull_requests" | "items_held" | "items_waiting_people";
+  counterSeats?: readonly string[];
   inUse: number;
   capacity: number;
 }>;
@@ -24,10 +29,21 @@ function lineKey(wait: SeatWaitFacts) {
     : COUNTER_LINES[wait.counter];
 }
 
-export function seatWaitLine(t: Translator, wait: SeatWaitFacts): string {
+export function seatWaitLine(
+  t: Translator,
+  wait: SeatWaitFacts,
+  locale: SupportedLocale,
+): string {
   return t(lineKey(wait), {
     team: unplacedStepTitle(t, wait.team),
     seat: unplacedStepTitle(t, wait.seat),
+    places: formatList(
+      (wait.counterSeats ?? [wait.seat]).map((seat) =>
+        unplacedStepTitle(t, seat)
+      ),
+      locale,
+      { type: "disjunction" },
+    ),
     inUse: wait.inUse,
     capacity: wait.capacity,
   });

@@ -541,7 +541,7 @@ export function TaskRunSection(
         if (current.seatWait !== null && current.seatWait !== undefined) {
           return (
             <UI.Text data-placement="line">
-              {seatWaitLine(t, current.seatWait)}
+              {seatWaitLine(t, current.seatWait, locale)}
             </UI.Text>
           );
         }

@@ -45938,6 +45938,17 @@ export const clientManifest = {
                           "items_waiting_people"
                         ]
                       },
+                      "counterSeats": {
+                        "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. RunSeatWait.counterSeats must contain at least 1 items. RunSeatWait.counterSeats must contain at most 64 items.",
+                        "minItems": 1,
+                        "maxItems": 64,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. Each array item follows this format."
+                        }
+                      },
                       "capacity": {
                         "type": "integer",
                         "minimum": 1,
@@ -69608,6 +69619,17 @@ export const clientManifest = {
                     "items_held",
                     "items_waiting_people"
                   ]
+                },
+                "counterSeats": {
+                  "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. RunSeatWait.counterSeats must contain at least 1 items. RunSeatWait.counterSeats must contain at most 64 items.",
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter. Each array item follows this format."
+                  }
                 },
                 "capacity": {
                   "type": "integer",

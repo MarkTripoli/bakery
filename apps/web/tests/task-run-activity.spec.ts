@@ -343,9 +343,16 @@ test.describe("what agents did, in the run record", () => {
         "Waiting at Writer: 5 of 5 open pull requests. It starts when one frees up.",
         "run-waiting-for-counter",
       ],
+      [
+        "counter",
+        "items_held",
+        2,
+        "Waiting at Writer: 2 of 2 other runs at Writer or Reviewer. It starts when one frees up.",
+        "run-waiting-for-runs-at-seats",
+      ],
     ] as const
   ) {
-    test(`a run waiting on a team ${limit} limit says what is full`, async ({ page }) => {
+    test(`a run waiting on a team ${counter ?? limit} limit says what is full`, async ({ page }) => {
       await open(page, {
         steps: [{
           ...step(21, "team@1.writer", "completed"),
@@ -358,7 +365,9 @@ test.describe("what agents did, in the run record", () => {
             limit,
             team: "team",
             seat: "writer",
-            ...(counter === undefined ? {} : { counter }),
+            ...(counter === undefined
+              ? {}
+              : { counter, counterSeats: ["writer", "reviewer"] }),
             capacity,
             inUse: capacity,
           },

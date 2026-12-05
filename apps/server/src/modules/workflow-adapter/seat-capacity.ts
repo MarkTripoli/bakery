@@ -23,12 +23,12 @@ export type TeamLimit = Readonly<{
   seat: string;
   limit: LimitKind;
   counter?: WorkflowCounterKey;
-  counterSeats?: readonly string[];
+  counterSeats?: string[];
   capacity: number;
 }>;
 
 export type SeatWait = Readonly<
-  Omit<TeamLimit, "stepKey" | "counterSeats"> & { inUse: number }
+  Omit<TeamLimit, "stepKey"> & { inUse: number }
 >;
 
 const LIVE_STEP_STATUSES = ["pending", "running", "waiting"] as const;
@@ -105,7 +105,7 @@ function limitsIn(
       ...base,
       limit: "counter",
       counter: counted.counter,
-      counterSeats: counted.seats,
+      counterSeats: [...counted.seats],
       capacity: counted.max,
     });
   }
@@ -586,7 +586,7 @@ export async function readSeatWait(
   };
   const [limit] = await limitsInForce(transaction, run, [row.seatWait]);
   if (!limit) return null;
-  const { stepKey, counterSeats: _seats, ...wait } = limit;
+  const { stepKey, ...wait } = limit;
   const { used, owedAhead } = await countPlaces(
     transaction,
     run,

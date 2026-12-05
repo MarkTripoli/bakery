@@ -350,6 +350,28 @@ Deno.test("a seat limit that is not a whole number from 1 is not drawn", () => {
   );
 });
 
+Deno.test("an items held limit says which seats the other runs are at", () => {
+  const held = (max: number, seats: string[]) =>
+    routeOf({
+      ...authored,
+      counterLimits: [{ counter: "items_held", max, seats }],
+    });
+  const one = held(1, ["writer"]);
+  const writer = one.seats.find((seat) => seat.id === "writer")!;
+  assertEquals(
+    teamLimitLines(one, say, "en").at(-1),
+    "Writer waits while another run is at Writer.",
+  );
+  assertEquals(
+    teamLimitLines(held(2, ["writer", "reviewer"]), say, "en").at(-1),
+    "Writer and Reviewer wait while 2 or more other runs are at Writer or Reviewer.",
+  );
+  assertEquals(
+    seatLimitInline(held(2, ["writer"]), writer, say),
+    "waits at 2 other runs here",
+  );
+});
+
 Deno.test("team limits and counter waits are said in the limits list and on the seats they hold", () => {
   const route = routeOf({
     ...authored,

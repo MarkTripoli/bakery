@@ -383,6 +383,11 @@ export function teamLimitLines(
     ...route.counterLimits.map((limit) =>
       say(translate, COUNTER_MESSAGES[limit.counter].panel, {
         seats: seatNames(route, limit.seats, translate, locale),
+        places: formatList(
+          limit.seats.map((seat) => targetName(route, seat, translate)),
+          locale,
+          { type: "disjunction" },
+        ),
         count: limit.seats.length,
         max: limit.max,
       })

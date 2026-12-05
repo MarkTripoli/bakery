@@ -39,6 +39,7 @@ type SeatWaitRead = Readonly<{
   team: string;
   seat: string;
   counter?: string;
+  counterSeats?: string[];
   capacity: number;
   inUse: number;
 }>;
@@ -411,6 +412,7 @@ const writerWait = (
   seat: "writer",
   capacity: 1,
   inUse: 1,
+  ...(limit === "counter" ? { counterSeats: ["writer"] } : {}),
   ...extra,
 });
 

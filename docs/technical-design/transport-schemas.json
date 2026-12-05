@@ -10185,6 +10185,16 @@
           "description": "The counter that is full; present only when limit is counter."
         },
         {
+          "name": "counterSeats",
+          "type": "string[]",
+          "required": false,
+          "bounds": {
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "description": "Identifiers of the seats the full counter limit holds; present only when limit is counter."
+        },
+        {
           "name": "capacity",
           "type": "integer",
           "required": true,

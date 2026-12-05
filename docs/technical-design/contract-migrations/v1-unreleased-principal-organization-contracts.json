@@ -5,8 +5,8 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:7998a4bf566106550ef93268c37b127228b8b9bea5a1048434090a5db99b4f18",
-  "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run, with a capacity up to 1000, onto main 66ea4ee2. The earlier approval for 775421a6 is displaced.",
+  "targetCompatibilityDigest": "sha256:e28584b7ea12a9d4f0bf56d975cb83559339aa1dd07f75e61dd32ddf05a317ea",
+  "reason": "Team limits (#423): a route takes maxActiveItems, maxSessions and counterLimits, and Run.seatWait says which limit holds the run and the seats a counter holds, with a capacity up to 1000, onto main 66ea4ee2. The earlier approval for 775421a6 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
