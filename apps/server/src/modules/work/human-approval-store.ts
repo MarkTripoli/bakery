@@ -509,11 +509,13 @@ async function wakeRunWaitingOnApproval(
   const live = await transaction.query<{ version: number }>(
     `select version from bakery.workflow_runs
       where organization_id = $1 and id = $2
-        and status in ('queued', 'running')`,
+        and status in ('queued', 'running')
+      for update`,
     [input.organizationId, input.runId],
   );
   const run = live.rows[0];
   if (run === undefined) return;
+  const nextVersion = run.version + 1;
   await appendDomainEvent(transaction, {
     organizationId: input.organizationId,
     applicationId: input.applicationId,
@@ -522,11 +524,21 @@ async function wakeRunWaitingOnApproval(
     conversationId: input.conversationId,
     eventType: "run.requested",
     aggregateId: input.runId,
-    aggregateVersion: run.version,
+    aggregateVersion: nextVersion,
     payload: { runId: input.runId },
     traceId: input.traceId,
     outboxDeliveryKey: `run:${input.runId}:approval:${input.approvalId}`,
   });
+  const bumped = await transaction.query<{ version: number }>(
+    `update bakery.workflow_runs
+        set updated_at = clock_timestamp(), version = version + 1
+      where organization_id = $1 and id = $2
+      returning version`,
+    [input.organizationId, input.runId],
+  );
+  if (bumped.rows[0]?.version !== nextVersion) {
+    throw new Error("WORKFLOW_APPROVAL_WAKE_CONFLICT");
+  }
 }
 
 async function stepContinuesOnRequestChanges(

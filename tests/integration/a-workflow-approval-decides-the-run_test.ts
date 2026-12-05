@@ -138,6 +138,7 @@ async function startAtTheSignOff(
        where organization_id = ${fx.organizationId} and run_id = ${run.id}
          and step_key = ${signoff.stepKey}`)[0];
   return {
+    call,
     engine,
     owner,
     run,
@@ -210,6 +211,75 @@ Deno.test("a sign-off waiting inside a run survives a server restart, and the sa
        where organization_id = ${fx.organizationId} and task_id = ${at.taskId}`;
     assertEquals(runs[0].n, 1);
     await engine.releaseEngineOwner(owner);
+  } finally {
+    await fx.close();
+  }
+});
+
+Deno.test("a run with two sign-offs takes both approvals and goes on past each", async () => {
+  const fx = await openCoordinationFixture();
+  try {
+    const twoSignOffs = {
+      ...spec,
+      name: "two-sign-offs",
+      steps: [{
+        id: "flow",
+        steps: [
+          { id: "first", uses: "workflow.noop", with: {} },
+          {
+            id: "signoff",
+            uses: "human.approval",
+            with: { prompt: "Ship it?" },
+          },
+          {
+            id: "second",
+            uses: "human.approval",
+            with: { prompt: "Really ship it?" },
+          },
+          { id: "after", uses: "workflow.noop", with: {} },
+        ],
+      }],
+    };
+    const { workflowVersionId } = await fx.publishWorkflowVersion(twoSignOffs);
+    const at = await startAtTheSignOff(fx, workflowVersionId);
+    await at.decide("approve");
+    assertEquals(
+      await at.engine.completeApprovalWait(at.signoff, at.owner),
+      true,
+    );
+    const second = await at.engine.findNext(at.run.id, at.owner);
+    assert(second, "the run reaches the second sign-off");
+    assert(second.stepKey.endsWith("second"), second.stepKey);
+    const waiting = await fx.owner`
+      select dispatch #>> '{wait,approvalId}' as approval_id
+        from bakery.run_steps
+       where organization_id = ${fx.organizationId} and run_id = ${at.run.id}
+         and step_key = ${second.stepKey}`;
+    const secondApprovalId = waiting[0].approval_id as string;
+    assert(secondApprovalId, "the second wait pins its own approval");
+    const listed = await at.call(
+      "GET",
+      `/v1/approvals?taskId=${at.taskId}&limit=100`,
+    );
+    const listText = await listed.text();
+    assertEquals(listed.status, 200, listText);
+    const approval = (JSON.parse(listText) as { items: Approval[] }).items
+      .find((item) => item.id === secondApprovalId);
+    assert(approval, "the second sign-off is in the task's approvals");
+    const decided = await at.call(
+      "POST",
+      `/v1/approvals/${secondApprovalId}/decision`,
+      { decision: "approve", expectedVersion: approval.version },
+    );
+    assertEquals(decided.status, 200, await decided.text());
+    assertEquals(
+      await at.engine.completeApprovalWait(second, at.owner),
+      true,
+    );
+    const next = await at.engine.findNext(at.run.id, at.owner);
+    assert(next, "the run goes on past both sign-offs");
+    assert(next.stepKey.endsWith("after"), next.stepKey);
+    await at.engine.releaseEngineOwner(at.owner);
   } finally {
     await fx.close();
   }
