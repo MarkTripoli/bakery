@@ -7146,6 +7146,7 @@
   "library.editor.team.filled.agent": "Agent: {name}",
   "library.editor.team.filled.person": "Person: {name}",
   "library.editor.team.filled.step": "Step: {name}",
+  "library.editor.team.filled.stepCannotRun": "Can't run in a team yet. Make it an agent or a person.",
   "library.editor.team.filled.workflow": "Workflow: {name}",
   "library.editor.team.outlineSeat": "{seat}, {filled}",
   "library.editor.team.panel.seats": "Seats",

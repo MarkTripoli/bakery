@@ -186,6 +186,17 @@ export function filledBy(
   return say(translate, "library.editor.team.filled.agent", { name: agent });
 }
 
+export function cannotRunLine(
+  seat: TreeSeat,
+  translate: Say,
+): string | undefined {
+  return seat.workflow === undefined &&
+      seat.step.uses !== PERSON_SEAT_ACTION &&
+      seat.step.uses !== AGENT_SEAT_ACTION
+    ? say(translate, "library.editor.team.filled.stepCannotRun")
+    : undefined;
+}
+
 export function handsToLine(
   route: TreeRoute,
   seat: TreeSeat,

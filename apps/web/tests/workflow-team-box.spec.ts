@@ -8,6 +8,8 @@ registerPageHealth(test);
 const WORKFLOW = definition(10, "Draft and review", { activeVersionId: null });
 const NOTICE =
   "Runs can't start this team yet. Make each seat an agent or a person.";
+const CANNOT_RUN = "Can't run in a team yet. Make it an agent or a person.";
+const onCanvas = (page: Page) => page.viewportSize()!.width > 700;
 const WRITER = {
   id: "writer",
   name: "Writer",
@@ -137,12 +139,14 @@ for (const width of [820, 1024]) {
 test("a team of agent seats carries no notice", async ({ page }) => {
   await editor(page, "agent.freeform");
   await expect(page.getByText(NOTICE)).toHaveCount(0);
+  await expect(page.getByText(CANNOT_RUN)).toHaveCount(0);
   await still(page, "team-box-agents");
 });
 
 test("a team with a person seat carries no notice", async ({ page }) => {
   await editor(page, "human.approval");
   await expect(page.getByText(NOTICE)).toHaveCount(0);
+  await expect(page.getByText(CANNOT_RUN)).toHaveCount(0);
   await still(page, "team-box-person");
 });
 
@@ -151,6 +155,14 @@ test("a team with a seat that is neither an agent nor a person says runs cannot 
   await expect(page.getByText(NOTICE).first()).toBeVisible();
   await expect(page.getByText(/Step: Write the task brief/).first())
     .toBeVisible();
+  if (onCanvas(page)) {
+    const reviewer = page.locator("[data-seat='reviewer']").locator(
+      "visible=true",
+    ).first();
+    await expect(reviewer).toContainText(CANNOT_RUN);
+    await expect(page.locator("[data-seat='writer']").first()).not
+      .toContainText(CANNOT_RUN);
+  }
   await still(page, "team-box-other-seat");
 });
 

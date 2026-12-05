@@ -32,6 +32,7 @@ import {
 import type { SuggestionMark } from "./suggested-edit.ts";
 import {
   type AgentName,
+  cannotRunLine,
   capacityInline,
   exitsLine,
   filledBy,
@@ -348,6 +349,9 @@ export function WorkflowDiagram(
           detail={
             <>
               {seat.id === route.entry ? startsHere : null}
+              {cannotRunLine(seat, say) === undefined
+                ? null
+                : <UI.Text variant="muted">{cannotRunLine(seat, say)}</UI.Text>}
               <UI.Text variant="muted">
                 {handsToLine(route, seat, say)}
               </UI.Text>
