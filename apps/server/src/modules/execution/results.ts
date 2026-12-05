@@ -497,26 +497,31 @@ export async function resultRoute(
             // here, so the rows a repair appends are in place before
             // finalizeRunStep rolls the run up. A refused report is returned,
             // not thrown, so its denied audit entry commits with the 422.
+            let ruling: object | null = null;
             if (jobRow.action === "review.independent") {
-              const denial = await finalizeOrDenyReview(transaction, {
+              const reviewed = await finalizeOrDenyReview(transaction, {
                 attempt,
                 identity,
                 jobId: attempt.job_id,
                 resultPayload,
                 metadata,
               });
-              if (denial) return { denied: denial };
+              if (reviewed.denied) return { denied: reviewed.denied };
+              ruling = reviewed.ruling;
             }
+            const written = await withServerWrittenDocument(transaction, {
+              attempt,
+              identity,
+              action: jobRow.action,
+              resultPayload,
+              tokenHash: leaseTokenHash,
+              fence: resultInput.fence,
+            });
             stepResult = {
               ...stepResult,
-              result: await withServerWrittenDocument(transaction, {
-                attempt,
-                identity,
-                action: jobRow.action,
-                resultPayload,
-                tokenHash: leaseTokenHash,
-                fence: resultInput.fence,
-              }),
+              result: ruling === null
+                ? written
+                : { ...written as object, decision: ruling },
             };
           }
         }

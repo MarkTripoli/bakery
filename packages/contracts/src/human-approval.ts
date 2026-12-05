@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { deliveryStopEnding } from "./review-evidence.ts";
 
 /**
  * People and endings (chapter 25 §9 and slice 9 of the one-engine design):
@@ -171,16 +172,9 @@ export const HumanApprovalOutputSchema = z.object({
 );
 export type HumanApprovalOutput = z.output<typeof HumanApprovalOutputSchema>;
 
-/**
- * Input of `workflow.stop`: the neutral action that ends a run on purpose with
- * a named outcome, as opposed to failing. The outcome is optional: a stop that
- * names none still ends the run, and `normalizeWorkflowStop` gives it
- * `DEFAULT_STOP_OUTCOME`, because asking for an explicit name where the reason
- * already explains the ending buys nothing.
- */
 export const WorkflowStopInputSchema = z.object({
   outcome: z.string().min(1).max(100).optional().describe(
-    "Name of the outcome this stop produces, for example cancelled_by_customer or nothing_to_do. It becomes the run's named outcome and is what a later step or a caller branches on. Omit it to end the run with the neutral outcome stopped.",
+    "Name of the outcome this stop produces, for example cancelled_by_customer or nothing_to_do. It becomes the run's named outcome and is what a later step or a caller branches on. Omit it to end the run with the neutral outcome stopped. The name from_decision takes the outcome and the sentence from the review decision reason given in reason.",
   ),
   reason: z.string().max(2000).optional().describe(
     "Optional human explanation recorded with the outcome, for whoever reads the run later.",
@@ -194,15 +188,16 @@ export const DEFAULT_STOP_OUTCOME = "stopped";
 
 export const DONE_STOP_OUTCOME = "done";
 
-/**
- * Input of `workflow.stop` with its default applied. A stop that names no
- * outcome still ends the run; it is not an error, because asking for an explicit
- * name where the reason already explains the ending buys nothing.
- *
- * `reason` is optional in the output, meaning absent rather than null when the
- * caller gave none, so it is omitted here instead of set to null.
- */
+export const FROM_DECISION_STOP_OUTCOME = "from_decision";
+
 export function normalizeWorkflowStop(input: WorkflowStopInput) {
+  if (input.outcome === FROM_DECISION_STOP_OUTCOME) {
+    const ending = deliveryStopEnding(input.reason);
+    if (ending === undefined) {
+      throw new Error("WORKFLOW_STOP_DECISION_UNKNOWN");
+    }
+    return { outcome: ending.outcome, reason: ending.sentence };
+  }
   return {
     outcome: input.outcome || DEFAULT_STOP_OUTCOME,
     ...(input.reason === undefined ? {} : { reason: input.reason }),

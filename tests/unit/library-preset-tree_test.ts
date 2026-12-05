@@ -74,6 +74,7 @@ Deno.test("a Deliver template draws its phase loop by name, and its repair block
       "Fix the review findings",
       "Check the fix",
       "Review the fix",
+      "Check the review result",
     ],
   );
   const coding = groups(treeOf(preset("fixed-coding-reviewed")).nodes);
@@ -97,12 +98,12 @@ Deno.test("every built-in draws every step it runs: none dropped, none unreadabl
   }
 });
 
-Deno.test("the row counts the cards the diagram draws: the Deliver templates are 11, 14, 17 and 17 (#429)", () => {
+Deno.test("the row counts the cards the diagram draws: the Deliver templates are 12, 15, 18 and 18 (#429)", () => {
   assertEquals(
     ["deliver-oneshot", "deliver-lean", "deliver-full", "deliver-prd"].map(
       (id) => treeOf(preset(id)).stepCount,
     ),
-    [11, 14, 17, 17],
+    [12, 15, 18, 18],
   );
 });
 

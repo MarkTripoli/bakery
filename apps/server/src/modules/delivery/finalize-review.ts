@@ -418,29 +418,28 @@ async function applyDecision(
 
 const REVIEW_RESULT_SAVEPOINT = "review_independent_result";
 
-/**
- * Runs `finalizeReview` so a refused report stays visible to an operator. The
- * finalizer runs inside a savepoint. When it refuses with a `StandardError`,
- * everything it wrote rolls back to the savepoint (no cycle, no finding, no
- * decision, no appended step) and one `delivery.review.record` audit entry with
- * outcome `denied` is appended. Its details are the problem code, the refusal
- * reason and the sub-reason, fixed strings of this module and of the pure
- * verifiers and never anything the worker sent.
- *
- * The refusal is returned, not thrown, so the caller can return it and let the
- * transaction commit that entry. The job, attempt and step stay as they were:
- * the lease expires and the attempt cap bounds retries, as for a refused check
- * report. Any other error is rethrown and rolls the whole transaction back.
- */
+export type ReviewFinalization = Readonly<
+  | { denied: StandardError }
+  | {
+    denied: null;
+    ruling: Pick<ReviewRecord, "decision" | "reason"> | null;
+  }
+>;
+
 export async function finalizeOrDenyReview(
   transaction: PgTransactionClient,
   input: FinalizeInput,
-): Promise<StandardError | null> {
+): Promise<ReviewFinalization> {
   await transaction.query(`savepoint ${REVIEW_RESULT_SAVEPOINT}`);
   try {
-    await finalizeReview(transaction, input);
+    const record = await finalizeReview(transaction, input);
     await transaction.query(`release savepoint ${REVIEW_RESULT_SAVEPOINT}`);
-    return null;
+    return {
+      denied: null,
+      ruling: record === null
+        ? null
+        : { decision: record.decision, reason: record.reason },
+    };
   } catch (error) {
     if (!(error instanceof StandardError)) throw error;
     await transaction.query(`rollback to savepoint ${REVIEW_RESULT_SAVEPOINT}`);
@@ -462,7 +461,7 @@ export async function finalizeOrDenyReview(
       },
     });
     if (inserted !== 1) throw new Error("REVIEW_DENIAL_AUDIT_INSERT_FAILED");
-    return error;
+    return { denied: error };
   }
 }
 

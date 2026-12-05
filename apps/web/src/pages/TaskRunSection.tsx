@@ -912,7 +912,7 @@ export function TaskRunSection(
               )
               : null}
           </UI.Inline>
-          {stop === null
+          {stop === null || stop.fromDecision
             ? null
             : (
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">

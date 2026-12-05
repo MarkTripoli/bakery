@@ -212,6 +212,7 @@ function presentation(
 
 const PLAN_GATE = '$input.gates == "plan"';
 const DOCUMENT_FACT_CHECKS: readonly RegExp[] = [
+  /^\$step\.[a-z_]+\.fix\.currentCandidate\.decision != "proceed"$/,
   /^\$step\.[a-z_]+\.outputs\.[a-z_]+\.facts\.phaseCount > 1$/,
   /^\$input\.gates == "none" && \$step\.[a-z_]+\.outputs\.review\.facts\.status == "changes"$/,
 ];
