@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "@std/assert";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { denoCacheDirectory } from "../helpers/deno-cache-directory.ts";
@@ -15,6 +20,11 @@ Deno.test({
     try {
       const token = join(base, "enrollment-token");
       await Deno.writeTextFile(token, "unused-token\n", { mode: 0o600 });
+      const stale = join(base, "state", "mcp-stdio", "0".repeat(64), "server");
+      await Deno.mkdir(dirname(stale), { recursive: true, mode: 0o700 });
+      await Deno.writeTextFile(stale, "left by an earlier launch\n", {
+        mode: 0o500,
+      });
       const worker = new Deno.Command("/usr/bin/bash", {
         args: ["scripts/run-worker.sh"],
         cwd: WORKER_ROOT,
@@ -49,6 +59,7 @@ Deno.test({
         }
         await worker.status;
         assertStringIncludes(printed, STARTED, await errors);
+        await assertRejects(() => Deno.stat(stale), Deno.errors.NotFound);
       } finally {
         clearTimeout(deadline);
         await errors;

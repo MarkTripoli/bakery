@@ -15,13 +15,11 @@ if [[ "${#worker_grants[@]}" -ne 5 || -z "${worker_grants[0]}" || -z "${worker_g
   echo "WORKER_LAUNCH_PERMISSIONS_INVALID" >&2
   exit 1
 fi
-if [[ -n "${BAKERY_WORKER_MCP_STDIO_PROGRAMS:-}" ]]; then
-  deno run --no-prompt \
-    "--allow-env=${worker_environment_names}" \
-    "--allow-read=${worker_grants[0]}" \
-    "--allow-write=${worker_grants[1]}" \
-    scripts/install-stdio-programs.ts
-fi
+deno run --no-prompt \
+  "--allow-env=${worker_environment_names}" \
+  "--allow-read=${worker_grants[0]}" \
+  "--allow-write=${worker_grants[1]}" \
+  scripts/install-stdio-programs.ts
 exec deno run \
   --no-prompt \
   --preload=src/cgroup-permission-preload.ts \
