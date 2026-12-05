@@ -507,6 +507,27 @@ Deno.test("a finished Claude thread shows its final answer once, as the result (
   }
 });
 
+Deno.test("consecutive stored stderr parts are one Output row and a blank one is dropped (#442 QA6)", () => {
+  const steps = archivedOutputSteps([
+    archivedRead("55555555-5555-4555-8555-555555555555", true, [
+      [{ channel: "stderr", text: "warn: slow disk\n" }],
+      [{ channel: "stderr", text: "warn: retrying\n" }],
+      [{ channel: "status", text: "running" }, {
+        channel: "stderr",
+        text: "\n",
+      }],
+    ]),
+    archivedRead("66666666-6666-4666-8666-666666666666", true, [
+      [{ channel: "stderr", text: "\n" }],
+    ]),
+  ]);
+  assertEquals(steps.map((step) => step.kind), ["output"]);
+  assertEquals(
+    steps[0].kind === "output" && steps[0].text,
+    "warn: slow disk\nwarn: retrying\n\n",
+  );
+});
+
 Deno.test("a stdout line that is not stream-json is one unreadable row (#442 M2)", () => {
   const steps = archivedOutputSteps([
     archivedRead("55555555-5555-4555-8555-555555555555", true, [[{

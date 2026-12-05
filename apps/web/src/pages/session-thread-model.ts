@@ -619,13 +619,17 @@ export function readAgentStream(stdout: string): AgentStreamReading {
   };
 }
 
-function joinedStdout(
+const JOINED_CHANNELS = new Set(["stdout", "stderr"]);
+
+function joinedStreams(
   parts: readonly Readonly<{ channel: string; text: string }>[],
 ): Readonly<{ channel: string; text: string }>[] {
   const joined: { channel: string; text: string }[] = [];
   for (const part of parts) {
     const previous = joined.at(-1);
-    if (part.channel === "stdout" && previous?.channel === "stdout") {
+    if (
+      JOINED_CHANNELS.has(part.channel) && previous?.channel === part.channel
+    ) {
       previous.text += part.text;
     } else {
       joined.push({ channel: part.channel, text: part.text });
@@ -640,6 +644,7 @@ function stepsOfPart(
   occurredAt: string,
 ): SessionStep[] {
   if (part.channel === "stderr") {
+    if (part.text.trim() === "") return [];
     return [{
       kind: "output",
       id,
@@ -689,7 +694,7 @@ export function archivedOutputSteps(
   return reads.flatMap((read) => {
     if (!read.stream.closed) return [];
     const occurredAt = read.stream.archivedAt ?? read.stream.createdAt;
-    return joinedStdout(
+    return joinedStreams(
       read.batches.flatMap((batch) =>
         batch.parts.filter((part) => part.channel !== "status")
       ),
