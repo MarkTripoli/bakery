@@ -162,7 +162,6 @@ type OpenOptions = {
   unreadable?: boolean;
   waitingFor?: { principalId: string; displayName: string }[];
   target?: (route: Route) => Promise<void>;
-  finished?: boolean;
 };
 
 async function open(page: Page, options: OpenOptions = {}): Promise<State> {
@@ -299,6 +298,9 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     ];
     await r.fulfill({ json: state.approvals[0] });
   });
+  if (options.target) {
+    await page.route(`**/v1/tasks/${id}/target`, options.target);
+  }
   const sockets: WebSocketRoute[] = [];
   const requests = new Map<WebSocketRoute, string>();
   let sequence = 1;
