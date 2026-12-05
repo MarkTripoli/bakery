@@ -732,6 +732,14 @@ async function loadRunStatus(
   return result.rows[0]?.status;
 }
 
+function upToWholeSeconds(milliseconds: number): number {
+  return Math.ceil(milliseconds / 1000) * 1000;
+}
+
+function hasEnded(runStatus: string | undefined): boolean {
+  return runStatus !== undefined && terminalStatuses[runStatus] === true;
+}
+
 function originalTraceId(row: Pick<LogicalRow, "originalTraceId">): string {
   if (!row.originalTraceId) throw new Error("WORKFLOW_ORIGINAL_TRACE_MISSING");
   return row.originalTraceId;
@@ -2493,8 +2501,11 @@ export function createBakeryPostgresWorkflowRepository(options: {
     },
     async readRunStatus(runId, owner) {
       return await withPgTransaction(options.database, async (transaction) => {
-        await requireEngineOwner(transaction, runId, owner);
-        return await loadRunStatus(transaction, runId);
+        const status = await loadRunStatus(transaction, runId);
+        if (!hasEnded(status)) {
+          await requireEngineOwner(transaction, runId, owner);
+        }
+        return status;
       });
     },
     async read(key, owner) {
@@ -3329,18 +3340,19 @@ export function createBakeryFixedWorkflow(options: {
           }
           if (durationWait !== null) {
             if (durationWait.remainingMs > 0) {
+              const sleepMs = upToWholeSeconds(durationWait.remainingMs);
               const stretched = await step.run(
                 `extend-engine-owner-for-wait-${checkpoint}`,
                 () =>
                   repository.renewEngineOwner({
                     ...requireOwnerValue(owner),
-                    leaseMs: durationWait.remainingMs + ownerLeaseMs,
+                    leaseMs: sleepMs + ownerLeaseMs,
                   }),
               );
               if (!stretched) throw new EngineOwnerLostError();
               await step.sleep(
                 `wait-for-duration-${checkpoint}-${key.stepKey}-${key.iteration}`,
-                `${durationWait.remainingMs}ms`,
+                `${sleepMs}ms`,
               );
               const restored = await step.run(
                 `renew-engine-owner-after-wait-${checkpoint}`,
