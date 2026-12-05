@@ -69,12 +69,23 @@ export type ApprovalRoute = {
   fromStepKey: string | null;
   targets: { name: string; title: string; exit: boolean }[];
   handoff: HumanApprovalHandoff | null;
+  deciders: { principalId: string; displayName: string }[];
 };
+
+export const ApprovalDecidersSchema = z.array(
+  z.object({
+    principalId: z.string().uuid().describe("UUID of the person."),
+    displayName: z.string().describe("The person's display name."),
+  }).strict().describe("One person who may take a team turn."),
+).max(10).describe(
+  "Who may take a team turn, as read from the approval's named audience.",
+);
 
 export function approvalRouteOf(
   stepKey: string | null,
   stored: unknown,
   handoff: unknown,
+  deciders: unknown = [],
 ): ApprovalRoute | undefined {
   const parsed = PersonSeatStepInputSchema.safeParse(stored);
   if (stepKey === null || !parsed.success) return undefined;
@@ -96,5 +107,6 @@ export function approvalRouteOf(
       ...route.handsTo.filter((name) => ends.has(name)),
     ].map((name) => ({ name, title: seatTitle(name), exit: ends.has(name) })),
     handoff: chosen.success ? chosen.data : null,
+    deciders: ApprovalDecidersSchema.safeParse(deciders ?? []).data ?? [],
   };
 }

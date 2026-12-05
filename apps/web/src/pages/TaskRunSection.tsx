@@ -25,7 +25,7 @@ import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useAccessRefusal, useGuestRole } from "../app/no-access.tsx";
-import { formatDate } from "@bakery/i18n";
+import { formatDate, formatList } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { ReferenceLink } from "../app/ReferenceLink.tsx";
@@ -498,7 +498,16 @@ export function TaskRunSection(
     if (seatLabel !== null && online && waitingOnOthers) {
       return (
         <UI.Text data-placement="line">
-          {t("tasks.seatHandover.waitingOthers", { step: seatLabel })}
+          {seatRoute !== null && seatRoute.deciders.length > 0
+            ? t("tasks.seatHandover.waitingFor", {
+              step: seatLabel,
+              person: formatList(
+                seatRoute.deciders.map((person) => person.displayName),
+                locale,
+                { type: "disjunction" },
+              ),
+            })
+            : t("tasks.seatHandover.waitingOthers", { step: seatLabel })}
         </UI.Text>
       );
     }

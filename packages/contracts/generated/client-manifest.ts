@@ -108915,6 +108915,31 @@ export const clientManifest = {
                 }
               ],
               "description": "ApprovalRoute.handoff may be null in this transport value."
+            },
+            "deciders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "principalId": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "UUID of the person."
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The person's display name in this organization."
+                  }
+                },
+                "required": [
+                  "principalId",
+                  "displayName"
+                ],
+                "additionalProperties": false,
+                "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task. Each array item follows this format."
+              },
+              "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
             }
           },
           "required": [
@@ -108926,7 +108951,8 @@ export const clientManifest = {
             "fromSummary",
             "fromStepKey",
             "targets",
-            "handoff"
+            "handoff",
+            "deciders"
           ],
           "additionalProperties": false
         },
@@ -109839,6 +109865,31 @@ export const clientManifest = {
                       }
                     ],
                     "description": "ApprovalRoute.handoff may be null in this transport value."
+                  },
+                  "deciders": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "principalId": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "UUID of the person."
+                        },
+                        "displayName": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "The person's display name in this organization."
+                        }
+                      },
+                      "required": [
+                        "principalId",
+                        "displayName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task. Each array item follows this format."
+                    },
+                    "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
                   }
                 },
                 "required": [
@@ -109850,7 +109901,8 @@ export const clientManifest = {
                   "fromSummary",
                   "fromStepKey",
                   "targets",
-                  "handoff"
+                  "handoff",
+                  "deciders"
                 ],
                 "additionalProperties": false
               },

@@ -9300,5 +9300,6 @@
   "tasks.seatHandover.seeWrote": "⟪See what {seat} wrote⟫",
   "tasks.seatHandover.waitingYou": "⟪{step}: waiting for you⟫",
   "tasks.seatHandover.waitingOthers": "⟪{step}: waiting for a person on this task⟫",
-  "tasks.seatHandover.takeTurn": "⟪Take your turn⟫"
+  "tasks.seatHandover.takeTurn": "⟪Take your turn⟫",
+  "tasks.seatHandover.waitingFor": "⟪{step}: waiting for {person}⟫"
 }

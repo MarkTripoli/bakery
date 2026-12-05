@@ -278251,6 +278251,31 @@
                     }
                   ],
                   "description": "ApprovalRoute.handoff may be null in this transport value."
+                },
+                "deciders": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "principalId": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "UUID of the person."
+                      },
+                      "displayName": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "The person's display name in this organization."
+                      }
+                    },
+                    "required": [
+                      "principalId",
+                      "displayName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task. Each array item follows this format."
+                  },
+                  "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
                 }
               },
               "required": [
@@ -278262,7 +278287,8 @@
                 "fromSummary",
                 "fromStepKey",
                 "targets",
-                "handoff"
+                "handoff",
+                "deciders"
               ],
               "additionalProperties": false
             },
@@ -279171,6 +279197,31 @@
                           }
                         ],
                         "description": "ApprovalRoute.handoff may be null in this transport value."
+                      },
+                      "deciders": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "principalId": {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "UUID of the person."
+                            },
+                            "displayName": {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "The person's display name in this organization."
+                            }
+                          },
+                          "required": [
+                            "principalId",
+                            "displayName"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task. Each array item follows this format."
+                        },
+                        "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
                       }
                     },
                     "required": [
@@ -279182,7 +279233,8 @@
                       "fromSummary",
                       "fromStepKey",
                       "targets",
-                      "handoff"
+                      "handoff",
+                      "deciders"
                     ],
                     "additionalProperties": false
                   },
@@ -319607,6 +319659,31 @@
                 }
               ],
               "description": "ApprovalRoute.handoff may be null in this transport value."
+            },
+            "deciders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "principalId": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "UUID of the person."
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The person's display name in this organization."
+                  }
+                },
+                "required": [
+                  "principalId",
+                  "displayName"
+                ],
+                "additionalProperties": false,
+                "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task. Each array item follows this format."
+              },
+              "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
             }
           },
           "required": [
@@ -319618,10 +319695,33 @@
             "fromSummary",
             "fromStepKey",
             "targets",
-            "handoff"
+            "handoff",
+            "deciders"
           ],
           "additionalProperties": false,
           "description": "One person's turn in a team: the seat, the work handed in and the places it may go next."
+        },
+        "ApprovalDecider": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "principalId": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "UUID of the person."
+            },
+            "displayName": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The person's display name in this organization."
+            }
+          },
+          "required": [
+            "principalId",
+            "displayName"
+          ],
+          "additionalProperties": false,
+          "description": "One person who may take a team turn."
         },
         "ApprovalRouteTarget": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -537575,6 +537675,31 @@
                 }
               ],
               "description": "ApprovalRoute.handoff may be null in this transport value."
+            },
+            "deciders": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "principalId": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "UUID of the person."
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The person's display name in this organization."
+                  }
+                },
+                "required": [
+                  "principalId",
+                  "displayName"
+                ],
+                "additionalProperties": false,
+                "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task. Each array item follows this format."
+              },
+              "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
             }
           },
           "required": [
@@ -537586,7 +537711,8 @@
             "fromSummary",
             "fromStepKey",
             "targets",
-            "handoff"
+            "handoff",
+            "deciders"
           ],
           "additionalProperties": false
         },
@@ -538499,6 +538625,31 @@
                       }
                     ],
                     "description": "ApprovalRoute.handoff may be null in this transport value."
+                  },
+                  "deciders": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "principalId": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "UUID of the person."
+                        },
+                        "displayName": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "The person's display name in this organization."
+                        }
+                      },
+                      "required": [
+                        "principalId",
+                        "displayName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task. Each array item follows this format."
+                    },
+                    "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
                   }
                 },
                 "required": [
@@ -538510,7 +538661,8 @@
                   "fromSummary",
                   "fromStepKey",
                   "targets",
-                  "handoff"
+                  "handoff",
+                  "deciders"
                 ],
                 "additionalProperties": false
               },
@@ -578999,6 +579151,31 @@
             }
           ],
           "description": "ApprovalRoute.handoff may be null in this transport value."
+        },
+        "deciders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "principalId": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "UUID of the person."
+              },
+              "displayName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The person's display name in this organization."
+              }
+            },
+            "required": [
+              "principalId",
+              "displayName"
+            ],
+            "additionalProperties": false,
+            "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task. Each array item follows this format."
+          },
+          "description": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
         }
       },
       "required": [
@@ -579010,10 +579187,33 @@
         "fromSummary",
         "fromStepKey",
         "targets",
-        "handoff"
+        "handoff",
+        "deciders"
       ],
       "additionalProperties": false,
       "description": "One person's turn in a team: the seat, the work handed in and the places it may go next."
+    },
+    "ApprovalDecider": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "principalId": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "UUID of the person."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The person's display name in this organization."
+        }
+      },
+      "required": [
+        "principalId",
+        "displayName"
+      ],
+      "additionalProperties": false,
+      "description": "One person who may take a team turn."
     },
     "ApprovalRouteTarget": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

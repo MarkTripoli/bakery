@@ -1433,6 +1433,7 @@ export type ContractOutputName =
   | "Application"
   | "ApplicationRepositoryRole"
   | "Approval"
+  | "ApprovalDecider"
   | "ApprovalRoute"
   | "ApprovalRouteHandoff"
   | "ApprovalRouteTarget"

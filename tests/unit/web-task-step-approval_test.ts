@@ -139,6 +139,7 @@ function seatRoute(deciding: boolean) {
       { name: "writer", title: "Writer", exit: false },
     ],
     handoff: null,
+    deciders: [],
   };
 }
 

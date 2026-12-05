@@ -9300,5 +9300,6 @@
   "tasks.seatHandover.seeWrote": "⟦Šëë ŵĥàŧ {seat} ŵŕôŧë ŧëšŧŧ⟧",
   "tasks.seatHandover.waitingYou": "⟦{step}: ŵàïŧïñĝ ƒôŕ ÿôû ŧëšŧ ç⟧",
   "tasks.seatHandover.waitingOthers": "⟦{step}: ŵàïŧïñĝ ƒôŕ à þëŕšôñ ôñ ŧĥïš ŧàšķ ŧëšŧ çôþÿ ŧë⟧",
-  "tasks.seatHandover.takeTurn": "⟦Ŧàķë ÿôûŕ ŧûŕñ ŧë⟧"
+  "tasks.seatHandover.takeTurn": "⟦Ŧàķë ÿôûŕ ŧûŕñ ŧë⟧",
+  "tasks.seatHandover.waitingFor": "⟦{step}: ŵàïŧïñĝ ƒôŕ {person} ŧëšŧ çô⟧"
 }

@@ -116,11 +116,25 @@ Deno.test("the approval read lists seats, then exits, with what came in", () => 
       { name: "done", title: "Done", exit: true },
     ],
     handoff: null,
+    deciders: [],
   });
   assertEquals(
     approvalRouteOf("team@2.reviewer", stored, { to: "done", summary: "Ok." })
       ?.handoff,
     { to: "done", summary: "Ok." },
+  );
+  const dana = {
+    principalId: "00000000-0000-4000-8000-000000000070",
+    displayName: "Dana Reyes",
+  };
+  assertEquals(
+    approvalRouteOf("team@2.reviewer", stored, null, [dana])?.deciders,
+    [dana],
+  );
+  assertEquals(
+    approvalRouteOf("team@2.reviewer", stored, null, [{ displayName: "x" }])
+      ?.deciders,
+    [],
   );
 });
 

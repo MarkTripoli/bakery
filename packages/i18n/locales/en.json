@@ -4003,6 +4003,7 @@
   "tasks.conversation.plan.deciding": "Recording your decision…",
   "tasks.seatHandover.seeWrote": "See what {seat} wrote",
   "tasks.seatHandover.waitingYou": "{step}: waiting for you",
+  "tasks.seatHandover.waitingFor": "{step}: waiting for {person}",
   "tasks.seatHandover.waitingOthers": "{step}: waiting for a person on this task",
   "tasks.seatHandover.takeTurn": "Take your turn",
   "tasks.seatHandover.title": "Your turn as {seat}",

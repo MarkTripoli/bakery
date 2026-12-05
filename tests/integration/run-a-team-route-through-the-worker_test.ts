@@ -632,7 +632,12 @@ Deno.test({
         );
         assertEquals(listed.items.length, 1);
         const approval = listed.items[0]!;
-        assertEquals(approval.route, {
+        const { deciders, ...shape } = approval.route as {
+          deciders: { principalId: string; displayName: string }[];
+        };
+        assertEquals(deciders.length, 1);
+        assertEquals(deciders[0]!.displayName.length > 0, true);
+        assertEquals(shape, {
           seat: "reviewer",
           seatTitle: "Reviewer",
           deciding: false,

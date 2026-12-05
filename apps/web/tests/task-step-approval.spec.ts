@@ -754,6 +754,7 @@ const seatRoute = (over: Record<string, unknown> = {}) => ({
     { name: "writer", title: "Writer", exit: false },
   ],
   handoff: null,
+  deciders: [],
   ...over,
 });
 
@@ -827,6 +828,18 @@ test("someone else's person seat reads as waiting for a person", async ({ page }
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Take your turn" }))
     .toHaveCount(0);
+});
+
+test("someone else's person seat names who it is waiting for", async ({ page }) => {
+  await open(page, {
+    route: seatRoute({
+      deciders: [{ principalId: uuid(70), displayName: "Dana Reyes" }],
+    }),
+    teamSteps: true,
+    mayDecide: false,
+  });
+  await expect(page.getByText(/^Reviewer.*: waiting for Dana Reyes$/))
+    .toBeVisible();
 });
 
 test("on the first visit a person seat shows the task description", async ({ page }) => {

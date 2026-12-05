@@ -42811,7 +42811,8 @@
         "fromSummary",
         "fromStepKey",
         "targets",
-        "handoff"
+        "handoff",
+        "deciders"
       ],
       "fieldTypes": {
         "seat": "string",
@@ -42822,7 +42823,8 @@
         "fromSummary": "string|null",
         "fromStepKey": "string|null",
         "targets": "ApprovalRouteTarget[]",
-        "handoff": "ApprovalRouteHandoff|null"
+        "handoff": "ApprovalRouteHandoff|null",
+        "deciders": "ApprovalDecider[]"
       },
       "optionalFields": [],
       "nullableFields": [
@@ -42842,7 +42844,25 @@
         "fromSummary": "The previous seat's handover note, in full; null on the first visit.",
         "fromStepKey": "Run step key of the previous seat's visit, so a reader can list its documents; null on the first visit.",
         "targets": "Where the person may send the work, seats first in route order and then exits.",
-        "handoff": "The handoff the person chose, once decided; null while open."
+        "handoff": "The handoff the person chose, once decided; null while open.",
+        "deciders": "Who may take this turn: the active members of this organization the approval names, by name order, at most 10; empty when the approval is open to anyone on the task."
+      }
+    },
+    "ApprovalDecider": {
+      "fields": [
+        "principalId",
+        "displayName"
+      ],
+      "fieldTypes": {
+        "principalId": "string",
+        "displayName": "string"
+      },
+      "optionalFields": [],
+      "nullableFields": [],
+      "description": "One person who may take a team turn.",
+      "fieldDescriptions": {
+        "principalId": "UUID of the person.",
+        "displayName": "The person's display name in this organization."
       }
     },
     "ApprovalRouteTarget": {
