@@ -348,6 +348,16 @@ function forEachRoute(
   }
 }
 
+export function routeSeatIds(
+  document: WorkflowSemanticDocument,
+): ReadonlySet<string> {
+  const seats = new Set<string>();
+  forEachRoute(document.steps, [], (qualifiedId, route) => {
+    for (const seat of route.seats) seats.add(`${qualifiedId}.${seat.step.id}`);
+  });
+  return seats;
+}
+
 export function routeExits(
   document: WorkflowSemanticDocument,
 ): ReadonlyMap<string, ReadonlySet<string>> {

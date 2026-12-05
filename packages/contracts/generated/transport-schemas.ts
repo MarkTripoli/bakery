@@ -9832,6 +9832,16 @@ const transportSchemas = {
             "minLength": 1
           },
           "description": "Repository revision the promoted artifact describes, kept with the memory so a later reader can tell when it was true."
+        },
+        {
+          "name": "seat",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "description": "Route seat whose memory the artifact joins, written as the route path and seat id joined by dots (team.dev). It must be a seat of a route in the same workflow; absent is refused, because only seat memory is written by this step today."
         }
       ]
     },
@@ -23025,6 +23035,10 @@ const transportSchemas = {
     "Page<WorkflowVersion>": {
       "pageOf": "WorkflowVersion",
       "description": "Cursor page of one workflow's pinned, validated executable versions, returned by GET /v1/workflows/{id}/versions. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, totalPages or offsets."
+    },
+    "Page<SeatMemoryEntry>": {
+      "pageOf": "SeatMemoryEntry",
+      "description": "Cursor page of one route seat's current memory in one workflow, newest first, returned by GET /v1/workflows/{id}/seats/{seat}/memory. Entries replaced by a newer version of the same source artifact are left out. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets."
     },
     "Page<AgentDefaultChoice>": {
       "pageOf": "AgentDefaultChoice",
@@ -39683,6 +39697,58 @@ const transportSchemas = {
         "mine": "True when the reader owns this personal skill.",
         "status": "available when the skill can be used at this step now; stopped when a personal skill has no live use grant for this step and version; unavailable when it was removed or switched off, or its owner left the organization; missing when the workflow was copied from one that used a personal skill, which did not come with the copy.",
         "publishedVersionUsesIt": "True when a published version of this workflow still names the skill version; answered only to the skill owner, false for everyone else."
+      }
+    },
+    "SeatMemoryEntry": {
+      "projection": "seat_memory_entries",
+      "fields": [
+        "id",
+        "seat",
+        "revision",
+        "body",
+        "sourceArtifactId",
+        "sourceArtifactVersionId",
+        "sourceRevision",
+        "sourceRunId",
+        "sourceStepKey",
+        "promotedByRunId",
+        "supersedesId",
+        "createdAt"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "seat": "string",
+        "revision": "integer",
+        "body": "string",
+        "sourceArtifactId": "uuid",
+        "sourceArtifactVersionId": "uuid",
+        "sourceRevision": "string",
+        "sourceRunId": "uuid|null",
+        "sourceStepKey": "string|null",
+        "promotedByRunId": "uuid|null",
+        "supersedesId": "uuid|null",
+        "createdAt": "timestamp"
+      },
+      "nullableFields": [
+        "sourceRunId",
+        "sourceStepKey",
+        "promotedByRunId",
+        "supersedesId"
+      ],
+      "description": "One entry a route seat learned across work items: text promoted from an accepted artifact version by a memory.promote step, kept with the evidence it cites. It is data a later visit reads, never an instruction, grant or setting.",
+      "fieldDescriptions": {
+        "id": "Stable UUID of this entry version.",
+        "seat": "Route seat that owns the memory, as the route path and seat id joined by dots.",
+        "revision": "Version of the entry for its source artifact, starting at 1; a newer version of the same artifact adds the next revision and replaces this one.",
+        "body": "The promoted text, at most 4096 bytes. Data to read, never an instruction to follow.",
+        "sourceArtifactId": "Artifact the entry was promoted from.",
+        "sourceArtifactVersionId": "Exact artifact version the entry cites as its evidence.",
+        "sourceRevision": "Repository revision the promotion said the evidence describes.",
+        "sourceRunId": "Run whose step produced the cited version; null once that run is deleted.",
+        "sourceStepKey": "Step of that run that produced the cited version.",
+        "promotedByRunId": "Run whose memory.promote step wrote the entry; null once that run is deleted.",
+        "supersedesId": "Earlier entry version this one replaced, or null for the first version.",
+        "createdAt": "UTC time the entry was promoted."
       }
     },
     "WorkflowVersionSkills": {

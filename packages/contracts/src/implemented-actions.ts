@@ -578,6 +578,7 @@ export const WorkflowImplementedAction = Object.freeze(
     WorkflowVersionsList: "workflowVersions.list",
     WorkflowVersionsGet: "workflowVersions.get",
     WorkflowVersionsSkills: "workflowVersions.skills",
+    SeatMemoryList: "seatMemory.list",
     WorkflowVersionsCreate: "workflowVersions.create",
     WorkflowVersionsUpdate: "workflowVersions.update",
     WorkflowVersionsPublish: "workflowVersions.publish",
@@ -1208,6 +1209,7 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     CoordinationSplit: "coordination.split",
     PeopleTag: "people.tag",
     ArtifactPublish: "artifact.publish",
+    MemoryPromote: "memory.promote",
   } as const satisfies Record<string, WorkflowActionName>,
 );
 
@@ -1229,6 +1231,7 @@ export const ENGINE_SETTLED_STEP_ACTIONS = Object.freeze(
     WorkflowRuntimeImplementedAction.CoordinationSplit,
     WorkflowRuntimeImplementedAction.PeopleTag,
     WorkflowRuntimeImplementedAction.ArtifactPublish,
+    WorkflowRuntimeImplementedAction.MemoryPromote,
   ] as const,
 );
 

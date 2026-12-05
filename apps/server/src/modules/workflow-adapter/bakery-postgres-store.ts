@@ -82,6 +82,7 @@ import {
   type LogicalInvocationKey,
 } from "./invocation-contract.ts";
 import { chooseStepFacts } from "../knowledge/step-facts.ts";
+import { chooseSeatMemory, seatOfStepKey } from "../knowledge/seat-memory.ts";
 import { type AuthoritativeState, decideResume } from "./resume-decision.ts";
 import {
   recordNotesDelivered,
@@ -2744,6 +2745,35 @@ export function createBakeryPostgresWorkflowRepository(options: {
                 row.runId,
                 row.runStepId,
                 JSON.stringify(stepFacts),
+              ],
+            );
+          }
+        }
+        const seat = planDispatch === undefined
+          ? null
+          : seatOfStepKey(row.runSnapshot, row.stepKey);
+        if (seat !== null) {
+          const workflow = await transaction.query<{ workflowId: string }>(
+            `select workflow_id as "workflowId" from bakery.workflow_versions
+              where organization_id = $1 and id = $2`,
+            [row.organizationId, row.workflowVersionId],
+          );
+          const workflowId = workflow.rows[0]?.workflowId;
+          if (workflowId !== undefined) {
+            const seatMemory = await chooseSeatMemory(transaction, {
+              organizationId: row.organizationId,
+              workflowId,
+              seat,
+            });
+            await transaction.query(
+              `update bakery.run_steps
+                  set dispatch = dispatch || jsonb_build_object('seatMemory', $4::jsonb)
+                where organization_id = $1 and run_id = $2 and id = $3`,
+              [
+                row.organizationId,
+                row.runId,
+                row.runStepId,
+                JSON.stringify(seatMemory),
               ],
             );
           }

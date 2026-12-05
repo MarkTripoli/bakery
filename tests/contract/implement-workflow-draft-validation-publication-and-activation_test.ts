@@ -291,6 +291,7 @@ const implementedWorkflowActions = [
   "definitionPublishGrants.delete",
   "packages.export",
   "packages.import",
+  "seatMemory.list",
   "workflowActivations.create",
   "workflowDefinitionProposalDecisions.create",
   "workflowDefinitionProposals.get",

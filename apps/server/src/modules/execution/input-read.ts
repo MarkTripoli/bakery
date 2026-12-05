@@ -398,9 +398,11 @@ export async function inputReadRoute(
       const run = await transaction.query<{
         run_id: string;
         facts: unknown;
+        seat_memory: unknown;
       }>(
         `select step.run_id,
-                step.dispatch -> 'facts' as facts
+                step.dispatch -> 'facts' as facts,
+                step.dispatch -> 'seatMemory' as seat_memory
            from bakery.jobs job
            join bakery.run_steps step
              on step.organization_id = job.organization_id
@@ -510,7 +512,8 @@ export async function inputReadRoute(
       await reassertAttempt(claimed);
 
       const facts = readRecordedFacts(run.rows[0]?.facts);
-      return { attemptId, runId, inputs: items, files, facts };
+      const seatMemory = readRecordedSeatMemory(run.rows[0]?.seat_memory);
+      return { attemptId, runId, inputs: items, files, facts, seatMemory };
     },
   );
   return jsonResponse(result, 200);
@@ -594,6 +597,50 @@ function readRecordedFacts(
     facts.push({ wording, recordedAt });
   }
   return { facts, omitted };
+}
+
+type RecordedSeatMemoryEntry = {
+  entryId: string;
+  sourceArtifactVersionId: string;
+  wording: string;
+  recordedAt: string;
+};
+
+function readRecordedSeatMemoryEntry(
+  entry: unknown,
+): RecordedSeatMemoryEntry | null {
+  if (entry === null || typeof entry !== "object") return null;
+  const { entryId, sourceArtifactVersionId, wording, recordedAt } =
+    entry as Record<string, unknown>;
+  return typeof entryId === "string" &&
+      typeof sourceArtifactVersionId === "string" &&
+      typeof wording === "string" && typeof recordedAt === "string"
+    ? { entryId, sourceArtifactVersionId, wording, recordedAt }
+    : null;
+}
+
+function readRecordedSeatMemory(
+  recorded: unknown,
+): {
+  seat: string;
+  entries: RecordedSeatMemoryEntry[];
+  omitted: number;
+} | null {
+  if (recorded === null || typeof recorded !== "object") return null;
+  const { seat, entries, omitted } = recorded as Record<string, unknown>;
+  if (
+    typeof seat !== "string" || !Array.isArray(entries) ||
+    typeof omitted !== "number"
+  ) {
+    return null;
+  }
+  return {
+    seat,
+    entries: entries.map(readRecordedSeatMemoryEntry).filter((
+      entry,
+    ): entry is RecordedSeatMemoryEntry => entry !== null),
+    omitted,
+  };
 }
 
 function digits(value: number | string): string {

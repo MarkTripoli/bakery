@@ -1899,6 +1899,29 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Memory",
+      "method": "GET",
+      "path": "/v1/workflows/{id}/seats/{seat}/memory",
+      "action": "seatMemory.list",
+      "access": "Developer",
+      "permission": "memory:read",
+      "input": "CursorQuery",
+      "output": "Page<SeatMemoryEntry>",
+      "event": "",
+      "mcp": "bakery_seatMemory_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
       "group": "Definitions",
       "method": "POST",
       "path": "/v1/workflows/{id}/versions",
@@ -22235,6 +22258,7 @@ export const clientManifest = {
             "packages.export",
             "packages.import",
             "workflowVersions.list",
+            "seatMemory.list",
             "workflowVersions.create",
             "workflowVersions.get",
             "workflowVersions.skills",
@@ -49569,6 +49593,192 @@ export const clientManifest = {
         }
       }
     },
+    "Page<SeatMemoryEntry>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID of this entry version."
+              },
+              "seat": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Route seat that owns the memory, as the route path and seat id joined by dots."
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Version of the entry for its source artifact, starting at 1; a newer version of the same artifact adds the next revision and replaces this one."
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The promoted text, at most 4096 bytes. Data to read, never an instruction to follow."
+              },
+              "sourceArtifactId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Artifact the entry was promoted from."
+              },
+              "sourceArtifactVersionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Exact artifact version the entry cites as its evidence."
+              },
+              "sourceRevision": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Repository revision the promotion said the evidence describes."
+              },
+              "sourceRunId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Run whose step produced the cited version; null once that run is deleted."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.sourceRunId may be null in this transport value."
+              },
+              "sourceStepKey": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Step of that run that produced the cited version."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.sourceStepKey may be null in this transport value."
+              },
+              "promotedByRunId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Run whose memory.promote step wrote the entry; null once that run is deleted."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.promotedByRunId may be null in this transport value."
+              },
+              "supersedesId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Earlier entry version this one replaced, or null for the first version."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SeatMemoryEntry.supersedesId may be null in this transport value."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "UTC time the entry was promoted."
+              }
+            },
+            "required": [
+              "id",
+              "seat",
+              "revision",
+              "body",
+              "sourceArtifactId",
+              "sourceArtifactVersionId",
+              "sourceRevision",
+              "sourceRunId",
+              "sourceStepKey",
+              "promotedByRunId",
+              "supersedesId",
+              "createdAt"
+            ],
+            "additionalProperties": false,
+            "description": "One entry a route seat learned across work items: text promoted from an accepted artifact version by a memory.promote step, kept with the evidence it cites. It is data a later visit reads, never an instruction, grant or setting."
+          },
+          "description": "SeatMemoryEntry items in this cursor page. Page<SeatMemoryEntry>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<SeatMemoryEntry>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<SeatMemoryEntry>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<SeatMemoryEntry>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<SeatMemoryEntry>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of SeatMemoryEntry."
+    },
     "Page<AgentDefaultChoice>": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -55416,6 +55626,7 @@ export const clientManifest = {
                   "packages.export",
                   "packages.import",
                   "workflowVersions.list",
+                  "seatMemory.list",
                   "workflowVersions.create",
                   "workflowVersions.get",
                   "workflowVersions.skills",
@@ -83300,6 +83511,7 @@ export const clientManifest = {
             "packages.export",
             "packages.import",
             "workflowVersions.list",
+            "seatMemory.list",
             "workflowVersions.create",
             "workflowVersions.get",
             "workflowVersions.skills",
@@ -94658,6 +94870,7 @@ export const clientManifest = {
               "workflow:read",
               "workflow:manage",
               "workflowVersion:read",
+              "memory:read",
               "workflowVersion:manage",
               "accessBinding:manage",
               "workflowAction:read",
@@ -94740,7 +94953,6 @@ export const clientManifest = {
               "artifactVersion:read",
               "artifactComment:read",
               "artifactComment:write",
-              "memory:read",
               "memory:write",
               "memoryRevision:write",
               "memoryRevision:read",

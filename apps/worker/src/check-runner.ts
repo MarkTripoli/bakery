@@ -773,6 +773,7 @@ async function executeCheck(
           outputs: [],
           facts: slice.facts?.facts ?? [],
           factsOmitted: slice.facts?.omitted ?? 0,
+          seatMemory: slice.seatMemory ?? null,
           contextDir: layout.context,
           outputDir: layout.home,
         },
