@@ -166,6 +166,35 @@ test("a team with a seat that is neither an agent nor a person says runs cannot 
   await still(page, "team-box-other-seat");
 });
 
+async function showOutline(page: Page) {
+  if (onCanvas(page)) {
+    await page.getByText("Outline", { exact: true }).click();
+  }
+  const outline = page.locator("[data-ui-region='workflow-outline']");
+  await expect(outline).toBeVisible();
+  return outline;
+}
+
+test("the outline says a seat that is neither an agent nor a person can't run in a team", async ({ page }) => {
+  await editor(page, "task.brief");
+  const outline = await showOutline(page);
+  const reviewer = outline.locator("[data-seat='reviewer']");
+  await expect(reviewer).toContainText("Step: Write the task brief");
+  await expect(reviewer.getByText(CANNOT_RUN)).toBeVisible();
+  await expect(outline.locator("[data-seat='writer']")).not.toContainText(
+    CANNOT_RUN,
+  );
+});
+
+for (const uses of ["agent.freeform", "human.approval"]) {
+  test(`the outline adds no can't-run line for a ${uses} seat`, async ({ page }) => {
+    await editor(page, uses);
+    const outline = await showOutline(page);
+    await expect(outline.locator("[data-seat='reviewer']")).toBeVisible();
+    await expect(outline.getByText(CANNOT_RUN)).toHaveCount(0);
+  });
+}
+
 test("a gated exit and seat read only after, on the box and in the side panel", async ({ page }) => {
   await editor(page, "agent.freeform", GATES);
   const outline = page.viewportSize()!.width <= 700;

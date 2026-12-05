@@ -135,6 +135,14 @@ const GROUP_ICON: Readonly<Partial<Record<GroupLabel, string>>> = {
   wait: "clock",
 };
 
+function cannotRunText(
+  seat: Parameters<typeof cannotRunLine>[0],
+  say: Say,
+): ReactNode {
+  const line = cannotRunLine(seat, say);
+  return line === undefined ? null : <UI.Text variant="muted">{line}</UI.Text>;
+}
+
 export function WorkflowDiagram(
   {
     addAfter,
@@ -349,9 +357,7 @@ export function WorkflowDiagram(
           detail={
             <>
               {seat.id === route.entry ? startsHere : null}
-              {cannotRunLine(seat, say) === undefined
-                ? null
-                : <UI.Text variant="muted">{cannotRunLine(seat, say)}</UI.Text>}
+              {cannotRunText(seat, say)}
               <UI.Text variant="muted">
                 {handsToLine(route, seat, say)}
               </UI.Text>
@@ -840,6 +846,7 @@ export function WorkflowDiagram(
                   {capacityInline(seat, say) === undefined
                     ? null
                     : ` · ${capacityInline(seat, say)}`}
+                  {cannotRunText(seat, say)}
                 </>
               }
               title={translate("library.editor.team.outlineSeat" as never, {
