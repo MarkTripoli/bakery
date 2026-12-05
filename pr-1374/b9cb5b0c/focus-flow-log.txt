@@ -1,0 +1,21 @@
+REC 3.4s approval
+REC 5.0s approved
+REC 8.0s choice shown 5 ms after Completed
+REC 8.1s choose
+REC 10.0s access changed: view
+REC 10.1s refused
+REC 11.7s access changed: edit
+REC 26.7s returned to the tab
+REC 26.9s the returned choices have focus
+REC 26.9s back-without-reload
+REC 28.8s access changed: view2
+REC 31.1s reloaded
+REC 33.0s access changed: edit2
+REC 35.6s allowed
+REC 51.4s server answered 200, reply dropped
+REC 51.4s reply-lost
+REC 53.9s typing in the message box
+REC 54.0s returned to the tab
+REC 54.6s saved line shown
+REC 56.6s focus stayed in the message box
+REC 56.6s saved
