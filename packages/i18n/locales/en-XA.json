@@ -9497,5 +9497,10 @@
   "files.runs.one": "⟦Ŕûñ {number, number} ŧëšŧ⟧",
   "tasks.delivery.now.stopped.verdict.title": "⟦Ŧĥë ŕëṽïëŵ àšķëð ƒôŕ çĥàñĝëš ŧëšŧ çô⟧",
   "tasks.delivery.now.stopped.verdict.body": "⟦Ŧĥë ŕëṽïëŵ ôƒ ŧĥë ƀûïļŧ ŵôŕķ àšķëð ƒôŕ çĥàñĝëš, šô ïŧ çàñ'ŧ ɱëŕĝë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "tasks.delivery.now.stopped.verdict.next": "⟦Ŕëàð ŧĥë ŕëṽïëŵ, ŧĥëñ šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
+  "tasks.delivery.now.stopped.verdict.next": "⟦Ŕëàð ŧĥë ŕëṽïëŵ, ŧĥëñ šëñð à ɱëššàĝë ŵïŧĥ Àšķ àĝëñŧ ŧô šŧàŕŧ à ñëŵ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.timeline.step.outlineReviewCheck": "⟦Çĥëçķ ŧĥë ôûŧļïñë ŕëṽïëŵ ŧëšŧ ç⟧",
+  "tasks.timeline.step.planReviewCheck": "⟦Çĥëçķ ŧĥë þļàñ ŕëṽïëŵ ŧëšŧŧ⟧",
+  "tasks.run.given.fact.approve": "⟦Àþþŕôṽë…⟧",
+  "tasks.run.given.fact.changes": "⟦Çĥàñĝëš…⟧",
+  "tasks.run.given.fact.verdict": "⟦Ṽëŕðïçŧ…⟧"
 }

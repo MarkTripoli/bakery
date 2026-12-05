@@ -9497,5 +9497,10 @@
   "files.runs.one": "⟪Run {number, number}⟫",
   "tasks.delivery.now.stopped.verdict.title": "⟪The review asked for changes⟫",
   "tasks.delivery.now.stopped.verdict.body": "⟪The review of the built work asked for changes, so it can't merge.⟫",
-  "tasks.delivery.now.stopped.verdict.next": "⟪Read the review, then send a message with Ask agent to start a new run.⟫"
+  "tasks.delivery.now.stopped.verdict.next": "⟪Read the review, then send a message with Ask agent to start a new run.⟫",
+  "tasks.timeline.step.outlineReviewCheck": "⟪Check the outline review⟫",
+  "tasks.timeline.step.planReviewCheck": "⟪Check the plan review⟫",
+  "tasks.run.given.fact.approve": "⟪Approve⟫",
+  "tasks.run.given.fact.changes": "⟪Changes⟫",
+  "tasks.run.given.fact.verdict": "⟪Verdict⟫"
 }

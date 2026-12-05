@@ -146,7 +146,7 @@ function reviewVerdict(review: string, subject: "outline" | "plan"): Json {
           id: `stop_on_${subject}_review`,
           name: `Check the ${subject} review`,
           description:
-            `Stops the run before the build if the ${subject} review asked for changes and nobody is signing off.`,
+            `Stops the run before the build when the ${subject} review asks for changes and plan sign-off is off.`,
           uses: "workflow.stop",
           with: Object.freeze({
             outcome: "needs_human",

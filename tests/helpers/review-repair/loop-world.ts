@@ -420,6 +420,7 @@ export async function openLoopWorld(
       readonly repairs: number;
       readonly phases?: boolean;
       readonly documents?: boolean;
+      readonly verification?: boolean;
       readonly limits?: {
         readonly wallClock?: string;
         readonly maxCostUsd?: number;
@@ -436,6 +437,9 @@ export async function openLoopWorld(
     "harness.implement": await agent("i"),
     "harness.repair": await agent("r"),
     "review.independent": await agent("v"),
+    ...(options.plan?.verification === true
+      ? { "agent.freeform": await agent("f") }
+      : {}),
   };
   const repository = await onboardObserved(fixture, bindings);
   const task = await createPresetTask(fixture, fixture, repository);
@@ -450,6 +454,7 @@ export async function openLoopWorld(
         repairs: options.plan?.repairs ?? 2,
         phases: options.plan?.phases,
         documents: options.plan?.documents,
+        verification: options.plan?.verification,
         limits: options.plan?.limits,
       }),
     );
@@ -1050,6 +1055,7 @@ export async function withReviewedRun<T>(
       readonly repairs: number;
       readonly phases?: boolean;
       readonly documents?: boolean;
+      readonly verification?: boolean;
       readonly limits?: { wallClock?: string; maxCostUsd?: number };
     };
     seed?: Readonly<Record<string, Outcome>>;

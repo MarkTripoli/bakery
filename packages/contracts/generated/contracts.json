@@ -319074,7 +319074,7 @@
             "name": {
               "type": "string",
               "maxLength": 64,
-              "description": "The fact name the document's kind declares. GivenDocumentFact.name must contain at most 64 characters."
+              "description": "The fact name the document's kind declares, or documentVerdict for the verdict Bakery read from the document. GivenDocumentFact.name must contain at most 64 characters."
             },
             "type": {
               "type": "string",
@@ -319099,7 +319099,7 @@
             "value"
           ],
           "additionalProperties": false,
-          "description": "One typed fact published with a document version and declared by its kind."
+          "description": "One typed fact published with a document version: declared by its kind, or the verdict Bakery read from it."
         },
         "GivenDocument": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -319180,7 +319180,7 @@
                   "name": {
                     "type": "string",
                     "maxLength": 64,
-                    "description": "The fact name the document's kind declares. GivenDocumentFact.name must contain at most 64 characters."
+                    "description": "The fact name the document's kind declares, or documentVerdict for the verdict Bakery read from the document. GivenDocumentFact.name must contain at most 64 characters."
                   },
                   "type": {
                     "type": "string",
@@ -319687,7 +319687,7 @@
                         "name": {
                           "type": "string",
                           "maxLength": 64,
-                          "description": "The fact name the document's kind declares. GivenDocumentFact.name must contain at most 64 characters."
+                          "description": "The fact name the document's kind declares, or documentVerdict for the verdict Bakery read from the document. GivenDocumentFact.name must contain at most 64 characters."
                         },
                         "type": {
                           "type": "string",
@@ -581678,7 +581678,7 @@
         "name": {
           "type": "string",
           "maxLength": 64,
-          "description": "The fact name the document's kind declares. GivenDocumentFact.name must contain at most 64 characters."
+          "description": "The fact name the document's kind declares, or documentVerdict for the verdict Bakery read from the document. GivenDocumentFact.name must contain at most 64 characters."
         },
         "type": {
           "type": "string",
@@ -581703,7 +581703,7 @@
         "value"
       ],
       "additionalProperties": false,
-      "description": "One typed fact published with a document version and declared by its kind."
+      "description": "One typed fact published with a document version: declared by its kind, or the verdict Bakery read from it."
     },
     "GivenDocument": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -581784,7 +581784,7 @@
               "name": {
                 "type": "string",
                 "maxLength": 64,
-                "description": "The fact name the document's kind declares. GivenDocumentFact.name must contain at most 64 characters."
+                "description": "The fact name the document's kind declares, or documentVerdict for the verdict Bakery read from the document. GivenDocumentFact.name must contain at most 64 characters."
               },
               "type": {
                 "type": "string",
@@ -582291,7 +582291,7 @@
                     "name": {
                       "type": "string",
                       "maxLength": 64,
-                      "description": "The fact name the document's kind declares. GivenDocumentFact.name must contain at most 64 characters."
+                      "description": "The fact name the document's kind declares, or documentVerdict for the verdict Bakery read from the document. GivenDocumentFact.name must contain at most 64 characters."
                     },
                     "type": {
                       "type": "string",

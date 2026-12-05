@@ -140685,7 +140685,7 @@ export const clientManifest = {
                     "name": {
                       "type": "string",
                       "maxLength": 64,
-                      "description": "The fact name the document's kind declares. GivenDocumentFact.name must contain at most 64 characters."
+                      "description": "The fact name the document's kind declares, or documentVerdict for the verdict Bakery read from the document. GivenDocumentFact.name must contain at most 64 characters."
                     },
                     "type": {
                       "type": "string",

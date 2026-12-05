@@ -42447,11 +42447,11 @@ const transportSchemas = {
         }
       },
       "fieldDescriptions": {
-        "name": "The fact name the document's kind declares.",
+        "name": "The fact name the document's kind declares, or documentVerdict for the verdict Bakery read from the document.",
         "type": "The value shape the kind declares, which says how to show the value.",
         "value": "The published value written as text: digits for a number, true or false for a yes or no, a UTC instant for a timestamp."
       },
-      "description": "One typed fact published with a document version and declared by its kind."
+      "description": "One typed fact published with a document version: declared by its kind, or the verdict Bakery read from it."
     },
     "GivenDocument": {
       "fields": [

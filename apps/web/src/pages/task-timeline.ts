@@ -53,6 +53,10 @@ const KNOWN_STEPS = {
   brief: "tasks.timeline.step.brief",
   implement: "tasks.timeline.step.implement",
   "plan_size.stop_before_building": "tasks.timeline.step.onePhaseCheck",
+  "outline_review_verdict.stop_on_outline_review":
+    "tasks.timeline.step.outlineReviewCheck",
+  "plan_review_verdict.stop_on_plan_review":
+    "tasks.timeline.step.planReviewCheck",
 } as const;
 
 const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;

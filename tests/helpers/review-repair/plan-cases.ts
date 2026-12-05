@@ -22,6 +22,7 @@ import {
   withReviewedRun,
 } from "./loop-world.ts";
 import { apiCall, expectJson } from "../fixed-coding-preset.ts";
+import { answer, claimingWorker } from "../claim-plan-step.ts";
 
 // #397. The review and repair loop on a compiled plan: the same verification,
 // the same evidence rows and the same decisions as a flat run, with the plan's
@@ -134,6 +135,84 @@ export function registerPlanCases(): void {
   registerPhaseCases();
   registerDisputeCases();
   registerFailedRepairCases();
+  registerVerdictCases();
+}
+
+function registerVerdictCases(): void {
+  for (const verdict of ["approve", "changes"] as const) {
+    loopTest(
+      `a verification of the built candidate that says ${verdict} ${
+        verdict === "approve" ? "lets the run finish" : "stops the run"
+      } (#429)`,
+      () =>
+        withReviewedRun(async (world) => {
+          const first = await world.review(0);
+          await accept(first, first.report([]));
+          const claim = await claimingWorker(world.fixture);
+          const asked = await world.admitNext();
+          assertEquals(asked.stepKey, "verification");
+          const step = await claim("agent.freeform");
+          const input = step.assignment.input as {
+            revision?: string;
+            repositoryProfile?: { baseSha?: string };
+          };
+          assertEquals(input.revision, HEADS[0]);
+          assert(input.repositoryProfile?.baseSha);
+          const outcome = await answer(
+            step,
+            `# Verification\n\nVerdict: ${verdict}\n`,
+          );
+          assert(outcome.status === "completed", JSON.stringify(outcome));
+          await step.complete(outcome);
+          assertEquals(await world.nextKey(), undefined);
+          const listed = await expectJson<{
+            items: Array<{
+              decision: string;
+              reason: string;
+              headSha: string;
+              verdictArtifactId?: string | null;
+            }>;
+          }>(
+            await apiCall(
+              world.fixture,
+              world.fixture,
+              "GET",
+              `/v1/runs/${world.runId}/delivery-decisions`,
+            ),
+            200,
+          );
+          const latest = listed.items.at(-1)!;
+          if (verdict === "approve") {
+            assertEquals(await world.runStatus(), "completed");
+            assertEquals(latest.decision, "proceed");
+            assertEquals((await gate(world)).mergeBlocked, false);
+            return;
+          }
+          assertEquals(await world.runStatus(), "failed");
+          assertEquals(await planFailures(world), [PLAN_DELIVERY_STOPPED_CODE]);
+          assertEquals(
+            [latest.decision, latest.reason, latest.headSha],
+            ["stop", "verifier_requested_changes", HEADS[0]],
+          );
+          const written = await world.fixture.pgDatabase.query<
+            { artifact: string }
+          >(
+            `select version.artifact_id as artifact
+               from bakery.artifact_versions version
+               join bakery.run_steps step
+                 on step.organization_id = version.organization_id
+                and step.id = version.run_step_id
+              where step.organization_id = $1 and step.run_id = $2
+                and step.step_key = 'verification'`,
+            [world.fixture.organizationId, world.runId],
+          );
+          assertEquals(latest.verdictArtifactId, written.rows[0].artifact);
+          assertEquals((await gate(world)).reasons, [
+            "decision_stop:verifier_requested_changes",
+          ]);
+        }, { plan: { repairs: 2, verification: true } }),
+    );
+  }
 }
 
 const DISPUTE = "The retry is already bounded by the caller.";
