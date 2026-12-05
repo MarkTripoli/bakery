@@ -13,6 +13,7 @@ import {
   type NextStep,
   readWorkflowRuntimePin,
   resolveWorkflowRuntime,
+  routeStuckCause,
   type StepRecord,
   type WorkflowRuntimePin,
 } from "@bakery/contracts/workflow-interpreter";
@@ -141,6 +142,7 @@ export type PlanStepRow = Readonly<{
   iteration: number;
   status: string;
   output: unknown;
+  errorCode?: string | null;
   documentPhases?: unknown;
 }>;
 
@@ -314,7 +316,14 @@ export function recordsFromRows(
           output: withDocumentSlot(row, slots),
         });
         break;
-      case "failed":
+      case "failed": {
+        const stuck = routeStuckCause(row.errorCode);
+        records.set(row.stepKey, {
+          status: "failed",
+          ...(stuck === undefined ? {} : { stuck }),
+        });
+        break;
+      }
       case "canceled":
       case "needs_human":
         records.set(row.stepKey, { status: row.status });

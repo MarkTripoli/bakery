@@ -3,8 +3,8 @@
  * constants; none is configurable per call, so a hostile definition cannot
  * raise its own bounds.
  */
-export function routeVisits(maxHops: number): number {
-  return maxHops + 1;
+export function routeVisits(maxHops: number, seats: number): number {
+  return maxHops + seats + 1;
 }
 
 export const WORKFLOW_COMPILER_LIMITS = Object.freeze({

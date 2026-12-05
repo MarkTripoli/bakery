@@ -18,7 +18,34 @@ export type StepPass = {
   gatedFor?: string;
   gatedForExit?: true;
   phase?: DocumentPhase;
+  extraTurn?: true;
+  ifStuck?: "extra_turn" | "escalate" | "fail";
+  escalation?: string;
+  stuckSeat?: string;
 };
+
+type StuckMarks = Pick<
+  StepPass,
+  "extraTurn" | "ifStuck" | "escalation" | "stuckSeat"
+>;
+
+type StoredVisit = Readonly<{
+  deciding?: boolean;
+  gatedFor?: string;
+  extraTurnAfter?: string;
+  ifStuck?: StuckMarks["ifStuck"];
+  escalation?: string;
+  stuckSeat?: string;
+}>;
+
+function stuckMarksOf(visit: StoredVisit): StuckMarks {
+  return {
+    ...(visit.extraTurnAfter === undefined ? {} : { extraTurn: true }),
+    ...(visit.ifStuck === undefined ? {} : { ifStuck: visit.ifStuck }),
+    ...(visit.escalation === undefined ? {} : { escalation: visit.escalation }),
+    ...(visit.stuckSeat === undefined ? {} : { stuckSeat: visit.stuckSeat }),
+  };
+}
 
 type PhasesByStep = ReadonlyMap<string, DocumentPhase>;
 
@@ -52,6 +79,7 @@ export function stepPassesOf(
   marks: Readonly<{
     deciding?: ReadonlySet<string>;
     gatedFor?: ReadonlyMap<string, string>;
+    stuck?: ReadonlyMap<string, StuckMarks>;
     builtPhases?: PhasesByStep;
   }> = {},
 ): (stepKey: string | null) => StepPass[] {
@@ -100,9 +128,10 @@ export function stepPassesOf(
       };
     }).filter((pass) => pass.pass > 0);
     const gatedFor = marks.gatedFor?.get(stepKey);
-    const marked = marks.deciding?.has(stepKey)
+    const decided = marks.deciding?.has(stepKey)
       ? onLastRoutePass(passes, { deciding: true })
       : passes;
+    const marked = onLastRoutePass(decided, marks.stuck?.get(stepKey) ?? {});
     return gatedFor === undefined ? marked : onLastRoutePass(
       marked,
       heads(stepKey, gatedFor)
@@ -159,23 +188,28 @@ export async function withStepPasses<Item extends Keyed>(
       where organization_id = $1 and id = $2`,
     [input.organizationId, input.runId],
   )).rows[0];
-  const decided = await transaction.query<{ stepKey: string }>(
-    `select distinct step_key as "stepKey" from bakery.run_steps
-      where organization_id = $1 and run_id = $2
-        and input->'route'->'deciding' = 'true'::jsonb`,
-    [input.organizationId, input.runId],
-  );
-  const gated = await transaction.query<{ stepKey: string; gatedFor: string }>(
-    `select distinct step_key as "stepKey",
-            input->'route'->>'gatedFor' as "gatedFor"
+  const visits = (await transaction.query<
+    { stepKey: string; visit: StoredVisit }
+  >(
+    `select distinct step_key as "stepKey", input->'route' as visit
        from bakery.run_steps
       where organization_id = $1 and run_id = $2
-        and input->'route'->>'gatedFor' is not null`,
+        and jsonb_typeof(input->'route') = 'object'`,
     [input.organizationId, input.runId],
-  );
+  )).rows;
   const passesOf = stepPassesOf(row?.snapshot, {
-    deciding: new Set(decided.rows.map((step) => step.stepKey)),
-    gatedFor: new Map(gated.rows.map((step) => [step.stepKey, step.gatedFor])),
+    deciding: new Set(
+      visits.filter(({ visit }) => visit.deciding === true)
+        .map(({ stepKey }) => stepKey),
+    ),
+    gatedFor: new Map(
+      visits.flatMap(({ stepKey, visit }) =>
+        visit.gatedFor === undefined ? [] : [[stepKey, visit.gatedFor]]
+      ),
+    ),
+    stuck: new Map(
+      visits.map(({ stepKey, visit }) => [stepKey, stuckMarksOf(visit)]),
+    ),
     builtPhases: await readBuiltPhases(transaction, input),
   });
   return items.map((item) => {

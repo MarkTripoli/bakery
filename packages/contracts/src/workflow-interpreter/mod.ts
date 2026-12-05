@@ -21,6 +21,7 @@ export {
   nextStepWithRouteGates,
   nextStepWithRoutePingPong,
   nextStepWithRoutes,
+  nextStepWithStuckSeats,
   type RunState,
   type StepRecord,
   type WaitDispatch,
@@ -35,3 +36,11 @@ export {
   type WorkflowRuntimePin,
 } from "./revisions.ts";
 export { cloneJson } from "./clone.ts";
+export {
+  ROUTE_LIMIT_FAULT_CODES,
+  ROUTE_STUCK_CAUSES,
+  type RouteStuckCause,
+  routeStuckCause,
+  routeStuckFaultCode,
+  UNJUDGED_LIMIT_FAULT_CODE,
+} from "./route-stuck.ts";

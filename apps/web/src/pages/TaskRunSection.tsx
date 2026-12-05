@@ -48,6 +48,7 @@ import {
   stepTimelineEvents,
   stepTitle,
   stepTitleAmong,
+  stuckTurnOf,
   type TimelineRow,
 } from "./task-timeline.ts";
 import { seatWaitLine } from "./seat-wait-line.ts";
@@ -87,7 +88,7 @@ import { LoadingArea } from "../shell/offline-read.tsx";
  * started, else the first. Never an unstarted step that cannot have output.
  */
 type DescribedRow =
-  & Omit<TimelineRow, "description" | "phaseTitle" | "gateNote">
+  & Omit<TimelineRow, "description" | "phaseTitle" | "gateNote" | "turnNote">
   & {
     description?: UI.RunTimelineEvent["description"];
   };
@@ -628,7 +629,7 @@ export function TaskRunSection(
       case "blocked":
         return <BlockedNotice run={current} />;
       case "failed":
-        return stoppedAtLimit(current.limitStop) ||
+        return stoppedAtLimit(current.limitStop) || current.seatStuckStop ||
             (!current.seatLimitStop && activeRun && !outputsRefused &&
               runWithoutCardStep !== runId)
           ? null
@@ -737,22 +738,36 @@ export function TaskRunSection(
     );
   };
   const withPhaseTitle = (
-    { phaseTitle, gateNote, ...row }: TimelineRow,
-  ): DescribedRow =>
-    phaseTitle === undefined && gateNote === undefined ? row : {
+    { phaseTitle, gateNote, turnNote, ...row }: TimelineRow,
+  ): DescribedRow => {
+    const notes = [phaseTitle, gateNote, turnNote].filter(
+      (note) => note !== undefined,
+    );
+    return notes.length === 0 ? row : {
       ...row,
       description: (
         <UI.Stack gap="none">
-          {phaseTitle === undefined
-            ? null
-            : <UI.Text variant="muted">{phaseTitle}</UI.Text>}
-          {gateNote === undefined
-            ? null
-            : <UI.Text variant="muted">{gateNote}</UI.Text>}
+          {notes.map((note) => (
+            <UI.Text key={note} variant="muted">{note}</UI.Text>
+          ))}
           <span>{row.description}</span>
         </UI.Stack>
       ),
     };
+  };
+  const withTurnBadge = (row: UI.RunTimelineEvent): UI.RunTimelineEvent => {
+    const step = steps.data?.items.find((item) => item.id === row.id);
+    const badge = step === undefined ? undefined : stuckTurnOf(t, step).badge;
+    return badge === undefined ? row : {
+      ...row,
+      title: (
+        <UI.Inline gap="compact">
+          <span>{row.title}</span>
+          <UI.Badge tone="warning">{badge}</UI.Badge>
+        </UI.Inline>
+      ),
+    };
+  };
   const withReview = (row: DescribedRow): DescribedRow => {
     const step = steps.data?.items.find((item) => item.id === row.id);
     if (step?.review === undefined) return row;
@@ -819,7 +834,8 @@ export function TaskRunSection(
             ),
             formatRowTime,
             stop?.stepId,
-          ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered),
+          ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered)
+            .map(withTurnBadge),
           [...handoverEvents, ...activityEvents],
         ),
         ...(receipts.authority === authority ? receipts.events : []),
