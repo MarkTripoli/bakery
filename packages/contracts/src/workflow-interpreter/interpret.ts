@@ -172,6 +172,7 @@ type RouteResult = {
 };
 
 const ROUTE_ESCALATE = "escalate";
+const PERSON_SEAT_ACTION = "human.approval";
 const ROUTE_VISIT_MIN_ATTEMPTS = 2;
 
 type RouteSummary = Readonly<{ seat: string; summary: string }>;
@@ -894,7 +895,11 @@ class Run {
         frames: scope.frames,
         each: scope.each,
       };
-      const handsTo = deciding ? node.exits : [...seat.handsTo, ROUTE_ESCALATE];
+      const handsTo = deciding
+        ? node.exits
+        : seat.step.action === PERSON_SEAT_ACTION
+        ? [...seat.handsTo]
+        : [...seat.handsTo, ROUTE_ESCALATE];
       const walk = this.walkAction(seat.step, visit, {
         seat: seat.step.id,
         handsTo: [...handsTo],

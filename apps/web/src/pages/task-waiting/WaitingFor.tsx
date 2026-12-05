@@ -16,7 +16,8 @@ import {
 } from "./waiting-for-model.ts";
 
 export function WaitingFor(
-  { runId, steps, runFailed }: Readonly<{
+  { runId, steps, runFailed, namedStepKey = null }: Readonly<{
+    namedStepKey?: string | null;
     runId: string;
     steps: readonly StepProgress[];
     runFailed: boolean;
@@ -99,7 +100,9 @@ export function WaitingFor(
             )
             : null}
           <UI.Inline gap="compact">
-            <UI.Text>{words(line)}</UI.Text>
+            {line.kind === "waiting" && line.stepKey === namedStepKey
+              ? null
+              : <UI.Text>{words(line)}</UI.Text>}
             {line.kind === "expired" ? null : (
               <UI.Inline gap="compact">
                 <UI.Text>

@@ -25,7 +25,7 @@ import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useAccessRefusal, useGuestRole } from "../app/no-access.tsx";
-import { formatDate } from "@bakery/i18n";
+import { formatDate, formatList } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { ReferenceLink } from "../app/ReferenceLink.tsx";
@@ -340,6 +340,22 @@ export function TaskRunSection(
     approvalSubject(content, video),
     approvalStepName,
   );
+  const seatRoute = stepApproval.approval?.route ?? null;
+  const seatLabel = seatRoute === null
+    ? null
+    : stepApproval.step
+    ? stepTitle(t, stepApproval.step)
+    : seatRoute.seatTitle;
+  const seatDeciders = waitingStep?.waitingFor ?? seatRoute?.deciders ?? [];
+  const unseenSeat = enabled && stepApproval.approval === null &&
+      waitingStep !== null && seatDeciders.length > 0
+    ? stepTitle(t, waitingStep)
+    : null;
+  const othersSeat = waitingOnOthers ? seatLabel : unseenSeat;
+  const personNamedStepKey =
+    online && othersSeat !== null && seatDeciders.length > 0
+      ? (waitingOnOthers ? stepApproval.step : waitingStep)?.stepKey ?? null
+      : null;
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
   const recutStopped = stoppedAtRecutLimit(videoRead, run.data?.status);
   const stop = run.data?.status === "canceled"
@@ -523,6 +539,18 @@ export function TaskRunSection(
       );
     }
     if (stop !== null) return null;
+    if (seatLabel !== null && online && waitingOnYou) {
+      return (
+        <>
+          <UI.Text data-placement="line">
+            {t("tasks.seatHandover.waitingYou", { step: seatLabel })}
+          </UI.Text>
+          <UI.Button onClick={onReviewStep}>
+            {t("tasks.seatHandover.takeTurn")}
+          </UI.Button>
+        </>
+      );
+    }
     if (recutting !== null && current.status === "running") {
       return (
         <>
@@ -533,6 +561,22 @@ export function TaskRunSection(
             {copy.review}
           </UI.Button>
         </>
+      );
+    }
+    if (othersSeat !== null && online) {
+      return (
+        <UI.Text data-placement="line">
+          {seatDeciders.length > 0
+            ? t("tasks.seatHandover.waitingFor", {
+              step: othersSeat,
+              person: formatList(
+                seatDeciders.map((person) => person.displayName),
+                locale,
+                { type: "disjunction" },
+              ),
+            })
+            : t("tasks.seatHandover.waitingOthers", { step: othersSeat })}
+        </UI.Text>
       );
     }
     if (waitingOnYou && online) {
@@ -920,6 +964,7 @@ export function TaskRunSection(
               !["completed", "canceled"].includes(run.data.status)
             ? (
               <WaitingFor
+                namedStepKey={personNamedStepKey}
                 runFailed={run.data.status === "failed"}
                 runId={runId}
                 steps={steps.data?.items ?? []}
