@@ -518,7 +518,8 @@ function buildPhase(planStep: string): Json[] {
             `${PHASE_STEP}.review_the_phase`,
           ),
         }),
-        until: '$repeat.currentCandidate.decision != "repair"',
+        until:
+          '$repeat.currentCandidate.decision != "repair" && $repeat.currentCandidate.reason != "repair_cycles_exhausted"',
         steps: Object.freeze([
           Object.freeze({
             id: "fix_the_review_findings",
