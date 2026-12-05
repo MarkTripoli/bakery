@@ -21,6 +21,7 @@ export type TargetChoice =
     }
   >
   | Readonly<{ kind: "trashed"; name: string }>
+  | Readonly<{ kind: "readOnly"; name: string }>
   | Readonly<{ kind: "removed" }>
   | Readonly<{ kind: "unseen" }>
   | Readonly<
@@ -78,6 +79,7 @@ export function targetChoice(target: TaskTarget | null): TargetChoice {
   if (target.fileState === "trashed" && name !== null) {
     return { kind: "trashed", name };
   }
+  if (usable && !target.maySave) return { kind: "readOnly", name };
   return usable
     ? {
       kind: "choose",

@@ -1073,6 +1073,7 @@ const target = (over: Record<string, unknown> = {}) => ({
   savedFileName: null,
   savedVersionId: null,
   savedRevision: null,
+  maySave: true,
   ...over,
 });
 const savedTarget = target({
@@ -1245,6 +1246,42 @@ test("a save refused for access says so and keeps the result reachable (#446)", 
   await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
   await expect(page.getByText(WAITING_ROW)).toHaveCount(0);
   await still(page, "task-target-save-forbidden");
+});
+
+test("a person who may only view the file gets no save choices until they may edit it (#446)", async ({ page }) => {
+  const saves = await openChoice(page, { maySave: false });
+  await expect(result(page)).toContainText(
+    "You can't change report.md. Ask for edit access to it. The result stays in this task.",
+  );
+  await expect(result(page).getByRole("button")).toHaveCount(0);
+  await expect(result(page).getByRole("link", { name: "See the result" }))
+    .toBeVisible();
+  await expect(page.getByText(UNSAVED_ROW, { exact: true })).toBeVisible();
+  await expect(page.getByText(WAITING_ROW)).toHaveCount(0);
+  await still(page, "task-target-save-view-only");
+  saves.target = target();
+  await page.reload();
+  await expect(choice(page, "Save as a new file")).toBeEnabled();
+});
+
+test("after Approve the save choice appears with the finished run, without a reload (#446)", async ({ page }) => {
+  let saved = target({ state: "awaiting_result", resultVersionId: null });
+  const state = await open(page, {
+    target: (route) => route.fulfill({ json: saved }),
+  });
+  decideAs(state, "approve");
+  await review(page);
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(pane(page)).toHaveCount(0);
+  const card = page.locator("#task-run-heading").locator("..");
+  await expect(card.getByText("Running", { exact: true })).toBeVisible();
+  saved = target();
+  state.runStatus = "completed";
+  state.stepStatus = "completed";
+  state.push();
+  await expect(card.getByText("Completed", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Save the result" }))
+    .toBeVisible({ timeout: 1500 });
 });
 
 test("a save that failed on an unmoved file offers the next version without starting again (#446)", async ({ page }) => {

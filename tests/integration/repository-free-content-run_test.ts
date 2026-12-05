@@ -585,6 +585,7 @@ type Target = {
   fileName: string | null;
   fileState: "present" | "trashed" | "removed" | "hidden";
   resultVersionId: string | null;
+  maySave: boolean;
 };
 const publishedText = "Upload retry is automatic.";
 const planFolder = "/projects/notes-desk/workspaces/reference";
@@ -1393,6 +1394,70 @@ Deno.test("an approver who can no longer open the target still learns the result
     assertEquals(refused.status, 404, await refused.text());
     const owned = await readTarget(fixture, task.id);
     assertEquals([owned.fileState, owned.fileName], ["present", "plan.md"]);
+  }, { env: presetBudgetEnv }));
+
+Deno.test("an approver who may only view the target is told they cannot save into it (#446)", () =>
+  withWorkerFixture(async (fixture) => {
+    const { folderId } = await targetDesk(fixture);
+    const plan = await putPlan(fixture, "The old plan.");
+    const dana = await addMember(fixture, "dana", "developer");
+    const task = (await expectJson<{ id: string }>(
+      await targetTask(
+        fixture,
+        { fileId: plan.id, baseVersionId: plan.currentVersionId },
+        dana.cookie,
+      ),
+      201,
+    )).id;
+    const folder = async (path: string, body: unknown, status: number) =>
+      await expectJson(
+        await apiCall(
+          fixture,
+          fixture,
+          "POST",
+          `/v1/storage/folders/${folderId}/${path}`,
+          { body },
+        ),
+        status,
+      );
+    await runToPublish(
+      fixture,
+      task,
+      async () => {
+        await folder("restriction", { restricted: true }, 200);
+        await folder(
+          "grants",
+          { principalId: dana.principalId, level: "view" },
+          201,
+        );
+      },
+      dana.cookie,
+    );
+    const asDana = async () =>
+      await expectJson<Target>(
+        await apiCall(fixture, fixture, "GET", `/v1/tasks/${task}/target`, {
+          cookie: dana.cookie,
+        }),
+        200,
+      );
+    const seen = await asDana();
+    assertEquals(
+      [seen.state, seen.fileState, seen.maySave],
+      ["needs_choice", "present", false],
+    );
+    const refused = await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/tasks/${task}/target/save`,
+      {
+        body: { saveAs: "new_file", currentVersionId: seen.currentVersionId },
+        cookie: dana.cookie,
+      },
+    );
+    assertEquals(refused.status, 403, await refused.text());
+    await folder("restriction", { restricted: false }, 200);
+    assertEquals((await asDana()).maySave, true);
   }, { env: presetBudgetEnv }));
 
 Deno.test("a copy saved beside the target keeps a text type, even after the file turned into an image (#446)", () =>

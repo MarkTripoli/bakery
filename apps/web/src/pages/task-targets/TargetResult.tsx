@@ -194,8 +194,12 @@ export function TargetResult(
         : (
           <>
             <div data-ui-region="target-outcome">
-              <UI.InlineNotice tone="warning">
-                {choice.kind === "trashed"
+              <UI.InlineNotice
+                tone={choice.kind === "readOnly" ? "error" : "warning"}
+              >
+                {choice.kind === "readOnly"
+                  ? t("tasks.target.forbidden", { name: choice.name })
+                  : choice.kind === "trashed"
                   ? t("tasks.target.trashed", { name: choice.name })
                   : choice.kind === "unseen"
                   ? t("tasks.target.unseen")

@@ -24,6 +24,7 @@ const target = {
   savedFileName: null,
   savedVersionId: null,
   savedRevision: null,
+  maySave: true,
 };
 const changed = { ...target, currentVersionId: moved, currentRevision: 3 };
 
@@ -160,4 +161,17 @@ Deno.test("a saved result names the version or the new file", () => {
   assertEquals(targetChoice({ ...saved, savedVersionId: null }), {
     kind: "savedUnseen",
   });
+});
+
+Deno.test("a person who may only view the file is not offered the save choices (#446)", () => {
+  const waiting = { ...changed, state: "needs_choice" as const };
+  assertEquals(targetChoice({ ...waiting, maySave: false }), {
+    kind: "readOnly",
+    name: "report.md",
+  });
+  assertEquals(
+    publishRowKey(targetChoice({ ...waiting, maySave: false }), false),
+    "tasks.target.stepRowUnsaved",
+  );
+  assertEquals(targetChoice(waiting).kind, "choose");
 });
