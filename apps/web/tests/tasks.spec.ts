@@ -9,6 +9,7 @@ import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
 import { still } from "./helpers/stills.ts";
+import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import {
   cancelRun,
   chooseRunAction,
@@ -2276,34 +2277,6 @@ test("two review rounds of one phase stay apart in the Step list while each row 
   await expect(timeline(page)).toContainText("Round 2 of 4");
   await expect(timeline(page)).toContainText("Round 3 of 4");
 });
-
-/**
- * The reads around the run section (conversation, plan, delivery) answer
- * empty pages, so a still of the run section shows no unrelated error panel.
- */
-async function quietTaskReads(page: Page) {
-  for (
-    const pattern of [
-      "**/v1/runs/*/checks*",
-      "**/v1/runs/*/reviews*",
-      "**/v1/runs/*/delivery-decisions*",
-      "**/v1/pull-requests?*",
-      "**/v1/merge-attempts?*",
-      "**/v1/merge-entries?*",
-      "**/v1/approvals?*",
-      "**/v1/questions?*",
-      "**/v1/plan-revisions?*",
-      "**/v1/conversations/*/messages*",
-      "**/v1/conversations/*/turns*",
-      "**/v1/conversations/*/participants*",
-    ]
-  ) {
-    await page.route(
-      pattern,
-      (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
-    );
-  }
-}
 
 /** What the server lets this person do to the run; the rest is not listed. */
 const allowing = (...allowed: string[]) => ({

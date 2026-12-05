@@ -12,6 +12,7 @@ import {
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
 import { still } from "./helpers/stills.ts";
+import { quietTaskReads } from "./helpers/quiet-task-reads.ts";
 import { expectScene } from "./helpers/scene.ts";
 import { goOffline } from "./helpers/go-offline.ts";
 
@@ -2379,6 +2380,7 @@ for (
   ] as const
 ) {
   test(`a run refused with ${code} says why on the task page (#446)`, async ({ page }) => {
+    await quietTaskReads(page);
     const seen = await mockComposer(page, {
       presets: TARGET_PRESETS,
       taskAfterRun: () => task,
@@ -2401,6 +2403,7 @@ for (
     await expect(
       page.locator('[data-ui-region="start-run"]').getByText(said),
     ).toBeVisible();
+    await expect(page.getByText(/could not be loaded/)).toHaveCount(0);
     await still(
       page,
       `task-target-run-refused-${code.toLowerCase().replaceAll("_", "-")}`,
