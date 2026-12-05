@@ -162,6 +162,7 @@ async function open(
     steps?: unknown[];
     activity?: "failing" | unknown[];
     run?: Record<string, unknown>;
+    actions?: unknown[];
   }> = {},
 ) {
   const shown = { ...run, ...over.run };
@@ -222,7 +223,7 @@ async function open(
     }));
   await page.route(
     `**/v1/runs/${runId}/controls`,
-    (r) => r.fulfill({ json: { runId, actions: [] } }),
+    (r) => r.fulfill({ json: { runId, actions: over.actions ?? [] } }),
   );
   await page.route(
     `**/v1/runs/${runId}/activity*`,
@@ -359,6 +360,7 @@ test.describe("what agents did, in the run record", () => {
           passes: [{ loop: "route", pass: 1, max: 5 }],
         }],
         activity: [],
+        actions: [{ action: "cancel", canRequest: true, reason: "allowed" }],
         run: {
           status: "waiting_capacity",
           seatWait: {
