@@ -18,12 +18,6 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   { construct: string; design: string; stand_in: string }
 >[] = Object.freeze([
   {
-    construct: "typed facts read from a step's document",
-    design: "A2",
-    stand_in:
-      "the document is held to its kind; no fact is read from it, so nothing branches on its contents",
-  },
-  {
     construct:
       "document reviews over the candidate checkout that feed the review decision",
     design: "A4/A6",
