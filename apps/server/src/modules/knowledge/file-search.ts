@@ -21,6 +21,7 @@ import {
 } from "./storage-tree.ts";
 import { withheldDerivedEntryIds } from "./derived-file-access.ts";
 import { deniedEntriesCte } from "./folder-access-store.ts";
+import { readRunFolders } from "./storage-reads.ts";
 import { hiddenEntryIds, reviewerIsolationOf } from "./reviewer-isolation.ts";
 import { agentReadableFileIds } from "./agent-file-guard.ts";
 import { FILES_READ_SCOPE } from "./agent-file-scope.ts";
@@ -766,10 +767,13 @@ export function createFileSearchHandler(
       });
       if (readRow !== null) await recordStepRead(transaction, readRow);
     }
-    const places = new Map<string, { path: string; folders: string[] }>();
+    const places = new Map<
+      string,
+      { path: string; folders: string[]; folderIds: string[] }
+    >();
     if (treeIds.length > 0) {
       const found = await transaction.query<
-        { leaf: string; path: string; shown: string[] }
+        { leaf: string; path: string; shown: string[]; ids: string[] }
       >(
         `with recursive up as (
            select e.id as leaf, e.id, e.parent_id, e.name, e.system_key,
@@ -786,7 +790,8 @@ export function createFileSearchHandler(
          select up.leaf,
                 '/' || string_agg(up.name, '/' order by up.depth desc) as path,
                 array_agg(coalesce(task.title, up.name)
-                  order by up.depth desc) as shown
+                  order by up.depth desc) as shown,
+                array_agg(up.id::text order by up.depth desc) as ids
            from up
            left join bakery.tasks task
              on task.organization_id = $1
@@ -798,9 +803,15 @@ export function createFileSearchHandler(
         places.set(row.leaf, {
           path: row.path,
           folders: row.shown.slice(0, -1),
+          folderIds: row.ids.slice(0, -1),
         });
       }
     }
+    const runFolders = await readRunFolders(
+      transaction,
+      organizationId,
+      [...places.values()].flatMap((place) => place.folderIds),
+    );
 
     return {
       items: visible.map((row) => {
@@ -813,6 +824,12 @@ export function createFileSearchHandler(
             ? places.get(row.sort_id)?.path ?? `/${row.name}`
             : row.library_path!,
           folderNames: places.get(row.sort_id)?.folders ?? [],
+          folderRuns: (places.get(row.sort_id)?.folderIds ?? []).flatMap(
+            (id, index) => {
+              const run = runFolders.get(id);
+              return run === undefined ? [] : [{ index, ...run }];
+            },
+          ),
           name: row.name,
           kind: row.kind,
           mediaType: row.media_type,

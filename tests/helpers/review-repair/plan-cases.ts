@@ -8,6 +8,7 @@ import {
   evaluateDeliveryCandidate,
   REVIEW_RECORD_OPERATION,
 } from "../../../apps/server/src/modules/delivery/index.ts";
+import { ensureChildFolder } from "../../../apps/server/src/modules/knowledge/storage-tree.ts";
 import { withPgTransaction } from "../../../apps/server/src/platform/database.ts";
 import { WORKFLOW_PROJECTION_OPERATION } from "../../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import { PLAN_DELIVERY_STOPPED_CODE } from "../../../apps/server/src/modules/delivery/plan-host.ts";
@@ -155,6 +156,61 @@ async function writtenDocument(world: LoopWorld, versionId: string) {
 const documentVersion = (step: { output: unknown }) =>
   (step.output as { document: { versionId: string } }).document.versionId;
 
+type RunFolderEntry = {
+  id: string;
+  runFolder: string | null;
+  runStepKey: string | null;
+  runStepPasses?: unknown;
+  runStepReview?: unknown;
+};
+
+async function assertStepFoldersReadAsTheRunPage(world: LoopWorld) {
+  const read = async <T>(path: string) =>
+    await expectJson<{ items: T[] }>(
+      await apiCall(world.fixture, world.fixture, "GET", path),
+      200,
+    );
+  const children = async (folderId: string) =>
+    (await read<RunFolderEntry>(
+      `/v1/storage/folders/${folderId}/entries?limit=100`,
+    )).items;
+  const root = await world.fixture.pgDatabase.query<{ id: string }>(
+    `select folder.id from bakery.storage_entries folder
+       join bakery.workflow_runs run
+         on folder.system_key = 'task:' || run.task_id::text
+      where run.organization_id = $1 and run.id = $2`,
+    [world.fixture.organizationId, world.runId],
+  );
+  const runs = (await children(root.rows[0].id)).find((entry) =>
+    entry.runFolder === "runs"
+  )!;
+  const steps = (await read<
+    { stepKey: string; passes?: unknown; review?: unknown }
+  >(`/v1/runs/${world.runId}/steps?limit=100`)).items;
+  const folderUnder = async (parentId: string, segment: string) =>
+    (await ensureChildFolder(world.fixture.pgDatabase, {
+      organizationId: world.fixture.organizationId,
+      parentId,
+      segment,
+    }))!;
+  const runFolderId = await folderUnder(runs.id, world.runId);
+  const loopKeys = steps.map((step) => step.stepKey).filter((key) =>
+    key.includes("@")
+  );
+  assert(loopKeys.length > 0, "no step inside a loop");
+  for (const key of loopKeys) {
+    await folderUnder(runFolderId, key.replaceAll("/", "_"));
+  }
+  const looped = await children(runFolderId);
+  assertEquals(looped.length, new Set(loopKeys).size);
+  for (const folder of looped) {
+    const step = steps.find((one) => one.stepKey === folder.runStepKey)!;
+    assert(folder.runStepPasses, folder.runStepKey!);
+    assertEquals(folder.runStepPasses, step.passes);
+    assertEquals(folder.runStepReview, step.review);
+  }
+}
+
 function registerDisputeCases(): void {
   loopTest(
     "a disputed blocker the next review still blocks on stops the run, with the review and fix report written (#429)",
@@ -191,6 +247,24 @@ function registerDisputeCases(): void {
           report.text,
         );
         assert(report.text.includes("No new commit."), report.text);
+        const named = await world.fixture.pgDatabase.query<
+          { name: string; versions: number }
+        >(
+          `select artifact.name, count(*)::int as versions
+             from bakery.artifact_versions version
+             join bakery.artifacts artifact on artifact.id = version.artifact_id
+            where version.organization_id = $1
+              and version.metadata ->> 'source'
+                in ('review.independent', 'harness.repair')
+            group by artifact.id, artifact.name
+            order by artifact.name`,
+          [world.fixture.organizationId],
+        );
+        assertEquals(
+          named.rows.map((row) => [row.name, row.versions]),
+          [["fix_report.md", 1], ["review.md", 2]],
+        );
+        await assertStepFoldersReadAsTheRunPage(world);
 
         const listed = await expectJson<{
           items: Array<{

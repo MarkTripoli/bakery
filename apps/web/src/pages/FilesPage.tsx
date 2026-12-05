@@ -34,6 +34,7 @@ import {
   kindText,
   rootNameKey,
   rootNoteKey,
+  runFolderName,
   sizeParts,
 } from "./files/files-state.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
@@ -173,6 +174,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const goTop = () => void navigate(leaveDeadEnd({ to: "/files" }));
 
   const nameOf = (item: StorageFolderItem) => {
+    if (item.runFolder) return runFolderName(translate, item, item.name);
     if (isOwnFolder(item)) {
       return translate("files.root.yoursName");
     }

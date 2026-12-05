@@ -7948,6 +7948,8 @@
   "files.root.trash": "Deleted files, kept for a while before they are removed.",
   "files.root.system": "Files Bakery could not place, and quarantined files.",
   "files.root.yoursName": "Your files",
+  "files.runs.all": "Runs",
+  "files.runs.one": "Run {number, number}",
   "files.loading": "Loading this folder…",
   "files.error": "This folder did not load.",
   "files.retry": "Try again",
