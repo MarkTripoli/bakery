@@ -20,6 +20,10 @@ import {
   type DeploymentEnvironment,
 } from "./deployment-states.ts";
 import type { HealthEvidence } from "./local-release-target.ts";
+import {
+  projectArtifactEntry,
+  storageQueryOf,
+} from "../knowledge/storage-tree.ts";
 import type {
   EngineStepRequest,
   EngineStepResult,
@@ -276,6 +280,11 @@ export function createDeliveryStepRunner(
           where organization_id = $1 and id = $2`,
           [request.organizationId, artifactId, versionId],
         );
+        await projectArtifactEntry(storageQueryOf(transaction), {
+          organizationId: request.organizationId,
+          artifactId,
+          producedBy: { runId: request.runId, stepKey: request.stepKey },
+        });
         return versionId;
       });
 

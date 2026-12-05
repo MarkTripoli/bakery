@@ -518,14 +518,22 @@ Deno.test("a content run of a task with no project files its documents under the
       assertEquals(key?.stepKey, stepKey);
       await engine.admit(key!, owner);
     };
-    for (const stepKey of ["brief", "draft", "review", "revise"]) {
+    for (
+      const [stepKey, filed] of [
+        ["brief", `runs/${runId}/brief/[^/]+`],
+        ["draft", "draft\\.md"],
+        ["review", "review\\.md"],
+        ["revise", "revise\\.md"],
+      ]
+    ) {
       await admitNext(stepKey);
       const { versionId } = await completeNextJob(fixture);
       const path = await storagePathOf(fixture, versionId);
       assert(
-        /^\/projects\/No project\/artifacts\/newsletter[^/]*\/[^/]+$/i.test(
-          path,
-        ),
+        new RegExp(
+          `^/projects/No project/artifacts/newsletter[^/]*/${filed}$`,
+          "i",
+        ).test(path),
         path,
       );
     }

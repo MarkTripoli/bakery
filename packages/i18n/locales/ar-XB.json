@@ -9512,5 +9512,7 @@
   "tasks.run.line.sessionsWait": "⟪Waiting for a free seat: {inUse, number} of {capacity, plural, one {# seat} other {# seats}} working. It starts when one frees up.⟫",
   "tasks.run.line.counterWait.openPullRequests": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# open pull request} other {# open pull requests}}. It starts when one frees up.⟫",
   "tasks.run.line.counterWait.itemsHeld": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# other run that reached {places} is unfinished} other {# other runs that reached {places} are unfinished}}. It starts when one finishes.⟫",
-  "tasks.run.line.counterWait.itemsWaitingPeople": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# run waiting on a person} other {# runs waiting on a person}}. It starts when one frees up.⟫"
+  "tasks.run.line.counterWait.itemsWaitingPeople": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# run waiting on a person} other {# runs waiting on a person}}. It starts when one frees up.⟫",
+  "files.runs.all": "⟪Runs⟫",
+  "files.runs.one": "⟪Run {number, number}⟫"
 }

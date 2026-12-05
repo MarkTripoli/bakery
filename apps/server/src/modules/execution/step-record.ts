@@ -14,6 +14,10 @@ import {
 import { sha256Bytes } from "../knowledge/bytes.ts";
 import { commitArtifactVersion } from "../knowledge/persistence.ts";
 import {
+  type StepDocumentArtifact,
+  stepDocumentArtifact,
+} from "../knowledge/step-document.ts";
+import {
   projectArtifactEntry,
   storageQueryOf,
 } from "../knowledge/storage-tree.ts";
@@ -152,23 +156,33 @@ export async function withServerWrittenDocument(
   const document = documentOf(action, step, resultPayload);
   const content = new TextEncoder().encode(document.markdown);
   const sha256 = await sha256Bytes(content);
-  const parent = (await transaction.query<{
-    id: string;
-    revision: number;
-    version: number;
-    current_version_id: string | null;
-  }>(
-    `insert into bakery.artifacts (organization_id, task_id, artifact_type, name)
+  const parent = slot === undefined
+    ? (await transaction.query<StepDocumentArtifact>(
+      `insert into bakery.artifacts (organization_id, task_id, artifact_type, name)
        values ($1, $2, 'other', $3)
        on conflict (organization_id, task_id, artifact_type, name)
        do update set updated_at = now()
        returning id, revision, version, current_version_id`,
-    [organizationId, step.task_id, `${document.fileName}-${attempt.job_id}.md`],
-  )).rows[0]!;
+      [
+        organizationId,
+        step.task_id,
+        `${document.fileName}-${attempt.job_id}.md`,
+      ],
+    )).rows[0]!
+    : await stepDocumentArtifact(transaction, {
+      organizationId,
+      taskId: step.task_id,
+      runStepId: step.run_step_id,
+      slot,
+    });
   await projectArtifactEntry(storageQueryOf(transaction), {
     organizationId,
     artifactId: parent.id,
+    producedBy: slot === undefined
+      ? { runId: step.run_id, stepKey: step.step_key }
+      : undefined,
   });
+
   const version = await commitArtifactVersion(transaction, {
     scope: {
       organizationId,
@@ -184,7 +198,9 @@ export async function withServerWrittenDocument(
       currentVersionId: parent.current_version_id,
     },
     version: {
-      parentVersionId: parent.current_version_id,
+      parentVersionId: parent.current_version_id === null
+        ? null
+        : `"${parent.current_version_id}"`,
       runStepId: step.run_step_id,
       authorId: identity.host.principal_id,
       subjectHeadSha: document.headSha,

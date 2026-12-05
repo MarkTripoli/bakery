@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "9fa468fa6d9599570d28119f728d712099506098"
+    "39c99858767b09e034ef13bf71e7d91416540ff8"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:8f9c32c6285b99172709520e8c4373d97008279d173f6da79e10cfa107e876ee",
-  "reason": "Text content for tasks (#442): a run's output stream may have no application (applicationId nullable), onto main 9fa468fa. The earlier approval for ed424e7d is displaced.",
+  "targetCompatibilityDigest": "sha256:75d3f3e68ddf9375d8b58e61cd2267bb05332bbc77153f9c48489b8209b0791d",
+  "reason": "Text content for tasks (#442): a run's output stream may have no application (applicationId nullable), onto main 39c99858. The earlier approval for 9fa468fa is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "9fa468fa6d9599570d28119f728d712099506098"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:8f9c32c6285b99172709520e8c4373d97008279d173f6da79e10cfa107e876ee",
+      "reason": "Text content for tasks (#442): a run's output stream may have no application (applicationId nullable), onto main 9fa468fa. The earlier approval for ed424e7d is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "9fa468fa6d9599570d28119f728d712099506098",
+    "39c99858767b09e034ef13bf71e7d91416540ff8",
   ];
+  const textContentBase = "9fa468fa6d9599570d28119f728d712099506098";
+  const textContentDigest =
+    "sha256:8f9c32c6285b99172709520e8c4373d97008279d173f6da79e10cfa107e876ee";
   const teamLimitsBase = "ed424e7dc771c66bb5493ca4133d2f39bb9af226";
   const teamLimitsDigest =
     "sha256:002a8f891a5dde6b2c33167cb710ca2651a50f39d18807cf4dd0c6d686aa1434";
@@ -1031,7 +1034,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:8f9c32c6285b99172709520e8c4373d97008279d173f6da79e10cfa107e876ee";
+    "sha256:75d3f3e68ddf9375d8b58e61cd2267bb05332bbc77153f9c48489b8209b0791d";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1479,6 +1482,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    textContent,
     teamLimits,
     beforePersonSeat,
     presetFileState,
@@ -1532,6 +1536,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      textContent,
       teamLimits,
       beforePersonSeat,
       presetFileState,
@@ -1588,6 +1593,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[textContentBase], textContentDigest],
       [[teamLimitsBase], teamLimitsDigest],
       [[beforePersonSeatBase], beforePersonSeatDigest],
       [[presetFileStateBase], presetFileStateDigest],

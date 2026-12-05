@@ -17,6 +17,7 @@ import { commitArtifactVersion } from "../knowledge/persistence.ts";
 import { attemptVersionProvenance } from "../knowledge/version-provenance.ts";
 import {
   projectArtifactEntry,
+  stepPlaceOf,
   storageQueryOf,
 } from "../knowledge/storage-tree.ts";
 
@@ -242,11 +243,13 @@ async function parent(
   )).rows[0];
   if (!row || row.revision !== 1 || row.version !== 1) precondition();
   if (row.currentVersionId !== null) precondition();
-  // The transcript artifact appears in the storage tree under its work item in
-  // the same transaction (#444); no artifact or version row changes.
   await projectArtifactEntry(storageQueryOf(transaction), {
     organizationId: grant.organization_id,
     artifactId: row.id,
+    producedBy: await stepPlaceOf(storageQueryOf(transaction), {
+      organizationId: grant.organization_id,
+      runStepId: grant.run_step_id,
+    }),
   });
   return row;
 }

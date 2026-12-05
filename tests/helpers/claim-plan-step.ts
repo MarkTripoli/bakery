@@ -8,7 +8,17 @@ import type {
   JobAssignment,
   WorkerResultRequest,
 } from "../../apps/worker/src/types.ts";
-import { presetBudgetPolicy } from "./fixed-coding-preset.ts";
+import {
+  apiCall,
+  createPresetTask,
+  expectJson,
+  presetBudgetPolicy,
+  presetRunBody,
+  seedFundedCodingAgent,
+  seedPresetRepository,
+  startPresetRun,
+} from "./fixed-coding-preset.ts";
+import { onboardObserved } from "./review-repair/preset-integration-cases.ts";
 import {
   registeredWorker,
   type WorkerFixture,
@@ -132,4 +142,62 @@ export function answer(
     limits: { maxTurns: 3, maxCostUsd: 1, timeoutMs: 60_000 },
     source: "test",
   });
+}
+
+export async function deliverResearchStep(fixture: WorkerFixture) {
+  const agent = await seedFundedCodingAgent(fixture, fixture, "deliver");
+  const repository = await onboardObserved(
+    fixture,
+    Object.fromEntries(
+      [
+        "agent.freeform",
+        "harness.implement",
+        "harness.repair",
+        "review.independent",
+      ].map((action) => [action, agent]),
+    ),
+  );
+  const task = await createPresetTask(fixture, fixture, repository, {
+    title: "Retry uploads for operators",
+  });
+  const run = await expectJson<{ id: string }>(
+    await startPresetRun(fixture, fixture, task, repository, {
+      extra: { presetId: "deliver-prd" },
+    }),
+    201,
+  );
+  return await claimAt(fixture, run.id, "research");
+}
+
+export async function contentDraftStep(fixture: WorkerFixture) {
+  const { applicationId, ...repository } = await seedPresetRepository(
+    fixture.pgDatabase,
+    fixture,
+    {
+      profileExtra: {
+        agentBindings: {
+          "agent.freeform": await seedFundedCodingAgent(
+            fixture,
+            fixture,
+            "content",
+          ),
+        },
+      },
+    },
+  );
+  const task = await createPresetTask(
+    fixture,
+    fixture,
+    { applicationId, ...repository },
+    { taskType: "maintenance" },
+  );
+  const run = await expectJson<{ id: string }>(
+    await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+      body: presetRunBody({ applicationId, ...repository }, {
+        presetId: "content-factory",
+      }),
+    }),
+    201,
+  );
+  return await claimAt(fixture, run.id, "draft");
 }
