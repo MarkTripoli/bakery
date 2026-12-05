@@ -9490,6 +9490,8 @@
   "tasks.run.line.counterWait.openPullRequests": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# open pull request} other {# open pull requests}}. It starts when one frees up.⟫",
   "tasks.run.line.counterWait.itemsHeld": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# other run that reached {places} is unfinished} other {# other runs that reached {places} are unfinished}}. It starts when one finishes.⟫",
   "tasks.run.line.counterWait.itemsWaitingPeople": "⟪Waiting at {seat}: {inUse, number} of {capacity, plural, one {# run waiting on a person} other {# runs waiting on a person}}. It starts when one frees up.⟫",
+  "files.runs.all": "⟪Runs⟫",
+  "files.runs.one": "⟪Run {number, number}⟫",
   "tasks.target.approved": "⟪Approved. Choose where to save the result.⟫",
   "tasks.target.moved": "⟪{name} changed since this task started. This result was made from version {base}; the latest is version {current}.⟫",
   "tasks.target.movedUnlisted": "⟪{name} changed since this task started. The latest is version {current}.⟫",

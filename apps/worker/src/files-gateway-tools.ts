@@ -85,6 +85,14 @@ async function write(
   args: Record<string, unknown>,
 ): Promise<unknown> {
   const { version, ...put } = args;
+  if (
+    typeof put.content === "string" &&
+    put.content.length > FILES_WRITE_MAX_BASE64_CHARACTERS
+  ) {
+    throw new FilesArgumentError(
+      `content is at most ${FILES_WRITE_MAX_BASE64_CHARACTERS} base64 characters.`,
+    );
+  }
   return await session.call("storageFiles.put", put, entryVersion(version));
 }
 

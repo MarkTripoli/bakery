@@ -23,6 +23,7 @@ import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { taskTargetSources } from "../work/task-target-sources.ts";
+import { readRunStepPlaces, type RunStepPlace } from "./run-step-places.ts";
 import {
   type CursorBinding,
   decodeCursor,
@@ -117,14 +118,54 @@ function iso(value: Date | string): string {
     : new Date(value).toISOString();
 }
 
-/**
- * The order a folder lists in: folders first, then files, each by name
- * compared the way names are unique (the name key), the id breaking no ties in
- * practice but keeping the order total.
- */
-export function folderOrderRank(kind: "folder" | "file"): number {
+const RUNS_FOLDER_KEY = "task:%:runs";
+
+export function folderOrderRank(
+  kind: "folder" | "file",
+  systemKey: string | null = null,
+): number {
+  if (/^task:[^:]+:runs$/.test(systemKey ?? "")) return 2;
   return kind === "folder" ? 0 : 1;
 }
+
+const LIST_RANK = `case when e.system_key like '${RUNS_FOLDER_KEY}' then 2` +
+  " when e.kind = 'folder' then 0 else 1 end";
+
+const NEWEST_RUN_FIRST =
+  "coalesce(-(extract(epoch from run.created_at) * 1000000)::bigint, 0)";
+
+const RUN_PLACE_JOINS = " left join bakery.storage_entries parent" +
+  " on parent.organization_id = e.organization_id and parent.id = e.parent_id" +
+  " left join bakery.storage_entries above" +
+  " on above.organization_id = parent.organization_id" +
+  " and above.id = parent.parent_id" +
+  " left join bakery.workflow_runs run" +
+  " on run.organization_id = e.organization_id" +
+  ` and run.id = case when parent.system_key like '${RUNS_FOLDER_KEY}'` +
+  " and e.kind = 'folder' and pg_input_is_valid(e.name, 'uuid')" +
+  " then e.name::uuid end" +
+  " left join lateral (" +
+  " select step.id, step.run_id, step.step_key from bakery.run_steps step" +
+  " where step.organization_id = e.organization_id" +
+  ` and step.run_id = case when above.system_key like '${RUNS_FOLDER_KEY}'` +
+  " and e.kind = 'folder' and pg_input_is_valid(parent.name, 'uuid')" +
+  " then parent.name::uuid end" +
+  " and replace(step.step_key, '/', '_') = e.name" +
+  " order by step.iteration desc" +
+  " limit 1) ran on true";
+
+const RUN_PLACE_COLUMNS =
+  ` case when e.system_key like '${RUNS_FOLDER_KEY}' then 'runs'` +
+  " when run.id is not null then 'run'" +
+  " when ran.step_key is not null then 'step' end as run_folder," +
+  " case when run.id is not null then (" +
+  " select count(*)::int from bakery.workflow_runs earlier" +
+  " where earlier.organization_id = run.organization_id" +
+  " and earlier.task_id = run.task_id" +
+  " and (earlier.created_at, earlier.id) <= (run.created_at, run.id)) end" +
+  " as run_number," +
+  " ran.step_key as run_step_key," +
+  " ran.id as run_step_id, ran.run_id as run_step_run_id,";
 
 /**
  * The top-level folders a caller sees, in the order the page shows them:
@@ -261,6 +302,11 @@ type ListedRow = EntryRow & {
   version: string;
   duration_ms?: string | null;
   made_by_step_key?: string | null;
+  run_folder: "runs" | "run" | "step" | null;
+  run_number: number | null;
+  run_step_key: string | null;
+  run_step_id: string | null;
+  run_step_run_id: string | null;
   restricted: boolean;
 };
 
@@ -277,8 +323,10 @@ const LISTED_SELECT = "select " + ENTRY_COLUMNS + "," +
   " (a.pinned_at is not null) as pinned, e.version::text as version," +
   " probe.duration_ms::text as duration_ms," +
   " made.step_key as made_by_step_key," +
+  RUN_PLACE_COLUMNS +
   " e.restricted" +
   " from bakery.storage_entries e" +
+  RUN_PLACE_JOINS +
   " left join bakery.storage_file_versions wv" +
   " on wv.organization_id = e.organization_id and wv.id = e.current_version_id" +
   " left join bakery.artifacts a" +
@@ -329,6 +377,7 @@ function listed(
   row: ListedRow,
   path: string,
   takingFiles: ReadonlySet<string>,
+  stepPlaces: ReadonlyMap<string, RunStepPlace> = new Map(),
 ) {
   return {
     id: row.id,
@@ -353,7 +402,67 @@ function listed(
       : null,
     madeByStepKey: row.kind === "file" ? row.made_by_step_key ?? null : null,
     canAddFiles: takingFiles.has(row.id),
+    ...runFolderOf(row, stepPlaces),
   };
+}
+
+type RunFolderRow = Pick<
+  ListedRow,
+  | "id"
+  | "run_folder"
+  | "run_number"
+  | "run_step_key"
+  | "run_step_id"
+  | "run_step_run_id"
+>;
+
+function readStepPlacesOf(
+  tx: PgTransactionClient,
+  organizationId: string,
+  rows: readonly RunFolderRow[],
+) {
+  return readRunStepPlaces(
+    tx,
+    organizationId,
+    rows.flatMap((row) =>
+      row.run_step_id === null || row.run_step_run_id === null ||
+        row.run_step_key === null
+        ? []
+        : [{
+          id: row.run_step_id,
+          runId: row.run_step_run_id,
+          stepKey: row.run_step_key,
+        }]
+    ),
+  );
+}
+
+function runFolderOf(
+  row: RunFolderRow,
+  stepPlaces: ReadonlyMap<string, RunStepPlace>,
+) {
+  return {
+    runFolder: row.run_folder,
+    runNumber: row.run_number,
+    runStepKey: row.run_step_key,
+    ...stepPlaces.get(row.run_step_id ?? ""),
+  };
+}
+
+export async function readRunFolders(
+  tx: PgTransactionClient,
+  organizationId: string,
+  entryIds: readonly string[],
+) {
+  const found = await tx.query<RunFolderRow>(
+    "select " + RUN_PLACE_COLUMNS + " e.id from bakery.storage_entries e" +
+      RUN_PLACE_JOINS +
+      " where e.organization_id = $1 and e.id = any($2::uuid[])",
+    [organizationId, entryIds],
+  );
+  const rows = found.rows.filter((row) => row.run_folder !== null);
+  const stepPlaces = await readStepPlacesOf(tx, organizationId, rows);
+  return new Map(rows.map((row) => [row.id, runFolderOf(row, stepPlaces)]));
 }
 
 /**
@@ -528,26 +637,27 @@ export function createFolderLister(secret: string) {
       action: "storageFolderEntries.list",
       principalId,
       organizationId,
-      ordering: "kind:asc,nameKey:asc,id:asc",
+      ordering: "rank:asc,runStarted:desc,nameKey:asc,id:asc",
       filters: JSON.stringify({ folderId: folder.id }),
       schemaVersion: 1,
     };
     const position = await decodeCursor(secret, input.cursor, binding);
-    // The cursor names the last row seen; its rank and name key are read back
-    // so the next page starts strictly after it. A row that has left the
-    // folder since makes the cursor stale.
-    let after: { rank: number; nameKey: string; id: string } | null = null;
+    let after:
+      | { rank: number; recency: string; nameKey: string; id: string }
+      | null = null;
     if (position) {
       const anchor = await tx.query<
-        { kind: "folder" | "file"; name_key: string }
+        { rank: number; recency: string; name_key: string }
       >(
-        "select kind, name_key from bakery.storage_entries" +
-          " where organization_id = $1 and id = $2 and parent_id = $3",
+        `select ${LIST_RANK} as rank, (${NEWEST_RUN_FIRST})::text as recency,` +
+          " e.name_key from bakery.storage_entries e" + RUN_PLACE_JOINS +
+          " where e.organization_id = $1 and e.id = $2 and e.parent_id = $3",
         [organizationId, position.id, folder.id],
       );
       if (!anchor.rows[0]) throw new StandardError({ code: "INVALID_CURSOR" });
       after = {
-        rank: folderOrderRank(anchor.rows[0].kind),
+        rank: anchor.rows[0].rank,
+        recency: anchor.rows[0].recency,
         nameKey: anchor.rows[0].name_key,
         id: position.id,
       };
@@ -564,9 +674,9 @@ export function createFolderLister(secret: string) {
         " and g.folder_id = e.id and g.principal_id = $3" +
         " and g.revoked_at is null))" +
         " and ($4::int is null or" +
-        " (case when e.kind = 'folder' then 0 else 1 end, e.name_key, e.id)" +
-        " > ($4::int, $5::text, $6::uuid))" +
-        " order by case when e.kind = 'folder' then 0 else 1 end," +
+        ` (${LIST_RANK}, ${NEWEST_RUN_FIRST}, e.name_key, e.id)` +
+        " > ($4::int, $9::bigint, $5::text, $6::uuid))" +
+        ` order by ${LIST_RANK}, ${NEWEST_RUN_FIRST},` +
         " e.name_key, e.id limit $7",
       [
         organizationId,
@@ -577,6 +687,7 @@ export function createFolderLister(secret: string) {
         after?.id ?? null,
         limit + 1,
         reader.isAdmin,
+        after?.recency ?? null,
       ],
     );
     const page = found.rows.slice(0, limit);
@@ -635,13 +746,14 @@ export function createFolderLister(secret: string) {
     });
     const prefix = folder.path === "/" ? "" : folder.path;
     const last = page.at(-1);
+    const stepPlaces = await readStepPlacesOf(tx, organizationId, rows);
     return {
       items: rows.map((row) =>
-        listed(row, prefix + "/" + row.name, takingFiles)
+        listed(row, prefix + "/" + row.name, takingFiles, stepPlaces)
       ),
       nextCursor: found.rows.length > limit && last
         ? await encodeCursor(secret, binding, {
-          position: folderOrderRank(last.kind),
+          position: folderOrderRank(last.kind, last.system_key),
           iteration: 0,
           id: last.id,
         })
