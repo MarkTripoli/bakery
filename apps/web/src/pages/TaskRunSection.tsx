@@ -277,6 +277,13 @@ export function TaskRunSection(
     (named: boolean) => setRunWithoutCardStep(named ? null : runId),
     [runId],
   );
+  const [runOfferingTries, setRunOfferingTries] = useState<string | null>(
+    null,
+  );
+  const reportMoreTries = useCallback(
+    (offered: boolean) => setRunOfferingTries(offered ? runId : null),
+    [runId],
+  );
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const authority =
     `${scope.sessionGeneration}:${scope.organizationId}:${taskId}:${runId}`;
@@ -695,16 +702,20 @@ export function TaskRunSection(
             {line === undefined
               ? null
               : <UI.Text data-placement="line">{line}</UI.Text>}
-            {startRun === undefined ? null : restarting ? startRun : (
-              <UI.Inline>
-                <UI.Button
-                  variant="secondary"
-                  onClick={() => setRestarting(true)}
-                >
-                  {t("tasks.run.startNew")}
-                </UI.Button>
-              </UI.Inline>
-            )}
+            {startRun === undefined || runOfferingTries === runId
+              ? null
+              : restarting
+              ? startRun
+              : (
+                <UI.Inline>
+                  <UI.Button
+                    variant="secondary"
+                    onClick={() => setRestarting(true)}
+                  >
+                    {t("tasks.run.startNew")}
+                  </UI.Button>
+                </UI.Inline>
+              )}
           </UI.Stack>
         );
       }
@@ -1223,6 +1234,7 @@ export function TaskRunSection(
               connectivity === "reconnecting"}
             onTellBakery={() => void focusMessageField()}
             onCardNamesNextStep={reportCardStep}
+            onMoreTriesOffered={reportMoreTries}
             onOpenRules={() =>
               void navigate({ to: "/settings/organization/repository-rules" })}
           />

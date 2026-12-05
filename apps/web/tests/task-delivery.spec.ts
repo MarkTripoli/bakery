@@ -1176,6 +1176,35 @@ test("a repeat limit with nothing delivered shows only the banner and one next s
     .toHaveCount(0);
 });
 
+test("a new run is hidden while more tries are offered and back once the offer ends", async ({ page }) => {
+  const clear = await mockLimitStop(page, "admin", { checks: [] });
+  await mockMoreTries(page, {
+    status: 409,
+    reason: "run_not_stopped_by_limit",
+  }, clear);
+  await page.goto(`/tasks/${id}`);
+  const startNew = page.getByRole("button", { name: "Start a new run" });
+  await expect(button(nowCard(page), "Give Bakery more tries")).toBeVisible();
+  await expect(startNew).toHaveCount(0);
+  await button(nowCard(page), "Give Bakery more tries").click();
+  const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
+  await dialog.getByRole("button", { name: "Give more tries" }).click();
+  await expect(dialog).toContainText(
+    "This run is no longer waiting for more tries.",
+  );
+  await expect(startNew).toBeVisible();
+});
+
+test("a new run stays offered when this person cannot give more tries", async ({ page }) => {
+  await mockLimitStop(page, "developer", { checks: [] });
+  await page.goto(`/tasks/${id}`);
+  await expect(nowCard(page)).toContainText(
+    "An organization administrator can give Bakery more tries.",
+  );
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeVisible();
+});
+
 test("someone who cannot give tries at a repeat limit is told who can", async ({ page }) => {
   await mockLimitStop(page, "developer");
   await page.goto(`/tasks/${id}`);
