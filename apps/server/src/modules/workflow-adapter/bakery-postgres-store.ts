@@ -60,6 +60,7 @@ import {
   workspaceRefusalError,
 } from "../work/files-workspaces.ts";
 import { requestHumanApproval, stopRun } from "../work/human-approval-store.ts";
+import { personSeatStepInput } from "../work/person-seat.ts";
 import {
   budgetContentDigest,
   type BudgetPolicy,
@@ -1304,7 +1305,13 @@ async function appendApprovalWait(
       planned.key,
       JSON.stringify(wait),
       JSON.stringify(
-        input.data.onRequestChanges === undefined
+        input.data.route !== undefined
+          ? personSeatStepInput(
+            planned.key,
+            input.data.route,
+            context.runSnapshot,
+          )
+          : input.data.onRequestChanges === undefined
           ? {}
           : { onRequestChanges: input.data.onRequestChanges },
       ),
@@ -2397,7 +2404,11 @@ export function createBakeryPostgresWorkflowRepository(options: {
                     'decidedBy', answer.decided_by,
                     'decidedAt', answer.decided_at,
                     'approvalId', answer.id
-                  ),
+                  ) || case when answer.answer ? 'handoff'
+                       then jsonb_build_object(
+                         'handoff', answer.answer -> 'handoff'
+                       )
+                       else '{}'::jsonb end,
                   finished_at = clock_timestamp(),
                   updated_at = clock_timestamp(), version = step.version + 1
              from bakery.workflow_runs run, bakery.questions answer

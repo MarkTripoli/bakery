@@ -132,6 +132,7 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "route_gate_cycle",
     "route_name_conflict",
     "route_seat_unknown",
+    "route_seat_changes_continue",
     "route_target_unknown",
     "route_seat_unreachable",
     "route_exit_unreachable",
@@ -326,6 +327,8 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "Route gates make seats wait on each other, so no gate can need a seat whose own gate needs it, directly or through other gates.",
   route_name_conflict: "A seat and an exit of one route share an id.",
   route_seat_unknown: "The route entry or escalation is not one of its seats.",
+  route_seat_changes_continue:
+    "A person's seat in a team cannot set onRequestChanges to continue: request changes ends the run there, and the person hands the work back to a seat to ask for more.",
   route_target_unknown:
     "A seat hands the work to something that is not a seat or exit of its route.",
   route_seat_unreachable:

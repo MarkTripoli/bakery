@@ -37,6 +37,7 @@ import {
 } from "../workflow-adapter/step-passes.ts";
 import { withStepReviews } from "../workflow-adapter/step-reviews.ts";
 import { loadRepairAllowances } from "../delivery/repair-tries.ts";
+import { withSeatDeciders } from "./person-seat.ts";
 import {
   readLimitStop,
   readSeatStops,
@@ -533,15 +534,19 @@ export function createRunQueryHandlers(secret: string) {
       );
       const visible = result.rows.slice(0, limit);
       const last = visible.at(-1);
-      const items = await withStepReviews(
+      const items = await withSeatDeciders(
         transaction,
-        { organizationId, runId },
-        await withStepPasses(
+        organizationId,
+        await withStepReviews(
           transaction,
           { organizationId, runId },
-          visible.map(toRunStep),
+          await withStepPasses(
+            transaction,
+            { organizationId, runId },
+            visible.map(toRunStep),
+          ),
+          () => loadRepairAllowances(transaction, { organizationId, runId }),
         ),
-        () => loadRepairAllowances(transaction, { organizationId, runId }),
       );
       const terminalStep = items.find((step) =>
         terminalRunStepStatuses[step.status] === true
