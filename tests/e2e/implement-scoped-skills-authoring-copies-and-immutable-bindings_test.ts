@@ -148,6 +148,7 @@ Deno.test("a workflow version and a job pinned to v1 keep v1 after v2 is publish
         recover: store.recover.bind(store),
         putIfAbsent: store.putIfAbsent.bind(store),
         read: store.read.bind(store),
+        readRange: store.readRange.bind(store),
         stat: store.stat.bind(store),
       },
     });

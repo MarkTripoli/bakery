@@ -1,4 +1,4 @@
-import { createTrustedRepositoryResolver } from "../src/modules/knowledge/import.ts";
+import { createTrustedRepositoryResolver } from "../src/modules/knowledge/trusted-repositories.ts";
 
 async function trustedRepositoryReadPermissions(): Promise<string> {
   const encoded = Deno.env.get("BAKERY_TRUSTED_REPOSITORIES_JSON");

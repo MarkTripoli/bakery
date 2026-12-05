@@ -15,7 +15,7 @@ import {
   type RepositoryVersionedProfileConfig,
   RepositoryVersionedProfileConfigSchema,
 } from "@bakery/contracts/repository-inspection";
-import type { TrustedRepositorySource } from "../knowledge/import.ts";
+import type { TrustedRepositorySource } from "../knowledge/trusted-repositories.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import {
   encodedByteLength,

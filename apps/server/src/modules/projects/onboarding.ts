@@ -14,7 +14,7 @@ import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import {
   createTrustedRepositoryResolver,
   hasOperatorRepositoryEntry,
-} from "../knowledge/import.ts";
+} from "../knowledge/trusted-repositories.ts";
 import {
   deriveRepositoryInspectionConfig,
   inspectTrustedRepositorySource,
