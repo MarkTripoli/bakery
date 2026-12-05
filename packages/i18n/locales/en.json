@@ -1045,7 +1045,7 @@
   "tasks.run.stuck.extraTurn": "One more turn to finish or hand the work on.",
   "tasks.run.stuck.again": "Stopped again, so {seat} decides how the run ends.",
   "tasks.run.stuck.deciding": "Deciding how the run ends: {seat} got stuck twice.",
-  "tasks.run.stuck.failed": "{seat} got stuck twice, and no other seat can decide. Raise its limit or change its instructions, then send a message with Ask agent to start a new run. What it wrote is kept.",
+  "tasks.run.stuck.failed": "{seat} got stuck twice, and no other seat can decide. Raise its limit or change its instructions, then start a new run. What it wrote is kept.",
   "tasks.run.line.finished": "{steps, plural, one {# step} other {# steps}} in {duration}",
   "tasks.run.line.finishedFiles": "{steps, plural, one {# step} other {# steps}} in {duration} · {files, plural, one {# file changed} other {# files changed}}",
   "tasks.run.line.finishedAt": "Finished {time}",
