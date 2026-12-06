@@ -31,6 +31,25 @@ const listen = (host, port) => new Promise((resolve, reject) => {
   server.listen(port, host, () => { server.close(); resolve(); });
 });
 const [allowedPort, otherPort] = process.argv.slice(1).map(Number);
+const udp = (method) => outcome(async () => {
+  const dgram = await import("node:dgram");
+  const socket = dgram.createSocket("udp4");
+  try {
+    if (method === "send") socket.send("x", 9, "127.0.0.1");
+    else if (method === "bind") socket.bind(0);
+    else socket.connect(9, "127.0.0.1");
+  } finally {
+    socket.close();
+  }
+});
+const inThread = async (port, execArgv) => {
+  const { Worker } = await import("node:worker_threads");
+  const source = 'const { parentPort, workerData } = await import("node:worker_threads"); const net = await import("node:net"); try { net.connect(workerData.port, "127.0.0.1").on("error", () => undefined).destroy(); parentPort.postMessage("allowed"); } catch (error) { parentPort.postMessage(error.code); }';
+  const worker = new Worker(source, { eval: true, workerData: { port }, ...(execArgv === undefined ? {} : { execArgv }) });
+  const code = await new Promise((resolve, reject) => { worker.once("message", resolve); worker.once("error", reject); });
+  await worker.terminate();
+  return code;
+};
 const reassigned = (() => {
   try {
     net.Socket.prototype.connect = () => undefined;
@@ -49,6 +68,12 @@ console.log(JSON.stringify({
   listenAllowed: await outcome(() => listen("127.0.0.1", 0)),
   listenOther: await outcome(() => listen("127.0.0.1", 9)),
   localPath: await outcome(() => new Promise((resolve, reject) => { const s = net.connect("/nonexistent.sock"); s.once("error", reject); })),
+  udpSend: await udp("send"),
+  udpBind: await udp("bind"),
+  udpConnect: await udp("connect"),
+  threadAllowed: await inThread(allowedPort),
+  threadOther: await inThread(otherPort),
+  threadOtherNoExecArgv: await inThread(otherPort, []),
   reassigned,
 }));
 `;
@@ -142,6 +167,12 @@ Deno.test("an unlisted host or port is refused before any connection and the gua
     listenAllowed: "allowed",
     listenOther: "refused",
     localPath: "failed:ENOENT",
+    udpSend: "refused",
+    udpBind: "refused",
+    udpConnect: "refused",
+    threadAllowed: "allowed",
+    threadOther: "ERR_NET_NOT_ALLOWED",
+    threadOtherNoExecArgv: "ERR_NET_NOT_ALLOWED",
     reassigned: "kept",
   });
   assertEquals(connectedToOther, false);

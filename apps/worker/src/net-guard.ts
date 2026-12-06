@@ -1,4 +1,9 @@
+import dgram from "node:dgram";
+import { syncBuiltinESMExports } from "node:module";
 import net from "node:net";
+import workerThreads from "node:worker_threads";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const NET_ALLOW_ENVIRONMENT_NAME = "BAKERY_WORKER_NET_ALLOW";
 
@@ -6,9 +11,13 @@ export type NetEndpoint = { host: string; port: number };
 
 export class NetNotAllowedError extends Error {
   readonly code = "ERR_NET_NOT_ALLOWED";
-  constructor(operation: "connect" | "listen", endpoint: NetEndpoint) {
+  constructor(operation: "connect" | "listen", endpoint: NetEndpoint);
+  constructor(operation: "udp");
+  constructor(operation: "connect" | "listen" | "udp", endpoint?: NetEndpoint) {
     super(
-      `${operation} to ${endpoint.host}:${endpoint.port} is outside the worker network allowlist`,
+      endpoint === undefined
+        ? "UDP sockets are outside the worker network allowlist"
+        : `${operation} to ${endpoint.host}:${endpoint.port} is outside the worker network allowlist`,
     );
     this.name = "NetNotAllowedError";
   }
@@ -118,6 +127,43 @@ export function installNetGuard(allowed: readonly NetEndpoint[]): void {
     "listen",
     guarded(net.Server.prototype.listen, "listen", "::", frozen),
   );
+  for (const name of ["bind", "connect", "send"] as const) {
+    lock(dgram.Socket.prototype, name, () => {
+      throw new NetNotAllowedError("udp");
+    });
+  }
+  lock(workerThreads, "Worker", GuardedWorker);
+  syncBuiltinESMExports();
+}
+
+const NET_GUARD_BOOTSTRAP = fileURLToPath(
+  new URL("./net-guard-bootstrap.ts", import.meta.url),
+);
+
+function importsBootstrap(execArgv: readonly string[]): boolean {
+  return execArgv.some((argument, index) => {
+    const target = argument === "--import"
+      ? execArgv[index + 1]
+      : argument.startsWith("--import=")
+      ? argument.slice("--import=".length)
+      : undefined;
+    return target !== undefined && resolve(target) === NET_GUARD_BOOTSTRAP;
+  });
+}
+
+class GuardedWorker extends workerThreads.Worker {
+  constructor(
+    filename: ConstructorParameters<typeof workerThreads.Worker>[0],
+    options: workerThreads.WorkerOptions = {},
+  ) {
+    const execArgv = options.execArgv ?? process.execArgv;
+    super(filename, {
+      ...options,
+      execArgv: importsBootstrap(execArgv)
+        ? execArgv
+        : [...execArgv, "--import", NET_GUARD_BOOTSTRAP],
+    });
+  }
 }
 
 export function netGuardInstalled(): boolean {
