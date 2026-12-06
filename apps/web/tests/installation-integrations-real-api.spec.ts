@@ -5,34 +5,6 @@ import { expect, type Page, test } from "@playwright/test";
 import { submitUntilAccepted } from "./helpers/api-retry.ts";
 import { runScript } from "./helpers/script-runner.ts";
 
-/**
- * Real-API browser proof of the installation Integrations page (#478, on the
- * server work of #477): no route mocks for Bakery's own API, a real server,
- * real sessions and a real database. Only the navigation to github.com is
- * intercepted, because the spec must not reach the internet.
- *
- * What a started server can show is the unregistered installation: it cannot
- * inject the fake GitHub client, so the registered view is proved by
- * `installation-integrations.spec.ts` and the stored result by the #477 Deno
- * integration test.
- *
- * `begin` needs a secrets key mounted in the API. The CI `ui_web` stack has
- * none, so a real `begin` answers a conflict there and the page shows the
- * recoverable setup-unavailable error. An operator whose stack mounts a key
- * sets `BAKERY_REAL_SECRETS_KEY=1` to run the hand-off case instead.
- *
- * The Object storage section (E05, #49) is proved on desktop and, through a
- * phone viewport, on mobile: the form saves account, bucket and credentials
- * (a conflict when no secrets key is mounted), the credentials never come
- * back in a response or the page, and a member is refused. Verify is not
- * clicked: it would probe the real R2 endpoint for the typed account, and the
- * spec must not reach the internet.
- *
- * The existing-App form (#480) is proved here only on paths the server
- * refuses before it would call GitHub `GET /app`: a malformed key, and a
- * well-formed key without a secrets key. A confirmed App needs the fake
- * GitHub client the Deno integration suite injects.
- */
 const enabled = process.env.BAKERY_REAL_API === "1";
 const explicitEmail = process.env.BAKERY_REAL_EMAIL?.trim().toLowerCase();
 const explicitPassword = process.env.BAKERY_REAL_PASSWORD;
@@ -51,7 +23,11 @@ const MEMBER_EMAIL = "integrations-member@example.test";
 const helper = (name: string) =>
   fileURLToPath(new URL(`../../../tests/helpers/${name}.ts`, import.meta.url));
 
-function deno(file: string, args: string[], env: Record<string, string> = {}) {
+function helperScript(
+  file: string,
+  args: string[],
+  env: Record<string, string> = {},
+) {
   return runScript(helper(file), [...args], { env: env });
 }
 
@@ -201,18 +177,18 @@ test.describe("installation integrations against the real API", () => {
       "the fixture default only applies when BAKERY_ENV=test",
   );
 
-  // deno-lint-ignore no-empty-pattern
-  test.beforeEach(({}, testInfo) => {
+  test.beforeEach(() => {
+    const testInfo = test.info();
     test.skip(
       testInfo.project.name !== "desktop-shared-admin",
       "one shared admin and shared auth rate-limit buckets: `desktop-shared-admin` only",
     );
   });
 
-  // deno-lint-ignore no-empty-pattern
-  test.beforeAll(({}, workerInfo) => {
+  test.beforeAll(() => {
+    const workerInfo = test.info();
     if (workerInfo.project.name !== "desktop-shared-admin") return;
-    deno("web-auth-seed", [ADMIN_EMAIL], {
+    helperScript("web-auth-seed", [ADMIN_EMAIL], {
       WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD,
     });
   });
@@ -354,7 +330,7 @@ test.describe("installation integrations against the real API", () => {
   test("a member who is not an installation administrator sees forbidden and no action", async ({ browser, page }) => {
     await signIn(page);
     const member = JSON.parse(
-      deno("web-member-seed", [
+      helperScript("web-member-seed", [
         ADMIN_EMAIL,
         MEMBER_EMAIL,
         "Integrations Member",

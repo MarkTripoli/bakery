@@ -227,9 +227,10 @@ export function validateCatalogSources(
 }
 
 if (import.meta.main) {
+  const { readFile } = await import("node:fs/promises");
   const sources: Record<string, string> = {};
   for (const locale of supportedLocales) {
-    sources[locale] = await Deno.readTextFile(`${root}locales/${locale}.json`);
+    sources[locale] = await readFile(`${root}locales/${locale}.json`, "utf8");
   }
   const errors = validateCatalogSources(sources);
   if (errors.length) throw new Error(errors.join("\n"));

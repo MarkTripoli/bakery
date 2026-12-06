@@ -5177,6 +5177,15 @@
           ]
         }
       },
+      "packages/lint": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@typescript-eslint/parser@8.74.0",
+            "npm:eslint@10.16.0",
+            "npm:typescript@6.0.3"
+          ]
+        }
+      },
       "packages/persistence": {
         "packageJson": {
           "dependencies": [

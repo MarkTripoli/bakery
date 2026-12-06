@@ -1,10 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-// Deno resolves a bare npm specifier relative to the *importing file's* own
-// node_modules, so `tests/unit/*.ts` (outside apps/web) cannot name
-// `@tanstack/react-query` directly. Re-exporting the class value here — from
-// a module that already depends on it — gives those unit tests a real
-// `QueryClient` without adding a second, hand-rolled fake for it.
 export { QueryClient } from "@tanstack/react-query";
 
 /**

@@ -28,7 +28,11 @@ const DOCUMENT_SEED = {
 const helper = (name: string) =>
   fileURLToPath(new URL(`../../../tests/helpers/${name}.ts`, import.meta.url));
 
-function deno(file: string, args: string[], env: Record<string, string> = {}) {
+function helperScript(
+  file: string,
+  args: string[],
+  env: Record<string, string> = {},
+) {
   const output = runScript(helper(file), [...args], { env: env });
   return JSON.parse(output.trim().split("\n").at(-1) ?? "null") as unknown;
 }
@@ -88,17 +92,21 @@ test.describe("collaborative documents against the real API", () => {
   test("two people converge on one text, and a publish keeps its cutoff", async ({ browser, baseURL }) => {
     test.setTimeout(laneBudgetMs(180_000));
     const origin = new URL(baseURL!).origin;
-    deno("web-auth-seed", [ADMIN_EMAIL], {
+    helperScript("web-auth-seed", [ADMIN_EMAIL], {
       WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD,
     });
     const seeded = documentSchema.parse(
-      deno("web-browser-artifact-seed", [
+      helperScript("web-browser-artifact-seed", [
         ADMIN_EMAIL,
         JSON.stringify(DOCUMENT_SEED),
       ]),
     );
     const member = memberSchema.parse(
-      deno("web-member-seed", [ADMIN_EMAIL, TEAMMATE_EMAIL, TEAMMATE_NAME]),
+      helperScript("web-member-seed", [
+        ADMIN_EMAIL,
+        TEAMMATE_EMAIL,
+        TEAMMATE_NAME,
+      ]),
     );
     const path = `/tasks/${seeded.taskId}/artifacts/${seeded.artifactId}`;
 

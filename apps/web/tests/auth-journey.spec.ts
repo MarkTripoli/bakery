@@ -12,30 +12,6 @@ import {
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { runScript } from "./helpers/script-runner.ts";
 
-/**
- * Live, real-API proof of the acceptance criteria in FS03 (#127) Phase 6 —
- * everything `real-api.spec.ts` cannot reach because it never signs up,
- * invites, or mutates two-factor state. Gated on `BAKERY_REAL_API === "1"`
- * like `real-api.spec.ts:9-15`, so the fixtures lane (no backend) skips this
- * file entirely and every other spec in this directory is unaffected.
- *
- * This file owns one shared bootstrap admin and shares Better Auth's real
- * `/api/auth/**` rate-limit buckets with it — both are unsafe under
- * `playwright.config.ts`'s `fullyParallel: true` + multi-worker projects, so
- * this file runs only in the single-worker `desktop-auth-bootstrap` project
- * (other shared-admin seeders depend on this project; every test is skipped unless
- * `testInfo.project.name === AUTH_BOOTSTRAP_PROJECT`, see the `beforeEach`
- * below); the plan's "mobile repeat" of
- * assertion 1 runs in-process instead, via a manually created iPhone-13
- * context (test `1c`), so it is exercised without a second worker racing
- * the same admin/rate-limit state.
- *
- * `beforeAll` seeds the single bootstrap admin via
- * `tests/helpers/web-auth-seed.ts` (a Deno script — `pnpm createsuperuser`
- * itself refuses a non-TTY stdin). Everything after that seed uses real HTTP
- * against the real API proxied by the Vite dev server
- * (`apps/web/vite.config.ts`'s `/health`, `/v1`, `/api` proxy targets).
- */
 const enabled = process.env.BAKERY_REAL_API === "1";
 const realSignupsEnabled = process.env.BAKERY_REAL_SIGNUPS === "1";
 const explicitEmail = process.env.BAKERY_REAL_EMAIL?.trim().toLowerCase();
@@ -175,10 +151,8 @@ test.describe("auth journey", () => {
       "BAKERY_ENV=test",
   );
 
-  // Playwright requires an object destructuring pattern here to recognise
-  // the hook's fixture parameter.
-  // deno-lint-ignore no-empty-pattern
-  test.beforeEach(({}, testInfo) => {
+  test.beforeEach(() => {
+    const testInfo = test.info();
     test.skip(
       testInfo.project.name !== AUTH_BOOTSTRAP_PROJECT,
       "this file owns one shared bootstrap admin and shares Better Auth's " +
@@ -299,8 +273,8 @@ test.describe("auth journey", () => {
     organizationId = seeded.organizationId;
   });
 
-  // deno-lint-ignore no-empty-pattern
-  test.afterAll(({}, workerInfo) => {
+  test.afterAll(() => {
+    const workerInfo = test.info();
     if (workerInfo.project.name !== AUTH_BOOTSTRAP_PROJECT) return;
     // Best-effort: an interrupted assertion 8 could leave the admin's
     // two-factor state enabled; clear it so the next run's plain
