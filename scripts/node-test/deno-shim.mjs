@@ -114,6 +114,7 @@ function commandEnv(options) {
 class ChildProcess {
   #child;
   #status;
+  #closed;
   constructor(child) {
     this.#child = child;
     this.pid = child.pid;
@@ -122,10 +123,18 @@ class ChildProcess {
     this.stderr = child.stderr === null ? undefined : toWeb(child.stderr);
     this.#status = new Promise((resolve) => {
       child.on(
-        "close",
+        "exit",
         (code, signal) =>
           resolve({ success: code === 0, code: code ?? 1, signal }),
       );
+      child.on(
+        "error",
+        () => resolve({ success: false, code: 1, signal: null }),
+      );
+    });
+    this.#closed = new Promise((resolve) => {
+      child.on("close", () => resolve());
+      child.on("error", () => resolve());
     });
     this.collected = { stdout: [], stderr: [] };
     for (const name of ["stdout", "stderr"]) {
@@ -140,6 +149,7 @@ class ChildProcess {
   }
   async output() {
     const status = await this.#status;
+    await this.#closed;
     return {
       ...status,
       stdout: new Uint8Array(Buffer.concat(this.collected.stdout)),
@@ -153,11 +163,26 @@ class ChildProcess {
 }
 
 function toWeb(readable) {
+  let finished = false;
   return new ReadableStream({
     start(controller) {
-      readable.on("data", (chunk) => controller.enqueue(new Uint8Array(chunk)));
-      readable.on("end", () => controller.close());
-      readable.on("error", (error) => controller.error(error));
+      readable.on("data", (chunk) => {
+        if (!finished) controller.enqueue(new Uint8Array(chunk));
+      });
+      readable.on("end", () => {
+        if (finished) return;
+        finished = true;
+        controller.close();
+      });
+      readable.on("error", (error) => {
+        if (finished) return;
+        finished = true;
+        controller.error(error);
+      });
+    },
+    cancel() {
+      finished = true;
+      readable.destroy();
     },
   });
 }
