@@ -12,6 +12,7 @@
  * Output is one JSON line without secrets or verifiers.
  */
 import process from "node:process";
+import { readEnvironmentSnapshot } from "@bakery/config";
 import {
   closeDatabase,
   type Database,
@@ -26,6 +27,12 @@ const BOOTSTRAP_LOCK_NAME = "bakery_database_bootstrap_v1";
 const SALT_BYTES = 16;
 const NAME_PATTERN = /^[a-z_][a-z0-9_]{0,62}$/;
 const URI_SAFE_PASSWORD = /^[A-Za-z0-9._~-]+$/;
+export const BOOTSTRAP_ENVIRONMENT_NAMES = [
+  "BAKERY_BOOTSTRAP_DATABASE_URL",
+  "BAKERY_OWNER_PASSWORD",
+  "BAKERY_APP_PASSWORD",
+  "BAKERY_INNGEST_DATABASE_PASSWORD",
+] as const;
 
 export class BootstrapError extends Error {
   readonly code: string;
@@ -593,13 +600,14 @@ export async function bootstrapDatabase(
 }
 
 async function main(): Promise<void> {
-  const url = process.env.BAKERY_BOOTSTRAP_DATABASE_URL;
+  const environment = readEnvironmentSnapshot(BOOTSTRAP_ENVIRONMENT_NAMES);
+  const url = environment.BAKERY_BOOTSTRAP_DATABASE_URL;
   if (!url) throw new BootstrapError("BAKERY_BOOTSTRAP_DATABASE_URL_REQUIRED");
   const passwords: BootstrapPasswords = {
-    owner: assertUriSafePassword(process.env.BAKERY_OWNER_PASSWORD),
-    app: assertUriSafePassword(process.env.BAKERY_APP_PASSWORD),
+    owner: assertUriSafePassword(environment.BAKERY_OWNER_PASSWORD),
+    app: assertUriSafePassword(environment.BAKERY_APP_PASSWORD),
     inngest: assertUriSafePassword(
-      process.env.BAKERY_INNGEST_DATABASE_PASSWORD,
+      environment.BAKERY_INNGEST_DATABASE_PASSWORD,
     ),
   };
   let parsed: URL;
