@@ -1,8 +1,9 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { spawnServerScript } from "./helpers/script-runner.ts";
 
 /**
  * Browser proof of the whole GitHub setup against the real API: a Deno child
@@ -48,15 +49,9 @@ test.describe("GitHub setup against the real API and the fake GitHub App", () =>
   test.beforeAll(async () => {
     test.setTimeout(laneBudgetMs(180_000));
     const root = new URL("../../../", import.meta.url);
-    child = spawn("deno", [
-      "run",
-      "--allow-all",
-      "--config",
-      fileURLToPath(new URL("deno.json", root)),
-      fileURLToPath(
-        new URL("tests/helpers/github-connect-server.child.ts", root),
-      ),
-    ], { stdio: ["pipe", "pipe", "inherit"], env: process.env });
+    child = spawnServerScript(fileURLToPath(
+      new URL("tests/helpers/github-connect-server.child.ts", root),
+    ));
     const lines = createInterface({ input: child.stdout! });
     server = await new Promise<Server>((resolve, reject) => {
       child.once("exit", (code) => reject(new Error(`child exited ${code}`)));

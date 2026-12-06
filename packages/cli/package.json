@@ -11,5 +11,8 @@
   "scripts": {
     "typecheck": "deno check src/mod.ts src/main.ts",
     "build": "deno check src/mod.ts src/main.ts"
+  },
+  "dependencies": {
+    "@bakery/contracts": "workspace:*"
   }
 }

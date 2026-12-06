@@ -152,12 +152,16 @@ export type DraftStartupDiagnostic = {
 export class DraftIsolationError extends Error {
   override readonly name = "DraftIsolationError";
 
+  readonly kind: DraftIsolationFailureKind;
+  readonly startupDiagnostic?: DraftStartupDiagnostic;
   constructor(
-    readonly kind: DraftIsolationFailureKind,
+    kind: DraftIsolationFailureKind,
     message: string,
-    readonly startupDiagnostic?: DraftStartupDiagnostic,
+    startupDiagnostic?: DraftStartupDiagnostic,
   ) {
     super(message);
+    this.kind = kind;
+    this.startupDiagnostic = startupDiagnostic;
   }
 }
 

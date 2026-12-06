@@ -73,7 +73,9 @@
             "npm:better-auth@1.7.29",
             "npm:hono@4.13.23",
             "npm:inngest@4.27.0",
-            "npm:pg@8.23.1"
+            "npm:loro-crdt@1.19.1",
+            "npm:pg@8.23.1",
+            "npm:zod@4.6.7"
           ]
         }
       },
@@ -106,7 +108,8 @@
       "apps/worker": {
         "packageJson": {
           "dependencies": [
-            "npm:@sentry/deno@11.20.0"
+            "npm:@sentry/deno@11.20.0",
+            "npm:zod@4.6.7"
           ]
         }
       },
@@ -135,10 +138,33 @@
           ]
         }
       },
+      "packages/integration-linear": {
+        "packageJson": {
+          "dependencies": [
+            "npm:zod@4.6.7"
+          ]
+        }
+      },
       "packages/integration-sdk": {
         "packageJson": {
           "dependencies": [
             "npm:zod@4.6.7"
+          ]
+        }
+      },
+      "packages/integration-slack": {
+        "packageJson": {
+          "dependencies": [
+            "npm:zod@4.6.7"
+          ]
+        }
+      },
+      "packages/lint": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@typescript-eslint/parser@8.74.0",
+            "npm:eslint@10.16.0",
+            "npm:typescript@6.0.3"
           ]
         }
       },
@@ -179,7 +205,8 @@
             "npm:react@19.3.1",
             "npm:storybook@10.6.9",
             "npm:typescript@7.0.2",
-            "npm:yaml@2.9.1"
+            "npm:yaml@2.9.1",
+            "npm:zod@4.6.7"
           ]
         }
       }

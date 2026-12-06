@@ -558,7 +558,10 @@ export class ClaudeStreamParser {
   /** Ids of the assistant messages already counted as a turn. */
   private readonly assistantMessageIds = new Set<string>();
 
-  constructor(private readonly eventRecorder?: ClaudeHarnessEventRecorder) {}
+  private readonly eventRecorder?: ClaudeHarnessEventRecorder;
+  constructor(eventRecorder?: ClaudeHarnessEventRecorder) {
+    this.eventRecorder = eventRecorder;
+  }
 
   feed(chunk: Uint8Array): void {
     if (this.overflow) return;

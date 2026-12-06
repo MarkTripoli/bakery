@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
@@ -6,6 +5,7 @@ import {
   submitUntilAccepted,
 } from "./helpers/api-retry.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 /**
  * Live, real-API proof of the settings acceptance criteria (#151 AC1, AC3):
@@ -231,16 +231,8 @@ test.describe("settings journey", () => {
   // deno-lint-ignore no-empty-pattern
   test.beforeAll(({}, workerInfo) => {
     if (workerInfo.project.name !== "desktop-shared-admin") return;
-    const output = execFileSync("deno", [
-      "run",
-      "--allow-env",
-      "--allow-net",
-      "--allow-read",
-      seedScriptPath,
-      ADMIN_EMAIL,
-    ], {
-      encoding: "utf8",
-      env: { ...process.env, WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
+    const output = runScript(seedScriptPath, [ADMIN_EMAIL], {
+      env: { WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
     });
     const lastLine = output.trim().split("\n").filter(Boolean).pop();
     const seeded = JSON.parse(lastLine ?? "{}") as { organizationId?: string };

@@ -20,12 +20,18 @@ import {
 export class ScopedOrganizationBlobStore implements OrganizationBlobStore {
   // Only these three calls are ever made, so the adapter does not demand a
   // `list()` a blob store has no business having.
+  private readonly store: Pick<
+    SkillObjectStore,
+    "putIfAbsent" | "read" | "readRange" | "recover" | "stat"
+  >;
   constructor(
-    private readonly store: Pick<
+    store: Pick<
       SkillObjectStore,
       "putIfAbsent" | "read" | "readRange" | "recover" | "stat"
     >,
-  ) {}
+  ) {
+    this.store = store;
+  }
 
   async putIfAbsent(
     organizationId: string,

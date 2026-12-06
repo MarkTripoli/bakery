@@ -62,15 +62,21 @@ export type RunnerSettings = {
 
 /** The runner credential was refused, or a request the runner built is invalid: retrying cannot help. */
 export class ApiFatal extends Error {
-  constructor(readonly status: number, readonly code: string) {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) {
     super(`BACKUP_RUNNER_API_FATAL ${status} ${code}`);
+    this.status = status;
+    this.code = code;
   }
 }
 
 /** The server no longer accepts this run's reports: its lease lapsed or it already ended. */
 export class LeaseLost extends Error {
-  constructor(readonly reason: string) {
+  readonly reason: string;
+  constructor(reason: string) {
     super(`BACKUP_RUNNER_LEASE_LOST ${reason}`);
+    this.reason = reason;
   }
 }
 

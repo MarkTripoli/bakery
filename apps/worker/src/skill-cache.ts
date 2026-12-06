@@ -152,8 +152,11 @@ export type SkillCacheHooks = Readonly<{
 }>;
 
 export class SkillCacheError extends Error {
-  constructor(readonly code: string) {
+  readonly code: string;
+  constructor(code: string) {
     super(code);
+    this.code = code;
+
     this.name = "SkillCacheError";
   }
 }

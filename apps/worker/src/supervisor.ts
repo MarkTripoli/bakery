@@ -66,8 +66,11 @@ function hasPendingExecution(state: SupervisorState): boolean {
 }
 
 export class WorkerShutdownQuiescenceError extends Error {
-  constructor(readonly quiescence: Promise<void>) {
+  readonly quiescence: Promise<void>;
+  constructor(quiescence: Promise<void>) {
     super("WORKER_SHUTDOWN_QUIESCENCE_TIMEOUT");
+    this.quiescence = quiescence;
+
     this.name = "WorkerShutdownQuiescenceError";
   }
 }

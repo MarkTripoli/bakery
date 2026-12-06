@@ -849,7 +849,10 @@ async function assertAccessTokenLive(
 }
 
 export class PostgresAuthorityRunner implements ActionAuthorityRunner {
-  constructor(private readonly database: PgDatabase) {}
+  private readonly database: PgDatabase;
+  constructor(database: PgDatabase) {
+    this.database = database;
+  }
 
   async run(
     action: ActionDefinition,

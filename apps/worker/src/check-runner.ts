@@ -337,7 +337,10 @@ class TailBuffer {
   #size = 0;
   #truncated = false;
 
-  constructor(private readonly limit: number) {}
+  private readonly limit: number;
+  constructor(limit: number) {
+    this.limit = limit;
+  }
 
   push(chunk: Uint8Array): void {
     this.#chunks.push(chunk);

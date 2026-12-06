@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { submitUntilAccepted } from "./helpers/api-retry.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 /**
  * Real-API browser proof of the installation Integrations page (#478, on the
@@ -52,14 +52,7 @@ const helper = (name: string) =>
   fileURLToPath(new URL(`../../../tests/helpers/${name}.ts`, import.meta.url));
 
 function deno(file: string, args: string[], env: Record<string, string> = {}) {
-  return execFileSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-net",
-    "--allow-read",
-    helper(file),
-    ...args,
-  ], { encoding: "utf8", env: { ...process.env, ...env } });
+  return runScript(helper(file), [...args], { env: env });
 }
 
 async function signIn(page: Page): Promise<void> {

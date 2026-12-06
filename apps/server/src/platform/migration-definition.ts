@@ -52,16 +52,23 @@ export const bakeryPlatformMigrationSource: MigrationSource = {
 };
 
 export class MigrationOwnershipError extends BakeryException {
+  readonly expectedOwner: MigrationOwner;
+  readonly actualOwner: string;
+  readonly version?: string;
   constructor(
-    readonly expectedOwner: MigrationOwner,
-    readonly actualOwner: string,
-    readonly version?: string,
+    expectedOwner: MigrationOwner,
+    actualOwner: string,
+    version?: string,
   ) {
     super(
       `MIGRATION_OWNER_MISMATCH:${expectedOwner}:${actualOwner}${
         version ? `:${version}` : ""
       }`,
     );
+    this.expectedOwner = expectedOwner;
+    this.actualOwner = actualOwner;
+    this.version = version;
+
     this.name = "MigrationOwnershipError";
   }
 }

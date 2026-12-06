@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import {
   type Route,
 } from "@playwright/test";
 import { canvasSettled } from "./canvas-settled.ts";
+import { spawnServerScript } from "./script-runner.ts";
 
 /**
  * Helpers for the real-API browser journeys: a Deno child runs the real
@@ -41,13 +42,7 @@ export async function startChild<T extends AdminChildServer>(
   script: string,
 ): Promise<{ readonly child: ChildProcess; readonly server: T }> {
   const root = new URL("../../../../", import.meta.url);
-  const child = spawn("deno", [
-    "run",
-    "--allow-all",
-    "--config",
-    fileURLToPath(new URL("deno.json", root)),
-    fileURLToPath(new URL(script, root)),
-  ], { stdio: ["pipe", "pipe", "inherit"], env: process.env });
+  const child = spawnServerScript(fileURLToPath(new URL(script, root)));
   const lines = createInterface({ input: child.stdout! });
   const server = await new Promise<T>((resolve, reject) => {
     child.once("exit", (code) => reject(new Error(`child exited ${code}`)));

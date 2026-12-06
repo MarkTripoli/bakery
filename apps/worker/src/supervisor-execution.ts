@@ -72,8 +72,9 @@ type ReportSupervisorFault = (error: unknown) => void;
 class FlushAttemptError extends Error {
   readonly original: unknown;
 
+  readonly attemptId: string;
   constructor(
-    readonly attemptId: string,
+    attemptId: string,
     original: unknown,
   ) {
     super(
@@ -81,6 +82,8 @@ class FlushAttemptError extends Error {
         ? original.message
         : "WORKER_FLUSH_ATTEMPT_FAILED",
     );
+    this.attemptId = attemptId;
+
     this.name = "FlushAttemptError";
     this.original = original;
   }

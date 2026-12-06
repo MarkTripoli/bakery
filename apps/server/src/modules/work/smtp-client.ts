@@ -77,8 +77,10 @@ export type SmtpOptions = Readonly<{
 export const SMTP_DEFAULT_TIMEOUT_MS = 15_000;
 
 class SmtpFailure extends Error {
-  constructor(readonly outcome: SmtpOutcome) {
+  readonly outcome: SmtpOutcome;
+  constructor(outcome: SmtpOutcome) {
     super(outcome);
+    this.outcome = outcome;
   }
 }
 
@@ -229,10 +231,15 @@ function utf8Base64(value: string): string {
 
 /** One deadline and one abort signal for every step of the exchange. */
 class Budget {
+  private readonly deadline: number;
+  private readonly signal: AbortSignal | undefined;
   constructor(
-    private readonly deadline: number,
-    private readonly signal: AbortSignal | undefined,
-  ) {}
+    deadline: number,
+    signal: AbortSignal | undefined,
+  ) {
+    this.deadline = deadline;
+    this.signal = signal;
+  }
 
   remaining(): number {
     const left = this.deadline - Date.now();
@@ -271,10 +278,15 @@ class Session {
   private closed = false;
   private wake: (() => void) | null = null;
 
+  private socket: Socket | TLSSocket;
+  private readonly budget: Budget;
   constructor(
-    private socket: Socket | TLSSocket,
-    private readonly budget: Budget,
+    socket: Socket | TLSSocket,
+    budget: Budget,
   ) {
+    this.socket = socket;
+    this.budget = budget;
+
     this.attach(socket);
   }
 

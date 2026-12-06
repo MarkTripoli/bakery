@@ -23,8 +23,15 @@ import {
 } from "./inspection-budget.ts";
 
 export class RepositoryInspectionError extends Error {
+  readonly code:
+    | "source_unavailable"
+    | "source_authority"
+    | "source_invalid"
+    | "source_limit"
+    | "deadline"
+    | "unsupported_manifest";
   constructor(
-    readonly code:
+    code:
       | "source_unavailable"
       | "source_authority"
       | "source_invalid"
@@ -33,6 +40,8 @@ export class RepositoryInspectionError extends Error {
       | "unsupported_manifest",
   ) {
     super(code);
+    this.code = code;
+
     this.name = "RepositoryInspectionError";
   }
 }

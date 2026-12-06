@@ -108,8 +108,10 @@ export async function checkDestinationHost(
 /** The error a pinned lookup raises when a name now resolves to a refused address. */
 export class DestinationRefusedAtConnect extends Error {
   readonly code = "BACKUP_DESTINATION_REFUSED";
-  constructor(readonly refusal: AddressRefusalWord) {
+  readonly refusal: AddressRefusalWord;
+  constructor(refusal: AddressRefusalWord) {
     super(`BACKUP_DESTINATION_REFUSED ${refusal}`);
+    this.refusal = refusal;
   }
 }
 

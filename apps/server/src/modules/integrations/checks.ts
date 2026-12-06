@@ -527,8 +527,10 @@ export async function probe(
 }
 
 class ProviderRateLimited extends Error {
-  constructor(readonly retryAfterSeconds: number) {
+  readonly retryAfterSeconds: number;
+  constructor(retryAfterSeconds: number) {
     super("provider rate limited");
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 

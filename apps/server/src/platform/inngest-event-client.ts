@@ -38,12 +38,19 @@ export type EngineEventClient = {
 };
 
 export class OutboxDeliveryError extends Error {
+  readonly code: string;
+  readonly retryable: boolean;
+  readonly status?: number;
   constructor(
-    readonly code: string,
-    readonly retryable: boolean,
-    readonly status?: number,
+    code: string,
+    retryable: boolean,
+    status?: number,
   ) {
     super(code);
+    this.code = code;
+    this.retryable = retryable;
+    this.status = status;
+
     this.name = "OutboxDeliveryError";
   }
 }

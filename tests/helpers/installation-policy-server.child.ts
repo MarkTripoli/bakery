@@ -1,3 +1,4 @@
+import process from "node:process";
 import {
   readRuntimeConfig,
   readTestDatabaseConfig,
@@ -12,6 +13,7 @@ import {
   openPgDatabase,
 } from "../../apps/server/src/platform/database.ts";
 import { authTestOrigin, authTestSecret } from "./auth.ts";
+import { serveFetch } from "./fetch-server.ts";
 
 const { appDatabaseUrl } = readTestDatabaseConfig();
 const database = openDatabase(appDatabaseUrl);
@@ -36,14 +38,18 @@ try {
     auth,
     authPersistence: persistence,
   });
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: () => {},
-  }, (request, info) => app.fetch(request, { remoteAddr: info.remoteAddr }));
-  console.log(JSON.stringify({ url: `http://127.0.0.1:${server.addr.port}` }));
+  const server = await serveFetch(
+    { hostname: "127.0.0.1", port: 0 },
+    (request, info) => app.fetch(request, { remoteAddr: info.remoteAddr }),
+  );
+  console.log(JSON.stringify({ url: `http://127.0.0.1:${server.port}` }));
   try {
-    await Deno.stdin.read(new Uint8Array(1));
+    await new Promise<void>((resolve) => {
+      process.stdin.once("data", () => resolve());
+      process.stdin.once("end", () => resolve());
+      process.stdin.once("close", () => resolve());
+      process.stdin.resume();
+    });
   } finally {
     await server.shutdown();
   }

@@ -60,7 +60,7 @@ pnpm migrate
 (cd apps/server && exec bash scripts/run-main.sh > "$SCRATCH/server.log" 2>&1) &
 echo $! > "$SCRATCH/server.pid"
 for i in $(seq 1 90); do curl -fsS "http://127.0.0.1:$SERVER/health/ready" >/dev/null && break; sleep 1; done
-WEB_AUTH_SEED_PASSWORD=Browser-Admin-Passw0rd-1 deno run --allow-env --allow-net --allow-read \
+WEB_AUTH_SEED_PASSWORD=Browser-Admin-Passw0rd-1 node --import ./scripts/node-test/register.mjs \
   tests/helpers/web-auth-seed.ts browser-admin@example.test
 ```
 

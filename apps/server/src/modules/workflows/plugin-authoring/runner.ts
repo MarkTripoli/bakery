@@ -364,18 +364,24 @@ const previewDiagnostic = (
 
 /** Thrown inside the publish transaction to roll it back on a refused move. */
 class MoveRefused extends Error {
-  constructor(readonly lastUpdateFailure: unknown) {
+  readonly lastUpdateFailure: unknown;
+  constructor(lastUpdateFailure: unknown) {
     super("plugin_update_refused");
+    this.lastUpdateFailure = lastUpdateFailure;
   }
 }
 
 /** Thrown inside the publish transaction when the install left the run's base version. */
 class InstallMoved extends Error {
+  readonly expectedVersionId: string;
+  readonly actualVersionId: string;
   constructor(
-    readonly expectedVersionId: string,
-    readonly actualVersionId: string,
+    expectedVersionId: string,
+    actualVersionId: string,
   ) {
     super("plugin_install_moved");
+    this.expectedVersionId = expectedVersionId;
+    this.actualVersionId = actualVersionId;
   }
 }
 

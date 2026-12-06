@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { submitUntilAccepted } from "./helpers/api-retry.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 const fixtureSchema = z.object({
   organizationId: z.string().uuid().describe(
@@ -46,25 +46,10 @@ test("downloads immutable scoped bytes and denies revoked session reads", async 
     fileURLToPath(
       new URL(`../../../tests/helpers/${name}.ts`, import.meta.url),
     );
-  execFileSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-read",
-    "--allow-net",
-    helper("web-auth-seed"),
-    email,
-  ], {
-    env: { ...process.env, WEB_AUTH_SEED_PASSWORD: password },
-    stdio: "pipe",
+  runScript(helper("web-auth-seed"), [email], {
+    env: { WEB_AUTH_SEED_PASSWORD: password },
   });
-  const output = execFileSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-read",
-    "--allow-net",
-    helper("web-browser-artifact-seed"),
-    email,
-  ], { encoding: "utf8" });
+  const output = runScript(helper("web-browser-artifact-seed"), [email]);
   const fixture = fixtureSchema.parse(
     JSON.parse(output.trim().split("\n").at(-1) ?? "null"),
   );

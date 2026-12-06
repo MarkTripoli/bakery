@@ -54,8 +54,11 @@ export type DiscoveryFailure =
   | "manifest_too_large";
 
 export class DiscoveryError extends Error {
-  constructor(readonly reason: DiscoveryFailure) {
+  readonly reason: DiscoveryFailure;
+  constructor(reason: DiscoveryFailure) {
     super(reason);
+    this.reason = reason;
+
     this.name = "DiscoveryError";
   }
 }

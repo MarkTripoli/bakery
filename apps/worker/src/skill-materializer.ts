@@ -19,8 +19,11 @@ export type WorkerSkillClient = Pick<
 >;
 
 export class SkillMaterializationError extends Error {
-  constructor(readonly code: string) {
+  readonly code: string;
+  constructor(code: string) {
     super(code);
+    this.code = code;
+
     this.name = "SkillMaterializationError";
   }
 }
@@ -169,10 +172,15 @@ async function releaseAll(
  * operating-system sandbox.
  */
 export class SkillMaterializer {
+  readonly cache: SkillCache;
+  readonly client: WorkerSkillClient;
   constructor(
-    readonly cache: SkillCache,
-    readonly client: WorkerSkillClient,
-  ) {}
+    cache: SkillCache,
+    client: WorkerSkillClient,
+  ) {
+    this.cache = cache;
+    this.client = client;
+  }
 
   async initialize(): Promise<void> {
     await this.cache.initialize();

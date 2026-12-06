@@ -299,13 +299,19 @@ export function assertSessionToolAllowed(
 }
 
 export class SessionToolError extends Error {
+  readonly code:
+    | "SESSION_TOOL_UNKNOWN"
+    | "SESSION_TOOL_DENIED"
+    | "SESSION_TOOL_PEOPLE_ONLY";
+  readonly tool: string;
+  readonly scope?: OperationScope;
   constructor(
-    readonly code:
+    code:
       | "SESSION_TOOL_UNKNOWN"
       | "SESSION_TOOL_DENIED"
       | "SESSION_TOOL_PEOPLE_ONLY",
-    readonly tool: string,
-    readonly scope?: OperationScope,
+    tool: string,
+    scope?: OperationScope,
   ) {
     super(
       code === "SESSION_TOOL_UNKNOWN"
@@ -314,6 +320,10 @@ export class SessionToolError extends Error {
         ? `${tool} is a person's operation, never a session's`
         : `session does not hold ${scope} for ${tool}`,
     );
+    this.code = code;
+    this.tool = tool;
+    this.scope = scope;
+
     this.name = "SessionToolError";
   }
 }

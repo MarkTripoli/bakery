@@ -311,8 +311,10 @@ export type Verification = {
 
 /** Thrown when a manifest cannot be written because the set is incomplete. */
 export class IncompleteBackup extends Error {
-  constructor(readonly problems: readonly Problem[]) {
+  readonly problems: readonly Problem[];
+  constructor(problems: readonly Problem[]) {
     super(`BACKUP_INCOMPLETE ${describeProblems(problems)}`);
+    this.problems = problems;
   }
 }
 
