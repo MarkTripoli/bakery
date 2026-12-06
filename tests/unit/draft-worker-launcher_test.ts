@@ -115,7 +115,7 @@ Deno.test("the launcher runs the worker under the exec boundary with no network 
   assert(!script.includes("unshare"), "a second namespace path");
 });
 
-Deno.test("the server container runs as uid 1000 under the exec boundary's seccomp profile with every capability dropped", async () => {
+Deno.test("the server container runs as the configured uid, default 1000, under the exec boundary's seccomp profile with every capability dropped", async () => {
   const compose = await read("infra/compose.yaml");
   const start = compose.indexOf("\n  server:\n");
   assert(start >= 0, "no server service");
@@ -124,7 +124,7 @@ Deno.test("the server container runs as uid 1000 under the exec boundary's secco
   const server = next < 0 ? rest : rest.slice(0, next + 1);
   assert(
     server.includes(
-      '    user: "1000:1000"\n    cap_drop: ["ALL"]\n    security_opt:\n      - seccomp=./exec-boundary/seccomp.json\n      - no-new-privileges:true\n      - systempaths=unconfined\n',
+      '    user: "${BAKERY_SERVER_UID:-1000}:${BAKERY_SERVER_GID:-1000}"\n    cap_drop: ["ALL"]\n    security_opt:\n      - seccomp=./exec-boundary/seccomp.json\n      - no-new-privileges:true\n      - systempaths=unconfined\n',
     ),
     "the server service does not run under the exec boundary profile",
   );

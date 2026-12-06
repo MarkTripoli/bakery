@@ -132,6 +132,10 @@ docker compose --project-name bakery-<topic>-<hash> -f infra/compose.yaml up -d 
 docker compose --project-name bakery-<topic>-<hash> -f infra/compose.yaml down -v
 ```
 
+On a host whose user is not uid 1000, set `BAKERY_SERVER_UID` and
+`BAKERY_SERVER_GID` to `id -u` and `id -g` so the server can read the files
+it mounts, such as a `0600` secrets key.
+
 If the default Docker socket is denied, look for a rootless engine in the user
 session (`systemctl --user cat <engine>.service`) and set `DOCKER_HOST`; see
 `learnings/ephemeral-worktree-stack.xml`.
