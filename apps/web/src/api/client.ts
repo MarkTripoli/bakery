@@ -2450,6 +2450,13 @@ export type BakeryApiClient = {
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<unknown>>;
+  readonly retryRunStep: (options: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly stepId: string;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RunResponse>>;
   readonly controlRun: (options: {
     readonly organizationId: string;
     readonly runId: string;
@@ -8318,6 +8325,27 @@ export function createBakeryApiClient({
             signal: options.signal,
           },
         );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async retryRunStep(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["runs.retry"](
+          { id: options.runId, fromStepId: options.stepId },
+          {
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
+        if (data.id !== options.runId) {
+          throw new ApiTransportError("protocol", 200);
+        }
         return { ok: true, data };
       } catch (error) {
         return failed(error);

@@ -691,7 +691,7 @@ Deno.test("one failed scene is tried again, the other scenes keep their clips an
         await apiCall(fixture, fixture, "POST", `/v1/runs/${run.id}/retries`, {
           body: { fromStepId: failed[0]!.id },
         }),
-        200,
+        201,
       );
       assertEquals(retried.status, "queued");
       await driveRun(fixture, working, taskId, run.id, ["approve"]);
