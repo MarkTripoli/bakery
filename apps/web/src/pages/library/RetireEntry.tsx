@@ -82,7 +82,11 @@ export function RetireEntry(
     );
   }
   return (
-    <UI.Stack data-retire-entry={entry.id} gap="tight">
+    <UI.Stack
+      data-placement="detail"
+      data-retire-entry={entry.id}
+      gap="compact"
+    >
       <UI.Text>{translate("library.seatMemory.retireAsk")}</UI.Text>
       <UI.Inline gap="compact">
         <UI.Button
