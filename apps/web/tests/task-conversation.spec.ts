@@ -6162,6 +6162,26 @@ const stepStream = (runStepId: string) => ({
   createdAt: baseTask.createdAt,
 });
 
+const stepOutputBatch = (requestId: string) => ({
+  type: "output.batch",
+  requestId,
+  streamId: contentUuid(80),
+  batch: {
+    sessionId: contentUuid(80),
+    writerGeneration: "1",
+    batchId: contentUuid(83),
+    sequence: "1",
+    parts: [{
+      itemId: contentUuid(84),
+      channel: "stdout",
+      text: "Reading the brief",
+    }],
+    capture: "capturing",
+    reason: null,
+    digest: "a".repeat(64),
+  },
+});
+
 async function openContentRun(
   page: Page,
   reached: readonly (
@@ -6242,7 +6262,17 @@ async function openContentRun(
       json: { items, nextCursor: null, encodedBytes: 32 },
     });
   });
-  await page.routeWebSocket("**/v1/events?*", () => {});
+  await page.route(
+    `**/v1/jobs/${contentUuid(81)}/attempts?*`,
+    (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.routeWebSocket("**/v1/events?*", (socket) => {
+    socket.onMessage((message) => {
+      const frame = JSON.parse(String(message));
+      if (frame.type !== "output.subscribe") return;
+      socket.send(JSON.stringify(stepOutputBatch(frame.requestId)));
+    });
+  });
   await page.route(
     `**/v1/runs/${runId}/requests/mine`,
     (route) => route.fulfill({ json: { requests: [] } }),
@@ -6725,7 +6755,10 @@ test.describe("a written content task", () => {
       .toBeVisible();
     await still(page, "content-task-draft-failed");
     await page.getByText("Raw output", { exact: true }).first().click();
+    await expect(page.getByText("Reading the brief")).toBeVisible();
+    await expect(page.getByText(/Output unavailable/)).toHaveCount(0);
     await expect(page.getByText(recorded)).toHaveCount(0);
+    await still(page, "content-task-draft-failed-output");
   });
 
   test("someone who can't start a run is only sent to Raw output (#1020)", async ({ page }) => {
