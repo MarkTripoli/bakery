@@ -1,16 +1,14 @@
 const repositoryRoot = new URL("../../../../", import.meta.url);
 
-/** infra/server-exec/git.sh: every git command the server runs. */
 export const SERVER_GIT_LAUNCHER =
-  new URL("infra/server-exec/git.sh", repositoryRoot).pathname;
+  new URL("infra/server-exec/git.mjs", repositoryRoot).pathname;
 
 /** infra/server-exec/dispatch.sh: the dispatcher child of run-dispatch.ts. */
 export const SERVER_DISPATCH_LAUNCHER =
   new URL("infra/server-exec/dispatch.sh", repositoryRoot).pathname;
 
-/** infra/server-exec/draft-systemd.sh: the systemd draft worker unit. */
 export const SERVER_DRAFT_SYSTEMD_LAUNCHER =
-  new URL("infra/server-exec/draft-systemd.sh", repositoryRoot).pathname;
+  new URL("infra/server-exec/draft-systemd.mjs", repositoryRoot).pathname;
 
 export async function makeRepositoryCheckDirectory(): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "bakery-repository-check-"));

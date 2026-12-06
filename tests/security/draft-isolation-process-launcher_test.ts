@@ -649,3 +649,20 @@ Deno.test("systemd stays the default launcher; only the two known values are acc
     readDraftIsolationLauncher({ BAKERY_DRAFT_ISOLATION: "docker" })
   );
 });
+
+Deno.test("the launcher refuses to start the worker without a namespace", async () => {
+  for (const unsharePath of ["/nonexistent/unshare", "/bin/false"]) {
+    const copy = await launcherCopy({ unsharePath, nodePath: "/bin/true" });
+    try {
+      const { code } = await new Deno.Command(copy.path, {
+        args: [crypto.randomUUID()],
+        clearEnv: true,
+        stdout: "null",
+        stderr: "null",
+      }).output();
+      assertEquals(code, 70, unsharePath);
+    } finally {
+      await copy.cleanup();
+    }
+  }
+});

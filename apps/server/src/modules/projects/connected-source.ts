@@ -41,6 +41,7 @@ export type ConnectedRepositoryTokenSource = (
 export type ConnectedRepositoryDependencies = {
   readToken: ConnectedRepositoryTokenSource | null;
   gitOrigin: string;
+  makeCheckDirectory?: () => Promise<string>;
 };
 
 export type ConnectedRepositorySnapshot = TrustedRepositorySource & {
@@ -208,7 +209,8 @@ export async function fetchConnectedRepositorySnapshot(
     { resolveHost: nodeResolver, publicAddressesOnly: false },
     url,
   ).catch(() => sourceUnreadable());
-  const directory = await makeRepositoryCheckDirectory();
+  const directory = await (dependencies.makeCheckDirectory ??
+    makeRepositoryCheckDirectory)();
   const cleanup = () => rm(directory, { recursive: true });
   try {
     await runLauncher(directory, ["init", "--bare"], signal);

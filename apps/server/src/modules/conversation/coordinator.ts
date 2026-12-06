@@ -1,8 +1,10 @@
 import { readFile, stat } from "node:fs/promises";
-import process from "node:process";
 import { isNotFound } from "@bakery/config/process";
 import { z } from "zod";
-import type { BudgetRuntimeConfig } from "@bakery/config";
+import {
+  type BudgetRuntimeConfig,
+  readEnvironmentSnapshot,
+} from "@bakery/config";
 import type { PgDatabase } from "@bakery/persistence";
 import {
   createWorkerCoordinatorExecutor,
@@ -217,7 +219,8 @@ export type CoordinatorExecutorDeps = Readonly<{
  *   `unavailable`, so test stacks without a script never wait on a claim.
  */
 export function readCoordinatorEnv(
-  read: (name: string) => string | undefined = (name) => process.env[name],
+  read: (name: string) => string | undefined = (name) =>
+    readEnvironmentSnapshot([name])[name],
 ): Record<string, string | undefined> {
   return {
     [COORDINATOR_EXECUTOR_ENV]: read(COORDINATOR_EXECUTOR_ENV),

@@ -148,6 +148,7 @@ export async function proxyPreviewSocket(
     // The browser is told the subprotocol the app chose, never one it guessed.
     upgraded = options.upgradeWebSocket(options.request, {
       protocol: upstream.protocol === "" ? undefined : upstream.protocol,
+      maxPayload: MAX_BUFFERED_BYTES,
     });
   } catch (_error) {
     closeQuietly(upstream, INTERNAL, "");

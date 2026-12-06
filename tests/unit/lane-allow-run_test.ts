@@ -12,7 +12,12 @@ import {
 
 const EXEC = "/opt/deno/bin/deno";
 const launcher = (name: string) => `/repo/infra/server-exec/${name}`;
-const context = { execPath: EXEC, serverLauncher: launcher };
+const TSC = "/repo/node_modules/.pnpm/typescript/lib/tsc";
+const context = {
+  execPath: EXEC,
+  serverLauncher: launcher,
+  typescriptCompiler: TSC,
+};
 // Written out, not read from the module: dropping or adding a bare-grant lane
 // there must fail here.
 const BARE_LANES = [
@@ -55,14 +60,22 @@ Deno.test("each lane's --allow-run is pinned exactly", () => {
       "/usr/bin/setsid",
       "/usr/bin/kill",
       "/usr/bin/flock",
-      "/repo/infra/server-exec/git.sh",
-      "/repo/infra/server-exec/draft-systemd.sh",
+      "/repo/infra/server-exec/git.mjs",
+      "/repo/infra/server-exec/draft-systemd.mjs",
+      "/repo/infra/server-exec/dispatch.sh",
+      TSC,
       EXEC,
     ],
   });
   assertEquals(grant("provider"), {
     kind: "list",
-    entries: ["git", "/usr/bin/git", "/usr/bin/setsid", "/usr/bin/kill"],
+    entries: [
+      "git",
+      "/usr/bin/git",
+      "/usr/bin/setsid",
+      "/usr/bin/kill",
+      "/usr/bin/flock",
+    ],
   });
   assertEquals(grant("contract"), { kind: "list", entries: [EXEC] });
   assertEquals(grant("r2"), { kind: "none" });
@@ -114,6 +127,6 @@ Deno.test("the flag is a bare grant, a pinned list, or none", () => {
   assertEquals(flags("contract"), [`--allow-run=${EXEC}`]);
   assertEquals(
     flags("provider"),
-    ["--allow-run=git,/usr/bin/git,/usr/bin/setsid,/usr/bin/kill"],
+    ["--allow-run=git,/usr/bin/git,/usr/bin/setsid,/usr/bin/kill,/usr/bin/flock"],
   );
 });

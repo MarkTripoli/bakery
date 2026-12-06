@@ -51,6 +51,18 @@
       "reason": "platform binary of @sentry/cli, same FSL-1.1-MIT licence, build-time only"
     },
     {
+      "name": "sentry",
+      "versions": ["0.50.0"],
+      "licence": "FSL-1.1-Apache-2.0",
+      "reason": "Functional Source License converting to Apache-2.0, pulled in by @sentry/bundler-plugins at build time"
+    },
+    {
+      "name": "argparse",
+      "versions": ["3.0.4"],
+      "licence": "PSF-2.0",
+      "reason": "Python Software Foundation licence of the markdown-it argument parser, used unmodified"
+    },
+    {
       "name": "xml-escape",
       "versions": ["1.1.0"],
       "licence": "MIT License",
@@ -126,13 +138,13 @@
     },
     {
       "name": "@napi-rs/wasm-runtime",
-      "versions": ["1.2.4"],
+      "versions": ["1.2.4", "1.2.7"],
       "licence": "MIT",
       "source": "https://github.com/napi-rs/napi-rs/blob/main/LICENSE"
     },
     {
       "name": "@tybys/wasm-util",
-      "versions": ["0.10.3", "0.10.4"],
+      "versions": ["0.10.3", "0.10.4", "0.10.5"],
       "licence": "MIT",
       "source": "https://github.com/toyobayashi/wasm-util/blob/main/LICENSE"
     },

@@ -26,9 +26,14 @@ export type HttpServer = Readonly<{
   port: number;
 }>;
 
+export const WEBSOCKET_MAX_PAYLOAD_BYTES = 65_588;
+
+export const FRAME_TOO_LARGE_REASON = "frame too large";
+
 export type UpgradeOptions = Readonly<{
   protocol?: string;
   idleTimeout?: number;
+  maxPayload?: number;
 }>;
 
 export type SocketUpgrade = Readonly<{
@@ -100,6 +105,9 @@ class BridgedSocket extends EventTarget {
   #protocol: string;
   #handlers = new Map<string, EventListener>();
   readonly #idleTimeoutMs: number;
+  readonly maxPayload: number;
+  #closeReason = "";
+  #closeCode: number | undefined;
   binaryType: BinaryType = "arraybuffer";
   readonly url: string;
   readonly extensions = "";
@@ -108,9 +116,15 @@ class BridgedSocket extends EventTarget {
   readonly CLOSING = CLOSING;
   readonly CLOSED = CLOSED;
 
-  constructor(url: string, protocol: string, idleTimeoutSeconds: number) {
+  constructor(
+    url: string,
+    protocol: string,
+    idleTimeoutSeconds: number,
+    maxPayload: number,
+  ) {
     super();
     this.url = url;
+    this.maxPayload = maxPayload;
     this.#protocol = protocol;
     this.#idleTimeoutMs = idleTimeoutSeconds * 1_000;
   }
@@ -155,7 +169,14 @@ class BridgedSocket extends EventTarget {
         : chunk.toString("utf8");
       this.dispatchEvent(new MessageEvent("message", { data: payload }));
     });
-    socket.on("error", () => {
+    socket.on("error", (error: unknown) => {
+      if (
+        (error as { code?: unknown } | null)?.code ===
+          "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH"
+      ) {
+        this.#closeCode = 1009;
+        this.#closeReason = FRAME_TOO_LARGE_REASON;
+      }
       this.dispatchEvent(new Event("error"));
     });
     socket.on("close", (code: unknown, reason: unknown) => {
@@ -163,8 +184,10 @@ class BridgedSocket extends EventTarget {
       this.#state = CLOSED;
       this.dispatchEvent(
         closeEvent(
-          typeof code === "number" ? code : 1005,
-          Buffer.isBuffer(reason) ? reason.toString("utf8") : "",
+          this.#closeCode ?? (typeof code === "number" ? code : 1005),
+          Buffer.isBuffer(reason) && reason.byteLength > 0
+            ? reason.toString("utf8")
+            : this.#closeReason,
         ),
       );
     });
@@ -361,6 +384,7 @@ export function upgradeWebSocket(
     request.url.replace(/^http/, "ws"),
     options.protocol ?? "",
     options.idleTimeout ?? 30,
+    options.maxPayload ?? WEBSOCKET_MAX_PAYLOAD_BYTES,
   );
   const response = new Response(null, { status: 200 });
   acceptedUpgrades.set(response, socket);
@@ -373,12 +397,20 @@ export function serve(
   options: Readonly<{ hostname: string; port: number }>,
   handler: ServeHandler,
 ): Promise<HttpServer> {
-  const sockets = new WebSocketServer({
-    noServer: true,
-    handleProtocols: (protocols: Set<string>, incoming: IncomingMessage) =>
-      chosenProtocols.get(incoming) || protocols.values().next().value ||
-      false,
-  }) as unknown as NodeSocketServer;
+  const socketServers = new Map<number, NodeSocketServer>();
+  const socketServerFor = (maxPayload: number): NodeSocketServer => {
+    const existing = socketServers.get(maxPayload);
+    if (existing !== undefined) return existing;
+    const created = new WebSocketServer({
+      noServer: true,
+      maxPayload,
+      handleProtocols: (protocols: Set<string>, incoming: IncomingMessage) =>
+        chosenProtocols.get(incoming) || protocols.values().next().value ||
+        false,
+    }) as unknown as NodeSocketServer;
+    socketServers.set(maxPayload, created);
+    return created;
+  };
   const answer = async (request: Request, incoming: IncomingMessage) => {
     try {
       return await handler(request, { remoteAddr: peerOf(incoming) });
@@ -412,7 +444,7 @@ export function serve(
       }
       acceptedUpgrades.delete(response);
       chosenProtocols.set(pending.incoming, bridged.protocol);
-      sockets.handleUpgrade(
+      socketServerFor(bridged.maxPayload).handleUpgrade(
         pending.incoming,
         pending.socket,
         pending.head,
