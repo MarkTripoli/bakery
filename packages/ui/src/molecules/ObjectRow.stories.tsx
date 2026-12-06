@@ -32,13 +32,15 @@ export const Contract: StoryObj = {
           </StatusBadge>
         }
         variant={variant}
-        actions={state === "disabled"
-          ? undefined
-          : (
-            <Button variant="quiet" onClick={() => setCount(count + 1)}>
-              Inspect ({count})
-            </Button>
-          )}
+        actions={
+          <Button
+            disabled={state === "disabled"}
+            variant="quiet"
+            onClick={() => setCount(count + 1)}
+          >
+            Inspect ({count})
+          </Button>
+        }
       />
     );
     return (

@@ -21,7 +21,7 @@
 /* Primary destinations: 36px rows, 18px icon, 12px gap, 10px inline padding
    (5J-0 nav items); the selected row is the accent tint with selection ink. */
 .bakery-application-rail {
-  color: var(--color-fg);
+  color: var(--ink-primary);
 }
 
 .bakery-application-rail__list,
@@ -39,14 +39,14 @@
 
 .bakery-application-rail__link {
   align-items: center;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-sm);
   box-sizing: border-box;
   color: inherit;
   display: flex;
   flex-wrap: wrap;
-  font: var(--type-body);
+  font: var(--text-body);
   gap: var(--space-0-5) var(--space-3);
-  min-block-size: var(--size-control);
+  min-block-size: var(--size-field);
   padding-block: var(--space-1-5);
   padding-inline: var(--space-2-5);
   text-decoration: none;
@@ -54,11 +54,11 @@
 
 .bakery-section-navigation__link {
   align-items: center;
-  border-radius: var(--radius-surface);
+  border-radius: var(--radius-md);
   color: inherit;
   display: flex;
   gap: var(--space-2);
-  min-block-size: var(--size-control);
+  min-block-size: var(--size-field);
   padding-block: var(--space-1-5);
   padding-inline: var(--space-3);
   text-decoration: none;
@@ -73,13 +73,13 @@
 }
 
 .bakery-application-rail__heading {
-  color: var(--color-fg-muted);
-  font: var(--type-meta);
+  color: var(--ink-secondary);
+  font: var(--text-small);
   padding-inline: var(--space-2-5);
 }
 
 .bakery-application-rail__divider {
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
   display: block;
   margin-inline: var(--space-2-5);
 }
@@ -114,30 +114,30 @@
 }
 
 a.bakery-application-rail__link:hover {
-  background: var(--color-surface-subtle);
+  background: var(--bg-subtle);
 }
 
 .bakery-application-rail__link[aria-disabled="true"] {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   cursor: default;
 }
 
 .bakery-application-rail__hint {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   flex: none;
-  font: var(--type-meta);
+  font: var(--text-small);
   margin-inline-start: auto;
 }
 
 .bakery-application-rail__link[aria-current="page"] {
-  background: var(--color-selection-surface);
-  color: var(--color-selection);
-  font: var(--type-control);
+  background: var(--bg-selected);
+  color: var(--accent);
+  font: var(--text-list);
 }
 
 .bakery-section-navigation__link[aria-current="page"] {
-  background: var(--color-selection-surface);
-  color: var(--color-selection);
+  background: var(--bg-selected);
+  color: var(--accent);
   font-weight: var(--weight-semibold);
 }
 
@@ -147,7 +147,7 @@ a.bakery-application-rail__link:hover {
 .bakery-sidebar a:focus-visible,
 .bakery-bottom-nav__link:focus-visible,
 .bakery-app-shell__skip-link:focus-visible {
-  outline: var(--focus-width) solid var(--color-focus);
+  outline: var(--focus-width) solid var(--accent);
   outline-offset: var(--focus-offset);
 }
 
@@ -155,16 +155,15 @@ a.bakery-application-rail__link:hover {
   justify-content: center;
 }
 
-/* Sidebar column: 208px, 16px block / 12px inline padding, 4px gap. */
 .bakery-sidebar {
-  background: var(--color-canvas);
-  border-inline-end: var(--border-default) solid var(--color-border);
+  background: var(--bg-panel);
+  border-inline-end: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
-  color: var(--color-fg);
+  color: var(--ink-primary);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  inline-size: var(--layout-application-rail);
+  inline-size: var(--layout-sidebar);
   max-inline-size: 100%;
   min-block-size: 100%;
   min-inline-size: 0;
@@ -175,6 +174,7 @@ a.bakery-application-rail__link:hover {
 .bakery-sidebar--compact {
   align-items: stretch;
   inline-size: auto;
+  min-inline-size: var(--layout-sidebar-collapsed);
   padding-inline: var(--space-2);
 }
 
@@ -187,8 +187,8 @@ a.bakery-application-rail__link:hover {
 
 .bakery-sidebar__brand {
   align-items: center;
-  border-radius: var(--radius-control);
-  color: var(--color-fg);
+  border-radius: var(--radius-sm);
+  color: var(--ink-primary);
   display: flex;
   flex: none;
   gap: var(--space-3);
@@ -275,8 +275,8 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-sidebar__section-label {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
   margin: var(--space-0);
   padding: var(--space-6) var(--space-2) var(--space-2);
 }
@@ -293,10 +293,10 @@ a.bakery-application-rail__link:hover {
 .bakery-sidebar__recent-link {
   align-items: center;
   box-sizing: border-box;
-  border-radius: var(--radius-control);
-  color: var(--color-fg);
+  border-radius: var(--radius-sm);
+  color: var(--ink-primary);
   display: flex;
-  font: var(--type-hint);
+  font: var(--text-small);
   gap: var(--space-3);
   min-block-size: var(--target-min);
   padding: var(--space-2);
@@ -304,7 +304,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-sidebar__recent-link:hover {
-  background: var(--color-surface-subtle);
+  background: var(--bg-subtle);
 }
 
 .bakery-sidebar__recent-link .ui-icon {
@@ -319,7 +319,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-sidebar__note {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   font: var(--type-notification);
   margin: var(--space-0);
   padding: var(--space-1) var(--space-2);
@@ -365,7 +365,7 @@ a.bakery-application-rail__link:hover {
 
 .bakery-workspace-switcher__name {
   flex: 1 1 auto;
-  font: var(--type-control);
+  font: var(--text-list);
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -374,16 +374,16 @@ a.bakery-application-rail__link:hover {
 
 /* 5J-0 footer avatar: neutral initials disc, not the selection tint. */
 .bakery-user-menu .ui-avatar {
-  background: var(--color-border);
+  background: var(--border-hairline);
   block-size: calc(var(--space-6) + var(--space-1)); /* 28px disc */
-  color: var(--color-fg);
+  color: var(--ink-primary);
   flex: none;
   inline-size: calc(var(--space-6) + var(--space-1));
 }
 
 .bakery-user-menu__name {
   flex: 1 1 auto;
-  font: var(--type-hint);
+  font: var(--text-small);
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -441,42 +441,42 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-top-bar .ui-breadcrumbs {
-  font: var(--type-body);
+  font: var(--text-small);
 }
 
 .bakery-top-bar .ui-breadcrumbs li {
-  color: var(--color-fg-muted);
+  color: var(--ink-muted);
 }
 
 .bakery-top-bar .ui-breadcrumbs li:last-child {
-  color: var(--color-fg);
+  color: var(--ink-primary);
 }
 
 .bakery-top-bar .ui-breadcrumbs li:not(:last-child)::after {
-  color: var(--color-border-strong);
-  margin-inline-start: var(--space-3);
+  color: var(--ink-ghost);
+  margin-inline-start: var(--space-1-5);
 }
 
 .bakery-top-bar .ui-breadcrumbs ol {
-  gap: var(--space-3);
+  gap: var(--space-1-5);
 }
 
 .bakery-top-bar__title {
-  color: var(--color-fg);
-  font: var(--type-heading-section);
+  color: var(--ink-primary);
+  font: var(--text-title);
   margin: var(--space-0);
 }
 
 .bakery-top-bar__subtitle {
-  color: var(--color-fg-muted);
-  font: var(--type-meta);
+  color: var(--ink-secondary);
+  font: var(--text-small);
   margin: var(--space-0);
 }
 
 /* Page header: 24/32 title with 13/20 meta, 24px top / 12px bottom, then a
    tab row ruled underneath (5J-0). */
 .bakery-page-header {
-  border-block-end: var(--border-default) solid var(--color-border);
+  border-block-end: var(--border-default) solid var(--border-hairline);
   display: grid;
   margin-block-end: var(--space-4);
 }
@@ -496,8 +496,8 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-page-header__meta {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
   margin: var(--space-0);
 }
 
@@ -516,9 +516,9 @@ a.bakery-application-rail__link:hover {
 
 /* Inspector: 320px, 24px block / 20px inline padding, 20px gap (5J-0). */
 .bakery-inspector-panel {
-  background: var(--color-surface);
+  background: var(--bg-workspace);
   box-sizing: border-box;
-  color: var(--color-fg);
+  color: var(--ink-primary);
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -547,12 +547,12 @@ a.bakery-application-rail__link:hover {
    (5J-0). */
 .bakery-status-strip {
   align-items: center;
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   display: flex;
   flex-wrap: wrap;
-  font: var(--type-hint);
+  font: var(--text-small);
   gap: var(--space-3);
   min-block-size: 48px; /* 5J-0 footer row */
   padding: var(--space-2) var(--space-6);
@@ -566,8 +566,8 @@ a.bakery-application-rail__link:hover {
 /* Bottom tab bar: ruled above, 4px/12px padding, 52px items with an 18px
    icon over an 11/20 label (E8-0). */
 .bakery-bottom-nav {
-  background: var(--color-surface);
-  border-block-start: var(--border-default) solid var(--color-border);
+  background: var(--bg-workspace);
+  border-block-start: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
   min-inline-size: 0;
   padding: var(--space-1) var(--space-3);
@@ -596,8 +596,8 @@ a.bakery-application-rail__link:hover {
   border: var(--border-none);
   cursor: pointer;
   font: inherit;
-  border-radius: var(--radius-control);
-  color: var(--color-fg-muted);
+  border-radius: var(--radius-sm);
+  color: var(--ink-secondary);
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -611,18 +611,18 @@ a.bakery-application-rail__link:hover {
 
 /* E8-0 fixture notice under the tabs: 11/16 muted, centred. */
 .bakery-bottom-nav__note {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   font: var(--type-fine-print);
   margin: var(--space-0);
   text-align: center;
 }
 
 .bakery-bottom-nav__link[aria-current="page"] {
-  color: var(--color-selection);
+  color: var(--accent);
 }
 
 .bakery-bottom-nav__link[aria-disabled="true"] {
-  color: var(--color-fg-disabled);
+  color: var(--ink-ghost);
   cursor: default;
 }
 
@@ -640,8 +640,8 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-section-navigation {
-  background: var(--color-surface-subtle);
-  border-inline-end: var(--border-default) solid var(--color-border);
+  background: var(--bg-subtle);
+  border-inline-end: var(--border-default) solid var(--border-hairline);
   inline-size: var(--layout-section-rail);
   min-inline-size: var(--layout-section-rail);
 }
@@ -653,8 +653,8 @@ a.bakery-application-rail__link:hover {
 /* Grouped navigation: a non-interactive heading over each list, starting where
    the links' text starts (the list inset plus the link inset). */
 .bakery-section-navigation__group > .bakery-section-navigation__heading {
-  color: var(--color-fg-muted);
-  font: var(--type-label);
+  color: var(--ink-secondary);
+  font: var(--text-small-medium);
   /* At 200% zoom on a phone the group is narrower than a single word. */
   overflow-wrap: anywhere;
   padding: var(--space-4) calc(var(--space-4) + var(--space-3))
@@ -677,10 +677,10 @@ a.bakery-application-rail__link:hover {
 
 .bakery-section-navigation__summary {
   align-items: center;
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-control);
-  color: var(--color-fg);
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  color: var(--ink-primary);
   cursor: pointer;
   display: flex;
   gap: var(--space-2);
@@ -697,12 +697,12 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-section-navigation__summary:focus-visible {
-  outline: var(--focus-width) solid var(--color-focus);
+  outline: var(--focus-width) solid var(--accent);
   outline-offset: var(--focus-offset);
 }
 
 .bakery-section-navigation__summary svg {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   flex: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -727,8 +727,8 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell {
   /* The work surface is the surface colour and only the sidebar is canvas
      (UI-CONTRACT.md: white work surface, subtle navigation). */
-  background: var(--color-surface);
-  color: var(--color-fg);
+  background: var(--bg-workspace);
+  color: var(--ink-primary);
   min-block-size: 100dvh;
   min-inline-size: 0;
   position: relative;
@@ -744,13 +744,13 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell[data-appearance="installation"],
 .bakery-app-shell[data-appearance="installation"] .bakery-section-navigation,
 .bakery-app-shell[data-appearance="installation"] .bakery-app-shell__header {
-  background: var(--color-surface);
+  background: var(--bg-workspace);
 }
 
 [data-theme="dark"] .bakery-app-shell[data-appearance="installation"],
 [data-theme="dark"] .bakery-app-shell[data-appearance="installation"] .bakery-section-navigation,
 [data-theme="dark"] .bakery-app-shell[data-appearance="installation"] .bakery-app-shell__header {
-  background: var(--color-canvas);
+  background: var(--bg-panel);
 }
 
 .bakery-app-shell[data-appearance="installation"] .bakery-sidebar,
@@ -768,8 +768,8 @@ a.bakery-application-rail__link:hover {
 
 .bakery-app-shell[data-appearance="installation"] .bakery-section-navigation__heading {
   padding: var(--space-8) calc(var(--space-6) + var(--space-1)) var(--space-3);
-  color: var(--color-fg-muted);
-  font: var(--type-label);
+  color: var(--ink-secondary);
+  font: var(--text-small-medium);
 }
 
 .bakery-app-shell[data-appearance="installation"] .bakery-section-navigation__list {
@@ -802,7 +802,7 @@ a.bakery-application-rail__link:hover {
     align-items: center;
     display: flex;
     gap: var(--space-2);
-    font: var(--type-control);
+    font: var(--text-list);
   }
   .bakery-app-shell[data-appearance="installation"] .bakery-top-bar__leading .ui-icon-button {
     block-size: var(--target-coarse);
@@ -836,13 +836,13 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell[data-appearance="organization"],
 .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation,
 .bakery-app-shell[data-appearance="organization"] .bakery-app-shell__header {
-  background: var(--color-surface);
+  background: var(--bg-workspace);
 }
 
 [data-theme="dark"] .bakery-app-shell[data-appearance="organization"],
 [data-theme="dark"] .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation,
 [data-theme="dark"] .bakery-app-shell[data-appearance="organization"] .bakery-app-shell__header {
-  background: var(--color-canvas);
+  background: var(--bg-panel);
 }
 
 .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation {
@@ -855,8 +855,8 @@ a.bakery-application-rail__link:hover {
 
 .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation__heading {
   padding: var(--space-8) calc(var(--space-6) + var(--space-1)) var(--space-3);
-  color: var(--color-fg-muted);
-  font: var(--type-label);
+  color: var(--ink-secondary);
+  font: var(--text-small-medium);
 }
 
 .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation__list {
@@ -873,13 +873,13 @@ a.bakery-application-rail__link:hover {
 .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation__link {
   box-sizing: border-box;
   padding-block: var(--space-2);
-  border-radius: var(--radius-control);
-  font: var(--type-body);
+  border-radius: var(--radius-sm);
+  font: var(--text-body);
   font-family: system-ui, sans-serif;
 }
 
 .bakery-app-shell[data-appearance="organization"] .bakery-section-navigation__link[aria-current="page"] {
-  font: var(--type-control);
+  font: var(--text-list);
   font-family: system-ui, sans-serif;
 }
 
@@ -890,7 +890,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-app-shell[data-appearance="organization"] .bakery-top-bar__actions .ui-text {
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 
 .bakery-app-shell[data-appearance="organization"] .bakery-top-bar__actions .ui-popover__trigger {
@@ -906,11 +906,11 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-app-shell[data-appearance="organization"] .bakery-top-bar__actions .ui-avatar {
-  background: var(--color-border);
+  background: var(--border-hairline);
   block-size: var(--size-avatar-medium);
   inline-size: var(--size-avatar-medium);
-  color: var(--color-fg);
-  font: var(--type-status);
+  color: var(--ink-primary);
+  font: var(--text-small-medium);
   line-height: var(--space-4);
 }
 
@@ -928,7 +928,7 @@ a.bakery-application-rail__link:hover {
     align-items: center;
     display: flex;
     gap: var(--space-2);
-    font: var(--type-control);
+    font: var(--text-list);
   }
   .bakery-app-shell[data-appearance="organization"] .bakery-top-bar__leading .ui-icon-button {
     block-size: var(--target-coarse);
@@ -1002,12 +1002,12 @@ a.bakery-application-rail__link:hover {
    Focused, it is a raised surface over the page's top left and moves nothing. */
 .bakery-app-shell__skip-link {
   align-items: center;
-  background: var(--color-surface-raised);
+  background: var(--bg-elevated);
   block-size: 1px;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-sm);
   clip: rect(0 0 0 0);
   clip-path: inset(50%);
-  color: var(--color-selection);
+  color: var(--accent);
   display: inline-flex;
   inline-size: 1px;
   inset-block-start: var(--space-2);
@@ -1030,11 +1030,10 @@ a.bakery-application-rail__link:hover {
 
 .bakery-app-shell__header {
   align-items: center;
-  border-block-end: var(--border-default) solid var(--color-border);
-  /* border-box: the header is --layout-header tall including its rule. */
+  border-block-end: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
   display: flex;
-  min-block-size: var(--layout-header);
+  min-block-size: calc(var(--space-10) + var(--space-2));
   min-inline-size: 0;
   /* --gutter, not the Paper queue's 24px: Settings pages inherit the shell
      inset their Paper baselines were approved against. */
@@ -1092,7 +1091,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-app-shell__inspector {
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
   flex: 1 1 100%;
   min-inline-size: 0;
 }
@@ -1101,7 +1100,7 @@ a.bakery-application-rail__link:hover {
   align-self: flex-start;
   block-size: 100dvb;
   border-block-start: var(--border-none);
-  border-inline-start: var(--border-default) solid var(--color-border);
+  border-inline-start: var(--border-default) solid var(--border-hairline);
   /* Grid so a page-supplied panel (and any wrapper) stretches full height. */
   display: grid;
   flex: 0 1 var(--layout-inspector);
@@ -1150,7 +1149,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-app-shell--artboard > .bakery-app-shell__rail {
-  background: var(--color-canvas);
+  background: var(--bg-panel);
   grid-area: rail;
 }
 
@@ -1184,8 +1183,8 @@ a.bakery-application-rail__link:hover {
     display: block;
   }
   .bakery-section-navigation__narrow-index {
-    background: var(--color-surface-subtle);
-    color: var(--color-fg);
+    background: var(--bg-subtle);
+    color: var(--ink-primary);
     display: block;
     inline-size: 100%;
     min-inline-size: 0;
@@ -1215,7 +1214,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .ui-auth-entry {
-  background: var(--color-surface); /* auth.css:9 .auth-layout */
+  background: var(--bg-workspace);
   box-sizing: border-box;
   font: var(--type-auth-body); /* auth.css:6 :root body font */
   min-block-size: 100dvb;
@@ -1226,7 +1225,7 @@ a.bakery-application-rail__link:hover {
 }
 .ui-auth-entry--context {
   align-items: center;
-  background: var(--color-canvas); /* auth.css:10 .context-layout */
+  background: var(--bg-panel);
   display: flex;
   flex-direction: column;
   gap: var(--space-8); /* auth.css:10 .context-layout 32px */
@@ -1235,8 +1234,8 @@ a.bakery-application-rail__link:hover {
 }
 .ui-auth-entry__brand-pane {
   align-items: center;
-  background: var(--color-canvas); /* auth.css:9 .brand-pane */
-  border-inline-end: var(--border-default) solid var(--color-border);
+  background: var(--bg-panel);
+  border-inline-end: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -1263,8 +1262,8 @@ a.bakery-application-rail__link:hover {
   max-inline-size: 100%;
 }
 .ui-auth-entry__tagline {
-  color: var(--color-fg);
-  font: var(--type-heading-page); /* auth.css:10 .context-summary h2 24/32 */
+  color: var(--ink-primary);
+  font: var(--text-heading);
   letter-spacing: var(--tracking-heading-page);
   margin: var(--space-0);
 }
@@ -1284,8 +1283,8 @@ a.bakery-application-rail__link:hover {
 }
 .ui-auth-entry__step {
   align-items: center;
-  border-block-end: var(--border-default) solid var(--color-border);
-  color: var(--color-fg);
+  border-block-end: var(--border-default) solid var(--border-hairline);
+  color: var(--ink-primary);
   display: flex;
   font: var(--type-field); /* auth.css:9 .brand-steps item text 16/24 */
   gap: 18px; /* auth.css:9 .brand-steps .item */
@@ -1303,7 +1302,7 @@ a.bakery-application-rail__link:hover {
   min-inline-size: 0;
 }
 .ui-auth-entry__brand-footer {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   font: var(--type-auth-hint); /* auth.css:9 .brand-footer 13px */
   inset-block-end: 28px; /* auth.css:9 .brand-footer */
   inset-inline: 32px; /* auth.css:9 .brand-footer */
@@ -1324,9 +1323,9 @@ a.bakery-application-rail__link:hover {
   display: none; /* auth.css:9 .form-pane>.mobile-logo{display:none} */
 }
 .ui-auth-entry__context-shell {
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-surface); /* auth.css:10 .context-box */
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-md);
   box-sizing: border-box;
   display: grid;
   grid-template-columns: 300px 440px; /* auth.css:10 .context-box */
@@ -1334,7 +1333,7 @@ a.bakery-application-rail__link:hover {
   max-inline-size: 100%;
 }
 .ui-auth-entry__context-summary {
-  border-inline-end: var(--border-default) solid var(--color-border);
+  border-inline-end: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -1352,7 +1351,7 @@ a.bakery-application-rail__link:hover {
   inline-size: var(--space-10);
 }
 .ui-auth-entry__context-summary > .ui-heading {
-  font: var(--type-heading-page); /* auth.css:10 .context-summary h2 24/32 */
+  font: var(--text-heading);
   letter-spacing: var(--tracking-heading-page);
 }
 .ui-auth-entry__content {
@@ -1371,8 +1370,8 @@ a.bakery-application-rail__link:hover {
     var(--space-8); /* auth.css:10 .context-box .form-content 40px 32px */
 }
 .ui-auth-entry__status {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
 }
 .ui-auth-entry__status:empty {
   display: none;
@@ -1391,7 +1390,7 @@ a.bakery-application-rail__link:hover {
 .ui-auth-entry__small-brand {
   align-items: center;
   align-self: flex-start; /* auth.css:10 .small-brand */
-  color: var(--color-fg);
+  color: var(--ink-primary);
   display: flex;
   /* At 200% zoom on a 320px viewport the mark and wordmark no longer share a
      line; wrapping keeps the row inside the column (no effect at >= 390px). */
@@ -1541,7 +1540,7 @@ a.bakery-application-rail__link:hover {
     inline-size: 100%;
   }
   .ui-auth-entry__context-summary {
-    border-block-end: var(--border-default) solid var(--color-border);
+    border-block-end: var(--border-default) solid var(--border-hairline);
     border-inline-end: var(--border-none);
     gap: var(--space-4); /* auth.css:13 .context-summary 16px */
     padding: var(--space-0);
@@ -1616,14 +1615,14 @@ a.bakery-application-rail__link:hover {
   gap: 3px; /* auth.css:8 .item h3 margin-bottom */
 }
 .ui-auth-entry--context .ui-capability-list__title {
-  font: var(--type-heading-subsection); /* auth.css:8 .item h3 16/24/600 */
+  font: var(--text-title);
 }
 
 /* V-0 `reauth` invalid (auth.js `reauth`): the error lives in the notice above
    the form; the mock leaves the password box on its neutral border. The input
    keeps `aria-invalid`, so assistive technology still hears the failure. */
 .ui-auth-entry form[data-form="reauth"] .ui-password-input[data-state="invalid"] .ui-password-input__field {
-  border-color: var(--color-control-border);
+  border-color: var(--border-input);
 }
 
 /* Paper's `heading(title, description)` helper — the title/description pair
@@ -1640,7 +1639,7 @@ a.bakery-application-rail__link:hover {
 }
 .ui-auth-heading__description {
   max-inline-size: var(--layout-measure-prose); /* auth.css:8 p{max-width:68ch} */
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   font: var(--type-auth-lead); /* auth.css:9 .form-heading p 16px/1.5 */
   margin: var(--space-0);
   overflow-wrap: anywhere;
@@ -1708,7 +1707,7 @@ a.bakery-application-rail__link:hover {
   margin-block: var(--space-0); /* the frame is already the 44px target */
 }
 .ui-settings-content .ui-link--button::before {
-  border-color: var(--color-control-border);
+  border-color: var(--border-input);
   inset: var(--space-0);
 }
 .ui-settings-content .ui-description-item .ui-link {
@@ -1735,7 +1734,7 @@ a.bakery-application-rail__link:hover {
   font: var(--type-auth-body); /* auth.css:8 .muted at the mock root 1.5 */
 }
 .ui-settings-section > .ui-heading--section {
-  font: var(--type-heading-page); /* auth.css:8 h2 24px/32px */
+  font: var(--text-heading);
   letter-spacing: var(--tracking-heading-page); /* auth.css:8 h2 -.02em */
 }
 .ui-settings-section--stack {
@@ -1776,7 +1775,7 @@ a.bakery-application-rail__link:hover {
   min-inline-size: 0;
 }
 .ui-form-with-summary__actions {
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
@@ -1876,26 +1875,26 @@ a.bakery-application-rail__link:hover {
    14px muted description, whatever the page's variant. The authentication
    screens keep the larger 28/36 heading. */
 .ui-settings-content > .ui-auth-heading .ui-heading--page {
-  font: var(--type-heading-page);
+  font: var(--text-heading);
 }
 .ui-settings-content > .ui-auth-heading .ui-auth-heading__description {
-  font: var(--type-body);
+  font: var(--text-body);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) form {
   max-inline-size: var(--layout-content);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field > label,
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__heading > label {
-  font: var(--type-control);
+  font: var(--text-list);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__hint,
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__error,
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__note {
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-text--body,
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-text--muted {
-  font: var(--type-body);
+  font: var(--text-body);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-button,
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-link {
@@ -1911,8 +1910,8 @@ a.bakery-application-rail__link:hover {
   padding-block-start: var(--space-3);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) form .ui-avatar {
-  background: var(--color-canvas);
-  color: var(--color-fg);
+  background: var(--bg-panel);
+  color: var(--ink-primary);
   font: var(--type-field);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-identity {
@@ -1922,10 +1921,10 @@ a.bakery-application-rail__link:hover {
   gap: var(--space-1);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-identity__name {
-  font: var(--type-heading-subsection);
+  font: var(--text-title);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-identity__detail {
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__body > .ui-inline > .ui-button {
   margin-inline-start: auto;
@@ -1940,7 +1939,7 @@ a.bakery-application-rail__link:hover {
   margin-inline-start: -1px;
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-button {
-  font: var(--type-label);
+  font: var(--text-small-medium);
   padding-inline: var(--space-3-5);
 }
 .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__body > .ui-inline:not(.ui-inline--split) {
@@ -1986,8 +1985,8 @@ a.bakery-application-rail__link:hover {
     gap: var(--space-1);
   }
   .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__note {
-    color: var(--color-fg);
-    font: var(--type-control);
+    color: var(--ink-primary);
+    font: var(--text-list);
   }
   .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field__note::before {
     content: "·";
@@ -1996,8 +1995,8 @@ a.bakery-application-rail__link:hover {
   .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline:has(> .ui-field__body > .ui-inline--split) .ui-field__heading,
   .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline:has(> .ui-field__body > .ui-inline--split) .ui-field__heading > label,
   .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-field--inline:has(> .ui-field__body > .ui-inline--split) .ui-field__note {
-    color: var(--color-fg-muted);
-    font: var(--type-hint);
+    color: var(--ink-secondary);
+    font: var(--text-small);
   }
   .ui-settings-content:is([data-variant="personal"], [data-variant="access"]) .ui-identity {
     gap: var(--space-3);
@@ -2026,29 +2025,29 @@ a.bakery-application-rail__link:hover {
   padding-block-start: var(--space-6);
 }
 .ui-settings-content[data-variant="preferences"] .ui-settings-section > .ui-heading--section {
-  font: var(--type-heading-subsection);
+  font: var(--text-title);
   letter-spacing: var(--tracking-normal);
   margin-block-end: var(--space-1);
 }
 .ui-settings-content[data-variant="preferences"] .ui-text--hint {
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 .ui-settings-content[data-variant="preferences"] .ui-text--muted {
-  font: var(--type-body);
+  font: var(--text-body);
   margin-block-start: var(--space-1);
 }
 .ui-settings-content[data-variant="preferences"] .ui-inline--thirds {
   margin-block-start: var(--space-5);
 }
 .ui-settings-content[data-variant="preferences"] .ui-inline[role="status"] {
-  color: var(--color-status-success);
+  color: var(--status-green);
   margin-block-start: var(--space-5);
   padding-block-end: calc(var(--space-6) + var(--space-1));
 }
 .ui-settings-content[data-variant="preferences"] .ui-inline[role="status"] .ui-badge {
   background: transparent;
   color: inherit;
-  font: var(--type-label);
+  font: var(--text-small-medium);
   padding: var(--space-0);
 }
 .ui-settings-content[data-variant="preferences"] .ui-settings-section .ui-inline:not([role]) {
@@ -2068,7 +2067,7 @@ a.bakery-application-rail__link:hover {
   background: transparent;
   border: var(--border-none);
   border-radius: var(--radius-none);
-  font: var(--type-control);
+  font: var(--text-list);
   gap: var(--space-2);
   margin-block-start: var(--space-6);
   max-inline-size: none;
@@ -2081,9 +2080,9 @@ a.bakery-application-rail__link:hover {
 }
 .ui-settings-content[data-variant="preferences"] .ui-combobox select {
   appearance: none;
-  background: var(--color-surface);
-  border: var(--border-default) solid var(--color-control-border);
-  border-radius: var(--radius-control);
+  background: var(--bg-workspace);
+  border: var(--border-default) solid var(--border-input);
+  border-radius: var(--radius-sm);
   font: var(--type-field);
   min-block-size: var(--target-coarse);
   padding: var(--space-0) var(--space-3);
@@ -2128,33 +2127,33 @@ a.bakery-application-rail__link:hover {
   grid-column: 1 / -1;
 }
 .ui-settings-content[data-variant="access"] .ui-settings-section > .ui-heading--section {
-  font: var(--type-heading-subsection);
+  font: var(--text-title);
   grid-column: 1;
   letter-spacing: var(--tracking-normal);
 }
 .ui-settings-content[data-variant="access"] .ui-settings-section > .ui-link {
   align-self: center;
-  font: var(--type-hint);
+  font: var(--text-small);
   grid-column: 2;
   grid-row: 1;
   text-decoration: none;
 }
 .ui-settings-content[data-variant="access"] .ui-access-card {
   background: transparent;
-  border-color: var(--color-border);
-  border-radius: var(--radius-surface);
+  border-color: var(--border-hairline);
+  border-radius: var(--radius-md);
 }
 .ui-settings-content[data-variant="access"] .ui-access-card__title {
-  font: var(--type-control);
+  font: var(--text-list);
 }
 .ui-settings-content[data-variant="access"] > .ui-access-card .ui-access-card__title {
-  font: var(--type-heading-subsection);
+  font: var(--text-title);
 }
 .ui-settings-content[data-variant="access"] .ui-access-card .ui-badge {
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 .ui-settings-content[data-variant="access"] .ui-capability-list {
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
 }
 .ui-settings-content[data-variant="access"] .ui-capability-list__item {
   align-items: center;
@@ -2163,10 +2162,10 @@ a.bakery-application-rail__link:hover {
 }
 .ui-settings-content[data-variant="access"] .ui-capability-list__description,
 .ui-settings-content[data-variant="access"] .ui-capability-list__value {
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 .ui-settings-content[data-variant="access"] .ui-capability-list__title {
-  font: var(--type-control);
+  font: var(--text-list);
 }
 @media (pointer: coarse) {
   /* The "View in Integrations" link keeps its mock height (the parity region is measured from it) but its tap target grows to the coarse minimum through an invisible, layout-free extension. */
@@ -2182,21 +2181,21 @@ a.bakery-application-rail__link:hover {
   }
 }
 .ui-settings-content[data-variant="access"] .ui-access-card .ui-avatar {
-  background: var(--color-canvas);
+  background: var(--bg-panel);
   block-size: var(--space-10);
   inline-size: var(--space-10);
 }
 .ui-settings-content[data-variant="access"] .ui-access-card .ui-inline .ui-badge {
-  background: var(--color-canvas);
-  border-radius: var(--radius-control);
-  font: var(--type-hint);
+  background: var(--bg-panel);
+  border-radius: var(--radius-sm);
+  font: var(--text-small);
   padding: var(--space-1) var(--space-2);
 }
 .ui-settings-content[data-variant="access"] .ui-description-item {
   align-items: flex-start;
-  background: var(--color-canvas);
+  background: var(--bg-panel);
   border: var(--border-none);
-  border-radius: var(--radius-surface);
+  border-radius: var(--radius-md);
   gap: var(--space-3-5);
   padding: var(--space-4);
 }
@@ -2204,10 +2203,10 @@ a.bakery-application-rail__link:hover {
   gap: var(--space-1-5);
 }
 .ui-settings-content[data-variant="access"] .ui-description-item__title {
-  font: var(--type-control);
+  font: var(--text-list);
 }
 .ui-settings-content[data-variant="access"] .ui-description-item__description {
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 .ui-settings-content[data-variant="access"] .ui-description-item__icon {
   flex: none;
@@ -2225,7 +2224,7 @@ a.bakery-application-rail__link:hover {
   flex: 1 0 100%;
 }
 .ui-settings-content[data-variant="access"] .ui-capability-list__value {
-  color: var(--color-fg);
+  color: var(--ink-primary);
   inline-size: auto;
   max-inline-size: none;
   text-align: start;
@@ -2256,16 +2255,16 @@ a.bakery-application-rail__link:hover {
   }
 }
 .ui-settings-content[data-variant="preferences"] > .ui-identity {
-  border-block-end: var(--border-default) solid var(--color-border);
+  border-block-end: var(--border-default) solid var(--border-hairline);
   gap: var(--space-3);
   padding-block: var(--space-1) var(--space-6);
 }
 .ui-settings-content[data-variant="preferences"] > .ui-identity .ui-identity__name {
-  font: var(--type-heading-subsection);
+  font: var(--text-title);
 }
 .ui-settings-content[data-variant="preferences"] > .ui-identity .ui-identity__detail {
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
 }
 .ui-settings-content[data-variant="preferences"] > .ui-identity > span:last-child {
   gap: var(--space-1);
@@ -2274,10 +2273,10 @@ a.bakery-application-rail__link:hover {
   padding-block: var(--space-5);
 }
 .ui-settings-content[data-variant="preferences"] .ui-settings-index-row__title {
-  font: var(--type-control);
+  font: var(--text-list);
 }
 .ui-settings-content[data-variant="preferences"] .ui-settings-index-row__description {
-  font: var(--type-hint);
+  font: var(--text-small);
 }
 .ui-settings-content[data-variant="preferences"] > .ui-button {
   margin-block-start: var(--space-6);
@@ -2299,7 +2298,7 @@ a.bakery-application-rail__link:hover {
 }
 
 .bakery-top-bar .ui-breadcrumbs a:not(.ui-link) {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   min-block-size: var(--space-0);
   text-decoration: none;
 }
@@ -2312,7 +2311,7 @@ a.bakery-application-rail__link:hover {
 }
 /* A crumb that leads somewhere reads as a link on hover and keyboard focus. */
 .bakery-top-bar .ui-breadcrumbs a:not(.ui-link):is(:hover, :focus-visible) {
-  color: var(--color-fg);
+  color: var(--ink-primary);
   text-decoration: underline;
   text-underline-offset: var(--underline-offset);
 }
@@ -2323,13 +2322,13 @@ a.bakery-application-rail__link:hover {
 
 /* p-18-0 frames: quiet rail glyphs, 14px account name, subtle initials disc. */
 .bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"]) .bakery-application-rail__link:not([aria-current="page"]) .ui-icon {
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
 }
 .bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"]) .bakery-user-menu__name {
-  font: var(--type-body);
+  font: var(--text-body);
 }
 .bakery-app-shell:is([data-main-inset="page"], [data-main-inset="pageWide"]) .bakery-user-menu .ui-avatar {
-  background: var(--color-surface-subtle);
+  background: var(--bg-subtle);
 }
 
 /* Split page header (p-18-0 coordination): a title and meta line on the
@@ -2353,17 +2352,17 @@ a.bakery-application-rail__link:hover {
   margin: var(--space-0);
 }
 .bakery-page-header__description {
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
   margin: var(--space-0);
   max-inline-size: var(--layout-measure-prose);
 }
 .bakery-page-header__subtitle {
   align-items: center;
-  color: var(--color-fg-muted);
+  color: var(--ink-secondary);
   display: flex;
   flex-wrap: wrap;
-  font: var(--type-body);
+  font: var(--text-body);
   gap: var(--space-2-5);
   margin: var(--space-0);
 }
@@ -2381,7 +2380,7 @@ a.bakery-application-rail__link:hover {
   padding: var(--space-0);
 }
 .bakery-page-header__subtitle > :last-child:not(:first-child) {
-  color: var(--color-fg);
+  color: var(--ink-primary);
 }
 .bakery-top-bar .ui-breadcrumbs .ui-link {
   align-items: center;
@@ -2395,7 +2394,7 @@ a.bakery-application-rail__link:hover {
 .bakery-top-bar--compact {
   align-items: center;
   block-size: calc(var(--space-12) + var(--space-1));
-  border-block-end: var(--border-default) solid var(--color-border);
+  border-block-end: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
   display: flex;
   gap: var(--space-1);
@@ -2415,14 +2414,14 @@ a.bakery-application-rail__link:hover {
   }
   .bakery-page-header--split .ui-heading,
   .bakery-page-header--list .ui-heading {
-    font: var(--type-heading-section);
+    font: var(--text-title);
     /* The phone title is 22px, between the 20px and 24px heading roles;
        zoom the section role instead of minting a one-off type role. */
     zoom: 1.1;
     margin-block-end: calc(var(--space-0-5) * -1.4);
   }
   .bakery-page-header--split .bakery-page-header__subtitle {
-    font: var(--type-hint);
+    font: var(--text-small);
     gap: var(--space-1-5);
   }
   .bakery-page-header--split .bakery-page-header__summary {
@@ -2436,11 +2435,11 @@ a.bakery-application-rail__link:hover {
 }
 .bakery-inspector-panel--sections .bakery-inspector-panel__header {
   align-items: center;
-  border-block-end: var(--border-default) solid var(--color-border);
+  border-block-end: var(--border-default) solid var(--border-hairline);
   box-sizing: border-box;
   display: flex;
   gap: var(--space-3);
-  min-block-size: var(--layout-header);
+  min-block-size: calc(var(--space-10) + var(--space-2));
   padding-inline: var(--space-6);
 }
 .bakery-inspector-panel--sections .bakery-inspector-panel__body {
@@ -2469,8 +2468,8 @@ a.bakery-application-rail__link:hover {
   gap: var(--space-1);
 }
 .bakery-page-header--list .bakery-page-header__subtitle {
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
   margin: var(--space-0);
 }
 .bakery-page-header--list .bakery-page-header__subtitle p {
@@ -2493,7 +2492,7 @@ a.bakery-application-rail__link:hover {
 }
 @media (max-width: 743px) {
   .bakery-page-header--list {
-    border-block-end: var(--border-default) solid var(--color-border);
+    border-block-end: var(--border-default) solid var(--border-hairline);
     padding: var(--space-3) var(--space-4) var(--space-4);
   }
   .bakery-page-header--list[data-flush="true"] {
@@ -2503,7 +2502,7 @@ a.bakery-application-rail__link:hover {
     border-block-end: var(--border-none);
   }
   .bakery-page-header--list .bakery-page-header__subtitle {
-    font: var(--type-hint);
+    font: var(--text-small);
   }
   .bakery-page-header--list .bakery-page-header__actions {
     display: block;
@@ -2535,7 +2534,7 @@ a.bakery-application-rail__link:hover {
 }
 /* p-18-0 primary page action: 36px, 6px corner, 14px inset. */
 .bakery-top-bar__actions .ui-button--primary {
-  border-radius: var(--radius-surface);
+  border-radius: var(--radius-md);
   margin-block: calc(
     (var(--space-3) * 3 - max(var(--space-3) * 3, var(--target-min))) / 2
   );
