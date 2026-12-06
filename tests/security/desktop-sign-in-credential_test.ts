@@ -4,6 +4,7 @@ import {
   openInstallationFixture,
 } from "../helpers/installation-settings.ts";
 import { call } from "../helpers/account-settings.ts";
+import { serveApp } from "../helpers/serve-app.ts";
 import { cleanupAuthFixture } from "../helpers/auth.ts";
 import { openSocketFixture } from "../helpers/events-socket.ts";
 import {
@@ -236,14 +237,8 @@ Deno.test("the collaboration socket accepts the carrier from any origin, never e
   const fixture = await openDraftFixture("alpha target omega", {
     collaborationSocket: { limits: {} },
   });
-  let resolvePort: (p: number) => void = () => {};
-  const listening = new Promise<number>((r) => resolvePort = r);
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: ({ port }) => resolvePort(port),
-  }, (request) => fixture.app.fetch(request));
-  const port = await listening;
+  const server = await serveApp(fixture.app);
+  const port = server.port;
   const url = new URL("ws://127.0.0.1:" + port + "/v1/collaboration");
   url.searchParams.set("organizationId", fixture.ids.organizationId);
   let client: WsClient | undefined;
