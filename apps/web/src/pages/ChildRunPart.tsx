@@ -68,19 +68,21 @@ export function ChildRunPart(
       accepted = result.ok;
     } catch {
       accepted = false;
-    } finally {
-      setCanceling(false);
-      setCancelFailed(!accepted);
-      setAsking(!accepted);
-      await cache.invalidateQueries({
-        predicate: ({ queryKey: key }) => {
-          const input = key[4];
-          return key[0] === "protected" && typeof input === "object" &&
-            input !== null && "runId" in input &&
-            (input.runId === child.id || input.runId === parentRunId);
-        },
-      });
     }
+    setCanceling(false);
+    if (!accepted) {
+      setCancelFailed(true);
+      return;
+    }
+    setAsking(false);
+    await cache.invalidateQueries({
+      predicate: ({ queryKey: key }) => {
+        const input = key[4];
+        return key[0] === "protected" && typeof input === "object" &&
+          input !== null && "runId" in input &&
+          (input.runId === child.id || input.runId === parentRunId);
+      },
+    });
   };
 
   return (
