@@ -22,6 +22,9 @@ type BriefInput = Readonly<{
     title: string;
     description: string;
     taskType: string;
+    acceptanceCriteria?: readonly string[];
+    uiSurfaces?: readonly string[];
+    outOfScope?: readonly string[];
     approvedPlan?: Readonly<{
       planRevisionId: string;
       revision: number;
@@ -111,13 +114,8 @@ export function renderTaskBrief(
   binding: RepositoryBinding | null,
 ): RenderedTaskBrief {
   const text = encodeValue({
+    ...input.brief,
     schema: TASK_BRIEF_SCHEMA,
-    title: input.brief.title,
-    taskType: input.brief.taskType,
-    description: input.brief.description,
-    ...(input.brief.approvedPlan === undefined
-      ? {}
-      : { approvedPlan: input.brief.approvedPlan }),
     ...(binding === null ? {} : {
       repositoryId: binding.repositoryId,
       profile: {

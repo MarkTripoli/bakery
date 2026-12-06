@@ -7,4 +7,5 @@ self-hosted-runner:
     - hetzner
     - amd
     - bakery-heavy
+    - bakery-fast
     - trusted-verifier

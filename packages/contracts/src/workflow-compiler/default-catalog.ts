@@ -13,6 +13,13 @@ import {
 
 type JsonSchemaSource = Parameters<typeof toJsonSchema>[0];
 
+function stepOutputSchema(name: string): unknown {
+  const schema = liveSchema(name);
+  if (name !== "ReviewOutput") return schema;
+  const output = schema as { required?: readonly string[] };
+  return { ...output, required: [...output.required ?? [], "decision"] };
+}
+
 function liveSchema(name: string): unknown {
   const schemas = contractSchemas as unknown as Record<
     string,
@@ -83,7 +90,7 @@ let cached: WorkflowCompilerCatalog | undefined;
  */
 export function defaultWorkflowCompilerCatalog(): WorkflowCompilerCatalog {
   cached ??= createWorkflowCompilerCatalog({
-    schemas: liveSchema,
+    schemas: stepOutputSchema,
     events: (transport as unknown as {
       events: Readonly<Record<string, WorkflowCatalogEvent>>;
     }).events,

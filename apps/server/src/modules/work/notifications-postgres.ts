@@ -27,6 +27,10 @@ export const NOTIFICATION_COLUMNS =
   n.arguments, n.read_at as "readAt", n.revision,
   n.created_at as "createdAt",
   a.display_name as "actorName",
+  case when n.kind = 'run_stopped' then (
+    select run.outcome_reason from bakery.workflow_runs as run
+     where run.organization_id = n.organization_id and run.id = n.run_id
+  ) end as "stopSentence",
   to_char(n.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
     as "cursorCreatedAt"`;
 
@@ -49,6 +53,7 @@ export type NotificationRow = {
   revision: number;
   createdAt: Date;
   actorName: string | null;
+  stopSentence: string | null;
   cursorCreatedAt: string;
 };
 
@@ -117,6 +122,9 @@ export function toNotification(
     actor,
     destination,
     approvalOutcome: destination.available ? approvalOutcome : null,
+    ...(destination.available && row.stopSentence !== null
+      ? { stopSentence: row.stopSentence }
+      : {}),
     read: row.readAt !== null,
     revision: row.revision,
     createdAt: row.createdAt.toISOString(),

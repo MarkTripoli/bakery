@@ -19,6 +19,9 @@ import { shot } from "./helpers/real-api.ts";
 import { still, windowStill } from "./helpers/stills.ts";
 import { DEMO_WEBM } from "./helpers/media-fixtures.ts";
 
+const UNEXPLAINED =
+  "This step failed, and Bakery couldn't tell why. Open Raw output on the step to see what it wrote, then start a new run.";
+
 registerPageHealth(test);
 
 const organizationId = "00000000-0000-4000-8000-000000000003";
@@ -263,6 +266,7 @@ const proposal = (extra: Record<string, unknown> = {}) => ({
 });
 
 type World = {
+  outputless?: boolean;
   participants: Record<string, unknown>[];
   plans: Record<string, unknown>[];
   task: Record<string, unknown>;
@@ -425,7 +429,7 @@ async function mockWorld(page: Page, state: World) {
           role: state.role,
           capabilities: [
             ...state.canShare ? ["conversation:share"] : [],
-            ...state.canWrite ? ["task:write"] : [],
+            ...state.canWrite ? ["task:write", "run:write"] : [],
             ...state.canManageWorkflows ? ["workflow:manage"] : [],
           ],
         },
@@ -6246,6 +6250,53 @@ const BRIEF_TEXT = textOf("brief");
 const REVISED_TEXT = textOf("revise");
 let videoReadHeld: Promise<void> = Promise.resolve();
 
+const stepStream = (runStepId: string) => ({
+  streamId: contentUuid(80),
+  organizationId,
+  applicationId: baseTask.applicationId,
+  repositoryId: baseTask.repositoryId,
+  jobId: contentUuid(81),
+  taskId,
+  runStepId,
+  conversationId: baseTask.conversationId,
+  logicalActor: "native:harness.draft",
+  highwater: "0",
+  closed: false,
+  capture: "capturing",
+  reason: null,
+  archive: "pending",
+  archiveFailure: null,
+  archivedAt: null,
+  historyExpiresAt: null,
+  segments: [],
+  producers: [{
+    writerGeneration: "1",
+    attemptId: contentUuid(82),
+    attemptNo: 1,
+  }],
+  createdAt: baseTask.createdAt,
+});
+
+const stepOutputBatch = (requestId: string) => ({
+  type: "output.batch",
+  requestId,
+  streamId: contentUuid(80),
+  batch: {
+    sessionId: contentUuid(80),
+    writerGeneration: "1",
+    batchId: contentUuid(83),
+    sequence: "1",
+    parts: [{
+      itemId: contentUuid(84),
+      channel: "stdout",
+      text: "Reading the brief",
+    }],
+    capture: "capturing",
+    reason: null,
+    digest: "a".repeat(64),
+  },
+});
+
 async function openContentRun(
   page: Page,
   reached: readonly (
@@ -6315,6 +6366,28 @@ async function openContentRun(
     "**/v1/artifacts?*",
     (route) => route.fulfill({ json: page_(pieces.map(artifactOf)) }),
   );
+  await page.route("**/v1/output-streams?*", (route) => {
+    const asked = new URL(route.request().url()).searchParams.get("runStepId");
+    const items = state.outputless
+      ? []
+      : steps.filter((step) => step.id === asked).map((step) =>
+        stepStream(step.id)
+      );
+    return route.fulfill({
+      json: { items, nextCursor: null, encodedBytes: 32 },
+    });
+  });
+  await page.route(
+    `**/v1/jobs/${contentUuid(81)}/attempts?*`,
+    (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.routeWebSocket("**/v1/events?*", (socket) => {
+    socket.onMessage((message) => {
+      const frame = JSON.parse(String(message));
+      if (frame.type !== "output.subscribe") return;
+      socket.send(JSON.stringify(stepOutputBatch(frame.requestId)));
+    });
+  });
   await page.route(
     `**/v1/runs/${runId}/requests/mine`,
     (route) => route.fulfill({ json: { requests: [] } }),
@@ -6762,9 +6835,8 @@ test.describe("a written content task", () => {
     await still(page, "content-task-publish-refused");
   });
 
-  test("a failed draft says why under the step and how to try again (#442)", async ({ page }) => {
-    const reason =
-      "The agent stopped before it wrote the draft. Try again in a few minutes.";
+  test("a failed draft says once under the heading that Bakery couldn't tell why (#1020)", async ({ page }) => {
+    const recorded = "fatal: could not read from remote repository";
     await openContentRun(
       page,
       [
@@ -6774,19 +6846,21 @@ test.describe("a written content task", () => {
           title: "The Claude Code harness could not complete the bounded task",
           status: 502,
           detail:
-            `${reason} api_retry_events=[{"attempt":1,"error":"overloaded"}]`,
+            `${recorded} api_retry_events=[{"attempt":1,"error":"overloaded"}]`,
           code: "CLAUDE_HARNESS_EXIT_NONZERO",
           requestId: "00000000-0000-4000-8000-000000000442",
           retryable: false,
         }],
       ],
-      {},
+      { canWrite: true },
       null,
       "failed",
     );
-    await expect(
-      page.locator(".ui-run-timeline__reason", { hasText: reason }),
-    ).toBeVisible();
+    await expect(page.locator('[data-placement="line"]'))
+      .toHaveText(UNEXPLAINED);
+    await expect(page.getByText(UNEXPLAINED)).toHaveCount(1);
+    await expect(page.locator(".ui-run-timeline__reason")).toHaveCount(0);
+    await expect(page.getByText(recorded)).toHaveCount(0);
     await expect(page.getByText("CLAUDE_HARNESS_EXIT_NONZERO")).toHaveCount(0);
     await expect(page.getByText("api_retry_events")).toHaveCount(0);
     await expect(
@@ -6795,6 +6869,205 @@ test.describe("a written content task", () => {
     await expect(page.getByRole("button", { name: "Start a new run" }))
       .toBeVisible();
     await still(page, "content-task-draft-failed");
+    await page.getByText("Raw output", { exact: true }).first().click();
+    await expect(page.getByText("Reading the brief")).toBeVisible();
+    await expect(page.getByText(/Output unavailable/)).toHaveCount(0);
+    await expect(page.getByText(recorded)).toHaveCount(0);
+    await still(page, "content-task-draft-failed-output");
+  });
+
+  test("someone who can't start a run is only sent to Raw output (#1020)", async ({ page }) => {
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", { message: "fatal: boom" }],
+      ],
+      {},
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(
+      "This step failed, and Bakery couldn't tell why. Open Raw output on the step to see what it wrote.",
+    );
+    await expect(page.getByText("Raw output", { exact: true }).first())
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Start a new run" }))
+      .toHaveCount(0);
+    await expect(page.getByText("fatal: boom")).toHaveCount(0);
+  });
+
+  test("a failure with no recorded output asks the task's owner (#1020)", async ({ page }) => {
+    await openContentRun(
+      page,
+      [["brief", "completed"], ["draft", "failed", { message: "fatal: boom" }]],
+      { canWrite: true, outputless: true },
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(
+      "This step failed, and Bakery couldn't tell why. Ask the task's owner to look at it.",
+    );
+    await expect(page.getByText("fatal: boom")).toHaveCount(0);
+    await still(page, "content-task-failed-no-output");
+  });
+
+  test("a server step's reason reads in Bakery's words, once (#1020)", async ({ page }) => {
+    const words =
+      "This repository or environment has no deployment target set up.";
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", {
+          code: "DELIVERY_TARGET_UNAVAILABLE",
+          message: "recorded target text",
+        }],
+      ],
+      { canWrite: true, outputless: true },
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(words);
+    await expect(page.getByText(words)).toHaveCount(1);
+    await expect(page.locator(".ui-run-timeline__reason")).toHaveCount(0);
+    await expect(page.getByText("recorded target text")).toHaveCount(0);
+    await still(page, "content-task-server-reason");
+  });
+
+  for (
+    const [who, viewer, name] of [
+      ["can't start runs", {}, "viewer"],
+      [
+        "starts runs but can't change workflows",
+        { canWrite: true, canManageWorkflows: false },
+        "developer",
+      ],
+    ] as const
+  ) {
+    test(`a setup failure sends someone who ${who} to a person who can (#1020)`, async ({ page }) => {
+      await openContentRun(
+        page,
+        [
+          ["brief", "completed"],
+          ["draft", "failed", {
+            code: "TAG_INPUT_INVALID",
+            message: "recorded",
+          }],
+        ],
+        { ...viewer, outputless: true },
+        null,
+        "failed",
+      );
+      await expect(page.locator('[data-placement="line"]')).toHaveText(
+        "Bakery can't run this step as the workflow sets it up. Ask someone who can change workflows to look at it.",
+      );
+      await still(page, `content-task-setup-${name}`);
+    });
+  }
+
+  test("a setup failure asks someone who can change workflows to change it (#1020)", async ({ page }) => {
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", { code: "TOOL_CALL_INPUT_INVALID" }],
+      ],
+      { canWrite: true, canManageWorkflows: true, outputless: true },
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(
+      "Bakery can't run this step as the workflow sets it up. Change the workflow, then start a new run.",
+    );
+    await still(page, "content-task-setup-editor");
+  });
+
+  for (
+    const [name, code, words] of [
+      [
+        "provider",
+        "TOOL_CALL_PROVIDER_FAILED_RATE_LIMITED",
+        "The service didn't finish the request.",
+      ],
+      [
+        "credential",
+        "TOOL_CALL_MCP_CREDENTIAL_REVOKED",
+        "The connection's credential was revoked, so the call wasn't sent.",
+      ],
+      [
+        "timeout",
+        "ENGINE_STEP_TIMED_OUT",
+        "The step didn't finish within its time limit.",
+      ],
+      [
+        "expired",
+        "APPROVAL_EXPIRED",
+        "Nobody answered the sign-off in time, so the run stopped.",
+      ],
+      [
+        "input",
+        "STEP_INPUT_UNAVAILABLE",
+        "A file this step needs wasn't available.",
+      ],
+      [
+        "deployment",
+        "DELIVERY_DEPLOY_NOT_KNOWN",
+        "The deployment target has no record of this deployment.",
+      ],
+      [
+        "version",
+        "PUBLISH_ARTIFACT_NOT_CURRENT",
+        "That file version was withdrawn or hasn't passed its checks, so nothing was published.",
+      ],
+      [
+        "tag",
+        "TAG_REFUSED",
+        "Bakery couldn't tag anyone for this step.",
+      ],
+      [
+        "inputs",
+        "CLAUDE_HARNESS_CONTEXT_UNREADABLE",
+        "Bakery couldn't read this step's input files, so nothing ran.",
+      ],
+    ] as const
+  ) {
+    test(`a failure Bakery words reads as its own sentence: ${name} (#1020)`, async ({ page }) => {
+      await openContentRun(
+        page,
+        [
+          ["brief", "completed"],
+          ["draft", "failed", { code, message: "recorded text" }],
+        ],
+        { canWrite: true, outputless: true },
+        null,
+        "failed",
+      );
+      await expect(page.locator('[data-placement="line"]')).toHaveText(words);
+      await expect(page.getByText(words)).toHaveCount(1);
+      await expect(page.getByText("recorded text")).toHaveCount(0);
+      await still(page, `content-task-reason-${name}`);
+    });
+  }
+
+  test("a quota failure says so once, also with Raw output open (#1020)", async ({ page }) => {
+    const quota = "The recorded failure reports exhausted provider quota.";
+    await openContentRun(
+      page,
+      [
+        ["brief", "completed"],
+        ["draft", "failed", { code: "quota_exceeded", message: "recorded" }],
+      ],
+      { canWrite: true, outputless: true },
+      null,
+      "failed",
+    );
+    await expect(page.locator('[data-placement="line"]')).toHaveText(quota);
+    await page.getByText("Raw output", { exact: true }).first().click();
+    await expect(page.getByText("No output stream recorded for this step."))
+      .toBeVisible();
+    await expect(page.getByText(quota)).toHaveCount(1);
+    await still(page, "content-task-quota-once");
   });
 
   test("Start a new run on a failed content run starts one with the Start run action (#442)", async ({ page }) => {
@@ -6845,7 +7118,7 @@ test.describe("a written content task", () => {
       });
     });
     const line = page.locator('[data-placement="line"]', {
-      hasText: "claude exited with code 1.",
+      hasText: UNEXPLAINED,
     });
     await expect(line).toBeVisible();
     await page.getByRole("button", { name: "Start a new run" }).click();
@@ -8142,8 +8415,7 @@ test.describe("a video task's approval", () => {
   });
 });
 
-test("a guest whose output reads are refused sees one line in the run and no outputs, delivery or badge", async ({ page }) => {
-  await openRun(page, "running", { role: "guest" });
+async function refuseGuestOutputs(page: Page) {
   await page.route(
     "**/v1/artifacts?*",
     (route) =>
@@ -8180,6 +8452,11 @@ test("a guest whose output reads are refused sees one line in the run and no out
         nextCursor: null,
       },
     }));
+}
+
+test("a guest whose output reads are refused sees one line in the run and no outputs, delivery or badge", async ({ page }) => {
+  await openRun(page, "running", { role: "guest" });
+  await refuseGuestOutputs(page);
   await page.reload();
   const lines = page.getByTestId("outputs-no-access");
   await expect(lines).toHaveCount(1);
@@ -8201,4 +8478,36 @@ test("a guest whose output reads are refused sees one line in the run and no out
   await expect(page.getByRole("heading", { name: "Current run" }))
     .toBeVisible();
   await expect(page.getByText(/Connection unknown/)).toHaveCount(0);
+});
+
+test("a guest sent no Raw output is told to ask the task's owner why a step failed (#1020)", async ({ page }) => {
+  await openRun(page, "failed", { role: "guest" }, [{
+    ...stepFixture,
+    status: "failed",
+    error: { message: "fatal: boom" },
+  }]);
+  await refuseGuestOutputs(page);
+  for (const read of ["requests", "requests/mine"]) {
+    await page.route(
+      `**/v1/runs/${runId}/${read}*`,
+      (route) => route.fulfill({ json: { requests: [] } }),
+    );
+  }
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("failed")]) }),
+  );
+  await page.reload();
+  await expect(page.locator('[data-placement="line"]')).toHaveText(
+    "This step failed, and Bakery couldn't tell why. Ask the task's owner to look at it.",
+  );
+  await expect(page.getByText("Raw output", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toHaveCount(0);
+  await expect(page.getByText("fatal: boom")).toHaveCount(0);
+  await expect(page.getByText("What you were asked did not load."))
+    .toHaveCount(0);
+  await still(page, "run-unexplained-guest", undefined, {
+    scrollTo: page.locator("[data-placement=line]"),
+  });
 });

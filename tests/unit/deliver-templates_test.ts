@@ -12,6 +12,8 @@ import {
 } from "../../packages/contracts/src/artifact-kinds.ts";
 import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { FROM_DECISION_STOP_OUTCOME } from "../../packages/contracts/src/human-approval.ts";
+import { isDeliverStopSentence } from "../../packages/contracts/src/review-evidence.ts";
 import { VIDEO_FACTORY_STORYBOARD_KIND } from "../../packages/contracts/src/video-factory-template.ts";
 import { OUTPUT_SLOT_KIND } from "../../packages/contracts/src/workflow-compiler/schema.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -91,6 +93,34 @@ Deno.test("the template audit: only public primitives, no private engine path (#
     for (const unknown of ["call", "artifactKinds", "checkpoint", "allow"]) {
       assert(!keys.has(unknown), `${id} uses ${unknown}`);
     }
+  }
+});
+
+function stopsOf(
+  value: unknown,
+  found: Record<string, string>[] = [],
+): Record<string, string>[] {
+  if (Array.isArray(value)) {
+    for (const item of value) stopsOf(item, found);
+  } else if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (record.uses === "workflow.stop") {
+      found.push(record.with as Record<string, string>);
+    }
+    for (const child of Object.values(record)) stopsOf(child, found);
+  }
+  return found;
+}
+
+Deno.test("every stop a template makes short of done is one Bakery announces (#429)", () => {
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const silent = stopsOf(deliverTemplateDefinition(id))
+      .filter((stop) =>
+        stop.outcome !== "done" &&
+        stop.outcome !== FROM_DECISION_STOP_OUTCOME &&
+        !isDeliverStopSentence(stop.reason)
+      );
+    assertEquals(silent, [], id);
   }
 });
 
@@ -201,10 +231,46 @@ Deno.test("a template hands a step only the brief or a document an earlier write
         from === "$step.brief.artifact.versionId" ||
           from ===
             "$step.phases.fix.fix_the_review_findings.outputs.fix_report" ||
+          from === "$run.decisions" ||
           /^\$step\.([a-z_]+)\.outputs\.\1$/.test(from),
         `${id}: ${from}`,
       );
     }
+  }
+});
+
+Deno.test("every model step of a template reads what people decided in the run (#429)", () => {
+  const modelSteps = [
+    "agent.freeform",
+    "review.independent",
+    "harness.implement",
+    "harness.repair",
+  ];
+  type Node = {
+    id?: string;
+    uses?: string;
+    inputs?: { name: string; from: string }[];
+  };
+  const stepsOf = (value: unknown, found: Node[] = []): Node[] => {
+    if (value === null || typeof value !== "object") return found;
+    if (modelSteps.includes((value as Node).uses ?? "")) {
+      found.push(value as Node);
+    }
+    for (const child of Object.values(value)) stepsOf(child, found);
+    return found;
+  };
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const steps = stepsOf(deliverTemplateDefinition(id));
+    assert(steps.some((step) => step.uses === "harness.implement"), id);
+    assertEquals(
+      steps.filter((step) =>
+        !step.inputs?.some((slot) =>
+          slot.name === "decisions" && slot.from === "$run.decisions"
+        )
+      ).map((step) => step.id),
+      [],
+      id,
+    );
   }
 });
 
@@ -261,8 +327,8 @@ Deno.test("each phase review reads the brief and plan, and a rereview also reads
     assertEquals(
       reviews.map((step) => [step.id, step.inputs?.map((slot) => slot.name)]),
       [
-        ["review_the_phase", ["brief", "plan"]],
-        ["review_the_fix", ["brief", "plan", "dispositions"]],
+        ["review_the_phase", ["brief", "plan", "decisions"]],
+        ["review_the_fix", ["brief", "plan", "dispositions", "decisions"]],
       ],
       id,
     );

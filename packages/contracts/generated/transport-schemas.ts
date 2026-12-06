@@ -9802,7 +9802,7 @@ const transportSchemas = {
             "minLength": 1,
             "maxLength": 100
           },
-          "description": "Name of the outcome this stop produces, for example cancelled_by_customer or nothing_to_do. It becomes the run's named outcome and is what a later step or a caller branches on; omit it to end the run with the neutral outcome stopped, but do not pass an empty name."
+          "description": "Name of the outcome this stop produces, for example cancelled_by_customer or nothing_to_do. It becomes the run's named outcome and is what a later step or a caller branches on; omit it to end the run with the neutral outcome stopped, but do not pass an empty name. The name from_decision takes the outcome and the sentence from the review decision reason given in reason."
         },
         {
           "name": "reason",
@@ -10123,6 +10123,12 @@ const transportSchemas = {
             "maxLength": 2000
           },
           "description": "Why the run was stopped, as the stop step stated it."
+        },
+        {
+          "name": "fromDecision",
+          "type": "boolean",
+          "required": false,
+          "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains."
         }
       ]
     },
@@ -11077,6 +11083,33 @@ const transportSchemas = {
           "type": "ApprovedPlan",
           "required": false,
           "description": "Plan revision a human approved for this task, frozen with the brief; absent when the plan stage ran without an approval."
+        },
+        {
+          "name": "acceptanceCriteria",
+          "type": "nonBlankString[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 32
+          },
+          "description": "Checks the work must meet, one per list item under the Acceptance criteria heading of the task description; absent when the task lists none or the list is too long to carry whole."
+        },
+        {
+          "name": "uiSurfaces",
+          "type": "nonBlankString[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 32
+          },
+          "description": "Screens the task says it changes, one per list item under the UI surfaces heading of the task description; absent when the task lists none or the list is too long to carry whole."
+        },
+        {
+          "name": "outOfScope",
+          "type": "nonBlankString[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 32
+          },
+          "description": "Work the task rules out, one per list item under the Out of scope heading of the task description; absent when the task lists none or the list is too long to carry whole."
         }
       ]
     },
@@ -36267,6 +36300,7 @@ const transportSchemas = {
         "actor",
         "destination",
         "approvalOutcome",
+        "stopSentence",
         "read",
         "revision",
         "createdAt"
@@ -36275,7 +36309,7 @@ const transportSchemas = {
         "id": "uuid",
         "organizationId": "uuid",
         "recipientId": "uuid",
-        "kind": "enum(mention|comment_mention|comment|run_completed|run_failed|step_failed|approval_requested|question_asked|document_version)",
+        "kind": "enum(mention|comment_mention|comment|run_completed|run_failed|run_stopped|step_failed|approval_requested|question_asked|document_version)",
         "targetKind": "enum(conversation_message|run|run_step|approval|question|document_version|comment)",
         "targetId": "uuid",
         "targetAnchor": "string|null",
@@ -36285,6 +36319,7 @@ const transportSchemas = {
         "actor": "NotificationActor|null",
         "destination": "NotificationDestination",
         "approvalOutcome": "NotificationApprovalOutcome|null",
+        "stopSentence": "string",
         "read": "boolean",
         "revision": "integer",
         "createdAt": "timestamp"
@@ -36296,6 +36331,9 @@ const transportSchemas = {
         "taskId",
         "actor",
         "approvalOutcome"
+      ],
+      "optionalFields": [
+        "stopSentence"
       ],
       "fieldDescriptions": {
         "id": "Stable UUID identifying this notification; it addresses the item inside the recipient's own inbox and never grants access to the destination.",
@@ -36311,13 +36349,14 @@ const transportSchemas = {
         "actor": "Who caused the event, for an avatar and a name in the sentence; null when no person caused it, such as a run that failed on its own.",
         "destination": "Safe destination summary: the title for the row's second line and whether it is still reachable, without exposing a protected title for an unavailable target.",
         "approvalOutcome": "How the approval this item points at stands now, read from the approval at read time: open, approved, changes requested, rejected, expired or withdrawn, with who decided and when. Null when the item does not point at an approval or the recipient can no longer reach it.",
+        "stopSentence": "The fixed sentence Bakery stored when a Deliver run stopped on its own, read from the run at read time. Absent for every other kind and when the recipient can no longer reach the destination.",
         "read": "Whether the item has been marked read; opening a row marks it read once its destination opens, and a manual choice always sticks.",
         "revision": "Monotonic revision of this item's read state; clients discard an older response or event than the revision they already hold.",
         "createdAt": "UTC timestamp when the item entered the inbox, which is also its place in the newest-first order."
       },
       "rules": [
         "Recipient-only: a row is returned only to the principal in recipient_id, and one recipient never sees another's item.",
-        "Bounded safe arguments only. Never a message body, pre-rendered English, or protected bytes; copy is composed in the client from kind and these fields.",
+        "Bounded safe arguments only. Never a message body, pre-rendered English, or protected bytes; copy is composed in the client from kind and these fields. stopSentence is the one stored sentence, and Bakery writes it from a fixed set.",
         "An unavailable destination keeps its row but hides the protected title, so the client shows the no-longer-available state instead."
       ],
       "description": "One item in a person's notification inbox: a stable kind, a typed destination that is reauthorized on open, a safe destination title, read state and a revision."

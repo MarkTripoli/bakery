@@ -471,11 +471,20 @@ test.describe("what agents did, in the run record", () => {
         },
       });
       await expect(page.getByText(line)).toBeVisible();
+      const heading = (await page.getByRole("heading", { name: "Current run" })
+        .boundingBox())!;
+      const sentence = (await page.getByText(line).boundingBox())!;
+      const actions = (await page.getByRole("button", { name: "Run actions" })
+        .boundingBox())!;
+      expect(sentence.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+      expect(Math.abs(sentence.x - heading.x)).toBeLessThanOrEqual(1);
       if (page.viewportSize()!.width < 744) {
-        const sentence = (await page.getByText(line).boundingBox())!;
-        const actions = (await page.getByRole("button", { name: "Run actions" })
-          .boundingBox())!;
         expect(sentence.y + sentence.height).toBeLessThanOrEqual(actions.y + 1);
+      } else {
+        expect(Math.abs(
+          (actions.y + actions.height / 2) - (heading.y + heading.height / 2),
+        )).toBeLessThan(heading.height);
+        expect(actions.y + actions.height).toBeLessThanOrEqual(sentence.y + 1);
       }
       await still(page, name);
     });

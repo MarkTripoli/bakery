@@ -21,6 +21,8 @@
  *     outcome instead of throwing, and the caller reports it without failing.
  */
 
+import { parsePolicy } from "./evaluate.ts";
+
 /** The issue title. Stable and undated: a dated title cannot be found again. */
 export const SIGNAL_TITLE = "nightly red: scheduled CI";
 
@@ -65,17 +67,20 @@ export type Job = {
  */
 export const SIGNAL_JOB_NAME = "nightly / red signal";
 
-/**
- * A job counts as failing when it neither succeeded nor was skipped. Anything
- * else - failure, cancelled, timed out, action_required, a conclusion that never
- * arrived - is a red the tracking issue must carry. The signal's own job is not
- * a red of the run it reports on. Sorted and unique so two runs that fail the
- * same way produce a byte-identical body.
- */
+export const INFORMATIONAL_JOB_NAMES: readonly string[] = parsePolicy(
+  Deno.readTextFileSync(new URL("./required-checks.json", import.meta.url)),
+).lanes
+  .filter((lane) => lane.informational === true)
+  .map((lane) => lane.job)
+  .sort();
+
+const canTurnTheRunRed = (job: Job): boolean =>
+  job.name !== SIGNAL_JOB_NAME && !INFORMATIONAL_JOB_NAMES.includes(job.name);
+
 export function failingJobs(jobs: readonly Job[]): readonly string[] {
   const failing = jobs
     .filter((job) =>
-      job.name !== SIGNAL_JOB_NAME && job.conclusion !== "success" &&
+      canTurnTheRunRed(job) && job.conclusion !== "success" &&
       job.conclusion !== "skipped"
     )
     .map((job) => job.name);

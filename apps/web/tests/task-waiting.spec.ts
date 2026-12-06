@@ -270,7 +270,7 @@ async function openWaiting(
         json: {
           organizationId: MOCK_ORGANIZATION_ID,
           role: state.role,
-          capabilities: ["task:read"],
+          capabilities: ["task:read", "run:write"],
         },
       }),
   );

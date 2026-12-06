@@ -20,7 +20,11 @@ import {
 import { implementedActions as implementedActionNames } from "./implemented-actions.ts";
 import { descriptionDefectKind } from "./description-quality.ts";
 import { CHECK_OBSERVATION_MAX_ITEMS } from "./check-evidence.ts";
-import { REVIEW_LOOP_LIMITS } from "./review-evidence.ts";
+import {
+  DELIVERY_DECISION_REASONS,
+  DELIVERY_DECISIONS,
+  REVIEW_LOOP_LIMITS,
+} from "./review-evidence.ts";
 import {
   type EffectiveRepositoryRuleEntry,
   EffectiveRepositoryRuleEntrySchema,
@@ -2008,6 +2012,17 @@ const actionSpecs: Record<
         "Digest of the effective policy the checks ran under (fixed policy, trusted checker and rule entries); the server recomputes it from its pins and rejects a mismatch.",
     },
   },
+  ReviewRuling: {
+    fields: {
+      decision: `enum(${DELIVERY_DECISIONS.join("|")})`,
+      reason: `enum(${DELIVERY_DECISION_REASONS.join("|")})`,
+    },
+    meanings: {
+      decision:
+        "What the delivery decision table ruled on the reviewed candidate: proceed, repair or stop.",
+      reason: "Why the decision table ruled that way.",
+    },
+  },
   ReviewOutput: {
     fields: {
       reviewId: "uuid",
@@ -2017,6 +2032,7 @@ const actionSpecs: Record<
       policyDigest: "string",
       findings: "Finding[]",
       blockingFindings: "integer",
+      decision: "ReviewRuling?",
     },
     bounds: {
       headSha: { minLength: 1 },
@@ -2040,6 +2056,8 @@ const actionSpecs: Record<
         "Structured findings in severity order, blocker first, each with a stable fingerprint; fingerprints are unique within the report. The server rejects a report whose blocking flags disagree with severities, or whose serialized size exceeds the review result byte budget.",
       blockingFindings:
         "Count of findings with severity blocker or major. The server recomputes it from the findings and rejects a report that disagrees, so the worker's count never establishes an approval.",
+      decision:
+        "The delivery decision the server took on this review. The server adds it to the step output; a worker report that carries it is refused.",
     },
   },
   RouteHandoff: {

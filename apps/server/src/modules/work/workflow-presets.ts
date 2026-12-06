@@ -18,6 +18,7 @@ import {
 } from "@bakery/contracts/workflow-presets";
 import { compileWorkflowDocumentDetailed } from "@bakery/contracts/workflow-compiler";
 import { defaultWorkflowCompilerCatalog } from "@bakery/contracts/workflow-compiler/default-catalog";
+import { type BriefLists, briefLists } from "./brief-sections.ts";
 import { toolCostCeilingMicroUsd } from "./tool-cost-ceiling.ts";
 import { presetDeclaresMedia, readMediaChoice } from "./preset-media.ts";
 import type { BudgetRuntimeConfig } from "@bakery/config";
@@ -770,13 +771,14 @@ export function presetBriefInputs(
     description: string;
     taskType: string;
     approvedPlan?: ApprovedPlanForInstructions;
-  };
+  } & BriefLists;
   instructions: string;
 } {
   const base = {
     title: task.title,
     description: task.description,
     taskType: task.task_type,
+    ...briefLists(task.description),
   };
   const instructions = renderImplementInstructions({
     title: task.title,

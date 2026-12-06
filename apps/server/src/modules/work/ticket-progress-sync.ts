@@ -66,6 +66,7 @@ type Candidate = {
   backing_off: boolean;
   delivered_status_id: string | null;
   stop_reason: string | null;
+  stop_sentence: string | null;
 };
 
 /** What one call did. */
@@ -93,7 +94,13 @@ const READ_CANDIDATES = `
            where decision.organization_id = request.organization_id
              and decision.run_id = run.id
            order by decision.ordinal desc
-           limit 1) as stop_reason
+           limit 1) as stop_reason,
+         (select stop.reason from bakery.decisions_ledger as stop
+           where stop.organization_id = request.organization_id
+             and stop.run_id = run.id and stop.kind = 'stop'
+             and stop.subject_kind = 'run' and stop.detail ? 'runStepId'
+           order by stop.created_at desc, stop.id desc
+           limit 1) as stop_sentence
     from bakery.ticket_requests as request
     join bakery.ticket_task_links as link
       on link.organization_id = request.organization_id
@@ -180,6 +187,7 @@ export async function syncSourceProgress(
         ),
         verdict,
         row.stop_reason,
+        row.stop_sentence,
       );
       const unchanged = row.sync_health === "healthy" &&
         row.last_synced_run_revision === phase?.code;

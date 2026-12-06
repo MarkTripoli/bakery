@@ -1,3 +1,4 @@
+import { isDeliverStopSentence } from "@bakery/contracts/review-evidence";
 import type { TicketRequestProgress } from "./ticket-request-state.ts";
 import type { TicketDeliveryVerdict } from "./ticket-delivery.ts";
 
@@ -67,6 +68,7 @@ const PHASES = {
     headline: "Stopped: the review asked for changes.",
     label: "bakery:blocked",
   },
+  stopped: { code: 12, headline: "Stopped.", label: "bakery:blocked" },
 } as const satisfies Record<string, TicketProgressPhase>;
 
 /** The progress label a stored phase code put on the ticket, or null when it put none or the code is unknown. */
@@ -84,6 +86,7 @@ export function ticketProgressPhase(
   progress: TicketRequestProgress,
   verdict: TicketDeliveryVerdict,
   stopReason: string | null = null,
+  stopSentence: string | null = null,
 ): TicketProgressPhase | null {
   switch (progress) {
     case "admitted":
@@ -98,7 +101,9 @@ export function ticketProgressPhase(
         ? PHASES.reviewAskedForChanges
         : PHASES.failed;
     case "canceled":
-      return PHASES.canceled;
+      return stopSentence !== null && isDeliverStopSentence(stopSentence)
+        ? { ...PHASES.stopped, headline: `Stopped: ${stopSentence}` }
+        : PHASES.canceled;
     case "active":
       if (verdict.delivered || verdict.waitingFor === "work") {
         return PHASES.working;

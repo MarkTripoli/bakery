@@ -136,6 +136,94 @@ export function registerPlanCases(): void {
   registerDisputeCases();
   registerFailedRepairCases();
   registerVerdictCases();
+  registerRulingCases();
+}
+
+function registerRulingCases(): void {
+  const secondRound = async (
+    world: LoopWorld,
+    left?: ReturnType<typeof blocker>,
+  ) => {
+    const first = await world.review(0);
+    await accept(first, first.report([blocker(12)]));
+    await world.repair(1, HEADS[1]);
+    await world.check(1, HEADS[1]);
+    const second = await world.review(1);
+    await accept(second, second.report(left === undefined ? [] : [left]));
+  };
+  const runRead = async (world: LoopWorld) =>
+    await expectJson<{
+      status: string;
+      workflowStop?: { reason: string; fromDecision?: boolean } | null;
+    }>(
+      await apiCall(
+        world.fixture,
+        world.fixture,
+        "GET",
+        `/v1/runs/${world.runId}`,
+      ),
+      200,
+    );
+
+  loopTest(
+    "a plan that stops on the review's ruling ends stopped, with the outcome and sentence of that ruling (#429)",
+    () =>
+      withReviewedRun(async (world) => {
+        await secondRound(world, blocker(40));
+        assertEquals(await world.nextKey(), "ruling.stop");
+        assertEquals(await world.nextKey(), "ruling.stop");
+        assertEquals((await world.admitNext()).terminal, true);
+        const run = await runRead(world);
+        assertEquals(run.status, "canceled");
+        assertEquals(
+          [run.workflowStop?.reason, run.workflowStop?.fromDecision],
+          ["The same problem came back after a fix.", true],
+        );
+        const stored = await world.fixture.pgDatabase.query<
+          { outcome: string }
+        >("select outcome from bakery.workflow_runs where id = $1", [
+          world.runId,
+        ]);
+        assertEquals(stored.rows[0].outcome, "no_progress");
+        assertEquals(await planFailures(world), []);
+      }, { plan: { repairs: 3, ruling: true } }),
+  );
+
+  loopTest(
+    "a plan that stops on a ruling still fails when its tries run out, so more can be allowed (#429)",
+    () =>
+      withReviewedRun(async (world) => {
+        await secondRound(world, blocker(40, 2));
+        assertEquals(await world.nextKey(), undefined);
+        assertEquals(await world.runStatus(), "failed");
+        assertEquals(await planFailures(world), [PLAN_DELIVERY_STOPPED_CODE]);
+        await withPgTransaction(
+          world.fixture.pgDatabase,
+          (transaction) =>
+            allowMoreRepairTries(transaction, {
+              organizationId: world.fixture.organizationId,
+              principalId: world.fixture.principalId,
+              runId: world.runId,
+              tries: 1,
+              requestId: "allow-ruled",
+              traceId: "allow-ruled",
+            }),
+        );
+        await world.resumeEngine();
+        assertEquals(await world.nextKey(), "repair@2.repair_implement");
+      }, { plan: { repairs: 1, ruling: true } }),
+  );
+
+  loopTest(
+    "a plan whose fix clears the review passes its ruling without stopping (#429)",
+    () =>
+      withReviewedRun(async (world) => {
+        await secondRound(world);
+        assertEquals(await world.nextKey(), undefined);
+        assertEquals(await world.runStatus(), "completed");
+        assertEquals((await runRead(world)).workflowStop, null);
+      }, { plan: { repairs: 2, ruling: true } }),
+  );
 }
 
 function registerVerdictCases(): void {
