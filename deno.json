@@ -14,6 +14,7 @@
     "@bakery/config/telemetry-sink": "./packages/config/src/telemetry-sink.ts",
     "@bakery/config/telemetry-metrics": "./packages/config/src/telemetry-metrics.ts",
     "@bakery/config/desktop-update-feed": "./packages/config/src/desktop-update-feed.ts",
+    "@bakery/config/process": "./packages/config/src/process.ts",
     "@bakery/integration-sdk": "./packages/integration-sdk/mod.ts",
     "@bakery/workflow-sdk": "./packages/workflow-sdk/mod.ts",
     "@bakery/cli": "./packages/cli/src/mod.ts",
