@@ -4,6 +4,7 @@ import { FROM_DECISION_STOP_OUTCOME } from "./human-approval.ts";
 import {
   reviewStopSentence,
   SINGLE_PHASE_STOP_SENTENCE,
+  UNBUILT_PHASE_STOP_SENTENCE,
 } from "./review-evidence.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
@@ -562,6 +563,30 @@ function buildPhase(planStep: string): Json[] {
   ];
 }
 
+function unbuiltPhaseStop(): Json {
+  return Object.freeze({
+    id: "build_result",
+    needs: Object.freeze(["phases"]),
+    branch: Object.freeze({
+      when: '$step.phases.outcome != "completed"',
+      then: Object.freeze([
+        Object.freeze({
+          id: "stop_on_a_failed_phase",
+          name: "Check every phase was built",
+          description:
+            "Stops the run before checking the change when a phase didn't finish building.",
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: "needs_human",
+            reason: UNBUILT_PHASE_STOP_SENTENCE,
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
+    }),
+  });
+}
+
 function tail(planStep: string, afterSignoff: string): Json[] {
   return [
     Object.freeze({
@@ -575,9 +600,10 @@ function tail(planStep: string, afterSignoff: string): Json[] {
         steps: Object.freeze(buildPhase(planStep)),
       }),
     }),
+    unbuiltPhaseStop(),
     writer(
       "verification",
-      ["phases"],
+      ["build_result"],
       "Re-run every check and acceptance item from the brief against the candidate and record the observed output next to each expected result.",
       [["brief", BRIEF_REF], ["plan", artifactOf(planStep)]],
       "verification",

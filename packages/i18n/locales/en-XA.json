@@ -9588,5 +9588,6 @@
   "tasks.signOff.line.requirements": "⟦Ŧĥë ŕëǫûïŕëɱëñŧš ñëëð ÿôûŕ àþþŕôṽàļ ƀëƒôŕë Ɓàķëŕÿ ŵŕïŧëš ŧĥë ŧëçĥñïçàļ ðëšïĝñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.signOff.line.technicalDesign": "⟦Ŧĥë ŧëçĥñïçàļ ðëšïĝñ ñëëðš ÿôûŕ àþþŕôṽàļ ƀëƒôŕë Ɓàķëŕÿ þļàñš ŧĥë ŵôŕķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "notifications.kind.runStopped": "⟦Ÿôûŕ ŧàšķ šŧôþþëð ŧëš⟧",
-  "notifications.kind.runStopped.sentence": "⟦Ÿôûŕ ŧàšķ šŧôþþëð: {sentence} ŧëšŧ çôþ⟧"
+  "notifications.kind.runStopped.sentence": "⟦Ÿôûŕ ŧàšķ šŧôþþëð: {sentence} ŧëšŧ çôþ⟧",
+  "tasks.timeline.step.everyPhaseCheck": "⟦Çĥëçķ ëṽëŕÿ þĥàšë ŵàš ƀûïļŧ ŧëšŧ çô⟧"
 }

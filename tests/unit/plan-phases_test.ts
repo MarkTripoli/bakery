@@ -9,6 +9,7 @@ import { deliverTemplateDefinition } from "../../packages/contracts/src/deliver-
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
 import { pinWorkflowRuntime } from "../../packages/contracts/src/workflow-interpreter/mod.ts";
+import { UNBUILT_PHASE_STOP_SENTENCE } from "../../packages/contracts/src/review-evidence.ts";
 import {
   nextPlanStep,
   planRuntimeFromSnapshot,
@@ -170,6 +171,31 @@ Deno.test("a small-change run stops before the build when its plan has more than
   assert(next(2).includes('"outcome":"needs_human"'), next(2));
   assert(next(1).includes('"key":"phases@1.build_the_phase"'), next(1));
   assert(!next(1).includes("stop_before_building"), next(1));
+});
+
+Deno.test("a run whose build step failed stops before verification and never completes (#429)", async () => {
+  const runtime = await snapshot();
+  const next = JSON.stringify(nextPlanStep(runtime, {
+    inputs: { gates: "none", repositoryId: crypto.randomUUID(), brief: {} },
+    task: {},
+    run: { decisions: { versionId: "decisions" } },
+    delivery: { headSha: "a".repeat(40) },
+    rows: [
+      planRow({
+        stepKey: "brief",
+        output: { artifact: { versionId: "brief" } },
+      }),
+      planRow({ documentPhases: [{ number: 1, total: 1, title: "Step 1" }] }),
+      planRow({
+        stepKey: "phases@1.build_the_phase",
+        status: "failed",
+        output: null,
+      }),
+    ],
+  }));
+  assert(next.includes('"key":"build_result.stop_on_a_failed_phase"'), next);
+  assert(next.includes('"action":"workflow.stop"'), next);
+  assert(next.includes(UNBUILT_PHASE_STOP_SENTENCE), next);
 });
 
 Deno.test("the coding prompt names the one phase to build (#429)", () => {

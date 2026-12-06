@@ -211,17 +211,18 @@ function presentation(
 }
 
 const PLAN_GATE = '$input.gates == "plan"';
-const DOCUMENT_FACT_CHECKS: readonly RegExp[] = [
+const SINGLE_STOP_CHECKS: readonly RegExp[] = [
+  /^\$step\.[a-z_]+\.outcome != "completed"$/,
   /^\$step\.[a-z_]+\.fix\.currentCandidate\.decision != "proceed"$/,
   /^\$step\.[a-z_]+\.outputs\.[a-z_]+\.facts\.phaseCount > 1$/,
   /^\$input\.gates == "none" && \$step\.[a-z_]+\.outputs\.review\.facts\.status == "changes"$/,
 ];
 
-function documentCheckStop(
+function singleCheckStop(
   node: Record<string, unknown>,
 ): Record<string, unknown> | undefined {
   const when = typeof node.when === "string" ? node.when.trim() : "";
-  if (!DOCUMENT_FACT_CHECKS.some((check) => check.test(when))) return undefined;
+  if (!SINGLE_STOP_CHECKS.some((check) => check.test(when))) return undefined;
   const only = onlyThenStep(node);
   return only?.uses === "workflow.stop" ? only : undefined;
 }
@@ -464,7 +465,7 @@ function drawNode(
     );
   }
   if (kind === "branch") {
-    const only = planGateApproval(node) ?? documentCheckStop(node);
+    const only = planGateApproval(node) ?? singleCheckStop(node);
     if (only !== undefined) {
       const id = text(node.id);
       return [{
