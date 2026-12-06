@@ -1,4 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
+import { Buffer } from "node:buffer";
+import { connect } from "node:net";
 
 Deno.test("Deno.serve answers a request and reports the address it bound", async () => {
   const server = Deno.serve(
@@ -130,6 +132,47 @@ Deno.test("Deno.upgradeWebSocket answers the subprotocol the app chose", async (
     client.close();
     assertEquals(protocol, "second");
   } finally {
+    await server.shutdown();
+  }
+});
+
+Deno.test("Deno.upgradeWebSocket answers no subprotocol when the app chose none", async () => {
+  const server = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen() {} },
+    (request) => {
+      const { response } = Deno.upgradeWebSocket(request);
+      return response;
+    },
+  );
+  const port = (server.addr as Deno.NetAddr).port;
+  const client = connect(port, "127.0.0.1");
+  try {
+    const head = await new Promise<string>((resolve, reject) => {
+      let received = "";
+      client.on("error", reject);
+      client.on("data", (chunk: Buffer) => {
+        received += chunk.toString("latin1");
+        const end = received.indexOf("\r\n\r\n");
+        if (end !== -1) resolve(received.slice(0, end));
+      });
+      client.write(
+        [
+          "GET / HTTP/1.1",
+          `Host: 127.0.0.1:${port}`,
+          "Upgrade: websocket",
+          "Connection: Upgrade",
+          "Sec-WebSocket-Version: 13",
+          "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+          "Sec-WebSocket-Protocol: first, second",
+          "",
+          "",
+        ].join("\r\n"),
+      );
+    });
+    assertEquals(head.split("\r\n")[0], "HTTP/1.1 101 Switching Protocols");
+    assertEquals(/^sec-websocket-protocol:/im.test(head), false, head);
+  } finally {
+    client.destroy();
     await server.shutdown();
   }
 });
