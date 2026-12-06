@@ -18,7 +18,6 @@ export type HarnessGroupTeardown = {
   readonly reason?: string;
 };
 
-/** The part of a child process the group kill acts on. */
 export type GroupedChild = {
   readonly pid: number;
   kill(signal: "SIGKILL"): void;
@@ -27,13 +26,6 @@ export type GroupedChild = {
 /** Signals a child sends to its group; the two a stop needs. */
 export type GroupSignal = "SIGTERM" | "SIGKILL";
 
-/**
- * Sends `signal` to the process group `pid` leads and awaits the result.
- * A direct kill can be refused; then the awaited kill helper signals the
- * group. Failure to signal the group is reported, never
- * silently downgraded. An empty group (ESRCH) means every member already
- * exited, which is confirmed.
- */
 export async function signalProcessGroup(
   pid: number,
   signal: GroupSignal,

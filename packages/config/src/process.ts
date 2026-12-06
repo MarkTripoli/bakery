@@ -1,6 +1,9 @@
 import { type ChildProcess, spawn as nodeSpawn } from "node:child_process";
+import { accessSync, constants as fileAccess, statSync } from "node:fs";
 import { constants } from "node:os";
+import { delimiter, join, resolve as resolvePath } from "node:path";
 import { Readable, Writable } from "node:stream";
+import { fileURLToPath } from "node:url";
 
 export type StdioMode = "piped" | "inherit" | "null";
 
@@ -66,7 +69,7 @@ function environmentOf(
   return { ...base, ...(options.env ?? {}) };
 }
 
-function statusOf(
+export function statusOf(
   code: number | null,
   signal: NodeJS.Signals | null,
 ): CommandStatus {
@@ -126,7 +129,7 @@ function readableOf(
   });
 }
 
-async function collected(
+export async function collected(
   stream: ReadableStream<Uint8Array>,
 ): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
@@ -144,6 +147,62 @@ async function collected(
   return joined;
 }
 
+function pathOf(location: string | URL): string {
+  return location instanceof URL ? fileURLToPath(location) : location;
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function isExecutableFile(path: string): boolean {
+  try {
+    accessSync(path, fileAccess.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function candidatesOf(
+  program: string,
+  searchPath: string,
+  cwd: string | undefined,
+): string[] {
+  if (program.includes("/")) {
+    return [resolvePath(cwd ?? process.cwd(), program)];
+  }
+  return searchPath.split(delimiter).filter((directory) => directory !== "")
+    .map((directory) => join(directory, program));
+}
+
+function spawnFailureCode(
+  program: string,
+  cwd: string | undefined,
+  environment: NodeJS.ProcessEnv | undefined,
+): string {
+  if (cwd !== undefined && !isDirectory(cwd)) return "ENOENT";
+  const candidates = candidatesOf(
+    program,
+    (environment ?? process.env).PATH ?? "",
+    cwd,
+  );
+  const present = candidates.filter((candidate) => {
+    try {
+      statSync(candidate);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  if (present.length === 0) return "ENOENT";
+  return present.some(isExecutableFile) ? "SPAWN_FAILED" : "EACCES";
+}
+
 function started(
   program: string | URL,
   options: CommandOptions,
@@ -152,12 +211,15 @@ function started(
   const stdin = options.stdin ?? defaults.stdin;
   const stdout = options.stdout ?? defaults.stdout;
   const stderr = options.stderr ?? defaults.stderr;
+  const file = pathOf(program);
+  const cwd = options.cwd === undefined ? undefined : pathOf(options.cwd);
+  const env = environmentOf(options);
   const child: ChildProcess = nodeSpawn(
-    program instanceof URL ? program.pathname : program,
+    file,
     [...(options.args ?? [])],
     {
-      cwd: options.cwd instanceof URL ? options.cwd.pathname : options.cwd,
-      env: environmentOf(options),
+      cwd,
+      env,
       stdio: [stdioOf(stdin), stdioOf(stdout), stdioOf(stderr)],
       uid: options.uid,
       gid: options.gid,
@@ -183,8 +245,10 @@ function started(
   });
   if (child.pid === undefined) {
     status.catch(() => undefined);
-    const program_ = String(program);
-    throw new ProcessError("ENOENT", `cannot start ${program_}`);
+    throw new ProcessError(
+      spawnFailureCode(file, cwd, env),
+      `cannot start ${file}`,
+    );
   }
   const stdoutStream = readableOf(child.stdout);
   const stderrStream = readableOf(child.stderr);

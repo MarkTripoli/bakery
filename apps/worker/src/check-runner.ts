@@ -193,7 +193,6 @@ export type CheckExecutorOptions = {
   readonly credentialPaths?: readonly string[];
   /** Test seam: overrides of the code-owned limits. */
   readonly limits?: Partial<CheckRunnerLimits>;
-  /** Test seam: absolute group-kill helper used when a direct group kill is refused. */
   readonly groupKillExecutable?: string;
   /**
    * Reads the attempt's pinned inputs, when the caller has a worker client.
@@ -206,11 +205,6 @@ export type CheckExecutorOptions = {
     attemptId: string,
     proof: AttemptProof,
   ) => Promise<AttemptContextSlice>;
-  /**
-   * Test seam: the signal-a-group call itself. A test that asserts what happens
-   * when the group cannot be signalled must inject that failure rather than
-   * relying on the runner to forbid the syscall. See {@link signalProcessGroup}.
-   */
   readonly killGroup?: (pid: number, signal: GroupSignal) => void;
 };
 

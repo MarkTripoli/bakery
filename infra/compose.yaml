@@ -177,7 +177,11 @@ services:
       - node
       - --permission
       - --disable-warning=MODULE_TYPELESS_PACKAGE_JSON
-      - --allow-fs-read=.
+      - --allow-fs-read=apps/server
+      - --allow-fs-read=packages
+      - --allow-fs-read=node_modules
+      - --allow-fs-read=docs/technical-design/api-catalog.json
+      - --allow-fs-read=scripts/deploy/release-contract.mjs
       - --allow-fs-read=apps/server/src/platform/migrations
       - --allow-fs-read=apps/server/src/modules/auth/migrations
       - --allow-fs-read=apps/server/src/modules/work/migrations

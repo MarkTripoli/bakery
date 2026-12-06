@@ -142,3 +142,23 @@ Deno.test("every launch path may read every registered migration root", async ()
     "compose and package.json disagree about which migration directories are readable",
   );
 });
+
+Deno.test("neither migrate launch may read the whole repository", async () => {
+  const pkg = JSON.parse(await Deno.readTextFile(PACKAGE_JSON));
+  const fromPackage = allowReadEntries(pkg.scripts.migrate).map((entry) =>
+    normalize(`apps/server/${entry}`)
+  );
+  const compose = await Deno.readTextFile(COMPOSE);
+  const fromCompose = allowReadEntries(serviceBlock(compose, "migrate")).map(
+    (entry) => normalize(entry),
+  );
+  for (const grants of [fromPackage, fromCompose]) {
+    assertEquals(
+      grants.filter((entry) => entry === "." || entry.startsWith("..")),
+      [],
+    );
+    assert(grants.includes("apps/server"));
+    assert(grants.includes("packages"));
+    assert(grants.includes("node_modules"));
+  }
+});

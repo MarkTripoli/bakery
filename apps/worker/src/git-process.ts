@@ -55,7 +55,6 @@ export type StoppableGitChild = {
   sweep?(): void | Promise<void>;
 };
 
-/** The things done to a git child; a spawned child process provides the first. */
 export type GitChild = StoppableGitChild & {
   output(): Promise<{ code: number; stdout: Uint8Array; stderr: Uint8Array }>;
 };
