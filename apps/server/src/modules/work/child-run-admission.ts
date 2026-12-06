@@ -123,7 +123,6 @@ export async function admitChildRun(
           ? {}
           : { repositoryProfileId: task.repositoryProfileId }),
         environment: facts.environment,
-        gates: "none",
         budgetLimitUsd: String(Number(facts.budgetLimitUsd)),
         inputs: input.inputs,
       });
@@ -149,6 +148,17 @@ export async function admitChildRun(
     return { kind: "started", childRunId };
   } catch (error) {
     if (!(error instanceof StandardError)) throw error;
-    return refused(`Bakery refused its run (${failureCodeOf(error)}).`);
+    return refused(childStartRefusal(failureCodeOf(error)));
   }
+}
+
+export function childStartRefusal(code: string): string {
+  if (code.includes("budget")) return "the parent run's budget can't cover it.";
+  if (code.includes("input")) {
+    return "an input it needs is missing or not valid.";
+  }
+  if (code.includes("version") || code.includes("workflow")) {
+    return "its version is no longer published.";
+  }
+  return "Bakery couldn't start its run.";
 }

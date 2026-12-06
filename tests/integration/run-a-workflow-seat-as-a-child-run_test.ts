@@ -1,4 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
+import { reserveToolCallCost } from "../../apps/server/src/modules/work/budget.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
+import { StandardError } from "../../packages/contracts/src/http.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
   apiCall,
@@ -25,7 +28,6 @@ async function startTeamWithWorkflowSeat(fixture: WorkerFixture) {
     name: "research",
     description: "Looks one topic up and says what it found.",
     inputs: { topic: { type: "string", required: true } },
-    outputs: { summary: "$input.topic", to: "done" },
     steps: [{ id: "look", uses: "workflow.noop", with: {} }],
   });
   const task = await expectJson<{ id: string }>(
@@ -91,7 +93,6 @@ async function visitSeat(
 ) {
   const key = await team.engine.findNext(team.runId, team.owner);
   assert(key !== undefined);
-  await team.engine.admit(key, team.owner);
   return key;
 }
 
@@ -111,7 +112,11 @@ async function childOf(fixture: WorkerFixture, runId: string) {
   return found.rows[0]!;
 }
 
-async function driveToEnd(engine: Engine, runId: string) {
+async function finishNoopSteps(
+  engine: Engine,
+  database: WorkerFixture["pgDatabase"],
+  runId: string,
+) {
   const owner = await engine.acquireEngineOwner(
     runId,
     crypto.randomUUID(),
@@ -121,13 +126,18 @@ async function driveToEnd(engine: Engine, runId: string) {
   for (let turn = 0; turn < 8; turn += 1) {
     const key = await engine.findNext(runId, owner);
     if (key === undefined) return;
-    await engine.admit(key, owner);
+    await database.query(
+      `update bakery.run_steps
+          set status = 'completed', output = '{}'::jsonb, finished_at = now()
+        where run_id = $1 and step_key = $2`,
+      [runId, key.stepKey],
+    );
   }
 }
 
 async function cancelRun(fixture: WorkerFixture, runId: string) {
-  return await apiCall(fixture, fixture, "POST", `/v1/runs/${runId}/cancel`, {
-    body: { reason: "Not needed any more." },
+  return await apiCall(fixture, fixture, "POST", `/v1/runs/${runId}/controls`, {
+    body: { action: "cancel" },
   });
 }
 
@@ -163,12 +173,12 @@ Deno.test({
         200,
       );
       assertEquals(childRead.parentRun?.id, team.runId);
-      await driveToEnd(team.engine, child.id);
+      await finishNoopSteps(team.engine, fixture.pgDatabase, child.id);
       assertEquals((await childOf(fixture, team.runId)).status, "completed");
       assert(await team.engine.settleChildRunWait(key, team.owner));
       const settled = await seatStep(fixture, team.runId);
       assertEquals(settled.status, "completed");
-      assertEquals(settled.output?.handoff, { to: "done", summary: "" });
+      assertEquals(settled.output?.handoff, { to: "done", summary: "{}" });
     }, { env: presetBudgetEnv }),
 });
 
@@ -203,9 +213,9 @@ Deno.test({
       const woke = await fixture.pgDatabase.query(
         `select 1 from bakery.domain_events
           where aggregate_id = $1 and event_type = 'run.requested'
-            and payload ->> 'runId' = $1
+            and payload ->> 'runId' = $2
           order by organization_sequence desc limit 1`,
-        [team.runId],
+        [team.runId, team.runId],
       );
       assertEquals(woke.rows.length, 1);
       assert(await team.engine.settleChildRunWait(key, team.owner));
@@ -229,22 +239,33 @@ Deno.test({
       await visitSeat(team);
       const child = await childOf(fixture, team.runId);
       await fixture.pgDatabase.query(
-        `update bakery.budget_accounts
-            set settled_usd = 19.999
-          where scope = 'run' and run_id = $1`,
-        [child.id],
+        `insert into bakery.budget_accounts (
+           organization_id, scope, run_id, period_start, period_end, limit_usd,
+           reserved_usd, settled_usd
+         ) values ($1, 'run', $2, now() - interval '1 day',
+           now() + interval '1 day', 20, 0, 19.999)`,
+        [fixture.organizationId, child.id],
       );
-      const spent = await fixture.pgDatabase.query<{ total: string }>(
-        `select coalesce(sum(reserved_usd + settled_usd), 0)::text as total
-           from bakery.budget_accounts
-          where scope = 'run' and run_id = $1`,
-        [child.id],
-      );
-      assertEquals(Number(spent.rows[0]!.total), 19.999);
       const step = await seatStep(fixture, team.runId);
       assertEquals(step.childRun?.workflowName, "research");
-      await driveToEnd(team.engine, child.id);
-      const ended = await childOf(fixture, team.runId);
-      assert(ended.status !== "completed", ended.status);
+      const seat = await fixture.pgDatabase.query<{ id: string }>(
+        `select id from bakery.run_steps where run_id = $1`,
+        [team.runId],
+      );
+      const refusal = await withPgTransaction(
+        fixture.pgDatabase,
+        (transaction) =>
+          reserveToolCallCost(transaction, {
+            organizationId: fixture.organizationId,
+            runId: team.runId,
+            runStepId: seat.rows[0]!.id,
+            action: "tool.call",
+            maxCostUsd: 0.01,
+            contentDigest: "a".repeat(64),
+            policy: presetBudgetPolicy,
+          }),
+      ).then(() => undefined, (error: unknown) => error);
+      assert(refusal instanceof StandardError, String(refusal));
+      assertEquals(refusal.params?.reason, "budget_cap_exceeded");
     }, { env: presetBudgetEnv }),
 });

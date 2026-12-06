@@ -9,6 +9,7 @@ import {
   resolveChildRunInputs,
 } from "../../apps/server/src/modules/workflow-adapter/child-run-seat.ts";
 import { runTreeOverBudget } from "../../apps/server/src/modules/work/budget.ts";
+import { childStartRefusal } from "../../apps/server/src/modules/work/child-run-admission.ts";
 import {
   toParentRun,
   toRunStep,
@@ -196,5 +197,24 @@ Deno.test("a workflow seat is settled by the engine, not a worker", () => {
     (ENGINE_SETTLED_STEP_ACTIONS as readonly string[]).includes(
       WorkflowRuntimeImplementedAction.ChildRun,
     ),
+  );
+});
+
+Deno.test("a child run Bakery refuses to start names why in plain words", () => {
+  assertEquals(
+    childStartRefusal("budget_cap_exceeded"),
+    "the parent run's budget can't cover it.",
+  );
+  assertEquals(
+    childStartRefusal("run_input_invalid"),
+    "an input it needs is missing or not valid.",
+  );
+  assertEquals(
+    childStartRefusal("workflow_version_unavailable"),
+    "its version is no longer published.",
+  );
+  assertEquals(
+    childStartRefusal("STATE_CONFLICT"),
+    "Bakery couldn't start its run.",
   );
 });

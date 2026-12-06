@@ -703,15 +703,9 @@ async function assertRunTreeBudget(
 ): Promise<void> {
   const trees = await transaction.query<{ limitUsd: string; spent: string }>(
     `with recursive ancestor(id, depth) as (
-       select parent.id, 1
-         from bakery.workflow_runs child
-         join bakery.run_steps step
-           on step.organization_id = child.organization_id
-          and step.id = child.parent_step_id
-         join bakery.workflow_runs parent
-           on parent.organization_id = step.organization_id
-          and parent.id = step.run_id
-        where child.organization_id = $1 and child.id = $2
+       select run.id, 0
+         from bakery.workflow_runs run
+        where run.organization_id = $1 and run.id = $2
        union all
        select parent.id, ancestor.depth + 1
          from ancestor

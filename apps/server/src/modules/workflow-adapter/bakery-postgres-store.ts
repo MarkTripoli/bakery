@@ -1200,7 +1200,10 @@ async function stopWhenStepRanOut(
   asked: readonly (ActionDispatch | WaitDispatch)[],
 ): Promise<boolean> {
   for (const planned of asked) {
-    if (planned.kind !== "action" || planned.action === "human.approval") {
+    if (
+      planned.kind !== "action" || planned.action === "human.approval" ||
+      planned.action === WORKFLOW_CHILD_RUN
+    ) {
       continue;
     }
     const running = await activeStepAttemptElapsedMs(transaction, {
