@@ -1026,6 +1026,48 @@ export async function activeRunElapsedMs(
   });
 }
 
+export async function activeStepAttemptElapsedMs(
+  transaction: PgTransactionClient,
+  input: { organizationId: string; runId: string; stepKey: string },
+): Promise<
+  { stepId: string; attemptIds: readonly string[]; elapsedMs: number } | null
+> {
+  const live = await transaction.query<
+    { step_id: string; attempt_id: string; elapsed_ms: string }
+  >(
+    `select step.id as step_id, attempt.id as attempt_id,
+            ceil(extract(epoch from (
+                   clock_timestamp() - coalesce(attempt.started_at, attempt.created_at)
+                 )) * 1000)::bigint::text as elapsed_ms
+       from bakery.run_steps step
+       join bakery.jobs job
+         on job.organization_id = step.organization_id
+        and job.run_step_id = step.id
+       join bakery.job_attempts attempt
+         on attempt.organization_id = job.organization_id
+        and attempt.job_id = job.id
+      where step.organization_id = $1 and step.run_id = $2
+        and step.step_key = $3 and step.iteration = 0
+        and attempt.status in ('leased', 'running', 'canceling')
+        and job.current_fence = attempt.fence`,
+    [input.organizationId, input.runId, input.stepKey],
+  );
+  const first = live.rows[0];
+  if (first === undefined) return null;
+  const longestWallMs = Math.max(
+    ...live.rows.map((row) => Number(row.elapsed_ms)),
+  );
+  return {
+    stepId: first.step_id,
+    attemptIds: live.rows.map((row) => row.attempt_id),
+    elapsedMs: await withoutRunWaits(transaction, {
+      organizationId: input.organizationId,
+      runId: input.runId,
+      wallElapsedMs: longestWallMs,
+    }),
+  };
+}
+
 async function withoutRunWaits(
   transaction: PgTransactionClient,
   input: { organizationId: string; runId: string; wallElapsedMs: number },
