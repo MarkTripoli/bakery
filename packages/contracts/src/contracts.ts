@@ -1810,6 +1810,24 @@ const actionSpecs: Record<
       status: "Always prepared: a failed prepare fails the step instead.",
     },
   },
+  PushRunBranchOutput: {
+    fields: {
+      repositoryId: "uuid",
+      branch: "string",
+      headSha: "string",
+    },
+    bounds: {
+      branch: { minLength: 1, maxLength: 250 },
+      headSha: { minLength: 40, maxLength: 40 },
+    },
+    meanings: {
+      repositoryId: "Repository the branch was pushed to.",
+      branch:
+        "Branch that now exists on GitHub at headSha; a following delivery.openPullRequest step opens its pull request from it.",
+      headSha:
+        "Full commit SHA the branch points at, the head the run published in its git bundle.",
+    },
+  },
   MergeOutput: {
     fields: {
       commitSha: "string",

@@ -1227,6 +1227,7 @@ export type ContractInputName =
   | "PullRequestOpen"
   | "PullRequestQuery"
   | "PullRequestRegistrationCreate"
+  | "PushRunBranchInput"
   | "QuestionAnswer"
   | "QuestionQuery"
   | "RemoteTicketCreate"

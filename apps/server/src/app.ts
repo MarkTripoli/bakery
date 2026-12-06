@@ -1,6 +1,7 @@
 import type { ExecutionTelemetry } from "./modules/execution/telemetry.ts";
 import { createDeliveryStepRunner } from "./modules/delivery/delivery-steps.ts";
 import { createOpenPullRequestStepRunner } from "./modules/delivery/open-pull-request-step.ts";
+import { createPushRunBranchStepRunner } from "./modules/delivery/push-run-branch-step.ts";
 import { createToolCallStepRunner } from "./modules/tool-call/tool-call-step.ts";
 import {
   DEFAULT_RETURNED_FILE_LIMITS,
@@ -904,6 +905,13 @@ export function createApp(options: {
         createOpenPullRequestStepRunner({
           database: options.pgDatabase,
           registration: { database: options.pgDatabase, ...integrations },
+        }),
+        createPushRunBranchStepRunner({
+          database: options.pgDatabase,
+          registration: { database: options.pgDatabase, ...integrations },
+          ...(skillFileStore
+            ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+            : {}),
         }),
         ...(options.config.deliveryTarget
           ? [createDeliveryStepRunner({
