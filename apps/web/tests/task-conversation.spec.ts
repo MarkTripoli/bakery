@@ -7031,6 +7031,16 @@ test.describe("a written content task", () => {
         "The final check doesn't approve these commits, so no pull request was opened.",
       ],
       [
+        "pullRequestDescription",
+        "PULL_REQUEST_DESCRIPTION_REFUSED",
+        "Bakery couldn't use the pull request description, so no pull request was opened.",
+      ],
+      [
+        "pullRequestBody",
+        "PULL_REQUEST_BODY_MISMATCH",
+        "The pull request was opened, but its description on GitHub doesn't match what Bakery wrote, so the run didn't count it as delivered.",
+      ],
+      [
         "inputs",
         "CLAUDE_HARNESS_CONTEXT_UNREADABLE",
         "Bakery couldn't read this step's input files, so nothing ran.",

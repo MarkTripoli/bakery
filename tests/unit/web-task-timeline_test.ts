@@ -530,6 +530,18 @@ Deno.test("every step failure the server words itself has a Bakery sentence (#10
     "tasks.run.stepReason.publicationRefused",
   );
   assertEquals(
+    knownFailureWords(t, {
+      error: { code: "PULL_REQUEST_DESCRIPTION_REFUSED", message: "recorded" },
+    }),
+    "tasks.run.stepReason.pullRequestDescriptionRefused",
+  );
+  assertEquals(
+    knownFailureWords(t, {
+      error: { code: "PULL_REQUEST_BODY_MISMATCH", message: "recorded" },
+    }),
+    "tasks.run.stepReason.pullRequestBodyMismatch",
+  );
+  assertEquals(
     runFileCheckLine([
       step("d", {
         status: "failed",
