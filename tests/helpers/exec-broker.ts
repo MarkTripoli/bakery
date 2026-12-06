@@ -1,19 +1,42 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import process from "node:process";
 import { connect } from "node:net";
-import { execFileSync } from "node:child_process";
 
 export const BROKER =
   new URL("../../infra/server-exec/broker.mjs", import.meta.url)
     .pathname;
 
+function realNode(candidate: string): string | undefined {
+  try {
+    accessSync(candidate, constants.X_OK);
+    const resolved = realpathSync(candidate);
+    return basename(resolved) === "node" ? resolved : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function nodeBinary(): string {
-  return process.execPath.endsWith("/node")
-    ? process.execPath
-    : execFileSync("/usr/bin/which", ["node"], { encoding: "utf8" }).trim();
+  const own = realNode(process.execPath);
+  if (own !== undefined) return own;
+  for (const directory of (process.env.PATH ?? "").split(":")) {
+    if (!directory.startsWith("/")) continue;
+    const found = realNode(join(directory, "node"));
+    if (found !== undefined) return found;
+  }
+  throw new Error(
+    "NODE_BINARY_NOT_FOUND: no executable named node on PATH resolves to a node binary",
+  );
 }
 
 export async function startBroker(): Promise<

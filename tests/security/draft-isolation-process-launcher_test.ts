@@ -5,11 +5,10 @@ import {
   DraftIsolationError,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { connect, createServer, type Server } from "node:net";
-import { hostname } from "node:os";
-import process from "node:process";
 import { readDraftIsolationLauncher } from "../../packages/config/src/env.ts";
+import { nodeBinary } from "../helpers/exec-broker.ts";
 import {
   launcherCopy,
   type LauncherOptions,
@@ -73,6 +72,13 @@ async function listening(server: Server): Promise<number> {
   return address.port;
 }
 
+function hostHostname(): string {
+  return execFileSync(nodeBinary(), [
+    "--print",
+    "require('node:os').hostname()",
+  ], { encoding: "utf8" }).trim();
+}
+
 async function hostBoundary(): Promise<HostBoundary> {
   let hostReached = false;
   const hostListener = createServer((socket) => {
@@ -93,7 +99,11 @@ async function hostBoundary(): Promise<HostBoundary> {
     socket.once("error", () => socket.destroy());
   }, 100);
   return {
-    input: JSON.stringify({ hostname: hostname(), connectPort, listenPort }),
+    input: JSON.stringify({
+      hostname: hostHostname(),
+      connectPort,
+      listenPort,
+    }),
     workerListenerReached: () => workerReached,
     hostListenerReached: () => hostReached,
     close: async () => {
@@ -598,7 +608,7 @@ Deno.test("the probe fixture is not blind: with every permission it reports acce
   let code: number | null;
   try {
     const child = spawn(
-      process.execPath,
+      nodeBinary(),
       ["--no-warnings", fixture("permissions.ts")],
       { stdio: ["pipe", "ignore", "pipe"] },
     );

@@ -3,7 +3,6 @@ import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
 import {
   createDraftIsolation,
-  DraftIsolationError,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
 import {
@@ -15,6 +14,7 @@ import {
   runMainBoundary,
 } from "../helpers/run-main-boundary.ts";
 import { nodeBinary, startBroker } from "../helpers/exec-broker.ts";
+import { initializeUnderNode } from "../helpers/draft-isolation-under-node.ts";
 
 const root = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
 
@@ -121,9 +121,11 @@ Deno.test("inside the API exec boundary git, systemd, wrappers, shells and unlis
 });
 
 Deno.test("a draft runs through the systemd launcher, and a host without systemd reports isolation unavailable", async () => {
-  const candidate = await createDraftIsolation({ launcher: "systemd" })
-    .initialize("through the launcher");
-  assertEquals(candidate.text, "through the launcher");
+  const candidate = await initializeUnderNode(
+    { launcher: "systemd" },
+    "through the launcher",
+  );
+  assertEquals(candidate, { text: "through the launcher" });
 
   const directory = await Deno.makeTempDir({ prefix: "bakery-no-systemd-" });
   try {
@@ -132,19 +134,13 @@ Deno.test("a draft runs through the systemd launcher, and a host without systemd
       .replaceAll("/usr/bin/systemd-run", "/nonexistent/systemd-run");
     await Deno.writeTextFile(copy, script);
     await Deno.chmod(copy, 0o700);
-    const isolation = createDraftIsolation({
-      launcher: "systemd",
-      systemdLauncherPath: copy,
-    });
-    let error: unknown;
-    try {
-      await isolation.initialize("x");
-    } catch (caught) {
-      error = caught;
-    }
-    assert(error instanceof DraftIsolationError, String(error));
-    assertEquals(error.kind, "unavailable");
-    assertEquals(error.message, "HOST_ISOLATION_UNAVAILABLE");
+    const { error } = await initializeUnderNode(
+      { launcher: "systemd", systemdLauncherPath: copy },
+      "x",
+    );
+    assertEquals(error?.name, "DraftIsolationError", JSON.stringify(error));
+    assertEquals(error?.kind, "unavailable");
+    assertEquals(error?.message, "HOST_ISOLATION_UNAVAILABLE");
   } finally {
     await Deno.remove(directory, { recursive: true });
   }

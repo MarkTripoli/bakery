@@ -1,4 +1,4 @@
-import process from "node:process";
+import { nodeBinary } from "./exec-broker.ts";
 
 const source = new URL("../../infra/draft-worker/launch.sh", import.meta.url);
 const boundarySource = new URL(
@@ -43,7 +43,7 @@ export async function launcherCopy(
   );
   replace(
     /^WORKER_NODE=.*$/m,
-    `WORKER_NODE='${options.nodePath ?? process.execPath}'`,
+    `WORKER_NODE='${options.nodePath ?? nodeBinary()}'`,
   );
   replace(/^WORKER_HOME=.*$/m, `WORKER_HOME='${home}'`);
   const directory = await Deno.makeTempDir({ prefix: "bakery-draft-launch-" });
