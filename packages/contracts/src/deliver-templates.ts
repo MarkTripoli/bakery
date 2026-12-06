@@ -33,6 +33,12 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
     stand_in:
       "the build and finish steps are built once in code and inlined into each variant at publish; a test pins them identical",
   },
+  {
+    construct: "skills on a step",
+    design: "G13",
+    stand_in:
+      "each step carries its instructions inline, because a step's skills are per-organization version ids that a code-owned digest cannot hold",
+  },
 ]);
 
 const PHASE_HEADINGS =
@@ -52,6 +58,7 @@ export const DELIVER_OUTPUT_KINDS = Object.freeze(
     review: "bakery-review-record",
     fix_report: "bakery-repair-receipt",
     verification: "bakery-verification",
+    pr_description: "bakery-pr-description",
   } as const,
 );
 type DeliverOutput = keyof typeof DELIVER_OUTPUT_KINDS;
@@ -625,12 +632,26 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       CANDIDATE_CHECKOUT,
     ),
     unverifiedStop(),
+    writer(
+      "pr_description",
+      ["verification_result"],
+      "Write the description of the pull request for this change: what it does and why, how it was checked (from the verification), and what the reviewer should look at first. Use the repository's own pull request template if it has one. Start with the answer in plain words and keep it short.",
+      [
+        ["brief", BRIEF_REF],
+        ["plan", artifactOf(planStep)],
+        ["verification", artifactOf("verification")],
+      ],
+      "pr_description",
+      { maxTurns: 30, timeout: "30m", maxCostUsd: 3 },
+      "writer",
+      CANDIDATE_CHECKOUT,
+    ),
     Object.freeze({
       id: "push_run_branch",
       name: "Push the branch",
       description:
         "Puts the run's commits on GitHub as a branch of their own, so a pull request can be opened from it.",
-      needs: Object.freeze(["verification_result"]),
+      needs: Object.freeze(["pr_description"]),
       uses: "delivery.push_run_branch",
       with: Object.freeze({
         repositoryId: "$input.repositoryId",
@@ -657,6 +678,11 @@ function tail(planStep: string, afterSignoff: string): Json[] {
           }),
         ]),
         evidenceFacts: Object.freeze(["status=approve"]),
+        description: Object.freeze({
+          artifactId: `${artifactOf("pr_description")}.artifactId`,
+          versionId: `${artifactOf("pr_description")}.versionId`,
+          sha256: `${artifactOf("pr_description")}.sha256`,
+        }),
       }),
       effectKey: Object.freeze(["pr", "$task.id", "$delivery.headSha"]),
     }),
@@ -719,6 +745,10 @@ const STEP_WORDS: Readonly<Record<string, readonly [string, string]>> = Object
     tdd: [
       "Write the technical design",
       "Writes how the change will be built, from the approved requirements.",
+    ],
+    pr_description: [
+      "Write the pull request description",
+      "Describes the change for the person who reviews the pull request: what it does, why, and how it was checked.",
     ],
     verification: [
       "Verify the build",

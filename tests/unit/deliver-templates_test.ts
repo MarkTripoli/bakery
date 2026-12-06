@@ -347,10 +347,10 @@ Deno.test("every Deliver template pushes its run branch and opens the pull reque
     const steps = (deliverTemplateDefinition(id) as unknown as {
       steps: Record<string, unknown>[];
     }).steps;
-    return steps.slice(-5);
+    return steps.slice(-6);
   };
   for (const id of DELIVER_TEMPLATE_IDS) {
-    const [verification, verdict, push, open, done] = tailOf(id);
+    const [verification, verdict, describe, push, open, done] = tailOf(id);
     assertEquals(verification.id, "verification", id);
     assertEquals(verdict.id, "verification_result", id);
     assertEquals(verdict.needs, ["verification"], id);
@@ -365,8 +365,15 @@ Deno.test("every Deliver template pushes its run branch and opens the pull reque
       id,
     );
     assert(isDeliverStopSentence(UNVERIFIED_STOP_SENTENCE), id);
+    assertEquals(describe.id, "pr_description", id);
+    assertEquals(describe.uses, "agent.freeform", id);
+    assertEquals(describe.role, "writer", id);
+    assertEquals(describe.needs, ["verification_result"], id);
+    assertEquals(describe.outputs, [
+      { name: "pr_description", kind: "bakery-pr-description" },
+    ], id);
     assertEquals(push.uses, "delivery.push_run_branch", id);
-    assertEquals(push.needs, ["verification_result"], id);
+    assertEquals(push.needs, ["pr_description"], id);
     assertEquals(push.with, {
       repositoryId: "$input.repositoryId",
       headSha: "$delivery.headSha",
@@ -383,6 +390,11 @@ Deno.test("every Deliver template pushes its run branch and opens the pull reque
         sha256: "$step.verification.outputs.verification.sha256",
       }],
       evidenceFacts: ["status=approve"],
+      description: {
+        artifactId: "$step.pr_description.outputs.pr_description.artifactId",
+        versionId: "$step.pr_description.outputs.pr_description.versionId",
+        sha256: "$step.pr_description.outputs.pr_description.sha256",
+      },
     }, id);
     for (const step of [push, open]) {
       assertEquals(
@@ -470,6 +482,129 @@ Deno.test("the four templates share the same build and finish steps, so none can
   const expected = sharedStepsOf(first);
   assert(expected.includes("$step.PLAN.outputs.PLAN"));
   for (const id of others) assertEquals(sharedStepsOf(id), expected, id);
+});
+
+const VARIANT_CHAINS: Readonly<
+  Record<DeliverTemplateId, {
+    readonly chain: readonly string[];
+    readonly planStep: string;
+    readonly signoff: string;
+    readonly approves: string;
+  }>
+> = {
+  "deliver-oneshot": {
+    chain: [
+      "brief",
+      "plan",
+      "plan_size",
+      "plan_signoff",
+      "phases",
+      "build_result",
+    ],
+    planStep: "plan",
+    signoff: "plan_signoff",
+    approves: "Approve the plan before the build starts.",
+  },
+  "deliver-lean": {
+    chain: [
+      "brief",
+      "questions",
+      "research",
+      "outline",
+      "outline_review",
+      "outline_review_verdict",
+      "outline_signoff",
+      "phases",
+      "build_result",
+    ],
+    planStep: "outline",
+    signoff: "outline_signoff",
+    approves: "Approve the outline before the build starts.",
+  },
+  "deliver-full": {
+    chain: [
+      "brief",
+      "questions",
+      "research",
+      "design",
+      "design_signoff",
+      "outline",
+      "plan",
+      "plan_review",
+      "plan_review_verdict",
+      "plan_signoff",
+      "phases",
+      "build_result",
+    ],
+    planStep: "plan",
+    signoff: "plan_signoff",
+    approves: "Approve the plan before the build starts.",
+  },
+  "deliver-prd": {
+    chain: [
+      "brief",
+      "research",
+      "prd",
+      "prd_signoff",
+      "tdd",
+      "tdd_signoff",
+      "plan",
+      "plan_review",
+      "plan_review_verdict",
+      "plan_signoff",
+      "phases",
+      "build_result",
+    ],
+    planStep: "plan",
+    signoff: "plan_signoff",
+    approves: "Approve the plan before the build starts.",
+  },
+};
+
+Deno.test("each variant runs one chain of steps, each needing the one before it, and builds from the document its own sign-off approves (#429)", () => {
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const expected = VARIANT_CHAINS[id];
+    const steps = deliverTemplateDefinition(id).steps as readonly Record<
+      string,
+      unknown
+    >[];
+    const ids = steps.map((step) => step.id as string);
+    assertEquals(ids.slice(0, expected.chain.length), [...expected.chain], id);
+    assertEquals(
+      ids.slice(expected.chain.length),
+      [
+        "verification",
+        "verification_result",
+        "pr_description",
+        "push_run_branch",
+        "open_pull_request",
+        "done",
+      ],
+      id,
+    );
+    steps.forEach((step, index) => {
+      assertEquals(
+        step.needs ?? [],
+        index === 0 ? [] : [ids[index - 1]],
+        `${id}: ${step.id}`,
+      );
+    });
+    const phases = steps.find((step) => step.id === "phases") as {
+      needs: string[];
+      forEach: { items: string };
+    };
+    assertEquals(phases.needs, [expected.signoff], id);
+    assert(
+      phases.forEach.items.startsWith(
+        `$step.${expected.planStep}.outputs.`,
+      ),
+      `${id}: phases read ${phases.forEach.items}`,
+    );
+    const signoff = steps.find((step) => step.id === expected.signoff) as {
+      branch: { then: { with: { prompt: string } }[] };
+    };
+    assertEquals(signoff.branch.then[0].with.prompt, expected.approves, id);
+  }
 });
 
 Deno.test("the audit names each gap with its design reference and what stands in for it (#429)", () => {
