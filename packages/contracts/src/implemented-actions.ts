@@ -120,6 +120,7 @@ export const ExecutionImplementedAction = Object.freeze(
   {
     RunsControl: "runs.control",
     RunsControlCapabilities: "runs.controlCapabilities",
+    RunsRetry: "runs.retry",
     SessionsGet: "sessions.get",
     SessionsList: "sessions.list",
     SessionsFeed: "sessions.feed",

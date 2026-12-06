@@ -128,6 +128,7 @@ import {
   recordNotesDelivered,
   undeliveredStepNotes,
 } from "../execution/step-notes.ts";
+import { countRetiredAttempts } from "../execution/step-retry.ts";
 import { runFixedWorkflow } from "./fixed-workflow.ts";
 import { isEngineSettledStepAction } from "@bakery/contracts/implemented-actions";
 import type { EngineStepRunner } from "./engine-steps.ts";
@@ -1089,6 +1090,7 @@ async function askPlan(
         and version.run_step_id = step.id
         and version.id::text = step.output #>> '{artifacts,0,versionId}'
       where step.organization_id = $1 and step.run_id = $2
+        and step.iteration >= 0
       order by step.position, step.id`,
     [run.organizationId, run.runId],
   );
@@ -2327,6 +2329,7 @@ async function admitEngineStep(
       traceId: originalTraceId(due.row),
       stepKey: due.row.stepKey,
       iteration: due.row.iteration,
+      retries: await countRetiredAttempts(database, due.row),
       action: due.action,
       input: due.input,
       ...(due.declaredOutput === undefined

@@ -9781,5 +9781,10 @@
   "library.editor.seat.loading": "⟦Ļôàðïñĝ……⟧",
   "library.editor.seat.loadFailed": "⟦Ŵôŕķƒļôŵš çôûļð ñôŧ ƀë ļôàðëð. Çļôšë ŧĥë ëðïŧôŕ àñð ôþëñ ïŧ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "library.editor.seat.source.handoff": "⟦Ļàšŧ šëàŧ'š ĥàñðôƒƒ ŧëšŧ⟧",
-  "tasks.run.child.cancelFailed": "⟦Ŧĥë ŵôŕķƒļôŵ ŕûñ ŵàš ñôŧ çàñçëļëð. Ñôŧĥïñĝ çĥàñĝëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
+  "tasks.run.child.cancelFailed": "⟦Ŧĥë ŵôŕķƒļôŵ ŕûñ ŵàš ñôŧ çàñçëļëð. Ñôŧĥïñĝ çĥàñĝëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.run.retry.action": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
+  "tasks.run.retry.busy": "⟦Ŧŕÿïñĝ àĝàïñ… ŧë⟧",
+  "tasks.run.retry.forStep": "⟦{label}: {step} ŧëš⟧",
+  "tasks.run.retry.refused": "⟦Ɓàķëŕÿ çàñ'ŧ ŧŕÿ ŧĥïš šŧëþ àĝàïñ. Šŧàŕŧ à ñëŵ ŕûñ ïñšŧëàð. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.run.retry.worked": "⟦{step} ŵôŕķëð ŧĥïš ŧïɱë. ŧëšŧ ç⟧"
 }

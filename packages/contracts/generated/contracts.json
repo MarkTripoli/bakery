@@ -1182,14 +1182,16 @@
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
         "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
         "IDEMPOTENCY_PAYLOAD_MISMATCH"
       ],
-      "organizationContext": "none",
-      "implemented": false
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
     },
     {
       "group": "Work",
@@ -16590,6 +16592,7 @@
     "applicationRepositoryRoles.set",
     "runs.control",
     "runs.controlCapabilities",
+    "runs.retry",
     "sessions.get",
     "sessions.list",
     "sessions.feed",
@@ -20477,6 +20480,18 @@
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
               }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
             }
           ],
           "responses": {
@@ -20491,13 +20506,13 @@
               }
             },
             "400": {
-              "description": "Malformed request."
+              "description": "Malformed request (MALFORMED_REQUEST)."
             },
             "401": {
               "description": "Authentication required (AUTH_REQUIRED)."
             },
             "403": {
-              "description": "Forbidden (AUTH_FORBIDDEN)."
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
             },
             "404": {
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
@@ -74176,10 +74191,10 @@
           "type": "object",
           "properties": {
             "fromStepId": {
-              "description": "Step of the failed run to resume from: steps before it keep their recorded outputs and are not re-executed, that step and everything after it run again. Omit to re-execute from the first step. Must belong to the run being retried.",
               "type": "string",
               "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The failed step to try again. Every other step keeps its recorded output and is not re-executed. Must be the current failed step of the run being retried."
             },
             "reason": {
               "description": "Optional explanation for why this run is being retried, kept for audit history. RunRetry.reason must contain at most 2000 characters.",
@@ -74187,8 +74202,11 @@
               "maxLength": 2000
             }
           },
+          "required": [
+            "fromStepId"
+          ],
           "additionalProperties": false,
-          "description": "Creates a new run linked to a failed one, pinned to the same workflow version, repository profile and graph. Confirmed external effects are never resent and uncertain ones are reconciled before their owning step runs; the model, provider and harness cannot be changed here."
+          "description": "Tries one failed step of a failed run again. The run stays the same run, pinned to its workflow version, repository profile and graph: it goes back to queued, the failed step is kept as history and runs again as a fresh step, and every other step keeps its recorded output. A confirmed external effect is never resent; the retry sends under a new effect key. A run that is not failed, a step that is not the run's current failed step, or a run that is not a plan run is refused with STATE_CONFLICT naming the reason. The model, provider and harness cannot be changed here."
         },
         "SecretCreate": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -338701,10 +338719,10 @@
       "type": "object",
       "properties": {
         "fromStepId": {
-          "description": "Step of the failed run to resume from: steps before it keep their recorded outputs and are not re-executed, that step and everything after it run again. Omit to re-execute from the first step. Must belong to the run being retried.",
           "type": "string",
           "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The failed step to try again. Every other step keeps its recorded output and is not re-executed. Must be the current failed step of the run being retried."
         },
         "reason": {
           "description": "Optional explanation for why this run is being retried, kept for audit history. RunRetry.reason must contain at most 2000 characters.",
@@ -338712,8 +338730,11 @@
           "maxLength": 2000
         }
       },
+      "required": [
+        "fromStepId"
+      ],
       "additionalProperties": false,
-      "description": "Creates a new run linked to a failed one, pinned to the same workflow version, repository profile and graph. Confirmed external effects are never resent and uncertain ones are reconciled before their owning step runs; the model, provider and harness cannot be changed here."
+      "description": "Tries one failed step of a failed run again. The run stays the same run, pinned to its workflow version, repository profile and graph: it goes back to queued, the failed step is kept as history and runs again as a fresh step, and every other step keeps its recorded output. A confirmed external effect is never resent; the retry sends under a new effect key. A run that is not failed, a step that is not the run's current failed step, or a run that is not a plan run is refused with STATE_CONFLICT naming the reason. The model, provider and harness cannot be changed here."
     },
     "SecretCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

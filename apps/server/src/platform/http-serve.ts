@@ -434,6 +434,7 @@ export function serve(
   const upgradeSockets = new Set<Duplex>();
   const openSockets = new Set<NodeSocket>();
   server.on("upgrade", (incoming: IncomingMessage, socket, head: Buffer) => {
+    socket.on("error", () => socket.destroy());
     const abort = new AbortController();
     upgradeSockets.add(socket);
     socket.once("close", () => {

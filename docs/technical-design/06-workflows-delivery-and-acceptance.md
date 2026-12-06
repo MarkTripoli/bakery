@@ -1368,15 +1368,17 @@ validation. Run inspection uses the pinned graph. Retrying an original failed
 run keeps that graph; trying an edited workflow creates a new run, with provider
 effects reconciled before any repeat mutation.
 
-`runs.retry` (`RunRetry`) creates a new run linked to the failed one and pinned
-to the same workflow version, repository profile and graph. `fromStepId` names
-a step of the failed run: steps ordered before it keep their recorded outputs
-and are not re-executed; that step and everything after it run again. When
-`fromStepId` is omitted the retry re-executes from the first step. In both
-cases confirmed external effects are never resent and uncertain ones are
-reconciled before the step that owns them may run. `RunRetry` cannot change the
-model, provider or harness; that is the continuation contract in
-[recovery](16-recovery-and-failures.md).
+`runs.retry` (`RunRetry`) tries one failed step of a failed plan run again. The
+run stays the same run, pinned to its workflow version, repository profile and
+graph. `fromStepId` names the run's current failed step: that step's row is
+retired (its iteration becomes negative, so run reads skip it) and the run goes
+back to queued, so the engine appends a fresh row for the step. Every other
+step keeps its recorded output and is not re-executed. The fresh row has its own
+id, budget reservation and effect key, so confirmed external effects are never
+resent. A run that is not failed, a step that is not the current failed step, or
+a run that is not a plan run is refused with `STATE_CONFLICT` naming the
+reason. `RunRetry` cannot change the model, provider or harness; that is the
+continuation contract in [recovery](16-recovery-and-failures.md).
 
 ## Repository onboarding profile
 

@@ -223,6 +223,12 @@ Deno.test("the secrets key lives in the node user's home everywhere it is named"
   );
 });
 
+Deno.test("the pnpm installer the server image runs needs no Deno", async () => {
+  const installer = await Deno.readTextFile(".devcontainer/install-pnpm.sh");
+  assertEquals(/\bdeno\b|\bDeno\b/.test(installer), false);
+  assert(installer.includes("node --input-type=module --eval"));
+});
+
 Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, and requires the release marker", async () => {
   const dockerfile = await read("apps/server/Dockerfile");
   assertMatch(

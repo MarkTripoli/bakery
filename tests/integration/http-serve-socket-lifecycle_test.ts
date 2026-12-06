@@ -143,3 +143,62 @@ Deno.test("a peer that stops answering pings is dropped after one idle timeout",
     await server.shutdown();
   }
 });
+
+Deno.test("a client that resets a refused upgrade leaves the server answering", async () => {
+  const server = await serve(
+    { hostname: "127.0.0.1", port: 0 },
+    (request) =>
+      request.headers.get("upgrade") === "websocket"
+        ? new Response(null, { status: 403 })
+        : new Response("up"),
+  );
+  try {
+    const client = rawUpgrade(server.port, ["Sec-WebSocket-Version: 13"]);
+    const answered = new Promise<void>((resolve) =>
+      client.once("data", () => resolve())
+    );
+    assert(await within(answered, 2000) !== "timed out");
+    client.resetAndDestroy();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const response = await fetch(`http://127.0.0.1:${server.port}/`);
+    assertEquals(await response.text(), "up");
+  } finally {
+    await server.shutdown();
+  }
+});
+
+Deno.test("a client that resets in the middle of a request body leaves the server answering", async () => {
+  const server = await serve(
+    { hostname: "127.0.0.1", port: 0 },
+    async (request) => {
+      if (request.method === "POST") {
+        await request.arrayBuffer().catch(() => undefined);
+        return new Response("read");
+      }
+      return new Response("up");
+    },
+  );
+  try {
+    const client = connect(server.port, "127.0.0.1");
+    client.on("error", () => undefined);
+    await new Promise<void>((resolve) =>
+      client.once("connect", () => resolve())
+    );
+    client.write(
+      [
+        "POST / HTTP/1.1",
+        `Host: 127.0.0.1:${server.port}`,
+        "Content-Length: 100000",
+        "",
+        "partial",
+      ].join("\r\n"),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    client.resetAndDestroy();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const response = await fetch(`http://127.0.0.1:${server.port}/`);
+    assertEquals(await response.text(), "up");
+  } finally {
+    await server.shutdown();
+  }
+});

@@ -100,9 +100,14 @@ export const TOOL_CALL_ACTION = "tool.call";
 
 /** The idempotency key of one step: the step's own identity, stricter than any author-supplied key. */
 export function toolCallEffectKey(
-  request: Readonly<{ runId: string; stepKey: string; iteration: number }>,
+  request: Readonly<
+    { runId: string; stepKey: string; iteration: number; retries?: number }
+  >,
 ): string {
-  return `${request.runId}:${request.stepKey}:${request.iteration}`;
+  const base = `${request.runId}:${request.stepKey}:${request.iteration}`;
+  return request.retries === undefined || request.retries === 0
+    ? base
+    : `${base}:retry${request.retries}`;
 }
 
 export const TOOL_CALL_FAILURES = [

@@ -131,11 +131,6 @@
       "owner": "#37",
       "reason": "Review history reads arrive with independent agent review."
     },
-    "runs.retry": {
-      "state": "unbuilt",
-      "owner": "#37",
-      "reason": "Retrying a run belongs with bounded repair; only task-level retry exists today."
-    },
     "worker.artifacts": {
       "state": "served-outside-registry",
       "route": {
