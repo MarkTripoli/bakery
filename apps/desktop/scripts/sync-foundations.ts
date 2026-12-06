@@ -1,3 +1,4 @@
+import { copyFile, mkdir } from "node:fs/promises";
 /**
  * Copies the web app's design tokens and typeface into the desktop window's page, so the app uses
  * the very files the web does and no number is typed twice. Run before the app is built; its
@@ -33,13 +34,13 @@ const fontSource = new URL(
 );
 const fontTarget = new URL("../web/fonts/", import.meta.url);
 
-await Deno.mkdir(target, { recursive: true });
+await mkdir(target, { recursive: true });
 for (const name of FILES) {
-  await Deno.copyFile(new URL(name, source), new URL(name, target));
+  await copyFile(new URL(name, source), new URL(name, target));
 }
-await Deno.mkdir(fontTarget, { recursive: true });
+await mkdir(fontTarget, { recursive: true });
 for (const name of FONTS) {
-  await Deno.copyFile(new URL(name, fontSource), new URL(name, fontTarget));
+  await copyFile(new URL(name, fontSource), new URL(name, fontTarget));
 }
 console.log(
   `copied ${FILES.length} foundation files and ${FONTS.length} font files to apps/desktop/web`,

@@ -46,6 +46,7 @@ const OUT = args.get("--out") ?? "/tmp/badge-states";
 const EMAIL = args.get("--email") ?? "evidence@example.test";
 const PASSWORD = args.get("--password") ?? "Evidence-Pass-1";
 const SEED = new URL("./seed.ts", import.meta.url).pathname;
+const NODE_FLAG = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
 
 /** The unread count `bulk` leaves behind; keep in step with seed.ts. */
 const BULK_UNREAD = 120;
@@ -97,8 +98,8 @@ const THEMES = ["light", "dark"];
 
 function seed(mode) {
   const result = spawnSync(
-    "deno",
-    ["run", "-A", SEED, mode],
+    process.execPath,
+    [NODE_FLAG, SEED, mode],
     { stdio: "inherit", env: process.env },
   );
   if (result.status !== 0) {
