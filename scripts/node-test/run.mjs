@@ -90,8 +90,8 @@ function runFile(file) {
 }
 
 function count(output, name) {
-  const found = new RegExp(`^ℹ ${name} (\\d+)`, "m").exec(output);
-  return found === null ? 0 : Number(found[1]);
+  const found = [...output.matchAll(new RegExp(`^ℹ ${name} (\\d+)`, "gm"))];
+  return found.length === 0 ? 0 : Number(found.at(-1)[1]);
 }
 
 const files = await expand();
