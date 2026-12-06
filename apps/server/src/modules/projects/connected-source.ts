@@ -6,11 +6,11 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
-import { Command } from "@bakery/config/process";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import {
+  fixedLauncherCommand,
   gitLauncherArgs,
   makeRepositoryCheckDirectory,
   SERVER_GIT_LAUNCHER,
@@ -125,7 +125,7 @@ async function runLauncher(
   signal: AbortSignal,
 ): Promise<string> {
   signal.throwIfAborted();
-  const child = new Command(SERVER_GIT_LAUNCHER, {
+  const child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
     args: gitLauncherArgs(directory, args),
     cwd: directory,
     clearEnv: true,

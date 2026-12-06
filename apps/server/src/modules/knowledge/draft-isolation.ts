@@ -2,7 +2,6 @@ import { open as openFile, realpath, stat } from "node:fs/promises";
 import process from "node:process";
 import type { RuntimeConfig } from "@bakery/config";
 import {
-  Command,
   type CommandOutput,
   type CommandStatus,
   isNotFound,
@@ -10,7 +9,9 @@ import {
   type SpawnedChild,
 } from "@bakery/config/process";
 import {
+  fixedLauncherCommand,
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
+  SERVER_DRAFT_WORKER_LAUNCHER,
   systemdLauncherArgs,
 } from "../../platform/server-exec.ts";
 import {
@@ -463,7 +464,7 @@ async function boundedCommand(
 ): Promise<BoundedCommandResult | undefined> {
   let child: SpawnedChild;
   try {
-    child = new Command(executable, {
+    child = fixedLauncherCommand(executable, {
       args: executable === SERVER_DRAFT_SYSTEMD_LAUNCHER
         ? systemdLauncherArgs(args)
         : [...args],
@@ -1067,7 +1068,7 @@ async function systemctl(
   args: readonly string[],
 ): Promise<CommandOutput> {
   try {
-    return await new Command(executable, {
+    return await fixedLauncherCommand(executable, {
       args: executable === SERVER_DRAFT_SYSTEMD_LAUNCHER
         ? systemdLauncherArgs(["--user", ...args])
         : ["--user", ...args],
@@ -1167,7 +1168,7 @@ export const SYSTEMD_UNIT_PROPERTIES: readonly string[] = Object.freeze([
   "--property=InaccessiblePaths=/var/tmp",
 ]);
 
-export const DRAFT_WORKER_LAUNCHER = "/workspace/infra/draft-worker/launch.sh";
+export const DRAFT_WORKER_LAUNCHER = SERVER_DRAFT_WORKER_LAUNCHER;
 
 const DRAFT_WORKER_MODULE_PATH = new URL(
   "./draft-import-worker.ts",
@@ -1419,7 +1420,7 @@ export function createDraftIsolation(
     const systemd = launcher === "systemd";
     let child: SpawnedChild;
     try {
-      child = new Command(
+      child = fixedLauncherCommand(
         systemd
           ? systemdLauncher ? systemdLauncherPath : systemdRunPath
           : workerLauncherPath,
