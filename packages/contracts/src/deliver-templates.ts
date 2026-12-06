@@ -584,7 +584,7 @@ function unverifiedStop(): Json {
       then: Object.freeze([
         Object.freeze({
           id: "stop_on_failed_verification",
-          name: "Check the verification passed",
+          name: "Check the result passed",
           description:
             "Stops the run before the pull request when the final check asks for changes.",
           uses: "workflow.stop",

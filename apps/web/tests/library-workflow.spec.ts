@@ -3572,14 +3572,14 @@ for (
         );
         await page.goto(`/library/built-in/${templateId}`);
         const steps = page.getByTestId("workflow-steps");
-        await expect(steps).toContainText("Check the verification passed");
+        await expect(steps).toContainText("Check the result passed");
         await expect(steps).toContainText("Push the branch");
         await expect(steps).toContainText("Open the pull request");
         const names = await steps.locator("[data-card]:not([data-card=start])")
           .allInnerTexts();
         const text = names.map((name) => name.split("\n")[0]);
         expect(text.slice(-3)).toEqual([
-          "Check the verification passed",
+          "Check the result passed",
           "Push the branch",
           "Open the pull request",
         ]);
