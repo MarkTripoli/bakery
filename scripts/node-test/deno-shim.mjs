@@ -807,5 +807,32 @@ class MemoryStorage {
   }
 }
 
+const NativeRequest = globalThis.Request;
+const nativeFetch = globalThis.fetch;
+
+function streamsBody(init) {
+  const body = init?.body;
+  return body !== null && body !== undefined && init.duplex === undefined &&
+    (body instanceof ReadableStream ||
+      typeof body[Symbol.asyncIterator] === "function");
+}
+
+function withDuplex(init) {
+  return streamsBody(init) ? { ...init, duplex: "half" } : init;
+}
+
+class DenoRequest extends NativeRequest {
+  constructor(input, init) {
+    super(input, withDuplex(init));
+  }
+
+  static [Symbol.hasInstance](value) {
+    return value instanceof NativeRequest;
+  }
+}
+
+globalThis.Request = DenoRequest;
+globalThis.fetch = (input, init) => nativeFetch(input, withDuplex(init));
+
 globalThis.sessionStorage ??= new MemoryStorage();
 globalThis.localStorage ??= new MemoryStorage();
