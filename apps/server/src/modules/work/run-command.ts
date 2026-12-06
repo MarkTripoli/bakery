@@ -78,6 +78,7 @@ import {
 } from "./coordination-admission.ts";
 import type { FrozenStepAgents } from "./agent-run-admission.ts";
 import { admitStagePolicy } from "./stage-admission.ts";
+import { effectiveApprovalPolicy } from "./stage-policy.ts";
 import { ticketRequestBlocksRun } from "./ticket-run-guard.ts";
 import { pinEffectiveRepositoryRules } from "../repository-rules/pinned.ts";
 import { fixedPolicyPins as fixedPolicyPinsOf } from "../repository-rules/policy-digest.ts";
@@ -982,6 +983,24 @@ async function currentRunEnded(
   return current.rows[0]?.status === task.status;
 }
 
+async function taskGatesChoice(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  task: { id: string; approval_policy: unknown },
+): Promise<"plan" | "none" | undefined> {
+  const latest = await transaction.query<{ gates: "plan" | "none" }>(
+    `select snapshot -> 'inputs' ->> 'gates' as gates
+       from bakery.workflow_runs
+      where organization_id = $1 and task_id = $2
+        and snapshot -> 'inputs' ->> 'gates' in ('plan', 'none')
+      order by created_at desc, id desc
+      limit 1`,
+    [organizationId, task.id],
+  );
+  return latest.rows[0]?.gates ??
+    effectiveApprovalPolicy(task.approval_policy).gates;
+}
+
 export async function createRunCommand(
   context: ActionContext,
   input: RunCreateInput,
@@ -1135,9 +1154,13 @@ export async function createRunCommand(
       chosenConnectionId: input.mediaConnectionId,
     })
     : undefined;
+  const gates = input.gates ??
+    (preset && presetDeclaresGates(preset)
+      ? await taskGatesChoice(transaction, organizationId, task)
+      : undefined);
   const suppliedInputs = preset
     ? {
-      ...presetRunInputs(preset, task, approvedPlan, input.gates),
+      ...presetRunInputs(preset, task, approvedPlan, gates),
       ...(presetMedia === undefined ? {} : { media: presetMedia }),
     }
     : input.inputs === undefined
