@@ -49,10 +49,12 @@ export function RetryStepButton(
   });
   return (
     <UI.Stack gap="tight">
-      <UI.Inline>
+      <UI.Inline variant="stack">
         <UI.Button
           aria-label={t("tasks.run.retry.forStep", {
-            label: t("tasks.run.retry.action"),
+            label: retry.isPending
+              ? t("tasks.run.retry.busy")
+              : t("tasks.run.retry.action"),
             step: stepName,
           })}
           data-retry-step={stepId}

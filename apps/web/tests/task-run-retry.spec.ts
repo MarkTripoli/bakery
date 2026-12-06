@@ -239,10 +239,10 @@ test("a failed step of a finished run offers Try again and the run takes the new
   const held = new Promise<void>((resolve) => release = resolve);
   world.retryAnswer = async (route) => {
     await held;
-    world.run = runOf(RUN, { status: "running" });
+    world.run = runOf(RUN, { status: "completed", finishedAt: stamp(40) });
     world.steps = [
       stepOf(RUN.runId, 21, "team@1.writer", "completed"),
-      stepOf(RUN.runId, 23, "team@2.reviewer", "running"),
+      stepOf(RUN.runId, 23, "team@2.reviewer", "completed"),
     ];
     await route.fulfill({ status: 201, json: world.run });
   };
@@ -256,13 +256,9 @@ test("a failed step of a finished run offers Try again and the run takes the new
   expect(world.retries).toEqual([{ fromStepId: FAILED_STEP }]);
   release();
   await expect(tryAgain(page)).toHaveCount(0);
-  world.run = runOf(RUN, { status: "completed", finishedAt: stamp(40) });
-  world.steps = [
-    stepOf(RUN.runId, 21, "team@1.writer", "completed"),
-    stepOf(RUN.runId, 23, "team@2.reviewer", "completed"),
-  ];
-  await page.reload();
-  await expect(tryAgain(page)).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "Run updates" })).toContainText(
+    /Reviewer.* worked this time\./,
+  );
   await still(page, "run-retry-worked");
 });
 
@@ -281,6 +277,10 @@ test("a refused retry says so under the step and keeps Try again", async ({ page
 
 test("a person who may not control the run sees no Try again", async ({ page }) => {
   await open(page, failedWorld(), []);
-  await expect(page.getByText("Reviewer")).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Run steps" }).getByRole("listitem").filter({
+      hasText: "Reviewer",
+    }),
+  ).toHaveCount(1);
   await expect(tryAgain(page)).toHaveCount(0);
 });
