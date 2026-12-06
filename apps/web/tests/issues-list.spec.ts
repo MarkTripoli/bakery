@@ -137,6 +137,29 @@ for (
         .toBe(true);
     });
 
+    test("a closed issue keeps Closed when its last attempt stopped (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        closed: [
+          {
+            number: 190,
+            title: "Old checkout bug",
+            state: "closed",
+            verdict: null,
+            delivery: { state: "stopped", stopReason: "dispute_upheld" },
+          },
+        ],
+      });
+      await page.goto("/issues");
+      await chooseFilter(page, "Closed");
+      await expect(row(page, 190)).toContainText("Closed");
+      await expect(row(page, 190).getByText("Stopped", { exact: true }))
+        .toHaveCount(0);
+      await expect(row(page, 190).getByTestId("issue-delivery-line"))
+        .toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "issues-list-closed-stopped");
+    });
+
     test("each issue Bakery works on says where the work is under its status (#429)", async ({ page }) => {
       await issuesFixture(page, {
         open: [

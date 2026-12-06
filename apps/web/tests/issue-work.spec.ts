@@ -265,6 +265,26 @@ for (
       await still(page, "issue-work-delivery-stopped");
     });
 
+    test("a closed issue keeps Closed when its last attempt stopped (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [{
+          ...ISSUE,
+          state: "closed",
+          request: { disposition: "canceled" },
+          delivery: {
+            runId: uuid(8900),
+            state: "stopped",
+            stopReason: "dispute_upheld",
+          },
+        }],
+      });
+      await page.goto(`/issues/${uuid(ISSUE.number)}`);
+      await expect(page.getByText(/acme\/web · Closed/)).toBeVisible();
+      await expect(page.getByText("Stopped", { exact: true })).toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "issue-work-closed-stopped");
+    });
+
     test("work with no run yet says it is starting, with nothing to open (#429)", async ({ page }) => {
       await issuesFixture(page, {
         open: [{

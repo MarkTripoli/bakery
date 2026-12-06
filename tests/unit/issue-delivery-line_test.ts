@@ -7,6 +7,7 @@ import {
   pageDeliveryLine,
 } from "../../apps/web/src/pages/issues/delivery-line.ts";
 import {
+  deliveryIsOvertaken,
   type IssueRow,
   listedStatus,
 } from "../../apps/web/src/pages/issue-state.ts";
@@ -167,6 +168,38 @@ Deno.test("the status word follows the delivery unless Bakery suspended the requ
     listedStatus(row("active", "question_expired"), false),
     "inProgress",
   );
+});
+
+Deno.test("a closed or switched-off issue, or one that cannot start, keeps its status word over a stopped delivery (#429)", () => {
+  const closed = {
+    ...row("completed", "stopped"),
+    snapshot: { state: "closed" },
+    state: "closed",
+  } as unknown as IssueRow;
+  assertEquals(listedStatus(closed, false), "closed");
+  assertEquals(deliveryIsOvertaken(closed, false), true);
+  assertEquals(deliveryIsOvertaken(row("active", "stopped"), false), false);
+  assertEquals(
+    listedStatus(row("completed", "stopped"), true),
+    "repositoryOff",
+  );
+  for (
+    const [verdict, shown] of [["waiting", "waiting"], [
+      "rejected",
+      "cannotStart",
+    ]]
+  ) {
+    const unready = {
+      ...row("completed", "stopped"),
+      latestReadiness: { verdict },
+    } as unknown as IssueRow;
+    assertEquals(listedStatus(unready, false), shown);
+  }
+  const ready = {
+    ...row("completed", "stopped"),
+    latestReadiness: { verdict: "ready" },
+  } as unknown as IssueRow;
+  assertEquals(listedStatus(ready, false), "stopped");
 });
 
 Deno.test("the work badge never reads as running once the delivery stopped (#429)", () => {

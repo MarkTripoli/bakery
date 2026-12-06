@@ -166,8 +166,24 @@ export const BADGE_TONE = {
   "neutral" | "success" | "warning" | "danger" | "information"
 >;
 
+const STATUSES_THE_DELIVERY_YIELDS_TO: ReadonlySet<IssueStatus> = new Set([
+  "paused",
+  "closed",
+  "repositoryOff",
+  "cannotStart",
+  "waiting",
+]);
+
+export function deliveryIsOvertaken(
+  row: IssueRow,
+  repositoryOff: boolean,
+): boolean {
+  const { status } = issueStatus(row, repositoryOff);
+  return status !== "paused" && STATUSES_THE_DELIVERY_YIELDS_TO.has(status);
+}
+
 export function shownStatus(row: IssueRow, status: IssueStatus): ListedStatus {
-  if (status === "paused") return status;
+  if (STATUSES_THE_DELIVERY_YIELDS_TO.has(status)) return status;
   switch (row.delivery?.state) {
     case "stopped":
       return "stopped";

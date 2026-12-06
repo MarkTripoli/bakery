@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import {
   BADGE_TONE,
+  deliveryIsOvertaken,
   issueNumber,
   type IssueRow,
   issueSnapshot,
@@ -31,7 +32,7 @@ export function issueLine(
   const { status, reason } = issueStatus(row, repositoryOff);
   const shown = listedStatus(row, repositoryOff);
   const saidByDelivery = shown !== "inProgress" ||
-    deliveryWords(row, translate) !== null;
+    deliveryWords(row, translate, repositoryOff) !== null;
   const note = shown === "needsAnswer"
     ? translate("issues.line.needsAnswer" as never)
     : status === "inProgress"
@@ -98,14 +99,24 @@ function issueTitle(row: IssueRow): string {
   return number === null ? title : `#${number} ${title}`;
 }
 
-function deliveryWords(row: IssueRow, translate: Translator): string | null {
-  return row.delivery ? deliveryLine(row.delivery, translate) : null;
+function deliveryWords(
+  row: IssueRow,
+  translate: Translator,
+  repositoryOff: boolean,
+): string | null {
+  return row.delivery && !deliveryIsOvertaken(row, repositoryOff)
+    ? deliveryLine(row.delivery, translate)
+    : null;
 }
 
 function DeliveryCaption(
-  { row, translate }: { row: IssueRow; translate: Translator },
+  { row, repositoryOff, translate }: {
+    row: IssueRow;
+    repositoryOff: boolean;
+    translate: Translator;
+  },
 ) {
-  const words = deliveryWords(row, translate);
+  const words = deliveryWords(row, translate, repositoryOff);
   return words === null
     ? null
     : (
@@ -125,7 +136,7 @@ function rowName(
   const batch = inBatch
     ? `, ${translate("issues.batch.inBatch" as never)}`
     : "";
-  const delivery = deliveryWords(row, translate);
+  const delivery = deliveryWords(row, translate, repositoryOff);
   return [
     `${issueTitle(row)}, ${translate(`issues.status.${status}`)}${batch}`,
     ...(delivery === null ? [] : [delivery]),
@@ -269,7 +280,11 @@ export function IssuesList(
                 />
               }
             >
-              <DeliveryCaption row={row} translate={translate} />
+              <DeliveryCaption
+                row={row}
+                repositoryOff={repositoryOff(row)}
+                translate={translate}
+              />
               {inBatch.has(row.id)
                 ? (
                   <UI.Inline gap="compact">
@@ -337,7 +352,11 @@ export function IssuesList(
                   translate={translate}
                 />
               </UI.Inline>
-              <DeliveryCaption row={row} translate={translate} />
+              <DeliveryCaption
+                row={row}
+                repositoryOff={repositoryOff(row)}
+                translate={translate}
+              />
             </UI.Stack>
           ),
         },
