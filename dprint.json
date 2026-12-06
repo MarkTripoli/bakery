@@ -59,7 +59,9 @@
     "apps/desktop/web/fonts/",
     "**/node_modules",
     "**/pnpm-lock.yaml",
-    "scripts/deploy/unavailable.html"
+    "scripts/deploy/unavailable.html",
+    "packages/ui/src/foundations/tokens.css",
+    "packages/ui/src/foundations/theme.css"
   ],
   "plugins": [
     "./node_modules/@dprint/typescript/plugin.wasm",

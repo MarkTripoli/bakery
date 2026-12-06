@@ -7,18 +7,14 @@
   --breakpoint-component: 640px;
   --breakpoint-pane: 744px;
   --breakpoint-rail: 1280px;
-  --color-dark-border-strong: #3d4655;
-  --color-dark-fg-secondary: #a3acba;
-  --color-dark-surface: #12161e;
-  --color-overlay-backdrop: color-mix(
-    in srgb,
-    var(--color-fg) 36%,
-    transparent
-  );
+  --color-dark-border-strong: #3D4655;
+  --color-dark-fg-secondary: #A3ACBA;
+  --color-dark-surface: #12161E;
+  --color-overlay-backdrop: color-mix(in srgb, var(--color-fg) 36%, transparent);
   --color-theme-preview-dark-border: #303845;
-  --color-theme-preview-dark-rail: #0b0d12;
-  --color-theme-preview-dark-title: #f1f1f2;
-  --color-theme-preview-light-muted: #595c62;
+  --color-theme-preview-dark-rail: #0B0D12;
+  --color-theme-preview-dark-title: #F1F1F2;
+  --color-theme-preview-light-muted: #595C62;
   --duration-disclosure: 180ms;
   --duration-feedback: 120ms;
   --duration-reduced: 1ms;
@@ -61,16 +57,8 @@
   --radius-pill: 999px;
   --radius-sheet: 12px;
   --radius-surface: 6px;
-  --shadow-overlay: 0 8px 24px color-mix(
-    in srgb,
-    var(--color-fg) 16%,
-    transparent
-  );
-  --shadow-subtle: 0 1px 2px color-mix(
-    in srgb,
-    var(--color-fg) 12%,
-    transparent
-  );
+  --shadow-overlay: 0 8px 24px color-mix(in srgb, var(--color-fg) 16%, transparent);
+  --shadow-subtle: 0 1px 2px color-mix(in srgb, var(--color-fg) 12%, transparent);
   --size-avatar-large: 48px;
   --size-avatar-medium: 32px;
   --size-avatar-small: 24px;
@@ -164,78 +152,62 @@
   --underline-offset: 3px;
   --weight-medium: 500;
   --weight-semibold: 600;
-  --color-border: #e3e6eb;
-  --color-border-strong: #cbd0d8;
-  --color-canvas: #f5f6f8;
-  --color-control-border: #8a939f;
-  --color-destructive: #be3341;
-  --color-destructive-hover: #a72c3a;
-  --color-destructive-surface: #fceeef;
-  --color-fg: #141a24;
-  --color-fg-disabled: #9aa3b1;
-  --color-fg-muted: #5d6675;
-  --color-fg-tertiary: #6b7686;
-  --color-focus: #0b63c6;
-  --color-logo-plate: #f5f6f8;
-  --color-presence-1: #2563eb;
-  --color-presence-1-surface: #cfddfb;
-  --color-presence-2: #c2410c;
-  --color-presence-2-surface: #f2d5ca;
-  --color-presence-3: #15803d;
-  --color-presence-3-surface: #cce3d4;
-  --color-presence-4: #7e22ce;
-  --color-presence-4-surface: #e3cef4;
-  --color-presence-5: #be185d;
-  --color-presence-5-surface: #f1ccdb;
-  --color-presence-6: #0f766e;
-  --color-presence-6-surface: #cae1df;
+  --color-border: #E3E6EB;
+  --color-border-strong: #CBD0D8;
+  --color-canvas: #F5F6F8;
+  --color-control-border: #8A939F;
+  --color-destructive: #BE3341;
+  --color-destructive-hover: #A72C3A;
+  --color-destructive-surface: #FCEEEF;
+  --color-fg: #141A24;
+  --color-fg-disabled: #9AA3B1;
+  --color-fg-muted: #5D6675;
+  --color-fg-tertiary: #6B7686;
+  --color-focus: #0B63C6;
+  --color-logo-plate: #F5F6F8;
+  --color-presence-1: #2563EB;
+  --color-presence-1-surface: #CFDDFB;
+  --color-presence-2: #C2410C;
+  --color-presence-2-surface: #F2D5CA;
+  --color-presence-3: #15803D;
+  --color-presence-3-surface: #CCE3D4;
+  --color-presence-4: #7E22CE;
+  --color-presence-4-surface: #E3CEF4;
+  --color-presence-5: #BE185D;
+  --color-presence-5-surface: #F1CCDB;
+  --color-presence-6: #0F766E;
+  --color-presence-6-surface: #CAE1DF;
   --color-preview-ink: #000000;
-  --color-primary: #141a24;
-  --color-primary-foreground: #ffffff;
-  --color-primary-hover: #262e3b;
-  --color-qr-plate: #ffffff;
-  --color-selection: #0b63c6;
-  --color-selection-hover: #0a56ad;
-  --color-selection-surface: #ecf1f8;
-  --color-status-disabled: #6b7280;
-  --color-status-disabled-surface: #f3f4f6;
+  --color-primary: #141A24;
+  --color-primary-foreground: #FFFFFF;
+  --color-primary-hover: #262E3B;
+  --color-qr-plate: #FFFFFF;
+  --color-selection: #0B63C6;
+  --color-selection-hover: #0A56AD;
+  --color-selection-surface: #ECF1F8;
+  --color-status-disabled: #6B7280;
+  --color-status-disabled-surface: #F3F4F6;
   --color-status-neutral: #374151;
-  --color-status-neutral-surface: #e5e7eb;
-  --color-status-success: #17784b;
-  --color-status-success-surface: #e8f5ee;
-  --color-status-warning: #8f5a0b;
-  --color-status-warning-surface: #fbf3e4;
-  --color-surface: #ffffff;
-  --color-surface-raised: #ffffff;
-  --color-surface-subtle: #eef0f4;
-  --color-syntax-block-comment: color-mix(
-    in srgb,
-    var(--color-syntax-comment) 45%,
-    var(--color-syntax-foreground)
-  );
-  --color-syntax-block-key: color-mix(
-    in srgb,
-    var(--color-syntax-key) 45%,
-    var(--color-syntax-foreground)
-  );
-  --color-syntax-block-literal: color-mix(
-    in srgb,
-    var(--color-syntax-literal) 45%,
-    var(--color-syntax-foreground)
-  );
-  --color-syntax-block-string: color-mix(
-    in srgb,
-    var(--color-syntax-string) 45%,
-    var(--color-syntax-foreground)
-  );
-  --color-syntax-comment: #5d6675;
-  --color-syntax-danger: #fecaca;
-  --color-syntax-foreground: #f9fafb;
-  --color-syntax-key: #1f5fad;
-  --color-syntax-literal: #8f5a0b;
-  --color-syntax-string: #17784b;
-  --color-syntax-success: #bbf7d0;
+  --color-status-neutral-surface: #E5E7EB;
+  --color-status-success: #17784B;
+  --color-status-success-surface: #E8F5EE;
+  --color-status-warning: #8F5A0B;
+  --color-status-warning-surface: #FBF3E4;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-subtle: #EEF0F4;
+  --color-syntax-block-comment: color-mix(in srgb, var(--color-syntax-comment) 45%, var(--color-syntax-foreground));
+  --color-syntax-block-key: color-mix(in srgb, var(--color-syntax-key) 45%, var(--color-syntax-foreground));
+  --color-syntax-block-literal: color-mix(in srgb, var(--color-syntax-literal) 45%, var(--color-syntax-foreground));
+  --color-syntax-block-string: color-mix(in srgb, var(--color-syntax-string) 45%, var(--color-syntax-foreground));
+  --color-syntax-comment: #5D6675;
+  --color-syntax-danger: #FECACA;
+  --color-syntax-foreground: #F9FAFB;
+  --color-syntax-key: #1F5FAD;
+  --color-syntax-literal: #8F5A0B;
+  --color-syntax-string: #17784B;
+  --color-syntax-success: #BBF7D0;
   --color-syntax-surface: #111827;
   --color-theme-preview-dark-accent: #102948;
-  --color-theme-preview-light-accent: #e7eff9;
+  --color-theme-preview-light-accent: #E7EFF9;
 }
