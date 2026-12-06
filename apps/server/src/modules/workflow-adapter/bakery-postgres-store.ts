@@ -64,7 +64,15 @@ import {
   captureStepWorkspace,
   workspaceRefusalError,
 } from "../work/files-workspaces.ts";
-import { requestHumanApproval, stopRun } from "../work/human-approval-store.ts";
+import {
+  WALL_CLOCK_EXHAUSTED_OUTCOME,
+  workingTimeStopReason,
+} from "../work/working-time-stop.ts";
+import {
+  activeRunElapsedMs,
+  requestHumanApproval,
+  stopRun,
+} from "../work/human-approval-store.ts";
 import { personSeatStepInput } from "../work/person-seat.ts";
 import {
   budgetContentDigest,
@@ -1055,6 +1063,47 @@ async function askPlan(
   });
 }
 
+async function stopWhenWorkingTimeRanOut(
+  transaction: PgTransactionClient,
+  context: RunEndRow,
+  owner: EngineOwner | undefined,
+): Promise<boolean> {
+  const { document } = await planRuntimeFromSnapshot(context.runSnapshot);
+  const active = await activeRunElapsedMs(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+  });
+  if (active === null || active < document.limits.wallClockMs) return false;
+  const last = await transaction.query<{ id: string }>(
+    `select id from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and finished_at is not null
+      order by finished_at desc, id desc
+      limit 1`,
+    [context.organizationId, context.runId],
+  );
+  const stepId = last.rows[0]?.id;
+  if (stepId === undefined) return false;
+  await requireEngineOwner(transaction, context.runId, owner);
+  await settleRunToolCallCosts(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+  });
+  await stopRun(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+    taskId: context.taskId,
+    outcome: WALL_CLOCK_EXHAUSTED_OUTCOME,
+    reason: workingTimeStopReason(document.limits.wallClockMs),
+    runStepId: stepId,
+    decidedBy: context.requestedBy,
+    traceId: originalTraceId(context),
+    applicationId: context.applicationId,
+    repositoryId: context.repositoryId,
+    conversationId: context.conversationId,
+  });
+  return true;
+}
+
 async function findNextPlanKeys(
   transaction: PgTransactionClient,
   runId: string,
@@ -1078,6 +1127,9 @@ async function findNextPlanKeys(
     : await planHost(transaction, context);
   if (host.halt !== undefined) {
     await endPlanRunFailed(transaction, context, activeOwner, host.halt);
+    return undefined;
+  }
+  if (await stopWhenWorkingTimeRanOut(transaction, context, activeOwner)) {
     return undefined;
   }
   let answer;

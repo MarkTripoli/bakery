@@ -985,7 +985,38 @@ export async function activeLoopElapsedMs(
   );
   const wallValue = wall.rows[0]?.elapsed_ms;
   if (wallValue === null || wallValue === undefined) return null;
+  return await withoutRunWaits(transaction, {
+    organizationId: input.organizationId,
+    runId: input.runId,
+    wallElapsedMs: Number(wallValue),
+  });
+}
 
+export async function activeRunElapsedMs(
+  transaction: PgTransactionClient,
+  input: { organizationId: string; runId: string },
+): Promise<number | null> {
+  const wall = await transaction.query<{ elapsed_ms: string | null }>(
+    `select ceil(extract(epoch from (
+                   clock_timestamp() - coalesce(started_at, created_at)
+                 )) * 1000)::bigint::text as elapsed_ms
+       from bakery.workflow_runs
+      where organization_id = $1 and id = $2`,
+    [input.organizationId, input.runId],
+  );
+  const wallValue = wall.rows[0]?.elapsed_ms;
+  if (wallValue === null || wallValue === undefined) return null;
+  return await withoutRunWaits(transaction, {
+    organizationId: input.organizationId,
+    runId: input.runId,
+    wallElapsedMs: Number(wallValue),
+  });
+}
+
+async function withoutRunWaits(
+  transaction: PgTransactionClient,
+  input: { organizationId: string; runId: string; wallElapsedMs: number },
+): Promise<number> {
   const waits = await transaction.query<
     { started_at: Date; ended_at: Date | null }
   >(
@@ -999,7 +1030,7 @@ export async function activeLoopElapsedMs(
     endedAt: row.ended_at,
   }));
   return activeElapsedMs({
-    wallElapsedMs: Number(wallValue),
+    wallElapsedMs: input.wallElapsedMs,
     waits: rows,
     now: new Date(),
   });
