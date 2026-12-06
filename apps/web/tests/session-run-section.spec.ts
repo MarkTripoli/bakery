@@ -526,7 +526,7 @@ test("a finished step whose session kept nothing shows its archived output (#442
   await page.goto(`/tasks/${taskId}`);
   await expect(thread(page)).toBeVisible({ timeout: 20_000 });
   const fold = thread(page).getByRole("button", {
-    name: /2 messages · 1 tool call · 4 s/,
+    name: /1 message · 1 tool call · 4 s/,
   });
   await expect(fold).toHaveAttribute("aria-expanded", "false");
   await fold.click();
