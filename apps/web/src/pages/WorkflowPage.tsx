@@ -887,6 +887,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
           {memorySeats.length === 0 ? null : (
             <SeatMemorySection
               asked={askedSeat}
+              canRetire={canManage}
               onPick={pickSeat}
               seats={memorySeats}
               workflowId={workflowId}

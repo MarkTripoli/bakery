@@ -9607,5 +9607,17 @@
   "library.seatMemory.moreFailed": "⟦Ṁôŕë ëñŧŕïëš çôûļð ñôŧ ƀë ļôàðëð. Ŧŕÿ Šĥôŵ ɱôŕë àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "tasks.run.memory.some": "⟦Ĝïṽëñ {given, number} ôƒ {total, number} {link}, ñëŵëšŧ ƒïŕšŧ. Ôļðëŕ ôñëš ðïðñ'ŧ ƒïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "tasks.run.memory.all": "⟦{total, plural, one {Given the # {link}.} other {Given all # {link}.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "tasks.run.memory.link": "⟦{total, plural, one {memory entry} other {memory entries}} ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "tasks.run.memory.link": "⟦{total, plural, one {memory entry} other {memory entries}} ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "library.seatMemory.notAvailable": "⟦Ñôŧ àṽàïļàƀļë ŧë⟧",
+  "library.seatMemory.hidden.deleted": "⟦Ĥïððëñ: ŧĥë ƒïļë ïŧ çàɱë ƒŕôɱ ŵàš ðëļëŧëð. ŧëšŧ çôþÿ ŧë⟧",
+  "library.seatMemory.hidden.no_access": "⟦Ĥïððëñ: ÿôû çàñ'ŧ ôþëñ ŧĥë ƒïļë ïŧ çàɱë ƒŕôɱ. Àšķ ïŧš ôŵñëŕ ƒôŕ àççëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "library.seatMemory.hidden.unknown": "⟦Ĥïððëñ: Ɓàķëŕÿ çàñ'ŧ ŧëļļ ŵĥëŕë ŧĥïš çàɱë ƒŕôɱ. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "library.seatMemory.action": "⟦Àçŧïôñ…⟧",
+  "library.seatMemory.retire": "⟦Ŕëŧïŕë…⟧",
+  "library.seatMemory.retireAsk": "⟦Ļàŧëŕ ŕûñš ŵôñ'ŧ ĝëŧ ŧĥïš ëñŧŕÿ. ŧëšŧ çôþÿ⟧",
+  "library.seatMemory.retireConfirm": "⟦Ŕëŧïŕë ëñŧŕÿ ŧë⟧",
+  "library.seatMemory.retireKeep": "⟦Ķëëþ ïŧ…⟧",
+  "library.seatMemory.retired": "⟦Ëñŧŕÿ ŕëŧïŕëð. Ļàŧëŕ ŕûñš ŵôñ'ŧ ĝëŧ ïŧ. ŧëšŧ çôþÿ ŧ⟧",
+  "library.seatMemory.retireFailed": "⟦Çôûļðñ'ŧ ŕëŧïŕë ŧĥïš ëñŧŕÿ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧ⟧",
+  "library.seatMemory.allRetired": "⟦Ñô ëñŧŕïëš ïñ ûšë. Ŵĥëñ à ŕûñ ŕëçôŕðš šôɱëŧĥïñĝ ƒôŕ ŧĥïš šëàŧ, ïŧ šĥôŵš ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
 }

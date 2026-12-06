@@ -494,6 +494,7 @@ export type WorkflowEditProposalDecision = "approve" | "reject";
 export type WorkflowVersionSkills = ClientOutputMap["WorkflowVersionSkills"];
 export type SeatMemoryListResponse = ClientOutputMap["Page<SeatMemoryEntry>"];
 export type SeatMemoryEntry = SeatMemoryListResponse["items"][number];
+export type SeatMemoryRetiredResponse = ClientOutputMap["SeatMemoryRetired"];
 export type WorkflowStepSkill = WorkflowVersionSkills["items"][number];
 /** One skill as the picker lists it: its name and scope, and the active version people attach. */
 export type SkillResponse = ClientOutputMap["Skill"];
@@ -2758,6 +2759,14 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<SeatMemoryListResponse>>;
+  readonly retireSeatMemory: (options: {
+    readonly organizationId: string;
+    readonly workflowId: string;
+    readonly seat: string;
+    readonly entryId: string;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SeatMemoryRetiredResponse>>;
   /** Makes a published version the one new tasks use; `version` is the workflow's, sent as If-Match. */
   readonly activateWorkflowVersion: (options: {
     readonly organizationId: string;
@@ -8968,6 +8977,28 @@ export function createBakeryApiClient({
             ...(options.limit === undefined ? {} : { limit: options.limit }),
           },
           { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async retireSeatMemory(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["seatMemory.retire"](
+          {
+            id: options.workflowId,
+            seat: options.seat,
+            entryId: options.entryId,
+          },
+          {
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
         );
         return { ok: true, data };
       } catch (error) {

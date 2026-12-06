@@ -9607,5 +9607,17 @@
   "library.seatMemory.moreFailed": "⟪More entries could not be loaded. Try Show more again.⟫",
   "tasks.run.memory.some": "⟪Given {given, number} of {total, number} {link}, newest first. Older ones didn't fit.⟫",
   "tasks.run.memory.all": "⟪{total, plural, one {Given the # {link}.} other {Given all # {link}.}}⟫",
-  "tasks.run.memory.link": "⟪{total, plural, one {memory entry} other {memory entries}}⟫"
+  "tasks.run.memory.link": "⟪{total, plural, one {memory entry} other {memory entries}}⟫",
+  "library.seatMemory.notAvailable": "⟪Not available⟫",
+  "library.seatMemory.hidden.deleted": "⟪Hidden: the file it came from was deleted.⟫",
+  "library.seatMemory.hidden.no_access": "⟪Hidden: you can't open the file it came from. Ask its owner for access.⟫",
+  "library.seatMemory.hidden.unknown": "⟪Hidden: Bakery can't tell where this came from.⟫",
+  "library.seatMemory.action": "⟪Action⟫",
+  "library.seatMemory.retire": "⟪Retire⟫",
+  "library.seatMemory.retireAsk": "⟪Later runs won't get this entry.⟫",
+  "library.seatMemory.retireConfirm": "⟪Retire entry⟫",
+  "library.seatMemory.retireKeep": "⟪Keep it⟫",
+  "library.seatMemory.retired": "⟪Entry retired. Later runs won't get it.⟫",
+  "library.seatMemory.retireFailed": "⟪Couldn't retire this entry. Try again.⟫",
+  "library.seatMemory.allRetired": "⟪No entries in use. When a run records something for this seat, it shows here.⟫"
 }

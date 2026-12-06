@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SeatMemoryEntry } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -13,9 +13,12 @@ import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LoadFailed, LoadingArea } from "../../shell/offline-read.tsx";
 import { relativeTime } from "../session-thread-model.ts";
+import { seatStepName } from "./memory-seats.ts";
 import type { MemorySeat } from "./memory-seats.ts";
+import { RetireEntry } from "./RetireEntry.tsx";
 
 const SECTION = '[data-testid="workflow-seat-memory"]';
+const RETIRED_LINE = "seat-memory-retired";
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
@@ -41,11 +44,14 @@ function Recorded({ at }: { readonly at: string }) {
 
 function SourceFile({ entry }: { readonly entry: SeatMemoryEntry }) {
   const say = useSay();
-  const { taskId, artifactName, versionNumber } = entry.source;
+  const { state, taskId, artifactName, versionNumber } = entry.source;
   if (
-    taskId === null || artifactName === null || versionNumber === null ||
-    entry.sourceArtifactId === null || entry.sourceArtifactVersionId === null
-  ) return null;
+    state !== "available" || taskId === null || artifactName === null ||
+    versionNumber === null || entry.sourceArtifactId === null ||
+    entry.sourceArtifactVersionId === null
+  ) {
+    return <UI.Text variant="muted">{say("notAvailable")}</UI.Text>;
+  }
   return (
     <RouterLink
       to="/tasks/$taskId/artifacts/$artifactId"
@@ -57,19 +63,29 @@ function SourceFile({ entry }: { readonly entry: SeatMemoryEntry }) {
   );
 }
 
-function SourceRun({ entry }: { readonly entry: SeatMemoryEntry }) {
+function SourceRun(
+  { entry, seats }: {
+    readonly entry: SeatMemoryEntry;
+    readonly seats: readonly MemorySeat[];
+  },
+) {
   const say = useSay();
-  if (entry.run === null || entry.source.taskId === null) return null;
+  const { translate } = useI18n();
+  const { taskId } = entry.source;
+  if (entry.run === null || taskId === null) return null;
   return (
     <UI.Text variant="muted">
       <RouterLink
         to="/tasks/$taskId"
-        params={{ taskId: entry.source.taskId }}
+        params={{ taskId }}
         search={entry.run.stepId === null
           ? {}
           : { at: `step:${entry.run.stepId}` }}
       >
-        {say("run", { run: entry.run.number, step: entry.run.stepName })}
+        {say("run", {
+          run: entry.run.number,
+          step: seatStepName(translate, seats, entry.run.stepName),
+        })}
       </RouterLink>
     </UI.Text>
   );
@@ -77,7 +93,13 @@ function SourceRun({ entry }: { readonly entry: SeatMemoryEntry }) {
 
 function EntryText({ entry }: { readonly entry: SeatMemoryEntry }) {
   const say = useSay();
-  if (entry.body === null) return null;
+  if (entry.body === null) {
+    return (
+      <UI.Text variant="muted">
+        {say(`hidden.${entry.source.state}`)}
+      </UI.Text>
+    );
+  }
   return (
     <UI.ExpandableText
       hideLabel={say("showLess")}
@@ -93,7 +115,19 @@ function EntryText({ entry }: { readonly entry: SeatMemoryEntry }) {
   );
 }
 
-function Entries({ rows }: { readonly rows: readonly SeatMemoryEntry[] }) {
+type Retiring = Readonly<{
+  workflowId: string;
+  seat: string;
+  onRetired: () => void;
+}>;
+
+function Entries(
+  { rows, seats, retiring }: {
+    readonly rows: readonly SeatMemoryEntry[];
+    readonly seats: readonly MemorySeat[];
+    readonly retiring: Retiring | null;
+  },
+) {
   const say = useSay();
   const phone = useShellViewport() === "phone";
   if (phone) {
@@ -111,10 +145,13 @@ function Entries({ rows }: { readonly rows: readonly SeatMemoryEntry[] }) {
               <UI.Text variant="muted">
                 <SourceFile entry={entry} />
               </UI.Text>
-              <SourceRun entry={entry} />
+              <SourceRun entry={entry} seats={seats} />
               <UI.Text variant="muted">
                 <Recorded at={entry.createdAt} />
               </UI.Text>
+              {retiring === null
+                ? null
+                : <RetireEntry {...retiring} entry={entry} />}
             </UI.Inline>
           </UI.Stack>
         ))}
@@ -139,7 +176,7 @@ function Entries({ rows }: { readonly rows: readonly SeatMemoryEntry[] }) {
           cell: (entry) => (
             <UI.Stack gap="none">
               <SourceFile entry={entry} />
-              <SourceRun entry={entry} />
+              <SourceRun entry={entry} seats={seats} />
             </UI.Stack>
           ),
         },
@@ -149,6 +186,14 @@ function Entries({ rows }: { readonly rows: readonly SeatMemoryEntry[] }) {
           nowrap: true,
           cell: (entry) => <Recorded at={entry.createdAt} />,
         },
+        ...(retiring === null ? [] : [{
+          id: "action",
+          header: say("action"),
+          width: "16rem",
+          cell: (entry: SeatMemoryEntry) => (
+            <RetireEntry {...retiring} entry={entry} />
+          ),
+        }]),
       ]}
       getRowAttributes={(entry) => ({ "data-memory-entry": entry.id })}
       getRowKey={(entry) => entry.id}
@@ -159,10 +204,13 @@ function Entries({ rows }: { readonly rows: readonly SeatMemoryEntry[] }) {
 }
 
 function SeatEntries(
-  { workflowId, seat, onLoaded }: {
+  { workflowId, seat, seats, canRetire, onLoaded, onRetired }: {
     readonly workflowId: string;
     readonly seat: string;
+    readonly seats: readonly MemorySeat[];
+    readonly canRetire: boolean;
     readonly onLoaded: () => void;
+    readonly onRetired: () => void;
   },
 ) {
   const api = useBakeryApi();
@@ -175,6 +223,10 @@ function SeatEntries(
   useEffect(() => {
     if (loaded) onLoaded();
   }, [loaded, onLoaded]);
+  const [retiredNow, setRetiredNow] = useState(0);
+  useEffect(() => {
+    if (retiredNow > 0) document.getElementById(RETIRED_LINE)?.focus();
+  }, [retiredNow]);
   if (list.data === undefined) {
     if (list.isError) {
       return (
@@ -204,7 +256,23 @@ function SeatEntries(
   }
   const first = list.data.pages[0]!;
   const rows = list.data.pages.flatMap((page) => page.items);
-  if (rows.length === 0) return <UI.Text>{say("empty")}</UI.Text>;
+  const retiredLine = retiredNow === 0
+    ? null
+    : (
+      <UI.Stack id={RETIRED_LINE} role="status" tabIndex={-1}>
+        <UI.Text>{say("retired")}</UI.Text>
+      </UI.Stack>
+    );
+  if (rows.length === 0 && !list.hasNextPage) {
+    return (
+      <UI.Stack gap="compact">
+        {retiredLine}
+        <UI.Text>
+          {say(first.totalRetired > 0 ? "allRetired" : "empty")}
+        </UI.Text>
+      </UI.Stack>
+    );
+  }
   return (
     <UI.Stack gap="compact">
       <UI.Text data-memory-count variant="muted">
@@ -213,7 +281,21 @@ function SeatEntries(
       {first.totalCurrent >= first.maxCurrent
         ? <UI.Text variant="muted">{say("full")}</UI.Text>
         : null}
-      <Entries rows={rows} />
+      {retiredLine}
+      <Entries
+        retiring={canRetire
+          ? {
+            workflowId,
+            seat,
+            onRetired: () => {
+              onRetired();
+              setRetiredNow((count) => count + 1);
+            },
+          }
+          : null}
+        rows={rows}
+        seats={seats}
+      />
       {list.isFetchNextPageError
         ? (
           <UI.InlineNotice role="alert" tone="error">
@@ -248,8 +330,9 @@ function seatLabels(seats: readonly MemorySeat[]) {
 }
 
 export function SeatMemorySection(
-  { workflowId, seats, asked, onPick }: {
+  { workflowId, seats, asked, canRetire, onPick }: {
     readonly workflowId: string;
+    readonly canRetire: boolean;
     readonly seats: readonly MemorySeat[];
     readonly asked: string | null;
     readonly onPick: (seat: string) => void;
@@ -264,7 +347,8 @@ export function SeatMemorySection(
     ),
   });
   const settled = counts.every((count) => !count.isPending);
-  const picked = seats.find((seat) => seat.key === asked) ??
+  const [retiredFrom, setRetiredFrom] = useState<string | null>(null);
+  const picked = seats.find((seat) => seat.key === (asked ?? retiredFrom)) ??
     (settled
       ? seats.find((_, index) =>
         (counts[index]?.data?.totalCurrent ?? 0) > 0
@@ -311,9 +395,12 @@ export function SeatMemorySection(
               width="short"
             />
             <SeatEntries
+              canRetire={canRetire}
               key={picked.key}
               onLoaded={scrollOnce}
+              onRetired={() => setRetiredFrom(picked.key)}
               seat={picked.key}
+              seats={seats}
               workflowId={workflowId}
             />
           </UI.Stack>

@@ -49,19 +49,40 @@ const entry = (n: number, over: Record<string, unknown> = {}) => ({
     artifactName: "plan.md",
     versionNumber: 3,
   },
-  run: { number: 12, stepName: "Review", stepId: uuid(21) },
+  run: { number: 12, stepName: "review", stepId: uuid(21) },
   ...over,
 });
 
 type Memory = {
   writer: readonly ReturnType<typeof entry>[];
+  reviewer?: readonly ReturnType<typeof entry>[];
+  hold?: Promise<void>;
   total?: number;
   failures?: number;
+  retireFailures?: number;
+  retired?: string[];
+  retiredBefore?: number;
   asked: string[];
 };
 
-async function open(page: Page, memory: Memory, path = PAGE) {
+const problem = {
+  type: "https://bakery.example/problems/test",
+  title: "INTERNAL_ERROR",
+  detail: "INTERNAL_ERROR",
+  status: 500,
+  code: "INTERNAL_ERROR",
+  retryable: false,
+};
+
+async function open(
+  page: Page,
+  memory: Memory,
+  path = PAGE,
+  role: "admin" | "developer" = "admin",
+) {
+  memory.retired ??= [];
   await libraryFixture(page, {
+    role,
     workflows: [{ ...WORKFLOW }],
     versions: [{
       id: uuid(1001),
@@ -74,7 +95,8 @@ async function open(page: Page, memory: Memory, path = PAGE) {
   });
   await page.route(
     (url) => /\/seats\/[^/]+\/memory$/.test(url.pathname),
-    (route) => {
+    async (route) => {
+      await memory.hold;
       const url = new URL(route.request().url());
       const seat = decodeURIComponent(url.pathname.split("/").at(-2)!);
       const limit = Number(url.searchParams.get("limit") ?? 25);
@@ -86,26 +108,51 @@ async function open(page: Page, memory: Memory, path = PAGE) {
           status: 500,
           contentType: "application/problem+json",
           body: JSON.stringify({
-            type: "https://bakery.example/problems/test",
-            title: "INTERNAL_ERROR",
-            detail: "INTERNAL_ERROR",
-            status: 500,
-            code: "INTERNAL_ERROR",
-            retryable: false,
+            ...problem,
             requestId: crypto.randomUUID(),
             traceId: crypto.randomUUID(),
           }),
         });
       }
-      const all = seat === "team.writer" ? memory.writer : [];
+      const writer = seat === "team.writer";
+      const all = ((writer ? memory.writer : memory.reviewer) ?? [])
+        .filter((item) => !memory.retired!.includes(item.id));
       return route.fulfill({
         json: {
           items: all.slice(from, from + limit),
           nextCursor: from + limit < all.length ? String(from + limit) : null,
-          totalCurrent: seat === "team.writer" ? memory.total ?? all.length : 0,
-          totalRetired: 0,
+          totalCurrent: writer && memory.total !== undefined
+            ? memory.total - memory.retired!.length
+            : all.length,
+          totalRetired: writer
+            ? (memory.retiredBefore ?? 0) + memory.retired!.length
+            : 0,
           maxCurrent: 100,
         },
+      });
+    },
+  );
+  await page.route(
+    (url) => /\/seats\/[^/]+\/memory\/[^/]+\/retire$/.test(url.pathname),
+    (route) => {
+      expect(route.request().method()).toBe("POST");
+      const id = new URL(route.request().url()).pathname.split("/").at(-2)!;
+      if ((memory.retireFailures ?? 0) > 0) {
+        memory.retireFailures! -= 1;
+        return route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            ...problem,
+            requestId: crypto.randomUUID(),
+            traceId: crypto.randomUUID(),
+          }),
+        });
+      }
+      memory.retired!.push(id);
+      return route.fulfill({
+        json: [...memory.writer, ...memory.reviewer ?? []]
+          .find((item) => item.id === id),
       });
     },
   );
@@ -139,6 +186,7 @@ test.describe("seat memory on the workflow page (#423)", () => {
     await expect(first.getByRole("link", { name: "Run 12 · Review" }))
       .toBeVisible();
     await expect(first.locator("time")).toHaveAttribute("title", /2026/);
+    await still(page, "seat-memory-collapsed", section(page));
     await first.getByRole("button", { name: /^Show all/ }).click();
     await expect(first.getByRole("button", { name: "Show less" }))
       .toHaveAttribute("aria-expanded", "true");
@@ -172,6 +220,7 @@ test.describe("seat memory on the workflow page (#423)", () => {
       "Memory is full. Each new entry replaces the oldest.",
     );
     await expect(rows(page)).toHaveCount(20);
+    await still(page, "seat-memory-full", section(page));
     await section(page).getByRole("button", { name: "Show more" }).click();
     await expect(rows(page)).toHaveCount(25);
     await expect(section(page).getByRole("button", { name: "Show more" }))
@@ -184,6 +233,146 @@ test.describe("seat memory on the workflow page (#423)", () => {
     await expect(picker(page)).toHaveValue("team.reviewer");
     await expect(section(page)).toContainText("No memory yet.");
     await expect(section(page)).toBeInViewport();
+  });
+
+  test("a team turn is named as the run page names it", async ({ page }) => {
+    const writer = [
+      entry(1, {
+        run: { number: 12, stepName: "team@2.writer", stepId: uuid(21) },
+      }),
+    ];
+    await open(page, { writer, asked: [] });
+    await expect(
+      rows(page).first().getByRole("link", {
+        name: "Run 12 · Writer · turn 2",
+      }),
+    ).toBeVisible();
+    await expect(section(page)).not.toContainText("@");
+  });
+
+  test("an entry whose source is hidden says why and shows no file", async ({ page }) => {
+    const hidden = {
+      body: null,
+      source: {
+        taskId: null,
+        artifactName: null,
+        versionNumber: null,
+      },
+      run: null,
+    };
+    const writer = [
+      entry(1, {
+        body: null,
+        source: {
+          state: "deleted",
+          taskId: uuid(12),
+          artifactName: null,
+          versionNumber: null,
+        },
+      }),
+      entry(2, { ...hidden, source: { ...hidden.source, state: "no_access" } }),
+      entry(3, { ...hidden, source: { ...hidden.source, state: "unknown" } }),
+    ];
+    await open(page, { writer, asked: [] });
+    await expect(rows(page).nth(0)).toContainText(
+      "Hidden: the file it came from was deleted.",
+    );
+    await expect(rows(page).nth(1)).toContainText(
+      "Hidden: you can't open the file it came from. Ask its owner for access.",
+    );
+    await expect(rows(page).nth(2)).toContainText(
+      "Hidden: Bakery can't tell where this came from.",
+    );
+    for (const index of [0, 1, 2]) {
+      await expect(rows(page).nth(index)).toContainText("Not available");
+      await expect(
+        rows(page).nth(index).getByRole("button", { name: "Retire" }),
+      ).toBeVisible();
+    }
+    await expect(
+      rows(page).nth(0).getByRole("link", { name: "Run 12 · Review" }),
+    ).toBeVisible();
+    await expect(rows(page).nth(1).getByRole("link")).toHaveCount(0);
+    await still(page, "seat-memory-hidden", section(page));
+  });
+
+  test("retiring asks once, then the entry leaves and the count drops", async ({ page }) => {
+    const memory: Memory = { writer: many(2), retireFailures: 1, asked: [] };
+    await open(page, memory);
+    const first = rows(page).first();
+    await first.getByRole("button", { name: "Retire", exact: true }).click();
+    await expect(first).toContainText("Later runs won't get this entry.");
+    await expect(first.getByRole("button", { name: "Keep it" })).toBeFocused();
+    await first.getByRole("button", { name: "Keep it" }).click();
+    await expect(first).not.toContainText("Later runs won't get this entry.");
+    await expect(first.getByRole("button", { name: "Retire", exact: true }))
+      .toBeFocused();
+    expect(memory.retired).toEqual([]);
+    await first.getByRole("button", { name: "Retire", exact: true }).click();
+    await still(page, "seat-memory-retire-ask", section(page));
+    await first.getByRole("button", { name: "Retire entry" }).click();
+    await expect(first).toContainText("Couldn't retire this entry. Try again.");
+    await expect(rows(page)).toHaveCount(2);
+    await still(page, "seat-memory-retire-failed", section(page));
+    const reads = Promise.withResolvers<void>();
+    memory.hold = reads.promise;
+    await first.getByRole("button", { name: "Retire entry" }).click();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(section(page)).toContainText("1 of 100 entries");
+    reads.resolve();
+    const done = section(page).getByRole("status").filter({
+      hasText: "Entry retired. Later runs won't get it.",
+    });
+    await expect(done).toBeVisible();
+    await expect(page.locator("#seat-memory-retired")).toBeFocused();
+    await expect(picker(page).locator("option").first()).toHaveText(
+      "Writer (1)",
+    );
+    await still(page, "seat-memory-retired", section(page));
+    await rows(page).first().getByRole("button", {
+      name: "Retire",
+      exact: true,
+    }).click();
+    await rows(page).first().getByRole("button", { name: "Retire entry" })
+      .click();
+    await expect(section(page)).toContainText(
+      "No entries in use. When a run records something for this seat, it shows here.",
+    );
+    await still(page, "seat-memory-all-retired", section(page));
+  });
+
+  test("retiring a seat's last entry keeps that seat on screen", async ({ page }) => {
+    await open(page, {
+      writer: many(1),
+      reviewer: [entry(9, { seat: "team.reviewer" })],
+      asked: [],
+    });
+    await expect(picker(page)).toHaveValue("team.writer");
+    await rows(page).first().getByRole("button", {
+      name: "Retire",
+      exact: true,
+    }).click();
+    await rows(page).first().getByRole("button", { name: "Retire entry" })
+      .click();
+    await expect(section(page)).toContainText("No entries in use.");
+    await expect(page.locator("#seat-memory-retired")).toBeFocused();
+    await expect(picker(page).locator("option").first()).toHaveText(
+      "Writer (0)",
+    );
+    await expect(picker(page)).toHaveValue("team.writer");
+  });
+
+  test("a seat whose entries were all retired earlier says none are in use", async ({ page }) => {
+    await open(page, { writer: [], retiredBefore: 3, asked: [] });
+    await expect(section(page)).toContainText("No entries in use.");
+  });
+
+  test("someone who can't edit the workflow sees no Retire control", async ({ page }) => {
+    await open(page, { writer: many(2), asked: [] }, PAGE, "developer");
+    await expect(rows(page)).toHaveCount(2);
+    await expect(section(page).getByRole("button", { name: "Retire" }))
+      .toHaveCount(0);
+    await expect(section(page)).not.toContainText("Action");
   });
 
   test("a failed read says so and can be tried again", async ({ page }) => {

@@ -1,3 +1,4 @@
+import { loopedStep, stepTitle } from "../task-timeline.ts";
 import { withKind } from "./workflow-tree.ts";
 
 export type MemorySeat = Readonly<{
@@ -72,4 +73,17 @@ function seatsOfNodes(
 
 export function memorySeatsOf(definition: unknown): readonly MemorySeat[] {
   return seatsOfNodes(record(definition).steps, []);
+}
+
+export function seatStepName(
+  t: Parameters<typeof stepTitle>[0],
+  seats: readonly MemorySeat[],
+  stepKey: string,
+): string {
+  const looped = loopedStep(stepKey);
+  const placed = stepKey.replace(/@\d+/g, "");
+  const seat = seats.find((candidate) => candidate.key === placed);
+  return looped !== null && seat !== undefined
+    ? t("tasks.run.step.turn", { seat: seat.name, turn: looped.pass })
+    : stepTitle(t, { stepKey });
 }
