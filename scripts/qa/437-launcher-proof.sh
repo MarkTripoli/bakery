@@ -141,12 +141,12 @@ step_launcher() {
   record_unit "$unit"
   printf '%s' '{"path":"/dev/null","sizeBytes":0}' >"$outdir/frame.json"
 
-  # The launcher runs under a deno parent, because that is the only parent it
+  # The launcher runs under a node parent, because that is the only parent it
   # will accept: a shell would get exit 70 and prove nothing about the sandbox.
   # The unit is sampled WHILE it runs, because systemd removes a transient unit
   # that exits successfully -- asking afterwards returns default values, which is
   # how a proof can report MemoryMax=infinity and look finished.
-  deno run -A "$repo/scripts/qa/437-launcher-under-deno.ts" "$id" \
+  node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$repo/scripts/qa/437-launcher-under-node.ts" "$id" \
     "$outdir/frame.json" "$outdir/launcher" \
     >"$outdir/launcher-run.txt" 2>&1 &
   local runner=$!
@@ -247,15 +247,16 @@ step_launcher() {
 run_victim() {
   local mode=$1 seconds=${2:-120} spool=${3:-} grant=${4:-grant}
   local outside=${5:-} suffix=${6:-} id unit runtime wargs
-  local write_flag="--deny-write" grant_prop=""
-  # The worker that reads a spool must be ALLOWED to write it, or Deno refuses
+  local grant_prop=""
+  local -a permission_flags=("--allow-fs-read=$repo")
+  # The worker that reads a spool must be ALLOWED to write it, or node refuses
   # the write itself and the step proves the permission flag rather than the
   # mount. The mount is what must refuse.
   if [ "$mode" = "spool" ]; then
-    # Both paths, so Deno's own permission can never be the thing that refuses:
+    # Both paths, so node's own permission can never be the thing that refuses:
     # the only difference between the spool and the path outside it is the mount.
-    write_flag="--allow-write=$spool"
-    [ -n "$outside" ] && write_flag="--allow-write=$spool,$outside"
+    permission_flags+=("--allow-fs-read=$spool" "--allow-fs-write=$spool")
+    [ -n "$outside" ] && permission_flags+=("--allow-fs-write=$outside")
   fi
   # Word-split on purpose, and safe because the directory is one this script
   # made under the runtime directory: no spaces, no globbing characters.
@@ -296,7 +297,7 @@ run_victim() {
     --property=TemporaryFileSystem=/tmp:ro \
     --property=InaccessiblePaths=/var/tmp \
     $grant_prop \
-    deno run --allow-read --allow-net "$write_flag" "$victim" $wargs \
+    node --permission "${permission_flags[@]}" "$victim" $wargs \
     >"$outdir/victim-$mode$suffix-stdout.txt" 2>"$outdir/victim-$mode$suffix-stderr.txt"
   local code=$?
   {
@@ -394,7 +395,7 @@ say "## step 5: the unit reads the spool and cannot write it"
 # how a blob whose store cannot hand over a path gets described. Three claims:
 # the unit can read it (or a healthy file reports an unreadable one), it cannot
 # write it (or a sandboxed process edits what it reads), and the refusal is the
-# MOUNT rather than a dropped Deno permission -- a worker without --allow-write
+# MOUNT rather than a dropped node permission -- a worker without --allow-fs-write
 # would refuse the write on a fully writable directory, which proves nothing.
 #
 # The directory lives under the runtime directory: outside /tmp, /var/tmp and
@@ -412,8 +413,8 @@ printf 'probe-fixture-bytes\n' >"$spool_dir/probe-fixture.blob"
 # The control, unsandboxed: the same worker, the same flags, the same directory.
 # It must read the fixture AND write beside it. Without this, a "write-refused"
 # line from the sandboxed run means whatever the reader assumes it means.
-control=$(deno run --allow-read --allow-net "--allow-write=$spool_dir" \
-  "$victim" spool "$spool_dir" 2>&1)
+control=$(node --permission "--allow-fs-read=$repo" "--allow-fs-read=$spool_dir" \
+  "--allow-fs-write=$spool_dir" "$victim" spool "$spool_dir" 2>&1)
 say "control (no sandbox) said:"
 printf '%s\n' "$control" | sed 's/^/  /' | tee -a "$summary"
 if printf '%s' "$control" | grep -q "^spool: read " &&
@@ -485,7 +486,7 @@ fi
 spool_frame="$outdir/spool-frame.json"
 printf '{"path":"%s","sizeBytes":20}' "$spool_dir/probe-fixture.blob" \
   >"$spool_frame"
-deno run -A "$here/437-launcher-under-deno.ts" "$(uuidgen | tr 'A-Z' 'a-z')" \
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$here/437-launcher-under-node.ts" "$(uuidgen | tr 'A-Z' 'a-z')" \
   "$spool_frame" "$outdir/launcher-spool" "--spool-dir=$spool_dir" \
   >"$outdir/launcher-spool-console.txt" 2>&1
 launcher_spool_code=$?
@@ -530,7 +531,7 @@ say "## step 6: both seals answer, through the real launcher"
 worker="$repo/apps/server/src/modules/knowledge/probe-worker.ts"
 for seal in network filesystem; do
   printf '{"selfTest":"%s"}' "$seal" >"$outdir/selftest-$seal.json"
-  deno run -A "$here/437-launcher-under-deno.ts" "$(uuidgen | tr 'A-Z' 'a-z')" \
+  node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$here/437-launcher-under-node.ts" "$(uuidgen | tr 'A-Z' 'a-z')" \
     "$outdir/selftest-$seal.json" "$outdir/selftest-$seal" \
     >"$outdir/selftest-$seal-console.txt" 2>&1
   seal_code=$?
@@ -540,19 +541,20 @@ for seal in network filesystem; do
 
   # The control: the same worker, the same frame, the one permission the
   # question needs, and no sandbox. It must answer "yes", or the sandboxed "no"
-  # is Deno's permission check rather than the unit.
+  # is node's permission check rather than the unit.
   if [ "$seal" = "network" ]; then
-    control_out=$(printf '{"selfTest":"network"}' | deno run --cached-only \
-      --no-prompt --deny-import --frozen "--allow-net=1.1.1.1:443" "$worker" 2>&1)
+    control_out=$(printf '{"selfTest":"network"}' | node --permission \
+      "--allow-fs-read=$repo" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+      "$worker" 2>&1)
     want='"reachable":true'
     sealed='"reachable":false'
   else
     control_dir="$runtime_dir/bakery-canary-control-$$"
     mkdir -m 700 "$control_dir"
     control_out=$(cd "$control_dir" && printf '{"selfTest":"filesystem"}' |
-      deno run --cached-only --no-prompt --deny-import --frozen \
-        "--allow-write=$control_dir/.bakery-probe-filesystem-self-test" \
-        "$worker" 2>&1)
+      node --permission "--allow-fs-read=$repo" \
+        "--allow-fs-write=$control_dir/.bakery-probe-filesystem-self-test" \
+        --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$worker" 2>&1)
     rm -rf "$control_dir"
     want='"writable":true'
     sealed='"writable":false'
@@ -564,7 +566,7 @@ for seal in network filesystem; do
   else
     record "step-6 the $seal control can answer yes without a sandbox" 1
   fi
-  # A "no" that is Deno's own permission error is not a seal, and must not be
+  # A "no" that is node's own permission error is not a seal, and must not be
   # recorded as one.
   if printf '%s' "$seal_out" | grep -q '"detail":"NotCapable"'; then
     record "step-6 the $seal seal holds (the worker lacked the permission)" 1
