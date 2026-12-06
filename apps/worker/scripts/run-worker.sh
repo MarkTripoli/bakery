@@ -69,6 +69,14 @@ for path in "${write_paths[@]}"; do
 done
 common+=("${environment_flags[@]}" --env BAKERY_WORKER_NET_ALLOW)
 
+if [[ "${1:-}" == --print-plan ]]; then
+  printf '%s\n' \
+    "BAKERY_WORKER_NET_ALLOW=${worker_grants[2]}" \
+    "${launcher}" "${common[@]}" -- "${node_command}" \
+    --import ./src/net-guard-bootstrap.ts src/main.ts
+  exit 0
+fi
+
 export BAKERY_WORKER_NET_ALLOW="${worker_grants[2]}"
 
 "${launcher}" "${common[@]}" -- "${node_command}" scripts/install-stdio-programs.ts
