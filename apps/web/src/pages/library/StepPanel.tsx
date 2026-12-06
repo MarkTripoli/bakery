@@ -11,6 +11,9 @@ import {
 import { NotifyPanelBody, type NotifyPanelProps } from "./NotifyPanel.tsx";
 import { StartPanelBody, type StartPanelProps } from "./StartPanel.tsx";
 import { TaskPanelBody, type TaskPanelProps } from "./TaskPanel.tsx";
+import { SeatEditor } from "./SeatEditor.tsx";
+import type { SeatCatalog } from "./seat-catalog.ts";
+import type { SeatFill, SeatProblem } from "./seat-call.ts";
 import type { TeamExitRow, TeamSeatRow } from "./team-route.ts";
 
 /**
@@ -112,6 +115,7 @@ export type PanelTarget =
     readonly seats: readonly TeamSeatRow[];
     readonly exits: readonly TeamExitRow[];
     readonly limits: readonly string[];
+    readonly edit?: TeamSeatEdit | undefined;
   }
   | {
     readonly kind: "codeOnly";
@@ -887,6 +891,12 @@ function SkillRow(
   );
 }
 
+export type TeamSeatEdit = {
+  readonly catalog: SeatCatalog;
+  readonly problems: ReadonlyMap<string, readonly SeatProblem[]>;
+  readonly onSave: (seat: TeamSeatRow, fill: SeatFill) => void;
+};
+
 export function TeamPanelBody(
   { target, canViewCode }: {
     readonly target: Extract<PanelTarget, { readonly kind: "team" }>;
@@ -895,6 +905,10 @@ export function TeamPanelBody(
 ) {
   const { translate } = useI18n();
   const say = (key: string) => translate(key as never);
+  const [open, setOpen] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const edit = target.edit;
+  const opened = target.seats.find((row) => row.id === open);
   return (
     <UI.Stack gap="standard" data-team-panel="true">
       <UI.Stack gap="compact">
@@ -960,11 +974,53 @@ export function TeamPanelBody(
               header: say("library.editor.team.panel.handsTo"),
               cell: (row) => row.handsTo,
             },
+            ...(edit === undefined ? [] : [{
+              id: "edit",
+              header: say("library.editor.seat.edit"),
+              align: "end" as const,
+              cell: (row: TeamSeatRow) => (
+                <UI.Button
+                  aria-label={translate(
+                    "library.editor.seat.editLabel" as never,
+                    { seat: row.seat } as never,
+                  )}
+                  onClick={() => {
+                    setSaved(null);
+                    setOpen(row.id);
+                  }}
+                  variant="quiet"
+                >
+                  {say("library.editor.seat.edit")}
+                </UI.Button>
+              ),
+            }]),
           ]}
           getRowAttributes={(row) => ({ "data-seat": row.id })}
           getRowKey={(row) => row.id}
           rows={[...target.seats]}
         />
+        {edit === undefined || opened === undefined ? null : (
+          <SeatEditor
+            catalog={edit.catalog}
+            key={opened.id}
+            onCancel={() => setOpen(null)}
+            onSave={(fill) => {
+              edit.onSave(opened, fill);
+              setOpen(null);
+              setSaved(
+                translate(
+                  "library.editor.seat.saved" as never,
+                  { seat: opened.seat } as never,
+                ),
+              );
+            }}
+            problems={edit.problems.get(opened.id) ?? []}
+            seat={opened}
+          />
+        )}
+        {saved === null
+          ? null
+          : <UI.Text role="status" variant="muted">{saved}</UI.Text>}
       </UI.Stack>
       <UI.Stack gap="compact">
         <UI.Text variant="strong">
