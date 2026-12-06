@@ -794,6 +794,7 @@ export function createEventsSocketHandler(
       try {
         upgraded = upgradeWebSocket(request, {
           idleTimeout: limits.idleTimeoutSeconds,
+          maxPayload: limits.maxFrameBytes + 1,
           ...desktopSocketUpgrade(request.headers),
         });
       } catch (cause) {
