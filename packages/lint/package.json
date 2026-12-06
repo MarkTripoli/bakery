@@ -1,0 +1,21 @@
+{
+  "name": "@bakery/lint",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "version": "0.0.0",
+  "exports": {
+    ".": "./src/eslint-plugin.ts",
+    "./run-plugin": "./src/run-plugin.ts"
+  },
+  "scripts": {
+    "typecheck": "deno check src/eslint-plugin.ts src/run-plugin.ts"
+  },
+  "dependencies": {
+    "@typescript-eslint/parser": "8.74.0",
+    "eslint": "10.16.0"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}
