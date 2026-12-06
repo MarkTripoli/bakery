@@ -1,8 +1,8 @@
 /**
  * Seeds the usage rows the Usage page stills need.
  *
- *   deno run -A scripts/evidence/usage-page/seed.ts usage
- *   deno run -A scripts/evidence/usage-page/seed.ts clear
+ *   node scripts/evidence/usage-page/seed.ts usage
+ *   node scripts/evidence/usage-page/seed.ts clear
  *
  * `usage` writes one installation budget account for the current period, one
  * settled reservation and two usage records: one whose cost the provider
@@ -21,6 +21,7 @@
  * Environment: the stack's env file (DATABASE_URL and the rest of the server's
  * auth environment). Source it first: `set -a; . ./.env.<project>; set +a`.
  */
+import process from "node:process";
 import { readDatabaseConfig, readEnvironmentSnapshot } from "@bakery/config";
 import {
   closePgDatabase,
@@ -30,7 +31,7 @@ import {
 /** Markers, so `clear` removes this seed's rows and nobody else's. */
 const MARKER = "usage-page-evidence";
 
-const mode = Deno.args[0] ?? "usage";
+const mode = process.argv.slice(2)[0] ?? "usage";
 if (mode !== "usage" && mode !== "clear") {
   throw new Error(`unknown seed mode ${mode}`);
 }
@@ -41,7 +42,7 @@ const databaseConfig = readDatabaseConfig(
 );
 const pg = openPgDatabase(databaseConfig.url);
 
-async function q<T = Record<string, unknown>>(
+async function q<T extends Record<string, unknown> = Record<string, unknown>>(
   sql: string,
   values: unknown[] = [],
 ): Promise<T[]> {
