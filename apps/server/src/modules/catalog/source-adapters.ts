@@ -1,4 +1,10 @@
+import { lstat, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";
+import type { SpawnedChild } from "@bakery/config/process";
 import {
+  fixedLauncherCommand,
   gitLauncherArgs,
   MAX_FETCH_BLOB_OBJECTS,
   SERVER_GIT_LAUNCHER,
@@ -510,15 +516,11 @@ export function createPinnedHttpSourceFetch(
 
 const GIT_STOP_GRACE_MS = 2_000;
 
-function signal(child: Deno.ChildProcess, name: Deno.Signal): void {
-  try {
-    child.kill(name);
-  } catch (error) {
-    if (!(error instanceof TypeError)) throw error;
-  }
+function signal(child: SpawnedChild, name: NodeJS.Signals): void {
+  child.kill(name);
 }
 
-async function killAndReap(child: Deno.ChildProcess): Promise<void> {
+async function killAndReap(child: SpawnedChild): Promise<void> {
   signal(child, "SIGTERM");
   let grace: ReturnType<typeof setTimeout> | undefined;
   const stopped = await Promise.race([
@@ -535,12 +537,12 @@ async function killAndReap(child: Deno.ChildProcess): Promise<void> {
 
 const productionGitRunner: GitCommandRunner = {
   async run(invocation) {
-    let child: Deno.ChildProcess;
+    let child: SpawnedChild;
     try {
       // Never /usr/bin/git itself: the fixed launcher re-validates the
       // invocation, chooses the allowed protocols from the URL and sets git's
       // clean environment (the invocation's env is what the launcher pins).
-      child = new Deno.Command(SERVER_GIT_LAUNCHER, {
+      child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
         args: gitLauncherArgs(invocation.cwd, invocation.args),
         cwd: invocation.cwd,
         clearEnv: true,
@@ -1127,8 +1129,8 @@ class DefaultSkillSourceAdapter implements SkillSourceAdapter {
 const productionDependencies: SkillSourceAdapterDependencies = Object.freeze({
   httpFetch: createPinnedHttpSourceFetch(nodeResolver),
   gitRunner: productionGitRunner,
-  makeTempDirectory: () => Deno.makeTempDir({ prefix: "bakery-skill-source-" }),
-  removeDirectory: (path) => Deno.remove(path, { recursive: true }),
+  makeTempDirectory: () => mkdtemp(join(tmpdir(), "bakery-skill-source-")),
+  removeDirectory: (path) => rm(path, { recursive: true }),
   allowInsecureLoopback: false,
   resolveHost: nodeResolver,
   publicAddressesOnly: true,
@@ -1136,12 +1138,11 @@ const productionDependencies: SkillSourceAdapterDependencies = Object.freeze({
 });
 
 async function ensurePrivateScratchDirectory(path: string): Promise<void> {
-  await Deno.mkdir(path, { recursive: true, mode: 0o700 });
-  const stat = await Deno.lstat(path);
+  await mkdir(path, { recursive: true, mode: 0o700 });
+  const stat = await lstat(path);
   if (
-    stat.isSymlink || !stat.isDirectory || stat.uid === null ||
-    stat.uid !== Deno.uid() || stat.mode === null ||
-    (stat.mode & 0o777) !== 0o700
+    stat.isSymbolicLink() || !stat.isDirectory() ||
+    stat.uid !== process.getuid?.() || (stat.mode & 0o777) !== 0o700
   ) {
     fail("SOURCE_UNAVAILABLE");
   }
@@ -1167,10 +1168,7 @@ export function createSkillSourceAdapter(
     ...productionDependencies,
     makeTempDirectory: async () => {
       const scratchRoot = await prepareSkillSourceScratch(skillFileRoot);
-      return await Deno.makeTempDir({
-        dir: scratchRoot,
-        prefix: "fetch-",
-      });
+      return await mkdtemp(join(scratchRoot, "fetch-"));
     },
   });
 }

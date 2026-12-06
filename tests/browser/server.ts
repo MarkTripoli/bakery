@@ -1,5 +1,6 @@
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
 import { registerOAuthClient } from "../../apps/server/src/modules/auth/oauth-clients.ts";
+import { serve } from "../../apps/server/src/platform/http-serve.ts";
 import {
   cleanupAuthFixture,
   nextClientEnv,
@@ -238,12 +239,11 @@ try {
   // spec's `/sign-in/*` calls in the same rate-limit bucket; the browser
   // lane exercises the UI flow, not the limiter, so give each request its
   // own synthetic client instead (`tests/security/...` covers the limiter).
-  const server = Deno.serve({
+  const server = await serve({
     // The page origin is `localhost`; bind the loopback IP explicitly so the
     // listener does not depend on how `localhost` resolves on this host.
     hostname: "127.0.0.1",
     port,
-    onListen: () => {},
   }, (request) => fixture.app.fetch(request, nextClientEnv()));
   let shutdownPromise: Promise<void> | undefined;
   const shutdown = () =>

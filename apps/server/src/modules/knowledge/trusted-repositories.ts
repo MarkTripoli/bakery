@@ -1,3 +1,4 @@
+import { readEnvironmentSnapshot } from "@bakery/config";
 import { isUuid } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
@@ -225,7 +226,9 @@ function parseOperatorConfig(candidate: unknown): OperatorConfig {
 }
 
 function readEnvironmentConfig(): unknown {
-  const encoded = Deno.env.get(TRUSTED_REPOSITORIES_ENV);
+  const encoded = readEnvironmentSnapshot([TRUSTED_REPOSITORIES_ENV])[
+    TRUSTED_REPOSITORIES_ENV
+  ];
   if (encoded === undefined) return undefined;
   if (new TextEncoder().encode(encoded).byteLength > MAX_CONFIG_BYTES) {
     refuse("DEPENDENCY_UNAVAILABLE");

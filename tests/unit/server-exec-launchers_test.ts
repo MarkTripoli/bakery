@@ -3,6 +3,7 @@ import {
   SYSTEMD_UNIT_PROPERTIES,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import {
+  SERVER_DISPATCH_LAUNCHER,
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
   SERVER_GIT_LAUNCHER,
   systemdLauncherArgs,
@@ -17,24 +18,47 @@ function commandsOf(script: string): string {
     .join("\n");
 }
 
+const draftLauncher = await import(
+  new URL("../../infra/server-exec/draft-systemd.mjs", import.meta.url).href
+);
+const gitLauncher = await import(
+  new URL("../../infra/server-exec/git.mjs", import.meta.url).href
+);
+const oid = "a".repeat(40);
+
+type DraftHost = Record<string, (...args: string[]) => unknown>;
+
+function draftHost(overrides: DraftHost = {}): DraftHost {
+  return {
+    uid: () => 1000,
+    executable: () => true,
+    parentExecutable: () => "/opt/node/bin/node",
+    repositoryRoot: () => "/repo",
+    isFile: () => true,
+    realDirectory: (path: string) => `${path}.real`,
+    ...overrides,
+  };
+}
+
+function runPlan(overrides: DraftHost = {}) {
+  return draftLauncher.draftSystemdPlan(
+    ["run", uuid, "7"],
+    draftHost(overrides),
+  );
+}
+
 Deno.test("the systemd draft launcher pins the server's unit properties", async () => {
-  const script = await Deno.readTextFile(SERVER_DRAFT_SYSTEMD_LAUNCHER);
-  const commands = commandsOf(script);
-  const fixed = SYSTEMD_UNIT_PROPERTIES.filter((property) =>
-    !property.startsWith("--property=RuntimeMaxSec=")
+  const plan = runPlan();
+  assertEquals(plan.command, "/usr/bin/systemd-run");
+  const properties = plan.args.filter((arg: string) =>
+    arg.startsWith("--property=")
   );
-  for (const property of fixed) {
-    assert(commands.includes(` ${property} \\`), property);
+  for (const property of SYSTEMD_UNIT_PROPERTIES) {
+    assert(properties.includes(property), property);
   }
-  assert(commands.includes('"--property=RuntimeMaxSec=${runtime_seconds}s"'));
-  // Only the `run` operation sets unit properties.
-  const run = commands.slice(
-    commands.indexOf("  run)"),
-    commands.indexOf("\n    ;;", commands.indexOf("  run)")),
-  );
-  // The fixed list plus RuntimeMaxSec, which the server passes per call.
+  assert(properties.includes("--property=RuntimeMaxSec=7s"));
   assertEquals(
-    run.match(/--property=/g)?.length,
+    properties.length,
     SYSTEMD_UNIT_PROPERTIES.length + 1,
     "the launcher sets a property the server does not",
   );
@@ -44,47 +68,138 @@ Deno.test("the systemd draft launcher pins the server's unit properties", async 
     ),
     false,
   );
-  // The worker gets the same flags as the server's own systemd arguments.
+  const knowledge = "/repo/apps/server/src/modules/knowledge";
+  const worker = `${knowledge}/draft-import-worker.ts`;
+  const loroLink = "/repo/apps/server/node_modules/loro-crdt";
+  const boundaryAt = plan.args.indexOf("/repo/infra/exec-boundary/launch.sh");
+  assertEquals(plan.args.slice(boundaryAt, boundaryAt + 5), [
+    "/repo/infra/exec-boundary/launch.sh",
+    "--ro-root",
+    "--hostname",
+    "bakery-draft-worker",
+    "--",
+  ]);
+  assertEquals(plan.args.indexOf("/opt/node/bin/node"), boundaryAt + 5);
+  assertEquals(plan.args.slice(plan.args.indexOf("/opt/node/bin/node")), [
+    "/opt/node/bin/node",
+    "--permission",
+    `--allow-fs-read=${worker}`,
+    `--allow-fs-read=${knowledge}/drafts.ts`,
+    `--allow-fs-read=${loroLink}`,
+    `--allow-fs-read=${loroLink}.real`,
+    worker,
+  ]);
+  assertEquals(plan.env, {
+    XDG_RUNTIME_DIR: "/run/user/1000",
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/1000/bus",
+    LC_ALL: "C",
+  });
+  for (const operation of ["kill", "stop", "reset-failed", "journal"]) {
+    const other = draftLauncher.draftSystemdPlan(
+      [operation, uuid],
+      draftHost(),
+    );
+    assert(
+      !other.args.some((arg: string) => arg.startsWith("--property=Memory")),
+      operation,
+    );
+  }
+  const source = await Deno.readTextFile(SERVER_DRAFT_SYSTEMD_LAUNCHER);
   assert(
-    commands.includes(
-      '"$deno" run --cached-only --no-prompt --deny-import --frozen "$worker"',
-    ),
+    !/--allow-(?!fs-read=)|eval|shell\s*:|execSync|execFile/.test(source),
+    "a permission beyond reading the worker's files, an eval or a shell",
   );
-  // Caller argv never reaches a tool: "$@" appears only in user_exec, whose
-  // arguments are this script's own fixed command lines.
-  assert(!/--allow-|eval|\$\*/.test(commands), "a permission or eval");
-  assertEquals(
-    commands.split("\n").filter((line) => line.includes('"$@"')),
-    ['    DBUS_SESSION_BUS_ADDRESS="$bus" LC_ALL=C "$@"'],
-  );
+  assertEquals(source.match(/\bspawn\(/g)?.length, 1);
   for (const path of [SERVER_DRAFT_SYSTEMD_LAUNCHER, SERVER_GIT_LAUNCHER]) {
     assert(((await Deno.stat(path)).mode! & 0o111) !== 0, path);
   }
 });
 
-Deno.test("the git launcher bounds every local read with a 256 MiB address-space limit", async () => {
-  // This limit is what stops a hostile repository from making git allocate
-  // without bound; it moved here from repository-inspect.ts.
-  const commands = commandsOf(await Deno.readTextFile(SERVER_GIT_LAUNCHER));
-  const local = commands.slice(
-    commands.indexOf("local_git() {"),
-    commands.indexOf("\n}", commands.indexOf("local_git() {")),
-  );
-  assert(
-    local.includes("/usr/bin/prlimit --as=268435456:268435456 -- \\"),
-    "local_git lost its address-space limit",
-  );
-  assert(
-    local.indexOf("/usr/bin/prlimit") < local.indexOf("/usr/bin/git "),
-    "the limit must wrap git",
-  );
-  // Every local operation goes through local_git; only fetch runs git
-  // directly (network reads are bounded by depth=1 and blob:none).
+Deno.test("the systemd draft launcher runs the worker only under a Node parent, with systemd and the worker present", () => {
+  assertEquals(runPlan({ executable: () => false }), { exit: 69 });
   assertEquals(
-    commands.split("\n").filter((line) => /^\s+\/usr\/bin\/git /.test(line))
-      .length,
-    2,
+    draftLauncher.draftSystemdPlan(
+      ["stop", uuid],
+      draftHost({ executable: () => false }),
+    ),
+    { exit: 69 },
   );
+  assertEquals(
+    draftLauncher.draftSystemdPlan(
+      ["stop", "x"],
+      draftHost({ executable: () => false }),
+    ),
+    { exit: 64 },
+  );
+  assertEquals(
+    runPlan({
+      executable: (path: string) => !path.endsWith("/exec-boundary/launch.sh"),
+    }),
+    { exit: 70 },
+  );
+  assertEquals(runPlan({ parentExecutable: () => "/usr/bin/deno" }), {
+    exit: 70,
+  });
+  assertEquals(runPlan({ parentExecutable: () => "node" }), { exit: 70 });
+  assertEquals(
+    runPlan({ parentExecutable: () => undefined as unknown as string }),
+    { exit: 70 },
+  );
+  assertEquals(
+    runPlan({ repositoryRoot: () => undefined as unknown as string }),
+    { exit: 70 },
+  );
+  assertEquals(runPlan({ isFile: () => false }), { exit: 70 });
+  assertEquals(
+    runPlan({ realDirectory: () => undefined as unknown as string }),
+    { exit: 70 },
+  );
+  assertEquals(runPlan({ uid: () => "x" }), { exit: 70 });
+});
+
+Deno.test("the git launcher bounds every local read with a 256 MiB address-space limit", () => {
+  const local = [
+    ["cat-file-type", "/r.git", oid],
+    ["cat-file-size", "/r.git", oid],
+    ["cat-file", "/r.git", "blob", oid],
+    ["is-bare", "/r.git"],
+    ["is-shallow", "/r.git"],
+    ["verify-commit", "/r.git", "FETCH_HEAD"],
+    ["hash-object", "/r.git", "blob"],
+    ["init-bare", "/r.git"],
+    ["ls-tree", "/r.git"],
+    ["ls-tree", "/r.git", "a/b"],
+  ];
+  for (const argv of local) {
+    const plan = gitLauncher.gitPlan(argv);
+    assertEquals(plan.command, "/usr/bin/prlimit", argv.join(" "));
+    assertEquals(plan.args.slice(0, 3), [
+      "--as=268435456:268435456",
+      "--",
+      "/usr/bin/git",
+    ], "local_git lost its address-space limit");
+    assertEquals(
+      plan.args.filter((arg: string) => arg === "/usr/bin/git").length,
+      1,
+    );
+    assertEquals(plan.env, gitLauncher.environment(""));
+  }
+  const remote = gitLauncher.gitPlan([
+    "fetch",
+    "/r.git",
+    "https://example.test/r.git",
+    "example.test:443:192.0.2.1",
+    "main",
+  ]);
+  assertEquals(remote.command, "/usr/bin/timeout");
+  assertEquals(remote.args.slice(0, 6), [
+    "--kill-after=5",
+    "120",
+    "/usr/bin/prlimit",
+    "--fsize=unlimited:unlimited",
+    "--",
+    "/usr/bin/git",
+  ]);
 });
 
 Deno.test("every systemctl and journalctl call maps onto a launcher operation", () => {
@@ -172,6 +287,7 @@ Deno.test("the systemd draft launcher refuses everything it does not define", as
     const { code } = await new Deno.Command(SERVER_DRAFT_SYSTEMD_LAUNCHER, {
       args,
       clearEnv: true,
+      env: { PATH: Deno.env.get("PATH") ?? "" },
       stdout: "null",
       stderr: "null",
     }).output();
@@ -179,30 +295,61 @@ Deno.test("the systemd draft launcher refuses everything it does not define", as
   }
 });
 
-Deno.test("the connected snapshot fetch leaves out large blobs and caps what it writes", async () => {
-  const commands = await Deno.readTextFile(
-    new URL("../../infra/server-exec/git.sh", import.meta.url),
-  );
-  const snapshot = commands.slice(
-    commands.indexOf("  fetch-snapshot)"),
-    commands.indexOf("\n    ;;\n", commands.indexOf("  fetch-snapshot)")),
-  );
+Deno.test("the connected snapshot fetch leaves out large blobs and caps what it writes", () => {
+  assertEquals(gitLauncher.SNAPSHOT_BLOB_BYTES, 1048577);
+  const plan = gitLauncher.gitPlan([
+    "fetch-snapshot",
+    "/r.git",
+    "https://example.test/r.git",
+    "example.test:443:192.0.2.1",
+    "refs/heads/main",
+  ]);
   assert(
-    snapshot.includes('--filter=blob:limit="$snapshot_blob_bytes"'),
+    plan.args.includes("--filter=blob:limit=1048577"),
     "the snapshot fetch downloads every blob",
   );
   assert(
-    snapshot.includes('file_limit="$snapshot_pack_bytes:$snapshot_pack_bytes"'),
+    plan.args.includes("--fsize=268435456:268435456"),
     "the snapshot fetch has no size cap",
   );
-  assert(commands.includes("snapshot_blob_bytes=1048577\n"));
-  const remote = commands.slice(
-    commands.indexOf("remote_git() {"),
-    commands.indexOf("\n}", commands.indexOf("remote_git() {")),
-  );
   assert(
-    remote.indexOf('/usr/bin/prlimit --fsize="$file_limit"') <
-      remote.indexOf("/usr/bin/git "),
+    plan.args.indexOf("--fsize=268435456:268435456") <
+      plan.args.indexOf("/usr/bin/git"),
     "the cap must wrap git",
   );
+});
+
+Deno.test("the dispatch launcher runs its parent Node on the fixed dispatch module and reads only the repository", async () => {
+  const commands = commandsOf(
+    await Deno.readTextFile(SERVER_DISPATCH_LAUNCHER),
+  );
+  assert(commands.includes('case "$node" in /*/node) ;; *) exit 70 ;; esac'));
+  assert(
+    commands.includes(
+      'exec "$node" --permission "--allow-fs-read=$root" \\\n' +
+        '  --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$module"',
+    ),
+  );
+  assert(
+    !/--allow-(?!fs-read=)|eval|\$[@*1-9]|deno/.test(commands),
+    "a permission beyond reading the repository, an eval, an argument or Deno",
+  );
+});
+
+Deno.test("the dispatch launcher refuses arguments and any parent but Node", async () => {
+  for (const args of [["x"], ["eval", "1"], ["--allow-all"]]) {
+    const { code } = await new Deno.Command(SERVER_DISPATCH_LAUNCHER, {
+      args,
+      clearEnv: true,
+      stdout: "null",
+      stderr: "null",
+    }).output();
+    assertEquals(code, 64, JSON.stringify(args));
+  }
+  const { code } = await new Deno.Command(SERVER_DISPATCH_LAUNCHER, {
+    clearEnv: true,
+    stdout: "null",
+    stderr: "null",
+  }).output();
+  assertEquals(code, 70);
 });

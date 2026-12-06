@@ -66,8 +66,13 @@ export interface MaintenanceComponentAdapter {
 
 /** A local maintenance step that failed with a stable reason. */
 export class MaintenanceStepError extends Error {
-  constructor(readonly reason: string, readonly diagnostic?: string) {
+  readonly reason: string;
+  readonly diagnostic?: string;
+  constructor(reason: string, diagnostic?: string) {
     super(reason);
+    this.reason = reason;
+    this.diagnostic = diagnostic;
+
     this.name = "MaintenanceStepError";
   }
 }
@@ -160,10 +165,15 @@ function parseJournal(value: unknown): MaintenanceJournal {
 
 /** The durable journal; every write is an atomic replace of the file. */
 export class MaintenanceJournalStore {
+  readonly path: string;
+  private journal: MaintenanceJournal;
   private constructor(
-    readonly path: string,
-    private journal: MaintenanceJournal,
-  ) {}
+    path: string,
+    journal: MaintenanceJournal,
+  ) {
+    this.path = path;
+    this.journal = journal;
+  }
 
   static async open(stateDir: string): Promise<MaintenanceJournalStore> {
     const path = `${stateDir}/${MAINTENANCE_JOURNAL_FILE}`;

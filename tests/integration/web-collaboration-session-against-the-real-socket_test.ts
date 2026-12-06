@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { serveApp } from "../helpers/serve-app.ts";
 import {
   cleanupDraftFixture,
   draftRequest,
@@ -48,14 +49,8 @@ function waitFor(
 
 Deno.test("the web session syncs, saves, shares and refuses against the real server", async () => {
   const fixture = await openDraftFixture("alpha target omega");
-  let resolvePort: (port: number) => void = () => {};
-  const listening = new Promise<number>((resolve) => resolvePort = resolve);
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: ({ port }) => resolvePort(port),
-  }, (request) => fixture.app.fetch(request));
-  const port = await listening;
+  const server = await serveApp(fixture.app);
+  const port = server.port;
   const sessions: CollaborationSession[] = [];
   try {
     const opened = await fixture.app.fetch(draftRequest(

@@ -2,6 +2,7 @@ import process from "node:process";
 import { authTestOrigin } from "./auth.ts";
 import { call } from "./account-settings.ts";
 import { openInstallationFixture } from "./installation-settings.ts";
+import { serveFetch } from "./fetch-server.ts";
 
 const f = await openInstallationFixture(true);
 
@@ -29,17 +30,17 @@ async function control(request: Request): Promise<Response> {
   return Response.json({ error: "not found" }, { status: 404 });
 }
 
-const api = Deno.serve(
-  { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+const api = await serveFetch(
+  { hostname: "127.0.0.1", port: 0 },
   (request, info) => f.app.fetch(request, { remoteAddr: info.remoteAddr }),
 );
-const controller = Deno.serve(
-  { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+const controller = await serveFetch(
+  { hostname: "127.0.0.1", port: 0 },
   control,
 );
 console.log(JSON.stringify({
-  apiUrl: `http://127.0.0.1:${api.addr.port}`,
-  controlUrl: `http://127.0.0.1:${controller.addr.port}`,
+  apiUrl: `http://127.0.0.1:${api.port}`,
+  controlUrl: `http://127.0.0.1:${controller.port}`,
   publicOrigin: authTestOrigin,
   adminCookie: f.adminCookie,
   developerCookie: f.developerCookie,

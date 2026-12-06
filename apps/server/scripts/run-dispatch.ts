@@ -1,3 +1,5 @@
+import process from "node:process";
+import { Command } from "@bakery/config/process";
 import { SERVER_DISPATCH_LAUNCHER } from "../src/platform/server-exec.ts";
 import { SENTRY_SERVER_ENVIRONMENT_NAMES } from "@bakery/config/sentry";
 
@@ -40,9 +42,9 @@ const allowedNames = [
 
 function inheritedDispatchEnvironment(): Record<string, string | undefined> {
   const inherited: Record<string, string | undefined> = {
-    PATH: Deno.env.get("PATH"),
+    PATH: process.env.PATH,
   };
-  for (const name of allowedNames) inherited[name] = Deno.env.get(name);
+  for (const name of allowedNames) inherited[name] = process.env[name];
   return inherited;
 }
 
@@ -61,12 +63,6 @@ export function dispatchEnvironment(
   return environment;
 }
 
-/**
- * The dispatcher child. The supervisor's only run grant is the fixed
- * launcher infra/server-exec/dispatch.sh, which execs this same Deno on
- * src/dispatch.ts with --allow-env --allow-net; granting Deno itself would let
- * the supervisor run anything through `deno eval`.
- */
 export function createDispatchLaunch(
   inherited: Record<string, string | undefined> =
     inheritedDispatchEnvironment(),
@@ -86,13 +82,11 @@ export function createDispatchLaunch(
 
 if (import.meta.main) {
   const launch = createDispatchLaunch();
-  const child = new Deno.Command(launch.command, {
+  const status = await new Command(launch.command, {
     args: [...launch.args],
     clearEnv: launch.clearEnv,
     env: launch.env,
-    stdout: "inherit",
-    stderr: "inherit",
-  });
-  const status = await child.output();
-  Deno.exit(status.code);
+    stdin: "null",
+  }).spawn().status;
+  process.exit(status.code);
 }

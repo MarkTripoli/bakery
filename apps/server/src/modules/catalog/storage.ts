@@ -16,6 +16,7 @@ import {
   readdir,
   unlink,
 } from "node:fs/promises";
+import process from "node:process";
 import { dirname, join, relative, sep } from "node:path";
 
 const {
@@ -166,7 +167,7 @@ async function ensurePrivateDirectory(
   path: string,
   uid: number,
 ): Promise<void> {
-  if (Deno.build.os !== "linux") unsupported();
+  if (process.platform !== "linux") unsupported();
   try {
     await mkdir(path, { recursive: true, mode: 0o700 });
   } catch (error) {
@@ -251,7 +252,6 @@ async function verifyFile(
   }
 }
 
-/** Linux/Deno private no-follow store for generated immutable object keys. */
 export class SkillFileStore implements SkillObjectStore {
   readonly #root: string;
   readonly #uid: number;
@@ -259,13 +259,13 @@ export class SkillFileStore implements SkillObjectStore {
 
   constructor(
     root: string,
-    uid = Deno.uid() ?? -1,
+    uid = process.getuid?.() ?? -1,
     options: Readonly<{
-      platform?: typeof Deno.build.os;
+      platform?: NodeJS.Platform;
       hooks?: SkillFileStoreHooks;
     }> = {},
   ) {
-    if ((options.platform ?? Deno.build.os) !== "linux") unsupported();
+    if ((options.platform ?? process.platform) !== "linux") unsupported();
     if (uid < 0) fail("SKILL_FILE_UID_UNAVAILABLE");
     if (!root.startsWith("/") || root.includes("\0")) {
       fail("SKILL_FILE_ROOT_INVALID");
@@ -436,7 +436,7 @@ export class SkillFileStore implements SkillObjectStore {
       // A directory or a symlink is not an object, and unlinking one would
       // remove something the store never wrote. Collection leaves it alone.
       if (!stat.isFile()) fail("SKILL_FILE_TARGET_INVALID");
-      await Deno.remove(path);
+      await unlink(path);
       return true;
     } catch (error) {
       if (error instanceof SkillFileStoreError) throw error;

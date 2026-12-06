@@ -1,3 +1,7 @@
-await Deno.stdout.write(new TextEncoder().encode("READY\n"));
-await Deno.stdin.readable.pipeTo(new WritableStream());
+import process from "node:process";
+
+process.stdout.write("READY\n");
+for await (const _ of process.stdin) {
+  continue;
+}
 throw new Error("deliberate worker trap");

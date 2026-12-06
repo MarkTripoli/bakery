@@ -1,4 +1,7 @@
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
+import process from "node:process";
+import { isNotFound, isPermissionDenied } from "@bakery/config/process";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
 import {
   AgentDetector,
@@ -16,9 +19,9 @@ import {
 } from "./client.ts";
 import {
   disabledMonitoring,
-  initializeDenoMonitoring,
+  initializeNodeMonitoring,
   type RuntimeMonitoring,
-} from "@bakery/config/sentry-deno";
+} from "@bakery/config/sentry-node";
 import {
   AGENTS_CHANGED_EXIT_CODE,
   type CodingHarnessConfig,
@@ -102,11 +105,20 @@ export type WorkerMainOptions = {
 
 function optionalEnvironmentValue(name: string): string | undefined {
   try {
-    return Deno.env.get(name);
+    return process.env[name];
   } catch (error) {
-    if (error instanceof Deno.errors.NotCapable) return undefined;
+    if (
+      isPermissionDenied(error) ||
+      (error instanceof Error && error.name === "NotCapable")
+    ) return undefined;
     throw error;
   }
+}
+
+function nativeEvalArgs(body: string): string[] {
+  return process.versions.deno === undefined
+    ? ["-e", `(async () => {\n${body}\n})();`]
+    : ["eval", body];
 }
 
 export async function main(
@@ -120,9 +132,9 @@ export async function main(
   let shutdownReceiptIdentity: WorkerShutdownIdentity | undefined;
   try {
     if (config.shutdownReceiptLaunchId) {
-      await Deno.remove(workerShutdownReceiptPath(config.stateDir)).catch(
+      await rm(workerShutdownReceiptPath(config.stateDir)).catch(
         (error) => {
-          if (!(error instanceof Deno.errors.NotFound)) throw error;
+          if (!isNotFound(error)) throw error;
         },
       );
     }
@@ -145,28 +157,24 @@ export async function main(
     const nativeSmokeActions = nativeOutputFixture
       ? [{
         action: "harness.implement",
-        executable: Deno.execPath(),
-        args: [
-          "eval",
-          [
-            "const encoder = new TextEncoder();",
-            'await Deno.stdout.write(encoder.encode("stdout-before native-synthetic-"));',
-            "await new Promise((resolve) => setTimeout(resolve, 10));",
-            'await Deno.stdout.write(encoder.encode("secret stdout-after 🔐\\n"));',
-            'await Deno.stderr.write(encoder.encode("\\x1b[31mstderr-safe\\x1b[0m\\n"));',
-            'await Deno.stdout.write(encoder.encode("native-\\x1b[31msynthetic-<script>secret</script>\\n"));',
-          ].join("\n"),
-        ],
+        executable: process.execPath,
+        args: nativeEvalArgs([
+          "const emit = (stream, text) => new Promise((resolve) => stream.write(text, () => resolve()));",
+          'await emit(process.stdout, "stdout-before native-synthetic-");',
+          "await new Promise((resolve) => setTimeout(resolve, 10));",
+          'await emit(process.stdout, "secret stdout-after 🔐\\n");',
+          'await emit(process.stderr, "\\x1b[31mstderr-safe\\x1b[0m\\n");',
+          'await emit(process.stdout, "native-\\x1b[31msynthetic-<script>secret</script>\\n");',
+        ].join("\n")),
       }] as const
       : config.environment === "test" &&
           optionalEnvironmentValue("BAKERY_WORKER_NATIVE_SMOKE") === "1"
       ? [{
         action: "quality.check",
-        executable: Deno.execPath(),
-        args: [
-          "eval",
+        executable: process.execPath,
+        args: nativeEvalArgs(
           "setInterval(() => undefined, 1000); await new Promise(() => undefined);",
-        ],
+        ),
       }] as const
       : undefined;
     const publishArtifactFor =
@@ -255,7 +263,7 @@ export async function main(
       }
       : undefined;
     if (pluginJobFor) {
-      await Deno.mkdir(`${config.stateDir}/plugin-jobs`, {
+      await mkdir(`${config.stateDir}/plugin-jobs`, {
         recursive: true,
         mode: 0o700,
       });
@@ -655,8 +663,8 @@ export async function main(
       shutdownSignal ??= "SIGINT";
       void supervisor.drain();
     };
-    Deno.addSignalListener("SIGTERM", drainForSigterm);
-    Deno.addSignalListener("SIGINT", drainForSigint);
+    process.on("SIGTERM", drainForSigterm);
+    process.on("SIGINT", drainForSigint);
     const localDiscovery = claudeHarness
       ? startLocalMcpDiscovery(client, {
         allowlist: config.mcpStdioAllowlist ?? [],
@@ -678,8 +686,8 @@ export async function main(
     } finally {
       localDiscovery?.stop();
       await agentDetection.stop();
-      Deno.removeSignalListener("SIGTERM", drainForSigterm);
-      Deno.removeSignalListener("SIGINT", drainForSigint);
+      process.off("SIGTERM", drainForSigterm);
+      process.off("SIGINT", drainForSigint);
     }
   } catch (error) {
     if (error instanceof WorkerShutdownQuiescenceError) {
@@ -742,7 +750,7 @@ if (import.meta.main) {
   let restartForAgentChange = false;
   try {
     const config = readWorkerConfig();
-    monitoring = await initializeDenoMonitoring(
+    monitoring = await initializeNodeMonitoring(
       config.sentry,
       "worker",
       config.serverUrl,
@@ -762,9 +770,9 @@ if (import.meta.main) {
   } finally {
     await monitoring.close();
   }
-  if (failed) Deno.exit(1);
+  if (failed) process.exit(1);
   if (restartForAgentChange) {
     console.log("worker restarting: installed coding agents changed");
-    Deno.exit(AGENTS_CHANGED_EXIT_CODE);
+    process.exit(AGENTS_CHANGED_EXIT_CODE);
   }
 }

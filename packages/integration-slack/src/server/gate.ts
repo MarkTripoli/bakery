@@ -308,8 +308,11 @@ const ephemeralOutput = z.strictObject({ channelId, userId: slackUserId })
   .describe("The conversation and person the note was shown to.");
 
 export class SlackApiError extends Error {
-  constructor(method: string, readonly code: string) {
+  readonly code: string;
+  constructor(method: string, code: string) {
     super(`Slack refused ${method}: ${code}.`);
+    this.code = code;
+
     this.name = "SlackApiError";
   }
 }

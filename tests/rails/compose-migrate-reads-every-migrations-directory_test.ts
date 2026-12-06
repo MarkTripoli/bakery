@@ -60,6 +60,24 @@ async function migrationRoots(dir: URL, prefix = ""): Promise<string[]> {
   return roots;
 }
 
+const LIST_ITEM_GRANT = /^\s*- --allow-fs-read=/;
+
+function commandsOf(text: string): string[] {
+  const commands: string[] = [];
+  let listed: string[] = [];
+  for (const line of text.split("\n")) {
+    if (LIST_ITEM_GRANT.test(line)) {
+      listed.push(line);
+      continue;
+    }
+    if (listed.length > 0) commands.push(listed.join(" "));
+    listed = [];
+    commands.push(line);
+  }
+  if (listed.length > 0) commands.push(listed.join(" "));
+  return commands;
+}
+
 /**
  * The migration directories a file grants, as repository-relative paths. A file
  * may hold several commands (package.json has `migrate` and `startup`); each
@@ -69,13 +87,12 @@ async function grants(
   entry: typeof ENTRY_POINTS[number],
 ): Promise<string[][]> {
   const text = await Deno.readTextFile(new URL(entry.file, ROOT));
-  return text
-    .split("\n")
+  return commandsOf(text)
     .flatMap((line) => {
-      const match = line.match(/--allow-read=([^\s"'`]+)/);
-      if (!match || !line.includes("migrations")) return [];
-      const paths = match[1]
-        .split(",")
+      const granted = [...line.matchAll(/--allow-(?:fs-)?read=([^\s"'`]+)/g)];
+      if (granted.length === 0 || !line.includes("migrations")) return [];
+      const paths = granted
+        .flatMap((match) => match[1].split(","))
         .filter((path) => path.endsWith("migrations"))
         .map((path) =>
           path.startsWith("apps/") ? path : `${entry.base}${path}`

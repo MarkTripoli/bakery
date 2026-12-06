@@ -1,6 +1,9 @@
-const ready = new TextEncoder().encode("READY\n");
-await Deno.stdout.write(ready);
-await Deno.stdin.readable.pipeTo(new WritableStream());
+import process from "node:process";
+
+process.stdout.write("READY\n");
+for await (const _ of process.stdin) {
+  continue;
+}
 while (true) {
-  // Deliberately consume CPU until RuntimeMaxSec terminates this cgroup.
+  continue;
 }

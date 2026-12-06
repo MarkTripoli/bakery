@@ -16,6 +16,7 @@ import { createAuthV1Routes } from "./v1/routes.ts";
 import { createDesktopSignInPages } from "./desktop-sign-in-pages.ts";
 import { createDesktopHandoffPage } from "./desktop-handoff-page.ts";
 import type { PasswordHasher } from "../../adapters/password-reset-links-postgres.ts";
+import type { PeerAddress } from "../../../../platform/client-address.ts";
 
 export type AuthHttpProvider = BrowserSessionAuth & {
   handler(request: Request): Promise<Response>;
@@ -247,7 +248,7 @@ export function createAuthRoutes(options: {
     }
     const headers = new Headers(context.req.raw.headers);
     headers.delete(REMOTE_ADDRESS_HEADER);
-    const addr = (context.env as { remoteAddr?: Deno.NetAddr } | undefined)
+    const addr = (context.env as { remoteAddr?: PeerAddress } | undefined)
       ?.remoteAddr;
     if (addr?.transport === "tcp") {
       headers.set(REMOTE_ADDRESS_HEADER, addr.hostname);

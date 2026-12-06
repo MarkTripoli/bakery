@@ -1,3 +1,6 @@
+import { Command } from "@bakery/config/process";
+import { statSync } from "node:fs";
+import process from "node:process";
 import {
   judgeProbeOutput,
   PROBE_PROGRAM,
@@ -70,8 +73,8 @@ export type BoundaryOptions = Readonly<{
 
 function hostKind(path: string): "dir" | "file" | undefined {
   try {
-    const info = Deno.statSync(path);
-    return info.isDirectory ? "dir" : info.isFile ? "file" : undefined;
+    const info = statSync(path);
+    return info.isDirectory() ? "dir" : info.isFile() ? "file" : undefined;
   } catch {
     return undefined;
   }
@@ -153,7 +156,7 @@ type Output = { code: number; stdout: string; stderr: string };
 
 async function run(bin: string, args: string[]): Promise<Output | null> {
   try {
-    const out = await new Deno.Command(bin, {
+    const out = await new Command(bin, {
       args,
       stdout: "piped",
       stderr: "piped",
@@ -189,7 +192,7 @@ export function refusalReason(stderr: string): string {
 export function createBwrapRuntime(
   options: BwrapRuntimeOptions = {},
 ): ContainmentRuntime {
-  const env = options.env ?? Deno.env.toObject();
+  const env = options.env ?? { ...process.env };
   const bin = options.bwrap ?? "bwrap";
   const boundary = () =>
     (options.boundary ?? boundaryArgs)({
@@ -256,7 +259,7 @@ export function createBwrapRuntime(
         ],
         limits: spec.limits,
         // The client itself starts with only a path to find `prlimit` by.
-        env: { PATH: Deno.env.get("PATH") ?? JOB_PATH },
+        env: { PATH: process.env.PATH ?? JOB_PATH },
         // `--die-with-parent` and the PID namespace end the job with the
         // client; nothing else outlives it.
         cleanup: () => Promise.resolve({ oomKilled: false }),

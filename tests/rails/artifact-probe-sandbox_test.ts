@@ -1,57 +1,50 @@
-/**
- * The probe's sandbox is the launcher's, and the launcher's is the server's
- * (#437 slice 2).
- *
- * Two lists describe one thing: `ARTIFACT_PROBE_UNIT_PROPERTIES` is what the
- * server says it asks for, and `infra/server-exec/artifact-probe.sh` is what
- * actually runs. A property added to one and not the other is a limit the
- * server believes it has, so this test compares them literally rather than
- * sampling the ones it remembers.
- *
- * The launcher also has to be unusable as anything but a probe: it takes one
- * UUID and nothing else, and it never runs an interpreter a caller names.
- */
 import { assert, assertEquals } from "@std/assert";
 import { ARTIFACT_PROBE_UNIT_PROPERTIES } from "../../apps/server/src/modules/knowledge/probe.ts";
 
 const LAUNCHER =
-  new URL("../../infra/server-exec/artifact-probe.sh", import.meta.url)
+  new URL("../../infra/server-exec/artifact-probe.mjs", import.meta.url)
     .pathname;
+const launcher = await import(
+  new URL("../../infra/server-exec/artifact-probe.mjs", import.meta.url).href
+);
+const uuid = "0f1e2d3c-4b5a-4968-8776-655443322110";
 
-function commandsOf(script: string): string {
-  // The working directory is the one property whose value is a path the
-  // launcher must compute rather than a constant: it is the repository root,
-  // derived from the launcher's own location so a caller cannot point it
-  // elsewhere. The server's list names that with a placeholder, so the two
-  // lists are compared with the shell variable folded into it -- the check
-  // stays exact about everything else, and still catches a launcher that
-  // hard-coded a different directory.
-  return script.split("\n").filter((line) => !line.trimStart().startsWith("#"))
-    .join("\n").replaceAll("$repo_root", "@REPO_ROOT@")
-    .replaceAll("$spool_dir", "@SPOOL_DIR@");
+type ProbeHost = Record<string, (...args: string[]) => unknown>;
+
+function probeHost(overrides: ProbeHost = {}): ProbeHost {
+  return {
+    uid: () => 1000,
+    home: () => "/home/someone",
+    runtimeDirectory: () => "",
+    isDirectory: () => true,
+    isSymbolicLink: () => false,
+    isSocket: () => true,
+    isFile: () => true,
+    ownedByMe: () => true,
+    executable: () => true,
+    parentExecutable: () => "/opt/node/bin/node",
+    launcherDirectory: () => "/checkout/infra/server-exec",
+    realPath: (path: string) => path.replace("/infra/server-exec/../..", ""),
+    ...overrides,
+  };
 }
 
-/** Every `--property=` value the launcher would pass, in the order written. */
-function propertiesOf(script: string): string[] {
-  const commands = commandsOf(script).replaceAll('"', "");
-  return (commands.match(/--property=[^\s\\]+/g) ?? []).map((value) =>
-    value.startsWith("--property=") ? value.slice("--property=".length) : value
-  );
+function plan(args: string[], overrides: ProbeHost = {}) {
+  return launcher.artifactProbePlan(args, probeHost(overrides));
 }
 
-Deno.test("the probe launcher pins exactly the unit properties the server declares", async () => {
-  const script = await Deno.readTextFile(LAUNCHER);
-  // Quotes around a value are not a difference in what systemd is told, and
-  // the working directory is quoted because a checkout may contain a space.
-  // Compared as a set of values, not as formatted lines: the launcher
-  // accumulates its arguments so the spool grant can be conditional, and a test
-  // that matched trailing backslashes would be testing the layout.
-  const declared = propertiesOf(script);
+function propertiesOf(args: string[]): string[] {
+  return args.filter((arg) => arg.startsWith("--property="));
+}
+
+Deno.test("the probe launcher pins exactly the unit properties the server declares", () => {
+  const declared = propertiesOf(launcher.unitArguments({
+    unit: `bakery-artifact-probe-${uuid}`,
+    repositoryRoot: "@REPO_ROOT@",
+    spoolDirectory: "@SPOOL_DIR@",
+  }));
   for (const property of ARTIFACT_PROBE_UNIT_PROPERTIES) {
-    assert(
-      declared.some((value) => `--property=${value}` === property),
-      `launcher is missing ${property}`,
-    );
+    assert(declared.includes(property), `launcher is missing ${property}`);
   }
   assertEquals(
     declared.length,
@@ -60,26 +53,30 @@ Deno.test("the probe launcher pins exactly the unit properties the server declar
   );
 });
 
-Deno.test("the unit starts where the worker's imports resolve, from a path it computes", async () => {
-  const script = await Deno.readTextFile(LAUNCHER);
-  // A unit that starts in $HOME cannot resolve a bare specifier or find the
-  // lockfile, so the worker dies with 226 before reading a byte. The root must
-  // come from the launcher's own location, never from the caller's
-  // environment: a sandbox whose working directory a caller chooses is a
-  // sandbox a caller can point at a directory it has written to.
+Deno.test("the unit starts where the worker's imports resolve, from a path it computes", () => {
+  const result = plan([uuid], {
+    runtimeDirectory: () => "/elsewhere",
+    home: () => "/elsewhere",
+  });
+  assertEquals(result.repositoryRoot, "/checkout");
   assert(
-    /repo_root=\$\(cd "\$here\/\.\.\/\.\." && pwd -P\)/.test(script),
-    "the repository root is derived from the launcher's own path",
+    result.unitArguments.includes("--property=WorkingDirectory=/checkout"),
+    "the unit is pinned to the root derived from the launcher's own path",
   );
-  assert(
-    script.includes('"--property=WorkingDirectory=$repo_root"'),
-    "the unit is pinned to it",
+  assertEquals(
+    result.unitArguments.filter((arg: string) =>
+      arg.startsWith("--property=WorkingDirectory=")
+    ).length,
+    1,
   );
-  assert(!/WorkingDirectory=\$[^r]/.test(script), "no caller-supplied path");
+  assertEquals(
+    result.worker,
+    "/checkout/infra/server-exec/../../apps/server/src/modules/knowledge/probe-worker.ts",
+  );
 });
 
 Deno.test("the probe sandbox has no network and no writable system", async () => {
-  const script = await Deno.readTextFile(LAUNCHER);
+  const properties: string[] = [...launcher.PROBE_UNIT_PROPERTIES];
   for (
     const required of [
       "--property=PrivateNetwork=yes",
@@ -89,94 +86,122 @@ Deno.test("the probe sandbox has no network and no writable system", async () =>
       "--property=ProtectSystem=strict",
     ]
   ) {
-    assert(script.includes(required), required);
+    assert(properties.some((value) => value.startsWith(required)), required);
   }
-  // The limits the launcher declares must be the ones the server's contract
-  // states, not numbers chosen twice.
   const { ARTIFACT_PROBE_MEMORY_MAX_BYTES, ARTIFACT_PROBE_TIMEOUT_MS } =
     await import("@bakery/contracts/artifact-probe");
   assert(
-    script.includes(`--property=MemoryMax=${ARTIFACT_PROBE_MEMORY_MAX_BYTES}`),
+    properties.includes(
+      `--property=MemoryMax=${ARTIFACT_PROBE_MEMORY_MAX_BYTES}`,
+    ),
   );
   assert(
-    script.includes(
+    properties.includes(
       `--property=RuntimeMaxSec=${ARTIFACT_PROBE_TIMEOUT_MS / 1000}s`,
     ),
   );
 });
 
 Deno.test("the probe launcher refuses anything but one UUID", async () => {
-  const script = await Deno.readTextFile(LAUNCHER);
-  const commands = commandsOf(script);
-  // One argument, validated as a lower-case UUID, and an optional second that
-  // may only be a spool directory. Anything else is refused before any tool runs.
-  assert(
-    commands.includes('[ "$#" -eq 1 ] || [ "$#" -eq 2 ] || exit 64'),
-    "one UUID, plus at most a spool",
-  );
-  // The caller's second argument is parsed, never forwarded. The one place the
-  // argument list is expanded is the fixed `systemd-run` invocation, and that
-  // list is the launcher's own: every `set --` there names a property it chose.
-  const expanded = commands.split("\n").filter((line) => line.includes('"$@"'));
-  // Two lines mention it: the conditional append that adds the spool grant, and
-  // the fixed invocation. Nothing expands the caller's argv.
-  assertEquals(
-    expanded.filter((line) => line.includes("systemd-run")).length,
-    1,
-    "the list reaches systemd-run once",
-  );
-  for (const line of expanded) {
-    assert(
-      line.includes("systemd-run") || line.trimStart().startsWith("set --"),
-      `a line forwards the caller's argv: ${line.trim()}`,
-    );
+  for (
+    const args of [
+      [],
+      [uuid, `--spool-dir=/srv/spool`, "extra"],
+      ["not-a-uuid"],
+      [uuid.toUpperCase()],
+      [`${uuid}x`],
+      [uuid, "--allow-all"],
+    ]
+  ) {
+    assertEquals(plan(args), { exit: 64 }, JSON.stringify(args));
   }
-  // `--collect` retires a unit when it exits, and nothing else does. Without it
-  // a probe killed for its wall clock or its memory leaves a failed unit behind
-  // for ever -- one per hostile upload -- until someone runs `reset-failed`. It
-  // is one word in the invocation and its absence passes every other test here,
-  // because the harness resets its own units, so it is pinned explicitly.
-  assert(
-    commands.includes('systemd-run --collect "$@"'),
+  const result = plan([uuid]);
+  assertEquals(result.command, "/usr/bin/systemd-run");
+  assertEquals(
+    result.unitArguments.slice(0, 6),
+    [
+      "--collect",
+      "--user",
+      "--pipe",
+      "--wait",
+      "--quiet",
+      `--unit=bakery-artifact-probe-${uuid}`,
+    ],
     "the units are collected when they exit",
   );
-  // The worker is pinned by path; no caller chooses what runs.
-  assert(commands.includes('"$deno" run --cached-only --no-prompt'));
-  assert(commands.includes('"$worker"'));
-  // Exactly one permission, chosen by the question in the frame, and never a
-  // blanket one. Two shipped defects came from the other two answers: no
-  // `--allow-read` made the probe answer "unreadable" for a healthy file, and no
-  // `--allow-net`/`--allow-write` made both preflights answer "sealed" on every
-  // host. A permission the worker lacks is not a sandbox, and a permission it
-  // has for everything is not one either.
+  assertEquals(
+    launcher.workerArguments({
+      node: "/opt/node/bin/node",
+      repositoryRoot: "/checkout",
+      permission: ["--allow-fs-read=/blob"],
+      worker: "/w.ts",
+    }),
+    [
+      "/opt/node/bin/node",
+      "--permission",
+      "--allow-fs-read=/checkout/apps/server/src/modules/knowledge",
+      "--allow-fs-read=/checkout/apps/server/node_modules",
+      "--allow-fs-read=/checkout/packages/contracts",
+      "--allow-fs-read=/checkout/node_modules/.pnpm",
+      "--allow-fs-read=/checkout/docs/technical-design/api-catalog.json",
+      "--allow-fs-read=/blob",
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+      "/w.ts",
+    ],
+  );
+  assertEquals(result.env, {
+    XDG_RUNTIME_DIR: "/run/user/1000",
+    DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/1000/bus",
+    LC_ALL: "C",
+  });
+  assertEquals(
+    launcher.workerPermission('{"selfTest":"network"}', "/checkout"),
+    [],
+    "the network question is answered by the unit, so the worker gets no grant",
+  );
+  assertEquals(
+    launcher.workerPermission('{"selfTest":"filesystem"}', "/checkout"),
+    ["--allow-fs-write=/checkout/.bakery-probe-filesystem-self-test"],
+  );
+  assertEquals(
+    launcher.workerPermission('{"path":"/blob","sizeBytes":3}', "/checkout"),
+    ["--allow-fs-read=/blob"],
+  );
+  for (
+    const frame of [
+      "",
+      '{"sizeBytes":3}',
+      '{"path":"/a\\"b","sizeBytes":3}',
+      '{"path":"/a\\\\b","sizeBytes":3}',
+      '{"path":"","sizeBytes":3}',
+    ]
+  ) {
+    assertEquals(
+      launcher.workerPermission(frame, "/checkout"),
+      undefined,
+      frame,
+    );
+  }
+  const source = await Deno.readTextFile(LAUNCHER);
   assert(
-    !/--allow-all|\s-A\s|eval|\$\*/.test(commands),
+    !/--allow-all|\s-A\s|eval|shell\s*:|execSync|execFile/.test(source),
     "no blanket permission",
   );
   assertEquals(
-    commands.split("\n").filter((line) => line.includes("--allow-")).length,
+    source.split("\n").filter((line) => line.includes("--allow-")).length,
     3,
-    "one permission per question: read a path, net to the self-test, write the canary",
+    "the module reads plus one permission per question: read a path, write the canary",
   );
-  assert(commands.includes('"--allow-net=$self_test_host:$self_test_port"'));
-  assert(commands.includes('"--allow-write=$2/$self_test_canary"'));
-  assert(commands.includes('"--allow-read=$path"'));
-  // The frame is read by the launcher, because the permission depends on it, and
-  // handed to the unit unchanged.
-  assert(commands.includes("frame=$(cat)"));
-  assert(commands.includes("printf '%s' \"$frame\" |"));
+  assert(!source.includes("--allow-net"), "the unit owns the network");
+  assert(!source.includes("--allow-child-process"));
+  assertEquals(source.match(/\bspawn\(/g)?.length, 1);
+  assert(source.includes("child.stdin.end(frame)"), "the frame is handed on");
 });
 
 Deno.test("the launcher refuses a spool it cannot honestly grant", async () => {
-  // The guard runs before the parent check, so a shell can ask it and get an
-  // answer: this is the argument parsing, not the sandbox. `InaccessiblePaths`
-  // wins over `ReadOnlyPaths`, so a grant under /tmp, /var/tmp or $HOME is a
-  // property systemd would accept and still leave unreadable -- exactly the
-  // "unreadable" answer a healthy file must never get.
-  const uid = "0f1e2d3c-4b5a-4968-8776-655443322110";
   const run = async (arg: string) => {
-    const result = await new Deno.Command("/bin/sh", {
-      args: [LAUNCHER, uid, arg],
+    const result = await new Deno.Command(LAUNCHER, {
+      args: [uuid, arg],
       stdout: "null",
       stderr: "null",
     }).output();
@@ -186,41 +211,93 @@ Deno.test("the launcher refuses a spool it cannot honestly grant", async () => {
   assertEquals(await run("--spool-dir=/var/tmp/spool"), 64, "under /var/tmp");
   assertEquals(await run(`--spool-dir=${Deno.env.get("HOME")}/spool`), 64);
   assertEquals(await run(`--spool-dir=${Deno.cwd()}/absent`), 64, "absent");
-  // A relative path is not a directory this launcher can name at all.
   assertEquals(await run("--spool-dir=relative/spool"), 64);
-  // And an argument that is not the spool option is still refused.
   assertEquals(await run("--allow-all"), 64);
+  assertEquals(
+    plan([uuid, "--spool-dir=/srv/spool"], { isSymbolicLink: () => true }),
+    { exit: 64 },
+    "a symbolic link",
+  );
+  assertEquals(
+    plan([uuid, "--spool-dir=/srv/spool"], { isDirectory: () => false }),
+    { exit: 64 },
+    "not a directory",
+  );
+  assertEquals(
+    plan([uuid, "--spool-dir=/nonexistent/spool"], { home: () => "" }),
+    { exit: 64 },
+    "an empty HOME refuses /nonexistent",
+  );
 });
 
-Deno.test("the launcher names the spool directory in the unit", async () => {
-  const script = await Deno.readTextFile(LAUNCHER);
-  assert(
-    script.includes('set -- "$@" "--property=ReadOnlyPaths=$spool_dir"'),
+Deno.test("the launcher names the spool directory in the unit", () => {
+  const granted = plan([uuid, "--spool-dir=/srv/spool"]);
+  assertEquals(
+    propertiesOf(granted.unitArguments).filter((arg) =>
+      arg.startsWith("--property=ReadOnlyPaths=")
+    ),
+    ["--property=ReadOnlyPaths=/srv/spool"],
     "the grant names the directory the server configured",
   );
-  // Conditional: a deployment that hands over a path in place has no spool, and
-  // an unconditional grant of a directory that does not exist is a unit
-  // systemd refuses to start.
-  assert(
-    /if \[ -n "\$spool_dir" \]; then[\s\S]{0,200}ReadOnlyPaths/.test(script),
+  assertEquals(
+    propertiesOf(plan([uuid]).unitArguments).filter((arg) =>
+      arg.startsWith("--property=ReadOnlyPaths=")
+    ),
+    [],
     "the grant is only made when there is a spool",
   );
 });
 
 Deno.test("a host without a user bus reports the sandbox as unavailable", async () => {
-  // 69 is EX_UNAVAILABLE: the host cannot start the unit, so nothing ran and
-  // nothing was measured. The server turns this into `sandbox-unavailable` and
-  // does not fall back to parsing in-process, which is the whole point of the
-  // launcher.
+  assertEquals(plan([uuid], { isSocket: () => false }), { exit: 69 });
+  assertEquals(plan([uuid], { executable: () => false }), { exit: 69 });
+  assertEquals(
+    plan([uuid], { isSocket: () => false, parentExecutable: () => "/bin/sh" }),
+    { exit: 69 },
+    "the host is reported before the parent",
+  );
   const bus = Deno.build.os === "linux" &&
     await Deno.stat(`/run/user/${Deno.uid()}/bus`).then(() => true).catch(
       () => false,
     );
-  if (bus) return; // a host that has one exercises the sandbox itself
+  if (bus) return;
   const result = await new Deno.Command(LAUNCHER, {
-    args: ["0f1e2d3c-4b5a-4968-8776-655443322110"],
+    args: [uuid],
     stdout: "null",
     stderr: "null",
   }).output();
   assertEquals(result.code, 69);
+});
+
+Deno.test("the launcher runs only under a Node parent, with its worker present", () => {
+  assertEquals(plan([uuid], { parentExecutable: () => "/usr/bin/deno" }), {
+    exit: 70,
+  });
+  assertEquals(
+    plan([uuid], { parentExecutable: () => undefined as unknown as string }),
+    { exit: 70 },
+  );
+  assertEquals(plan([uuid], { isFile: () => false }), { exit: 70 });
+  assertEquals(
+    plan([uuid], { realPath: () => undefined as unknown as string }),
+    { exit: 70 },
+  );
+  assertEquals(
+    plan([uuid], { launcherDirectory: () => undefined as unknown as string }),
+    { exit: 70 },
+  );
+  assertEquals(plan([uuid], { uid: () => "" }), { exit: 70 });
+  assertEquals(
+    plan([uuid], {
+      runtimeDirectory: () => "/run/other",
+      ownedByMe: () => false,
+    }).env.XDG_RUNTIME_DIR,
+    "/run/user/1000",
+    "a runtime directory this user does not own is not trusted",
+  );
+  assertEquals(
+    plan([uuid], { runtimeDirectory: () => "/run/mine" }).env
+      .DBUS_SESSION_BUS_ADDRESS,
+    "unix:path=/run/mine/bus",
+  );
 });

@@ -3,6 +3,8 @@ import {
   parseLaneStacks,
   sweepLaneStacks,
 } from "./ci/lane-stacks.ts";
+import { dirname } from "node:path";
+import process from "node:process";
 import { allowRunFlags } from "./ci/lane-allow-run.ts";
 import {
   ISOLATED_HOME_LANES,
@@ -68,6 +70,17 @@ if (lane === "connected" || lane === "native" || lane === "r2") {
   const result = await preflight.status;
   if (!result.success) Deno.exit(result.code);
 }
+function installedTypescriptCompiler(): string {
+  const link = new URL("../node_modules/typescript", import.meta.url).pathname;
+  let installed: string;
+  try {
+    installed = Deno.realPathSync(link);
+  } catch {
+    installed = link;
+  }
+  const platform = `typescript-${process.platform}-${process.arch}`;
+  return `${dirname(installed)}/@typescript/${platform}/lib/tsc`;
+}
 function serverLauncher(name: string): string {
   return new URL(`../infra/server-exec/${name}`, import.meta.url).pathname;
 }
@@ -84,6 +97,7 @@ const permissions = lane === "native" ? ["--allow-all"] : [
   ...allowRunFlags(lane, {
     execPath: Deno.execPath(),
     serverLauncher,
+    typescriptCompiler: installedTypescriptCompiler(),
     providerRealCli:
       (Deno.env.get("BAKERY_PROVIDER_REAL_CLI") ?? "").trim().length > 0,
   }),
@@ -107,7 +121,9 @@ const permissions = lane === "native" ? ["--allow-all"] : [
     ? [
       `--allow-write=${temporaryDirectory},tests/fixtures/scripted-coordinator`,
     ]
-    : lane === "integration" || lane === "security" || lane === "rails"
+    : lane === "security"
+    ? [`--allow-write=${temporaryDirectory},/var/tmp`]
+    : lane === "integration" || lane === "rails"
     ? [`--allow-write=${temporaryDirectory}`]
     : []),
   ...(lane === "contract" ? ["--allow-sys=statfs"] : []),

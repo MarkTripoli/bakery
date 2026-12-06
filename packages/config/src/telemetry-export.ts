@@ -260,13 +260,7 @@ function watch(value: unknown): void {
 
 /** Lets the process exit with the timer pending, where the runtime allows it. */
 function unref(id: unknown): void {
-  try {
-    (id as { unref?: () => void }).unref?.();
-    (globalThis as { Deno?: { unrefTimer?: (id: number) => void } }).Deno
-      ?.unrefTimer?.(id as number);
-  } catch {
-    // Not every runtime has it; a pending timer is then merely kept alive.
-  }
+  (id as { unref?: () => void }).unref?.();
 }
 
 function integerBetween(name: string, value: number, min: number, max: number) {

@@ -1,3 +1,4 @@
+import process from "node:process";
 import {
   type DatabaseConfig,
   readDatabaseConfig,
@@ -38,11 +39,17 @@ import {
   wakeSeatWaiters,
 } from "../workflow-adapter/seat-capacity.ts";
 
-type DenoSignalApi = {
-  addSignalListener(signal: "SIGINT" | "SIGTERM", handler: () => void): void;
-  removeSignalListener(signal: "SIGINT" | "SIGTERM", handler: () => void): void;
-};
-const deno = (globalThis as typeof globalThis & { Deno: DenoSignalApi }).Deno;
+const shutdownSignals = ["SIGINT", "SIGTERM"] as const;
+
+export function abortOnShutdownSignals(
+  controller: AbortController,
+): () => void {
+  const stop = () => controller.abort();
+  for (const signal of shutdownSignals) process.on(signal, stop);
+  return () => {
+    for (const signal of shutdownSignals) process.off(signal, stop);
+  };
+}
 
 function activeAttempt(status: string): boolean {
   return status === "leased" || status === "running" || status === "canceling";
@@ -1215,9 +1222,7 @@ export async function runExecutionCoordinatorTask(): Promise<void> {
   );
   const database = openPgDatabase(databaseConfig.url);
   const controller = new AbortController();
-  const stop = () => controller.abort();
-  deno.addSignalListener("SIGINT", stop);
-  deno.addSignalListener("SIGTERM", stop);
+  const releaseSignals = abortOnShutdownSignals(controller);
   try {
     await assertApplicationDatabase(database);
     while (!controller.signal.aborted) {
@@ -1225,8 +1230,7 @@ export async function runExecutionCoordinatorTask(): Promise<void> {
       await waitForCoordinatorPoll(controller.signal);
     }
   } finally {
-    deno.removeSignalListener("SIGINT", stop);
-    deno.removeSignalListener("SIGTERM", stop);
+    releaseSignals();
     await closePgDatabase(database);
   }
 }

@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { Command } from "@bakery/config/process";
 import {
   parsePluginManifest,
   PLUGIN_SDK_VERSION,
@@ -93,12 +98,6 @@ export type PluginPackageCheckResult = Readonly<{
     checks: readonly PluginPackageCheckOutcome[];
     sdkVersion: string;
     filesDigest: string;
-    /**
-     * Where the typecheck ran: host_isolated is the server's own Deno in a
-     * fresh directory holding only the package and the host files, with its
-     * own empty config and cache, no remote, npm or lock file and an empty
-     * environment. The server has no containment runtime; jobs get that one.
-     */
     typecheckMode: "host_isolated";
   }>;
   manifest: PluginManifest | null;
@@ -106,8 +105,10 @@ export type PluginPackageCheckResult = Readonly<{
   bundle: PluginBundle | null;
 }>;
 
-/** Names the host's own typecheck config uses, which a package may not ship. */
 const HOST_CONFIG_NAMES: ReadonlySet<string> = new Set([
+  "tsconfig.json",
+  "jsconfig.json",
+  "bakery-host.d.ts",
   "deno.json",
   "deno.jsonc",
   "package.json",
@@ -496,74 +497,96 @@ function checkIsolation(files: PluginPackageFiles): PluginPackageDiagnostic[] {
   return out;
 }
 
-/**
- * Type-checks the job with the host's own Deno, offline: no remote, npm, config
- * or lock file, an empty environment and a deadline. The package is written to
- * a fresh directory with the host files beside it and removed afterwards.
- */
+const TYPESCRIPT_PACKAGE_LINK = fileURLToPath(
+  new URL("../../../../node_modules/typescript", import.meta.url),
+);
+
+const HOST_TYPES_FILE = "bakery-host.d.ts";
+
+const HOST_TYPES = `declare module "node:process" {
+  const process: {
+    readonly argv: readonly string[];
+    readonly stdin: {
+      setEncoding(encoding: "utf8"): void;
+      [Symbol.asyncIterator](): AsyncIterator<string>;
+    };
+    readonly stdout: {
+      write(chunk: string, callback: (error?: Error | null) => void): boolean;
+    };
+    exit(code?: number): never;
+  };
+  export default process;
+}
+`;
+
+const PACKAGE_TSCONFIG = JSON.stringify({
+  compilerOptions: {
+    strict: true,
+    noEmit: true,
+    target: "es2024",
+    lib: ["es2024"],
+    module: "preserve",
+    moduleResolution: "bundler",
+    allowImportingTsExtensions: true,
+    types: [],
+    pretty: false,
+  },
+  files: ["runner.ts", HOST_TYPES_FILE],
+});
+
+async function typescriptCompiler(): Promise<string> {
+  const installed = await realpath(TYPESCRIPT_PACKAGE_LINK);
+  return join(
+    dirname(installed),
+    "@typescript",
+    `typescript-${process.platform}-${process.arch}`,
+    "lib",
+    "tsc",
+  );
+}
+
 async function checkTypes(
   files: PluginPackageFiles,
 ): Promise<PluginPackageDiagnostic[]> {
-  const dir = await Deno.makeTempDir({ prefix: "bakery-plugin-check-" });
+  const dir = await mkdtemp(join(tmpdir(), "bakery-plugin-check-"));
   try {
     const complete: Record<string, string> = { ...files, ...HOST_OWNED_FILES };
     for (const [path, content] of Object.entries(complete)) {
       const target = join(dir, ...path.split("/"));
       const parent = target.slice(0, target.lastIndexOf("/"));
-      await Deno.mkdir(parent, { recursive: true });
-      await Deno.writeTextFile(target, content);
+      await mkdir(parent, { recursive: true });
+      await writeFile(target, content);
     }
-    // The package's own config, so nothing from the host's (an import map,
-    // a node_modules directory) can name a file for it.
-    await Deno.writeTextFile(
-      join(dir, "deno.json"),
-      JSON.stringify({ nodeModulesDir: "none", imports: {} }),
+    await writeFile(join(dir, HOST_TYPES_FILE), HOST_TYPES);
+    await writeFile(join(dir, "tsconfig.json"), PACKAGE_TSCONFIG);
+    const deadline = AbortSignal.timeout(
+      PLUGIN_PACKAGE_LIMITS.typecheckTimeoutMs,
     );
-    let output: Deno.CommandOutput;
-    try {
-      output = await new Deno.Command(Deno.execPath(), {
-        args: [
-          "check",
-          "--quiet",
-          "--no-remote",
-          "--no-npm",
-          "--config",
-          "deno.json",
-          "--no-lock",
-          "runner.ts",
-        ],
-        cwd: dir,
-        clearEnv: true,
-        env: {
-          NO_COLOR: "1",
-          HOME: dir,
-          DENO_DIR: join(dir, ".deno"),
-          DENO_NO_UPDATE_CHECK: "1",
-        },
-        stdout: "piped",
-        stderr: "piped",
-        signal: AbortSignal.timeout(PLUGIN_PACKAGE_LIMITS.typecheckTimeoutMs),
-      }).output();
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "TimeoutError") {
-        return [diagnostic(
-          "typecheck",
-          "TYPECHECK_TIMEOUT",
-          "deno check did not finish within 60 seconds",
-        )];
-      }
-      throw error;
+    const output = await new Command(await typescriptCompiler(), {
+      args: ["--project", "tsconfig.json"],
+      cwd: dir,
+      clearEnv: true,
+      env: { NO_COLOR: "1", HOME: dir },
+      stdout: "piped",
+      stderr: "piped",
+      signal: deadline,
+    }).output();
+    if (deadline.aborted) {
+      return [diagnostic(
+        "typecheck",
+        "TYPECHECK_TIMEOUT",
+        "the typecheck did not finish within 60 seconds",
+      )];
     }
     if (output.success) return [];
-    const text = new TextDecoder().decode(output.stderr) +
-      new TextDecoder().decode(output.stdout);
+    const text = new TextDecoder().decode(output.stdout) +
+      new TextDecoder().decode(output.stderr);
     return typecheckDiagnostics(text, dir);
   } finally {
-    await Deno.remove(dir, { recursive: true }).catch(() => undefined);
+    await rm(dir, { recursive: true }).catch(() => undefined);
   }
 }
 
-/** One diagnostic per reported error, with the temp directory taken out. */
 export function typecheckDiagnostics(
   text: string,
   dir: string,
@@ -572,15 +595,13 @@ export function typecheckDiagnostics(
     `${dir}/`,
     "",
   );
-  const blocks = cleaned.split(/\n(?=TS\d+ \[ERROR\]|error: )/).map((block) =>
-    block.trim()
-  ).filter((block) =>
-    /^(TS\d+ \[ERROR\]|error: )/.test(block) &&
-    !/^error: Type checking failed/.test(block)
-  );
+  const blocks = cleaned.split(/\n(?=\S)/).map((block) => block.trim())
+    .filter((block) =>
+      /^[^\s(]+\(\d+,\d+\): error TS\d+:|^error TS\d+:/.test(block)
+    );
   const out = blocks.slice(0, PLUGIN_PACKAGE_LIMITS.maxDiagnostics).map(
     (block) => {
-      const at = /at ([A-Za-z0-9._/-]+):\d+:\d+/.exec(block);
+      const at = /^([A-Za-z0-9._/-]+)\(\d+,\d+\)/.exec(block);
       return diagnostic(
         "typecheck",
         "TYPECHECK_FAILED",

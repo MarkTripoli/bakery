@@ -1,17 +1,10 @@
 #!/bin/sh
-# The only executable the Bakery server may start (--allow-run names this
-# path alone). It is not a general launcher: every argument and every
-# inherited variable is ignored except one job id, which must be a UUID and
-# selects nothing. It starts exactly one fixed worker module, with no
-# permissions, remote imports denied, the lockfile frozen, V8 caps on its
-# JavaScript heap and WebAssembly memory, and prlimit bounds on everything
-# else: data (typed arrays and other off-heap memory live outside the V8
-# caps), CPU seconds, and no core file. prlimit execs Deno in place. Pinned
-# values below; tests/unit/draft-worker-launcher_test.ts keeps them equal to
-# DRAFT_LIMITS.
 WORKER_MODULE=/workspace/apps/server/src/modules/knowledge/draft-import-worker.ts
-WORKER_DENO_DIR=/deno-dir
+WORKER_DRAFTS=/workspace/apps/server/src/modules/knowledge/drafts.ts
+WORKER_LORO=/workspace/apps/server/node_modules/loro-crdt
+WORKER_NODE=/usr/local/bin/node
 WORKER_HOME=/tmp
+WORKER_BOUNDARY=/workspace/infra/exec-boundary/launch.sh
 
 [ "$#" -eq 1 ] || exit 64
 h='[0-9a-f]'
@@ -20,13 +13,20 @@ case "$1" in
   *) exit 64 ;;
 esac
 
-exec /usr/bin/env -i \
-  DENO_DIR="$WORKER_DENO_DIR" HOME="$WORKER_HOME" NO_COLOR=1 \
+loro=$(/usr/bin/readlink -f "$WORKER_LORO") || exit 70
+[ -n "$loro" ] || exit 70
+[ -x "$WORKER_BOUNDARY" ] || exit 70
+
+exec /usr/bin/env -i HOME="$WORKER_HOME" NO_COLOR=1 \
+  "$WORKER_BOUNDARY" --ro-root --env HOME --env NO_COLOR \
+  --no-net --hostname bakery-draft-worker -- \
   /usr/bin/prlimit --data=1073741824 --cpu=8 --core=0 -- \
-  /usr/bin/deno run \
-  --cached-only \
-  --no-prompt \
-  --deny-import \
-  --frozen \
-  --v8-flags=--max-old-space-size=192,--wasm-max-mem-pages=4096 \
+  "$WORKER_NODE" \
+  --permission \
+  "--allow-fs-read=$WORKER_MODULE" \
+  "--allow-fs-read=$WORKER_DRAFTS" \
+  "--allow-fs-read=$WORKER_LORO" \
+  "--allow-fs-read=$loro" \
+  --max-old-space-size=192 \
+  --wasm-max-mem-pages=4096 \
   "$WORKER_MODULE"

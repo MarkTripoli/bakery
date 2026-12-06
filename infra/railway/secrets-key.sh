@@ -13,7 +13,7 @@
 # data exists.
 
 materialise_secrets_key() {
-  local dir="${1:-/home/deno/.bakery}"
+  local dir="${1:-/home/node/.bakery}"
   if [[ -z "${BAKERY_SECRETS_KEY_B64:-}" ]]; then
     unset BAKERY_SECRETS_KEY_B64
     return 0

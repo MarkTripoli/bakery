@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { chmod, lstat, readdir } from "node:fs/promises";
+import { isAlreadyExists } from "@bakery/config/process";
 import { REPOSITORY_INSPECTION_LIMITS as LIMITS } from "../../packages/config/src/env.ts";
 import {
   deriveRepositoryInspectionConfig,
@@ -544,15 +545,14 @@ Deno.test("materialization path collision removes partial source and neutral pac
       "check.js/nested.js": "const nested = 1;\n",
       "deno.json": '{"tasks":{"syntax":"node --check check.js"}}',
     });
-    await assertRejects(
-      () =>
-        loadRepositoryInspectionSource({
-          ...options,
-          directory: `${host}/inspection`,
-          signal: new AbortController().signal,
-        }),
-      Deno.errors.AlreadyExists,
+    const collision = await assertRejects(() =>
+      loadRepositoryInspectionSource({
+        ...options,
+        directory: `${host}/inspection`,
+        signal: new AbortController().signal,
+      })
     );
+    assert(isAlreadyExists(collision));
     await assertRejects(
       () => Deno.lstat(`${host}/inspection`),
       Deno.errors.NotFound,

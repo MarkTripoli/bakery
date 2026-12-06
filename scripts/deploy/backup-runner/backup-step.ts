@@ -26,8 +26,12 @@ export type Artifact = {
 
 /** A step failed in a way the server has a stable word for. */
 export class StepError extends Error {
-  constructor(readonly code: FailureCode, readonly detail: string) {
+  readonly code: FailureCode;
+  readonly detail: string;
+  constructor(code: FailureCode, detail: string) {
     super(`BACKUP_RUNNER_STEP ${code}`);
+    this.code = code;
+    this.detail = detail;
   }
 }
 

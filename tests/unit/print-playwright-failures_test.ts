@@ -66,7 +66,7 @@ Deno.test("a snapshot larger than the per-file limit is cut and says how much wa
   await withResults(async (root) => {
     await failedTest(root, "big", "Q".repeat(PER_FILE_BYTES + 5000));
     const text = render(root);
-    assertEquals(text.split("Q").length - 1, PER_FILE_BYTES);
+    assertEquals((text.match(/Q{64,}/g) ?? []).join("").length, PER_FILE_BYTES);
     assertStringIncludes(text, "[truncated: 5000 of 21384 bytes not printed]");
   });
 });
@@ -82,7 +82,7 @@ Deno.test("the total printed is bounded and the tests left out are counted", asy
       );
     }
     const text = render(root);
-    const printed = text.split("Q").length - 1;
+    const printed = (text.match(/Q{64,}/g) ?? []).join("").length;
     assert(printed <= TOTAL_BYTES, `printed ${printed} bytes of snapshots`);
     const groups = text.split("::group::").length - 1;
     assertEquals(

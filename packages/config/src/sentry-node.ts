@@ -16,28 +16,29 @@ export const disabledMonitoring: RuntimeMonitoring = {
   close: () => Promise.resolve(),
 };
 
-export async function initializeDenoMonitoring(
+export async function initializeNodeMonitoring(
   config: SentryConfig | undefined,
   service: Exclude<SentryService, "web">,
   serverUrl: string,
 ): Promise<RuntimeMonitoring> {
   if (!config?.enabled) return disabledMonitoring;
-  const Sentry = await import("@sentry/deno");
+  const Sentry = await import("@sentry/node");
   const origin = new URL(serverUrl).origin.replace(
     /[.*+?^${}()|[\]\\]/g,
     "\\$&",
   );
+  const privacy = sentryPrivacyOptions(service, config);
   Sentry.init({
     ...config,
-    ...sentryPrivacyOptions(service, config),
-    enableOpenTelemetrySetup: false,
+    ...privacy,
+    traceLifecycle: "stream",
+    beforeSendSpan: Sentry.withStreamedSpan(privacy.beforeSendSpan),
+    skipOpenTelemetrySetup: true,
     defaultIntegrations: false,
     integrations: [
-      Sentry.globalHandlersIntegration(),
+      Sentry.onUncaughtExceptionIntegration(),
+      Sentry.onUnhandledRejectionIntegration(),
       Sentry.dedupeIntegration(),
-      Sentry.normalizePathsIntegration(),
-      Sentry.denoServeIntegration(),
-      Sentry.fetchIntegration(),
     ],
     tracePropagationTargets: [new RegExp(`^${origin}(?:/|$)`)],
     strictTraceContinuation: true,

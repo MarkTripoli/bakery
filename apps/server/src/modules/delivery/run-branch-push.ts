@@ -47,7 +47,7 @@ export const defaultGitCommandRunner: GitCommandRunner = async (
   args,
   options,
 ) => {
-  const output = await new Deno.Command("git", {
+  const output = await new Command("git", {
     args: [...args],
     cwd: options.cwd,
     env: { ...options.env },
@@ -90,7 +90,7 @@ function parseHeads(stdout: Uint8Array): { sha: string; ref: string }[] {
 
 function childEnvironment(home: string, token: string): Record<string, string> {
   return {
-    PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
+    PATH: process.env.PATH ?? "/usr/bin:/bin",
     HOME: home,
     GIT_TERMINAL_PROMPT: "0",
     GIT_CONFIG_NOSYSTEM: "1",
@@ -143,11 +143,11 @@ export async function pushRunBranch(
 ): Promise<RunBranchPushResult> {
   const runGit = dependencies.runGit ?? defaultGitCommandRunner;
   const root = await (dependencies.makeTempDir ??
-    (() => Deno.makeTempDir({ prefix: "bakery-push-" })))();
+    (() => mkdtemp(join(tmpdir(), "bakery-push-"))))();
   try {
     const repository = `${root}/repository.git`;
     const bundleFile = `${root}/run.bundle`;
-    await Deno.writeFile(bundleFile, request.bundleBytes, { mode: 0o600 });
+    await writeFile(bundleFile, request.bundleBytes, { mode: 0o600 });
     const env = childEnvironment(root, request.token);
     const git = (args: readonly string[]) =>
       runGit(args, { cwd: repository, env });
@@ -227,6 +227,11 @@ export async function pushRunBranch(
   } catch {
     return { kind: "unavailable" };
   } finally {
-    await Deno.remove(root, { recursive: true }).catch(() => undefined);
+    await rm(root, { recursive: true }).catch(() => undefined);
   }
 }
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";
+import { Command } from "@bakery/config/process";

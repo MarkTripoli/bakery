@@ -1,4 +1,137 @@
-import type { ErrorEvent, StackFrame, StreamedSpanJSON } from "@sentry/core";
+type SentryFrame = {
+  filename?: string;
+  function?: string;
+  lineno?: number;
+  colno?: number;
+  in_app?: boolean;
+  debug_id?: string;
+};
+
+type SentryFrameInput = SentryFrame & {
+  abs_path?: string;
+  module?: string;
+  context_line?: string;
+  pre_context?: string[];
+  post_context?: string[];
+  vars?: { [key: string]: unknown };
+};
+
+type SentryErrorInput = {
+  type?: undefined;
+  request?: {
+    url?: string;
+    headers?: { [key: string]: string };
+    data?: unknown;
+  };
+  user?: { [key: string]: unknown };
+  extra?: { [key: string]: unknown };
+  breadcrumbs?: { message?: string }[];
+  event_id?: string;
+  timestamp?: number;
+  platform?: string;
+  level?: unknown;
+  release?: string;
+  environment?: string;
+  sdk?: unknown;
+  tags?: { [key: string]: unknown };
+  fingerprint?: string[];
+  debug_meta?: {
+    images?: { type: string; debug_id?: string; code_file?: string }[];
+  };
+  contexts?: {
+    trace?: {
+      trace_id?: string;
+      span_id?: string;
+      parent_span_id?: string;
+      data?: unknown;
+    };
+    [context: string]: unknown;
+  };
+  exception?: {
+    values?: {
+      type?: string;
+      value?: string;
+      mechanism?: { type?: string; handled?: boolean };
+      stacktrace?: { frames?: SentryFrameInput[] };
+    }[];
+  };
+};
+
+type TraceOf<Event extends SentryErrorInput> = NonNullable<
+  NonNullable<Event["contexts"]>["trace"]
+>;
+
+type ExceptionOf<Event extends SentryErrorInput> = NonNullable<
+  NonNullable<Event["exception"]>["values"]
+>[number];
+
+type SanitizedError<Event extends SentryErrorInput> = {
+  type: undefined;
+  event_id: Event["event_id"];
+  timestamp: Event["timestamp"];
+  platform: Event["platform"];
+  level: Event["level"];
+  release: Event["release"];
+  environment: Event["environment"];
+  sdk: Event["sdk"];
+  debug_meta:
+    | {
+      images:
+        | { type: "sourcemap"; debug_id: string; code_file: string }[]
+        | undefined;
+    }
+    | undefined;
+  tags: Record<string, string>;
+  fingerprint: string[] | undefined;
+  contexts:
+    | {
+      trace: {
+        trace_id: TraceOf<Event>["trace_id"];
+        span_id: TraceOf<Event>["span_id"];
+        parent_span_id: TraceOf<Event>["parent_span_id"];
+      };
+    }
+    | undefined;
+  exception: {
+    values:
+      | {
+        type: ExceptionOf<Event>["type"];
+        value: string;
+        mechanism:
+          | {
+            type: NonNullable<ExceptionOf<Event>["mechanism"]>["type"];
+            handled: NonNullable<ExceptionOf<Event>["mechanism"]>["handled"];
+          }
+          | undefined;
+        stacktrace: { frames: SentryFrame[] | undefined } | undefined;
+      }[]
+      | undefined;
+  };
+};
+
+type SentrySpanInput = {
+  trace_id: string;
+  parent_span_id?: string;
+  span_id: string;
+  name: string;
+  start_timestamp?: number;
+  end_timestamp?: number;
+  status?: unknown;
+  is_segment?: boolean;
+  attributes?: { [key: string]: unknown };
+};
+
+type SanitizedSpan<Span extends SentrySpanInput> = {
+  trace_id: Span["trace_id"];
+  parent_span_id: Span["parent_span_id"];
+  span_id: Span["span_id"];
+  name: string;
+  start_timestamp: Span["start_timestamp"];
+  end_timestamp: Span["end_timestamp"];
+  status: Span["status"];
+  is_segment: Span["is_segment"];
+  attributes: Record<string, string | number>;
+};
 import type { SentryConfig, SentryService } from "./sentry.ts";
 
 type SpanAttribution = {
@@ -35,7 +168,7 @@ function safeCodePath(value: string | undefined): string | undefined {
   }
 }
 
-function safeFrame(frame: StackFrame): StackFrame {
+function safeFrame(frame: SentryFrameInput): SentryFrame {
   return {
     filename: safeCodePath(frame.filename),
     function: frame.function,
@@ -61,7 +194,7 @@ const attributionTags: Record<string, RegExp> = {
   "bakery.operation": sentryOperationName,
 };
 
-function safeAttributionTags(tags: ErrorEvent["tags"]) {
+function safeAttributionTags(tags: SentryErrorInput["tags"]) {
   const kept: Record<string, string> = {};
   for (const [name, pattern] of Object.entries(attributionTags)) {
     const value = tags?.[name];
@@ -82,7 +215,7 @@ function safeAttributionTags(tags: ErrorEvent["tags"]) {
  * carry request content than a tag can.
  */
 function safeFingerprint(
-  fingerprint: ErrorEvent["fingerprint"],
+  fingerprint: SentryErrorInput["fingerprint"],
 ): string[] | undefined {
   if (fingerprint?.length !== 3) return undefined;
   const [owner, source, operation] = fingerprint;
@@ -92,10 +225,10 @@ function safeFingerprint(
   return [owner, source, operation];
 }
 
-export function sanitizeSentryError(
-  event: ErrorEvent,
+export function sanitizeSentryError<Event extends SentryErrorInput>(
+  event: Event,
   service: SentryService,
-): ErrorEvent {
+): SanitizedError<Event> {
   const trace = event.contexts?.trace;
   return {
     type: undefined,
@@ -109,12 +242,13 @@ export function sanitizeSentryError(
     debug_meta: event.debug_meta
       ? {
         images: event.debug_meta.images?.flatMap((image) => {
-          if (image.type !== "sourcemap") return [];
+          const debugId = image.debug_id;
+          if (image.type !== "sourcemap" || debugId === undefined) return [];
           const codeFile = safeCodePath(image.code_file);
           return codeFile
             ? [{
               type: "sourcemap" as const,
-              debug_id: image.debug_id,
+              debug_id: debugId,
               code_file: codeFile,
             }]
             : [];
@@ -150,21 +284,21 @@ export function sanitizeSentryError(
   };
 }
 
-export function sanitizeSentrySpan(
-  span: StreamedSpanJSON,
+export function sanitizeSentrySpan<Span extends SentrySpanInput>(
+  span: Span,
   safeNames?: ReadonlySet<string>,
   attribution?: SpanAttribution,
-): StreamedSpanJSON {
-  const op = span.attributes["sentry.op"];
+): SanitizedSpan<Span> {
+  const op = span.attributes?.["sentry.op"];
   const operation = typeof op === "string" && Object.hasOwn(spanNames, op)
     ? op
     : "function";
-  const sampleRate = span.attributes["sentry.sample_rate"];
-  const kind = span.attributes["sentry.kind"];
+  const sampleRate = span.attributes?.["sentry.sample_rate"];
+  const kind = span.attributes?.["sentry.kind"];
   const segmentId = span.is_segment
     ? span.span_id
-    : span.attributes["sentry.segment.id"];
-  const segmentName = span.attributes["sentry.segment.name"];
+    : span.attributes?.["sentry.segment.id"];
+  const segmentName = span.attributes?.["sentry.segment.name"];
   return {
     trace_id: span.trace_id,
     parent_span_id: span.parent_span_id,
@@ -225,8 +359,9 @@ export function sentryPrivacyOptions(
       stackFrameVariables: false,
       frameContextLines: 0,
     },
-    beforeSend: (event: ErrorEvent) => sanitizeSentryError(event, service),
-    beforeSendSpan: (span: StreamedSpanJSON) =>
+    beforeSend: <Event extends SentryErrorInput>(event: Event) =>
+      sanitizeSentryError(event, service),
+    beforeSendSpan: <Span extends SentrySpanInput>(span: Span) =>
       sanitizeSentrySpan(span, safeNames, {
         environment: config.environment,
         release: config.release,

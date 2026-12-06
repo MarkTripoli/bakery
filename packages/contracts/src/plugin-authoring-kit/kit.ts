@@ -140,21 +140,17 @@ export type PluginMigrate = (
 ) => Promise<unknown>;
 `;
 
-/**
- * Host-owned entry point: speaks the line protocol and calls the job. It is the
- * only file that touches Deno, which is why a generated package may not.
- */
-export const PLUGIN_RUNNER_SOURCE = `import * as plugin from "./job.ts";
+export const PLUGIN_RUNNER_SOURCE = `import process from "node:process";
+import * as plugin from "./job.ts";
 import type { PluginHost, PluginJob, PluginMigrate } from "./sdk.ts";
 
-const encoder = new TextEncoder();
-const reader = Deno.stdin.readable.pipeThrough(new TextDecoderStream())
-  .getReader();
+process.stdin.setEncoding("utf8");
+const chunks = process.stdin[Symbol.asyncIterator]();
 let buffered = "";
 
 async function readLine(): Promise<string> {
   while (!buffered.includes("\\n")) {
-    const chunk = await reader.read();
+    const chunk = await chunks.next();
     if (chunk.done) throw new Error("host closed the channel");
     buffered += chunk.value;
   }
@@ -164,8 +160,13 @@ async function readLine(): Promise<string> {
   return line;
 }
 
-async function send(message: unknown): Promise<void> {
-  await Deno.stdout.write(encoder.encode(JSON.stringify(message) + "\\n"));
+function send(message: unknown): Promise<void> {
+  return new Promise((resolve, reject) =>
+    process.stdout.write(
+      JSON.stringify(message) + "\\n",
+      (error) => error ? reject(error) : resolve(),
+    )
+  );
 }
 
 let sequence = 0;
@@ -182,7 +183,7 @@ const host: PluginHost = {
 };
 
 const run: PluginJob = plugin.default;
-const mode = Deno.args[0] ?? "run";
+const mode = process.argv[2] ?? "run";
 let value: unknown;
 if (mode.startsWith("migrate:")) {
   const migrate = (plugin as Record<string, unknown>).migrate as
@@ -194,6 +195,7 @@ if (mode.startsWith("migrate:")) {
   value = await run(host);
 }
 await send({ result: value ?? null });
+process.exit(0);
 `;
 
 const EXAMPLE_MANIFEST = `{

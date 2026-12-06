@@ -1,3 +1,6 @@
+import {
+  upgradeWebSocket as nodeUpgradeWebSocket,
+} from "../../../platform/http-serve.ts";
 import { StandardError, toProblem } from "@bakery/contracts/http";
 import type { PgDatabase } from "../../../platform/database.ts";
 import {
@@ -46,7 +49,6 @@ export type RunningPreviewHostDependencies = {
   readonly socketRecheckMs?: number;
   /** Most sockets one preview may hold open at once, counted in this server process. */
   readonly maxSocketsPerPreview?: number;
-  /** Test seam replacing `Deno.upgradeWebSocket`. */
   readonly upgradeWebSocket?: PreviewSocketUpgrade;
 };
 
@@ -255,7 +257,7 @@ export function createRunningPreviewHandler(
   const maxSockets = dependencies.maxSocketsPerPreview ??
     DEFAULT_MAX_SOCKETS_PER_PREVIEW;
   const upgradeWebSocket = dependencies.upgradeWebSocket ??
-    ((request, options) => Deno.upgradeWebSocket(request, options));
+    ((request, options) => nodeUpgradeWebSocket(request, options));
   const openSockets = new Map<string, number>();
   const previewScheme = new URL(dependencies.previewOrigin).protocol;
 

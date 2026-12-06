@@ -1,3 +1,4 @@
+import { readdir, readFile } from "node:fs/promises";
 import { BakeryException } from "@bakery/contracts/exceptions";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -52,16 +53,23 @@ export const bakeryPlatformMigrationSource: MigrationSource = {
 };
 
 export class MigrationOwnershipError extends BakeryException {
+  readonly expectedOwner: MigrationOwner;
+  readonly actualOwner: string;
+  readonly version?: string;
   constructor(
-    readonly expectedOwner: MigrationOwner,
-    readonly actualOwner: string,
-    readonly version?: string,
+    expectedOwner: MigrationOwner,
+    actualOwner: string,
+    version?: string,
   ) {
     super(
       `MIGRATION_OWNER_MISMATCH:${expectedOwner}:${actualOwner}${
         version ? `:${version}` : ""
       }`,
     );
+    this.expectedOwner = expectedOwner;
+    this.actualOwner = actualOwner;
+    this.version = version;
+
     this.name = "MigrationOwnershipError";
   }
 }
@@ -87,13 +95,15 @@ export async function loadMigrations(
 ): Promise<Migration[]> {
   assertMigrationOwner(source.owner);
   const result: Migration[] = [];
-  for await (const entry of Deno.readDir(source.root)) {
-    if (!entry.isFile || !entry.name.endsWith(".sql")) continue;
+  for (
+    const entry of await readdir(source.root, { withFileTypes: true })
+  ) {
+    if (!entry.isFile() || !entry.name.endsWith(".sql")) continue;
     const version = entry.name.slice(0, -4);
     if (!/^\d{4}_[a-z0-9_]+$/.test(version)) {
       throw new Error("MIGRATION_NAME_INVALID");
     }
-    const sql = await Deno.readTextFile(new URL(entry.name, source.root));
+    const sql = await readFile(new URL(entry.name, source.root), "utf8");
     result.push({
       owner: source.owner,
       version,

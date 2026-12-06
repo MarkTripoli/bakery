@@ -14,6 +14,7 @@
  * otherwise outlive it. The child is started through setsid so that it leads a
  * group of its own; without setsid it is signalled alone.
  */
+import { Command, type SpawnedChild } from "@bakery/config/process";
 import {
   type GroupSignal,
   signalProcessGroup,
@@ -54,7 +55,6 @@ export type StoppableGitChild = {
   sweep?(): void | Promise<void>;
 };
 
-/** The things done to a git child; Deno's child process provides the first. */
 export type GitChild = StoppableGitChild & {
   output(): Promise<{ code: number; stdout: Uint8Array; stderr: Uint8Array }>;
 };
@@ -67,7 +67,7 @@ export type GitSpawn = (
 
 /** A started process and the part of it a stop acts on. */
 export type GitProcess = {
-  readonly child: Deno.ChildProcess;
+  readonly child: SpawnedChild;
   readonly stop: StoppableGitChild;
 };
 
@@ -82,7 +82,7 @@ export async function startGitProcess(
   stderr: "piped" | "null" = "piped",
 ): Promise<GitProcess> {
   const launch = await spawnInOwnProcessGroup(executable, args);
-  const child = new Deno.Command(launch.command, {
+  const child = new Command(launch.command, {
     args: launch.args,
     cwd,
     stdin: "null",

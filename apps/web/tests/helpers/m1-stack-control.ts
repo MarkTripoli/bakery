@@ -11,6 +11,7 @@ import {
   stackSecretValues,
   stateScriptEnvironment,
 } from "./m1-stack-env.ts";
+import { scriptCommand } from "./script-runner.ts";
 
 /**
  * Stack and fault controls for the M1 journey proof: restart a
@@ -372,14 +373,8 @@ async function database<T extends DatabaseResult>(
   const stackEnv = readStackEnv(context.stackEnvFile);
   const url = stackEnv.DATABASE_URL;
   if (!url) throw new Error("M1_STACK_ENV_MISSING:DATABASE_URL");
-  const { stdout } = await runtime.run("deno", [
-    "run",
-    "--allow-env",
-    "--allow-read",
-    "--allow-net",
-    databaseScript,
-    ...args,
-  ], {
+  const script = scriptCommand(databaseScript, args);
+  const { stdout } = await runtime.run(script.command, [...script.args], {
     cwd: repositoryRoot,
     env: databaseHelperEnvironment(runtime.env(), url),
     timeout: 60_000,
@@ -487,18 +482,12 @@ export async function createFirstAdmin(
   password: string,
 ): Promise<{ organizationId: string; status: string }> {
   const context = control("createFirstAdmin");
-  const command =
-    `deno run --allow-env --allow-read --allow-net tests/helpers/web-auth-seed.ts ${email}`;
+  const seed = scriptCommand("tests/helpers/web-auth-seed.ts", [email]);
+  const command = [seed.command, ...seed.args].join(" ");
   try {
     const stackEnv = readStackEnv(context.stackEnvFile);
-    const { stdout } = await runtime.run("deno", [
-      "run",
-      "--allow-env",
-      "--allow-read",
-      "--allow-net",
-      adminScript,
-      email,
-    ], {
+    const script = scriptCommand(adminScript, [email]);
+    const { stdout } = await runtime.run(script.command, [...script.args], {
       cwd: repositoryRoot,
       env: {
         ...stateScriptEnvironment(runtime.env(), stackEnv),

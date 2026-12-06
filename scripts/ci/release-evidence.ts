@@ -2286,7 +2286,10 @@ const buildActiveWorkflowRunIndex = async (
 class RetentionRequestBudget implements ReleaseApi {
   #used = 0;
 
-  constructor(private readonly api: ReleaseApi) {}
+  private readonly api: ReleaseApi;
+  constructor(api: ReleaseApi) {
+    this.api = api;
+  }
 
   get remaining(): number {
     return MAX_RETENTION_API_REQUESTS - this.#used - 1;

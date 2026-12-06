@@ -65,8 +65,11 @@ export interface SkillObjectStore {
 }
 
 export class SkillFileStoreError extends Error {
-  constructor(readonly code: string) {
+  readonly code: string;
+  constructor(code: string) {
     super(code);
+    this.code = code;
+
     this.name = "SkillFileStoreError";
   }
 }

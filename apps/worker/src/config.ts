@@ -1,4 +1,6 @@
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import process from "node:process";
 import {
   harnessCapability,
   TOOL_GATEWAY_CAPABILITY,
@@ -223,8 +225,8 @@ const DETECTED_AGENT_TIME_LIMIT_MS = "120000";
 
 function isRunnableFile(path: string): boolean {
   try {
-    const info = Deno.statSync(path);
-    return info.isFile && (info.mode === null || (info.mode & 0o111) !== 0);
+    const info = statSync(path);
+    return info.isFile() && (info.mode & 0o111) !== 0;
   } catch {
     return false;
   }
@@ -526,7 +528,7 @@ function enrollmentInputPath(
     throw new Error("BAKERY_WORKER_ENROLLMENT_TOKEN_FD_INVALID");
   }
   return {
-    path: Deno.build.os === "linux"
+    path: process.platform === "linux"
       ? `/proc/self/fd/${descriptor}`
       : `/dev/fd/${descriptor}`,
     fromDescriptor: true,
@@ -538,14 +540,14 @@ export function readWorkerEnrollmentToken(input: {
   fromDescriptor?: boolean;
 }): string {
   try {
-    const info = Deno.statSync(input.path);
+    const info = statSync(input.path);
     if (
-      (!input.fromDescriptor && !info.isFile) ||
-      (info.mode !== null && (info.mode & 0o077) !== 0)
+      (!input.fromDescriptor && !info.isFile()) ||
+      (info.mode & 0o077) !== 0
     ) {
       throw new Error("protected input");
     }
-    const token = Deno.readTextFileSync(input.path).trim();
+    const token = readFileSync(input.path, "utf8").trim();
     if (!token || /[\r\n]/.test(token)) {
       throw new Error("empty or multiline input");
     }
@@ -798,7 +800,7 @@ export function readWorkerLaunchPermissions(
     pathUnder(root, "deno.json"),
     pathUnder(root, "deno.lock"),
     pathUnder(root, "node_modules/zod"),
-    ...workerRuntimeReadPaths(Deno.execPath(), {
+    ...workerRuntimeReadPaths(process.execPath, {
       codingHarness: codingHarnesses.length > 0,
     }),
     stateDir,
@@ -847,7 +849,7 @@ export function readWorkerLaunchPermissions(
     ],
     run: [
       ...workerRunExecutables(
-        Deno.execPath(),
+        process.execPath,
         ...codingHarnesses.map((harness) => harness.executable),
       ),
       ...stdio.allowlist.map((digest) =>
@@ -867,14 +869,7 @@ const WORKER_ENVIRONMENT_NAMES = WORKER_RUNTIME_ENVIRONMENT_NAMES.filter(
 );
 
 function normalizedArchitecture(): string {
-  switch (Deno.build.arch) {
-    case "x86_64":
-      return "x64";
-    case "aarch64":
-      return "arm64";
-    default:
-      return Deno.build.arch;
-  }
+  return process.arch;
 }
 
 export function readWorkerEnvironment(): Record<
@@ -883,7 +878,7 @@ export function readWorkerEnvironment(): Record<
 > {
   const environment: Record<string, string | undefined> = {};
   for (const name of WORKER_ENVIRONMENT_NAMES) {
-    environment[name] = Deno.env.get(name);
+    environment[name] = process.env[name];
   }
   return environment;
 }
@@ -918,9 +913,9 @@ export function readWorkerConfig(
     requiredText(env, "BAKERY_SERVER_URL"),
     environment,
   );
-  const os = Deno.build.os === "darwin"
+  const os = process.platform === "darwin"
     ? "macos"
-    : Deno.build.os === "linux"
+    : process.platform === "linux"
     ? "linux"
     : null;
   if (!os) throw new Error("WORKER_PLATFORM_UNSUPPORTED");

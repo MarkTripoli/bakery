@@ -6,6 +6,16 @@ import {
   type TrustedProxies,
 } from "@bakery/config";
 
+export type NetAddress = Readonly<{
+  transport: "tcp" | "udp";
+  hostname: string;
+  port: number;
+}>;
+
+export type PeerAddress =
+  | NetAddress
+  | Readonly<{ transport: "unix" | "unixpacket" | "vsock" }>;
+
 const FORWARDED_FOR_HEADER = "x-forwarded-for";
 const MAX_FORWARDED_FOR_LENGTH = 4096;
 const MAX_FORWARDED_FOR_ENTRIES = 64;
@@ -26,10 +36,10 @@ const MAX_FORWARDED_FOR_ENTRIES = 64;
  * the peer port is kept.
  */
 export function resolveClientAddress(
-  peer: Deno.NetAddr,
+  peer: NetAddress,
   headers: Headers,
   trusted: TrustedProxies | undefined,
-): Deno.NetAddr {
+): NetAddress {
   if (!trusted || trusted.length === 0) return peer;
   const peerAddress = parseIpAddress(peer.hostname);
   if (!peerAddress || !isTrustedProxyAddress(trusted, peerAddress)) return peer;

@@ -139,10 +139,15 @@ export class DatabaseSkillObjectStore implements SkillObjectStore {
   #retired: LiveStore[] = [];
   #rebuilding: Promise<LiveStore> | undefined;
 
+  private readonly database: SettingsQueryable;
+  private readonly options: SkillStorageResolverOptions;
   constructor(
-    private readonly database: SettingsQueryable,
-    private readonly options: SkillStorageResolverOptions,
-  ) {}
+    database: SettingsQueryable,
+    options: SkillStorageResolverOptions,
+  ) {
+    this.database = database;
+    this.options = options;
+  }
 
   async #active(): Promise<LiveStore> {
     // A settings read that fails is a dependency outage, not a storage error.
