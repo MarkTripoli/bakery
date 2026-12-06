@@ -1,3 +1,9 @@
+import { serveApp, type ServedApp } from "../helpers/serve-app.ts";
+import {
+  type SocketUpgrade,
+  type UpgradeOptions,
+  upgradeWebSocket,
+} from "../../apps/server/src/platform/http-serve.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
 import { assert, assertEquals, assertExists } from "@std/assert";
 import {
@@ -57,7 +63,7 @@ type Harness = {
   clients: Set<WsClient>;
   /** Presence heartbeats started by keepPresent; cleared on close. */
   heartbeats: ReturnType<typeof setInterval>[];
-  server: Deno.HttpServer;
+  server: ServedApp;
 };
 
 async function addMember(
@@ -119,8 +125,8 @@ async function openHarness(
   limits: Partial<CollaborationSocketLimits> = {},
   upgradeWebSocket?: (
     request: Request,
-    options: Deno.UpgradeWebSocketOptions,
-  ) => Deno.WebSocketUpgrade,
+    options: UpgradeOptions,
+  ) => SocketUpgrade,
   draftIsolation?: DraftIsolation,
 ): Promise<Harness> {
   const fixture = await openDraftFixture("alpha target omega", {
@@ -141,14 +147,8 @@ async function openHarness(
     cookie: fixture.cookie,
     displayName: "Draft Developer",
   };
-  let resolvePort: (port: number) => void = () => {};
-  const listening = new Promise<number>((resolve) => resolvePort = resolve);
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: ({ port }) => resolvePort(port),
-  }, (request) => fixture.app.fetch(request));
-  const port = await listening;
+  const server = await serveApp(fixture.app);
+  const port = server.port;
   return {
     fixture,
     draftId,
@@ -604,7 +604,7 @@ Deno.test("a slow peer gets no presence past the buffer budget and is closed aft
   const harness = await openHarness(
     { maxBufferedBytes: 1_024, backpressureGraceMilliseconds: 300 },
     (request, options) => {
-      const upgraded = Deno.upgradeWebSocket(request, options);
+      const upgraded = upgradeWebSocket(request, options);
       if (slowNext) {
         slowNext = false;
         Object.defineProperty(upgraded.socket, "bufferedAmount", {

@@ -459,6 +459,11 @@ export const BUILT_IN_ARTIFACT_KINDS: ReadonlyMap<
       { content: ["statedVerdict"] },
     ),
     markdownDocumentKind(
+      "pr-description",
+      "Pull request description",
+      "What the change does and why, how it was checked, and what the reviewer should look at. Bakery uses it as the pull request's description.",
+    ),
+    markdownDocumentKind(
       "implementation-receipt",
       "Implementation notes",
       "The builder's own account of what it changed and why. Reviewer steps are never given it.",

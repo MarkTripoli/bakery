@@ -11,6 +11,7 @@
  * failed statement that PostgreSQL writes to its log carries no plaintext.
  * Output is one JSON line without secrets or verifiers.
  */
+import process from "node:process";
 import {
   closeDatabase,
   type Database,
@@ -592,13 +593,13 @@ export async function bootstrapDatabase(
 }
 
 async function main(): Promise<void> {
-  const url = Deno.env.get("BAKERY_BOOTSTRAP_DATABASE_URL");
+  const url = process.env.BAKERY_BOOTSTRAP_DATABASE_URL;
   if (!url) throw new BootstrapError("BAKERY_BOOTSTRAP_DATABASE_URL_REQUIRED");
   const passwords: BootstrapPasswords = {
-    owner: assertUriSafePassword(Deno.env.get("BAKERY_OWNER_PASSWORD")),
-    app: assertUriSafePassword(Deno.env.get("BAKERY_APP_PASSWORD")),
+    owner: assertUriSafePassword(process.env.BAKERY_OWNER_PASSWORD),
+    app: assertUriSafePassword(process.env.BAKERY_APP_PASSWORD),
     inngest: assertUriSafePassword(
-      Deno.env.get("BAKERY_INNGEST_DATABASE_PASSWORD"),
+      process.env.BAKERY_INNGEST_DATABASE_PASSWORD,
     ),
   };
   let parsed: URL;
@@ -633,6 +634,6 @@ if (import.meta.main) {
       ? `BOOTSTRAP_FAILED:${error.message}`
       : "BOOTSTRAP_FAILED";
     console.error(JSON.stringify({ event: BOOTSTRAP_EVENT, error: code }));
-    Deno.exit(error instanceof BootstrapError ? 78 : 1);
+    process.exit(error instanceof BootstrapError ? 78 : 1);
   }
 }

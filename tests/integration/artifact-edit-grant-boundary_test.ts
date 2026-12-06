@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { serveApp, type ServedApp } from "../helpers/serve-app.ts";
 import { LoroDoc } from "loro-crdt";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
 import {
@@ -584,7 +585,7 @@ type Harness = {
   /** Presence heartbeats started by keepPresent; cleared on close. */
   heartbeats: ReturnType<typeof setInterval>[];
   guests: Guest[];
-  server: Deno.HttpServer;
+  server: ServedApp;
 };
 
 async function openHarness(): Promise<Harness> {
@@ -598,14 +599,8 @@ async function openHarness(): Promise<Harness> {
   ));
   assertEquals(opened.status, 201, await opened.clone().text());
   const draftId = (await responseJson(opened) as { id: string }).id;
-  let resolvePort: (port: number) => void = () => {};
-  const listening = new Promise<number>((resolve) => resolvePort = resolve);
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: ({ port }) => resolvePort(port),
-  }, (request) => fixture.app.fetch(request));
-  const port = await listening;
+  const server = await serveApp(fixture.app);
+  const port = server.port;
   const url = new URL(`ws://127.0.0.1:${port}/v1/collaboration`);
   url.searchParams.set("organizationId", fixture.ids.organizationId);
   return {

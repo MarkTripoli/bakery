@@ -23,6 +23,7 @@ export type AllowRunContext = {
   workerLaunchers: readonly string[];
   /** Whether the owner opted in to a real harness CLI (provider lane only). */
   providerRealCli: boolean;
+  typescriptCompiler: string;
 };
 
 /** Lanes that run a real stack and so spawn what they start: a bare grant. */
@@ -73,8 +74,10 @@ export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
         // The server's fixed launchers (infra/server-exec) are how its git and
         // systemd calls run; the unit tests exercise them through the real
         // spawn path, so the lane names them exactly.
-        serverLauncher("git.sh"),
-        serverLauncher("draft-systemd.sh"),
+        serverLauncher("git.mjs"),
+        serverLauncher("draft-systemd.mjs"),
+        serverLauncher("dispatch.sh"),
+        context.typescriptCompiler,
         ...context.workerLaunchers,
         // For the type-level probes: a few guarantees are about what the
         // compiler REJECTS, and the only honest way to assert that is to
@@ -88,7 +91,13 @@ export function allowRunFor(lane: string, context: AllowRunContext): AllowRun {
     // lane. The owner's opt-in for a real harness CLI widens it to any.
     return context.providerRealCli ? { kind: "any" } : {
       kind: "list",
-      entries: ["git", "/usr/bin/git", "/usr/bin/setsid", "/usr/bin/kill"],
+      entries: [
+        "git",
+        "/usr/bin/git",
+        "/usr/bin/setsid",
+        "/usr/bin/kill",
+        "/usr/bin/flock",
+      ],
     };
   }
   if (lane === "contract") {

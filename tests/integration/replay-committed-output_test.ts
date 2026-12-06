@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
+import { serveApp } from "../helpers/serve-app.ts";
 import { createBakeryClient } from "../../packages/contracts/src/client.ts";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import type { OutputBatch } from "../../packages/contracts/src/output.ts";
@@ -37,18 +38,8 @@ function browserClient(
   });
 }
 
-async function serve(app: WorkerFixture["app"]) {
-  let resolvePort: (port: number) => void = () => {};
-  const listening = new Promise<number>((resolve) => resolvePort = resolve);
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: ({ port }) => resolvePort(port),
-  }, (request) => app.fetch(request));
-  return {
-    port: await listening,
-    shutdown: () => server.shutdown(),
-  };
+function serve(app: WorkerFixture["app"]) {
+  return serveApp(app);
 }
 
 function connected(value: WsClient | WebSocketHandshakeFailure): WsClient {

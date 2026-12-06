@@ -248,7 +248,7 @@ JS
     sha=${1:?sha required}
     valid_sha "$sha" || exit 64
     api_environment
-    (cd "$root/releases/$sha" && runuser --preserve-environment -u bakery-api -- deno run --no-prompt --allow-env --allow-read "--allow-run=$root/releases/$sha/infra/server-exec/draft-systemd.sh" --allow-sys=uid scripts/deploy/probe-native.mjs api)
+    (cd "$root/releases/$sha" && runuser --preserve-environment -u bakery-api -- deno run --no-prompt --allow-env --allow-read "--allow-run=$root/releases/$sha/infra/server-exec/draft-systemd.mjs" --allow-sys=uid scripts/deploy/probe-native.mjs api)
     systemd-run --wait --pipe --collect --unit="bakery-native-probe-$(cat /proc/sys/kernel/random/uuid)" \
       --property=User=bakery-worker --property=Group=bakery-worker --property='Delegate=memory pids' \
       --property=DelegateSubgroup=supervisor --property=EnvironmentFile=/etc/bakery/worker.env \

@@ -274,7 +274,9 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   }
   const serverLauncher = await read("apps/server/scripts/run-main.sh");
   assert(serverLauncher.includes('exec env -i "${sanitized_environment[@]}"'));
-  assert(serverLauncher.includes("deno run --allow-env "));
+  assert(
+    serverLauncher.includes("node --permission --allow-child-process \\\n"),
+  );
   assert(serverLauncher.includes("INNGEST_EVENT_KEY"));
   const allowedLauncherNames = new Set(
     serverLauncher.slice(
@@ -317,9 +319,12 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   ];
   for (const task of ["startup", "migrate", "createsuperuser"]) {
     const command = serverPackage.scripts[task] as string;
-    const readAllowlist = command.split(" ").find((argument) =>
+    const readAllowlist = command.split(" ").filter((argument) =>
+      argument.startsWith("--allow-fs-read=") ||
       argument.startsWith("--allow-read=")
-    )?.slice("--allow-read=".length).split(",") ?? [];
+    ).flatMap((argument) =>
+      argument.replace(/^--allow-(fs-)?read=/, "").split(",")
+    );
     for (const source of migrationSources) {
       assert(readAllowlist.includes(source), `${task} must read ${source}`);
     }
@@ -388,7 +393,10 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     assert(!bootstrapDatabase.includes(argument), `${argument} not allowed`);
   }
   const dispatch = serverPackage.scripts.dispatch as string;
-  assert(dispatch.includes("src/dispatch.ts"));
+  assertEquals(
+    dispatch,
+    "node --permission --allow-child-process --allow-fs-read=../../ --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-dispatch.ts",
+  );
   assert(!dispatch.includes("src/tasks.ts"));
   const expectedDispatchEnvironment = [
     "DENO_DIR",
@@ -432,74 +440,41 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     "PGCONNECT_TIMEOUT",
     "PATH",
   ];
-  const assertDispatchEnvironment = (command: string): void => {
-    const argumentsList = command.split(/\s+/);
-    assert(!argumentsList.includes("--allow-all"));
-    assert(!argumentsList.includes("-A"));
-    const permissionArguments = argumentsList.filter((argument) =>
-      argument.startsWith("--allow-env")
-    );
-    assertEquals(permissionArguments.length, 1);
-    const [permissionArgument] = permissionArguments;
-    assert(permissionArgument?.startsWith("--allow-env="));
-    assertEquals(
-      permissionArgument.slice("--allow-env=".length).split(",").sort(),
-      [...expectedDispatchEnvironment].sort(),
-    );
-  };
-  assertDispatchEnvironment(dispatch);
-  // The launcher reads DENO_DIR with Deno.env.get, so the permission list must
-  // name it; the child then keeps the baked module cache (clearEnv drops it
-  // otherwise and Deno falls back to the passwd-home cache).
-  assertEquals(
-    dispatchEnvironment({ PATH: "/usr/bin", DENO_DIR: "/deno-dir" }).DENO_DIR,
-    "/deno-dir",
+  const denied = [
+    "BAKERY_ADMIN_DATABASE_URL",
+    "GITHUB_TOKEN",
+    "SENTRY_AUTH_TOKEN",
+    "BETTER_AUTH_SECRET",
+    "BAKERY_SECRETS_KEY_B64",
+  ];
+  const childEnvironment = dispatchEnvironment(
+    Object.fromEntries(
+      [...expectedDispatchEnvironment, ...denied].map((name) => [name, "x"]),
+    ),
   );
-  const dispatchEnvironmentArgument = dispatch.split(/\s+/).find((argument) =>
-    argument.startsWith("--allow-env=")
-  );
-  assert(dispatchEnvironmentArgument);
-  assertDispatchEnvironment(dispatch.replace(
-    dispatchEnvironmentArgument,
-    `--allow-env=${[...expectedDispatchEnvironment].reverse().join(",")}`,
-  ));
+  for (const name of denied) {
+    assertEquals(childEnvironment[name], undefined, `${name} reached dispatch`);
+  }
+  for (const name of Object.keys(childEnvironment)) {
+    assert(
+      name === "FORCE_COLOR" ||
+        (expectedDispatchEnvironment as readonly string[]).includes(name),
+      `${name} is not on the dispatch allowlist`,
+    );
+  }
   for (
     const name of [
-      "BAKERY_ADMIN_DATABASE_URL",
-      "GITHUB_TOKEN",
-      "SENTRY_AUTH_TOKEN",
+      "PATH",
+      "BAKERY_APP_DATABASE_URL",
+      "BAKERY_ENV",
+      "INNGEST_URL",
+      "INNGEST_EVENT_KEY",
+      "BAKERY_SENTRY_RELEASE",
+      "DENO_DIR",
     ]
   ) {
-    assertThrows(() =>
-      assertDispatchEnvironment(dispatch.replace(
-        dispatchEnvironmentArgument,
-        `${dispatchEnvironmentArgument},${name}`,
-      ))
-    );
+    assertEquals(childEnvironment[name], "x", `${name} missing from dispatch`);
   }
-  for (
-    const argument of [
-      "--allow-env",
-      "--allow-env=GITHUB_TOKEN",
-      "--allow-env=",
-      "--allow-all",
-      "-A",
-    ]
-  ) {
-    assertThrows(() => assertDispatchEnvironment(`${dispatch} ${argument}`));
-  }
-  assertThrows(() =>
-    assertDispatchEnvironment(dispatch.replace(
-      dispatchEnvironmentArgument,
-      "--allow-env",
-    ))
-  );
-  assertThrows(() =>
-    assertDispatchEnvironment(dispatch.replace(
-      ",BAKERY_SENTRY_RELEASE",
-      "",
-    ))
-  );
 });
 
 Deno.test("root stack keeps the worker behind the explicit worker profile", () => {

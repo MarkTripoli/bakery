@@ -2184,6 +2184,18 @@ const actionSpecs: Record<
       completedLanes: "How many of them completed.",
     },
   },
+  WorkflowChildRunOutput: {
+    fields: {
+      handoff: "RouteHandoff",
+      outputs: "json",
+    },
+    meanings: {
+      handoff:
+        "Where the seat hands the work once the child run succeeded: the child's to when it names one of the seat's paths, else the seat's first path, and the child's summary or its outputs in brief.",
+      outputs:
+        "The outputs the child workflow declares, as its run ended with them.",
+    },
+  },
   PeopleTagOutput: {
     fields: {
       outcome: "enum(sent|responded|expired)",

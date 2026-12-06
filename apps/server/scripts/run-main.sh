@@ -107,8 +107,9 @@ repository_check_parent="$(mktemp -d "$repository_check_base/run-$$.XXXXXXXX")"
 env -i PATH=/usr/bin:/bin /bin/sh -c 'trap "" TERM INT HUP; while kill -0 "$1" 2>/dev/null; do sleep 1; done; rm -rf -- "$2"' \
   remove-repository-check-folder "$$" "$repository_check_parent" </dev/null >/dev/null 2>&1 &
 sanitized_environment+=("TMPDIR=$repository_check_parent")
-read_permissions=("--allow-read=src/modules/catalog/bundled-skills" "--allow-read=$repository_check_parent")
-write_permissions=("--allow-write=$repository_check_parent")
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
+read_permissions=("--allow-fs-read=$repo_root" "--allow-fs-read=$repository_check_parent")
+write_permissions=("--allow-fs-write=$repository_check_parent")
 if declare -p BAKERY_SKILL_FILE_ROOT &>/dev/null; then
   if [[
     -z "$BAKERY_SKILL_FILE_ROOT" ||
@@ -124,20 +125,23 @@ if declare -p BAKERY_SKILL_FILE_ROOT &>/dev/null; then
     printf '%s\n' 'SKILL_FILE_ROOT_INVALID' >&2
     exit 1
   fi
-  read_permissions+=("--allow-read=$BAKERY_SKILL_FILE_ROOT")
-  write_permissions+=("--allow-write=$BAKERY_SKILL_FILE_ROOT")
+  read_permissions+=("--allow-fs-read=$BAKERY_SKILL_FILE_ROOT")
+  write_permissions+=("--allow-fs-write=$BAKERY_SKILL_FILE_ROOT")
 fi
 for path_name in BAKERY_SECRETS_KEY_FILE BAKERY_SECRET_IDENTITY_PROVIDER_FIXTURE_FILE BAKERY_ARTIFACT_DATA_DIRECTORY; do
   if declare -p "$path_name" &>/dev/null && [[ -n "${!path_name}" ]]; then
-    read_permissions+=("--allow-read=${!path_name}")
+    read_permissions+=("--allow-fs-read=${!path_name}")
   fi
 done
 if declare -p BAKERY_TRUSTED_REPOSITORIES_JSON &>/dev/null; then
   trusted_read_paths="$(env -i "${sanitized_environment[@]}" \
-    deno run --allow-env=BAKERY_TRUSTED_REPOSITORIES_JSON \
+    node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
     scripts/trusted-repository-read-permissions.ts)"
   if [[ -n "$trusted_read_paths" ]]; then
-    read_permissions+=("--allow-read=$trusted_read_paths")
+    IFS=, read -r -a trusted_paths <<<"$trusted_read_paths"
+    for trusted_path in "${trusted_paths[@]}"; do
+      read_permissions+=("--allow-fs-read=$trusted_path")
+    done
   fi
 fi
 
@@ -155,11 +159,7 @@ if [[ -n "${BAKERY_RUN_MAIN_INIT:-}" ]]; then
   init_wrapper=("$BAKERY_RUN_MAIN_INIT" -s --)
 fi
 
-# The server may run only fixed-argv launchers (and stat): never git,
-# prlimit, systemd-run or systemctl themselves, each of which can run any
-# command. See infra/server-exec/ and tests/unit/start-script-run-grants_test.ts.
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
-run_grant="$repo_root/infra/server-exec/git.sh,$repo_root/infra/server-exec/draft-systemd.sh,$repo_root/infra/server-exec/artifact-probe.sh,/usr/bin/stat"
-
 exec env -i "${sanitized_environment[@]}" \
-  "${init_wrapper[@]}" node src/main.ts
+  "${init_wrapper[@]}" node --permission --allow-child-process \
+  --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+  "${read_permissions[@]}" "${write_permissions[@]}" src/main.ts

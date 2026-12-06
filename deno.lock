@@ -5173,6 +5173,7 @@
             "npm:inngest@4.27.0",
             "npm:loro-crdt@1.19.1",
             "npm:pg@8.23.1",
+            "npm:typescript@7.0.2",
             "npm:ws@8.21.3",
             "npm:zod@4.6.7"
           ]
@@ -5254,15 +5255,6 @@
         "packageJson": {
           "dependencies": [
             "npm:zod@4.6.7"
-          ]
-        }
-      },
-      "packages/lint": {
-        "packageJson": {
-          "dependencies": [
-            "npm:@typescript-eslint/parser@8.74.0",
-            "npm:eslint@10.16.0",
-            "npm:typescript@6.0.3"
           ]
         }
       },

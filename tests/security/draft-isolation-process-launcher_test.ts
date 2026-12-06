@@ -5,6 +5,10 @@ import {
   DraftIsolationError,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
+import { spawn } from "node:child_process";
+import { connect, createServer, type Server } from "node:net";
+import { hostname } from "node:os";
+import process from "node:process";
 import { readDraftIsolationLauncher } from "../../packages/config/src/env.ts";
 import {
   launcherCopy,
@@ -49,6 +53,69 @@ function variableNames(environ: string): string[] {
   return environ.split("\0").filter(Boolean).map((pair) =>
     pair.slice(0, pair.indexOf("="))
   );
+}
+
+type HostBoundary = {
+  input: string;
+  workerListenerReached(): boolean;
+  hostListenerReached(): boolean;
+  close(): Promise<void>;
+};
+
+async function listening(server: Server): Promise<number> {
+  await new Promise<void>((resolve) =>
+    server.listen(0, "127.0.0.1", () => resolve())
+  );
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("NO_PORT");
+  }
+  return address.port;
+}
+
+async function hostBoundary(): Promise<HostBoundary> {
+  let hostReached = false;
+  const hostListener = createServer((socket) => {
+    hostReached = true;
+    socket.destroy();
+  });
+  const connectPort = await listening(hostListener);
+  const spare = createServer();
+  const listenPort = await listening(spare);
+  await new Promise<void>((resolve) => spare.close(() => resolve()));
+  let workerReached = false;
+  const knock = setInterval(() => {
+    const socket = connect({ host: "127.0.0.1", port: listenPort });
+    socket.once("connect", () => {
+      workerReached = true;
+      socket.destroy();
+    });
+    socket.once("error", () => socket.destroy());
+  }, 100);
+  return {
+    input: JSON.stringify({ hostname: hostname(), connectPort, listenPort }),
+    workerListenerReached: () => workerReached,
+    hostListenerReached: () => hostReached,
+    close: async () => {
+      clearInterval(knock);
+      await new Promise<void>((resolve) => hostListener.close(() => resolve()));
+    },
+  };
+}
+
+function framed(parts: readonly string[]): Uint8Array {
+  const encoded = parts.map((part) => new TextEncoder().encode(part));
+  const output = new Uint8Array(
+    encoded.reduce((total, part) => total + 4 + part.length, 0),
+  );
+  const view = new DataView(output.buffer);
+  let offset = 0;
+  for (const part of encoded) {
+    view.setUint32(offset, part.length, false);
+    output.set(part, offset + 4);
+    offset += 4 + part.length;
+  }
+  return output;
 }
 
 // Set by a recording shell itself, never passed to it.
@@ -154,13 +221,13 @@ Deno.test("the launcher execs in place: the worker's parent is the server", asyn
   // Without exec the shell would stay between them, and the kill timer would
   // end the shell while the worker kept running.
   const recorded = await Deno.makeTempDir({ prefix: "bakery-draft-pid-" });
-  const stand = `${recorded}/deno`;
+  const stand = `${recorded}/node`;
   await Deno.writeTextFile(
     stand,
     `#!/bin/sh\nprintf '%s' "$PPID" > '${recorded}/parent'\n`,
   );
   await Deno.chmod(stand, 0o700);
-  const copy = await launcherCopy({ denoPath: stand });
+  const copy = await launcherCopy({ nodePath: stand });
   try {
     const { code } = await new Deno.Command(copy.path, {
       args: [crypto.randomUUID()],
@@ -178,22 +245,29 @@ Deno.test("the launcher execs in place: the worker's parent is the server", asyn
 });
 
 Deno.test("a process-launched worker has no environment, file, subprocess, network, FFI or import access", async () => {
-  await withLauncher(
-    { workerPath: fixture("permissions.ts") },
-    async (isolation) => {
-      const error = await assertRejects(
-        () => isolation.initialize("x"),
-        DraftIsolationError,
-      );
-      // Exit 43: every probe was denied. 42 would mean one got through.
-      assertEquals(error.message, "WORKER_EXIT_43");
-    },
-  );
+  const boundary = await hostBoundary();
+  try {
+    await withLauncher(
+      {
+        workerPath: fixture("permissions.ts"),
+        totalDeadlineMs: LIFTED_DEADLINE_MS,
+      },
+      async (isolation) => {
+        const error = await assertRejects(
+          () => isolation.initialize(boundary.input),
+          DraftIsolationError,
+        );
+        assertEquals(error.message, "WORKER_EXIT_43");
+      },
+    );
+    assertEquals(boundary.hostListenerReached(), false, "host reached");
+    assertEquals(boundary.workerListenerReached(), false, "worker reached");
+  } finally {
+    await boundary.close();
+  }
 });
 
 Deno.test("a worker never writes the project lockfile", async () => {
-  // A JSR import, even a denied one, resolves the package manifest; without
-  // --frozen that records a redirect in deno.lock.
   const lock = new URL("../../deno.lock", import.meta.url);
   const before = await Deno.readFile(lock);
   try {
@@ -449,16 +523,14 @@ Deno.test("the server starts the launcher with an empty environment and one UUID
 });
 
 Deno.test("the launcher hands the worker only its fixed variables, whatever it inherits", async () => {
-  // Run the launcher directly with a polluted environment: what reaches
-  // Deno must still be only the launcher's own fixed variables.
   const recorded = await Deno.makeTempDir({ prefix: "bakery-draft-env-" });
-  const stand = `${recorded}/deno`;
+  const stand = `${recorded}/node`;
   await Deno.writeTextFile(
     stand,
     `#!/bin/sh\n${record(`${recorded}/worker-env`)}\n`,
   );
   await Deno.chmod(stand, 0o700);
-  const copy = await launcherCopy({ denoPath: stand });
+  const copy = await launcherCopy({ nodePath: stand });
   try {
     const output = await new Deno.Command(copy.path, {
       args: [crypto.randomUUID()],
@@ -466,6 +538,7 @@ Deno.test("the launcher hands the worker only its fixed variables, whatever it i
         BAKERY_DRAFT_SECRET_CANARY: "inherited-secret",
         DENO_AUTH_TOKENS: "x@example.com",
         DENO_V8_FLAGS: "--max-old-space-size=99999",
+        NODE_OPTIONS: "--max-old-space-size=99999",
       },
       stdout: "null",
       stderr: "null",
@@ -476,7 +549,7 @@ Deno.test("the launcher hands the worker only its fixed variables, whatever it i
     const names = variableNames(environ).filter((name) =>
       !SHELL_OWN.includes(name)
     ).sort();
-    assertEquals(names, ["DENO_DIR", "HOME", "NO_COLOR"]);
+    assertEquals(names, ["HOME", "NO_COLOR"]);
   } finally {
     await copy.cleanup();
     await Deno.remove(recorded, { recursive: true });
@@ -484,7 +557,7 @@ Deno.test("the launcher hands the worker only its fixed variables, whatever it i
 });
 
 Deno.test("the launcher refuses anything but exactly one lower-case UUID", async () => {
-  const copy = await launcherCopy({ denoPath: "/bin/false" });
+  const copy = await launcherCopy({ nodePath: "/bin/false" });
   try {
     const uuid = crypto.randomUUID();
     for (
@@ -510,7 +583,6 @@ Deno.test("the launcher refuses anything but exactly one lower-case UUID", async
       }).output();
       assertEquals(code, 64, JSON.stringify(args));
     }
-    // A valid id gets as far as the (stand-in) Deno, which exits 1.
     const valid = await new Deno.Command(copy.path, {
       args: [uuid],
       clearEnv: true,
@@ -522,32 +594,40 @@ Deno.test("the launcher refuses anything but exactly one lower-case UUID", async
 });
 
 Deno.test("the probe fixture is not blind: with every permission it reports access", async () => {
-  // The fixture must see each capability when it is granted; otherwise exit
-  // 43 above would prove nothing.
-  const output = await new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--cached-only",
-      "--no-lock",
-      "-A",
-      fixture("permissions.ts"),
-    ],
-    stdin: "null",
-    stdout: "null",
-    stderr: "piped",
-  }).output();
-  assertEquals(output.code, 42);
-  const reached = new TextDecoder().decode(output.stderr).split(",");
+  const boundary = await hostBoundary();
+  let stderr = "";
+  let code: number | null;
+  try {
+    const child = spawn(
+      process.execPath,
+      ["--no-warnings", fixture("permissions.ts")],
+      { stdio: ["pipe", "ignore", "pipe"] },
+    );
+    child.stderr.setEncoding("utf8");
+    child.stderr.on("data", (chunk: string) => stderr += chunk);
+    child.stdin.end(framed(["{}", boundary.input]));
+    code = await new Promise<number | null>((resolve) =>
+      child.once("exit", (exit) => resolve(exit))
+    );
+  } finally {
+    await boundary.close();
+  }
+  assertEquals(code, 42);
+  assert(boundary.hostListenerReached(), "the host listener saw no connect");
+  assert(boundary.workerListenerReached(), "the worker listener saw no knock");
+  const reached = stderr.split(",");
   for (
     const name of [
       "env",
       "read",
       "write",
       "run",
+      "worker",
+      "ffi",
+      "wasi",
       "sys",
       "net-listen",
       "net-connect",
-      "ffi",
       "import",
     ]
   ) {
@@ -568,4 +648,21 @@ Deno.test("systemd stays the default launcher; only the two known values are acc
   assertThrows(() =>
     readDraftIsolationLauncher({ BAKERY_DRAFT_ISOLATION: "docker" })
   );
+});
+
+Deno.test("the launcher refuses to start the worker without a namespace", async () => {
+  for (const unsharePath of ["/nonexistent/unshare", "/bin/false"]) {
+    const copy = await launcherCopy({ unsharePath, nodePath: "/bin/true" });
+    try {
+      const { code } = await new Deno.Command(copy.path, {
+        args: [crypto.randomUUID()],
+        clearEnv: true,
+        stdout: "null",
+        stderr: "null",
+      }).output();
+      assertEquals(code, 70, unsharePath);
+    } finally {
+      await copy.cleanup();
+    }
+  }
 });

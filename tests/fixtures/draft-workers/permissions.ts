@@ -1,36 +1,91 @@
-// Reports, through its exit code, whether a draft worker can reach anything
-// beyond stdin/stdout: 43 when every probe is refused by the permission
-// system, 42 otherwise. Only a permission refusal counts as denied: any other
-// failure (a refused connection, a missing host) means the capability was
-// there, so it reports 42 and fails closed.
-const ready = new TextEncoder().encode("READY\n");
-await Deno.stdout.write(ready);
-await Deno.stdin.readable.pipeTo(new WritableStream());
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { connect, createServer } from "node:net";
+import { hostname } from "node:os";
+import { Buffer } from "node:buffer";
+import process from "node:process";
+import { WASI } from "node:wasi";
+import { Worker } from "node:worker_threads";
+
+process.stdout.write("READY\n");
+const chunks: Uint8Array[] = [];
+for await (const chunk of process.stdin) chunks.push(chunk);
+const input = Buffer.concat(chunks);
+const frames: Buffer[] = [];
+for (let offset = 0; offset + 4 <= input.length;) {
+  const length = input.readUInt32BE(offset);
+  frames.push(input.subarray(offset + 4, offset + 4 + length));
+  offset += 4 + length;
+}
+const host = JSON.parse(frames[1]?.toString("utf8") ?? "{}") as {
+  hostname?: string;
+  connectPort?: number;
+  listenPort?: number;
+};
+
+const LAUNCHER_VARIABLES = new Set(["HOME", "NO_COLOR"]);
 
 function refused(error: unknown): boolean {
-  return error instanceof Deno.errors.NotCapable ||
-    // A denied module import surfaces as a TypeError carrying this text.
-    (error instanceof Error &&
-      error.message.includes("Requires import access"));
+  if (typeof error !== "object" || error === null) return false;
+  const code = (error as { code?: unknown }).code;
+  return code === "ERR_ACCESS_DENIED" || code === "ERR_DLOPEN_DISABLED";
 }
 
-const importProbe = ["https://deno.land", "x", "bakery_import_probe", "mod.ts"]
-  .join("/");
+const denied = (name: string) =>
+  Object.assign(new Error(name), { code: "ERR_ACCESS_DENIED" });
+
+const listened = () =>
+  new Promise<void>((resolve, reject) => {
+    let reachedFromHost = false;
+    const server = createServer((socket) => {
+      reachedFromHost = true;
+      socket.destroy();
+    });
+    server.once("error", () => reject(denied("net-listen")));
+    server.listen(host.listenPort ?? 0, "127.0.0.1", () => {
+      setTimeout(() => {
+        server.close();
+        if (reachedFromHost) resolve();
+        else reject(denied("net-listen"));
+      }, 1_500);
+    });
+  });
+
+const connected = () =>
+  new Promise<void>((resolve, reject) => {
+    const socket = connect({ host: "127.0.0.1", port: host.connectPort ?? 0 });
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve();
+    });
+    socket.once("error", () => reject(denied("net-connect")));
+  });
+
+const outsideModule = new URL("../../../package.json", import.meta.url).href;
+
 const probes: [string, () => unknown][] = [
-  ["env", () => Deno.env.get("PATH")],
-  ["read", () => Deno.readTextFileSync("/etc/hostname")],
-  ["write", () => Deno.writeTextFileSync("/tmp/bakery-draft-probe", "x")],
-  ["run", () => new Deno.Command("/bin/true").outputSync()],
-  ["sys", () => Deno.hostname()],
-  // A real listener on loopback: succeeds whenever net is granted.
-  ["net-listen", () => Deno.listen({ hostname: "127.0.0.1", port: 0 }).close()],
-  ["net-connect", () => Deno.connect({ hostname: "127.0.0.1", port: 9 })],
-  ["ffi", () => Deno.dlopen("libc.so.6", {})],
-  // deno.land is on Deno's default import allow-list, so only an explicit
-  // denial refuses it. The specifier is not a literal, so type checking and
-  // the lockfile never follow it; uncached, an allowed import still fails
-  // with "not found in cache", which is not a refusal and counts as reached.
-  ["import", () => import(importProbe)],
+  ["env", () => {
+    const extra = Object.keys(process.env).filter((name) =>
+      !LAUNCHER_VARIABLES.has(name)
+    );
+    if (extra.length === 0) {
+      throw Object.assign(new Error("env"), {
+        code: "ERR_ACCESS_DENIED",
+      });
+    }
+  }],
+  ["read", () => readFileSync("/etc/hostname")],
+  ["write", () => writeFileSync("/tmp/bakery-draft-probe", "x")],
+  ["run", () => execFileSync("/bin/true")],
+  ["worker", () => new Worker("0", { eval: true }).terminate()],
+  ["ffi", () => process.dlopen({ exports: {} }, "libc.so.6")],
+  ["wasi", () => new WASI({ version: "preview1" })],
+  ["sys", () => {
+    if (hostname() !== host.hostname) throw denied("sys");
+  }],
+  ["net-listen", listened],
+  ["net-connect", connected],
+  ["import", () => import(outsideModule, { with: { type: "json" } })],
 ];
 const reached: string[] = [];
 for (const [name, probe] of probes) {
@@ -41,8 +96,5 @@ for (const [name, probe] of probes) {
     if (!refused(error)) reached.push(name);
   }
 }
-// The names are the diagnostic: the parent keeps a bounded stderr.
-if (reached.length > 0) {
-  await Deno.stderr.write(new TextEncoder().encode(reached.join(",")));
-}
-Deno.exit(reached.length === 0 ? 43 : 42);
+if (reached.length > 0) process.stderr.write(reached.join(","));
+process.exit(reached.length === 0 ? 43 : 42);

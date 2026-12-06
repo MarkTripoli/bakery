@@ -109,9 +109,8 @@ case "$mode" in
     load_release
     wait_for_ready
     cd "$root/apps/server"
-    # The image clears the Deno base ENTRYPOINT, so this process is PID 1: tini
-    # reaps the dispatcher's children and forwards signals.
-    exec /tini -s -- deno run --allow-env "--allow-run=$root/infra/server-exec/dispatch.sh" scripts/run-dispatch.ts
+    exec /tini -s -- node --permission --allow-child-process "--allow-fs-read=$root" \
+      --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-dispatch.ts
     ;;
   predeploy)
     [[ -n "${BAKERY_BOOTSTRAP_DATABASE_URL:-}" ]] || fail 'BAKERY_BOOTSTRAP_DATABASE_URL_REQUIRED'

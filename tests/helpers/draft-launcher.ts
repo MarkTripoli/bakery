@@ -1,39 +1,52 @@
-// A host copy of infra/draft-worker/launch.sh for tests: the same script with
-// its pinned locations pointed at this checkout, the host Deno cache and,
-// optionally, a fixture worker or a recording stand-in for Deno.
+import process from "node:process";
+
 const source = new URL("../../infra/draft-worker/launch.sh", import.meta.url);
+const knowledge = new URL(
+  "../../apps/server/src/modules/knowledge/",
+  import.meta.url,
+);
 
 export type LauncherOptions = {
-  /** The worker module the copy starts (default: the real worker). */
   workerPath?: string;
-  /** Replaces `/usr/bin/deno` (default: this Deno). */
-  denoPath?: string;
-  /** A shell line run first, before any validation (for recording). */
+  nodePath?: string;
   prelude?: string;
+  unsharePath?: string;
 };
 
 export async function launcherCopy(
   options: LauncherOptions = {},
 ): Promise<{ path: string; directory: string; cleanup(): Promise<void> }> {
   const home = Deno.env.get("HOME") ?? "/tmp";
-  const denoDir = Deno.env.get("DENO_DIR") ?? `${home}/.cache/deno`;
   const worker = options.workerPath ??
-    new URL(
-      "../../apps/server/src/modules/knowledge/draft-import-worker.ts",
-      import.meta.url,
-    ).pathname;
+    new URL("draft-import-worker.ts", knowledge).pathname;
   let text = await Deno.readTextFile(source);
   const replace = (from: RegExp, to: string) => {
     if (!from.test(text)) throw new Error(`LAUNCHER_COPY_PATTERN ${from}`);
     text = text.replace(from, to);
   };
   replace(/^WORKER_MODULE=.*$/m, `WORKER_MODULE='${worker}'`);
-  replace(/^WORKER_DENO_DIR=.*$/m, `WORKER_DENO_DIR='${denoDir}'`);
-  replace(/^WORKER_HOME=.*$/m, `WORKER_HOME='${home}'`);
   replace(
-    /^ {2}\/usr\/bin\/deno run \\$/m,
-    `  '${options.denoPath ?? Deno.execPath()}' run \\`,
+    /^WORKER_DRAFTS=.*$/m,
+    `WORKER_DRAFTS='${new URL("drafts.ts", knowledge).pathname}'`,
   );
+  replace(
+    /^WORKER_LORO=.*$/m,
+    `WORKER_LORO='${
+      new URL("../../apps/server/node_modules/loro-crdt", import.meta.url)
+        .pathname
+    }'`,
+  );
+  replace(
+    /^WORKER_NODE=.*$/m,
+    `WORKER_NODE='${options.nodePath ?? process.execPath}'`,
+  );
+  replace(/^WORKER_HOME=.*$/m, `WORKER_HOME='${home}'`);
+  if (options.unsharePath !== undefined) {
+    replace(
+      /^WORKER_UNSHARE=.*$/m,
+      `WORKER_UNSHARE='${options.unsharePath}'`,
+    );
+  }
   if (options.prelude) {
     replace(/^#!\/bin\/sh\n/, `#!/bin/sh\n${options.prelude}\n`);
   }

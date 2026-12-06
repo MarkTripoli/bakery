@@ -17,6 +17,11 @@
  * Every failure is encoded, never thrown: the parent's job is to tell "the file
  * is bad" from "the sandbox died", and an exit code carries the second case.
  */
+import { Buffer } from "node:buffer";
+import { writeSync } from "node:fs";
+import { open, rm, writeFile } from "node:fs/promises";
+import { connect } from "node:net";
+import process from "node:process";
 import {
   ARTIFACT_PROBE_MAX_BYTES,
   ARTIFACT_PROBE_SELF_TEST_CANARY,
@@ -32,10 +37,17 @@ import { describeImage } from "./probe-image.ts";
 import { describeMedia } from "./probe-media.ts";
 import { describeText } from "./probe-text.ts";
 
-const encoder = new TextEncoder();
+function write(frame: ArtifactProbeFrame | ArtifactProbeSelfTestFrame): void {
+  writeSync(1, JSON.stringify(frame));
+}
 
-function write(frame: ArtifactProbeFrame): void {
-  Deno.stdout.writeSync(encoder.encode(JSON.stringify(frame)));
+function refusalDetail(error: unknown): string {
+  const { name, code } = error as { name?: unknown; code?: unknown };
+  if (
+    code === "ERR_ACCESS_DENIED" || name === "NotCapable" ||
+    name === "PermissionDenied"
+  ) return "NotCapable";
+  return typeof code === "string" ? code : String(name);
 }
 
 function refuse(
@@ -60,57 +72,40 @@ function refuse(
  */
 async function selfTest(question: "network" | "filesystem"): Promise<void> {
   if (question === "filesystem") {
-    // The canary lives in the unit's working directory, which the launcher pins
-    // to the repository and `ProtectSystem=strict` makes read-only -- where the
-    // host applies it. Creating the file is the finding; deleting it means a
-    // sealed sandbox leaves nothing behind either way.
     try {
-      await Deno.writeTextFile(ARTIFACT_PROBE_SELF_TEST_CANARY, "canary");
-      await Deno.remove(ARTIFACT_PROBE_SELF_TEST_CANARY).catch(() => {});
-      Deno.stdout.writeSync(encoder.encode(JSON.stringify(
-        {
-          selfTest: "filesystem",
-          writable: true,
-          detail: "created",
-        } satisfies ArtifactProbeSelfTestFrame,
-      )));
+      await writeFile(ARTIFACT_PROBE_SELF_TEST_CANARY, "canary");
+      await rm(ARTIFACT_PROBE_SELF_TEST_CANARY).catch(() => {});
+      write({ selfTest: "filesystem", writable: true, detail: "created" });
     } catch (error) {
-      Deno.stdout.writeSync(encoder.encode(JSON.stringify(
-        {
-          selfTest: "filesystem",
-          writable: false,
-          detail: (error as Error).name,
-        } satisfies ArtifactProbeSelfTestFrame,
-      )));
+      write({
+        selfTest: "filesystem",
+        writable: false,
+        detail: refusalDetail(error),
+      });
     }
-    Deno.exit(0);
+    process.exit(0);
   }
   try {
-    const connection = await Deno.connect({
-      hostname: ARTIFACT_PROBE_SELF_TEST_HOST,
-      port: ARTIFACT_PROBE_SELF_TEST_PORT,
-      transport: "tcp",
+    await new Promise<void>((resolve, reject) => {
+      const socket = connect({
+        host: ARTIFACT_PROBE_SELF_TEST_HOST,
+        port: ARTIFACT_PROBE_SELF_TEST_PORT,
+      });
+      socket.once("connect", () => {
+        socket.destroy();
+        resolve();
+      });
+      socket.once("error", reject);
     });
-    connection.close();
-    // Reaching the address at all is the finding, so the connection is closed
-    // without sending anything: nothing leaves this process but the answer.
-    Deno.stdout.writeSync(encoder.encode(JSON.stringify(
-      {
-        selfTest: "network",
-        reachable: true,
-        detail: "connected",
-      } satisfies ArtifactProbeSelfTestFrame,
-    )));
+    write({ selfTest: "network", reachable: true, detail: "connected" });
   } catch (error) {
-    Deno.stdout.writeSync(encoder.encode(JSON.stringify(
-      {
-        selfTest: "network",
-        reachable: false,
-        detail: (error as Error).name,
-      } satisfies ArtifactProbeSelfTestFrame,
-    )));
+    write({
+      selfTest: "network",
+      reachable: false,
+      detail: refusalDetail(error),
+    });
   }
-  Deno.exit(0);
+  process.exit(0);
 }
 
 /**
@@ -126,9 +121,14 @@ async function readRequest(): Promise<
   | { selfTest: "network" | "filesystem" }
   | undefined
 > {
-  const request = await new Response(Deno.stdin.readable).json().catch(() =>
-    undefined
-  );
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  let request: unknown;
+  try {
+    request = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    request = undefined;
+  }
   const asked = (request as { selfTest?: unknown } | null)?.selfTest;
   if (
     request !== null && typeof request === "object" &&
@@ -151,23 +151,22 @@ async function probe(): Promise<void> {
     return refuse("too-large", ARTIFACT_PROBE_MAX_BYTES);
   }
 
-  // A bounded read: the parent has already checked the size, and this refuses a
-  // file that grew between the check and the read rather than reading it.
-  const handle = await Deno.open(request.path, { read: true }).catch(() =>
-    undefined
-  );
+  const handle = await open(request.path, "r").catch(() => undefined);
   if (handle === undefined) return refuse("unreadable");
   const buffer = new Uint8Array(ARTIFACT_PROBE_MAX_BYTES + 1);
   let filled = 0;
   try {
     while (filled < buffer.byteLength) {
-      const read = await handle.read(buffer.subarray(filled));
-      if (read === null) break;
-      filled += read;
-      if (read === 0) break;
+      const { bytesRead } = await handle.read(
+        buffer,
+        filled,
+        buffer.byteLength - filled,
+      );
+      if (bytesRead === 0) break;
+      filled += bytesRead;
     }
   } finally {
-    handle.close();
+    await handle.close();
   }
   if (filled > ARTIFACT_PROBE_MAX_BYTES) {
     return refuse("too-large", ARTIFACT_PROBE_MAX_BYTES);
@@ -242,9 +241,7 @@ if (import.meta.main) {
   try {
     await probe();
   } catch {
-    // A defect in a describer is not a property of the file, but it is still
-    // this subprocess's answer: report it rather than exiting with nothing.
     refuse("malformed");
   }
-  Deno.exit(0);
+  process.exit(0);
 }

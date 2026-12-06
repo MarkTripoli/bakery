@@ -83,7 +83,7 @@ const repositoryRoot = new URL("../../../../../", import.meta.url);
 
 /** Path the server's `--allow-run` grant may name, and nothing else. */
 export const SERVER_ARTIFACT_PROBE_LAUNCHER =
-  new URL("infra/server-exec/artifact-probe.sh", repositoryRoot).pathname;
+  new URL("infra/server-exec/artifact-probe.mjs", repositoryRoot).pathname;
 
 const FRAME_LIMIT = 4_096;
 

@@ -607,6 +607,33 @@ const readDenoCachedLicence = async (
   }
 };
 
+const readInstalledLicence = async (
+  name: string,
+  version: string,
+): Promise<string | null> => {
+  const stem = `${name.replace("/", "+")}@${version}`;
+  try {
+    let directory: string | undefined;
+    for await (const entry of Deno.readDir("node_modules/.pnpm")) {
+      if (entry.name === stem || entry.name.startsWith(`${stem}_`)) {
+        directory = entry.name;
+        break;
+      }
+    }
+    if (directory === undefined) return null;
+    const manifest = JSON.parse(
+      await Deno.readTextFile(
+        `node_modules/.pnpm/${directory}/node_modules/${name}/package.json`,
+      ),
+    ) as { license?: unknown };
+    return manifest.license === undefined
+      ? null
+      : sanitizeLicence(manifest.license);
+  } catch {
+    return null;
+  }
+};
+
 const denoNpmCache = async (): Promise<string | null> => {
   try {
     const result = await run("deno", ["info", "--json"]);
@@ -664,8 +691,11 @@ export const buildReport = async (input: {
       const cached = cacheMemo.get(memoKey);
       if (cached !== null && cached !== undefined) {
         remember(item, cached, "package.json");
+        continue;
       }
     }
+    const installed = await readInstalledLicence(item.name, item.version);
+    if (installed !== null) remember(item, installed, "package.json");
   }
   // 2. Reviewed overrides.
   for (const item of locked) {
