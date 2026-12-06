@@ -31,6 +31,7 @@ const REASON_KEYS = {
   RUN_BUNDLE_TIPS_MISMATCH: "tasks.run.stepReason.pushCommitMismatch",
   RUN_BUNDLE_BASE_MISSING: "tasks.run.stepReason.pushBaseMissing",
   RUN_BRANCH_EXISTS: "tasks.run.stepReason.pushBranchExists",
+  PUBLICATION_GATE_REFUSED: "tasks.run.stepReason.publicationRefused",
   DELIVERY_PUSH_AUTHORITY_MISSING: "tasks.run.stepReason.pushNotAllowed",
   MEMORY_SOURCE_NOT_APPROVED_BY_PERSON:
     "tasks.run.stepReason.memoryNotApproved",

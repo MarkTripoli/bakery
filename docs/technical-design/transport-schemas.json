@@ -9635,6 +9635,35 @@
             "maxLength": 65536
           },
           "description": "Pull request description in Markdown; omitted, the task's description."
+        },
+        {
+          "name": "headSha",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40,
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "description": "Full 40-character commit SHA the pull request is opened for; required whenever evidence is listed, because every evidence document must have judged exactly this commit."
+        },
+        {
+          "name": "evidence",
+          "type": "ArtifactRef[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 8
+          },
+          "description": "Documents the pull request must be backed by, such as a verification or a review. Each must be a document of this task that was written against headSha and must meet every condition in evidenceFacts, or the step refuses and opens nothing."
+        },
+        {
+          "name": "evidenceFacts",
+          "type": "string[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 8
+          },
+          "description": "Conditions every evidence document must meet, each written name=value, for example status=approve. The facts are the ones Bakery read from the document itself: status is its stated verdict and phaseCount its numbered phases."
         }
       ]
     },
