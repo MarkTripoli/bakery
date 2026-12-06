@@ -30,7 +30,7 @@ export async function initializeNodeMonitoring(
   Sentry.init({
     ...config,
     ...sentryPrivacyOptions(service, config),
-    enableOpenTelemetrySetup: false,
+    skipOpenTelemetrySetup: true,
     defaultIntegrations: false,
     integrations: [
       Sentry.onUncaughtExceptionIntegration(),

@@ -12,65 +12,79 @@
     "Python-2.0",
     "CC-BY-4.0"
   ],
-  "exceptions": [],
+  "exceptions": [
+    {
+      "name": "argparse",
+      "versions": [
+        "3.0.4"
+      ],
+      "licence": "PSF-2.0",
+      "reason": "permissive Python Software Foundation licence of the markdown-it argument parser, used unmodified"
+    }
+  ],
   "pendingOwnerDecision": [
     {
       "name": "axe-core",
-      "versions": ["4.13.0", "4.14.1"],
+      "versions": [
+        "4.13.0",
+        "4.14.1"
+      ],
       "licence": "MPL-2.0",
       "reason": "weak copyleft, used unmodified as a test-time dependency"
     },
     {
       "name": "@axe-core/playwright",
-      "versions": ["4.14.1"],
+      "versions": [
+        "4.14.1"
+      ],
       "licence": "MPL-2.0",
       "reason": "weak copyleft, used unmodified as a test-time dependency"
     },
     {
       "name": "lightningcss",
-      "versions": ["1.33.0"],
+      "versions": [
+        "1.33.0"
+      ],
       "licence": "MPL-2.0",
       "reason": "weak copyleft, used unmodified as a build-time CSS tool"
     },
     {
       "namePrefix": "lightningcss-",
-      "versions": ["1.33.0"],
+      "versions": [
+        "1.33.0"
+      ],
       "licence": "MPL-2.0",
       "reason": "platform binary of lightningcss, same MPL-2.0 licence, used unmodified at build time"
     },
     {
       "name": "@sentry/cli",
-      "versions": ["2.58.6"],
+      "versions": [
+        "2.58.6"
+      ],
       "licence": "FSL-1.1-MIT",
       "reason": "Functional Source License converting to MIT, used as a build-time CLI"
     },
     {
       "namePrefix": "@sentry/cli-",
-      "versions": ["2.58.6"],
+      "versions": [
+        "2.58.6"
+      ],
       "licence": "FSL-1.1-MIT",
       "reason": "platform binary of @sentry/cli, same FSL-1.1-MIT licence, build-time only"
     },
     {
-      "name": "sentry",
-      "versions": ["0.50.0"],
-      "licence": "FSL-1.1-Apache-2.0",
-      "reason": "Functional Source License converting to Apache-2.0, pulled in by @sentry/bundler-plugins at build time"
-    },
-    {
-      "name": "argparse",
-      "versions": ["3.0.4"],
-      "licence": "PSF-2.0",
-      "reason": "Python Software Foundation licence of the markdown-it argument parser, used unmodified"
-    },
-    {
       "name": "xml-escape",
-      "versions": ["1.1.0"],
+      "versions": [
+        "1.1.0"
+      ],
       "licence": "MIT License",
       "reason": "package metadata declares the non-SPDX string MIT License"
     },
     {
       "name": "elkjs",
-      "versions": ["0.12.2"],
+      "versions": [
+        "0.12.2"
+      ],
       "licence": "EPL-2.0 OR GPL-3.0-or-later",
       "reason": "dual licence, used unmodified under GPL-3.0-or-later with the AGPL and under EPL-2.0 with a commercial licence: the workflow canvas lays out its boxes in a lazily loaded browser worker; listed in NOTICE with its source location"
     }
@@ -120,37 +134,55 @@
   "npmOverrides": [
     {
       "name": "@emnapi/core",
-      "versions": ["1.9.2", "1.11.0"],
+      "versions": [
+        "1.9.2",
+        "1.11.0"
+      ],
       "licence": "MIT",
       "source": "https://github.com/toyobayashi/emnapi/blob/main/LICENSE"
     },
     {
       "name": "@emnapi/runtime",
-      "versions": ["1.9.2", "1.11.0"],
+      "versions": [
+        "1.9.2",
+        "1.11.0"
+      ],
       "licence": "MIT",
       "source": "https://github.com/toyobayashi/emnapi/blob/main/LICENSE"
     },
     {
       "name": "@emnapi/wasi-threads",
-      "versions": ["1.2.1", "1.2.2"],
+      "versions": [
+        "1.2.1",
+        "1.2.2"
+      ],
       "licence": "MIT",
       "source": "https://github.com/toyobayashi/emnapi/blob/main/LICENSE"
     },
     {
       "name": "@napi-rs/wasm-runtime",
-      "versions": ["1.2.4", "1.2.7"],
+      "versions": [
+        "1.2.4",
+        "1.2.7"
+      ],
       "licence": "MIT",
       "source": "https://github.com/napi-rs/napi-rs/blob/main/LICENSE"
     },
     {
       "name": "@tybys/wasm-util",
-      "versions": ["0.10.3", "0.10.4", "0.10.5"],
+      "versions": [
+        "0.10.3",
+        "0.10.4",
+        "0.10.5"
+      ],
       "licence": "MIT",
       "source": "https://github.com/toyobayashi/wasm-util/blob/main/LICENSE"
     },
     {
       "name": "fsevents",
-      "versions": ["2.3.3"],
+      "versions": [
+        "2.3.3"
+      ],
       "licence": "MIT",
       "source": "https://github.com/fsevents/fsevents/blob/master/LICENSE"
     }

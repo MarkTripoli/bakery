@@ -28,7 +28,7 @@
     "@bakery/contracts/organization-invitations": "./packages/contracts/src/organization-invitations.ts",
     "@bakery/integration-sdk/testing": "./packages/integration-sdk/testing.ts",
     "@sentry/core": "npm:@sentry/core@11.20.0",
-    "@sentry/node": "npm:@sentry/node@11.20.0",
+    "@sentry/node": "npm:@sentry/node@10.78.0",
     "@bakery/contracts/artifact-probe": "./packages/contracts/src/artifact-probe.ts",
     "@bakery/contracts/repository-rules": "./packages/contracts/src/repository-rules.ts",
     "@bakery/contracts/workspace-contract": "./packages/contracts/src/workspace-contract.ts",
