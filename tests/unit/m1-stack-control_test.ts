@@ -291,7 +291,7 @@ Deno.test("the expiry step keeps one fault-log line shape", async () => {
     async (state, calls) => {
       await forceApprovalExpiry(APPROVAL_ID);
       // The database helper child sees the owner URL and nothing else secret.
-      assertEquals(calls[0].file, "deno");
+      assertEquals(calls[0].file, "node");
       assertEquals(calls[0].env.DATABASE_URL, stackEnv().DATABASE_URL);
       assert(!calls[0].args.join(" ").includes(DATABASE_PASSWORD));
       const lines = (await Deno.readTextFile(`${state}/fault-log.txt`)).split(
@@ -328,7 +328,7 @@ Deno.test("the first-admin step passes the password by environment and logs a JS
         OWNER_PASSWORD,
       );
       assertEquals(admin.status, "created");
-      assertEquals(calls[0].file, "deno");
+      assertEquals(calls[0].file, "node");
       assertEquals(calls[0].env.WEB_AUTH_SEED_PASSWORD, OWNER_PASSWORD);
       assertEquals(
         calls[0].env.BAKERY_PUBLIC_BASE_URL,
