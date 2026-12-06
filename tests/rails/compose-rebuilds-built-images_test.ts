@@ -19,3 +19,15 @@ Deno.test("compose rebuilds every image it builds instead of reusing a stale tag
     .map(([name]) => name);
   assertEquals(unpinned, []);
 });
+
+Deno.test("the AppArmor overlay confines only the server with the repo profile that allows user namespaces", async () => {
+  const overlay = await Deno.readTextFile("infra/compose.apparmor.yaml");
+  const profile = await Deno.readTextFile(
+    "infra/exec-boundary/apparmor/bakery-server",
+  );
+  assertEquals([...serviceBlocks(overlay).keys()], ["server"]);
+  assert(overlay.includes("- apparmor=bakery-server"));
+  assert(profile.includes("profile bakery-server "));
+  assert(/^\s*userns,$/m.test(profile));
+  assert(!profile.includes("unconfined)"));
+});

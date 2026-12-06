@@ -190,7 +190,13 @@ else
   trial_binds=()
 fi
 
-"$BWRAP" "${args[@]}" "${trial_binds[@]}" -- "${trial[@]}" > /dev/null 2>&1 || refuse "trial run failed"
+if ! "$BWRAP" "${args[@]}" "${trial_binds[@]}" -- "${trial[@]}" > /dev/null 2>&1; then
+  restriction=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+  if [ -r "$restriction" ] && [ "$(< "$restriction")" = 1 ]; then
+    refuse "trial run failed; this host restricts user namespaces: load the AppArmor profile bakery-server (infra/exec-boundary/apparmor) and start with infra/compose.apparmor.yaml"
+  fi
+  refuse "trial run failed"
+fi
 
 environment=()
 for name in "${names[@]}"; do
