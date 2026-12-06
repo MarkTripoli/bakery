@@ -1,5 +1,13 @@
 import { join, relative, resolve } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
+import { LARGE_INPUT_TOOL_NAME, offersLargeInputRead } from "./large-inputs.ts";
+import {
+  PI_GATEWAY_TOKEN_VARIABLE,
+  PI_GATEWAY_URL_VARIABLE,
+  PI_LARGE_INPUT_EXTENSION_FILE,
+  piLargeInputExtension,
+} from "./pi-large-input-extension.ts";
+import type { ToolGatewayFactory } from "./tool-gateway.ts";
 import { withStepNotes } from "./step-notes-prompt.ts";
 import {
   executeRpiFreeform,
@@ -176,6 +184,7 @@ export type PiHarnessOptions = {
    */
   readonly piAgentSourceDir: string;
   readonly accountHomeFor?: AccountHomeFor;
+  readonly toolGateway?: ToolGatewayFactory;
   /** Worker-advertised control capabilities. */
   readonly capabilities?: readonly string[];
   readonly eventRecorder?: PiHarnessEventRecorder;
@@ -2040,6 +2049,10 @@ async function executePiFreeform(
   if (signal.aborted) return provenCanceledOutcome();
 
   const config = await piAttemptDirectory(options, assignment);
+  const gateway = options.toolGateway
+    ? await options.toolGateway(assignment, signal).catch(() => null)
+    : null;
+  const readsByRange = gateway !== null && offersLargeInputRead(gateway);
   let rpc: PiRpcRun | undefined;
   let timer: number | undefined;
   let watcher: number | undefined;
@@ -2055,6 +2068,7 @@ async function executePiFreeform(
         "Answer the prompt below; the step's inputs are the files listed here.",
       workDir,
       readAttemptContext: options.readAttemptContext,
+      readsLargeInputsOnDemand: readsByRange,
     });
     if (!context.ok) {
       return piHarnessFault(
@@ -2075,6 +2089,12 @@ async function executePiFreeform(
       ...piChildEnvironment(config, assignment),
       ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
       ...credentials.environment,
+      ...(readsByRange
+        ? {
+          [PI_GATEWAY_URL_VARIABLE]: gateway.url,
+          [PI_GATEWAY_TOKEN_VARIABLE]: gateway.token,
+        }
+        : {}),
     };
     const versionProbe = await probeHarnessVersion(
       options.piExecutable ?? "pi",
@@ -2098,6 +2118,16 @@ async function executePiFreeform(
         false,
       );
     }
+    const extensionFile = join(config.root, PI_LARGE_INPUT_EXTENSION_FILE);
+    if (readsByRange) {
+      await Deno.writeTextFile(extensionFile, piLargeInputExtension(), {
+        mode: 0o600,
+      });
+    }
+    const allowedTools = [
+      ...tools.map((tool) => PI_FREEFORM_TOOL_NAMES[tool]),
+      ...(readsByRange ? [LARGE_INPUT_TOOL_NAME] : []),
+    ];
     const modelPattern = options.model === undefined
       ? undefined
       : options.effort === undefined
@@ -2113,10 +2143,10 @@ async function executePiFreeform(
         config.sessionDir,
         "--no-context-files",
         ...(workspace === undefined ? [] : ["--no-approve"]),
-        ...(tools.length === 0 ? ["--no-tools"] : [
-          "--tools",
-          tools.map((tool) => PI_FREEFORM_TOOL_NAMES[tool]).join(","),
-        ]),
+        ...(readsByRange ? ["--extension", extensionFile] : []),
+        ...(allowedTools.length === 0
+          ? ["--no-tools"]
+          : ["--tools", allowedTools.join(",")]),
         ...(modelPattern === undefined ? [] : ["--model", modelPattern]),
       ],
       environment: childEnvironment,
@@ -2285,6 +2315,7 @@ async function executePiFreeform(
         undefined
       );
     }
+    await gateway?.close();
     await Deno.remove(config.root, { recursive: true }).catch(() => undefined);
   }
 }
