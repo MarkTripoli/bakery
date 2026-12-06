@@ -151,10 +151,8 @@ test.describe("auth journey", () => {
       "BAKERY_ENV=test",
   );
 
-  // Playwright requires an object destructuring pattern here to recognise
-  // the hook's fixture parameter.
-  // deno-lint-ignore no-empty-pattern
-  test.beforeEach(({}, testInfo) => {
+  test.beforeEach(() => {
+    const testInfo = test.info();
     test.skip(
       testInfo.project.name !== AUTH_BOOTSTRAP_PROJECT,
       "this file owns one shared bootstrap admin and shares Better Auth's " +
@@ -275,8 +273,8 @@ test.describe("auth journey", () => {
     organizationId = seeded.organizationId;
   });
 
-  // deno-lint-ignore no-empty-pattern
-  test.afterAll(({}, workerInfo) => {
+  test.afterAll(() => {
+    const workerInfo = test.info();
     if (workerInfo.project.name !== AUTH_BOOTSTRAP_PROJECT) return;
     // Best-effort: an interrupted assertion 8 could leave the admin's
     // two-factor state enabled; clear it so the next run's plain

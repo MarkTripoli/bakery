@@ -218,8 +218,8 @@ test.describe("settings journey", () => {
       "the fixture default only applies when BAKERY_ENV=test",
   );
 
-  // deno-lint-ignore no-empty-pattern
-  test.beforeEach(({}, testInfo) => {
+  test.beforeEach(() => {
+    const testInfo = test.info();
     test.skip(
       testInfo.project.name !== "desktop-shared-admin",
       "one shared admin and shared auth rate-limit buckets: `desktop-shared-admin` only",
@@ -228,8 +228,8 @@ test.describe("settings journey", () => {
 
   let organizationId: string;
 
-  // deno-lint-ignore no-empty-pattern
-  test.beforeAll(({}, workerInfo) => {
+  test.beforeAll(() => {
+    const workerInfo = test.info();
     if (workerInfo.project.name !== "desktop-shared-admin") return;
     const output = runScript(seedScriptPath, [ADMIN_EMAIL], {
       env: { WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
