@@ -229,6 +229,20 @@ Deno.test("the pnpm installer the server image runs needs no Deno", async () => 
   assert(installer.includes("node --input-type=module --eval"));
 });
 
+Deno.test("the server image gives the skill file root the private mode the server requires", async () => {
+  const dockerfile = await Deno.readTextFile("apps/server/Dockerfile");
+  assert(
+    dockerfile.includes(
+      "install -d -o 1000 -g 1000 -m 0700 /var/lib/bakery/skills",
+    ),
+  );
+  assertEquals(
+    /-m 07[0-7][0-7] [^\n]*\/var\/lib\/bakery\/skills/.exec(dockerfile)?.[0]
+      .includes("0700"),
+    true,
+  );
+});
+
 Deno.test("server image runs Node 24 with the exec boundary's tools, no Deno, and requires the release marker", async () => {
   const dockerfile = await read("apps/server/Dockerfile");
   assertMatch(

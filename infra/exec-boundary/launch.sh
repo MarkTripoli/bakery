@@ -92,13 +92,19 @@ fi
 declare -A seen
 closure=()
 
+canonical_alias() {
+  local directory=${1%/*} name=${1##*/} real_directory
+  real_directory=$("$READLINK" -f -- "${directory:-/}") || refuse "unreadable $1"
+  printf '%s/%s' "${real_directory%/}" "$name"
+}
+
 bind_closure() {
   local path=$1 real dependencies line dependency dependency_real
   [ -e "$path" ] || refuse "missing $path"
   real=$("$READLINK" -f -- "$path") || refuse "unreadable $path"
   [ -f "$real" ] || refuse "not a file $path"
   add_bind "$real" "$real"
-  add_bind "$real" "$path"
+  add_bind "$real" "$(canonical_alias "$path")"
   [ -x "$LDD" ] || refuse "no ldd"
   if ! dependencies=$("$LDD" "$real" 2>&1); then
     case "$dependencies" in
@@ -116,7 +122,7 @@ bind_closure() {
     [ -n "$dependency" ] || continue
     dependency_real=$("$READLINK" -f -- "$dependency") || refuse "unreadable $dependency"
     add_bind "$dependency_real" "$dependency_real"
-    add_bind "$dependency_real" "$dependency"
+    add_bind "$dependency_real" "$(canonical_alias "$dependency")"
   done <<< "$dependencies"
 }
 
