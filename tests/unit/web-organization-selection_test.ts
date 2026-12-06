@@ -446,6 +446,7 @@ function fakeApi(
     listWorkflowPresets: rejecting,
     getWorkflow: rejecting,
     listSeatMemory: rejecting,
+    retireSeatMemory: rejecting,
     listWorkflows: rejecting,
     listAgents: rejecting,
     listMemories: rejecting,
