@@ -4,7 +4,7 @@
   gap: var(--space-6);
   min-inline-size: 0;
   overflow-wrap: anywhere;
-  color: var(--color-fg);
+  color: var(--ink-primary);
 }
 .ui-sso-settings__header {
   display: flex;
@@ -26,8 +26,8 @@
 }
 .ui-sso-settings__heading p {
   margin: var(--space-0);
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
 }
 .ui-sso-settings__actions {
   display: flex;
@@ -53,7 +53,7 @@
   flex-direction: column;
   margin: var(--space-0);
   padding: var(--space-0);
-  border-block-end: var(--border-default) solid var(--color-border);
+  border-block-end: var(--border-default) solid var(--border-hairline);
   list-style: none;
 }
 .ui-sso-settings__provider {
@@ -61,7 +61,7 @@
   align-items: center;
   gap: var(--space-4);
   padding-block: var(--space-3);
-  border-block-start: var(--border-default) solid var(--color-border);
+  border-block-start: var(--border-default) solid var(--border-hairline);
 }
 .ui-sso-settings__provider-end {
   display: flex;
@@ -103,14 +103,14 @@
   padding: var(--space-0);
   border: var(--border-none);
   background: none;
-  color: var(--color-fg);
-  font: var(--type-control);
+  color: var(--ink-primary);
+  font: var(--text-list);
   text-align: start;
   cursor: pointer;
 }
 .ui-sso-settings__provider-copy > span {
-  color: var(--color-fg-muted);
-  font: var(--type-hint);
+  color: var(--ink-secondary);
+  font: var(--text-small);
   overflow-wrap: anywhere;
 }
 .ui-sso-settings__domain {
@@ -120,27 +120,27 @@
 }
 .ui-sso-settings__domain h2 {
   margin: var(--space-0);
-  font: var(--type-heading-subsection);
+  font: var(--text-title);
 }
 .ui-sso-settings__domain p,
 .ui-sso-settings__enforcement p {
   margin: var(--space-0);
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
 }
 .ui-sso-settings__enforcement {
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
   padding: var(--space-4);
-  border: var(--border-default) solid var(--color-border);
-  border-radius: var(--radius-overlay);
-  background: var(--color-surface);
+  border: var(--border-default) solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--bg-workspace);
 }
 /* The box turns to the warning tone only while SSO is required: that is the
    one state with something to be careful about. */
 .ui-sso-settings__enforcement:has(.ui-switch input:checked) {
-  background: var(--color-status-warning-surface);
+  background: var(--bg-amber-soft);
 }
 .ui-sso-settings__form {
   display: flex;
@@ -158,7 +158,7 @@
    secret (a password input) and the text inputs next to it are the same height. */
 .ui-sso-settings__form .ui-text-input,
 .ui-sso-settings__form textarea {
-  font: var(--type-body);
+  font: var(--text-body);
 }
 /* Paper add-OIDC draws the client ID, an opaque identifier, in the data face. */
 .ui-sso-settings__form input[name="clientId"] {
@@ -187,7 +187,7 @@
 }
 .ui-sso-settings .ui-status-badge {
   padding: var(--space-0-5) var(--space-2-5);
-  font: var(--type-status);
+  font: var(--text-small-medium);
 }
 .ui-sso-settings__domain .ui-setup-key {
   font: var(--type-data);

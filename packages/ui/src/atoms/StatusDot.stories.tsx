@@ -21,10 +21,10 @@ const BaseContract: StoryObj = {
 
 const SizesStory: StoryObj = {
   render: () => (
-    <>
+    <Inline>
       <StatusDot size="small" tone="success">Completed</StatusDot>
       <StatusDot size="strong" tone="information">In progress</StatusDot>
-    </>
+    </Inline>
   ),
 };
 

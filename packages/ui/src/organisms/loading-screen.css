@@ -1,6 +1,6 @@
 .ui-loading-screen {
   align-items: center;
-  background: var(--color-surface);
+  background: var(--bg-workspace);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -15,8 +15,8 @@
   inline-size: min(70%, calc(var(--layout-inspector) + var(--space-10)));
 }
 .ui-loading-screen__message {
-  color: var(--color-fg-muted);
-  font: var(--type-body);
+  color: var(--ink-secondary);
+  font: var(--text-body);
   margin: var(--space-0);
 }
 @media (prefers-reduced-motion: reduce) {

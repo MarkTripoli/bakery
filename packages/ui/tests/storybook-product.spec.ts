@@ -11,13 +11,65 @@ import {
 test.describe("Storybook product interactions", () => {
   test("runs a filtered Command story", async ({ page }) => {
     await openByTitle(page, "Bakery/Molecules/Command");
-    const input = page.getByRole("searchbox", {
+    const input = page.getByRole("combobox", {
       name: "Search commands",
       exact: true,
     });
     await input.fill("Create task");
     await page.getByRole("button", { name: "Create task" }).first().click();
     await expect(page.getByRole("status")).toContainText("new");
+  });
+
+  test("announces the highlighted Command row from the search box", async ({ page }) => {
+    await openByTitle(page, "Bakery/Molecules/Command");
+    const command = page.locator(".ui-command").first();
+    const input = command.getByRole("combobox", {
+      name: "Search commands",
+      exact: true,
+    });
+    const list = command.locator("ul");
+    const listId = await list.getAttribute("id");
+    expect(listId).not.toBeNull();
+    await expect(input).toHaveAttribute("aria-controls", listId!);
+    await input.focus();
+    await page.keyboard.press("ArrowDown");
+    const activeRow = list.locator("button[data-active]");
+    await expect(activeRow).toHaveText(/Search work/);
+    const activeRowId = await activeRow.getAttribute("id");
+    expect(activeRowId).not.toBeNull();
+    await expect(input).toHaveAttribute("aria-activedescendant", activeRowId!);
+  });
+
+  test("moves focus with the highlight on arrow keys from a Command row", async ({ page }) => {
+    await openByTitle(page, "Bakery/Molecules/Command");
+    const command = page.locator(".ui-command").first();
+    const createRow = command.getByRole("button", { name: /Create task/ });
+    const searchRow = command.getByRole("button", { name: /Search work/ });
+    await createRow.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(searchRow).toBeFocused();
+    await expect(searchRow).toHaveAttribute("data-active", "true");
+    await expect(createRow).not.toHaveAttribute("data-active", "true");
+    await page.keyboard.press("ArrowUp");
+    await expect(createRow).toBeFocused();
+    await expect(createRow).toHaveAttribute("data-active", "true");
+  });
+
+  test("centres the Tooltip bubble over its trigger", async ({ page }) => {
+    await openByTitle(page, "Bakery/Molecules/Tooltip");
+    const trigger = page.getByRole("button", { name: "Hover for help" });
+    await trigger.hover();
+    const bubble = page.getByRole("tooltip", { name: "Create a new task" });
+    await expect(bubble).toBeVisible();
+    const triggerBox = await trigger.boundingBox();
+    const bubbleBox = await bubble.boundingBox();
+    expect(triggerBox).not.toBeNull();
+    expect(bubbleBox).not.toBeNull();
+    const centreOf = (box: { x: number; width: number }) =>
+      box.x + box.width / 2;
+    expect(
+      Math.abs(centreOf(bubbleBox!) - centreOf(triggerBox!)),
+    ).toBeLessThanOrEqual(1);
   });
 
   test("dismisses Popover and Tooltip stories with Escape", async ({ page }) => {

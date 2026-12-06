@@ -4,7 +4,7 @@
   gap: var(--space-6);
   max-inline-size: 760px; /* one settings column width: SettingsContent's measure */
   min-inline-size: 0;
-  color: var(--color-fg);
+  color: var(--ink-primary);
 }
 .ui-integration-app-registration__heading {
   display: flex;

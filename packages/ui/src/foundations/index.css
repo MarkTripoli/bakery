@@ -4,16 +4,11 @@
 @import "./focus.css";
 @import "./motion.css";
 
-/* The Paper artboards are laid out against a zero-margin body that already
-   carries the body type, foreground and canvas colours
-   (docs/technical-design/auth-mocks/auth.css:6 `:root{font:…;color:…;
-   background:…}` and :8 `body{margin:0}`); the browser default otherwise
-   adds 16px to every page height and renders unstyled text in a serif. */
 body {
   margin: 0;
-  font: var(--type-body);
-  color: var(--color-fg);
-  background: var(--color-canvas);
+  font: var(--text-body);
+  color: var(--ink-primary);
+  background: var(--bg-workspace);
 }
 
 @font-face {
