@@ -1192,7 +1192,7 @@ Deno.test("a re-claim under a narrower role keeps the unmasked draft it first pi
       organizationId: seed.organizationId,
       conversationId: seed.conversationId,
     };
-    const pinned = async () =>
+    const pinned = async (turnId: string) =>
       (await fixture.pgDatabase.query<
         {
           opened_workflow_drafts: {
@@ -1202,8 +1202,8 @@ Deno.test("a re-claim under a narrower role keeps the unmasked draft it first pi
         }
       >(
         `select opened_workflow_drafts from bakery.conversation_turns
-          where organization_id = $1 and conversation_id = $2`,
-        [seed.organizationId, seed.conversationId],
+          where organization_id = $1 and id = $2`,
+        [seed.organizationId, turnId],
       )).rows[0].opened_workflow_drafts.map((opened) => [
         opened.draftVersion,
         opened.definition,
@@ -1213,7 +1213,7 @@ Deno.test("a re-claim under a narrower role keeps the unmasked draft it first pi
       leaseMs: 1,
     });
     assert(first.kind === "claimed", first.kind);
-    const unmasked = await pinned();
+    const unmasked = await pinned(first.turnId);
     assertEquals(
       unmasked.map(([version, definition]) => [version, definition !== null]),
       [[draft.version, true]],
@@ -1229,7 +1229,8 @@ Deno.test("a re-claim under a narrower role keeps the unmasked draft it first pi
       leaseMs: 1,
     });
     assert(second.kind === "claimed", second.kind);
-    assertEquals(await pinned(), unmasked);
+    assertEquals(second.turnId, first.turnId);
+    assertEquals(await pinned(first.turnId), unmasked);
     await new Promise((resolve) => setTimeout(resolve, 20));
     let opened: CoordinatorTurnInput["workflowDrafts"] = [];
     await processNextConversationTurn({
@@ -1256,7 +1257,7 @@ Deno.test("a re-claim under a narrower role keeps the unmasked draft it first pi
         where organization_id = $1 and principal_id = $2`,
       [seed.organizationId, seed.principalId],
     );
-    assertEquals(await pinned(), unmasked);
+    assertEquals(await pinned(first.turnId), unmasked);
   }));
 
 async function moveToRole(
