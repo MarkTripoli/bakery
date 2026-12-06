@@ -334,14 +334,8 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     }
   }
   const browserConfig = await read("tests/browser/playwright.config.ts");
-  const browserReadAllowlist = browserConfig.split("--allow-read=")[1]
-    ?.split(" ")[0].split(",") ?? [];
-  for (const source of migrationSources) {
-    assert(
-      browserReadAllowlist.includes(`apps/server/${source}`),
-      `browser web server must read apps/server/${source}`,
-    );
-  }
+  assert(browserConfig.includes("tests/browser/server.ts"));
+  assert(!browserConfig.includes("deno run"));
   assert(
     serverPackage.scripts["auth:migrations:generate"].includes(
       "--allow-write=src/modules/auth/migrations/provider",
