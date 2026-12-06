@@ -28,6 +28,7 @@ import {
   readWorkerConfig,
   type WorkerConfig,
 } from "./config.ts";
+import { netGuardInstalled } from "./net-guard.ts";
 import { createCheckExecutor } from "./check-runner.ts";
 import {
   createClaudeJudgeTransport,
@@ -749,6 +750,7 @@ if (import.meta.main) {
   let failed = false;
   let restartForAgentChange = false;
   try {
+    if (!netGuardInstalled()) throw new Error("WORKER_NET_GUARD_MISSING");
     const config = readWorkerConfig();
     monitoring = await initializeNodeMonitoring(
       config.sentry,
