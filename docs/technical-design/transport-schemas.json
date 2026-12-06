@@ -9560,7 +9560,7 @@
       ]
     },
     "OpenPullRequestInput": {
-      "description": "Input to the delivery.openPullRequest workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another.",
+      "description": "Input to the delivery.open_pull_request workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another.",
       "fields": [
         {
           "name": "repositoryId",
@@ -9606,11 +9606,52 @@
             "maxLength": 65536
           },
           "description": "Pull request description in Markdown; omitted, the task's description."
+        },
+        {
+          "name": "headSha",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 40,
+            "maxLength": 40,
+            "pattern": "^[0-9a-f]{40}$"
+          },
+          "description": "Full 40-character commit SHA the pull request is opened for; required whenever evidence is listed, because every evidence document must have judged exactly this commit."
+        },
+        {
+          "name": "evidence",
+          "type": "ArtifactRef[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 8
+          },
+          "description": "Documents the pull request must be backed by, such as a verification or a review. Each must be a document of this task that was written against headSha and must meet every condition in evidenceFacts, or the step refuses and opens nothing."
+        },
+        {
+          "name": "evidenceFacts",
+          "type": "string[]",
+          "required": false,
+          "bounds": {
+            "maxItems": 8
+          },
+          "description": "Conditions every evidence document must meet, each written name=value, for example status=approve. The facts are the ones Bakery read from the document itself: status is its stated verdict and phaseCount its numbered phases."
+        },
+        {
+          "name": "description",
+          "type": "ArtifactRef",
+          "required": false,
+          "description": "Markdown document of this task to use as the pull request description, instead of body. Bakery reads it back from GitHub after opening and refuses the step if GitHub's text differs from the document."
+        },
+        {
+          "name": "draft",
+          "type": "boolean",
+          "required": false,
+          "description": "Opens the pull request as a draft when true; omitted or false, it opens ready for review. A pull request already open from the branch keeps its state."
         }
       ]
     },
     "PushRunBranchInput": {
-      "description": "Input to the delivery.pushRunBranch workflow action: the branch to create on GitHub from the run's published git bundle, and the commit it must point at. The worker never holds a GitHub credential; the server pushes the bundle with a token narrowed to this one repository.",
+      "description": "Input to the delivery.push_run_branch workflow action: the branch to create on GitHub from the run's published git bundle, and the commit it must point at. The worker never holds a GitHub credential; the server pushes the bundle with a token narrowed to this one repository.",
       "fields": [
         {
           "name": "repositoryId",
@@ -9621,12 +9662,12 @@
         {
           "name": "branch",
           "type": "string",
-          "required": true,
+          "required": false,
           "bounds": {
             "minLength": 1,
             "maxLength": 250
           },
-          "description": "New branch name to create; it must be a valid git branch name and must not be the repository's default branch."
+          "description": "New branch name to create; it must be a valid git branch name and must not be the repository's default branch. Omitted, the server names it bakery/run- followed by the run's id."
         },
         {
           "name": "headSha",
@@ -9920,7 +9961,7 @@
       "fields": [
         {
           "name": "actionId",
-          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.openPullRequest|delivery.pushRunBranch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
           "required": true,
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -29017,7 +29058,7 @@
         "modelBillingRequired"
       ],
       "fieldTypes": {
-        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.openPullRequest|delivery.pushRunBranch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
         "version": "integer",
         "input": "string",
         "output": "string",
@@ -29062,7 +29103,7 @@
       ],
       "fieldTypes": {
         "stepId": "string",
-        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.openPullRequest|delivery.pushRunBranch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.open_pull_request|delivery.push_run_branch|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
         "source": "enum(step|workflow|profile|none)",
         "agentVersionId": "uuid|null",
         "revision": "integer|null",

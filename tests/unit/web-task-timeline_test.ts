@@ -524,6 +524,24 @@ Deno.test("every step failure the server words itself has a Bakery sentence (#10
   ) assertEquals([expected, codes.includes(expected)], [expected, true]);
   assertEquals(unworded(codes), ["TOOL_CALL_FILE_PROBE_REFUSED"]);
   assertEquals(
+    knownFailureWords(t, {
+      error: { code: "PUBLICATION_GATE_REFUSED", message: "recorded" },
+    }),
+    "tasks.run.stepReason.publicationRefused",
+  );
+  assertEquals(
+    knownFailureWords(t, {
+      error: { code: "PULL_REQUEST_DESCRIPTION_REFUSED", message: "recorded" },
+    }),
+    "tasks.run.stepReason.pullRequestDescriptionRefused",
+  );
+  assertEquals(
+    knownFailureWords(t, {
+      error: { code: "PULL_REQUEST_BODY_MISMATCH", message: "recorded" },
+    }),
+    "tasks.run.stepReason.pullRequestBodyMismatch",
+  );
+  assertEquals(
     runFileCheckLine([
       step("d", {
         status: "failed",

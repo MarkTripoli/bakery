@@ -1604,6 +1604,7 @@ export type GitHubAppClient = {
       base: string;
       title: string;
       body: string;
+      draft?: boolean;
     },
     signal: AbortSignal,
   ): Promise<GitHubOpenOutcome>;
@@ -2511,6 +2512,7 @@ export function createFetchGitHubAppClient(
               base: request.base,
               title: request.title,
               body: request.body,
+              ...(request.draft === true ? { draft: true } : {}),
             },
             maxBytes: MAX_SINGLE_READ_BYTES,
           },

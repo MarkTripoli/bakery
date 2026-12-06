@@ -5,6 +5,7 @@ import {
   reviewStopSentence,
   SINGLE_PHASE_STOP_SENTENCE,
   UNBUILT_PHASE_STOP_SENTENCE,
+  UNVERIFIED_STOP_SENTENCE,
 } from "./review-evidence.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
@@ -27,15 +28,10 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   { construct: string; design: string; stand_in: string }
 >[] = Object.freeze([
   {
-    construct: "a pull-request step",
-    design: "G4",
-    stand_in:
-      "the template ends at a verified, reviewed candidate with outcome done",
-  },
-  {
     construct: "call of a shared workflow",
     design: "G14",
-    stand_in: "the shared build and finish steps are inlined into each variant",
+    stand_in:
+      "the build and finish steps are built once in code and inlined into each variant at publish; a test pins them identical",
   },
 ]);
 
@@ -580,6 +576,30 @@ function unbuiltPhaseStop(): Json {
   });
 }
 
+function unverifiedStop(): Json {
+  return Object.freeze({
+    id: "verification_result",
+    needs: Object.freeze(["verification"]),
+    branch: Object.freeze({
+      when: '$step.verification.outputs.verification.facts.status == "changes"',
+      then: Object.freeze([
+        Object.freeze({
+          id: "stop_on_failed_verification",
+          name: "Check the result passed",
+          description:
+            "Stops the run before the pull request when the final check asks for changes.",
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: "needs_human",
+            reason: UNVERIFIED_STOP_SENTENCE,
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
+    }),
+  });
+}
+
 function tail(planStep: string, afterSignoff: string): Json[] {
   return [
     Object.freeze({
@@ -604,9 +624,45 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       "reviewer",
       CANDIDATE_CHECKOUT,
     ),
+    unverifiedStop(),
+    Object.freeze({
+      id: "push_run_branch",
+      name: "Push the branch",
+      description:
+        "Puts the run's commits on GitHub as a branch of their own, so a pull request can be opened from it.",
+      needs: Object.freeze(["verification_result"]),
+      uses: "delivery.push_run_branch",
+      with: Object.freeze({
+        repositoryId: "$input.repositoryId",
+        headSha: "$delivery.headSha",
+      }),
+      effectKey: Object.freeze(["push", "$task.id", "$delivery.headSha"]),
+    }),
+    Object.freeze({
+      id: "open_pull_request",
+      name: "Open the pull request",
+      description:
+        "Opens a pull request from the pushed branch, titled and described from the task.",
+      needs: Object.freeze(["push_run_branch"]),
+      uses: "delivery.open_pull_request",
+      with: Object.freeze({
+        repositoryId: "$input.repositoryId",
+        headBranch: "$step.push_run_branch.branch",
+        headSha: "$delivery.headSha",
+        evidence: Object.freeze([
+          Object.freeze({
+            artifactId: `${artifactOf("verification")}.artifactId`,
+            versionId: `${artifactOf("verification")}.versionId`,
+            sha256: `${artifactOf("verification")}.sha256`,
+          }),
+        ]),
+        evidenceFacts: Object.freeze(["status=approve"]),
+      }),
+      effectKey: Object.freeze(["pr", "$task.id", "$delivery.headSha"]),
+    }),
     Object.freeze({
       id: "done",
-      needs: Object.freeze(["verification"]),
+      needs: Object.freeze(["open_pull_request"]),
       uses: "workflow.stop",
       with: Object.freeze({ outcome: "done" }),
     }),
@@ -617,13 +673,13 @@ export const DELIVER_TEMPLATE_DESCRIPTIONS: Readonly<
   Record<DeliverTemplateId, string>
 > = Object.freeze({
   "deliver-oneshot":
-    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, and verify the result.",
+    "Plan the change as one phase, then build, check and review it, fixing review findings a limited number of times, then verify the result and open a pull request.",
   "deliver-lean":
-    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, and verify the result.",
+    "Research and outline the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
   "deliver-full":
-    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, and verify the result.",
+    "Research, design and plan the change, then build, check and review it one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
   "deliver-prd":
-    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, and verify the result.",
+    "Write requirements, a technical design and a plan, then build, check and review the change one phase at a time, fixing review findings a limited number of times, then verify the result and open a pull request.",
 });
 
 const STEP_WORDS: Readonly<Record<string, readonly [string, string]>> = Object
