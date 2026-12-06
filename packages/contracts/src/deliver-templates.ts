@@ -30,7 +30,8 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   {
     construct: "call of a shared workflow",
     design: "G14",
-    stand_in: "the shared build and finish steps are inlined into each variant",
+    stand_in:
+      "the build and finish steps are built once in code and inlined into each variant at publish; a test pins them identical",
   },
 ]);
 

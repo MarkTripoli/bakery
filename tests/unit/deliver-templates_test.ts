@@ -433,6 +433,45 @@ Deno.test("the fix loop allows three tries, raises to seven by a limit decision,
   }
 });
 
+const SHARED_STEP_IDS = [
+  "phases",
+  "build_result",
+  "verification",
+  "verification_result",
+  "push_run_branch",
+  "open_pull_request",
+  "done",
+] as const;
+
+function sharedStepsOf(id: DeliverTemplateId): string {
+  const steps = deliverTemplateDefinition(id).steps as readonly Record<
+    string,
+    unknown
+  >[];
+  const phases = steps.find((step) => step.id === "phases") as {
+    forEach: { items: string };
+  };
+  const [, plan, output] = /^\$step\.([a-z_]+)\.outputs\.([a-z_]+)\./.exec(
+    phases.forEach.items,
+  )!;
+  const shared = SHARED_STEP_IDS.map((stepId) => {
+    const step = steps.find((candidate) => candidate.id === stepId);
+    assert(step !== undefined, `${id} has no ${stepId} step`);
+    return stepId === "phases" ? { ...step, needs: [] } : step;
+  });
+  return JSON.stringify(shared).replaceAll(
+    `$step.${plan}.outputs.${output}`,
+    "$step.PLAN.outputs.PLAN",
+  );
+}
+
+Deno.test("the four templates share the same build and finish steps, so none can drift from the others (#429, G14)", () => {
+  const [first, ...others] = DELIVER_TEMPLATE_IDS;
+  const expected = sharedStepsOf(first);
+  assert(expected.includes("$step.PLAN.outputs.PLAN"));
+  for (const id of others) assertEquals(sharedStepsOf(id), expected, id);
+});
+
 Deno.test("the audit names each gap with its design reference and what stands in for it (#429)", () => {
   assert(DELIVER_TEMPLATE_AUDIT_GAPS.length > 0);
   for (const gap of DELIVER_TEMPLATE_AUDIT_GAPS) {
