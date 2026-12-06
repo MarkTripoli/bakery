@@ -1,25 +1,25 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "28e6c3af320df33e2f670ac2d0068dee8f3e0eea42323232f3329c02df248d13",
-    "deno.lock": "76842a75240bc58668070973263838eeea907842f93acc71441d49e2045e8cd9"
+    "pnpm-lock.yaml": "2bb520ca8d9718ffe664211c879b1266cef187ec725fc2effb67d7d0b1c91d0f",
+    "deno.lock": "7079ddc068812cfcab0393f2c6f1e0881a32e385c687827c4e74ea1eae0c103a"
   },
   "summary": {
-    "total": 1488,
+    "total": 1489,
     "byEcosystem": {
-      "pnpm": 736,
+      "pnpm": 737,
       "deno-npm": 750,
       "jsr": 2
     },
     "byStatus": {
-      "allowed": 1436,
+      "allowed": 1437,
       "exception": 1,
       "pendingOwnerDecision": 51,
       "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 710,
+        "allowed": 711,
         "exception": 0,
         "pendingOwnerDecision": 26,
         "unresolved": 0
@@ -9299,6 +9299,14 @@
       "ecosystem": "pnpm",
       "name": "@types/resolve",
       "version": "1.20.6",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@types/ws",
+      "version": "8.18.2",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
