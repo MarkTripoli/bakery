@@ -7,6 +7,7 @@ import type {
   EngineStepResult,
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
+import { referenceOf } from "../work/artifact-publish-step.ts";
 import { publicationEvidenceRefusals } from "./publication-evidence.ts";
 import { openPullRequestForRun } from "./pull-request-registration.ts";
 
@@ -49,7 +50,9 @@ async function runOpen(
       "The step names no repository and its run has none.",
     );
   }
-  const evidence = parsed.data.evidence ?? [];
+  const evidence = (parsed.data.evidence ?? []).flatMap((item) =>
+    referenceOf(item) ?? []
+  );
   const conditions = parsed.data.evidenceFacts ?? [];
   if (
     (evidence.length > 0 || conditions.length > 0) &&
