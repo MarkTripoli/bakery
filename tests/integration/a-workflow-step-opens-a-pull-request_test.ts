@@ -154,7 +154,12 @@ async function seedDocument(
   fixture: Fixture,
   seed: Seed,
   runId: string,
-  judged: { name: string; subjectHeadSha: string; verdict: string },
+  judged: {
+    name: string;
+    subjectHeadSha: string;
+    verdict: string;
+    taskId?: string;
+  },
 ): Promise<{ artifactId: string; versionId: string; sha256: string }> {
   const content = new TextEncoder().encode(`Verdict: ${judged.verdict}`);
   const digest = await crypto.subtle.digest("SHA-256", content);
@@ -167,7 +172,12 @@ async function seedDocument(
     `insert into bakery.artifacts (id, organization_id, task_id, artifact_type,
        name)
      values ($1, $2, $3, 'other', $4)`,
-    [artifactId, seed.organizationId, seed.taskId, judged.name],
+    [
+      artifactId,
+      seed.organizationId,
+      judged.taskId ?? seed.taskId,
+      judged.name,
+    ],
   );
   const inserted = await fixture.pgDatabase.query<{ id: string }>(
     `insert into bakery.artifact_versions (organization_id, artifact_id,
@@ -179,7 +189,7 @@ async function seedDocument(
     [
       seed.organizationId,
       artifactId,
-      seed.taskId,
+      judged.taskId ?? seed.taskId,
       fixture.adminId,
       judged.subjectHeadSha,
       JSON.stringify({ immutable: true, documentVerdict: judged.verdict }),
@@ -257,11 +267,8 @@ Deno.test("a delivery.open_pull_request step opens nothing until its evidence is
       name: "verification-elsewhere",
       subjectHeadSha: JUDGED_HEAD,
       verdict: "approve",
+      taskId: otherTaskId,
     });
-    await fixture.pgDatabase.query(
-      "update bakery.artifact_versions set task_id = $1 where id = $2",
-      [otherTaskId, elsewhere.versionId],
-    );
     const attempt = (stepKey: string, evidence: unknown[], headSha?: string) =>
       runner.run({
         organizationId: seed!.organizationId,
