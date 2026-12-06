@@ -11,6 +11,7 @@ import {
   loopSnapshotOf,
   planDeliveryFrom,
 } from "./plan-run-view.ts";
+import { readRunRecord } from "./run-decisions.ts";
 import { reviewRepairLoopMembership } from "../review-loop/limits.ts";
 import type { PlanHostFacts } from "../workflow-adapter/bakery-postgres-store.ts";
 import { planRuntimeFromSnapshot } from "../workflow-adapter/plan-state.ts";
@@ -92,15 +93,21 @@ export async function readPlanHost(
   const { organizationId, runId } = run;
   const limitExtras = await loadLimitExtras(transaction, run);
   if (reviewLoopFromSnapshot(run.runSnapshot) === null) {
-    return Object.keys(limitExtras).length === 0
-      ? {}
-      : { repeatExtra: limitExtras };
+    return {
+      ...await readRunRecord(transaction, run),
+      ...(Object.keys(limitExtras).length === 0
+        ? {}
+        : { repeatExtra: limitExtras }),
+    };
   }
   const latest = await readLatestDecision(transaction, {
     organizationId,
     runId,
   });
-  if (latest?.decision === "stop") return { halt: PLAN_DELIVERY_STOPPED_CODE };
+  const stopped = latest?.decision === "stop";
+  if (stopped && latest.reason === "repair_cycles_exhausted") {
+    return { halt: PLAN_DELIVERY_STOPPED_CODE };
+  }
   if (
     latest?.decision === "repair" &&
     await repairRoundFailed(transaction, run, latest.reviewCycleId)
@@ -126,6 +133,10 @@ export async function readPlanHost(
       allowance.addedTries;
   }
   return {
+    ...await readRunRecord(transaction, run),
+    ...(stopped
+      ? { halt: PLAN_DELIVERY_STOPPED_CODE, haltYieldsToDecisionStop: true }
+      : {}),
     ...(delivery === undefined
       ? {}
       : { delivery: delivery as PlanHostFacts["delivery"] }),

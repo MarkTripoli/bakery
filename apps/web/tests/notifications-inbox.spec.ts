@@ -85,6 +85,33 @@ for (
       await still(page, "notifications-row-words");
     });
 
+    test("a run Bakery stopped says why, and one out of reach only says it stopped", async ({ page }) => {
+      await inboxFixture(page, {
+        stopped: {
+          0: "The fix and the review disagree.",
+          1: "The plan needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.",
+          2: null,
+        },
+        unavailable: [2],
+      });
+      await page.goto("/notifications");
+      await expect(page.locator(inboxRowSelector(0))).toContainText(
+        "Your task stopped: The fix and the review disagree.",
+      );
+      await expect(page.locator(inboxRowSelector(1))).toContainText(
+        "Your task stopped: The plan needs changes.",
+      );
+      await expect(page.locator(inboxRowSelector(1))).not.toContainText(
+        "Read the review",
+      );
+      const unreachable = page.locator(inboxRowSelector(2));
+      await expect(unreachable).toContainText("Your task stopped");
+      await expect(unreachable).not.toContainText("Your task stopped:");
+      await expect(unreachable.getByText("No longer available")).toBeVisible();
+      await page.mouse.move(700, 800);
+      await still(page, "notifications-run-stopped");
+    });
+
     test("a row that could not be saved says so", async ({ page }) => {
       await inboxFixture(page, { failRead: true });
       await page.goto("/notifications");

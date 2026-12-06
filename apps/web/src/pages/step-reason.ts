@@ -1,0 +1,141 @@
+const REASON_KEYS = {
+  DELIVERY_TARGET_UNAVAILABLE: "tasks.run.stepReason.targetUnavailable",
+  DELIVERY_REPOSITORY_MISMATCH: "tasks.run.stepReason.repositoryMismatch",
+  DELIVERY_ENVIRONMENT_UNKNOWN: "tasks.run.stepReason.environmentUnknown",
+  DELIVERY_ENVIRONMENT_MISMATCH: "tasks.run.stepReason.environmentMismatch",
+  DELIVERY_RELEASE_UNKNOWN: "tasks.run.stepReason.releaseUnknown",
+  DELIVERY_DEPLOY_REFUSED: "tasks.run.stepReason.deployRefused",
+  DELIVERY_DEPLOY_FAILED: "tasks.run.stepReason.deployFailed",
+  DELIVERY_DEPLOY_NOT_KNOWN: "tasks.run.stepReason.targetNoRecord",
+  DELIVERY_DEPLOYMENT_UNKNOWN: "tasks.run.stepReason.deploymentUnknown",
+  DELIVERY_DEPLOY_NOT_STARTED: "tasks.run.stepReason.deployNotStarted",
+  DELIVERY_NO_EVIDENCE: "tasks.run.stepReason.noEvidence",
+  REPOSITORY_REQUIRED: "tasks.run.stepReason.repositoryRequired",
+  PUBLISH_ARTIFACT_UNKNOWN: "tasks.run.stepReason.artifactUnknown",
+  PUBLISH_ARTIFACT_MISMATCH: "tasks.run.stepReason.artifactMismatch",
+  PUBLISH_ARTIFACT_OTHER_WORK_ITEM: "tasks.run.stepReason.artifactOtherTask",
+  PUBLISH_ARTIFACT_NOT_CURRENT: "tasks.run.stepReason.artifactNotCurrent",
+  WORKSPACE_FOLDER_TRASHED: "tasks.run.stepReason.folderTrashed",
+  WORKSPACE_FOLDER_NOT_PERMITTED: "tasks.run.stepReason.folderNotPermitted",
+  SPLIT_ACTOR_UNAVAILABLE: "tasks.run.stepReason.splitActor",
+  SPLIT_PLAN_INVALID: "tasks.run.stepReason.planRefused",
+  SPLIT_PLAN_FAILED: "tasks.run.stepReason.planFailed",
+  SPLIT_PLAN_PARTIALLY_DELIVERED: "tasks.run.stepReason.planPartial",
+  SPLIT_PLAN_CANCELED: "tasks.run.stepReason.planCanceled",
+  SPLIT_PLAN_SUPERSEDED: "tasks.run.stepReason.planSuperseded",
+  TAG_ACTOR_UNAVAILABLE: "tasks.run.stepReason.tagActor",
+  TAG_RECIPIENT_UNKNOWN: "tasks.run.stepReason.tagRecipient",
+  TAG_REFUSED: "tasks.run.stepReason.tagRefused",
+  ATTEMPT_BUDGET_EXHAUSTED: "tasks.run.stepReason.attemptsUsed",
+  WORKFLOW_STEP_BOUND_EXHAUSTED: "tasks.run.stepReason.stepLimit",
+  ENGINE_STEP_TIMED_OUT: "tasks.run.stepReason.timedOut",
+  APPROVAL_EXPIRED: "tasks.run.stepReason.approvalExpired",
+  STEP_INPUT_UNAVAILABLE: "tasks.run.stepReason.inputUnavailable",
+  REVIEW_INPUT_FORBIDDEN: "tasks.run.stepReason.reviewInput",
+  ENGINE_STEP_REQUESTER_MISSING: "tasks.run.stepReason.requesterMissing",
+  FREEFORM_HANDOFF_INVALID: "tasks.run.stepReason.notHandedOn",
+  CHECK_CONTEXT_CHANGED: "tasks.run.stepReason.inputsChanged",
+  TOOL_CALL_CONNECTION_NOT_FOUND: "tasks.run.stepReason.connectionMissing",
+  TOOL_CALL_MCP_UNAVAILABLE: "tasks.run.stepReason.mcpUnavailable",
+  TOOL_CALL_MCP_OFFLINE: "tasks.run.stepReason.mcpNoAnswer",
+  TOOL_CALL_MCP_HANDSHAKE_FAILED: "tasks.run.stepReason.mcpNoAnswer",
+  TOOL_CALL_MCP_STEP_UNKNOWN: "tasks.run.stepReason.callNotRecorded",
+  TOOL_CALL_MCP_CREDENTIAL_REVOKED: "tasks.run.stepReason.credentialRevoked",
+  TOOL_CALL_EFFECT_FAILED: "tasks.run.stepReason.serviceUnfinished",
+  TOOL_CALL_FILE_MISSING: "tasks.run.stepReason.fileMissing",
+  TOOL_CALL_FILE_REFUSED_SHAPE: "tasks.run.stepReason.fileShape",
+} as const;
+
+const DETAILED_REASON_KEYS = {
+  TOOL_CALL_PROVIDER_FAILED: "tasks.run.stepReason.serviceUnfinished",
+  TOOL_CALL_REFUSED: "tasks.run.stepReason.callRefused",
+  TOOL_CALL_MCP_REFUSED: "tasks.run.stepReason.callRefused",
+  TOOL_CALL_FILE_REFUSED: "tasks.run.stepReason.fileNotSaved",
+} as const;
+
+const MCP_ANSWER_CODES: readonly string[] = [
+  "connection_unavailable",
+  "transport_unsupported",
+  "config_missing_placeholder",
+  "endpoint_invalid",
+  "refused_address",
+  "timeout",
+  "network_error",
+  "response_too_large",
+  "auth_rejected",
+  "endpoint_not_found",
+  "redirect_refused",
+  "http_status",
+  "invalid_response",
+  "server_error",
+  "tool_failed",
+  "result_too_large",
+].map((reason) => `TOOL_CALL_MCP_${reason.toUpperCase()}`);
+
+const WORKER_INPUT_FAULT =
+  /^(?:(?:CLAUDE|CODEX|PI)_HARNESS|CHECK)_CONTEXT_(READER_MISSING|UNREADABLE|UNMATERIALIZABLE)$/;
+
+const SETUP_CODES: readonly string[] = [
+  "DELIVERY_STEP_INPUT_INVALID",
+  "DELIVERY_ACTION_UNKNOWN",
+  "STEP_INPUT_INVALID",
+  "PUBLISH_INPUT_INVALID",
+  "PUBLISH_ACTION_UNKNOWN",
+  "SPLIT_INPUT_INVALID",
+  "SPLIT_ACTION_UNKNOWN",
+  "SPLIT_RUN_UNKNOWN",
+  "TAG_INPUT_INVALID",
+  "TAG_ACTION_UNKNOWN",
+  "TAG_STEP_UNKNOWN",
+  "ENGINE_STEP_UNAVAILABLE",
+  "PROJECTION_INPUT_INVALID",
+  "WORKFLOW_STOP_INPUT_INVALID",
+  "TOOL_CALL_ACTION_UNKNOWN",
+  "TOOL_CALL_INPUT_INVALID",
+  "TOOL_CALL_ARGUMENTS_REFUSED",
+  "TOOL_CALL_MCP_NOT_PINNED",
+  "TOOL_CALL_MCP_CLASSIFICATION_STALE",
+  "TOOL_CALL_MCP_RECONCILE_UNPINNED",
+  "TOOL_CALL_MCP_ASYNC_UNPINNED",
+];
+
+const PREPARE_PREFIX = "DELIVERY_PREPARE_";
+
+function exactReasonKey(code: string) {
+  return Object.hasOwn(REASON_KEYS, code)
+    ? REASON_KEYS[code as keyof typeof REASON_KEYS]
+    : undefined;
+}
+
+function detailedReasonKey(code: string) {
+  const family = (Object.keys(
+    DETAILED_REASON_KEYS,
+  ) as (keyof typeof DETAILED_REASON_KEYS)[]).find((name) =>
+    code === name || code.startsWith(`${name}_`)
+  );
+  return family === undefined ? undefined : DETAILED_REASON_KEYS[family];
+}
+
+function workerReasonKey(code: string) {
+  const fault = WORKER_INPUT_FAULT.exec(code)?.[1];
+  if (fault === undefined) return undefined;
+  return fault === "UNMATERIALIZABLE"
+    ? "tasks.run.stepReason.inputsNotSetUp" as const
+    : "tasks.run.stepReason.inputsUnreadable" as const;
+}
+
+export function bakeryReasonKey(code: string, fixesSetup: boolean) {
+  if (code.startsWith(PREPARE_PREFIX)) {
+    return "tasks.run.stepReason.prepareFailed" as const;
+  }
+  if (SETUP_CODES.includes(code)) {
+    return fixesSetup
+      ? "tasks.run.stepReason.setup" as const
+      : "tasks.run.stepReason.setupAskEditor" as const;
+  }
+  if (MCP_ANSWER_CODES.includes(code)) {
+    return "tasks.run.stepReason.mcpUnusableAnswer" as const;
+  }
+  return exactReasonKey(code) ?? detailedReasonKey(code) ??
+    workerReasonKey(code);
+}

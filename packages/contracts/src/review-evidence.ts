@@ -94,6 +94,83 @@ export const DELIVERY_REASON_DECISIONS: Readonly<
   verifier_requested_changes: "stop",
 });
 
+export type DeliveryStopOutcome = "needs_human" | "blocked" | "no_progress";
+
+export type DeliveryStopEnding = Readonly<
+  { outcome: DeliveryStopOutcome; sentence: string }
+>;
+
+const ending = (
+  outcome: DeliveryStopOutcome,
+  sentence: string,
+): DeliveryStopEnding => Object.freeze({ outcome, sentence });
+
+const EVERY_TRY_USED = ending(
+  "needs_human",
+  "Bakery used every try, and the review still asks for changes.",
+);
+
+const REVIEW_UNFINISHED = ending("blocked", "The review couldn't finish.");
+
+export const DELIVERY_STOP_ENDINGS: Readonly<
+  Record<Exclude<DeliveryDecisionReason, "clean">, DeliveryStopEnding>
+> = Object.freeze({
+  repair_selected: EVERY_TRY_USED,
+  repair_cycles_exhausted: EVERY_TRY_USED,
+  policy_missing: ending("blocked", "This repository has no delivery rules."),
+  stale_evidence: ending(
+    "blocked",
+    "The change moved while Bakery was checking it.",
+  ),
+  checks_unavailable: ending("blocked", "Some checks couldn't run."),
+  reviewer_unavailable: REVIEW_UNFINISHED,
+  review_failed: REVIEW_UNFINISHED,
+  repeated_blocker: ending(
+    "no_progress",
+    "The same problem came back after a fix.",
+  ),
+  dispute_upheld: ending("needs_human", "The fix and the review disagree."),
+  repair_time_exhausted: ending("needs_human", "Fixing ran out of time."),
+  repair_budget_exhausted: ending(
+    "needs_human",
+    "Fixing reached its cost limit.",
+  ),
+  verifier_requested_changes: ending(
+    "needs_human",
+    "The review asked for changes.",
+  ),
+});
+
+export function deliveryStopEnding(
+  reason: unknown,
+): DeliveryStopEnding | undefined {
+  return isDeliveryDecisionReason(reason) && reason !== "clean"
+    ? DELIVERY_STOP_ENDINGS[reason]
+    : undefined;
+}
+
+export const SINGLE_PHASE_STOP_SENTENCE =
+  "The plan has too many phases. Deliver: small change builds one, so start a new run with Deliver: outlined change.";
+
+export const UNBUILT_PHASE_STOP_SENTENCE =
+  "A phase didn't build. Bakery didn't check the change, so read the failed step, then start a new run.";
+
+export function reviewStopSentence(subject: "outline" | "plan"): string {
+  return `The ${subject} needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.`;
+}
+
+const DELIVER_STOP_SENTENCES: ReadonlySet<string> = new Set([
+  SINGLE_PHASE_STOP_SENTENCE,
+  reviewStopSentence("outline"),
+  reviewStopSentence("plan"),
+  UNBUILT_PHASE_STOP_SENTENCE,
+  ...Object.values(DELIVERY_STOP_ENDINGS).map((end) => end.sentence),
+]);
+
+export function isDeliverStopSentence(sentence: string): boolean {
+  return DELIVER_STOP_SENTENCES.has(sentence);
+}
+
 /** True when `reason` is a legal explanation for `decision`. */
 export function isCoherentDeliveryDecision(
   decision: DeliveryDecisionKind,

@@ -13,6 +13,8 @@ import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
   artifactsListQueryOptions,
+  effectiveAccessQueryOptions,
+  outputStreamsQueryOptions,
   runControlCapabilitiesQueryOptions,
   runQueryOptions,
   runStepsListQueryOptions,
@@ -56,6 +58,7 @@ import {
   stepTitleAmong,
   stuckTurnOf,
   type TimelineRow,
+  unexplainedFailureKey,
 } from "./task-timeline.ts";
 import { seatWaitLine } from "./seat-wait-line.ts";
 import { focusAfterPaint } from "../app/focus.ts";
@@ -272,6 +275,11 @@ export function TaskRunSection(
   });
   const outputsRefused = guest && outputsRead.isError &&
     refuses(outputsRead.error);
+  const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const mayStartRuns = access.data === undefined ||
+    access.data.capabilities.includes("run:write");
+  const fixesSetup = mayStartRuns &&
+    access.data?.capabilities.includes("workflow:manage") === true;
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
   const [changed, setChanged] = useState<
@@ -331,6 +339,14 @@ export function TaskRunSection(
   const waitingOnModel = waitingOffers.length > 0 || waiting.failed;
   const agentWait = agentWaitOf(run.data);
   const waitingStep = waitingStepOf(steps.data?.items ?? []);
+  const failedStepId = run.data?.status === "failed"
+    ? steps.data?.items.find((step) => step.status === "failed")?.id
+    : undefined;
+  const failedOutput = useQuery({
+    ...outputStreamsQueryOptions(api, scope, taskId, failedStepId ?? ""),
+    enabled: activeRun && !outputsRefused && failedStepId !== undefined &&
+      scope.organizationId !== null,
+  });
   const stepApproval = useStepApproval(taskId, runId);
   const targeted = useTargetChoice(taskId, activeRun);
   const targetSave = useTargetSave(taskId, targeted);
@@ -546,6 +562,8 @@ export function TaskRunSection(
     failure.problem.status === 403;
   const timeOf = (iso: string) =>
     formatDate(new Date(iso), locale, { timeZone, timeStyle: "short" });
+  let seatWaitSentence: ReactNode = null;
+  let saidUnderHeading: string | undefined;
   const restartOffer = startRun === undefined || runOfferingTries === runId
     ? null
     : (
@@ -562,7 +580,6 @@ export function TaskRunSection(
         {restarting ? startRun : null}
       </>
     );
-  // The run's state is written once, on one line, beside its badge (#57).
   const runLine = (() => {
     if (!validRun || !run.data) return null;
     const current = run.data;
@@ -685,11 +702,12 @@ export function TaskRunSection(
         );
       case "waiting_capacity":
         if (current.seatWait !== null && current.seatWait !== undefined) {
-          return (
+          seatWaitSentence = (
             <UI.Text data-placement="detail">
               {seatWaitLine(t, current.seatWait, locale)}
             </UI.Text>
           );
+          return null;
         }
         return (
           <UI.Text data-placement="line">
@@ -716,9 +734,11 @@ export function TaskRunSection(
       case "failed":
       case "canceled": {
         const ended = endedRunLine(
+          t,
           {
             status: current.status,
             seatLimitStop: current.seatLimitStop === true,
+            fixesSetup,
           },
           steps.data?.items ?? [],
           content,
@@ -729,6 +749,7 @@ export function TaskRunSection(
               publishRefusal(step) !== undefined
             ) ||
             (activeRun && !outputsRefused && runWithoutCardStep !== runId));
+        const offersNewRun = restartOffer !== null && mayStartRuns;
         const line = ended.kind === "canceled"
           ? t("tasks.run.line.canceled", {
             time: timeOf(current.finishedAt ?? current.updatedAt),
@@ -741,13 +762,20 @@ export function TaskRunSection(
           ? t(ended.line.key, ended.line.values)
           : ended.kind === "reason"
           ? ended.text
+          : ended.kind === "unexplained" && !failedOutput.isLoading
+          ? t(unexplainedFailureKey({
+            readsOutput: !outputsRefused &&
+              (failedOutput.data?.items.length ?? 0) > 0,
+            startsRuns: offersNewRun,
+          }))
           : undefined;
+        saidUnderHeading = ended.kind === "reason" ? line : undefined;
         return (
           <UI.Stack gap="compact">
             {line === undefined
               ? null
               : <UI.Text data-placement="line">{line}</UI.Text>}
-            {restartOffer}
+            {offersNewRun ? restartOffer : null}
           </UI.Stack>
         );
       }
@@ -945,6 +973,7 @@ export function TaskRunSection(
             formatRowTime,
             stop?.stepId,
             lapsed?.id,
+            { fixesSetup, saidAbove: saidUnderHeading },
           ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered)
             .map(withTurnBadge),
           [...handoverEvents, ...activityEvents],
@@ -1016,6 +1045,7 @@ export function TaskRunSection(
                 </UI.Badge>
               )
               : null}
+            {seatWaitSentence}
             {validRun && run.data && run.data.status !== "blocked" &&
                 outcome === null
               ? (
@@ -1040,7 +1070,7 @@ export function TaskRunSection(
               : null}
           </UI.Inline>
           {runLine}
-          {stop === null ? null : (
+          {stop === null || stop.fromDecision ? null : (
             <UI.Stack gap="compact">
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
                 <UI.Text>{stop.reason}</UI.Text>
@@ -1392,6 +1422,7 @@ export function TaskRunSection(
                             undefined,
                             undefined,
                             lapsed?.id,
+                            { fixesSetup, saidAbove: saidUnderHeading },
                           )[0]?.reason}
                           // With one step there is no Step select to say which step this is.
                           stepName={steps.data.items.length === 1
@@ -1408,6 +1439,8 @@ export function TaskRunSection(
                               onUsageChange={onUsageChange}
                               quiet={threadShown}
                               stepId={selectedStepId}
+                              saidAbove={saidUnderHeading !== undefined &&
+                                selectedStepId === failedStepId}
                               stepStatus={steps.data?.items.find((step) =>
                                 step.id === selectedStepId
                               )?.status}

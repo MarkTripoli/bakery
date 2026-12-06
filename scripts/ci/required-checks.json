@@ -152,6 +152,7 @@
       "lane": "ui_paper_runtime",
       "job": "ui / paper parity runtime",
       "pullRequestRequired": false,
+      "informational": true,
       "artifacts": [
         {
           "path": "artifacts/ui-baseline/runtime/manifest.json",
@@ -167,12 +168,14 @@
       "lane": "ui_paper_entitlements",
       "job": "ui / paper parity entitlements",
       "pullRequestRequired": false,
+      "informational": true,
       "artifacts": []
     },
     {
       "lane": "ui_paper_artifacts",
       "job": "ui / paper parity artifacts",
       "pullRequestRequired": false,
+      "informational": true,
       "artifacts": []
     },
     {

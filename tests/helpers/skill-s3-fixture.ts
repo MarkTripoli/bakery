@@ -3,6 +3,15 @@ import type { S3Client } from "@aws-sdk/client-s3";
 import { S3SkillObjectStore } from "../../apps/server/src/modules/catalog/s3-store.ts";
 import { registerLaneStack } from "./lane-stack-registry.ts";
 
+const COMPOSE_STDERR_LIMIT = 2000;
+
+export function composeFailureMessage(code: number, stderr: string): string {
+  const detail = stderr.trim().slice(-COMPOSE_STDERR_LIMIT);
+  return detail === ""
+    ? `S3_FIXTURE_COMPOSE_FAILED_${code}`
+    : `S3_FIXTURE_COMPOSE_FAILED_${code}: ${detail}`;
+}
+
 export async function openSkillS3Fixture() {
   if (!Deno.env.get("DOCKER_HOST")) throw new Error("DOCKER_HOST_REQUIRED");
   const project = `bakery-e05-r2-${crypto.randomUUID().slice(0, 8)}`;
@@ -24,7 +33,12 @@ export async function openSkillS3Fixture() {
       stderr: "piped",
     }).output();
     if (!result.success) {
-      throw new Error(`S3_FIXTURE_COMPOSE_FAILED_${result.code}`);
+      throw new Error(
+        composeFailureMessage(
+          result.code,
+          new TextDecoder().decode(result.stderr),
+        ),
+      );
     }
     return new TextDecoder().decode(result.stdout).trim();
   };

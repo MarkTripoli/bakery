@@ -8,5 +8,6 @@
     <requirement>Before calling a lane timeout a defect in the test, compare the same job name across runners: gh api repos/MarkTripoli/bakery/actions/runs/&lt;id&gt;/jobs gives runner_name, started_at and completed_at.</requirement>
   </verification>
   <update date="2026-11-15">The pool label is now bakery-heavy (ci.yml, scripts/ci/runner-label-policy.mjs, .github/actionlint.yaml): it spans x64 hosts and temporary ARM64 runners, so it says nothing about architecture either. A lane with architecture-specific reference data (the three ui / paper parity lanes: K-0 baselines are linux-x64 rasters, packages/ui/scripts/paper-browser-profile.mjs) adds the X64 label.</update>
+  <update date="2026-12-05">full / integration no longer fits the slowest host: it ran 257 files in 4h42m on bakery-hetzner-5 against 457 files in 3h46m on bakery-hetzner-1, and GitHub cancels a job at 6h. bakery-hetzner-4 is the same Skylake model as -5 (lscpu, 2026-12-05). The lane therefore also asks for bakery-fast, held only by the AMD EPYC hosts bakery-hetzner-1 and -2. Every other heavy lane stays in the whole pool.</update>
   <boundary>Capacity is still the limit: nine lanes ask for amd and four runners serve them, so a full dispatch competes with every pull request run for the same pool.</boundary>
 </learning>

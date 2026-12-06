@@ -6,6 +6,7 @@ import {
 import type { Translator } from "@bakery/i18n";
 import { PublishRefusalCodeSchema } from "@bakery/contracts/publish-refusals";
 import type { RunStepListResponse } from "../api/client.ts";
+import { bakeryReasonKey } from "./step-reason.ts";
 import { capitalized, stepName } from "./task-step-approval/model.ts";
 
 type RunStep = RunStepListResponse["items"][number];
@@ -64,6 +65,7 @@ const KNOWN_STEPS = {
     "tasks.timeline.step.outlineReviewCheck",
   "plan_review_verdict.stop_on_plan_review":
     "tasks.timeline.step.planReviewCheck",
+  "build_result.stop_on_a_failed_phase": "tasks.timeline.step.everyPhaseCheck",
 } as const;
 
 const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
@@ -392,32 +394,25 @@ export function artifactStepTitle(
   return { draftLabel: undefined, stepName: undefined };
 }
 
-const LEADING_CODE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+:\s*/;
-const TRAILING_CODE = /\s*\([A-Za-z0-9]+_[A-Za-z0-9_]+\)(?=[.!?]?\s*$)/;
-const BARE_CODE = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;
-const RAW_FIELDS = /(?:\s+[a-z][a-z0-9]*(?:_[a-z0-9]+)+=\S*)+\s*$/;
-const RETRY_LOG = /\s*api_retry_events=[\s\S]*$/;
+const QUOTA_FAULT_CODE = "quota_exceeded";
 
-function storedFaultText(error: unknown): string | undefined {
-  const fault = error as
-    | { message?: unknown; detail?: unknown }
-    | null
-    | undefined;
-  if (typeof fault?.message === "string") return fault.message;
-  return typeof fault?.detail === "string" ? fault.detail : undefined;
+function quotaFault(step: Pick<RunStep, "error">): boolean {
+  return faultCodeOf(step) === QUOTA_FAULT_CODE;
 }
 
-export function plainStepReason(
+export function knownFailureWords(
+  t: Translator,
   step: Pick<RunStep, "error">,
+  fixesSetup = true,
 ): string | undefined {
-  const message = storedFaultText(step.error);
-  if (message === undefined) return undefined;
-  const plain = message.replace(RETRY_LOG, "").replace(RAW_FIELDS, "")
-    .replace(LEADING_CODE, "").replace(TRAILING_CODE, "")
-    .trim();
-  return plain.length === 0 || BARE_CODE.test(plain)
-    ? undefined
-    : plain.slice(0, 2000);
+  if (step.error === null || step.error === undefined) return undefined;
+  if (hasHarnessFault(step)) return t("tasks.timeline.stepFault");
+  if (reachedSeatLimit(step)) return t("tasks.timeline.seatCapped");
+  const budgetKey = budgetFaultReason(step);
+  if (budgetKey) return t(budgetKey);
+  if (quotaFault(step)) return t("tasks.run.outcome.quota.description");
+  const reasonKey = bakeryReasonKey(faultCodeOf(step), fixesSetup);
+  return publishRefusal(step) ?? (reasonKey && t(reasonKey));
 }
 
 export type EndedRunLine =
@@ -425,24 +420,41 @@ export type EndedRunLine =
   | Readonly<{ kind: "seatCapped" }>
   | Readonly<{ kind: "fileCheck"; line: FileCheckLine }>
   | Readonly<{ kind: "reason"; text: string }>
+  | Readonly<{ kind: "unexplained" }>
   | Readonly<{ kind: "none" }>;
 
+export function unexplainedFailureKey(
+  viewer: Readonly<{ readsOutput: boolean; startsRuns: boolean }>,
+) {
+  if (!viewer.readsOutput) return "tasks.run.line.stepFailedAskOwner" as const;
+  return viewer.startsRuns
+    ? "tasks.run.line.stepFailed" as const
+    : "tasks.run.line.stepFailedReadOutput" as const;
+}
+
 export function endedRunLine(
-  run: Readonly<{ status: "failed" | "canceled"; seatLimitStop: boolean }>,
-  steps: readonly Pick<RunStep, "status" | "error">[],
+  t: Translator,
+  run: Readonly<
+    {
+      status: "failed" | "canceled";
+      seatLimitStop: boolean;
+      fixesSetup?: boolean;
+    }
+  >,
+  steps: readonly Pick<RunStep, "status" | "error" | "stepKey" | "passes">[],
   content: boolean,
 ): EndedRunLine {
   if (run.status === "canceled") return { kind: "canceled" };
   if (run.seatLimitStop) return { kind: "seatCapped" };
   const line = runFileCheckLine(steps);
   if (line) return { kind: "fileCheck", line };
-  const failedStep = content
-    ? steps.find((step) => step.status === "failed")
-    : undefined;
-  const text = failedStep
-    ? publishRefusal(failedStep) ?? plainStepReason(failedStep)
-    : undefined;
-  return text === undefined ? { kind: "none" } : { kind: "reason", text };
+  const failedStep = steps.find((step) => step.status === "failed");
+  if (failedStep === undefined || rowExplains(stuckTurnOf(t, failedStep))) {
+    return { kind: "none" };
+  }
+  const words = knownFailureWords(t, failedStep, run.fixesSetup);
+  if (words === undefined) return { kind: "unexplained" };
+  return content ? { kind: "reason", text: words } : { kind: "none" };
 }
 
 export function lapsedSignOff<
@@ -485,7 +497,10 @@ export type StuckTurn = Readonly<{
   failure?: string;
 }>;
 
-export function stuckTurnOf(t: Translator, step: RunStep): StuckTurn {
+export function stuckTurnOf(
+  t: Translator,
+  step: Pick<RunStep, "status" | "error" | "stepKey" | "passes">,
+): StuckTurn {
   const turn = step.passes?.filter((pass) => pass.loop === "route").at(-1);
   const looped = loopedStep(step.stepKey);
   if (turn === undefined || looped === null) return {};
@@ -519,6 +534,10 @@ export function stuckTurnOf(t: Translator, step: RunStep): StuckTurn {
     }),
   };
 }
+
+const rowExplains = (stuck: StuckTurn): boolean =>
+  stuck.failure !== undefined ||
+  stuck.badge !== undefined && stuck.note !== undefined;
 
 const FILE_CHECK_LINES = {
   "probe-abandoned": "tasks.timeline.fileCheck.abandoned",
@@ -570,10 +589,14 @@ export function stepTimelineEvents(
   formatTime: (iso: string) => string = (iso) => iso,
   stoppedStepId?: string,
   lapsedStepId?: string,
+  viewer: Readonly<{ fixesSetup?: boolean; saidAbove?: string }> = {},
 ): TimelineRow[] {
+  const rowWords = (step: RunStep) => {
+    const words = knownFailureWords(t, step, viewer.fixesSetup);
+    return words === viewer.saidAbove ? undefined : words;
+  };
   const labels = stepLabels(t, steps, true);
   return steps.map((step) => {
-    const budgetKey = budgetFaultReason(step);
     const fileLine = fileCheckLine(step);
     const waitingText = waiting.get(step.id);
     const stoppedTheRun = step.id === stoppedStepId;
@@ -599,17 +622,11 @@ export function stepTimelineEvents(
       reason: step.status !== "failed" || step.id === lapsedStepId ||
           stuck.note !== undefined && stuck.badge !== undefined
         ? undefined
-        : stuck.failure !== undefined
+        : rowExplains(stuck)
         ? stuck.failure
-        : hasHarnessFault(step)
-        ? t("tasks.timeline.stepFault")
-        : reachedSeatLimit(step)
-        ? t("tasks.timeline.seatCapped")
-        : budgetKey
-        ? t(budgetKey)
         : fileLine
         ? undefined
-        : publishRefusal(step) ?? plainStepReason(step),
+        : rowWords(step),
       time: step.finishedAt ?? step.startedAt ?? step.createdAt,
       timeLabel: formatTime(
         step.finishedAt ?? step.startedAt ?? step.createdAt,

@@ -46121,6 +46121,10 @@ export const clientManifest = {
                         "minLength": 1,
                         "maxLength": 2000,
                         "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                      },
+                      "fromDecision": {
+                        "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains.",
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -69992,6 +69996,10 @@ export const clientManifest = {
                   "minLength": 1,
                   "maxLength": 2000,
                   "description": "Why the run was stopped, as the stop step stated it. RunWorkflowStop.reason must contain at least 1 characters. RunWorkflowStop.reason must contain at most 2000 characters."
+                },
+                "fromDecision": {
+                  "description": "Present and true when the stop took its outcome and reason from the review loop's decision, which the delivery section of the run already explains.",
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -116401,6 +116409,7 @@ export const clientManifest = {
             "comment",
             "run_completed",
             "run_failed",
+            "run_stopped",
             "step_failed",
             "approval_requested",
             "question_asked",
@@ -116655,6 +116664,11 @@ export const clientManifest = {
           ],
           "description": "Notification.approvalOutcome may be null in this transport value."
         },
+        "stopSentence": {
+          "description": "The fixed sentence Bakery stored when a Deliver run stopped on its own, read from the run at read time. Absent for every other kind and when the recipient can no longer reach the destination.",
+          "type": "string",
+          "maxLength": 65536
+        },
         "read": {
           "type": "boolean",
           "description": "Whether the item has been marked read; opening a row marks it read once its destination opens, and a manual choice always sticks."
@@ -116729,6 +116743,7 @@ export const clientManifest = {
                   "comment",
                   "run_completed",
                   "run_failed",
+                  "run_stopped",
                   "step_failed",
                   "approval_requested",
                   "question_asked",
@@ -116982,6 +116997,11 @@ export const clientManifest = {
                   }
                 ],
                 "description": "Notification.approvalOutcome may be null in this transport value."
+              },
+              "stopSentence": {
+                "description": "The fixed sentence Bakery stored when a Deliver run stopped on its own, read from the run at read time. Absent for every other kind and when the recipient can no longer reach the destination.",
+                "type": "string",
+                "maxLength": 65536
               },
               "read": {
                 "type": "boolean",
