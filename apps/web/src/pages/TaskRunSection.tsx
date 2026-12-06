@@ -943,6 +943,7 @@ export function TaskRunSection(
             ),
             formatRowTime,
             stop?.stepId,
+            lapsed?.id,
           ).map(withPhaseTitle).map(withReview).map(withGiven).map(withSteered)
             .map(withTurnBadge),
           [...handoverEvents, ...activityEvents],

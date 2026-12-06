@@ -1545,10 +1545,9 @@ export async function createRunCommand(
         set status = $3, current_run_id = $4,
             updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2
-        and ((status = 'draft' and current_run_id is null)
-          or (status in ('failed', 'canceled') and current_run_id = $5))
+        and status = $5 and current_run_id is not distinct from $6
       returning id, version`,
-    [organizationId, task.id, status, run.id, task.current_run_id],
+    [organizationId, task.id, status, run.id, task.status, task.current_run_id],
   );
   if (taskUpdate.rows.length !== 1) {
     throw new StandardError({ code: "STATE_CONFLICT" });
