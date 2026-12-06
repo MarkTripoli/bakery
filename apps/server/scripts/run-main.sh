@@ -145,11 +145,6 @@ if declare -p BAKERY_TRUSTED_REPOSITORIES_JSON &>/dev/null; then
   fi
 fi
 
-# Optional init wrapper (the container image sets BAKERY_RUN_MAIN_INIT=/tini).
-# The variable is not in the allowlist, so only the sanitized environment ever
-# reaches the wrapper. The wrapper is exec'd, so inside a container it becomes
-# PID 1 with the same sanitized environment as the server: nothing readable at
-# /proc/1/environ holds a variable this script dropped.
 init_wrapper=()
 if [[ -n "${BAKERY_RUN_MAIN_INIT:-}" ]]; then
   if [[ "$BAKERY_RUN_MAIN_INIT" != /* || "$BAKERY_RUN_MAIN_INIT" =~ [[:cntrl:][:space:]] || ! -x "$BAKERY_RUN_MAIN_INIT" ]]; then
@@ -159,7 +154,65 @@ if [[ -n "${BAKERY_RUN_MAIN_INIT:-}" ]]; then
   init_wrapper=("$BAKERY_RUN_MAIN_INIT" -s --)
 fi
 
+node_binary="$(PATH="$PATH" command -v node)" || exit 70
+node_binary="$(readlink -f -- "$node_binary")" || exit 70
+boundary="$repo_root/infra/exec-boundary/launch.sh"
+server_execs=(
+  "$repo_root/infra/server-exec/git.mjs"
+  "$repo_root/infra/server-exec/draft-systemd.mjs"
+  "$repo_root/infra/server-exec/artifact-probe.mjs"
+  /usr/bin/stat
+)
+launcher_execs=(
+  /usr/bin/node
+  /usr/bin/prlimit
+  /usr/bin/timeout
+  /usr/bin/git
+  /usr/lib/git-core/git-remote-http
+  /usr/lib/git-core/git-remote-https
+  /usr/bin/systemd-run
+  /usr/bin/systemctl
+  /usr/bin/journalctl
+)
+host_reads=(
+  /etc/resolv.conf
+  /etc/hosts
+  /etc/nsswitch.conf
+  /etc/ssl
+  /etc/ca-certificates
+  /etc/pki
+)
+sanitized_environment[0]="PATH=${node_binary%/*}:/usr/bin:/bin"
+
+boundary_arguments=(--proc --cwd "$(pwd -P)" --exec "$node_binary")
+for path in "${server_execs[@]}"; do
+  boundary_arguments+=(--exec "$path")
+done
+for path in "${launcher_execs[@]}"; do
+  if [[ -x "$path" ]]; then
+    boundary_arguments+=(--exec "$path")
+  fi
+done
+for permission in "${read_permissions[@]}"; do
+  boundary_arguments+=(--ro "${permission#--allow-fs-read=}")
+done
+for path in "${host_reads[@]}"; do
+  if [[ -e "$path" ]]; then
+    boundary_arguments+=(--ro "$path")
+  fi
+done
+if [[ -n "${XDG_RUNTIME_DIR:-}" && -S "$XDG_RUNTIME_DIR/bus" ]]; then
+  boundary_arguments+=(--ro "$XDG_RUNTIME_DIR/bus")
+fi
+for permission in "${write_permissions[@]}"; do
+  boundary_arguments+=(--rw "${permission#--allow-fs-write=}")
+done
+for assignment in "${sanitized_environment[@]}"; do
+  boundary_arguments+=(--env "${assignment%%=*}")
+done
+
 exec env -i "${sanitized_environment[@]}" \
-  "${init_wrapper[@]}" node --permission --allow-child-process \
+  "${init_wrapper[@]}" "$boundary" "${boundary_arguments[@]}" -- \
+  "$node_binary" --permission --allow-child-process \
   --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
   "${read_permissions[@]}" "${write_permissions[@]}" src/main.ts
