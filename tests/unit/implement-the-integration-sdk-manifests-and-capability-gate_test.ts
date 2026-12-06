@@ -1607,7 +1607,7 @@ Deno.test("activation rejects a request template smuggling a url or getSecret", 
       };
       handlers: Record<string, unknown>;
     };
-    let code: string[] = [];
+    let code: string[];
     try {
       const bad = defineIntegration({
         ...good.manifest,

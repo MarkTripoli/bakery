@@ -42,7 +42,6 @@ export default [
       "no-undef": "off",
       "no-empty-pattern": ["error", { allowObjectPatternsAsParameters: true }],
       "no-useless-escape": "off",
-      "no-useless-assignment": "off",
       "no-unexpected-multiline": "off",
       "no-irregular-whitespace": [
         "error",

@@ -343,166 +343,159 @@ export async function extractArtifactVersion(
     maxBytes > MAX_EXTRACTION_BYTES
   ) rejectExtraction();
 
-  let mediaProbe: Uint8Array | undefined;
-  let window: Uint8Array | undefined;
-  try {
-    // Authorize and read the metadata first: this is the query that decides the
-    // caller may see the version, and it is all a cache hit needs.
-    const identity = await readArtifactVersionIdentity(
-      transaction,
-      organizationId,
-      versionId,
-    );
-    const identitySize = Number(identity.size_bytes);
-    if (
-      !Number.isSafeInteger(identitySize) ||
-      identitySize < 0 ||
-      !/^[0-9a-f]{64}$/.test(identity.sha256)
-    ) internalFailure();
-    if (identitySize > MAX_ARTIFACT_BYTES) {
-      if (identity.blob_id) rejectExtraction();
-      internalFailure();
-    }
-    if (startByte > identitySize) rejectExtraction();
+  // Authorize and read the metadata first: this is the query that decides the
+  // caller may see the version, and it is all a cache hit needs.
+  const identity = await readArtifactVersionIdentity(
+    transaction,
+    organizationId,
+    versionId,
+  );
+  const identitySize = Number(identity.size_bytes);
+  if (
+    !Number.isSafeInteger(identitySize) ||
+    identitySize < 0 ||
+    !/^[0-9a-f]{64}$/.test(identity.sha256)
+  ) internalFailure();
+  if (identitySize > MAX_ARTIFACT_BYTES) {
+    if (identity.blob_id) rejectExtraction();
+    internalFailure();
+  }
+  if (startByte > identitySize) rejectExtraction();
 
-    // A bounded extract is a pure function of version, digest, range and
-    // extractor, so it can be served without re-reading content - but only to
-    // the scope that produced it, and only while the citation still verifies.
-    const scope = extractScope(work);
-    // The cache stores one row per 64 KiB chunk, so a request is looked up under
-    // its chunk rather than under the exact offset it named. Without this the
-    // row count would be a function of how many offsets a reader asks for.
-    // Only a request that names the chunk itself can be answered from it: any
-    // other window starts inside the row's text, and returning the row would
-    // label chunk text with the window the caller asked for.
-    const storage = cachedExtractWindow(startByte);
-    const servesChunk = startByte === storage.startByte &&
-      maxBytes === storage.maxBytes;
-    const cached = !servesChunk ? null : await findCachedExtract(transaction, {
-      organizationId,
+  // A bounded extract is a pure function of version, digest, range and
+  // extractor, so it can be served without re-reading content - but only to
+  // the scope that produced it, and only while the citation still verifies.
+  const scope = extractScope(work);
+  // The cache stores one row per 64 KiB chunk, so a request is looked up under
+  // its chunk rather than under the exact offset it named. Without this the
+  // row count would be a function of how many offsets a reader asks for.
+  // Only a request that names the chunk itself can be answered from it: any
+  // other window starts inside the row's text, and returning the row would
+  // label chunk text with the window the caller asked for.
+  const storage = cachedExtractWindow(startByte);
+  const servesChunk = startByte === storage.startByte &&
+    maxBytes === storage.maxBytes;
+  const cached = !servesChunk ? null : await findCachedExtract(transaction, {
+    organizationId,
+    versionId,
+    sha256: identity.sha256,
+    startByte: storage.startByte,
+    maxBytes: storage.maxBytes,
+    scope,
+  });
+  if (
+    cached !== null &&
+    cached.citation.location !== null &&
+    reusableCachedExtract(cached, {
+      authorized: true,
+      currentSha256: identity.sha256,
+    })
+  ) {
+    return {
       versionId,
       sha256: identity.sha256,
-      startByte: storage.startByte,
-      maxBytes: storage.maxBytes,
-      scope,
-    });
-    if (
-      cached !== null &&
-      cached.citation.location !== null &&
-      reusableCachedExtract(cached, {
-        authorized: true,
-        currentSha256: identity.sha256,
-      })
-    ) {
-      return {
-        versionId,
-        sha256: identity.sha256,
-        mediaType: cached.citation.mediaType,
-        startByte,
-        endByteExclusive: cached.citation.location.endByteExclusive,
-        text: cached.text,
-        hasMore: cached.hasMore,
-      };
-    }
-
-    let row: ArtifactExtractionRow;
-    try {
-      row = identity.blob_id
-        ? await loadBlobExtractionRow(
-          blobStore,
-          organizationId,
-          identity,
-          startByte,
-          maxBytes,
-        )
-        : await loadInlineExtractionRow(
-          transaction,
-          organizationId,
-          versionId,
-          startByte,
-          maxBytes,
-        );
-    } catch (error) {
-      if (
-        error !== null && typeof error === "object" && "code" in error &&
-        error.code === "22021"
-      ) rejectExtraction();
-      throw error;
-    }
-    const size = Number(row.size_bytes);
-    const storedSize = Number(row.content_size_bytes);
-    if (
-      !Number.isSafeInteger(size) ||
-      size < 0 ||
-      size > MAX_ARTIFACT_BYTES ||
-      storedSize !== size ||
-      Number(row.validated_text_size) !== size ||
-      !/^[0-9a-f]{64}$/.test(row.sha256) ||
-      row.content_sha256 !== row.sha256
-    ) internalFailure();
-    if (startByte > size) rejectExtraction();
-
-    mediaProbe = bytes(row.media_probe);
-    window = bytes(row.window);
-    const media = classifyArtifactMedia({
-      declaredType: row.media_type,
-      content: mediaProbe,
-    });
-    if (
-      media === null ||
-      media.safety !== "safe" ||
-      !media.viewerEligible ||
-      !isTextMediaType(media.mediaType)
-    ) rejectExtraction();
-
-    const extracted = extractWindow(
-      window,
-      windowRange(startByte, maxBytes).prefixLength,
-      maxBytes,
-      size,
+      mediaType: cached.citation.mediaType,
       startByte,
-    );
-    const result: ArtifactExtraction = {
-      versionId: row.id,
-      sha256: row.sha256,
-      mediaType: media.mediaType,
-      startByte,
-      ...extracted,
+      endByteExclusive: cached.citation.location.endByteExclusive,
+      text: cached.text,
+      hasMore: cached.hasMore,
     };
-    // Only the chunk-aligned request is cached, and it is cached as what it is:
-    // the chunk's own text with the chunk's own range. Any other window is
-    // answered from the bytes just read and writes nothing, so the row count
-    // stays one per chunk and no row ever holds text that does not start where
-    // its citation says it does.
-    if (servesChunk) {
-      await storeCachedExtract(transaction, {
+  }
+
+  let row: ArtifactExtractionRow;
+  try {
+    row = identity.blob_id
+      ? await loadBlobExtractionRow(
+        blobStore,
         organizationId,
-        scope,
+        identity,
+        startByte,
         maxBytes,
-        text: extracted.text,
-        hasMore: extracted.hasMore,
-        citation: ContextCitationSchema.parse({
-          artifactId: identity.artifact_id,
-          versionId: row.id,
-          sha256: row.sha256,
-          mediaType: result.mediaType,
-          location: {
-            startByte,
-            // Where the text really ends: code-point alignment can end it before
-            // the chunk does, and a hit must report what a cold read reports.
-            endByteExclusive: extracted.endByteExclusive,
-          },
-          extractorVersion: CONTEXT_EXTRACTOR_VERSION,
-        }),
-      });
-      await evictExtractCacheBeyondCap(transaction, {
+      )
+      : await loadInlineExtractionRow(
+        transaction,
         organizationId,
         versionId,
-      });
-    }
-    return result;
-  } finally {
-    mediaProbe = undefined;
-    window = undefined;
+        startByte,
+        maxBytes,
+      );
+  } catch (error) {
+    if (
+      error !== null && typeof error === "object" && "code" in error &&
+      error.code === "22021"
+    ) rejectExtraction();
+    throw error;
   }
+  const size = Number(row.size_bytes);
+  const storedSize = Number(row.content_size_bytes);
+  if (
+    !Number.isSafeInteger(size) ||
+    size < 0 ||
+    size > MAX_ARTIFACT_BYTES ||
+    storedSize !== size ||
+    Number(row.validated_text_size) !== size ||
+    !/^[0-9a-f]{64}$/.test(row.sha256) ||
+    row.content_sha256 !== row.sha256
+  ) internalFailure();
+  if (startByte > size) rejectExtraction();
+
+  const mediaProbe = bytes(row.media_probe);
+  const window = bytes(row.window);
+  const media = classifyArtifactMedia({
+    declaredType: row.media_type,
+    content: mediaProbe,
+  });
+  if (
+    media === null ||
+    media.safety !== "safe" ||
+    !media.viewerEligible ||
+    !isTextMediaType(media.mediaType)
+  ) rejectExtraction();
+
+  const extracted = extractWindow(
+    window,
+    windowRange(startByte, maxBytes).prefixLength,
+    maxBytes,
+    size,
+    startByte,
+  );
+  const result: ArtifactExtraction = {
+    versionId: row.id,
+    sha256: row.sha256,
+    mediaType: media.mediaType,
+    startByte,
+    ...extracted,
+  };
+  // Only the chunk-aligned request is cached, and it is cached as what it is:
+  // the chunk's own text with the chunk's own range. Any other window is
+  // answered from the bytes just read and writes nothing, so the row count
+  // stays one per chunk and no row ever holds text that does not start where
+  // its citation says it does.
+  if (servesChunk) {
+    await storeCachedExtract(transaction, {
+      organizationId,
+      scope,
+      maxBytes,
+      text: extracted.text,
+      hasMore: extracted.hasMore,
+      citation: ContextCitationSchema.parse({
+        artifactId: identity.artifact_id,
+        versionId: row.id,
+        sha256: row.sha256,
+        mediaType: result.mediaType,
+        location: {
+          startByte,
+          // Where the text really ends: code-point alignment can end it before
+          // the chunk does, and a hit must report what a cold read reports.
+          endByteExclusive: extracted.endByteExclusive,
+        },
+        extractorVersion: CONTEXT_EXTRACTOR_VERSION,
+      }),
+    });
+    await evictExtractCacheBeyondCap(transaction, {
+      organizationId,
+      versionId,
+    });
+  }
+  return result;
 }

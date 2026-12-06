@@ -1714,7 +1714,7 @@ async function captureDesignCaseOnce(
     });
   const ownsContext = !contextPool;
   const page = await browserContext.newPage();
-  let contentBox = null;
+  let contentBox;
   const safeUrl = (value) => {
     if (typeof value !== "string" || value.length > 2048) return null;
     try {

@@ -1314,7 +1314,7 @@ let replacementResult:
 let inspectionResult:
   | Awaited<ReturnType<typeof proveInspectionByteIdentity>>
   | undefined;
-let cleanupPassed = false;
+let cleanupPassed;
 try {
   await proveSqlAuthentication(stack.ownerDatabaseUrl, stack.appDatabaseUrl);
   await withDatabaseEnvironment(

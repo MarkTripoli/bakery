@@ -151,7 +151,7 @@ export async function main(
       // allowlist (see release-config.ts). Until then `link` uses a worker
       // already installed in the root and says so when there is none.
       install: async (root) => {
-        let installed = false;
+        let installed;
         try {
           installed = (await lstat(join(root, "current"))).isSymbolicLink();
         } catch {

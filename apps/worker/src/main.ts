@@ -125,7 +125,7 @@ function nativeEvalArgs(body: string): string[] {
 export async function main(
   options: WorkerMainOptions = {},
 ): Promise<{ restartForAgentChange: boolean }> {
-  let restartForAgentChange = false;
+  let restartForAgentChange;
   const config = options.config ?? readWorkerConfig();
   await ensurePrivateDirectory(config.stateDir);
   const stateLock = await acquireStateLock(`${config.stateDir}/.worker.lock`);

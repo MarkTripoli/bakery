@@ -420,7 +420,6 @@ for (const state of ONLY === "artifact" ? [] : STATES) {
         { waitUntil: "load" },
       );
       await page.waitForLoadState("networkidle").catch(() => {});
-      body = "";
       let next = false;
       for (let attempt = 0; attempt < 30 && !next; attempt += 1) {
         body = await page.locator("body").innerText();

@@ -264,7 +264,7 @@ async function upOwnedStack(
     environment.INNGEST_JOB_COMPLETION_TIMEOUT = jobCompletionTimeout;
   }
   let origin = "";
-  let ownerDatabaseUrl = "";
+  let ownerDatabaseUrl;
   const ownedNetworks = new Set<string>();
   try {
     await createOwnedComposeNetworks(project, environment, ownedNetworks);

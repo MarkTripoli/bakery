@@ -231,7 +231,7 @@ async function post(
   if (text.length > 64 * 1024) {
     throw new BootstrapError("PAIRING_INSPECTION_MALFORMED");
   }
-  let parsed: unknown = null;
+  let parsed: unknown;
   try {
     parsed = text === "" ? null : JSON.parse(text);
   } catch {

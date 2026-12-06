@@ -901,7 +901,6 @@ Deno.test(
     let firstChild: Deno.ChildProcess | undefined;
     let secondChild: Deno.ChildProcess | undefined;
     let firstStopped = false;
-    let secondStopped = false;
     try {
       scenario = await createRealWorkerScenario(stack);
       firstChild = spawnRealWorker(scenario);
@@ -1025,13 +1024,9 @@ Deno.test(
       } as const;
       await writeDurableCoreBoundaryProof(proof);
     } finally {
-      if (secondChild && !secondStopped) {
-        await stopRealWorker(secondChild, "SIGTERM");
-        secondStopped = true;
-      }
+      if (secondChild) await stopRealWorker(secondChild, "SIGTERM");
       if (firstChild && !firstStopped) {
         await stopRealWorker(firstChild, "SIGKILL");
-        firstStopped = true;
       }
       await stack.down();
       if (scenario) await removeScenarioState(scenario);
@@ -1048,7 +1043,6 @@ Deno.test(
     });
     let scenario: RealWorkerScenario | undefined;
     let child: Deno.ChildProcess | undefined;
-    let childStopped = false;
     try {
       scenario = await createRealWorkerScenario(stack);
       child = spawnRealWorker(scenario);
@@ -1635,10 +1629,7 @@ Deno.test(
         );
       }
     } finally {
-      if (child && !childStopped) {
-        await stopRealWorker(child, "SIGTERM");
-        childStopped = true;
-      }
+      if (child) await stopRealWorker(child, "SIGTERM");
       await stack.down();
       if (scenario) await removeScenarioState(scenario);
     }

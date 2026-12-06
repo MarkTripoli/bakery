@@ -1388,7 +1388,6 @@ async function waitForEngineAdmission(
             Boolean,
           ).length;
           if (provenSources > 1) {
-            source = "ambiguous";
             throw new Error(
               `DURABLE_CORE_ENGINE_SUCCESSOR_SOURCE_AMBIGUOUS:${
                 JSON.stringify({

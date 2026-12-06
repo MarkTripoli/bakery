@@ -259,7 +259,7 @@ export function createSessionApi(
       throw new SessionRefusal(tool, new ApiTransportError("network"));
     }
     const text = await response.text();
-    let parsed: unknown = undefined;
+    let parsed: unknown;
     try {
       parsed = text === "" ? undefined : JSON.parse(text);
     } catch {

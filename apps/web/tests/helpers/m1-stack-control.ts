@@ -219,7 +219,7 @@ async function pollOk(
   timeoutMilliseconds: number,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMilliseconds;
-  let last = "no response";
+  let last;
   for (;;) {
     try {
       const response = await runtime.fetch(target, {

@@ -603,7 +603,7 @@ export class ClaudeStreamParser {
   }
 
   finish(): void {
-    let trailing = "";
+    let trailing;
     try {
       trailing = this.decoder.decode();
     } catch {

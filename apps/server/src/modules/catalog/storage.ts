@@ -199,10 +199,9 @@ async function sha256File(
   handle: Awaited<ReturnType<typeof open>>,
 ): Promise<string> {
   const hash = createHash("sha256");
-  let size = 0;
   const bytes = new Uint8Array(await handle.readFile());
   hash.update(bytes);
-  size = bytes.byteLength;
+  const size = bytes.byteLength;
   return `${hash.digest("hex")}\0${size}`;
 }
 

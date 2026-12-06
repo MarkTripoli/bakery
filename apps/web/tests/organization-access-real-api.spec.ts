@@ -124,7 +124,7 @@ async function call(
     })
   );
   const text = await response.text();
-  let body: unknown = null;
+  let body: unknown;
   try {
     body = text === "" ? null : JSON.parse(text);
   } catch {
