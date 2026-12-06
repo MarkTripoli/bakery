@@ -100,18 +100,28 @@ type Answer =
   | ((url: string) => Response | Promise<Response>);
 
 /** A release origin: each path answers with a response, or throws, or is a 404. */
+async function freshResponse(answer: Response): Promise<Response> {
+  const bytes = answer.body === null
+    ? null
+    : await answer.clone().arrayBuffer();
+  return new Response(bytes, {
+    status: answer.status,
+    headers: answer.headers,
+  });
+}
+
 function origin(routes: Record<string, Answer>) {
   const calls: { url: string; init: RequestInit | undefined }[] = [];
-  const fakeFetch = ((url: string, init?: RequestInit) => {
+  const fakeFetch = (async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
     const path = new URL(url).pathname;
     const answer = routes[path];
     if (answer === undefined) {
       return Promise.resolve(new Response("not found", { status: 404 }));
     }
-    if (answer instanceof Error) return Promise.reject(answer);
-    if (typeof answer === "function") return Promise.resolve(answer(url));
-    return Promise.resolve(answer.clone());
+    if (answer instanceof Error) throw answer;
+    if (typeof answer === "function") return answer(url);
+    return await freshResponse(answer);
   }) as unknown as typeof fetch;
   return { fetch: fakeFetch, calls };
 }
