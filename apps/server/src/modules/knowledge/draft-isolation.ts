@@ -1,5 +1,6 @@
 import { open as openFile, realpath, stat } from "node:fs/promises";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 import type { RuntimeConfig } from "@bakery/config";
 import {
   type CommandOutput,
@@ -1170,15 +1171,15 @@ export const SYSTEMD_UNIT_PROPERTIES: readonly string[] = Object.freeze([
 
 export const DRAFT_WORKER_LAUNCHER = SERVER_DRAFT_WORKER_LAUNCHER;
 
-const DRAFT_WORKER_MODULE_PATH = new URL(
-  "./draft-import-worker.ts",
-  import.meta.url,
-).pathname;
-const DRAFT_MODULE_PATH = new URL("./drafts.ts", import.meta.url).pathname;
-const LORO_PACKAGE_LINK = new URL(
-  "../../../node_modules/loro-crdt",
-  import.meta.url,
-).pathname;
+const DRAFT_WORKER_MODULE_PATH = fileURLToPath(
+  new URL("./draft-import-worker.ts", import.meta.url),
+);
+const DRAFT_MODULE_PATH = fileURLToPath(
+  new URL("./drafts.ts", import.meta.url),
+);
+const LORO_PACKAGE_LINK = fileURLToPath(
+  new URL("../../../node_modules/loro-crdt", import.meta.url),
+);
 
 export const DRAFT_WORKER_NODE_PERMISSION_FLAG = "--permission";
 
