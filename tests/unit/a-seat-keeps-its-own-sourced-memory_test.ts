@@ -5,7 +5,6 @@ import {
   SEAT_MEMORY_BODY_MAX_BYTES,
   SEAT_MEMORY_CONTEXT_BYTE_BUDGET,
   SEAT_MEMORY_CONTEXT_MAX,
-  SEAT_MEMORY_SEAT_MAX_CURRENT,
   type SeatMemoryRow,
   seatOfStepKey,
   type SeatPromotionSource,
@@ -86,6 +85,7 @@ function source(
     content: text("Retries above three hide flaky tests; cap them."),
     runId: RUN,
     stepKey: "team.dev@1",
+    createdAtEpoch: 0,
     ...overrides,
   };
   return {
@@ -103,8 +103,7 @@ function judge(
     seats: routeSeatIds(teamDocument()),
     reference: { artifactId: ARTIFACT, versionId: VERSION, sha256: SHA },
     source: source(),
-    currentEntries: 0,
-    supersedes: false,
+    personApproved: true,
     ...overrides,
   });
 }
@@ -140,7 +139,6 @@ Deno.test("a sourced, current text artifact of this work item becomes the seat's
   assertEquals(result, {
     kind: "accepted",
     body: "Retries above three hide flaky tests; cap them.",
-    retiresOldest: false,
   });
 });
 
@@ -174,6 +172,10 @@ Deno.test("unsourced evidence is refused by name", () => {
   assertEquals(
     refusalOf(judge({ source: source({ stepKey: null }) })),
     "MEMORY_SOURCE_NOT_FROM_A_STEP",
+  );
+  assertEquals(
+    refusalOf(judge({ personApproved: false })),
+    "MEMORY_SOURCE_NOT_APPROVED_BY_PERSON",
   );
 });
 
@@ -239,19 +241,6 @@ Deno.test("evidence that is not accepted, not text, blank or too long is refused
   );
 });
 
-Deno.test("a full seat takes a new entry and retires its oldest, never refusing", () => {
-  const full = judge({ currentEntries: SEAT_MEMORY_SEAT_MAX_CURRENT });
-  assertEquals(full.kind, "accepted");
-  assertEquals(full.kind === "accepted" && full.retiresOldest, true);
-  const newer = judge({
-    currentEntries: SEAT_MEMORY_SEAT_MAX_CURRENT,
-    supersedes: true,
-  });
-  assertEquals(newer.kind === "accepted" && newer.retiresOldest, false);
-  const room = judge({ currentEntries: SEAT_MEMORY_SEAT_MAX_CURRENT - 1 });
-  assertEquals(room.kind === "accepted" && room.retiresOldest, false);
-});
-
 function row(n: number, wording = `memory ${n}`): SeatMemoryRow {
   return {
     entryId: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -275,20 +264,18 @@ Deno.test("a visit's seat memory keeps newest-first order inside the count cap",
   assertEquals(bounded.omitted, 3);
 });
 
-Deno.test("the byte budget skips an entry that does not fit and keeps the older ones that do", () => {
-  const big = "b".repeat(SEAT_MEMORY_CONTEXT_BYTE_BUDGET - 2);
+Deno.test("the byte budget stops at the first entry that does not fit, so no older one is given", () => {
   const bounded = boundSeatMemory("team.dev", [
-    row(1, "first"),
-    row(2, big),
-    row(3, "c".repeat(20)),
-    row(4, "last"),
+    row(1, "a".repeat(4096)),
+    row(2, "b".repeat(4000)),
+    row(3, "c".repeat(4096)),
+    row(4, "d".repeat(50)),
   ]);
   assertEquals(bounded.entries.map((entry) => entry.entryId), [
     row(1).entryId,
-    row(3).entryId,
-    row(4).entryId,
+    row(2).entryId,
   ]);
-  assertEquals(bounded.omitted, 1);
+  assertEquals(bounded.omitted, 2);
   const used = bounded.entries.reduce(
     (total, entry) => total + new TextEncoder().encode(entry.wording).length,
     0,
@@ -319,22 +306,24 @@ const ENTRY_ROW = {
   supersedesId: null,
   createdAt: "2026-02-01T00:00:00.000000Z",
   sourceTaskId: TASK,
-  sourceArtifactName: "plan.md",
-  sourceVersionNumber: "3",
   runNumber: "12",
   sourceRunStepId: "00000000-0000-4000-8000-000000000011",
 };
 
-Deno.test("a listed entry names its source version and labels the run that made it", () => {
-  const entry = toSeatMemoryEntry(ENTRY_ROW);
+const AVAILABLE = { state: "available", name: "plan.md", revision: 3 } as const;
+
+Deno.test("a listed entry names its source version and numbers the run that made it", () => {
+  const entry = toSeatMemoryEntry(ENTRY_ROW, AVAILABLE);
   assertEquals(entry.revision, 2);
+  assertEquals(entry.body, "Name the release in the first line.");
   assertEquals(entry.source, {
+    state: "available",
     taskId: TASK,
     artifactName: "plan.md",
     versionNumber: 3,
   });
   assertEquals(entry.run, {
-    label: "Run 12",
+    number: 12,
     stepName: "team@1.dev",
     stepId: "00000000-0000-4000-8000-000000000011",
   });
@@ -343,12 +332,64 @@ Deno.test("a listed entry names its source version and labels the run that made 
 
 Deno.test("an entry whose run is gone has no run line, and a missing step record leaves stepId null", () => {
   assertEquals(
-    toSeatMemoryEntry({ ...ENTRY_ROW, runNumber: null, sourceRunId: null }).run,
+    toSeatMemoryEntry(
+      { ...ENTRY_ROW, runNumber: null, sourceRunId: null },
+      AVAILABLE,
+    ).run,
     null,
   );
   assertEquals(
-    toSeatMemoryEntry({ ...ENTRY_ROW, sourceRunStepId: null }).run?.stepId,
+    toSeatMemoryEntry({ ...ENTRY_ROW, sourceRunStepId: null }, AVAILABLE).run
+      ?.stepId,
     null,
+  );
+});
+
+Deno.test("a purged source keeps its name and run but never its text", () => {
+  const entry = toSeatMemoryEntry(ENTRY_ROW, {
+    state: "deleted",
+    name: "plan.md",
+    revision: 3,
+  });
+  assertEquals(entry.body, null);
+  assertEquals(entry.source, {
+    state: "deleted",
+    taskId: TASK,
+    artifactName: "plan.md",
+    versionNumber: 3,
+  });
+  assertEquals(entry.run?.number, 12);
+});
+
+Deno.test("a source the reader may not read, or one nothing is known of, shows no text, name, task or run", () => {
+  for (const state of ["no_access", "unknown"] as const) {
+    const entry = toSeatMemoryEntry(ENTRY_ROW, {
+      state,
+      name: null,
+      revision: null,
+    });
+    assertEquals(entry.body, null, state);
+    assertEquals(entry.source, {
+      state,
+      taskId: null,
+      artifactName: null,
+      versionNumber: null,
+    }, state);
+    assertEquals(entry.run, null, state);
+  }
+  const hidden = toSeatMemoryEntry(ENTRY_ROW, {
+    state: "no_access",
+    name: null,
+    revision: null,
+  });
+  assertEquals(
+    [
+      hidden.sourceArtifactId,
+      hidden.sourceArtifactVersionId,
+      hidden.sourceRunId,
+      hidden.sourceStepKey,
+    ],
+    [null, null, null, null],
   );
 });
 

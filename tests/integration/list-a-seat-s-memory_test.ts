@@ -7,7 +7,9 @@ import {
 } from "../helpers/fixed-coding-preset.ts";
 import { addMember, api } from "../helpers/run-requests.ts";
 import {
+  approvalStepId,
   promote,
+  retire,
   seedSourceVersion,
   startSeatTeam,
 } from "../helpers/seat-memory.ts";
@@ -18,13 +20,22 @@ type Page = {
   items: {
     id: string;
     seat: string;
-    body: string;
+    body: string | null;
+    sourceArtifactId: string | null;
+    sourceArtifactVersionId: string | null;
+    sourceRunId: string | null;
     sourceStepKey: string | null;
-    source: { taskId: string; artifactName: string; versionNumber: number };
-    run: { label: string; stepName: string; stepId: string | null } | null;
+    source: {
+      state: string;
+      taskId: string | null;
+      artifactName: string | null;
+      versionNumber: number | null;
+    };
+    run: { number: number; stepName: string; stepId: string | null } | null;
   }[];
   nextCursor: string | null;
   totalCurrent: number;
+  totalRetired: number;
   maxCurrent: number;
 };
 
@@ -98,7 +109,7 @@ routeTest(
   "the seat memory list pages newest first by cursor and holds only that seat",
   async (fixture) => {
     const team = await teamWithMemory(fixture, 5);
-    const seen: string[] = [];
+    const seen: (string | null)[] = [];
     let cursor: string | null = null;
     let pages = 0;
     do {
@@ -239,14 +250,16 @@ routeTest(
         order by iteration desc, id desc limit 1`,
       [fixture.organizationId, team.runId, "team@1.writer"],
     )).rows[0]?.id ?? null;
+    assertEquals(item.source.state, "available");
     assertEquals(item.source.taskId, team.taskId);
     assert(
-      item.source.artifactName.startsWith("seat memory source "),
-      item.source.artifactName,
+      item.source.artifactName?.startsWith("seat memory source "),
+      String(item.source.artifactName),
     );
     assertEquals(item.source.versionNumber, 1);
+    assertEquals(page.totalRetired, 0);
     assertEquals(item.run, {
-      label: "Run 1",
+      number: 1,
       stepName: "team@1.writer",
       stepId,
     });
@@ -260,6 +273,128 @@ routeTest(
       200,
     );
     assertEquals(reviewer.totalCurrent, 1);
+  },
+);
+
+routeTest(
+  "a retired entry leaves the list and is counted as retired",
+  async (fixture) => {
+    const team = await teamWithMemory(fixture, 2);
+    const before = await expectJson<Page>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        memoryPath(team.workflowId, "team.writer"),
+      ),
+      200,
+    );
+    const [newest] = before.items;
+    assert(newest !== undefined);
+    const retired = await retire(
+      fixture,
+      team.workflowId,
+      "team.writer",
+      newest.id,
+    );
+    assertEquals(retired.status, 200, await retired.clone().text());
+    const after = await expectJson<Page>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        memoryPath(team.workflowId, "team.writer"),
+      ),
+      200,
+    );
+    assertEquals(before.totalCurrent, 2);
+    assertEquals(before.totalRetired, 0);
+    assertEquals(after.totalCurrent, 1);
+    assertEquals(after.totalRetired, 1);
+    assertEquals(after.items.map((item) => item.id).includes(newest.id), false);
+  },
+);
+
+routeTest(
+  "an entry whose source the reader may not read shows no text, name, task or run",
+  async (fixture) => {
+    const team = await teamWithMemory(fixture, 1);
+    const listed = await expectJson<Page>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        memoryPath(team.workflowId, "team.writer"),
+      ),
+      200,
+    );
+    const [entry] = listed.items;
+    assert(entry?.sourceArtifactVersionId);
+    const elsewhere = await startSeatTeam(fixture, "seat-memory-elsewhere");
+    await fixture.pgDatabase.query(
+      `update bakery.artifact_versions set run_step_id = $3
+        where organization_id = $1 and id = $2`,
+      [
+        fixture.organizationId,
+        entry.sourceArtifactVersionId,
+        await approvalStepId(fixture, elsewhere),
+      ],
+    );
+    const withheld = await expectJson<Page>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        memoryPath(team.workflowId, "team.writer"),
+      ),
+      200,
+    );
+    assertEquals(withheld.items[0], {
+      ...withheld.items[0]!,
+      body: null,
+      sourceArtifactId: null,
+      sourceArtifactVersionId: null,
+      sourceRunId: null,
+      sourceStepKey: null,
+      source: {
+        state: "no_access",
+        taskId: null,
+        artifactName: null,
+        versionNumber: null,
+      },
+      run: null,
+    });
+    const text = JSON.stringify(withheld);
+    assert(!text.includes("Writer lesson"), text);
+    assert(!text.includes(team.taskId), text);
+  },
+);
+
+routeTest(
+  "a purged source keeps its name but not its text",
+  async (fixture) => {
+    const team = await teamWithMemory(fixture, 1);
+    await fixture.pgDatabase.query(
+      `update bakery.artifact_versions
+          set content = null, blob_id = null, purged_at = now(),
+              purge_policy = 'test'
+        where organization_id = $1 and task_id = $2 and step_key = $3`,
+      [fixture.organizationId, team.taskId, "team@1.writer"],
+    );
+    const page = await expectJson<Page>(
+      await apiCall(
+        fixture,
+        fixture,
+        "GET",
+        memoryPath(team.workflowId, "team.writer"),
+      ),
+      200,
+    );
+    const [item] = page.items;
+    assertEquals(item?.source.state, "deleted");
+    assertEquals(item?.body, null);
+    assert(item?.source.artifactName?.startsWith("seat memory source "));
+    assertEquals(item?.source.versionNumber, 1);
   },
 );
 

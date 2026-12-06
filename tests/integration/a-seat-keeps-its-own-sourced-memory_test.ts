@@ -6,8 +6,11 @@ import {
 } from "../../apps/server/src/modules/knowledge/seat-memory.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { presetBudgetEnv } from "../helpers/fixed-coding-preset.ts";
+import { addMember } from "../helpers/run-requests.ts";
 import {
+  approvalStepId,
   promote,
+  retire,
   type SeatTeam,
   seedSourceVersion,
   startSeatTeam,
@@ -48,7 +51,12 @@ const writerSource = (
 
 const memoryOf = (
   fixture: WorkerFixture,
-  scope: { organizationId?: string; workflowId: string; seat: string },
+  scope: {
+    organizationId?: string;
+    workflowId: string;
+    seat: string;
+    starterPrincipalId?: string;
+  },
 ) =>
   withPgTransaction(
     fixture.pgDatabase,
@@ -57,8 +65,30 @@ const memoryOf = (
         organizationId: scope.organizationId ?? fixture.organizationId,
         workflowId: scope.workflowId,
         seat: scope.seat,
+        starterPrincipalId: scope.starterPrincipalId ?? fixture.principalId,
       }),
   );
+
+const memoryIdOf = (result: Awaited<ReturnType<typeof promote>>) => {
+  assert(result.kind === "completed", JSON.stringify(result));
+  return (result.output as { memoryId: string }).memoryId;
+};
+
+async function makeUnreachable(
+  fixture: WorkerFixture,
+  versionId: string,
+): Promise<void> {
+  const elsewhere = await startSeatTeam(fixture, "seat-memory-elsewhere");
+  await fixture.pgDatabase.query(
+    `update bakery.artifact_versions set run_step_id = $3
+      where organization_id = $1 and id = $2`,
+    [
+      fixture.organizationId,
+      versionId,
+      await approvalStepId(fixture, elsewhere),
+    ],
+  );
+}
 
 seatTest(
   "memory.promote writes a sourced entry into the named seat, once per version",
@@ -167,6 +197,15 @@ seatTest(
         "MEMORY_SOURCE_NOT_FROM_A_STEP",
       ],
       [
+        "a version written after the run's person approval",
+        () =>
+          writerSource(fixture, team, "Written after approval.", {
+            writtenAfterApproval: true,
+          }),
+        "team.writer",
+        "MEMORY_SOURCE_NOT_APPROVED_BY_PERSON",
+      ],
+      [
         "a staged version",
         () =>
           writerSource(fixture, team, "Not yet accepted.", {
@@ -214,6 +253,45 @@ seatTest(
   },
 );
 
+Deno.test({
+  name: "memory.promote refuses a version from a run no person approved",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startSeatTeam(fixture, "seat-memory-unapproved", {
+        approved: false,
+      });
+      const result = await promote(
+        fixture,
+        team,
+        await writerSource(fixture, team, "Nobody approved this."),
+        "team.writer",
+      );
+      assertEquals(result.kind, "failed");
+      assertEquals(
+        result.kind === "failed" ? result.code : null,
+        "MEMORY_SOURCE_NOT_APPROVED_BY_PERSON",
+      );
+      assertEquals(await storedSeatEntries(fixture, team.workflowId), []);
+    }, { env: presetBudgetEnv }),
+});
+
+seatTest(
+  "a version that names only its run step is promoted with that step's key",
+  async (fixture, team) => {
+    const source = await writerSource(fixture, team, "Worker answer.", {
+      runId: null,
+      stepKey: null,
+      runStepId: await approvalStepId(fixture, team),
+    });
+    const result = await promote(fixture, team, source, "team.writer");
+    assertEquals(result.kind, "completed", JSON.stringify(result));
+    const stored = await storedSeatEntries(fixture, team.workflowId);
+    assertEquals(stored.map((entry) => entry.body), ["Worker answer."]);
+  },
+);
+
 seatTest(
   "a full seat keeps the new entry and retires its oldest without deleting it",
   async (fixture, team) => {
@@ -255,6 +333,132 @@ seatTest(
       [fixture.organizationId, team.workflowId],
     )).rows[0].count;
     assertEquals(Number(current), SEAT_MEMORY_SEAT_MAX_CURRENT);
+    const oldest = stored.find((entry) => entry.body === "Lesson 0.");
+    assert(oldest !== undefined);
+    const artifact = (await fixture.pgDatabase.query<{ id: string }>(
+      `select source_artifact_id as id from bakery.seat_memory_entries
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, oldest.id],
+    )).rows[0]!.id;
+    const revived = await promote(
+      fixture,
+      team,
+      await writerSource(fixture, team, "Lesson 0, revised.", {
+        artifactId: artifact,
+        revision: 2,
+      }),
+      "team.writer",
+    );
+    assertEquals(revived.kind, "completed", JSON.stringify(revived));
+    const after = await memoryOf(fixture, {
+      workflowId: team.workflowId,
+      seat: "team.writer",
+    });
+    assertEquals(after.entries[0]?.wording, "Lesson 0, revised.");
+    const stillCurrent = (await fixture.pgDatabase.query<{ count: string }>(
+      `select count(*)::text as count from bakery.seat_memory_entries entry
+      where entry.organization_id = $1 and entry.workflow_id = $2
+        and entry.retired_at is null and not exists (
+          select 1 from bakery.seat_memory_entries newer
+           where newer.organization_id = entry.organization_id
+             and newer.supersedes_id = entry.id)`,
+      [fixture.organizationId, team.workflowId],
+    )).rows[0].count;
+    assertEquals(Number(stillCurrent), SEAT_MEMORY_SEAT_MAX_CURRENT);
+  },
+);
+
+seatTest(
+  "a retired entry and one the run's starter may not read are never given",
+  async (fixture, team) => {
+    const kept = await writerSource(fixture, team, "Kept lesson.");
+    await promote(fixture, team, kept, "team.writer");
+    const retiredId = memoryIdOf(
+      await promote(
+        fixture,
+        team,
+        await writerSource(fixture, team, "Retired lesson."),
+        "team.writer",
+      ),
+    );
+    const hidden = await writerSource(fixture, team, "Unreachable lesson.");
+    await promote(fixture, team, hidden, "team.writer");
+    await makeUnreachable(fixture, hidden.versionId);
+    const response = await retire(
+      fixture,
+      team.workflowId,
+      "team.writer",
+      retiredId,
+    );
+    assertEquals(response.status, 200, await response.clone().text());
+    const memory = await memoryOf(fixture, {
+      workflowId: team.workflowId,
+      seat: "team.writer",
+    });
+    assertEquals(memory.entries.map((entry) => entry.wording), [
+      "Kept lesson.",
+    ]);
+    assertEquals(memory.omitted, 0);
+  },
+);
+
+seatTest(
+  "retiring is idempotent, needs workflow management and stays in its seat",
+  async (fixture, team) => {
+    const entryId = memoryIdOf(
+      await promote(
+        fixture,
+        team,
+        await writerSource(fixture, team, "Wrong lesson."),
+        "team.writer",
+      ),
+    );
+    const viewer = await addMember(fixture, "Vera", "viewer");
+    const refused = await retire(
+      fixture,
+      team.workflowId,
+      "team.writer",
+      entryId,
+      viewer.cookie,
+    );
+    assertEquals(refused.status, 403, await refused.clone().text());
+    const otherSeat = await retire(
+      fixture,
+      team.workflowId,
+      "team.reviewer",
+      entryId,
+    );
+    assertEquals(otherSeat.status, 404, await otherSeat.clone().text());
+    const otherWorkflow = await retire(
+      fixture,
+      crypto.randomUUID(),
+      "team.writer",
+      entryId,
+    );
+    assertEquals(otherWorkflow.status, 404, await otherWorkflow.clone().text());
+    const first = await retire(
+      fixture,
+      team.workflowId,
+      "team.writer",
+      entryId,
+    );
+    assertEquals(first.status, 200, await first.clone().text());
+    const firstBody = await first.json() as { id: string; retiredAt: string };
+    const again = await retire(
+      fixture,
+      team.workflowId,
+      "team.writer",
+      entryId,
+    );
+    assertEquals(again.status, 200, await again.clone().text());
+    assertEquals(await again.json(), firstBody);
+    assertEquals(firstBody.id, entryId);
+    const recorded = (await fixture.pgDatabase.query<{ by: string | null }>(
+      `select retired_by_principal_id as by from bakery.seat_memory_entries
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, entryId],
+    )).rows[0];
+    assertEquals(recorded?.by, fixture.principalId);
   },
 );
 

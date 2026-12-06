@@ -1,4 +1,4 @@
-import { assert } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
 import { createMemoryPromoteStepRunner } from "../../apps/server/src/modules/knowledge/memory-promote-step.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import type { EngineStepResult } from "../../apps/server/src/modules/workflow-adapter/engine-steps.ts";
@@ -32,7 +32,12 @@ const teamDocument = (name: string, agent: string) => ({
   name,
   description: "A writer and a reviewer who each keep their own memory.",
   steps: [{
+    id: "approve",
+    uses: "human.approval",
+    with: { prompt: "Approve what the team may remember." },
+  }, {
     id: "team",
+    needs: ["approve"],
     route: {
       entry: "writer",
       maxHops: 4,
@@ -50,6 +55,7 @@ export type SeatTeam = Awaited<ReturnType<typeof startSeatTeam>>;
 export async function startSeatTeam(
   fixture: WorkerFixture,
   name = "seat-memory-team",
+  options: { approved?: boolean } = {},
 ) {
   const agent = await seedFundedCodingAgent(fixture, fixture, name);
   const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
@@ -102,7 +108,7 @@ export async function startSeatTeam(
     300_000,
   );
   assert(owner !== undefined);
-  return {
+  const team = {
     engine,
     owner,
     runId: run.id,
@@ -111,6 +117,70 @@ export async function startSeatTeam(
     versionId,
     newTask,
   };
+  if (options.approved ?? true) await approveAsPerson(fixture, team);
+  return team;
+}
+
+export async function approveAsPerson(
+  fixture: WorkerFixture,
+  team: Readonly<{
+    engine: ReturnType<typeof createBakeryPostgresWorkflowRepository>;
+    owner: NonNullable<
+      Awaited<
+        ReturnType<
+          ReturnType<
+            typeof createBakeryPostgresWorkflowRepository
+          >["acquireEngineOwner"]
+        >
+      >
+    >;
+    runId: string;
+    taskId: string;
+  }>,
+) {
+  const approval = await team.engine.findNext(team.runId, team.owner);
+  assertEquals(approval?.stepKey, "approve");
+  const listed = await expectJson<
+    { items: { id: string; version: number; status: string }[] }
+  >(
+    await apiCall(
+      fixture,
+      fixture,
+      "GET",
+      `/v1/approvals?taskId=${team.taskId}&limit=100`,
+    ),
+    200,
+  );
+  const open = listed.items.find((item) => item.status === "open");
+  assert(open, JSON.stringify(listed));
+  await expectJson(
+    await apiCall(
+      fixture,
+      fixture,
+      "POST",
+      `/v1/approvals/${open.id}/decision`,
+      { body: { decision: "approve", expectedVersion: open.version } },
+    ),
+    200,
+  );
+  assertEquals(
+    await team.engine.completeApprovalWait(approval!, team.owner),
+    true,
+  );
+}
+
+export async function approvalStepId(
+  fixture: WorkerFixture,
+  team: Readonly<{ runId: string }>,
+): Promise<string> {
+  const step = (await fixture.pgDatabase.query<{ id: string }>(
+    `select id from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and step_key = 'approve'
+      limit 1`,
+    [fixture.organizationId, team.runId],
+  )).rows[0];
+  assert(step !== undefined);
+  return step.id;
 }
 
 async function sha256Hex(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -138,6 +208,8 @@ export async function seedSourceVersion(
     mediaType?: string;
     publicationStatus?: string;
     withoutContent?: boolean;
+    runStepId?: string;
+    writtenAfterApproval?: boolean;
   },
 ): Promise<SourceVersion> {
   const artifactId = options.artifactId ?? crypto.randomUUID();
@@ -162,8 +234,10 @@ export async function seedSourceVersion(
     `insert into bakery.artifact_versions (
        id, organization_id, artifact_id, task_id, author_id, revision,
        metadata, content, sha256, size_bytes, media_type, run_id, step_key,
-       publication_status
-     ) values ($1, $2, $3, $4, $5, $6, '{}'::jsonb, $7, $8, $9, $10, $11, $12, $13)`,
+       publication_status, run_step_id, created_at
+     ) values ($1, $2, $3, $4, $5, $6, '{}'::jsonb, $7, $8, $9, $10, $11, $12,
+       $13, $14, case when $15::boolean then now() + interval '1 hour'
+                      else now() - interval '1 day' end)`,
     [
       versionId,
       fixture.organizationId,
@@ -178,6 +252,8 @@ export async function seedSourceVersion(
       options.runId,
       options.stepKey,
       options.publicationStatus ?? "current",
+      options.runStepId ?? null,
+      options.writtenAfterApproval ?? false,
     ],
   );
   return { artifactId, versionId, sha256 };
@@ -236,4 +312,20 @@ export async function storedSeatEntries(
       order by created_at, id`,
     [fixture.organizationId, workflowId],
   )).rows;
+}
+
+export async function retire(
+  fixture: WorkerFixture,
+  workflowId: string,
+  seat: string,
+  entryId: string,
+  cookie?: string,
+): Promise<Response> {
+  return await apiCall(
+    fixture,
+    fixture,
+    "POST",
+    `/v1/workflows/${workflowId}/seats/${seat}/memory/${entryId}/retire`,
+    { body: {}, ...(cookie === undefined ? {} : { cookie }) },
+  );
 }
