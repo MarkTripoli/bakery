@@ -92,13 +92,28 @@ fi
 declare -A seen
 closure=()
 
+canonical_alias() {
+  local top=${1#/} directory=${1%/*} name=${1##*/} real_directory
+  top=/${top%%/*}
+  case "$top" in
+    /bin | /sbin | /lib | /lib64) ;;
+    *) printf '%s' "$1"; return 0 ;;
+  esac
+  if [ "$top" = "$1" ] || [ ! -L "$top" ]; then
+    printf '%s' "$1"
+    return 0
+  fi
+  real_directory=$("$READLINK" -f -- "${directory:-/}") || refuse "unreadable $1"
+  printf '%s/%s' "${real_directory%/}" "$name"
+}
+
 bind_closure() {
   local path=$1 real dependencies line dependency dependency_real
   [ -e "$path" ] || refuse "missing $path"
   real=$("$READLINK" -f -- "$path") || refuse "unreadable $path"
   [ -f "$real" ] || refuse "not a file $path"
   add_bind "$real" "$real"
-  add_bind "$real" "$path"
+  add_bind "$real" "$(canonical_alias "$path")"
   [ -x "$LDD" ] || refuse "no ldd"
   if ! dependencies=$("$LDD" "$real" 2>&1); then
     case "$dependencies" in
@@ -116,7 +131,7 @@ bind_closure() {
     [ -n "$dependency" ] || continue
     dependency_real=$("$READLINK" -f -- "$dependency") || refuse "unreadable $dependency"
     add_bind "$dependency_real" "$dependency_real"
-    add_bind "$dependency_real" "$dependency"
+    add_bind "$dependency_real" "$(canonical_alias "$dependency")"
   done <<< "$dependencies"
 }
 
@@ -175,7 +190,13 @@ else
   trial_binds=()
 fi
 
-"$BWRAP" "${args[@]}" "${trial_binds[@]}" -- "${trial[@]}" > /dev/null 2>&1 || refuse "trial run failed"
+if ! "$BWRAP" "${args[@]}" "${trial_binds[@]}" -- "${trial[@]}" > /dev/null 2>&1; then
+  restriction=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+  if [ -r "$restriction" ] && [ "$(< "$restriction")" = 1 ]; then
+    refuse "trial run failed; this host restricts user namespaces: load the AppArmor profile bakery-server (infra/exec-boundary/apparmor) and start with infra/compose.apparmor.yaml"
+  fi
+  refuse "trial run failed"
+fi
 
 environment=()
 for name in "${names[@]}"; do

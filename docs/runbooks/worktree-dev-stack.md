@@ -135,3 +135,19 @@ docker compose --project-name bakery-<topic>-<hash> -f infra/compose.yaml down -
 If the default Docker socket is denied, look for a rootless engine in the user
 session (`systemctl --user cat <engine>.service`) and set `DOCKER_HOST`; see
 `learnings/ephemeral-worktree-stack.xml`.
+
+### Hosts that restrict user namespaces (Ubuntu 24.04 and later)
+
+When `/proc/sys/kernel/apparmor_restrict_unprivileged_userns` reads `1`, the
+server's exec boundary cannot start and the server exits 70. Load the repo's
+profile once per host (and again after it changes), then add the overlay to
+every compose command for that host:
+
+```bash
+sudo apparmor_parser -r infra/exec-boundary/apparmor/bakery-server
+docker compose --project-name <project> -f infra/compose.yaml -f infra/compose.apparmor.yaml up -d --wait server
+```
+
+The profile allows user namespaces and the mounts the boundary makes, for the
+server container only. Docker refuses to start the container if the profile is
+not loaded.
