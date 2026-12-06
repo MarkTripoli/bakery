@@ -111,17 +111,81 @@ function verifyingTheCandidate(
   };
 }
 
+function stoppingOnTheRuling(
+  document: ReturnType<typeof flatPlanDocument>,
+) {
+  const candidate = (implement: string, check: string, review: string) => ({
+    headSha: `${implement}.headSha`,
+    baseSha: `${check}.baseSha`,
+    policyDigest: `${check}.policyDigest`,
+    checksPassed: `${check}.allRequired`,
+    blockingFindings: `${review}.blockingFindings`,
+    decision: `${review}.decision.decision`,
+    reason: `${review}.decision.reason`,
+    reviewId: `${review}.reviewId`,
+    findings: `${review}.findings`,
+    checkRunIds: `${check}.checkRunIds`,
+    failedCheckIds: `${check}.failedCheckIds`,
+  });
+  const steps = document.steps.map((step) =>
+    step.repeat === undefined ? step : {
+      ...step,
+      repeat: {
+        ...step.repeat,
+        seed: {
+          currentCandidate: candidate(
+            "$step.implement",
+            "$step.check",
+            "$step.review",
+          ),
+        },
+        until:
+          '$repeat.currentCandidate.decision != "repair" && $repeat.currentCandidate.reason != "repair_cycles_exhausted"',
+        steps: step.repeat.steps.filter(({ id }) =>
+          id !== "candidate_evidence"
+        ),
+        outputs: {
+          currentCandidate: candidate(
+            "$step.repair.repair_implement",
+            "$step.repair.repair_check",
+            "$step.repair.repair_review",
+          ),
+        },
+      },
+    }
+  );
+  const ruling = {
+    id: "ruling",
+    needs: ["repair"],
+    branch: {
+      when: '$step.repair.currentCandidate.decision != "proceed"',
+      then: [{
+        id: "stop",
+        uses: "workflow.stop",
+        with: {
+          outcome: "from_decision",
+          reason: "$step.repair.currentCandidate.reason",
+        },
+      }],
+      else: [],
+    },
+  };
+  return { ...document, steps: [...steps, ruling] as typeof document.steps };
+}
+
 export function reviewedPlanDocument(
   options: Parameters<typeof flatPlanDocument>[0] & {
+    readonly ruling?: boolean;
     readonly phases?: boolean;
     readonly documents?: boolean;
     readonly verification?: boolean;
   },
 ) {
   const flat = flatPlanDocument(options);
+  const ruled = options.ruling === true ? stoppingOnTheRuling(flat) : flat;
   const verified = options.verification === true
-    ? verifyingTheCandidate(flat)
-    : flat;
+    ? verifyingTheCandidate(ruled)
+    : ruled;
   const document = options.documents === true
     ? writingDocuments(verified)
     : verified;

@@ -2,6 +2,7 @@ import {
   evaluateArtifacts,
   evaluateEvidence,
   expectedLaneStatus,
+  lanesJudgedFor,
   parsePolicy,
 } from "./evaluate.ts";
 
@@ -2050,11 +2051,12 @@ export async function verifyRunLanesOutput(
     } else {
       await publishRunLanes(api);
     }
-    const successful = policy.lanes.filter((lane) =>
+    const event = Deno.env.get("GITHUB_EVENT_NAME");
+    const judged = lanesJudgedFor(policy, event);
+    const successful = judged.filter((lane) =>
       Deno.env.get(`LANE_${lane.lane.toUpperCase()}`) === "success"
     );
-    const event = Deno.env.get("GITHUB_EVENT_NAME");
-    for (const lane of policy.lanes) {
+    for (const lane of judged) {
       const status = Deno.env.get(`LANE_${lane.lane.toUpperCase()}`);
       const expected = expectedLaneStatus(lane, event);
       if (status !== expected) {

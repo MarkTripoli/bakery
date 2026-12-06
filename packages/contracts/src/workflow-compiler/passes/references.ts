@@ -617,6 +617,10 @@ export function resolveReference(
       }
       return { ok: true, type: { kind: "string" } };
     }
+    case "run":
+      return path[0] === "decisions"
+        ? finishWalk(ARTIFACT_REFERENCE, path.slice(1))
+        : { ok: false, code: "reference_field_unknown" };
     case "step":
       return resolveStep(env, reader, path);
   }

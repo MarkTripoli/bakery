@@ -420,6 +420,7 @@ export async function openLoopWorld(
       readonly phases?: boolean;
       readonly documents?: boolean;
       readonly verification?: boolean;
+      readonly ruling?: boolean;
       readonly limits?: {
         readonly wallClock?: string;
         readonly maxCostUsd?: number;
@@ -454,6 +455,7 @@ export async function openLoopWorld(
         phases: options.plan?.phases,
         documents: options.plan?.documents,
         verification: options.plan?.verification,
+        ruling: options.plan?.ruling,
         limits: options.plan?.limits,
       }),
     );
@@ -1055,6 +1057,7 @@ export async function withReviewedRun<T>(
       readonly phases?: boolean;
       readonly documents?: boolean;
       readonly verification?: boolean;
+      readonly ruling?: boolean;
       readonly limits?: { wallClock?: string; maxCostUsd?: number };
     };
     seed?: Readonly<Record<string, Outcome>>;

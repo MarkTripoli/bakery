@@ -9622,5 +9622,8 @@
   "tasks.conversation.stage.needsApproval": "⟪Needs approval⟫",
   "tasks.conversation.stage.waitingApproval": "⟪Waiting for approval⟫",
   "tasks.conversation.stage.waitingAnswer": "⟪Waiting for an answer⟫",
-  "tasks.conversation.stage.approved": "⟪Approved⟫"
+  "tasks.conversation.stage.approved": "⟪Approved⟫",
+  "tasks.timeline.step.everyPhaseCheck": "⟪Check every phase was built⟫",
+  "notifications.kind.runStopped": "⟪Your task stopped⟫",
+  "notifications.kind.runStopped.sentence": "⟪Your task stopped: {sentence}⟫"
 }

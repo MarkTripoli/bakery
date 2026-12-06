@@ -142,7 +142,7 @@ export function documentScenes(
   return numberedHeadings(text, "Scene", Math.min(max, MAX_DOCUMENT_PHASES));
 }
 
-function linesOutsideCode(text: string): readonly string[] {
+export function linesOutsideCode(text: string): readonly string[] {
   const lines: string[] = [];
   let fence: string | undefined;
   for (const line of text.split(/\r?\n/)) {

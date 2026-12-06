@@ -34,6 +34,7 @@ export type LanePolicy = {
    * pull request loudly instead of silently dropping out of the gate.
    */
   readonly pullRequestRequired?: boolean;
+  readonly informational?: boolean;
   readonly artifacts: readonly ArtifactPolicy[];
 };
 
@@ -87,7 +88,9 @@ export function parsePolicy(text: string): RequiredChecksPolicy {
       !isNonEmptyString(lane.lane) || !isNonEmptyString(lane.job) ||
       !Array.isArray(lane.artifacts) ||
       (lane.pullRequestRequired !== undefined &&
-        typeof lane.pullRequestRequired !== "boolean")
+        typeof lane.pullRequestRequired !== "boolean") ||
+      (lane.informational !== undefined &&
+        typeof lane.informational !== "boolean")
     ) {
       throw invalidPolicy();
     }
@@ -118,6 +121,7 @@ export function parsePolicy(text: string): RequiredChecksPolicy {
       lane: lane.lane,
       job: lane.job,
       pullRequestRequired: lane.pullRequestRequired !== false,
+      ...(lane.informational === true ? { informational: true } : {}),
       artifacts,
     });
   }
@@ -153,13 +157,22 @@ export function expectedLaneStatus(
   return event === "pull_request" ? "skipped" : "success";
 }
 
+export function lanesJudgedFor(
+  policy: RequiredChecksPolicy,
+  event: string | undefined,
+): readonly LanePolicy[] {
+  return policy.lanes.filter((lane) =>
+    lane.informational !== true || event === "pull_request"
+  );
+}
+
 export function evaluateLaneExpectations(
   lanes: Record<string, LaneStatus | undefined>,
   policy: RequiredChecksPolicy,
   event: string | undefined,
 ): { ok: boolean; failures: string[] } {
   const failures: string[] = [];
-  for (const lane of policy.lanes) {
+  for (const lane of lanesJudgedFor(policy, event)) {
     const expected = expectedLaneStatus(lane, event);
     const actual = lanes[lane.lane];
     if (actual !== expected) {
@@ -606,7 +619,8 @@ if (import.meta.main) {
     if (reasonPath) await Deno.writeTextFile(reasonPath, `${message}\n`);
     Deno.exit(1);
   }
-  const required = policy.lanes.map((lane) => lane.lane);
+  const judged = lanesJudgedFor(policy, Deno.env.get("GITHUB_EVENT_NAME"));
+  const required = judged.map((lane) => lane.lane);
   const lanes: Record<string, LaneStatus | undefined> = {};
   for (const name of required) {
     lanes[name] = Deno.env.get(`LANE_${name.toUpperCase()}`) as
@@ -618,9 +632,7 @@ if (import.meta.main) {
     policy,
     Deno.env.get("GITHUB_EVENT_NAME"),
   );
-  const successful = policy.lanes.filter((lane) =>
-    lanes[lane.lane] === "success"
-  );
+  const successful = judged.filter((lane) => lanes[lane.lane] === "success");
   const successfulNames = successful.map((lane) => lane.lane);
   const evidenceDir = Deno.env.get("EVIDENCE_DIR") ?? "evidence";
   const evidenceFailures = successfulNames.length === 0

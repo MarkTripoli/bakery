@@ -1040,7 +1040,7 @@ export function TaskRunSection(
               : null}
           </UI.Inline>
           {runLine}
-          {stop === null ? null : (
+          {stop === null || stop.fromDecision ? null : (
             <UI.Stack gap="compact">
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
                 <UI.Text>{stop.reason}</UI.Text>

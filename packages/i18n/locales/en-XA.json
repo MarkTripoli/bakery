@@ -9622,5 +9622,8 @@
   "tasks.conversation.stage.needsApproval": "⟦Ñëëðš àþþŕôṽàļ ŧë⟧",
   "tasks.conversation.stage.waitingApproval": "⟦Ŵàïŧïñĝ ƒôŕ àþþŕôṽàļ ŧëšŧ⟧",
   "tasks.conversation.stage.waitingAnswer": "⟦Ŵàïŧïñĝ ƒôŕ àñ àñšŵëŕ ŧëšŧŧ⟧",
-  "tasks.conversation.stage.approved": "⟦Àþþŕôṽëð…⟧"
+  "tasks.conversation.stage.approved": "⟦Àþþŕôṽëð…⟧",
+  "tasks.timeline.step.everyPhaseCheck": "⟦Çĥëçķ ëṽëŕÿ þĥàšë ŵàš ƀûïļŧ ŧëšŧ çô⟧",
+  "notifications.kind.runStopped": "⟦Ÿôûŕ ŧàšķ šŧôþþëð ŧëš⟧",
+  "notifications.kind.runStopped.sentence": "⟦Ÿôûŕ ŧàšķ šŧôþþëð: {sentence} ŧëšŧ çôþ⟧"
 }

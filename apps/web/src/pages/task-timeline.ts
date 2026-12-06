@@ -64,6 +64,7 @@ const KNOWN_STEPS = {
     "tasks.timeline.step.outlineReviewCheck",
   "plan_review_verdict.stop_on_plan_review":
     "tasks.timeline.step.planReviewCheck",
+  "build_result.stop_on_a_failed_phase": "tasks.timeline.step.everyPhaseCheck",
 } as const;
 
 const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;

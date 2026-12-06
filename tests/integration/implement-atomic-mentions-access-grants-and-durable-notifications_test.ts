@@ -475,7 +475,7 @@ Deno.test("mark all read at a cutoff leaves a racing arrival unread, and the oth
     const older = await arrive(fixture);
     await arrive(fixture);
     const cutoff = (await fixture.pgDatabase.query<{ now: Date }>(
-      "select clock_timestamp() as now",
+      "select clock_timestamp() + interval '1 millisecond' as now",
     )).rows[0]!.now.toISOString();
     await new Promise((resolve) => setTimeout(resolve, 25));
 
