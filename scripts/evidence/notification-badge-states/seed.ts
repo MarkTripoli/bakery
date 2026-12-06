@@ -1,7 +1,7 @@
 /**
  * Seeds the notification states the badge-state evidence needs.
  *
- *   node scripts/evidence/notification-badge-states/seed.ts <mode>
+ *   node --import ./scripts/node-test/register.mjs scripts/evidence/notification-badge-states/seed.ts <mode>
  *
  * Modes:
  *   base      one admin, nine notifications with real targets, six unread (B1)

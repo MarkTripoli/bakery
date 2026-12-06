@@ -1,8 +1,8 @@
 /**
  * Seeds the usage rows the Usage page stills need.
  *
- *   node scripts/evidence/usage-page/seed.ts usage
- *   node scripts/evidence/usage-page/seed.ts clear
+ *   node --import ./scripts/node-test/register.mjs scripts/evidence/usage-page/seed.ts usage
+ *   node --import ./scripts/node-test/register.mjs scripts/evidence/usage-page/seed.ts clear
  *
  * `usage` writes one installation budget account for the current period, one
  * settled reservation and two usage records: one whose cost the provider

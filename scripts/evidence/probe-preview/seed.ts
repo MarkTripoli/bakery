@@ -1,7 +1,7 @@
 /**
  * Seeds the preview states the probe can earn, on one real organization.
  *
- *   node scripts/evidence/probe-preview/seed.ts
+ *   node --import ./scripts/node-test/register.mjs scripts/evidence/probe-preview/seed.ts
  *
  * The files are written the way the product writes them -- an entry, a version with
  * its bytes and digest, and (where an answer exists) a `blob_probes` row keyed on the
