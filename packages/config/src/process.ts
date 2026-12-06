@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn as nodeSpawn } from "node:child_process";
 import { accessSync, constants as fileAccess, statSync } from "node:fs";
 import { constants } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, join, resolve as resolvePath } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
@@ -168,8 +168,14 @@ function isExecutableFile(path: string): boolean {
   }
 }
 
-function candidatesOf(program: string, searchPath: string): string[] {
-  if (program.includes("/")) return [program];
+function candidatesOf(
+  program: string,
+  searchPath: string,
+  cwd: string | undefined,
+): string[] {
+  if (program.includes("/")) {
+    return [resolvePath(cwd ?? process.cwd(), program)];
+  }
   return searchPath.split(delimiter).filter((directory) => directory !== "")
     .map((directory) => join(directory, program));
 }
@@ -183,6 +189,7 @@ function spawnFailureCode(
   const candidates = candidatesOf(
     program,
     (environment ?? process.env).PATH ?? "",
+    cwd,
   );
   const present = candidates.filter((candidate) => {
     try {
@@ -193,7 +200,7 @@ function spawnFailureCode(
     }
   });
   if (present.length === 0) return "ENOENT";
-  return present.some(isExecutableFile) ? "EAGAIN" : "EACCES";
+  return present.some(isExecutableFile) ? "SPAWN_FAILED" : "EACCES";
 }
 
 function started(

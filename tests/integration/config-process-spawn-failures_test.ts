@@ -55,3 +55,15 @@ Deno.test("a program named by a file URL runs from a path with a space", async (
     assertEquals(new TextDecoder().decode(result.stdout), "ran");
   });
 });
+
+Deno.test("a relative program is judged against the command's working directory", async () => {
+  await withDirectory(async (directory) => {
+    await writeFile(join(directory, "tool"), "#!/bin/sh\nexit 0\n");
+    await chmod(join(directory, "tool"), 0o644);
+    const error = assertThrows(() =>
+      new Command("./tool", { cwd: directory }).spawn()
+    );
+    assertEquals(isPermissionDenied(error), true, String(error));
+    assertEquals(isNotFound(error), false, String(error));
+  });
+});
