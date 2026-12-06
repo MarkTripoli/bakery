@@ -501,14 +501,10 @@ Deno.test("a Deliver template pasted as JSON and a copy of one published from th
       Object.fromEntries(MODEL_ACTIONS.map((action) => [action, agent])),
     );
     const database = fixture.pgDatabase;
-    type Version = {
-      digest: string;
-      semantic_digest: string | null;
-      compiler_version: string | null;
-    };
+    type Version = { digest: string; semantic_digest: string | null };
     const versionOf = async (versionId: string) =>
       (await database.query<Version>(
-        `select digest, semantic_digest, compiler_version
+        `select digest, semantic_digest
            from bakery.workflow_versions where id = $1`,
         [versionId],
       )).rows[0];
