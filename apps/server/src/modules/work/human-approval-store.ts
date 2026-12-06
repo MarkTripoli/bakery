@@ -31,7 +31,11 @@ import {
   type RunWait,
 } from "./human-approval.ts";
 import { PersonSeatStepInputSchema } from "./person-seat.ts";
-import { type EndedRun, endTaskWithRun } from "./run-end.ts";
+import {
+  ENDED_RUN_STATUS_LIST,
+  type EndedRun,
+  endTaskWithRun,
+} from "./run-end.ts";
 
 /**
  * The writers behind the `human.approval` step.
@@ -488,6 +492,7 @@ async function recordOutcome(
             updated_at = now(), version = run.version + 1
        from bakery.tasks as task
       where run.organization_id = $1 and run.id = $2
+        and run.status not in ${ENDED_RUN_STATUS_LIST}
         and task.organization_id = run.organization_id and task.id = run.task_id
       returning run.organization_id as "organizationId", run.id as "runId",
                 run.task_id as "taskId", run.version as "runVersion",
@@ -604,6 +609,15 @@ export async function decideHumanApproval(
     repositoryId: string | null;
   },
 ): Promise<{ outcome: string | null; version: number }> {
+  const asking = await transaction.query<{ ended: boolean }>(
+    `select run.status in ${ENDED_RUN_STATUS_LIST} as ended
+       from bakery.questions q
+       join bakery.workflow_runs run
+         on run.organization_id = q.organization_id and run.id = q.run_id
+      where q.organization_id = $1 and q.id = $2 and q.subject_type = 'run_step'
+      for update of run`,
+    [input.organizationId, input.approvalId],
+  );
   const loaded = await transaction.query<ApprovalRow>(
     `select id, organization_id, task_id, conversation_id, run_id, prompt,
             status, decision, decided_by, decided_at, expires_at, audience,
@@ -627,6 +641,7 @@ export async function decideHumanApproval(
   ) notFound();
   if (row.status === "answered") conflict("approval_decided");
   if (row.status !== "open") conflict(`approval_${row.status}`);
+  if (asking.rows[0]?.ended === true) conflict("approval_withdrawn");
   if (row.version !== input.expectedVersion) conflict("approval_stale");
   if (
     row.expires_at !== null && row.expires_at.getTime() <= Date.now()

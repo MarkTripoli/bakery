@@ -190,6 +190,7 @@ async function startAtTheSignOff(
        where organization_id = ${fx.organizationId} and run_id = ${run.id}
          and step_key = ${signoff.stepKey}`)[0];
   return {
+    approvalId,
     call,
     engine,
     owner,
@@ -379,6 +380,73 @@ Deno.test("a task whose run a workflow stop ended can start a new run (#429)", a
     const again = await postRun(fx, taskId, workflowVersionId);
     assertEquals(again.status, 201, again.text);
     assertEquals(await taskStopped(fx, taskId), false);
+  } finally {
+    await fx.close();
+  }
+});
+
+Deno.test("a task still marked open after a stop ended its run can start a new run (#429)", async () => {
+  const fx = await openCoordinationFixture();
+  try {
+    const { workflowVersionId } = await fx.publishWorkflowVersion(stopSpec);
+    const taskId = await fx.insertTask("stop", { repo: "api" });
+    const at = await startAtTheSecondStep(fx, taskId, workflowVersionId);
+    await at.engine.admit(at.second, at.owner);
+    await fx.owner`
+      update bakery.tasks set status = 'queued'
+       where organization_id = ${fx.organizationId} and id = ${taskId}`;
+    assertEquals(await taskStopped(fx, taskId), true);
+    const again = await postRun(fx, taskId, workflowVersionId);
+    assertEquals(again.status, 201, again.text);
+  } finally {
+    await fx.close();
+  }
+});
+
+Deno.test("a run canceled by hand at a sign-off closes the sign-off, and a late decision changes nothing (#429)", async () => {
+  const fx = await openCoordinationFixture();
+  try {
+    const { workflowVersionId } = await fx.publishWorkflowVersion(spec);
+    const at = await startAtTheSignOff(fx, workflowVersionId);
+    const canceled = await at.call("POST", `/v1/runs/${at.run.id}/controls`, {
+      action: "cancel",
+    });
+    assertEquals(canceled.status, 201, await canceled.text());
+    const signOff = async () => {
+      const listed = await at.call(
+        "GET",
+        `/v1/approvals?taskId=${at.taskId}&limit=100`,
+      );
+      const found = (JSON.parse(await listed.text()) as { items: Approval[] })
+        .items.find((item) => item.id === at.approvalId);
+      assert(found);
+      return found;
+    };
+    const refusesEveryDecision = async () => {
+      const { status, version } = await signOff();
+      assertEquals(status, "withdrawn");
+      for (const decision of ["approve", "reject", "request_changes"]) {
+        const late = await at.call(
+          "POST",
+          `/v1/approvals/${at.approvalId}/decision`,
+          { decision, expectedVersion: version, comment: "Too late." },
+        );
+        const text = await late.text();
+        assertEquals(late.status, 409, text);
+        assert(text.includes("approval_withdrawn"), text);
+      }
+      assertEquals(await at.runRow(), { status: "canceled", outcome: null });
+    };
+    await refusesEveryDecision();
+    const openWaits = await fx.owner`
+      select count(*)::int as open from bakery.run_waits
+       where organization_id = ${fx.organizationId} and run_id = ${at.run.id}
+         and ended_at is null`;
+    assertEquals(openWaits[0].open, 0);
+    await fx.owner`
+      update bakery.questions set status = 'open'
+       where organization_id = ${fx.organizationId} and id = ${at.approvalId}`;
+    await refusesEveryDecision();
   } finally {
     await fx.close();
   }

@@ -32,12 +32,37 @@ export function appendRunUpdated(
   });
 }
 
+export const ENDED_RUN_STATUS_LIST = "('completed', 'failed', 'canceled')";
+
+export async function withdrawRunSignOffs(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+): Promise<void> {
+  await transaction.query(
+    `with withdrawn as (
+       update bakery.questions
+          set status = 'withdrawn', updated_at = now(), version = version + 1
+        where organization_id = $1 and run_id = $2
+          and subject_type = 'run_step' and status = 'open'
+        returning coalesce(step_key, 'human.approval') as step_key
+     )
+     update bakery.run_waits as wait
+        set ended_at = now()
+       from withdrawn
+      where wait.organization_id = $1 and wait.run_id = $2
+        and wait.step_key = withdrawn.step_key and wait.ended_at is null`,
+    [organizationId, runId],
+  );
+}
+
 export async function endTaskWithRun(
   transaction: PgTransactionClient,
   run: EndedRun,
   taskStatus: string,
 ): Promise<boolean> {
   await appendRunUpdated(transaction, run);
+  await withdrawRunSignOffs(transaction, run.organizationId, run.runId);
   const task = await transaction.query<{ version: number }>(
     `update bakery.tasks
         set status = $4, updated_at = now(), version = version + 1

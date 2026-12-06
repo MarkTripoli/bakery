@@ -970,16 +970,21 @@ async function currentRunEnded(
   organizationId: string,
   task: { status: string; current_run_id: string | null },
 ): Promise<boolean> {
-  if (
-    !RESTARTABLE_ENDINGS.has(task.status) || task.current_run_id === null
-  ) return false;
-  const current = await transaction.query<{ status: string }>(
-    `select status from bakery.workflow_runs
+  if (task.status === "completed" || task.current_run_id === null) return false;
+  const current = await transaction.query<
+    { status: string; stopped: boolean }
+  >(
+    `select status, status = 'canceled' and outcome is not null as stopped
+       from bakery.workflow_runs
       where organization_id = $1 and id = $2
       for update`,
     [organizationId, task.current_run_id],
   );
-  return current.rows[0]?.status === task.status;
+  const run = current.rows[0];
+  if (run === undefined) return false;
+  return RESTARTABLE_ENDINGS.has(task.status)
+    ? run.status === task.status
+    : run.stopped;
 }
 
 export async function createRunCommand(
