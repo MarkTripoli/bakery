@@ -707,7 +707,9 @@ try {
       env: { ...childEnvironment, PATH: workerPath },
     }).output();
     if (!plan.success) throw new Error("NATIVE_CHILD_PLAN_FAILED");
-    const [netLine, launcher, ...flags] = new TextDecoder().decode(plan.stdout)
+    const [netLine, runLine, launcher, ...flags] = new TextDecoder().decode(
+      plan.stdout,
+    )
       .trimEnd().split("\n");
     const child = new Deno.Command(launcher!, {
       args: [
@@ -725,6 +727,9 @@ try {
         PATH: workerPath,
         BAKERY_WORKER_NET_ALLOW: netLine!.slice(
           "BAKERY_WORKER_NET_ALLOW=".length,
+        ),
+        BAKERY_WORKER_RUN_ALLOW: runLine!.slice(
+          "BAKERY_WORKER_RUN_ALLOW=".length,
         ),
       },
       stdout: "piped",
