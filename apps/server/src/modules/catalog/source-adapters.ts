@@ -2,8 +2,9 @@ import { lstat, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
-import { Command, type SpawnedChild } from "@bakery/config/process";
+import type { SpawnedChild } from "@bakery/config/process";
 import {
+  fixedLauncherCommand,
   gitLauncherArgs,
   MAX_FETCH_BLOB_OBJECTS,
   SERVER_GIT_LAUNCHER,
@@ -541,7 +542,7 @@ const productionGitRunner: GitCommandRunner = {
       // Never /usr/bin/git itself: the fixed launcher re-validates the
       // invocation, chooses the allowed protocols from the URL and sets git's
       // clean environment (the invocation's env is what the launcher pins).
-      child = new Command(SERVER_GIT_LAUNCHER, {
+      child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
         args: gitLauncherArgs(invocation.cwd, invocation.args),
         cwd: invocation.cwd,
         clearEnv: true,

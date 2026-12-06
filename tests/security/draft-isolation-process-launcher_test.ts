@@ -5,11 +5,10 @@ import {
   DraftIsolationError,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { connect, createServer, type Server } from "node:net";
-import { hostname } from "node:os";
-import process from "node:process";
 import { readDraftIsolationLauncher } from "../../packages/config/src/env.ts";
+import { nodeBinary } from "../helpers/exec-broker.ts";
 import {
   launcherCopy,
   type LauncherOptions,
@@ -73,6 +72,13 @@ async function listening(server: Server): Promise<number> {
   return address.port;
 }
 
+function hostHostname(): string {
+  return execFileSync(nodeBinary(), [
+    "--print",
+    "require('node:os').hostname()",
+  ], { encoding: "utf8" }).trim();
+}
+
 async function hostBoundary(): Promise<HostBoundary> {
   let hostReached = false;
   const hostListener = createServer((socket) => {
@@ -93,7 +99,11 @@ async function hostBoundary(): Promise<HostBoundary> {
     socket.once("error", () => socket.destroy());
   }, 100);
   return {
-    input: JSON.stringify({ hostname: hostname(), connectPort, listenPort }),
+    input: JSON.stringify({
+      hostname: hostHostname(),
+      connectPort,
+      listenPort,
+    }),
     workerListenerReached: () => workerReached,
     hostListenerReached: () => hostReached,
     close: async () => {
@@ -217,9 +227,7 @@ Deno.test("off-heap memory is bounded too: an ArrayBuffer flood ends the worker"
   );
 });
 
-Deno.test("the launcher execs in place: the worker's parent is the server", async () => {
-  // Without exec the shell would stay between them, and the kill timer would
-  // end the shell while the worker kept running.
+Deno.test("the launcher execs in place: the worker's parent is the process the server started", async () => {
   const recorded = await Deno.makeTempDir({ prefix: "bakery-draft-pid-" });
   const stand = `${recorded}/node`;
   await Deno.writeTextFile(
@@ -227,16 +235,17 @@ Deno.test("the launcher execs in place: the worker's parent is the server", asyn
     `#!/bin/sh\nprintf '%s' "$PPID" > '${recorded}/parent'\n`,
   );
   await Deno.chmod(stand, 0o700);
-  const copy = await launcherCopy({ nodePath: stand });
+  const copy = await launcherCopy({ nodePath: stand, visible: [recorded] });
   try {
-    const { code } = await new Deno.Command(copy.path, {
+    const child = new Deno.Command(copy.path, {
       args: [crypto.randomUUID()],
       clearEnv: true,
-    }).output();
+    }).spawn();
+    const { code } = await child.status;
     assertEquals(code, 0);
     assertEquals(
       await Deno.readTextFile(`${recorded}/parent`),
-      String(Deno.pid),
+      String(child.pid),
     );
   } finally {
     await copy.cleanup();
@@ -530,7 +539,7 @@ Deno.test("the launcher hands the worker only its fixed variables, whatever it i
     `#!/bin/sh\n${record(`${recorded}/worker-env`)}\n`,
   );
   await Deno.chmod(stand, 0o700);
-  const copy = await launcherCopy({ nodePath: stand });
+  const copy = await launcherCopy({ nodePath: stand, visible: [recorded] });
   try {
     const output = await new Deno.Command(copy.path, {
       args: [crypto.randomUUID()],
@@ -599,7 +608,7 @@ Deno.test("the probe fixture is not blind: with every permission it reports acce
   let code: number | null;
   try {
     const child = spawn(
-      process.execPath,
+      nodeBinary(),
       ["--no-warnings", fixture("permissions.ts")],
       { stdio: ["pipe", "ignore", "pipe"] },
     );
@@ -648,4 +657,21 @@ Deno.test("systemd stays the default launcher; only the two known values are acc
   assertThrows(() =>
     readDraftIsolationLauncher({ BAKERY_DRAFT_ISOLATION: "docker" })
   );
+});
+
+Deno.test("the launcher refuses to start the worker without the boundary", async () => {
+  for (const bwrapPath of ["/nonexistent/bwrap", "/bin/false"]) {
+    const copy = await launcherCopy({ bwrapPath, nodePath: "/bin/true" });
+    try {
+      const { code } = await new Deno.Command(copy.path, {
+        args: [crypto.randomUUID()],
+        clearEnv: true,
+        stdout: "null",
+        stderr: "null",
+      }).output();
+      assertEquals(code, 70, bwrapPath);
+    } finally {
+      await copy.cleanup();
+    }
+  }
 });

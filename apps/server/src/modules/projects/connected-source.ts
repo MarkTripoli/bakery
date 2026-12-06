@@ -6,11 +6,11 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
-import { Command } from "@bakery/config/process";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import {
+  fixedLauncherCommand,
   gitLauncherArgs,
   makeRepositoryCheckDirectory,
   SERVER_GIT_LAUNCHER,
@@ -41,6 +41,7 @@ export type ConnectedRepositoryTokenSource = (
 export type ConnectedRepositoryDependencies = {
   readToken: ConnectedRepositoryTokenSource | null;
   gitOrigin: string;
+  makeCheckDirectory?: () => Promise<string>;
 };
 
 export type ConnectedRepositorySnapshot = TrustedRepositorySource & {
@@ -124,7 +125,7 @@ async function runLauncher(
   signal: AbortSignal,
 ): Promise<string> {
   signal.throwIfAborted();
-  const child = new Command(SERVER_GIT_LAUNCHER, {
+  const child = fixedLauncherCommand(SERVER_GIT_LAUNCHER, {
     args: gitLauncherArgs(directory, args),
     cwd: directory,
     clearEnv: true,
@@ -208,7 +209,8 @@ export async function fetchConnectedRepositorySnapshot(
     { resolveHost: nodeResolver, publicAddressesOnly: false },
     url,
   ).catch(() => sourceUnreadable());
-  const directory = await makeRepositoryCheckDirectory();
+  const directory = await (dependencies.makeCheckDirectory ??
+    makeRepositoryCheckDirectory)();
   const cleanup = () => rm(directory, { recursive: true });
   try {
     await runLauncher(directory, ["init", "--bare"], signal);

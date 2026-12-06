@@ -1,7 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { DRAFT_WORKER_LAUNCHER } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
-import { launcherCopy } from "../helpers/draft-launcher.ts";
 
 const root = new URL("../../", import.meta.url);
 const read = (path: string) => Deno.readTextFile(new URL(path, root));
@@ -64,7 +63,9 @@ Deno.test("the launcher pins the worker module, cache and limits the server expe
   ) {
     assert(script.includes(`  "--allow-fs-read=${grant}" \\`), grant);
   }
-  assert(script.includes("exec /usr/bin/env -i \\"));
+  assert(
+    script.includes('exec /usr/bin/env -i HOME="$WORKER_HOME" NO_COLOR=1 \\'),
+  );
   assert(script.includes('  "$WORKER_NODE" \\'));
   const afterExec = script.slice(script.indexOf("exec /usr/bin/env -i"));
   assert(!/\$[@*1-9#]|\$\{?[A-Z_]*ARG/.test(afterExec), "argv reaches Node");
@@ -82,61 +83,39 @@ Deno.test("the launcher pins the worker module, cache and limits the server expe
   );
 });
 
-Deno.test("the container grants the server exactly the draft and git launchers and stat, and nothing else to run", async () => {
+Deno.test("the container starts the server through run-main.sh and grants nothing to run on its own", async () => {
   const compose = await read("infra/compose.yaml");
-  const grants = [...compose.matchAll(/--allow-run=([^\s"]+)/g)].map((m) =>
-    m[1]
+  assert(
+    compose.includes(
+      "          cd apps/server\n          exec bash scripts/run-main.sh\n",
+    ),
   );
-  assertEquals(grants, [
-    `${DRAFT_WORKER_LAUNCHER},/workspace/infra/server-exec/git.sh,/usr/bin/stat`,
-  ]);
-  assert(!/--allow-run(?!=)/.test(compose), "an unscoped --allow-run");
+  assert(!/--allow-run/.test(compose), "a Deno run grant");
   assert(!/--allow-all|\s-A\s/.test(compose), "--allow-all");
 });
 
-Deno.test("the launcher runs the worker in its own network and host-name namespace", async () => {
+Deno.test("the launcher runs the worker under the exec boundary with no network and its own host name", async () => {
   const script = await read("infra/draft-worker/launch.sh");
   assertEquals(
-    /^WORKER_UNSHARE=(.+)$/m.exec(script)?.[1],
-    "/usr/bin/unshare",
+    /^WORKER_BOUNDARY=(.+)$/m.exec(script)?.[1],
+    "/workspace/infra/exec-boundary/launch.sh",
   );
-  assert(
-    script.includes(
-      '"$WORKER_UNSHARE" --map-root-user --net --uts -- /bin/true \\',
-    ),
-    "the namespace is not checked before exec",
-  );
-  assert(script.includes("  > /dev/null 2>&1 || exit 70"));
+  await Deno.stat(new URL("infra/exec-boundary/launch.sh", root));
+  assert(script.includes('[ -x "$WORKER_BOUNDARY" ] || exit 70'));
   const afterExec = script.slice(script.indexOf("exec /usr/bin/env -i"));
   assert(
     afterExec.startsWith(
-      'exec /usr/bin/env -i \\\n  "$WORKER_UNSHARE" --map-root-user --net --uts -- \\',
+      'exec /usr/bin/env -i HOME="$WORKER_HOME" NO_COLOR=1 \\\n  "$WORKER_BOUNDARY" --ro-root --env HOME --env NO_COLOR \\\n  --no-net --hostname bakery-draft-worker -- \\',
     ),
-    "the worker does not start inside the namespace",
+    "the worker does not start inside the boundary",
   );
   assert(
-    afterExec.indexOf("$WORKER_UNSHARE") < afterExec.indexOf("$WORKER_NODE"),
+    afterExec.indexOf("$WORKER_BOUNDARY") < afterExec.indexOf("$WORKER_NODE"),
   );
+  assert(!script.includes("unshare"), "a second namespace path");
 });
 
-Deno.test("the launcher refuses to start the worker without a namespace", async () => {
-  for (const unsharePath of ["/nonexistent/unshare", "/bin/false"]) {
-    const copy = await launcherCopy({ unsharePath, nodePath: "/bin/true" });
-    try {
-      const { code } = await new Deno.Command(copy.path, {
-        args: [crypto.randomUUID()],
-        clearEnv: true,
-        stdout: "null",
-        stderr: "null",
-      }).output();
-      assertEquals(code, 70, unsharePath);
-    } finally {
-      await copy.cleanup();
-    }
-  }
-});
-
-Deno.test("the server container runs under the draft worker's seccomp profile and adds no capabilities", async () => {
+Deno.test("the server container runs as uid 1000 under the exec boundary's seccomp profile with every capability dropped", async () => {
   const compose = await read("infra/compose.yaml");
   const start = compose.indexOf("\n  server:\n");
   assert(start >= 0, "no server service");
@@ -145,11 +124,16 @@ Deno.test("the server container runs under the draft worker's seccomp profile an
   const server = next < 0 ? rest : rest.slice(0, next + 1);
   assert(
     server.includes(
-      "    security_opt:\n      - seccomp=./draft-worker/seccomp.json\n",
+      '    user: "1000:1000"\n    cap_drop: ["ALL"]\n    security_opt:\n      - seccomp=./exec-boundary/seccomp.json\n      - no-new-privileges:true\n      - systempaths=unconfined\n',
     ),
-    "the server service does not use the draft worker seccomp profile",
+    "the server service does not run under the exec boundary profile",
   );
-  assert(!/cap_add|privileged|unconfined/.test(server), "added privilege");
+  assert(!/cap_add|privileged|apparmor/.test(server), "added privilege");
+  assertEquals(server.match(/unconfined/g), ["unconfined"]);
+  const boundaryProfile = JSON.parse(
+    await read("infra/exec-boundary/seccomp.json"),
+  ) as { defaultAction: string };
+  assertEquals(boundaryProfile.defaultAction, "SCMP_ACT_ERRNO");
   const profile = JSON.parse(await read("infra/draft-worker/seccomp.json")) as {
     defaultAction: string;
     syscalls: {

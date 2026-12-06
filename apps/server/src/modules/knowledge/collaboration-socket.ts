@@ -1468,6 +1468,7 @@ export function createCollaborationSocketHandler(
       try {
         upgraded = upgradeWebSocket(request, {
           idleTimeout: limits.heartbeatSeconds * 3,
+          maxPayload: BINARY_HEADER_BYTES + DRAFT_LIMITS.updateBytes + 1,
           ...desktopSocketUpgrade(request.headers),
         });
       } catch (cause) {

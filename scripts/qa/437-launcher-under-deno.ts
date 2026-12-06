@@ -32,7 +32,7 @@ if (spoolArgs.length !== rest.length) {
 }
 
 const here = new URL(".", import.meta.url).pathname;
-const launcher = `${here}../../infra/server-exec/artifact-probe.sh`;
+const launcher = `${here}../../infra/server-exec/artifact-probe.mjs`;
 const frame = await Deno.readFile(framePath);
 
 const child = new Deno.Command(launcher, {
