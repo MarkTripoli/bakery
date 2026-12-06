@@ -330,8 +330,7 @@ Deno.test("the dispatch launcher refuses arguments and any parent but Node", asy
     }).output();
     assertEquals(code, 64, JSON.stringify(args));
   }
-  const { code } = await new Deno.Command("/bin/sh", {
-    args: ["-c", `'${SERVER_DISPATCH_LAUNCHER}'; exit $?`],
+  const { code } = await new Deno.Command(SERVER_DISPATCH_LAUNCHER, {
     clearEnv: true,
     stdout: "null",
     stderr: "null",
