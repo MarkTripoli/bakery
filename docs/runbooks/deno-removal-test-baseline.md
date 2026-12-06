@@ -50,3 +50,7 @@ build of the same package, `@jsr/std__assert`. It is a deliberate, kept
 dependency of the test runner, pinned to an exact version with the integrity
 hash in `pnpm-lock.yaml`, and `.npmrc` points only the `@jsr` scope at
 `https://npm.jsr.io`; every other package still comes from the default registry.
+
+## Kept dependency: esbuild
+
+The Node test runner loads `.tsx` files (apps/web components that tests import) through a load hook in `scripts/node-test/resolve-hooks.mjs`. The hook calls esbuild with the automatic JSX runtime, the same setting as `jsx: react-jsx` in apps/web/tsconfig.json. It is a deliberate kept root devDependency pinned exactly at 0.28.2, the version vite already resolves, so the lockfile gains no new package.
