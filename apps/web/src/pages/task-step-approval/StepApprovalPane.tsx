@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
-import { formatDate } from "@bakery/i18n";
+import { formatDate, stepName } from "@bakery/i18n";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -21,7 +21,6 @@ import {
   type HandoverProblem,
   handoverProblems,
   refusalOf,
-  stepName,
   visitStepId,
 } from "./model.ts";
 import { SeatHandover } from "./SeatHandover.tsx";

@@ -183,7 +183,12 @@ Deno.test("a recorded dispatch is read back as the fields a job is built from", 
     input: recorded().input,
     requires: [],
     retry: { maxAttempts: 2 },
+    timeoutMs: 600000,
   });
+  assertEquals(
+    planDispatchFromRow(recorded({ timeoutMs: undefined })).timeoutMs,
+    undefined,
+  );
   assertEquals(
     planDispatchFromRow(recorded({ agentVersionId: agentId })).agentVersionId,
     agentId,

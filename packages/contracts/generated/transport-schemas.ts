@@ -24682,7 +24682,7 @@ const transportSchemas = {
         },
         "maxLoopDurationMs": {
           "min": 1,
-          "max": 86400000
+          "max": 604800000
         },
         "maxFindings": {
           "min": 1,

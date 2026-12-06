@@ -1,4 +1,5 @@
-import { loopedStep, stepTitle } from "../task-timeline.ts";
+import { loopedStep } from "@bakery/i18n";
+import { stepTitle } from "../task-timeline.ts";
 import { withKind } from "./workflow-tree.ts";
 
 export type MemorySeat = Readonly<{

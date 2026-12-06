@@ -20,20 +20,12 @@ export const DELIVER_TEMPLATE_IDS = Object.freeze(
 );
 export type DeliverTemplateId = typeof DELIVER_TEMPLATE_IDS[number];
 
+export const FIX_LOOP_MAX_TRIES = 7;
+export const FIX_LOOP_ALLOWED_TRIES = 3;
+
 export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   { construct: string; design: string; stand_in: string }
 >[] = Object.freeze([
-  {
-    construct: "repeat.allow soft cap raised by a limit decision",
-    design: "A8",
-    stand_in: "repeat.max is the one bound",
-  },
-  {
-    construct: "active-time limit that leaves human waits out",
-    design: "A9",
-    stand_in:
-      "the template declares a four day worst case; each step carries its own timeout",
-  },
   {
     construct: "a pull-request step",
     design: "G4",
@@ -511,7 +503,8 @@ function buildPhase(planStep: string): Json[] {
       name: "Fix the review findings",
       needs: Object.freeze(["review_the_phase"]),
       repeat: Object.freeze({
-        max: 3,
+        max: FIX_LOOP_MAX_TRIES,
+        allow: FIX_LOOP_ALLOWED_TRIES,
         seed: Object.freeze({
           currentCandidate: candidate(
             built,
@@ -750,7 +743,7 @@ export function deliverTemplateDefinition(
     kind: "workflow" as const,
     name: id,
     description: DELIVER_TEMPLATE_DESCRIPTIONS[id],
-    limits: Object.freeze({ wallClock: "4d" }),
+    limits: Object.freeze({ wallClock: "7d" }),
     inputs: Object.freeze({
       repositoryId: Object.freeze({ type: "uuid", required: true }),
       brief: Object.freeze({ type: "TaskBrief", required: true }),

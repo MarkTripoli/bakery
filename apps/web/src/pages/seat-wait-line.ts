@@ -2,8 +2,8 @@ import {
   formatList,
   type SupportedLocale,
   type Translator,
+  unplacedStepTitle,
 } from "@bakery/i18n";
-import { unplacedStepTitle } from "./task-timeline.ts";
 
 type SeatWaitFacts = Readonly<{
   limit: "seat" | "runs" | "sessions" | "counter";

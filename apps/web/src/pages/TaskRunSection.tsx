@@ -9,6 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
+import { timeStopParts } from "@bakery/contracts/review-evidence";
 import { useBakeryApi } from "../api/context.tsx";
 import type { JobAttemptRead } from "../api/client.ts";
 import {
@@ -27,7 +28,7 @@ import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useAccessRefusal, useGuestRole } from "../app/no-access.tsx";
-import { formatDate, formatList } from "@bakery/i18n";
+import { formatDate, formatList, stepName } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
 import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { ReferenceLink } from "../app/ReferenceLink.tsx";
@@ -77,7 +78,7 @@ import {
   usePaneOpen,
   useRecutSlow,
 } from "./task-media/recut-limit.ts";
-import { runOutcome, stepName } from "./task-step-approval/model.ts";
+import { runOutcome } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { publishRowKey, publishStepId } from "./task-targets/choice.ts";
 import { TargetResult } from "./task-targets/TargetResult.tsx";
@@ -405,6 +406,9 @@ export function TaskRunSection(
   const stop = run.data?.status === "canceled"
     ? run.data.workflowStop ?? null
     : null;
+  const timeStop = stop === null || stop.fromDecision
+    ? null
+    : timeStopParts(stop.reason);
   const lapsed = lapsedSignOff(run.data?.status, stepApproval.steps);
   const outcomePerson = outcome === null
     ? null
@@ -988,7 +992,11 @@ export function TaskRunSection(
             formatRowTime,
             stop?.stepId,
             lapsed?.id,
-            { fixesSetup, saidAbove: saidUnderHeading },
+            {
+              fixesSetup,
+              saidAbove: saidUnderHeading,
+              stopSaysNothing: timeStop !== null,
+            },
           ).map(withPhaseTitle).map(withReview).map(withSeatMemory).map(
             withGiven,
           )
@@ -1090,7 +1098,14 @@ export function TaskRunSection(
           {stop === null || stop.fromDecision ? null : (
             <UI.Stack gap="compact">
               <UI.InlineNotice tone="warning" data-ui-region="run-stopped">
-                <UI.Text>{stop.reason}</UI.Text>
+                {timeStop === null
+                  ? <UI.Text>{stop.reason}</UI.Text>
+                  : (
+                    <UI.Stack gap="compact">
+                      <UI.Text variant="strong">{timeStop.title}</UI.Text>
+                      <UI.Text>{timeStop.body}</UI.Text>
+                    </UI.Stack>
+                  )}
               </UI.InlineNotice>
               {restartOffer}
             </UI.Stack>

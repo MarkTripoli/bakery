@@ -3,11 +3,16 @@ import {
   type RouteStuckCause,
   routeStuckCause,
 } from "@bakery/contracts/route-stuck";
-import type { Translator } from "@bakery/i18n";
+import {
+  loopedStep,
+  signOffOf,
+  stepName,
+  type Translator,
+  unplacedStepTitle,
+} from "@bakery/i18n";
 import { PublishRefusalCodeSchema } from "@bakery/contracts/publish-refusals";
 import type { RunStepListResponse } from "../api/client.ts";
 import { bakeryReasonKey } from "./step-reason.ts";
-import { capitalized, stepName } from "./task-step-approval/model.ts";
 
 type RunStep = RunStepListResponse["items"][number];
 
@@ -57,26 +62,6 @@ const STEP_STATUS: Record<
   needs_human: "blocked",
 };
 
-const KNOWN_STEPS = {
-  brief: "tasks.timeline.step.brief",
-  implement: "tasks.timeline.step.implement",
-  "plan_size.stop_before_building": "tasks.timeline.step.onePhaseCheck",
-  "outline_review_verdict.stop_on_outline_review":
-    "tasks.timeline.step.outlineReviewCheck",
-  "plan_review_verdict.stop_on_plan_review":
-    "tasks.timeline.step.planReviewCheck",
-  "build_result.stop_on_a_failed_phase": "tasks.timeline.step.everyPhaseCheck",
-} as const;
-
-const LOOPED_STEP_KEY = /^.*@(\d+)\.(.+)$/;
-
-export function loopedStep(
-  stepKey: string,
-): { leaf: string; pass: number } | null {
-  const match = LOOPED_STEP_KEY.exec(stepKey);
-  return match === null ? null : { pass: Number(match[1]), leaf: match[2]! };
-}
-
 type StepPass = NonNullable<RunStep["passes"]>[number];
 
 export type PlacedStep = {
@@ -84,28 +69,6 @@ export type PlacedStep = {
   passes?: readonly StepPass[];
   review?: RunStep["review"];
 };
-
-const SIGN_OFF_STEPS = {
-  "plan_signoff.approve": "plan",
-  "outline_signoff.approve": "outline",
-  "design_signoff.approve": "design",
-  "prd_signoff.approve": "requirements",
-  "tdd_signoff.approve": "technicalDesign",
-} as const;
-
-export type SignOff = (typeof SIGN_OFF_STEPS)[keyof typeof SIGN_OFF_STEPS];
-
-export function signOffOf(stepKey: string): SignOff | undefined {
-  const leaf = loopedStep(stepKey)?.leaf ?? stepKey;
-  return SIGN_OFF_STEPS[leaf as keyof typeof SIGN_OFF_STEPS];
-}
-
-export function unplacedStepTitle(t: Translator, stepKey: string): string {
-  const signOff = signOffOf(stepKey);
-  if (signOff !== undefined) return t(`tasks.signOff.title.${signOff}`);
-  const known = KNOWN_STEPS[stepKey as keyof typeof KNOWN_STEPS];
-  return known ? t(known) : capitalized(stepName(stepKey));
-}
 
 function passTitle(
   t: Translator,
@@ -589,7 +552,11 @@ export function stepTimelineEvents(
   formatTime: (iso: string) => string = (iso) => iso,
   stoppedStepId?: string,
   lapsedStepId?: string,
-  viewer: Readonly<{ fixesSetup?: boolean; saidAbove?: string }> = {},
+  viewer: Readonly<{
+    fixesSetup?: boolean;
+    saidAbove?: string;
+    stopSaysNothing?: boolean;
+  }> = {},
 ): TimelineRow[] {
   const rowWords = (step: RunStep) => {
     const words = knownFailureWords(t, step, viewer.fixesSetup);
@@ -608,7 +575,7 @@ export function stepTimelineEvents(
       title: labels.get(step.id)!,
       description: waitingText ??
         (stoppedTheRun
-          ? t("tasks.run.stopped.step")
+          ? viewer.stopSaysNothing ? "" : t("tasks.run.stopped.step")
           : badgeSays
           ? ""
           : t(`tasks.run.step.${step.status}`)),
