@@ -42,6 +42,7 @@ export type VersionRow = {
   }[];
   /** The definition's own `steps` value, when a test needs nodes beyond plain actions. */
   spec?: unknown;
+  inputs?: Record<string, { type: string; required?: boolean }>;
   starts?: unknown[];
   /** The workflow's agent bindings by action. */
   agents?: Record<string, string>;
@@ -206,6 +207,7 @@ const versionBody = (row: VersionRow) => ({
     kind: "fixed",
     workflow: { kind: "fixed" },
     steps: row.spec ?? row.steps,
+    ...(row.inputs ? { inputs: row.inputs } : {}),
     ...(row.agents ? { agents: row.agents } : {}),
   },
   originKind: row.origin?.kind ?? "person",

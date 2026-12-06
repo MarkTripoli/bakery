@@ -62,7 +62,7 @@ export function useSeatCatalog(enabled: boolean): SeatCatalog {
     versions.some((read) => read.isError);
   const loading = workflows.isPending || agents.isPending ||
     versions.some((read) => read.isPending);
-  const built = useMemo(() => {
+  const built = (() => {
     const byVersion = new Map<string, CatalogVersion>();
     const byWorkflow = held.map((one, index): CatalogWorkflow => {
       const own = (versions[index]?.data?.items ?? [])
@@ -80,7 +80,7 @@ export function useSeatCatalog(enabled: boolean): SeatCatalog {
       return { id: one.id, name: one.name, versions: own };
     });
     return { byVersion, byWorkflow };
-  }, [workflows.data, ...versions.map((read) => read.data)]);
+  })();
   const chosen = useMemo(
     () =>
       (agents.data?.items ?? [])
