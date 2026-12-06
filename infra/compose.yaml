@@ -198,12 +198,19 @@ services:
   # facts are the point, and a file uploaded a minute ago should have them. Runs
   # as the owner because it writes probe answers and clears requests.
   probe-runner:
-    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
-    working_dir: /workspace
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: tooling
+    user: "1000:1000"
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /workspace/apps/server
     command:
       - sh
       - -c
-      - while true; do deno run --allow-env --allow-net apps/server/src/tasks.ts probe-runner; sleep 60; done
+      - while true; do pnpm --silent run probe-runner; sleep 60; done
     environment:
       DATABASE_URL: postgres://bakery:${BAKERY_LOCAL_BAKERY_PASSWORD:-bakery-local-bakery}@postgres:5432/bakery
     volumes:
@@ -216,12 +223,19 @@ services:
     restart: unless-stopped
 
   agent-releases:
-    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
-    working_dir: /workspace
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: tooling
+    user: "1000:1000"
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /workspace/apps/server
     command:
       - sh
       - -c
-      - while true; do deno run --allow-env --allow-net apps/server/src/tasks.ts agent-releases; sleep 21600; done
+      - while true; do pnpm --silent run agent-releases; sleep 21600; done
     environment:
       DATABASE_URL: postgres://bakery:${BAKERY_LOCAL_BAKERY_PASSWORD:-bakery-local-bakery}@postgres:5432/bakery
     volumes:
@@ -234,12 +248,19 @@ services:
     restart: unless-stopped
 
   storage-purges:
-    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
-    working_dir: /workspace
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: tooling
+    user: "1000:1000"
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    working_dir: /workspace/apps/server
     command:
       - sh
       - -c
-      - while true; do deno run --allow-env --allow-net apps/server/src/tasks.ts storage-purges; sleep 600; done
+      - while true; do pnpm --silent run storage-purges; sleep 600; done
     environment:
       DATABASE_URL: postgres://bakery:${BAKERY_LOCAL_BAKERY_PASSWORD:-bakery-local-bakery}@postgres:5432/bakery
     volumes:
