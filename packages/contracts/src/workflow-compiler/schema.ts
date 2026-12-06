@@ -67,11 +67,20 @@ export const WorkflowJsonValueSchema: z.ZodType<WorkflowJsonValue> = z.lazy(
 );
 
 export const WORKFLOW_REFERENCE_ROOTS = Object.freeze(
-  ["input", "task", "step", "repeat", "delivery", "each", "workspace"] as const,
+  [
+    "input",
+    "task",
+    "step",
+    "repeat",
+    "delivery",
+    "each",
+    "workspace",
+    "run",
+  ] as const,
 );
 
 const referenceRootSchema = z.enum(WORKFLOW_REFERENCE_ROOTS).describe(
-  "Namespace a reference reads: workflow input, task, completed step, enclosing repeat, the run's delivery state, the current item of an enclosing forEach (`each`, whose first path segment is the loop's `as` name), or a declared workspace (`workspace`, whose path is its name and then `revision`).",
+  "Namespace a reference reads: workflow input, task, completed step, enclosing repeat, the run's delivery state, the current item of an enclosing forEach (`each`, whose first path segment is the loop's `as` name), a declared workspace (`workspace`, whose path is its name and then `revision`), or the run's own record (`run`, whose `decisions` is the document of what people decided in this run).",
 );
 
 const referencePathSchema = z.array(
@@ -95,7 +104,7 @@ const referenceNodeSchema: z.ZodType<WorkflowReferenceNode> = z.object({
   root: referenceRootSchema,
   path: referencePathSchema,
 }).strict().describe(
-  "Typed reference to a workflow input, task field, completed step output, repeat candidate or forEach item.",
+  "Typed reference to a workflow input, task field, completed step output, repeat candidate, forEach item or the run's own record.",
 );
 
 export const WorkflowReferenceNodeSchema = referenceNodeSchema;

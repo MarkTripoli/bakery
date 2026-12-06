@@ -9,6 +9,8 @@ import {
   syncSourceProgress,
 } from "../../apps/server/src/modules/work/ticket-progress-sync.ts";
 import { insertDeliveryDecision } from "../helpers/review-repair/run-fixture.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
+import { appendDecision } from "../../apps/server/src/modules/work/human-approval-store.ts";
 import type {
   TicketStatusChange,
   TicketStatusWriter,
@@ -213,6 +215,39 @@ Deno.test("a run that failed because the review asked for changes says so on the
       fx.notes.posts.at(-1)!.body,
       "Stopped: the review asked for changes.",
     );
+  }));
+
+Deno.test("a run Bakery stopped on its own says its sentence on the ticket and keeps it blocked (#429)", () =>
+  withTicketFixture(async (fx) => {
+    const { sourceId, request } = await admitted(fx, 1151);
+    const labels = memoryLabels();
+    await setVisibility(fx, "public");
+    await sync(fx, sourceId, labels);
+    await withPgTransaction(
+      fx.runtime,
+      (transaction) =>
+        appendDecision(transaction, {
+          organizationId: fx.organizationId,
+          taskId: request.taskId,
+          runId: request.workflowRunId,
+          kind: "stop",
+          subjectKind: "run",
+          subjectId: request.workflowRunId!,
+          decidedBy: fx.adminId,
+          reason: "The fix and the review disagree.",
+          detail: { outcome: "needs_human", runStepId: crypto.randomUUID() },
+        }),
+    );
+    await setRun(fx, request.workflowRunId, "canceled", 0);
+    await sync(fx, sourceId, labels);
+    assertStringIncludes(
+      fx.notes.posts.at(-1)!.body,
+      "Bakery: Stopped: The fix and the review disagree.",
+    );
+    assertEquals(labels.changes.at(-1), {
+      add: ["bakery:blocked"],
+      remove: ["bakery:queued"],
+    });
   }));
 
 Deno.test("a note that did not post keeps the request and the last good phase, and is retried after the wait", () =>

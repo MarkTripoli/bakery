@@ -8,6 +8,8 @@ import {
   ROUTE_STUCK_CAUSES,
   routeStuckFaultCode,
 } from "@bakery/contracts/workflow-interpreter";
+import { isDeliverStopSentence } from "@bakery/contracts/review-evidence";
+import { readWorkflowStop } from "./human-approval-store.ts";
 import { signalInboxChanged } from "./notification-signal.ts";
 
 /**
@@ -33,6 +35,7 @@ import { signalInboxChanged } from "./notification-signal.ts";
 type Kind =
   | "run_completed"
   | "run_failed"
+  | "run_stopped"
   | "step_failed"
   | "approval_requested"
   | "question_asked"
@@ -272,12 +275,15 @@ async function runTerminal(
   );
   const row = run.rows[0];
   if (row === undefined) return await skip(transaction, event, "run_gone");
-  // Blocked and canceled are not outcomes to announce: a blocked run is already
-  // waiting on a question or an approval, and a person canceled the other.
+  const stop = row.status === "canceled"
+    ? await readWorkflowStop(transaction, event.organizationId, payload.runId)
+    : null;
   const kind: Kind | null = row.status === "completed"
     ? "run_completed"
     : row.status === "failed"
     ? "run_failed"
+    : stop !== null && isDeliverStopSentence(stop.reason)
+    ? "run_stopped"
     : null;
   if (kind === null) return;
   if (!(await isTopLevelTask(transaction, event.organizationId, row.taskId))) {
@@ -288,11 +294,9 @@ async function runTerminal(
     event.organizationId,
     row.taskId,
   );
-  // One outcome per recipient per run, enforced by a unique index so two
-  // events racing to announce the same run cannot both write.
-  // Where it lands: the failed step on a failure, the last step that had a
-  // session on a success.
-  const step = await transaction.query<{ id: string }>(
+  const step = kind === "run_stopped" ? null : await transaction.query<
+    { id: string }
+  >(
     kind === "run_failed"
       ? `select id from bakery.run_steps
           where organization_id = $1 and run_id = $2 and status = 'failed'
@@ -305,7 +309,7 @@ async function runTerminal(
           order by step.position desc, step.iteration desc limit 1`,
     [event.organizationId, payload.runId],
   );
-  const stepId = step.rows[0]?.id ?? null;
+  const stepId = step === null ? stop?.stepId : step.rows[0]?.id;
   await write(
     transaction,
     event,
@@ -314,7 +318,7 @@ async function runTerminal(
       kind,
       targetKind: "run",
       targetId: payload.runId,
-      anchor: stepId === null ? null : `step:${stepId}`,
+      anchor: stepId === undefined ? null : `step:${stepId}`,
       taskId: row.taskId,
       runId: payload.runId,
       conversationId: null,

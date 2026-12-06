@@ -16,6 +16,7 @@ export type InboxOptions = {
   unavailable?: readonly number[];
   targetGone?: boolean;
   targetMissing?: boolean;
+  stopped?: Readonly<Record<number, string | null>>;
 };
 
 const KINDS = [
@@ -43,6 +44,7 @@ type Row = {
     avatarUrl: string | null;
   } | null;
   approvalOutcome: null;
+  stopSentence?: string;
   destination: { available: boolean; title: string | null };
   read: boolean;
   revision: number;
@@ -101,6 +103,15 @@ export async function inboxFixture(page: Page, options: InboxOptions = {}) {
     revision: 1,
     createdAt: new Date(now - (index * 40 + 5) * 60_000).toISOString(),
   }));
+  for (const [index, sentence] of Object.entries(options.stopped ?? {})) {
+    Object.assign(rows[Number(index)], {
+      kind: "run_stopped",
+      targetKind: "run",
+      targetAnchor: null,
+      actor: null,
+      ...(sentence === null ? {} : { stopSentence: sentence }),
+    });
+  }
   const calls = {
     patches: [] as unknown[],
     undo: [] as unknown[],

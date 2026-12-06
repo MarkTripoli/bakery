@@ -56,6 +56,36 @@ Deno.test("the public note carries no task title and the private one shows it as
   assertEquals(privateNote.includes("<!--"), false);
 });
 
+Deno.test("a run Bakery stopped on its own says its sentence and stays blocked; any other stop reads canceled (#429)", () => {
+  const sentence = "The fix and the review disagree.";
+  const phase = ticketProgressPhase(
+    "canceled",
+    waiting("work"),
+    null,
+    sentence,
+  )!;
+  assertEquals(
+    ticketProgressBody({
+      phase,
+      audience: "public",
+      taskTitle: "t",
+      pullRequests: [],
+    }),
+    `Bakery: Stopped: ${sentence}`,
+  );
+  assertEquals(phase.label, "bakery:blocked");
+  assertEquals(ticketProgressLabelOfCode(phase.code), "bakery:blocked");
+  assertEquals(
+    ticketProgressPhase(
+      "canceled",
+      waiting("work"),
+      null,
+      "@everyone we changed our mind",
+    ),
+    ticketProgressPhase("canceled", waiting("work")),
+  );
+});
+
 Deno.test("a note lists at most ten pull requests", () => {
   const phase = ticketProgressPhase("active", waiting("merge"))!;
   const note = ticketProgressBody({

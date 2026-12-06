@@ -368,8 +368,8 @@ export type PlanStateInput = Readonly<{
   inputs: Readonly<Record<string, JsonValue>>;
   /** `$task`, frozen by the engine when the run is claimed. */
   task: JsonValue;
-  /** `$delivery`, resolved by the engine; absent until it is. */
   delivery?: JsonValue;
+  run?: JsonValue;
   workspaces?: Readonly<Record<string, Readonly<{ revision: string }>>>;
   /** Tries the host allowed beyond a repeat's `max`, by the repeat's step key. */
   repeatExtra?: Readonly<Record<string, number>>;
@@ -387,6 +387,7 @@ export function nextPlanStep(
     inputs: input.inputs,
     task: input.task,
     ...(input.delivery === undefined ? {} : { delivery: input.delivery }),
+    ...(input.run === undefined ? {} : { run: input.run }),
     ...(input.workspaces === undefined ? {} : { workspaces: input.workspaces }),
     ...(input.repeatExtra === undefined
       ? {}

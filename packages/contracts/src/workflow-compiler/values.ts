@@ -21,6 +21,7 @@ const RESERVED_TOKENS: readonly string[] = [
   "$repeat",
   "$delivery",
   "$each",
+  "$run",
   "$secret",
 ];
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;

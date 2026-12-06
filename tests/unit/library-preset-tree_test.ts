@@ -74,6 +74,7 @@ Deno.test("a Deliver template draws its phase loop by name, and its repair block
       "Fix the review findings",
       "Check the fix",
       "Review the fix",
+      "Check the review result",
     ],
   );
   const coding = groups(treeOf(preset("fixed-coding-reviewed")).nodes);
@@ -97,12 +98,12 @@ Deno.test("every built-in draws every step it runs: none dropped, none unreadabl
   }
 });
 
-Deno.test("the row counts the cards the diagram draws: the Deliver templates are 11, 14, 17 and 17 (#429)", () => {
+Deno.test("the row counts the cards the diagram draws: the Deliver templates are 13, 16, 19 and 19 (#429)", () => {
   assertEquals(
     ["deliver-oneshot", "deliver-lean", "deliver-full", "deliver-prd"].map(
       (id) => treeOf(preset(id)).stepCount,
     ),
-    [11, 14, 17, 17],
+    [13, 16, 19, 19],
   );
 });
 
@@ -128,6 +129,26 @@ Deno.test("the small change's phase check is one card with its own name, not a Y
     groupsOfTree(tree).map((group) => group.label),
     ["each", "fix"],
   );
+});
+
+Deno.test("the failed-phase check is one card with its own name in every Deliver template (#429)", () => {
+  for (
+    const id of [
+      "deliver-oneshot",
+      "deliver-lean",
+      "deliver-full",
+      "deliver-prd",
+    ]
+  ) {
+    const check = stepsOfTree(treeOf(preset(id))).find((step) =>
+      step.id === "build_result"
+    );
+    assertEquals(
+      [check?.uses, check?.name, check?.end],
+      ["workflow.stop", "Check every phase was built", undefined],
+      id,
+    );
+  }
 });
 
 Deno.test("a sign-off on gates: plan is one approval card, and the run's last stop is the End marker (#429)", () => {

@@ -1,5 +1,11 @@
 import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
 import { MAX_DOCUMENT_PHASES, VERDICT_LINE_RULE } from "./artifact-kinds.ts";
+import { FROM_DECISION_STOP_OUTCOME } from "./human-approval.ts";
+import {
+  reviewStopSentence,
+  SINGLE_PHASE_STOP_SENTENCE,
+  UNBUILT_PHASE_STOP_SENTENCE,
+} from "./review-evidence.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
 type Json = Readonly<Record<string, unknown>>;
@@ -18,11 +24,6 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   { construct: string; design: string; stand_in: string }
 >[] = Object.freeze([
   {
-    construct: "run-level decisions record read by later steps",
-    design: "A8",
-    stand_in: "approvals record their decision in the decisions ledger only",
-  },
-  {
     construct: "repeat.allow soft cap raised by a limit decision",
     design: "A8",
     stand_in: "repeat.max is the one bound",
@@ -32,12 +33,6 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
     design: "A9",
     stand_in:
       "the template declares a four day worst case; each step carries its own timeout",
-  },
-  {
-    construct: "a stop outcome chosen from the review decision",
-    design: "A7/A10",
-    stand_in:
-      "the repair loop ends the run through the interpreter's own rules",
   },
   {
     construct: "a pull-request step",
@@ -54,6 +49,8 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
 
 const PHASE_HEADINGS =
   'Start each phase with a heading written "## Phase 1: Title", numbered from 1 with no gaps, at most twelve phases.';
+
+const RUN_DECISIONS = Object.freeze(["decisions", "$run.decisions"] as const);
 
 export const DELIVER_OUTPUT_KINDS = Object.freeze(
   {
@@ -86,7 +83,7 @@ function writer(
     needs: Object.freeze([...needs]),
     uses: "agent.freeform",
     role,
-    inputs: stepInputs(from),
+    inputs: stepInputs([...from, RUN_DECISIONS]),
     outputs: stepOutput(output),
     with: Object.freeze({
       prompt: role === "reviewer" ? `${prompt} ${VERDICT_LINE_RULE}` : prompt,
@@ -123,8 +120,7 @@ function onePhaseOnly(planStep: string): Json {
           uses: "workflow.stop",
           with: Object.freeze({
             outcome: "needs_human",
-            reason:
-              "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.",
+            reason: SINGLE_PHASE_STOP_SENTENCE,
           }),
         }),
       ]),
@@ -149,8 +145,7 @@ function reviewVerdict(review: string, subject: "outline" | "plan"): Json {
           uses: "workflow.stop",
           with: Object.freeze({
             outcome: "needs_human",
-            reason:
-              `The ${subject} review asked for changes, so nothing was built. Read the review, then start a new run.`,
+            reason: reviewStopSentence(subject),
           }),
         }),
       ]),
@@ -393,6 +388,8 @@ function candidate(
     policyDigest: `${check}.policyDigest`,
     checksPassed: `${check}.allRequired`,
     blockingFindings: `${review}.blockingFindings`,
+    decision: `${review}.decision.decision`,
+    reason: `${review}.decision.reason`,
     reviewId: `${review}.reviewId`,
     findings: `${review}.findings`,
     checkRunIds: `${check}.checkRunIds`,
@@ -446,13 +443,37 @@ function reviewed(
     name,
     needs: Object.freeze([check]),
     uses: "review.independent",
-    inputs: stepInputs(documents),
+    inputs: stepInputs([...documents, RUN_DECISIONS]),
     outputs: stepOutput("review"),
     with: Object.freeze({
       repositoryId: "$input.repositoryId",
       revision: `${head}.headSha`,
       evidence: `${evidence}.checkRunIds`,
       phase: "$each.phase",
+    }),
+  });
+}
+
+function reviewRuling(): Json {
+  return Object.freeze({
+    id: "phase_ruling",
+    needs: Object.freeze(["fix"]),
+    branch: Object.freeze({
+      when: `${FIX_STEP}.currentCandidate.decision != "proceed"`,
+      then: Object.freeze([
+        Object.freeze({
+          id: "stop_on_the_ruling",
+          name: "Check the review result",
+          description:
+            "Stops the run when fixing ends and the review still doesn't pass the phase.",
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: FROM_DECISION_STOP_OUTCOME,
+            reason: `${FIX_STEP}.currentCandidate.reason`,
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
     }),
   });
 }
@@ -469,6 +490,7 @@ function buildPhase(planStep: string): Json[] {
       id: "build_the_phase",
       name: "Build the phase",
       uses: "harness.implement",
+      inputs: stepInputs([RUN_DECISIONS]),
       with: Object.freeze({
         repositoryId: "$input.repositoryId",
         planArtifact: `${artifactOf(planStep)}.versionId`,
@@ -498,12 +520,13 @@ function buildPhase(planStep: string): Json[] {
           ),
         }),
         until:
-          "$repeat.currentCandidate.blockingFindings == 0 && $repeat.currentCandidate.checksPassed == true",
+          '$repeat.currentCandidate.decision != "repair" && $repeat.currentCandidate.reason != "repair_cycles_exhausted"',
         steps: Object.freeze([
           Object.freeze({
             id: "fix_the_review_findings",
             name: "Fix the review findings",
             uses: "harness.repair",
+            inputs: stepInputs([RUN_DECISIONS]),
             outputs: stepOutput("fix_report"),
             with: Object.freeze({
               repositoryId: "$input.repositoryId",
@@ -536,7 +559,32 @@ function buildPhase(planStep: string): Json[] {
         }),
       }),
     }),
+    reviewRuling(),
   ];
+}
+
+function unbuiltPhaseStop(): Json {
+  return Object.freeze({
+    id: "build_result",
+    needs: Object.freeze(["phases"]),
+    branch: Object.freeze({
+      when: '$step.phases.outcome != "completed"',
+      then: Object.freeze([
+        Object.freeze({
+          id: "stop_on_a_failed_phase",
+          name: "Check every phase was built",
+          description:
+            "Stops the run before checking the change when a phase didn't finish building.",
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: "needs_human",
+            reason: UNBUILT_PHASE_STOP_SENTENCE,
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
+    }),
+  });
 }
 
 function tail(planStep: string, afterSignoff: string): Json[] {
@@ -552,9 +600,10 @@ function tail(planStep: string, afterSignoff: string): Json[] {
         steps: Object.freeze(buildPhase(planStep)),
       }),
     }),
+    unbuiltPhaseStop(),
     writer(
       "verification",
-      ["phases"],
+      ["build_result"],
       "Re-run every check and acceptance item from the brief against the candidate and record the observed output next to each expected result.",
       [["brief", BRIEF_REF], ["plan", artifactOf(planStep)]],
       "verification",

@@ -490,6 +490,7 @@ Deno.test("a Deliver build takes one phase of the published plan at a time (#429
       reviewId: crypto.randomUUID(),
       blockingFindings: 0,
       findings: [],
+      decision: { decision: "proceed", reason: "clean" },
     });
 
     const second = await buildNext();

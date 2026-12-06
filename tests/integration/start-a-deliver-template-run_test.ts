@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { UNBUILT_PHASE_STOP_SENTENCE } from "../../packages/contracts/src/review-evidence.ts";
 import {
   apiCall,
   createPresetTask,
@@ -18,6 +19,7 @@ import {
 } from "../helpers/claim-plan-step.ts";
 import { onboardObserved } from "../helpers/review-repair/preset-integration-cases.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
+import { readPlanHost } from "../../apps/server/src/modules/delivery/plan-host.ts";
 import { presetBudgetPolicy } from "../helpers/fixed-coding-preset.ts";
 
 type PresetsPage = {
@@ -207,7 +209,7 @@ Deno.test("a task that stored its plan sign-off choice starts a run that follows
     }
   }));
 
-Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a decision lets the run go on (#429)", () =>
+Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and the next step reads the decision (#429)", () =>
   withFixture(async (fixture) => {
     const agent = await seedFundedCodingAgent(fixture, fixture, "signoff");
     const repository = await onboardObserved(
@@ -219,6 +221,7 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
       database: fixture.runtimePgDatabase,
       maxAttempts: 1,
       budgetPolicy: presetBudgetPolicy,
+      planHost: readPlanHost,
     });
 
     const failureOf = async (runId: string) =>
@@ -227,6 +230,26 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
           where resource_id = $1 and operation = 'workflow.plan_failed'`,
         [runId],
       )).rows.map((row) => row.code).join(",") || "no failure recorded";
+    const decisionsPinnedFor = async (runId: string, stepKey: string) =>
+      (await database.query<{ file: string }>(
+        `select convert_from(version.content, 'UTF8') as file
+           from bakery.run_steps step
+           join bakery.jobs job on job.run_step_id = step.id
+           cross join jsonb_array_elements(job.context_inputs) pin
+           join bakery.artifacts artifact
+             on artifact.organization_id = step.organization_id
+            and artifact.name = 'decisions-' || step.run_id || '.json'
+           join bakery.artifact_versions version
+             on version.artifact_id = artifact.id
+            and version.sha256 = pin ->> 'digest'
+          where step.run_id = $1 and step.step_key = $2
+            and pin ->> 'slot' = 'decisions'`,
+        [runId, stepKey],
+      )).rows.map((row) =>
+        (JSON.parse(row.file) as {
+          decisions: { kind: string; step?: string }[];
+        }).decisions.map(({ kind, step }) => [kind, step])
+      );
     const signoffOf = async (runId: string) =>
       (await expectJson<{ planSignoff?: string }>(
         await apiCall(fixture, fixture, "GET", `/v1/runs/${runId}`),
@@ -267,7 +290,7 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
       assertEquals(read.status, "canceled");
       assertEquals(
         read.workflowStop?.reason,
-        "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.",
+        "The plan has too many phases. Deliver: small change builds one, so start a new run with Deliver: outlined change.",
       );
     } finally {
       await engine.releaseEngineOwner(tooBig.owner);
@@ -337,6 +360,18 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
         "phases@1.build_the_phase",
         await failureOf(gated.run.id),
       );
+      await engine.admit(next!, gated.owner);
+      assertEquals(await decisionsPinnedFor(gated.run.id, "plan"), [[]]);
+      assertEquals(
+        await decisionsPinnedFor(gated.run.id, "phases@1.build_the_phase"),
+        [[["approval", "plan_signoff.approve"]]],
+      );
+      await database.query(
+        `update bakery.jobs set status = 'completed'
+          where run_step_id in
+            (select id from bakery.run_steps where run_id = $1)`,
+        [gated.run.id],
+      );
     } finally {
       await engine.releaseEngineOwner(gated.owner);
     }
@@ -359,6 +394,33 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and a de
       );
       assertEquals(asked.rows[0].n, "0");
       assertEquals(await signoffOf(ungated.run.id), undefined);
+      await engine.admit(next!, ungated.owner);
+      await database.query(
+        `update bakery.jobs set status = 'failed'
+          where run_step_id in
+            (select id from bakery.run_steps where run_id = $1)`,
+        [ungated.run.id],
+      );
+      await database.query(
+        `update bakery.run_steps set status = 'failed'
+          where run_id = $1 and step_key = 'phases@1.build_the_phase'`,
+        [ungated.run.id],
+      );
+      const stop = await engine.findNext(ungated.run.id, ungated.owner);
+      assertEquals(
+        stop?.stepKey,
+        "build_result.stop_on_a_failed_phase",
+        await failureOf(ungated.run.id),
+      );
+      await engine.admit(stop!, ungated.owner);
+      const read = await expectJson<
+        { status: string; workflowStop: { reason: string } | null }
+      >(
+        await apiCall(fixture, fixture, "GET", `/v1/runs/${ungated.run.id}`),
+        200,
+      );
+      assertEquals(read.status, "canceled");
+      assertEquals(read.workflowStop?.reason, UNBUILT_PHASE_STOP_SENTENCE);
     } finally {
       await engine.releaseEngineOwner(ungated.owner);
     }
