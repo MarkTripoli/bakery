@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -15,6 +14,7 @@ import {
   submitUntilAccepted,
 } from "./helpers/api-retry.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 /**
  * Real-API browser proof of Organization -> Access (#359, feeding #316).
@@ -269,16 +269,8 @@ test.describe("organization access against the real API", () => {
   // deno-lint-ignore no-empty-pattern
   test.beforeAll(({}, workerInfo) => {
     if (workerInfo.project.name !== "desktop-shared-admin") return;
-    const output = execFileSync("deno", [
-      "run",
-      "--allow-env",
-      "--allow-net",
-      "--allow-read",
-      seedScriptPath,
-      ADMIN_EMAIL,
-    ], {
-      encoding: "utf8",
-      env: { ...process.env, WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
+    const output = runScript(seedScriptPath, [ADMIN_EMAIL], {
+      env: { WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
     });
     const lastLine = output.trim().split("\n").filter(Boolean).pop();
     const seeded = JSON.parse(lastLine ?? "{}") as { organizationId?: string };
@@ -1312,15 +1304,7 @@ test.describe("organization access against the real API", () => {
             });
           }
           await attempt("remove the guest", () => {
-            execFileSync("deno", [
-              "run",
-              "--allow-env",
-              "--allow-net",
-              "--allow-read",
-              seedScriptPath,
-              "--purge-user",
-              guestEmail,
-            ], { encoding: "utf8", env: process.env });
+            runScript(seedScriptPath, ["--purge-user", guestEmail]);
           });
         }
         if (restoreRegistration !== null) {

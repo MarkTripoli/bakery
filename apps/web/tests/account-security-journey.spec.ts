@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   type BrowserContext,
@@ -9,6 +8,7 @@ import {
 } from "@playwright/test";
 import { submitUntilAccepted } from "./helpers/api-retry.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 /**
  * Live, real-API proof of the account-security screens (#151 AC2): the
@@ -99,13 +99,7 @@ async function pkcePair(): Promise<{ verifier: string; challenge: string }> {
 function registerClient(name: string): string {
   const preset = process.env.BAKERY_REAL_OAUTH_CLIENT_ID?.trim();
   if (preset) return preset;
-  const output = execFileSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-net",
-    "--allow-sys=hostname",
-    "--allow-read",
-    tasksPath,
+  const output = runScript(tasksPath, [
     "register-oauth-client",
     "--name",
     name,
@@ -113,7 +107,7 @@ function registerClient(name: string): string {
     OAUTH_REDIRECT_URI,
     "--scopes",
     SCOPES,
-  ], { encoding: "utf8" });
+  ], { hostname: true });
   // The task prints exactly one token-shaped line: the public client id.
   const printed = output.split("\n").map((line) => line.trim()).filter((line) =>
     /^[A-Za-z0-9_-]{32,}$/.test(line)
@@ -267,16 +261,8 @@ test.describe("account security journey", () => {
   // deno-lint-ignore no-empty-pattern
   test.beforeAll(({}, workerInfo) => {
     if (workerInfo.project.name !== "desktop-shared-admin") return;
-    execFileSync("deno", [
-      "run",
-      "--allow-env",
-      "--allow-net",
-      "--allow-read",
-      seedScriptPath,
-      ADMIN_EMAIL,
-    ], {
-      encoding: "utf8",
-      env: { ...process.env, WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
+    runScript(seedScriptPath, [ADMIN_EMAIL], {
+      env: { WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
     });
   });
 

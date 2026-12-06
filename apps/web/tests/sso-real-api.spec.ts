@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,7 @@ import {
   test,
 } from "@playwright/test";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { spawnServerScript } from "./helpers/script-runner.ts";
 
 /**
  * Browser proof of the single sign-on settings page against the real API: a
@@ -121,15 +122,9 @@ test.describe("single sign-on settings against the real API", () => {
   test.beforeAll(async () => {
     test.setTimeout(laneBudgetMs(180_000));
     const root = new URL("../../../", import.meta.url);
-    child = spawn("deno", [
-      "run",
-      "--allow-all",
-      "--config",
-      fileURLToPath(new URL("deno.json", root)),
-      fileURLToPath(
-        new URL("tests/helpers/sso-settings-server.child.ts", root),
-      ),
-    ], { stdio: ["pipe", "pipe", "inherit"], env: process.env });
+    child = spawnServerScript(fileURLToPath(
+      new URL("tests/helpers/sso-settings-server.child.ts", root),
+    ));
     const lines = createInterface({ input: child.stdout! });
     server = await new Promise<Server>((resolve, reject) => {
       child.once("exit", (code) => reject(new Error(`child exited ${code}`)));

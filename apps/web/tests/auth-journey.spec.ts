@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
@@ -11,6 +10,7 @@ import {
   submitUntilAccepted,
 } from "./helpers/api-retry.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 /**
  * Live, real-API proof of the acceptance criteria in FS03 (#127) Phase 6 —
@@ -272,16 +272,8 @@ test.describe("auth journey", () => {
 
     let output: string;
     try {
-      output = execFileSync("deno", [
-        "run",
-        "--allow-env",
-        "--allow-net",
-        "--allow-read",
-        seedScriptPath,
-        ADMIN_EMAIL,
-      ], {
-        encoding: "utf8",
-        env: { ...process.env, WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
+      output = runScript(seedScriptPath, [ADMIN_EMAIL], {
+        env: { WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
       });
     } catch (error) {
       const status = (error as { status?: number | null } | undefined)
@@ -316,15 +308,7 @@ test.describe("auth journey", () => {
     // /sign-in/two-factor. A failure here is logged, not thrown — it must never
     // turn an otherwise-green run red.
     try {
-      execFileSync("deno", [
-        "run",
-        "--allow-env",
-        "--allow-net",
-        "--allow-read",
-        seedScriptPath,
-        "--reset-two-factor",
-        ADMIN_EMAIL,
-      ], { encoding: "utf8" });
+      runScript(seedScriptPath, ["--reset-two-factor", ADMIN_EMAIL]);
     } catch (error) {
       console.warn(
         `web-auth-seed --reset-two-factor cleanup failed: ${
@@ -947,15 +931,7 @@ test.describe("auth journey", () => {
     // `AUTH_FORBIDDEN`. Reuses `web-auth-seed.ts --disable-principal`
     // rather than a bespoke SQL client, matching every other real-API
     // fixture in this file.
-    execFileSync("deno", [
-      "run",
-      "--allow-env",
-      "--allow-net",
-      "--allow-read",
-      seedScriptPath,
-      "--disable-principal",
-      forbiddenEmail,
-    ], { encoding: "utf8" });
+    runScript(seedScriptPath, ["--disable-principal", forbiddenEmail]);
 
     const preferenceKey = "bakery.organization.lastSelected.v1";
     const staleOrganizationId = crypto.randomUUID();

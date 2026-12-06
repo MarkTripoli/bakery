@@ -9,7 +9,7 @@
     "start": "vite build && vite preview",
     "build": "tsc --noEmit && vite build",
     "build:theme-bootstrap": "vite build --config vite.theme-bootstrap.config.ts",
-    "check:theme-bootstrap": "deno run --allow-env --allow-read --allow-write --allow-run ../../scripts/check-theme-bootstrap.ts",
+    "check:theme-bootstrap": "node ../../scripts/check-theme-bootstrap.ts",
     "typecheck": "tsc --noEmit --pretty false",
     "test:ui": "playwright test"
   },

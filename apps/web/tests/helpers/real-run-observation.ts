@@ -11,6 +11,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { submitUntilAccepted } from "./api-retry.ts";
+import { runScript } from "./script-runner.ts";
 
 /**
  * Shared run-observation helpers for the real-stack Playwright specs: the FS06
@@ -39,14 +40,7 @@ const helper = fileURLToPath(
 );
 
 export function helperJson<T>(...args: string[]): T {
-  const output = execFileSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-read",
-    "--allow-net",
-    helper,
-    ...args,
-  ], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const output = runScript(helper, [...args]);
   return JSON.parse(output.trim().split("\n").at(-1) ?? "null") as T;
 }
 
