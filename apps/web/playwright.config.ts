@@ -148,34 +148,11 @@ export const REAL_INSTALLATION_SPECS: readonly string[] = [
   "**/installation-settings-real-api.spec.ts",
 ];
 
-/**
- * Repository rules (#65) against the real API: a Deno child
- * (tests/helpers/repository-rules-server.child.ts) runs the real Bakery app on a
- * real test database. It seeds its own Admin and Developer through
- * `openInstallationFixture`, whose `createSuperuser` fails AUTH_BOOTSTRAP_CONFLICT
- * on an installation the auth-bootstrap project already bootstrapped, so it
- * cannot join the shared-admin lanes. It needs only a migrated test database
- * (`DATABASE_URL`, `BAKERY_APP_DATABASE_URL`, `BAKERY_ENV=test`) and `deno`; the
- * project is selected only when the operator sets both `BAKERY_REAL_API=1` and
- * `BAKERY_REAL_API_RULES=1`, and it is never CI-selected.
- */
 export const REAL_RULES_SPECS: readonly string[] = [
   "**/organization-repository-rules-real-api.spec.ts",
   "**/repository-rules-real-api.spec.ts",
 ];
 
-/**
- * Single sign-on settings (#84) against the real API: a Deno child
- * (tests/helpers/sso-settings-server.child.ts) runs the real Bakery app on a
- * real test database with a real local OpenID Provider and a real TXT DNS
- * server. It seeds its own Admin and Developer through `openInstallationFixture`,
- * whose `createSuperuser` fails AUTH_BOOTSTRAP_CONFLICT on an installation the
- * auth-bootstrap project already bootstrapped, so it cannot join the
- * shared-admin lanes. It needs only a migrated test database
- * (`DATABASE_URL`, `BAKERY_APP_DATABASE_URL`, `BAKERY_ENV=test`) and `deno`; the
- * project is selected only when the operator sets both `BAKERY_REAL_API=1` and
- * `BAKERY_REAL_API_SSO=1`, and it is never CI-selected.
- */
 export const REAL_SSO_SPECS: readonly string[] = [
   "**/sso-real-api.spec.ts",
 ];
