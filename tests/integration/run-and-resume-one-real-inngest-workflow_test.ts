@@ -162,6 +162,7 @@ Deno.test("official Inngest Hono handler authenticates sync and bounds bodies", 
           method: "POST",
           body,
           headers: { "content-type": "application/json" },
+          ...{ duplex: "half" },
         }),
       ),
       new Promise<Response>((_, reject) => {

@@ -46,6 +46,8 @@ function cgiEnvironment(request: Request, url: URL): Record<string, string> {
   };
 }
 
+function ignore(): void {}
+
 async function gitResponse(request: Request, url: URL): Promise<Response> {
   const child = new Deno.Command(gitBackend, {
     clearEnv: true,
@@ -54,10 +56,10 @@ async function gitResponse(request: Request, url: URL): Promise<Response> {
     stdout: "piped",
     stderr: "null",
   }).spawn();
-  const writer = child.stdin.getWriter();
   const body = new Uint8Array(await request.arrayBuffer());
-  await writer.write(body);
-  await writer.close();
+  const writer = child.stdin.getWriter();
+  if (body.byteLength > 0) await writer.write(body).catch(ignore);
+  await writer.close().catch(ignore);
   const output = await child.output();
   if (!output.success) return new Response(null, { status: 500 });
   const text = new TextDecoder("latin1").decode(output.stdout);

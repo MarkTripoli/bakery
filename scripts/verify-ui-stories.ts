@@ -1,3 +1,4 @@
+import { open, readFile } from "node:fs/promises";
 import { parseComponentCatalog } from "../packages/ui/catalog/schema.ts";
 import { wholeArtboardBindingIssues } from "../packages/ui/scripts/paper-whole-artboard.mjs";
 import type { WholeArtboardBinding } from "../packages/ui/scripts/paper-whole-artboard.d.mts";
@@ -1260,11 +1261,12 @@ export async function validateDesignImages(
     if (baselineCase.reference !== "design" || !baselineCase.image) continue;
     let header: Uint8Array;
     try {
-      const file = await Deno.open(new URL(baselineCase.imagePath, root));
+      const file = await open(new URL(baselineCase.imagePath, root));
       header = new Uint8Array(24);
-      const read = await file.read(header);
-      file.close();
-      if (read !== 24) throw new Error("short read");
+      const { bytesRead } = await file.read(header, 0, 24, 0).finally(() =>
+        file.close()
+      );
+      if (bytesRead !== 24) throw new Error("short read");
     } catch {
       errors.push(`${baselineCase.id} reference image is missing`);
       continue;
@@ -1288,18 +1290,20 @@ export async function verifyStorybookArtifacts(
   indexPath = "packages/ui/storybook-static/index.json",
 ): Promise<void> {
   const catalogJson: unknown = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("docs/technical-design/ui-baselines/components.json", root),
+      "utf8",
     ),
   );
   const catalogSchema = parseComponentCatalog(catalogJson);
   const catalog = catalogJson as Catalog;
-  const publicExports = await Deno.readTextFile(
+  const publicExports = await readFile(
     new URL("packages/ui/src/index.ts", root),
+    "utf8",
   );
   const exportDeclarations = publicExportDeclarations(publicExports);
   const index = JSON.parse(
-    await Deno.readTextFile(new URL(indexPath, root)),
+    await readFile(new URL(indexPath, root), "utf8"),
   ) as { entries: Record<string, StoryIndexEntry> | StoryIndexEntry[] };
   const indexEntries = storyIndexEntries(index);
   const bindings: Array<StoryBinding & { requiredCases: string[] }> = [];
@@ -1307,7 +1311,7 @@ export async function verifyStorybookArtifacts(
 
   for (const entry of indexEntries.filter((entry) => entry.type === "story")) {
     if (!entry.importPath) continue;
-    const source = await Deno.readTextFile(sourcePath(entry.importPath));
+    const source = await readFile(sourcePath(entry.importPath), "utf8");
     const metadata = sourceMetadata(source);
     if (!metadata.catalogId) continue;
     bindings.push({
@@ -1332,11 +1336,12 @@ export async function verifyStorybookArtifacts(
     try {
       componentSources.set(
         entry.id,
-        await Deno.readTextFile(
+        await readFile(
           new URL(
             `packages/ui/src/${directory}/${entry.name}.tsx`,
             root,
           ),
+          "utf8",
         ),
       );
     } catch {
@@ -1418,8 +1423,9 @@ export async function verifyStorybookArtifacts(
   }
 
   const runtime = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("docs/technical-design/ui-baselines/runtime-cases.json", root),
+      "utf8",
     ),
   ) as RuntimeManifest;
   errors.push(...validateRuntimeManifest(runtime, catalog, indexEntries));
@@ -1433,18 +1439,21 @@ export async function verifyStorybookArtifacts(
     ),
   );
   const paperBaselines = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("docs/technical-design/ui-baselines/paper-baselines.json", root),
+      "utf8",
     ),
   ) as PaperBaselineManifest;
   const paperManifest = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("docs/technical-design/auth-mocks/paper-manifest.json", root),
+      "utf8",
     ),
   ) as PaperManifest;
   const paperSpecimens = JSON.parse(
-    await Deno.readTextFile(
+    await readFile(
       new URL("docs/technical-design/ui-baselines/paper-specimens.json", root),
+      "utf8",
     ),
   ) as PaperSpecimensManifest;
   const profileManifests: Record<string, PaperManifest> = {};
@@ -1452,7 +1461,7 @@ export async function verifyStorybookArtifacts(
     const [id, profile] of Object.entries(paperBaselines.sourceProfiles ?? {})
   ) {
     profileManifests[id] = JSON.parse(
-      await Deno.readTextFile(new URL(profile.source.manifestPath, root)),
+      await readFile(new URL(profile.source.manifestPath, root), "utf8"),
     );
   }
   errors.push(
@@ -1475,7 +1484,7 @@ export async function verifyStorybookArtifacts(
       try {
         return {
           ...suite,
-          source: await Deno.readTextFile(new URL(suite.path, root)),
+          source: await readFile(new URL(suite.path, root), "utf8"),
         };
       } catch {
         return { ...suite, source: null };

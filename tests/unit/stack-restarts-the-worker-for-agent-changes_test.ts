@@ -98,13 +98,9 @@ Deno.test("a running stack restarts the worker and stops cleanly on SIGTERM", as
 await runStack("dev", () => (${JSON.stringify(services)}));
 `,
     );
-    const stack = new Deno.Command(Deno.execPath(), {
+    const stack = new Deno.Command("node", {
       args: [
-        "run",
-        "-A",
-        "--config",
-        new URL("../../deno.json", import.meta.url).pathname,
-        "--no-lock",
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
         `${directory}/stack.ts`,
       ],
       env: { BAKERY_WORKER_PROFILE: "" },

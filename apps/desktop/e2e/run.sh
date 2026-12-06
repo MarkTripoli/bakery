@@ -12,7 +12,7 @@ CACHE="${SPIKE_CACHE:-$HOME/Development/bakery-wt/_spike-77-cache}"
 IMAGE="${DESKTOP_IMAGE:-bakery-spike77-linux}"
 mkdir -p "$OUT"
 # The page embeds the web's own tokens: copy them in first.
-(cd "$APP/../.." && deno run --allow-read --allow-write apps/desktop/scripts/sync-foundations.ts) || exit 1
+(cd "$APP/../.." && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/desktop/scripts/sync-foundations.ts) || exit 1
 docker run --rm -e CARGO_TARGET_DIR=/cache/target-desktop -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
   -e STATES -e SIZES -e THEMES -e ZOOM \
   -v "$APP:/app" -v "$OUT:/out" -v "$CACHE/target-desktop:/cache/target-desktop" \

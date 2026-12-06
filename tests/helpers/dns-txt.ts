@@ -1,5 +1,6 @@
 import dns from "node:dns/promises";
 import dgram from "node:dgram";
+import { syncBuiltinESMExports } from "node:module";
 
 export type TxtDns = {
   publish(name: string, value: string): void;
@@ -71,10 +72,12 @@ export async function startTxtDns(): Promise<TxtDns> {
   );
   await new Promise<void>((resolve) => socket.bind(0, "127.0.0.1", resolve));
   dns.setServers([`127.0.0.1:${socket.address().port}`]);
+  syncBuiltinESMExports();
   return {
     publish: (name, value) => records.set(name, value),
     close() {
       dns.setServers(previous);
+      syncBuiltinESMExports();
       socket.close();
     },
   };
