@@ -136,20 +136,20 @@ Deno.test("the rail recognises exec wrappers however the grant is spelled", () =
   );
 });
 
-Deno.test("the API's exec boundary lists no general exec wrapper as a spawn target, and pins what its launchers run", async () => {
-  const { serverExecs, launcherExecs } = runMainBoundary(
-    await Deno.readTextFile(RUN_MAIN),
-  );
-  assertEquals(serverExecs.filter(forbiddenGrant), []);
-  assertEquals(launcherExecs, [
-    "/usr/bin/node",
-    "/usr/bin/prlimit",
-    "/usr/bin/timeout",
-    "/usr/bin/git",
-    "/usr/lib/git-core/git-remote-http",
-    "/usr/lib/git-core/git-remote-https",
-    "/usr/bin/systemd-run",
-    "/usr/bin/systemctl",
-    "/usr/bin/journalctl",
-  ]);
+Deno.test("the API's exec boundary lists only stat besides Node, and the launchers run through the broker", async () => {
+  const script = await Deno.readTextFile(RUN_MAIN);
+  const { apiExecs } = runMainBoundary(script);
+  assertEquals(apiExecs.filter(forbiddenGrant), []);
+  assertEquals(apiExecs, ["/usr/bin/stat"]);
+  for (
+    const name of [
+      "launcher_execs",
+      "server_execs",
+      "DBUS_SESSION_BUS_ADDRESS",
+    ]
+  ) {
+    assert(!script.includes(name), name);
+  }
+  assert(script.includes('boundary_arguments+=(--rw "$broker_socket")'));
+  assert(script.includes('[[ -S "$broker_socket" ]] || exit 70'));
 });

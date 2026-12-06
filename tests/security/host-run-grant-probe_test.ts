@@ -1,8 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
-import { execFileSync } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
-import process from "node:process";
 import {
   createDraftIsolation,
   DraftIsolationError,
@@ -16,79 +14,81 @@ import {
   RUN_MAIN,
   runMainBoundary,
 } from "../helpers/run-main-boundary.ts";
+import { nodeBinary, startBroker } from "../helpers/exec-broker.ts";
 
 const root = new URL("../../", import.meta.url).pathname.replace(/\/$/, "");
 
 const PROBE = `
 import { spawnSync } from "node:child_process";
+import { connect } from "node:net";
 const attempt = (command, args) => {
   const out = spawnSync(command, args, { env: {}, stdio: ["ignore", "ignore", "ignore"] });
   if (out.error) return out.error.code === "ENOENT" ? "denied" : "error:" + out.error.code;
   return "exit:" + out.status;
 };
-const [git, systemd, dir, deno] = process.argv.slice(2);
+const ask = (socket, header) => new Promise((resolve) => {
+  const client = connect(socket);
+  let data = Buffer.alloc(0);
+  client.on("error", (error) => resolve("error:" + error.code));
+  client.on("data", (chunk) => data = Buffer.concat([data, chunk]));
+  client.on("close", () => {
+    const type = data[0];
+    const body = data.subarray(5).toString();
+    resolve(type === 4 ? JSON.parse(body).refused : "frame:" + type);
+  });
+  client.end(header + "\\n");
+});
+const [git, systemd, probe, deno, socket] = process.argv.slice(2);
 console.log(JSON.stringify({
   sh: attempt("/bin/sh", ["-c", "exit 7"]),
   bash: attempt("/usr/bin/bash", ["-c", "exit 7"]),
   deno: attempt(deno, ["eval", "Deno.exit(7)"]),
   python: attempt("/usr/bin/python3", ["-c", "exit(7)"]),
   unlisted: attempt("/usr/bin/id", []),
-  prlimitShell: attempt("/usr/bin/prlimit", ["--", "/bin/sh", "-c", "exit 7"]),
-  envShell: attempt("/usr/bin/env", ["/bin/sh", "-c", "exit 7"]),
-  timeoutShell: attempt("/usr/bin/timeout", ["5", "/bin/sh", "-c", "exit 7"]),
-  gitAliasShell: attempt("/usr/bin/git", ["-c", "alias.x=!exit 7", "x"]),
-  gitAlias: attempt(git, ["-c", "alias.x=!true", "x"]),
-  gitUploadPack: attempt(git, ["fetch", dir, "https://example.test/r.git", "--upload-pack=sh"]),
-  gitExt: attempt(git, ["fetch", dir, "ext::sh -c true", "main"]),
-  gitBare: attempt(git, ["is-bare", dir]),
-  systemdLink: attempt(systemd, ["link", "/tmp/x.service"]),
-  systemdRunAnything: attempt(systemd, ["run", "not-a-uuid", "1"]),
+  git: attempt("/usr/bin/git", ["-c", "alias.x=!exit 7", "x"]),
+  systemdRun: attempt("/usr/bin/systemd-run", ["--user", "/bin/true"]),
+  systemctl: attempt("/usr/bin/systemctl", ["--user", "status"]),
+  prlimit: attempt("/usr/bin/prlimit", ["--", "/bin/sh", "-c", "exit 7"]),
+  env: attempt("/usr/bin/env", ["/bin/sh", "-c", "exit 7"]),
+  timeout: attempt("/usr/bin/timeout", ["5", "/bin/sh", "-c", "exit 7"]),
+  gitLauncher: attempt(git, ["is-bare", "/tmp"]),
+  systemdLauncher: attempt(systemd, ["manager-version"]),
+  probeLauncher: attempt(probe, [crypto.randomUUID()]),
+  brokerShell: await ask(socket, JSON.stringify({ launcher: "sh", args: [] })),
+  brokerSystemdLink: await ask(socket, JSON.stringify({ launcher: "draft-systemd", args: ["link", "/tmp/x.service"] })),
 }));
 `;
 
-Deno.test("the host server's exec boundary refuses a shell and unlisted binaries, and its launchers cannot be repurposed", async () => {
+Deno.test("inside the API exec boundary git, systemd, wrappers, shells and unlisted binaries are refused, and only the broker reaches a launcher", async () => {
   const script = await Deno.readTextFile(RUN_MAIN);
-  const { serverExecs, launcherExecs } = runMainBoundary(script);
+  const { apiExecs } = runMainBoundary(script);
+  const broker = await startBroker();
   const scratch = await Deno.makeTempDir({ prefix: "bakery-run-grant-" });
   try {
-    const repo = `${scratch}/r.git`;
-    const init = await new Deno.Command("/usr/bin/git", {
-      args: ["init", "-q", "--bare", repo],
-    }).output();
-    assertEquals(init.code, 0);
     const probe = `${scratch}/probe.mjs`;
     await Deno.writeTextFile(probe, PROBE);
-    const node = realpathSync(
-      process.execPath.endsWith("/node")
-        ? process.execPath
-        : execFileSync("/usr/bin/which", ["node"], { encoding: "utf8" }).trim(),
-    );
-    const execs = [
-      node,
-      ...serverExecs,
-      ...launcherExecs.filter((path) => existsSync(path)),
-    ];
-    const git = serverExecs.find((path) => path.endsWith("/git.mjs"))!;
-    const systemd = serverExecs.find((path) =>
-      path.endsWith("/draft-systemd.mjs")
-    )!;
+    const node = realpathSync(nodeBinary());
+    const launcher = (name: string) => `${root}/infra/server-exec/${name}.mjs`;
     const output = await new Deno.Command(EXEC_BOUNDARY, {
       args: [
         "--proc",
-        ...execs.flatMap((path) => ["--exec", path]),
+        ...[node, ...apiExecs].flatMap((path) => ["--exec", path]),
         "--ro",
         root,
         "--rw",
         scratch,
+        "--rw",
+        broker.socket,
         "--env",
         "PATH",
         "--",
         node,
         probe,
-        git,
-        systemd,
-        repo,
+        launcher("git"),
+        launcher("draft-systemd"),
+        launcher("artifact-probe"),
         `${root}/node_modules/.bin/deno`,
+        broker.socket,
       ],
       env: { PATH: `${dirname(node)}:/usr/bin:/bin` },
       stdout: "piped",
@@ -102,19 +102,21 @@ Deno.test("the host server's exec boundary refuses a shell and unlisted binaries
       deno: "denied",
       python: "denied",
       unlisted: "denied",
-      prlimitShell: "exit:127",
-      envShell: "exit:127",
-      timeoutShell: "exit:127",
-      gitAliasShell: "exit:128",
-      gitAlias: "exit:64",
-      gitUploadPack: "exit:64",
-      gitExt: "exit:64",
-      gitBare: "exit:0",
-      systemdLink: "exit:64",
-      systemdRunAnything: "exit:64",
+      git: "denied",
+      systemdRun: "denied",
+      systemctl: "denied",
+      prlimit: "denied",
+      env: "denied",
+      timeout: "denied",
+      gitLauncher: "denied",
+      systemdLauncher: "denied",
+      probeLauncher: "denied",
+      brokerShell: "BROKER_LAUNCHER_UNKNOWN",
+      brokerSystemdLink: "BROKER_ARGUMENTS_INVALID",
     });
   } finally {
     await Deno.remove(scratch, { recursive: true });
+    await broker.stop();
   }
 });
 

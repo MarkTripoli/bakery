@@ -42,6 +42,21 @@ async function deadPid(): Promise<number> {
   return child.pid;
 }
 
+async function copyExecBoundary(layout: string) {
+  for (
+    const path of [
+      "infra/exec-boundary/launch.sh",
+      "infra/server-exec/broker.mjs",
+    ]
+  ) {
+    await Deno.mkdir(`${layout}/${path.slice(0, path.lastIndexOf("/"))}`, {
+      recursive: true,
+    });
+    await Deno.copyFile(new URL(path, root), `${layout}/${path}`);
+    await Deno.chmod(`${layout}/${path}`, 0o755);
+  }
+}
+
 Deno.test("run-main.sh removes a check folder left by a server that was killed with its watcher, and keeps one whose server still runs", async () => {
   const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
   const temporary = await Deno.makeTempDir({ prefix: "bakery-run-main-tmp-" });
@@ -52,6 +67,7 @@ Deno.test("run-main.sh removes a check folder left by a server that was killed w
       new URL("apps/server/scripts/run-main.sh", root),
       `${layout}/apps/server/scripts/run-main.sh`,
     );
+    await copyExecBoundary(layout);
     await Deno.writeTextFile(
       `${layout}/apps/server/src/main.ts`,
       'console.log(Deno.env.get("TMPDIR"));\n',
@@ -93,6 +109,7 @@ Deno.test("the server started by run-main.sh gets a private, unique repository c
       new URL("apps/server/scripts/run-main.sh", root),
       `${layout}/apps/server/scripts/run-main.sh`,
     );
+    await copyExecBoundary(layout);
     await Deno.writeTextFile(
       `${layout}/apps/server/src/main.ts`,
       `import { makeRepositoryCheckDirectory } from "${serverExec}";
@@ -141,6 +158,7 @@ Deno.test("the check folder is removed when every process of the server's group 
       new URL("apps/server/scripts/run-main.sh", root),
       `${layout}/apps/server/scripts/run-main.sh`,
     );
+    await copyExecBoundary(layout);
     await Deno.writeTextFile(
       `${layout}/apps/server/src/main.ts`,
       'console.log(Deno.env.get("TMPDIR"));\nawait new Promise(() => setInterval(() => {}, 1000));\n',

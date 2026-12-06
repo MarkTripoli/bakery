@@ -10,7 +10,6 @@ readonly allowed_names=(
   HOME
   DENO_DIR
   XDG_RUNTIME_DIR
-  DBUS_SESSION_BUS_ADDRESS
   BAKERY_APP_DATABASE_URL
   BAKERY_CONTAINER_BASE_URL
   BAKERY_BUDGET_INSTALLATION_MONTHLY_LIMIT_USD
@@ -157,22 +156,9 @@ fi
 node_binary="$(PATH="$PATH" command -v node)" || exit 70
 node_binary="$(readlink -f -- "$node_binary")" || exit 70
 boundary="$repo_root/infra/exec-boundary/launch.sh"
-server_execs=(
-  "$repo_root/infra/server-exec/git.mjs"
-  "$repo_root/infra/server-exec/draft-systemd.mjs"
-  "$repo_root/infra/server-exec/artifact-probe.mjs"
+broker="$repo_root/infra/server-exec/broker.mjs"
+api_execs=(
   /usr/bin/stat
-)
-launcher_execs=(
-  /usr/bin/node
-  /usr/bin/prlimit
-  /usr/bin/timeout
-  /usr/bin/git
-  /usr/lib/git-core/git-remote-http
-  /usr/lib/git-core/git-remote-https
-  /usr/bin/systemd-run
-  /usr/bin/systemctl
-  /usr/bin/journalctl
 )
 host_reads=(
   /etc/resolv.conf
@@ -182,16 +168,30 @@ host_reads=(
   /etc/ca-certificates
   /etc/pki
 )
+
+broker_directory="$(mktemp -d "$repository_check_base/run-$$.broker.XXXXXXXX")" || exit 70
+broker_socket="$broker_directory/exec.sock"
+broker_environment=(PATH=/usr/bin:/bin)
+for name in HOME XDG_RUNTIME_DIR; do
+  if [[ -n "${!name:-}" ]]; then
+    broker_environment+=("$name=${!name}")
+  fi
+done
+env -i "${broker_environment[@]}" "$node_binary" "$broker" "$broker_socket" </dev/null &
+broker_pid=$!
+for _ in $(seq 1 50); do
+  [[ -S "$broker_socket" ]] && break
+  kill -0 "$broker_pid" 2>/dev/null || exit 70
+  /usr/bin/sleep 0.1
+done
+[[ -S "$broker_socket" ]] || exit 70
+
 sanitized_environment[0]="PATH=${node_binary%/*}:/usr/bin:/bin"
+sanitized_environment+=("BAKERY_SERVER_EXEC_BROKER=$broker_socket")
 
 boundary_arguments=(--proc --cwd "$(pwd -P)" --exec "$node_binary")
-for path in "${server_execs[@]}"; do
+for path in "${api_execs[@]}"; do
   boundary_arguments+=(--exec "$path")
-done
-for path in "${launcher_execs[@]}"; do
-  if [[ -x "$path" ]]; then
-    boundary_arguments+=(--exec "$path")
-  fi
 done
 for permission in "${read_permissions[@]}"; do
   boundary_arguments+=(--ro "${permission#--allow-fs-read=}")
@@ -201,9 +201,7 @@ for path in "${host_reads[@]}"; do
     boundary_arguments+=(--ro "$path")
   fi
 done
-if [[ -n "${XDG_RUNTIME_DIR:-}" && -S "$XDG_RUNTIME_DIR/bus" ]]; then
-  boundary_arguments+=(--ro "$XDG_RUNTIME_DIR/bus")
-fi
+boundary_arguments+=(--rw "$broker_socket")
 for permission in "${write_permissions[@]}"; do
   boundary_arguments+=(--rw "${permission#--allow-fs-write=}")
 done

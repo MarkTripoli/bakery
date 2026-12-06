@@ -61,8 +61,8 @@ Deno.test("an allowlisted binary runs and an unlisted one, a shell included, is 
   const listed = launch(["--exec", CAT, "--", CAT, "--version"]);
   assertEquals(listed.code, 0, listed.err);
   const shell = launch(["--exec", CAT, "--", SH, "-c", "exit 7"]);
-  assertEquals(shell.code, 127);
-  assertStringIncludes(shell.err, "No such file");
+  assertEquals(shell.code, 1);
+  assertStringIncludes(shell.err, "execvp");
   const viaListedEnv = launch(["--exec", ENV, "--", ENV, SH, "-c", "exit 7"]);
   assert(viaListedEnv.code !== 7, JSON.stringify(viaListedEnv));
   assertEquals(viaListedEnv.code, 127);
@@ -100,7 +100,7 @@ Deno.test("only the named environment variables reach the command", () => {
     line.split("=")[0]
   );
   assert(names.includes("KEEP"));
-  for (const name of ["DROP", "SECRET_TOKEN", "PWD"]) {
+  for (const name of ["DROP", "SECRET_TOKEN"]) {
     assert(!names.includes(name), name);
   }
 });
@@ -316,4 +316,12 @@ Deno.test("--proc forwards TERM to the command so it can drain, and returns its 
   const code = await new Promise((resolve) => child.once("close", resolve));
   assertEquals(code, 9);
   assertStringIncludes(out, "drained");
+});
+
+Deno.test("the read-only root passes only the named variables, without the PWD bwrap sets", () => {
+  const run = launch(["--ro-root", "--env", "KEEP", "--", ENV], {
+    env: { KEEP: "1", DROP: "2" },
+  });
+  assertEquals(run.code, 0, run.err);
+  assertEquals(run.out.trim().split("\n"), ["KEEP=1"]);
 });

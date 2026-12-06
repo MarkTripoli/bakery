@@ -17,30 +17,22 @@ Deno.test("the default launcher is the file the repository ships", async () => {
   );
 });
 
-Deno.test("the server's exec list names the launcher it will spawn", async () => {
-  const script = await Deno.readTextFile(RUN_MAIN);
-  const { serverExecs } = runMainBoundary(script);
-  assert(
-    serverExecs.includes(SERVER_ARTIFACT_PROBE_LAUNCHER),
-    `the exec list does not name the probe launcher: ${serverExecs}`,
-  );
-  for (
-    const other of [
-      `${repoRoot}/infra/server-exec/git.mjs`,
-      `${repoRoot}/infra/server-exec/draft-systemd.mjs`,
-      "/usr/bin/stat",
-    ]
-  ) {
-    assert(serverExecs.includes(other), `the exec list lost ${other}`);
-  }
-  for (const path of serverExecs) {
+Deno.test("the broker's launcher table names the files the server asks for", async () => {
+  const { LAUNCHERS } = await import("../../infra/server-exec/broker.mjs");
+  assertEquals(LAUNCHERS, {
+    git: `${repoRoot}/infra/server-exec/git.mjs`,
+    "draft-systemd": `${repoRoot}/infra/server-exec/draft-systemd.mjs`,
+    "artifact-probe": SERVER_ARTIFACT_PROBE_LAUNCHER,
+  });
+  for (const path of Object.values(LAUNCHERS) as string[]) {
     assert((await Deno.stat(path)).isFile, path);
   }
+  const script = await Deno.readTextFile(RUN_MAIN);
+  const { apiExecs } = runMainBoundary(script);
+  assertEquals(apiExecs, ["/usr/bin/stat"]);
   assert(
-    script.includes(
-      'for path in "${server_execs[@]}"; do\n  boundary_arguments+=(--exec "$path")\ndone',
-    ),
-    "the exec list does not reach the boundary",
+    script.includes('"$node_binary" "$broker" "$broker_socket"'),
+    "run-main.sh does not start the broker",
   );
   assert(
     script.includes(

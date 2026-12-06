@@ -13,15 +13,13 @@ function arrayBlock(script: string, name: string): string[] {
 }
 
 export type RunMainBoundary = {
-  serverExecs: string[];
-  launcherExecs: string[];
+  apiExecs: string[];
   hostReads: string[];
 };
 
 export function runMainBoundary(script: string): RunMainBoundary {
   return {
-    serverExecs: arrayBlock(script, "server_execs"),
-    launcherExecs: arrayBlock(script, "launcher_execs"),
+    apiExecs: arrayBlock(script, "api_execs"),
     hostReads: arrayBlock(script, "host_reads"),
   };
 }
