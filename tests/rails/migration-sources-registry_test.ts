@@ -115,6 +115,11 @@ Deno.test("a module is registered once and owns only bakery migrations", () => {
   }
 });
 
+function readGrants(launch: string): string[] {
+  return [...launch.matchAll(/--allow-(?:fs-)?read=([^\s"']+)/g)]
+    .flatMap((match) => match[1]!.split(","));
+}
+
 Deno.test("the allow-read list in package.json agrees with the registry", () => {
   // This is the second copy of the same fact that rail B3 exists to remove. The
   // scripts still need a literal list because Deno takes flags, not imports, so
@@ -126,10 +131,7 @@ Deno.test("the allow-read list in package.json agrees with the registry", () => 
   for (const script of ["startup", "migrate"]) {
     const command = SERVER_PACKAGE.scripts[script];
     assert(command, `apps/server/package.json has no "${script}" script`);
-    const flags = command
-      .split(" ")
-      .filter((part) => part.startsWith("--allow-read="))
-      .flatMap((part) => part.slice("--allow-read=".length).split(","));
+    const flags = readGrants(command);
     const migrationFlags = flags
       .filter((flag) => flag.includes("/migrations"))
       .map((flag) => flag.replace(/\/$/, ""))
@@ -165,8 +167,7 @@ Deno.test("the compose migrate service can read every registered source", async 
   const compose = await Deno.readTextFile(`${root}infra/compose.yaml`);
   const migrate = /\n\s{2}migrate:\n([\s\S]*?)\n\s{2}[a-z-]+:\n/.exec(compose);
   assert(migrate, "infra/compose.yaml has no migrate service");
-  const flags = [...migrate[1]!.matchAll(/--allow-read=([^\s"']+)/g)]
-    .flatMap((match) => match[1]!.split(","))
+  const flags = readGrants(migrate[1]!)
     .filter((flag) => flag.includes("/migrations"))
     .map((flag) => flag.replace(/\/$/, ""));
   assert(

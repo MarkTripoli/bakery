@@ -31,8 +31,10 @@ export type ApiProblem = {
 export class ApiProblemError extends Error {
   override readonly name = "ApiProblemError";
 
-  constructor(readonly problem: ApiProblem) {
+  readonly problem: ApiProblem;
+  constructor(problem: ApiProblem) {
     super(`Bakery API request failed (${problem.status} ${problem.code})`);
+    this.problem = problem;
   }
 }
 
@@ -52,11 +54,15 @@ export type ApiTransportErrorKind =
 export class ApiTransportError extends Error {
   override readonly name = "ApiTransportError";
 
+  readonly kind: ApiTransportErrorKind;
+  readonly status?: number;
   constructor(
-    readonly kind: ApiTransportErrorKind,
-    readonly status?: number,
+    kind: ApiTransportErrorKind,
+    status?: number,
   ) {
     super(`Bakery API ${kind} error`);
+    this.kind = kind;
+    this.status = status;
   }
 }
 

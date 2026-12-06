@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import type { NativeOutputSink } from "./native-output.ts";
 import { runBoundedHarness } from "./harness-common.ts";
 import {
@@ -234,6 +235,6 @@ export async function runClaudeStructuredCall(
       usage: claudeCallUsage(record, state.totalCostUsd),
     };
   } finally {
-    await Deno.remove(config.root, { recursive: true }).catch(() => undefined);
+    await rm(config.root, { recursive: true }).catch(() => undefined);
   }
 }

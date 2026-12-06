@@ -1,4 +1,16 @@
-import { readFile } from "node:fs/promises";
+import {
+  chmod,
+  copyFile,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { isNotFound } from "@bakery/config/process";
 import { join } from "node:path";
 import { sessionEnvironment } from "./session-credential-file.ts";
 import { LARGE_INPUT_TOOL_NAME, offersLargeInputRead } from "./large-inputs.ts";
@@ -147,7 +159,6 @@ export type CodexHarnessOptions = {
   readonly readModelKey?: ReadModelKey;
   /** Configured output redaction secrets; also withheld from published patches. */
   readonly redactionSecrets?: readonly string[];
-  /** Test seam: absolute group-kill helper used when Deno.kill is not granted. */
   readonly groupKillExecutable?: string;
   /** Publishes artifacts for one assignment through the worker byte boundary. */
   readonly publishFor: (assignment: JobAssignment) => PublishArtifact;
@@ -199,12 +210,12 @@ function safeStateSegment(value: string | undefined): value is string {
 
 async function sweepCodexAttemptDirectories(stateDir: string): Promise<void> {
   const root = join(stateDir, "codex-harness");
-  await Deno.mkdir(root, { recursive: true, mode: 0o700 });
-  await Deno.chmod(root, 0o700);
-  for await (const entry of Deno.readDir(root)) {
-    await Deno.remove(join(root, entry.name), { recursive: true }).catch(
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  await chmod(root, 0o700);
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    await rm(join(root, entry.name), { recursive: true }).catch(
       (error) => {
-        if (!(error instanceof Deno.errors.NotFound)) throw error;
+        if (!isNotFound(error)) throw error;
       },
     );
   }
@@ -226,18 +237,18 @@ async function codexAttemptDirectory(
     }
     await sweepCodexAttemptDirectories(options.stateDir);
     root = join(options.stateDir, "codex-harness", assignment.attemptId);
-    await Deno.mkdir(root, { recursive: true, mode: 0o700 });
+    await mkdir(root, { recursive: true, mode: 0o700 });
   } else {
-    root = await Deno.makeTempDir({ prefix: "bakery-codex-harness-" });
+    root = await mkdtemp(join(tmpdir(), "bakery-codex-harness-"));
   }
   try {
-    await Deno.chmod(root, 0o700);
+    await chmod(root, 0o700);
     const codexHome = join(root, "codex");
-    await Deno.mkdir(codexHome, { recursive: true, mode: 0o700 });
-    await Deno.chmod(codexHome, 0o700);
+    await mkdir(codexHome, { recursive: true, mode: 0o700 });
+    await chmod(codexHome, 0o700);
     return { root, codexHome, home: await prepareHarnessHome(root) };
   } catch (error) {
-    await Deno.remove(root, { recursive: true }).catch(() => undefined);
+    await rm(root, { recursive: true }).catch(() => undefined);
     throw error;
   }
 }
@@ -247,26 +258,28 @@ async function prepareCodexAuth(
   sourceRoot: string,
   codexHome: string,
 ): Promise<void> {
-  const sourceInfo = await Deno.lstat(sourceRoot).catch((error) => {
-    if (error instanceof Deno.errors.NotFound) return undefined;
+  const sourceInfo = await lstat(sourceRoot).catch((error) => {
+    if (isNotFound(error)) return undefined;
     throw error;
   });
   if (!sourceInfo) throw new Error("CODEX_HARNESS_AUTH_UNAVAILABLE");
-  if (sourceInfo.isSymlink || !sourceInfo.isDirectory) {
+  if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
     throw new Error("CODEX_HARNESS_AUTH_SOURCE_INVALID");
   }
   const source = join(sourceRoot, CODEX_AUTH_FILE);
-  const info = await Deno.lstat(source).catch((error) => {
-    if (error instanceof Deno.errors.NotFound) return undefined;
+  const info = await lstat(source).catch((error) => {
+    if (isNotFound(error)) return undefined;
     throw error;
   });
   if (!info) throw new Error("CODEX_HARNESS_AUTH_UNAVAILABLE");
-  if (info.isSymlink || !info.isFile || info.size > MAX_CODEX_AUTH_BYTES) {
+  if (
+    info.isSymbolicLink() || !info.isFile() || info.size > MAX_CODEX_AUTH_BYTES
+  ) {
     throw new Error("CODEX_HARNESS_AUTH_FILE_INVALID");
   }
   const destination = join(codexHome, CODEX_AUTH_FILE);
-  await Deno.copyFile(source, destination);
-  await Deno.chmod(destination, 0o600);
+  await copyFile(source, destination);
+  await chmod(destination, 0o600);
 }
 
 async function executeCodexHarness(
@@ -514,7 +527,7 @@ async function executeCodexHarness(
       },
     };
   } finally {
-    await Deno.remove(dirs.root, { recursive: true }).catch(() => undefined);
+    await rm(dirs.root, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -592,7 +605,7 @@ async function executeCodexFreeform(
   try {
     const workDir = workspace ?? join(dirs.root, "work");
     if (workspace === undefined) {
-      await Deno.mkdir(workDir, { recursive: true, mode: 0o700 });
+      await mkdir(workDir, { recursive: true, mode: 0o700 });
     }
     const context = await prepareHarnessContext({
       assignment,
@@ -727,7 +740,7 @@ async function executeCodexFreeform(
     ) return harnessTeardownFault("CODEX", run.teardown);
     if (signal.aborted) return harnessCanceledOutcome(run.teardown);
     if (stop === undefined && run.timedOut) stop = "timeout";
-    const answerText = await Deno.readTextFile(answerPath).catch(() => "");
+    const answerText = await readFile(answerPath, "utf8").catch(() => "");
     if (stop === undefined && (run.code !== 0 || answerText.trim() === "")) {
       return codexHarnessFault(
         "CODEX_HARNESS_EXIT_NONZERO",
@@ -775,7 +788,7 @@ async function executeCodexFreeform(
     });
   } finally {
     await gateway?.close();
-    await Deno.remove(dirs.root, { recursive: true }).catch(() => undefined);
+    await rm(dirs.root, { recursive: true }).catch(() => undefined);
   }
 }
 
@@ -1050,10 +1063,10 @@ export function createCodexJudgeTransport(
         };
       }
       const workDir = join(dirs.root, "work");
-      await Deno.mkdir(workDir, { recursive: true, mode: 0o700 });
+      await mkdir(workDir, { recursive: true, mode: 0o700 });
       const schemaPath = join(dirs.root, "answer-schema.json");
       const answerPath = join(dirs.root, "answer.json");
-      await Deno.writeTextFile(schemaPath, JSON.stringify(call.answerSchema));
+      await writeFile(schemaPath, JSON.stringify(call.answerSchema));
       const stream: CodexJudgeStream = {
         threadId: null,
         inputTokens: null,
@@ -1138,7 +1151,7 @@ export function createCodexJudgeTransport(
           usage,
         };
       }
-      const text = await Deno.readTextFile(answerPath).catch(() => "");
+      const text = await readFile(answerPath, "utf8").catch(() => "");
       try {
         return { kind: "answered", answer: JSON.parse(text), usage };
       } catch {
@@ -1149,7 +1162,7 @@ export function createCodexJudgeTransport(
         };
       }
     } finally {
-      await Deno.remove(dirs.root, { recursive: true }).catch(() => undefined);
+      await rm(dirs.root, { recursive: true }).catch(() => undefined);
     }
   };
 }

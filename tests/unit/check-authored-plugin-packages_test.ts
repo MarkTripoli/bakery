@@ -17,7 +17,7 @@ import {
  */
 
 const KIT_DIGEST_PIN =
-  "1d04447e262b6cd3fe3956d999572922169df292aa0722adff5d91cad6f3eee2";
+  "cb8f7bfd71e3b645b7f0a8f34414ff9de7ed802759953209ab5c329cf9be39b1";
 
 function example(overrides: Record<string, string | undefined> = {}) {
   const files: Record<string, string> = {

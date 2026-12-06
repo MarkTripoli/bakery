@@ -1,7 +1,8 @@
+import process from "node:process";
 import { createTrustedRepositoryResolver } from "../src/modules/knowledge/trusted-repositories.ts";
 
 async function trustedRepositoryReadPermissions(): Promise<string> {
-  const encoded = Deno.env.get("BAKERY_TRUSTED_REPOSITORIES_JSON");
+  const encoded = process.env.BAKERY_TRUSTED_REPOSITORIES_JSON;
   if (encoded === undefined) return "";
   if (new TextEncoder().encode(encoded).byteLength > 64 * 1024) {
     throw new Error("TRUSTED_REPOSITORY_READ_PERMISSION_INVALID");
@@ -13,8 +14,6 @@ async function trustedRepositoryReadPermissions(): Promise<string> {
     !("entries" in config) || !Array.isArray(config.entries)
   ) throw new Error("TRUSTED_REPOSITORY_READ_PERMISSION_INVALID");
 
-  // The existing resolver owns mapping validation and digest authority. This
-  // helper only narrows its active paths to values safe in a Deno permission list.
   const resolver = createTrustedRepositoryResolver(config);
   const paths = new Set<string>();
   for (const entry of config.entries) {
@@ -45,5 +44,5 @@ try {
   if (permissions) console.log(permissions);
 } catch {
   console.error("TRUSTED_REPOSITORY_READ_PERMISSION_INVALID");
-  Deno.exit(1);
+  process.exit(1);
 }

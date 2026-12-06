@@ -1,4 +1,22 @@
+import {
+  Command,
+  type CommandOutput,
+  type CommandStatus,
+  isNotFound,
+  type SpawnedChild,
+} from "@bakery/config/process";
+import {
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rmdir,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import process from "node:process";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import type {
   JobAssignment,
@@ -350,6 +368,65 @@ type NativeTiming = {
   readonly probeIntervalMs: number;
 };
 
+type FileFacts = {
+  readonly isFile: boolean;
+  readonly isDirectory: boolean;
+  readonly isSymlink: boolean;
+  readonly dev: number;
+  readonly ino: number;
+  readonly uid: number;
+  readonly mode: number;
+  readonly nlink: number;
+};
+
+type DirectoryEntry = {
+  readonly name: string;
+  readonly isFile: boolean;
+  readonly isDirectory: boolean;
+  readonly isSymlink: boolean;
+};
+
+async function lstatFacts(path: string): Promise<FileFacts> {
+  const info = await lstat(path);
+  return {
+    isFile: info.isFile(),
+    isDirectory: info.isDirectory(),
+    isSymlink: info.isSymbolicLink(),
+    dev: info.dev,
+    ino: info.ino,
+    uid: info.uid,
+    mode: info.mode,
+    nlink: info.nlink,
+  };
+}
+
+async function* readDirEntries(path: string): AsyncGenerator<DirectoryEntry> {
+  for (const entry of await readdir(path, { withFileTypes: true })) {
+    yield {
+      name: entry.name,
+      isFile: entry.isFile(),
+      isDirectory: entry.isDirectory(),
+      isSymlink: entry.isSymbolicLink(),
+    };
+  }
+}
+
+async function removeEntry(path: string): Promise<void> {
+  const info = await lstat(path);
+  await (info.isDirectory() ? rmdir(path) : unlink(path));
+}
+
+const readTextFile = (path: string): Promise<string> => readFile(path, "utf8");
+
+const writeTextFile = (path: string, value: string): Promise<void> =>
+  writeFile(path, value);
+
+function nativeEvalArgs(body: string): string[] {
+  return process.versions.deno === undefined
+    ? ["-e", `(async () => {\n${body}\n})();`]
+    : ["eval", body];
+}
+
 const NATIVE_SANDBOX_EXECUTABLE = "/usr/bin/bwrap";
 const NATIVE_RUNTIME_DEPENDENCY_TOOL = "/usr/bin/ldd";
 const NATIVE_RUNTIME_TOOL_EXECUTABLES = [
@@ -416,7 +493,7 @@ export const SESSION_CLI_PATH = "/opt/bakery/bin/bakery";
 let sessionCliPresent: boolean | undefined;
 async function sessionCliAvailable(): Promise<boolean> {
   if (sessionCliPresent !== undefined) return sessionCliPresent;
-  const info = await Deno.lstat(SESSION_CLI_PATH).catch(() => null);
+  const info = await lstatFacts(SESSION_CLI_PATH).catch(() => null);
   sessionCliPresent = info !== null && info.isFile && !info.isSymlink;
   return sessionCliPresent;
 }
@@ -445,11 +522,11 @@ const UUID =
 const IMMUTABLE_VERSION_UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA256 = /^[0-9a-f]{64}$/;
-const NATIVE_ACTION_SCRIPT = "Deno.exit(0);";
+const NATIVE_ACTION_SCRIPT = "process.exit(0);";
 const NATIVE_PROBE_SCRIPT = [
-  "const ownerPid = Deno.ppid;",
+  "const ownerPid = process.ppid;",
   "const ownerWatch = setInterval(() => {",
-  "  if (Deno.ppid !== ownerPid) Deno.exit(125);",
+  "  if (process.ppid !== ownerPid) process.exit(125);",
   "}, 25);",
   "await new Promise(() => undefined);",
 ].join("\n");
@@ -487,8 +564,8 @@ const DEFAULT_NATIVE_ACTIONS: readonly NativeActionDefinition[] = Object.freeze(
   NATIVE_ACTIONS.filter((action) => action !== "repository.inspect").map(
     (action) => ({
       action,
-      executable: Deno.execPath(),
-      args: ["eval", NATIVE_ACTION_SCRIPT],
+      executable: process.execPath,
+      args: nativeEvalArgs(NATIVE_ACTION_SCRIPT),
     }),
   ),
 );
@@ -580,8 +657,8 @@ async function canonicalNativePath(
   code: string,
 ): Promise<NativePathIdentity> {
   try {
-    const realPath = await Deno.realPath(path);
-    const info = await Deno.lstat(realPath);
+    const realPath = await realpath(path);
+    const info = await lstatFacts(realPath);
     if (
       info.isSymlink || (!info.isFile && !info.isDirectory) ||
       info.dev === null || info.ino === null
@@ -606,8 +683,8 @@ async function canonicalNativeSecretRoot(
 ): Promise<NativeSecretRoot> {
   const normalized = absolutePath(path, "NATIVE_SECRET_ROOT_INVALID");
   try {
-    const realPath = await Deno.realPath(normalized);
-    const info = await Deno.lstat(realPath);
+    const realPath = await realpath(normalized);
+    const info = await lstatFacts(realPath);
     if (
       info.isSymlink || (!info.isFile && !info.isDirectory) ||
       info.dev === null || info.ino === null
@@ -619,7 +696,7 @@ async function canonicalNativeSecretRoot(
       isStateDir,
     };
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) {
+    if (!(isNotFound(error))) {
       throw new NativeExecutorError("NATIVE_SECRET_ROOT_INVALID");
     }
   }
@@ -634,7 +711,7 @@ async function canonicalNativeSecretRoot(
     suffix.unshift(basename(current));
     current = parent;
     try {
-      const realParent = await Deno.realPath(current);
+      const realParent = await realpath(current);
       return {
         path: join(realParent, ...suffix),
         identity: null,
@@ -642,7 +719,7 @@ async function canonicalNativeSecretRoot(
         isStateDir,
       };
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound)) {
+      if (!(isNotFound(error))) {
         throw new NativeExecutorError("NATIVE_SECRET_ROOT_INVALID");
       }
     }
@@ -671,13 +748,13 @@ function assertNativeMountsDoNotOverlapSecrets(
 async function nativeRuntimeDependencies(
   executable: string,
 ): Promise<string[]> {
-  let result: Deno.CommandOutput;
+  let result: CommandOutput;
   try {
     const dependencyTool = await canonicalNativePath(
       NATIVE_RUNTIME_DEPENDENCY_TOOL,
       "NATIVE_RUNTIME_CLOSURE_UNAVAILABLE",
     );
-    result = await new Deno.Command(dependencyTool.path, {
+    result = await new Command(dependencyTool.path, {
       args: [executable],
       clearEnv: true,
       stdout: "piped",
@@ -782,7 +859,7 @@ async function prepareNativeRuntime(
   };
 
   const executablePaths = [
-    Deno.execPath(),
+    process.execPath,
     ...NATIVE_RUNTIME_TOOL_EXECUTABLES,
     ...actions.map((definition) => definition.executable),
   ];
@@ -821,8 +898,8 @@ async function prepareNativeRuntime(
   );
   const probeExecutable = actionExecutables.get("/usr/bin/true") ??
     await addExecutable("/usr/bin/true");
-  const denoExecutable = actionExecutables.get(Deno.execPath()) ??
-    await addExecutable(Deno.execPath());
+  const denoExecutable = actionExecutables.get(process.execPath) ??
+    await addExecutable(process.execPath);
   return {
     mounts: runtimeMounts,
     probeExecutable,
@@ -917,8 +994,7 @@ function actionSandboxSpec(
 
 function nativeBootstrapArgs(spec: NativeSandboxSpec): string[] {
   return [
-    "eval",
-    NATIVE_BOOTSTRAP,
+    ...nativeEvalArgs(NATIVE_BOOTSTRAP),
     JSON.stringify({
       ...spec,
       sandboxArgs: nativeSandboxArguments(spec),
@@ -939,7 +1015,7 @@ async function probeNativeSandbox(
     if (bubblewrap.directory) {
       throw new NativeExecutorError("NATIVE_SANDBOX_UNAVAILABLE");
     }
-    const result = await new Deno.Command(bubblewrap.path, {
+    const result = await new Command(bubblewrap.path, {
       args: nativeSandboxArguments({
         executable: runtime.probeExecutable,
         args: [],
@@ -1073,9 +1149,9 @@ async function lstatDirectoryOrMissing(
 ): Promise<StatLike | null> {
   let info: StatLike;
   try {
-    info = await Deno.lstat(path) as unknown as StatLike;
+    info = await lstatFacts(path);
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return null;
+    if (isNotFound(error)) return null;
     throw new NativeExecutorError("NATIVE_CGROUP_UNAVAILABLE");
   }
   if (info.isDirectory !== true || info.isSymlink === true) {
@@ -1092,7 +1168,7 @@ async function lstatDirectory(path: string): Promise<StatLike> {
 
 async function readRequired(path: string, code: string): Promise<string> {
   try {
-    return await Deno.readTextFile(path);
+    return await readTextFile(path);
   } catch {
     throw new NativeExecutorError(code);
   }
@@ -1100,7 +1176,7 @@ async function readRequired(path: string, code: string): Promise<string> {
 
 async function requireFile(path: string, code: string): Promise<void> {
   try {
-    const info = await Deno.lstat(path);
+    const info = await lstatFacts(path);
     if (info.isFile !== true || info.isSymlink === true) throw new Error();
   } catch {
     throw new NativeExecutorError(code);
@@ -1116,7 +1192,7 @@ async function writeCgroupFile(
 ): Promise<void> {
   try {
     await hooks?.beforeCgroupWrite?.(operation, path);
-    await Deno.writeTextFile(path, value);
+    await writeTextFile(path, value);
   } catch {
     throw new NativeExecutorError(failureCode, true);
   }
@@ -1141,7 +1217,7 @@ async function waitForEmpty(
     let populated: boolean;
     try {
       populated = parsePopulated(
-        await Deno.readTextFile(`${path}/cgroup.events`),
+        await readTextFile(`${path}/cgroup.events`),
       );
     } catch {
       throw new NativeExecutorError(failureCode, true);
@@ -1168,16 +1244,16 @@ async function probeCgroupRoot(
     throw new NativeExecutorError("NATIVE_CGROUP_UNAVAILABLE");
   }
   const probe = `${root}/${NATIVE_BOUNDARY_PREFIX}probe-${crypto.randomUUID()}`;
-  let child: Deno.ChildProcess | undefined;
-  let statusPromise: Promise<Deno.CommandStatus> | undefined;
+  let child: SpawnedChild | undefined;
+  let statusPromise: Promise<CommandStatus> | undefined;
   let failure: unknown = null;
   try {
-    await Deno.mkdir(probe);
+    await mkdir(probe);
     await readRequired(`${probe}/cgroup.events`, "NATIVE_CGROUP_UNAVAILABLE");
     await readRequired(`${probe}/cgroup.procs`, "NATIVE_CGROUP_UNAVAILABLE");
     await requireFile(`${probe}/cgroup.kill`, "NATIVE_CGROUP_UNAVAILABLE");
-    child = new Deno.Command(Deno.execPath(), {
-      args: ["eval", NATIVE_PROBE_SCRIPT],
+    child = new Command(process.execPath, {
+      args: nativeEvalArgs(NATIVE_PROBE_SCRIPT),
       clearEnv: true,
       env: NATIVE_ENVIRONMENT,
       stdout: "null",
@@ -1225,9 +1301,9 @@ async function probeCgroupRoot(
       }
     }
     try {
-      await Deno.remove(probe);
+      await removeEntry(probe);
     } catch (error) {
-      if (!(error instanceof Deno.errors.NotFound) && !failure) {
+      if (!(isNotFound(error)) && !failure) {
         failure = new NativeExecutorError("NATIVE_CGROUP_UNAVAILABLE");
       }
     }
@@ -1248,9 +1324,9 @@ function boundaryFilePath(stateDir: string, boundaryId: string): string {
 
 async function removeIfPresent(path: string): Promise<void> {
   try {
-    await Deno.remove(path);
+    await removeEntry(path);
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) throw error;
+    if (!(isNotFound(error))) throw error;
   }
 }
 
@@ -1372,9 +1448,9 @@ async function cleanBoundary(
     throw new NativeExecutorError("NATIVE_CGROUP_CLEANUP_FAILED", true);
   }
   try {
-    await Deno.remove(current.cgroupPath);
+    await removeEntry(current.cgroupPath);
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) {
+    if (!(isNotFound(error))) {
       throw new NativeExecutorError("NATIVE_CGROUP_CLEANUP_FAILED", true);
     }
   }
@@ -1414,9 +1490,9 @@ async function cleanUnownedCgroup(
   );
   await waitForEmpty(path, timing, "NATIVE_CGROUP_CLEANUP_FAILED");
   try {
-    await Deno.remove(path);
+    await removeEntry(path);
   } catch (error) {
-    if (!(error instanceof Deno.errors.NotFound)) {
+    if (!(isNotFound(error))) {
       throw new NativeExecutorError("NATIVE_CGROUP_CLEANUP_FAILED", true);
     }
   }
@@ -1425,7 +1501,7 @@ async function cleanUnownedCgroup(
   }
 }
 
-function nativeMode(info: Deno.FileInfo): number {
+function nativeMode(info: FileFacts): number {
   if (info.mode === null) {
     throw new NativeExecutorError("PREPARED_SKILL_ROOT_OS_UNSUPPORTED");
   }
@@ -1442,7 +1518,7 @@ function exactPreparedOwner(
   value: unknown,
   root: PreparedSkillRoot,
   copyId: string,
-  cacheRoot: Deno.FileInfo,
+  cacheRoot: FileFacts,
   uid: number,
 ): boolean {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -1469,15 +1545,15 @@ async function validatePrivateSkillTree(
   path: string,
   uid: number,
 ): Promise<{ dev: string; ino: string }> {
-  const root = await Deno.lstat(path);
+  const root = await lstatFacts(path);
   if (
     !root.isDirectory || root.isSymlink || root.uid !== uid ||
     nativeMode(root) !== PRIVATE_DIRECTORY_MODE
   ) throw new NativeExecutorError("PREPARED_SKILL_ROOT_INVALID");
   const visit = async (directory: string): Promise<void> => {
-    for await (const entry of Deno.readDir(directory)) {
+    for await (const entry of readDirEntries(directory)) {
       const child = join(directory, entry.name);
-      const info = await Deno.lstat(child);
+      const info = await lstatFacts(child);
       if (info.isSymlink || info.uid !== uid) {
         throw new NativeExecutorError("PREPARED_SKILL_ROOT_INVALID");
       }
@@ -1529,17 +1605,17 @@ export async function serializePreparedSkillRoots(
     owner.fence !== String(assignment.fence)
   ) throw new NativeExecutorError("PREPARED_SKILL_ROOT_IDENTITY_MISMATCH");
 
-  const uid = Deno.uid();
+  const uid = process.getuid?.() ?? null;
   if (uid === null) {
     throw new NativeExecutorError("PREPARED_SKILL_ROOT_OS_UNSUPPORTED");
   }
   const configuredCacheRoot = join(stateDir, SKILL_CACHE_DIRECTORY);
-  const configuredRootInfo = await Deno.lstat(configuredCacheRoot);
+  const configuredRootInfo = await lstatFacts(configuredCacheRoot);
   if (configuredRootInfo.isSymlink) {
     throw new NativeExecutorError("PREPARED_SKILL_ROOT_INVALID");
   }
-  const cacheRootPath = await Deno.realPath(configuredCacheRoot);
-  const cacheRoot = await Deno.lstat(cacheRootPath);
+  const cacheRootPath = await realpath(configuredCacheRoot);
+  const cacheRoot = await lstatFacts(cacheRootPath);
   if (
     !cacheRoot.isDirectory || cacheRoot.isSymlink || cacheRoot.uid !== uid ||
     nativeMode(cacheRoot) !== PRIVATE_DIRECTORY_MODE
@@ -1576,18 +1652,18 @@ export async function serializePreparedSkillRoots(
     if (
       !UUID.test(copyId) || dirname(copyPath) !== expectedParent ||
       !isBelow(expectedParent, root.rootPath) || roots.has(root.rootPath) ||
-      await Deno.realPath(root.rootPath) !== root.rootPath
+      await realpath(root.rootPath) !== root.rootPath
     ) throw new NativeExecutorError("PREPARED_SKILL_ROOT_INVALID");
 
     const ownerPath = join(copyPath, "owner.json");
-    const ownerInfo = await Deno.lstat(ownerPath);
+    const ownerInfo = await lstatFacts(ownerPath);
     if (
       !ownerInfo.isFile || ownerInfo.isSymlink || ownerInfo.uid !== uid ||
       nativeMode(ownerInfo) !== 0o600 || ownerInfo.nlink !== 1
     ) throw new NativeExecutorError("PREPARED_SKILL_ROOT_INVALID");
     let ownerRecord: unknown;
     try {
-      ownerRecord = JSON.parse(await Deno.readTextFile(ownerPath));
+      ownerRecord = JSON.parse(await readTextFile(ownerPath));
     } catch {
       throw new NativeExecutorError("PREPARED_SKILL_ROOT_INVALID");
     }
@@ -1612,7 +1688,7 @@ export async function serializePreparedSkillRoots(
     if (!isBelow(root.rootPath, entryPath)) {
       throw new NativeExecutorError("PREPARED_SKILL_ROOT_INVALID");
     }
-    const entry = await Deno.lstat(entryPath);
+    const entry = await lstatFacts(entryPath);
     if (
       !entry.isFile || entry.isSymlink || entry.uid !== uid ||
       !PRIVATE_FILE_MODES.has(nativeMode(entry)) || entry.nlink !== 1
@@ -1633,57 +1709,66 @@ export async function serializePreparedSkillRoots(
 }
 
 const NATIVE_BOOTSTRAP = `
-const sandbox = JSON.parse(Deno.args[0]);
-const ownerPid = Deno.ppid;
+const sandbox = JSON.parse(process.argv.at(-1));
+const ownerPid = process.ppid;
 const ownerWatch = setInterval(() => {
-  if (Deno.ppid !== ownerPid) Deno.exit(125);
+  if (process.ppid !== ownerPid) process.exit(125);
 }, 25);
-const gate = new Uint8Array(1);
-const read = await Deno.stdin.read(gate);
-if (read === null) {
+const input = process.stdin[Symbol.asyncIterator]();
+const gate = await input.next();
+if (gate.done) {
   clearInterval(ownerWatch);
-  Deno.exit(125);
+  process.exit(125);
 }
-const child = new Deno.Command("${NATIVE_SANDBOX_EXECUTABLE}", {
-  args: sandbox.sandboxArgs,
-  clearEnv: true,
+const { spawn } = await import("node:child_process");
+const { constants } = await import("node:os");
+const child = spawn("${NATIVE_SANDBOX_EXECUTABLE}", sandbox.sandboxArgs, {
   env: sandbox.environment,
-  stdin: sandbox.forwardStdin ? "piped" : "null",
-  stdout: "piped",
-  stderr: "piped",
-}).spawn();
-async function forward(source, target) {
-  for await (const chunk of source) {
-    let offset = 0;
-    while (offset < chunk.length) {
-      offset += await target.write(chunk.subarray(offset));
-    }
-  }
+  stdio: [sandbox.forwardStdin ? "pipe" : "ignore", "pipe", "pipe"],
+});
+function forward(source, target) {
+  return new Promise((resolve) => {
+    source.on("data", (chunk) => {
+      if (!target.write(chunk)) {
+        source.pause();
+        target.once("drain", () => source.resume());
+      }
+    });
+    source.once("end", resolve);
+    source.once("close", resolve);
+  });
+}
+function writeChunk(chunk) {
+  return new Promise((resolve, reject) => {
+    child.stdin.write(chunk, (error) => error ? reject(error) : resolve());
+  });
 }
 async function forwardInput() {
-  const writer = child.stdin.getWriter();
-  const buffer = new Uint8Array(64 * 1024);
   try {
+    if (gate.value.length > 1) await writeChunk(gate.value.subarray(1));
     while (true) {
-      const read = await Deno.stdin.read(buffer);
-      if (read === null) break;
-      let offset = 0;
-      while (offset < read) {
-        offset += await writer.write(buffer.subarray(offset, read));
-      }
+      const next = await input.next();
+      if (next.done) break;
+      await writeChunk(next.value);
     }
   } finally {
-    await writer.close();
+    child.stdin.end();
   }
 }
-const [status] = await Promise.all([
-  child.status,
-  forward(child.stdout, Deno.stdout),
-  forward(child.stderr, Deno.stderr),
+const [exit] = await Promise.all([
+  new Promise((resolve) => {
+    child.once("close", (code, signal) => resolve({ code, signal }));
+  }),
+  forward(child.stdout, process.stdout),
+  forward(child.stderr, process.stderr),
   sandbox.forwardStdin ? forwardInput() : Promise.resolve(),
 ]);
 clearInterval(ownerWatch);
-Deno.exit(status.success ? 0 : (status.code ?? 1));
+process.exit(
+  exit.signal === null
+    ? (exit.code ?? 1)
+    : 128 + (constants.signals[exit.signal] ?? 0),
+);
 `;
 
 export const NATIVE_SUPPORTED_ACTIONS = NATIVE_ACTIONS;
@@ -1752,7 +1837,7 @@ export function createNativeExecutor(
       cgroupPath: identityPath(root, boundaryId),
       sidecarPath: boundaryFilePath(sidecarDirectory, boundaryId),
     };
-    let child: Deno.ChildProcess | undefined;
+    let child: SpawnedChild | undefined;
     let attached = false;
     let created = false;
     let persisted = false;
@@ -1788,7 +1873,7 @@ export function createNativeExecutor(
       validateIdentity(identity, root, sidecarDirectory);
       await writeJsonAtomically(identity.sidecarPath, identity);
       persisted = true;
-      await Deno.mkdir(identity.cgroupPath);
+      await mkdir(identity.cgroupPath);
       created = true;
       const info = await lstatDirectory(identity.cgroupPath);
       identity = {
@@ -1808,12 +1893,12 @@ export function createNativeExecutor(
           `${identity.cgroupPath}/${file}`,
           "NATIVE_CGROUP_LIMIT_UNAVAILABLE",
         );
-        await Deno.writeTextFile(
+        await writeTextFile(
           `${identity.cgroupPath}/${file}`,
           `${value}\n`,
         );
         if (
-          (await Deno.readTextFile(`${identity.cgroupPath}/${file}`)).trim() !==
+          (await readTextFile(`${identity.cgroupPath}/${file}`)).trim() !==
             String(value)
         ) throw new NativeExecutorError("NATIVE_CGROUP_LIMIT_UNAVAILABLE");
       }
@@ -1859,7 +1944,7 @@ export function createNativeExecutor(
         throw new NativeExecutorError("INSPECTION_SOURCE_DIRECTORY_INVALID");
       }
       if (
-        await Deno.realPath(loaded.sourceDirectory) !==
+        await realpath(loaded.sourceDirectory) !==
           inspectionSourceDirectory
       ) {
         throw new NativeExecutorError("INSPECTION_SOURCE_DIRECTORY_INVALID");
@@ -1885,7 +1970,7 @@ export function createNativeExecutor(
         environment: Object.freeze({ DENO_DIR: "/tmp/deno-cache" }),
         forwardStdin: true,
       };
-      child = new Deno.Command(Deno.execPath(), {
+      child = new Command(process.execPath, {
         args: nativeBootstrapArgs(inspectionSandbox),
         clearEnv: true,
         env: NATIVE_ENVIRONMENT,
@@ -2008,7 +2093,7 @@ export function createNativeExecutor(
     await ensurePrivateDirectory(sidecarDirectory);
     await probeCgroupRoot(root, hooks, timing.probeIntervalMs);
     const claimedBoundaries = new Set<string>();
-    for await (const entry of Deno.readDir(sidecarDirectory)) {
+    for await (const entry of readDirEntries(sidecarDirectory)) {
       if (entry.isFile && BOUNDARY_SIDECAR_TEMP.test(entry.name)) {
         await removeIfPresent(`${sidecarDirectory}/${entry.name}`);
         continue;
@@ -2063,7 +2148,7 @@ export function createNativeExecutor(
       }
     }
 
-    for await (const entry of Deno.readDir(root)) {
+    for await (const entry of readDirEntries(root)) {
       if (!entry.isDirectory || entry.isSymlink) continue;
       const probeMatch = PROBE_DIRECTORY.exec(entry.name);
       if (probeMatch) {
@@ -2095,7 +2180,7 @@ export function createNativeExecutor(
         false,
       );
     }
-    for await (const entry of Deno.readDir(sidecarDirectory)) {
+    for await (const entry of readDirEntries(sidecarDirectory)) {
       if (
         entry.isDirectory && !entry.isSymlink &&
         /^bakery-native-[0-9a-f-]{36}-source$/i.test(entry.name)
@@ -2241,7 +2326,7 @@ export function createNativeExecutor(
 
       let boundaryCreated = false;
       try {
-        await Deno.mkdir(cgroupPath);
+        await mkdir(cgroupPath);
         boundaryCreated = true;
         await hooks?.afterCgroupCreated?.(cgroupPath);
         const stat = await lstatDirectory(cgroupPath);
@@ -2276,7 +2361,7 @@ export function createNativeExecutor(
         throw new NativeExecutorError("NATIVE_CGROUP_IDENTITY_PERSIST_FAILED");
       }
 
-      let child: Deno.ChildProcess;
+      let child: SpawnedChild;
       try {
         const currentSkillRoots = await serializePreparedSkillRoots(
           stateDir,
@@ -2309,7 +2394,7 @@ export function createNativeExecutor(
           currentRuntime.mounts,
           sessionCli,
         );
-        child = new Deno.Command(Deno.execPath(), {
+        child = new Command(process.execPath, {
           args: nativeBootstrapArgs(sandbox),
           clearEnv: true,
           env: NATIVE_ENVIRONMENT,

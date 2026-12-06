@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { z } from "zod";
 import { submitUntilAccepted } from "./helpers/api-retry.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 const enabled = process.env.BAKERY_REAL_API === "1";
 const ADMIN_EMAIL = process.env.BAKERY_REAL_EMAIL?.trim().toLowerCase() ||
@@ -29,18 +29,7 @@ const helper = (name: string) =>
   fileURLToPath(new URL(`../../../tests/helpers/${name}.ts`, import.meta.url));
 
 function deno(file: string, args: string[], env: Record<string, string> = {}) {
-  const output = execFileSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-read",
-    "--allow-net",
-    helper(file),
-    ...args,
-  ], {
-    env: { ...process.env, ...env },
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const output = runScript(helper(file), [...args], { env: env });
   return JSON.parse(output.trim().split("\n").at(-1) ?? "null") as unknown;
 }
 

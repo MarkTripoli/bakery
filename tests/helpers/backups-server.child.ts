@@ -1,6 +1,7 @@
 import process from "node:process";
 import { authTestOrigin } from "./auth.ts";
 import { openBackupSettingsFixture } from "./backup-settings.ts";
+import { serveFetch } from "./fetch-server.ts";
 
 const backupName = "20261121T030000Z-0b6c1f7e";
 const o = await openBackupSettingsFixture();
@@ -31,17 +32,17 @@ async function control(request: Request): Promise<Response> {
   return Response.json({ error: "not found" }, { status: 404 });
 }
 
-const api = Deno.serve(
-  { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+const api = await serveFetch(
+  { hostname: "127.0.0.1", port: 0 },
   (request, info) => o.f.app.fetch(request, { remoteAddr: info.remoteAddr }),
 );
-const controller = Deno.serve(
-  { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+const controller = await serveFetch(
+  { hostname: "127.0.0.1", port: 0 },
   control,
 );
 console.log(JSON.stringify({
-  apiUrl: `http://127.0.0.1:${api.addr.port}`,
-  controlUrl: `http://127.0.0.1:${controller.addr.port}`,
+  apiUrl: `http://127.0.0.1:${api.port}`,
+  controlUrl: `http://127.0.0.1:${controller.port}`,
   publicOrigin: authTestOrigin,
   adminCookie: o.f.adminCookie,
   developerCookie: o.f.developerCookie,

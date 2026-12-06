@@ -26,6 +26,10 @@
  * browser lane) it signs in as that Admin instead of seeding one. It runs
  * until stdin closes or SIGTERM, then removes what it seeded.
  */
+import process from "node:process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   createFakeGitHubApp,
   fakeAppKey,
@@ -36,10 +40,11 @@ import { clearGitHubAppRegistrations } from "./github-app-registration.ts";
 import { openSharedAdminFixture } from "./installation-settings.ts";
 import { authTestOrigin } from "./auth.ts";
 import { createInstallationTokenBroker } from "../../apps/server/src/modules/integrations/token-broker.ts";
+import { serveFetch } from "./fetch-server.ts";
 
-const directory = await Deno.makeTempDir({ prefix: "bakery-github-connect-" });
+const directory = await mkdtemp(join(tmpdir(), "bakery-github-connect-"));
 const file = `${directory}/key`;
-await Deno.writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
+await writeFile(file, crypto.getRandomValues(new Uint8Array(32)), {
   mode: 0o600,
 });
 const secretsKey = { file, keyId: "github-connect-browser-key-v1" };
@@ -111,35 +116,30 @@ async function control(request: Request): Promise<Response> {
   return Response.json({ error: "not found" }, { status: 404 });
 }
 
-const api = Deno.serve(
-  { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+const api = await serveFetch(
+  { hostname: "127.0.0.1", port: 0 },
   (request, info) =>
     fixture.app.fetch(request, { remoteAddr: info.remoteAddr }),
 );
-const controller = Deno.serve(
-  { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+const controller = await serveFetch(
+  { hostname: "127.0.0.1", port: 0 },
   control,
 );
 console.log(JSON.stringify({
-  apiUrl: `http://127.0.0.1:${api.addr.port}`,
-  controlUrl: `http://127.0.0.1:${controller.addr.port}`,
+  apiUrl: `http://127.0.0.1:${api.port}`,
+  controlUrl: `http://127.0.0.1:${controller.port}`,
   publicOrigin: authTestOrigin,
   adminCookie: fixture.adminCookie,
   organizationId: fixture.organizationId,
 }));
 const stop = Promise.withResolvers<void>();
-Deno.addSignalListener("SIGTERM", () => stop.resolve());
-Deno.addSignalListener("SIGINT", () => stop.resolve());
+process.once("SIGTERM", () => stop.resolve());
+process.once("SIGINT", () => stop.resolve());
+process.stdin.on("end", () => stop.resolve());
+process.stdin.on("close", () => stop.resolve());
+process.stdin.resume();
 try {
-  await Promise.race([
-    (async () => {
-      const buffer = new Uint8Array(1);
-      while (await Deno.stdin.read(buffer) !== null) {
-        // Keep serving until the spec closes stdin.
-      }
-    })(),
-    stop.promise,
-  ]);
+  await stop.promise;
 } finally {
   await api.shutdown();
   await controller.shutdown();
@@ -147,6 +147,6 @@ try {
     await clearGitHubAppRegistrations(fixture);
   } finally {
     await fixture.finish();
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
   }
 }

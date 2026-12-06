@@ -1,4 +1,9 @@
 import {
+  isNotFound,
+  isPermissionDenied,
+  type SpawnedChild,
+} from "@bakery/config/process";
+import {
   CHECK_OBSERVATION_MAX_ITEMS,
   CHECK_REVISION_PATTERN,
   type CheckReason,
@@ -188,7 +193,7 @@ export type CheckExecutorOptions = {
   readonly credentialPaths?: readonly string[];
   /** Test seam: overrides of the code-owned limits. */
   readonly limits?: Partial<CheckRunnerLimits>;
-  /** Test seam: absolute group-kill helper used when Deno.kill is not granted. */
+  /** Test seam: absolute group-kill helper used when a direct group kill is refused. */
   readonly groupKillExecutable?: string;
   /**
    * Reads the attempt's pinned inputs, when the caller has a worker client.
@@ -202,8 +207,7 @@ export type CheckExecutorOptions = {
     proof: AttemptProof,
   ) => Promise<AttemptContextSlice>;
   /**
-   * Test seam: the signal-a-group call itself. The real default is Deno.kill,
-   * which the unit lane cannot be granted, so a test that asserts what happens
+   * Test seam: the signal-a-group call itself. A test that asserts what happens
    * when the group cannot be signalled must inject that failure rather than
    * relying on the runner to forbid the syscall. See {@link signalProcessGroup}.
    */
@@ -337,7 +341,10 @@ class TailBuffer {
   #size = 0;
   #truncated = false;
 
-  constructor(private readonly limit: number) {}
+  private readonly limit: number;
+  constructor(limit: number) {
+    this.limit = limit;
+  }
 
   push(chunk: Uint8Array): void {
     this.#chunks.push(chunk);
@@ -424,7 +431,7 @@ async function settleWithin(
  */
 async function runCommand(options: CommandOptions): Promise<CommandRun> {
   const startedAt = performance.now();
-  let child: Deno.ChildProcess;
+  let child: SpawnedChild;
   try {
     child = await spawnHarnessProcess({
       executable: options.argv[0]!,
@@ -433,10 +440,9 @@ async function runCommand(options: CommandOptions): Promise<CommandRun> {
       environment: options.environment,
     });
   } catch (error) {
-    if (
-      error instanceof Deno.errors.NotFound ||
-      error instanceof Deno.errors.PermissionDenied
-    ) return { kind: "not_started" };
+    if (isNotFound(error) || isPermissionDenied(error)) {
+      return { kind: "not_started" };
+    }
     throw error;
   }
   // The checked command never reads input.

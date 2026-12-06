@@ -1,4 +1,5 @@
 import { NativeOutputCapture } from "../../apps/worker/src/native-output.ts";
+import { serveApp } from "./serve-app.ts";
 import {
   openRepositoryInspectionHarness,
   readInspectionAssignment,
@@ -1108,14 +1109,10 @@ export function archiveRecoveryTests(
         assertEquals(reset.resumeAfter, "70");
         assertEquals(reset.batches, []);
         assertEquals(reset.stream.segments, archived.stream.segments);
-        const server = Deno.serve({
-          hostname: "127.0.0.1",
-          port: 0,
-          onListen: () => {},
-        }, (request) => restarted.app.fetch(request));
+        const server = await serveApp(restarted.app);
         try {
           const socket = await connectWebSocket(
-            `ws://127.0.0.1:${server.addr.port}/v1/events?organizationId=${fixture.organizationId}`,
+            `ws://127.0.0.1:${server.port}/v1/events?organizationId=${fixture.organizationId}`,
             {
               headers: { cookie: fixture.adminCookie, origin: authTestOrigin },
             },

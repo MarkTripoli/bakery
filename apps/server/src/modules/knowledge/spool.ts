@@ -28,8 +28,11 @@ import { lstat, mkdir, open, rm } from "node:fs/promises";
 
 /** The spool could not be used; the caller reports `sandbox-unavailable`. */
 export class SpoolUnavailableError extends Error {
-  constructor(readonly reason: "missing" | "unwritable" | "no-space") {
+  readonly reason: "missing" | "unwritable" | "no-space";
+  constructor(reason: "missing" | "unwritable" | "no-space") {
     super(`PROBE_SPOOL_${reason.toUpperCase()}`);
+    this.reason = reason;
+
     this.name = "SpoolUnavailableError";
   }
 }

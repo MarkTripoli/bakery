@@ -174,8 +174,10 @@ const deadline = (signal: AbortSignal) =>
   AbortSignal.any([signal, AbortSignal.timeout(PROVIDER_DEADLINE_MS)]);
 
 export class ConnectRefused extends Error {
-  constructor(readonly refusal: ConnectRefusal) {
+  readonly refusal: ConnectRefusal;
+  constructor(refusal: ConnectRefusal) {
     super(`connect refused: ${refusal}`);
+    this.refusal = refusal;
   }
 }
 

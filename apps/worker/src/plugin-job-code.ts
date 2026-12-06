@@ -1,3 +1,6 @@
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 /**
  * Writes a plugin job's code to disk for a contained runtime (#29, B14.02).
  *
@@ -18,8 +21,10 @@ export const PLUGIN_CODE_MAX_BYTES = 8 * 1024 * 1024;
 const MAX_PATH_CHARS = 500;
 
 export class PluginCodeError extends Error {
-  constructor(readonly reason: string) {
+  readonly reason: string;
+  constructor(reason: string) {
     super(`PLUGIN_CODE_${reason.toUpperCase()}`);
+    this.reason = reason;
   }
 }
 
@@ -93,25 +98,25 @@ export async function materializePluginCode(
   }
   if (!decoded.has(response.entry)) throw new PluginCodeError("entry_missing");
 
-  const dir = await Deno.makeTempDir({ dir: parent, prefix: "plugin-job-" });
+  const dir = await mkdtemp(join(parent, "plugin-job-"));
   try {
-    await Deno.chmod(dir, 0o755);
+    await chmod(dir, 0o755);
     for (const [path, bytes] of decoded) {
       const target = `${dir}/${path}`;
       const slash = target.lastIndexOf("/");
-      await Deno.mkdir(target.slice(0, slash), {
+      await mkdir(target.slice(0, slash), {
         recursive: true,
         mode: 0o755,
       });
-      await Deno.writeFile(target, bytes, { createNew: true, mode: 0o644 });
+      await writeFile(target, bytes, { flag: "wx", mode: 0o644 });
     }
   } catch (error) {
-    await Deno.remove(dir, { recursive: true }).catch(() => undefined);
+    await rm(dir, { recursive: true }).catch(() => undefined);
     throw error;
   }
   return {
     dir,
     entry: response.entry,
-    remove: () => Deno.remove(dir, { recursive: true }).catch(() => undefined),
+    remove: () => rm(dir, { recursive: true }).catch(() => undefined),
   };
 }

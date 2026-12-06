@@ -7,9 +7,10 @@
   "exports": {
     ".": "./src/env.ts",
     "./desktop-update-feed": "./src/desktop-update-feed.ts",
+    "./process": "./src/process.ts",
     "./sentry": "./src/sentry.ts",
     "./sentry-build": "./src/sentry-build.ts",
-    "./sentry-deno": "./src/sentry-deno.ts",
+    "./sentry-node": "./src/sentry-node.ts",
     "./sentry-privacy": "./src/sentry-privacy.ts",
     "./telemetry": "./src/telemetry.ts",
     "./telemetry-attributes": "./src/telemetry-attributes.ts",
@@ -24,7 +25,7 @@
   },
   "dependencies": {
     "@sentry/core": "11.20.0",
-    "@sentry/deno": "11.20.0",
+    "@sentry/node": "11.20.0",
     "zod": "4.6.7"
   }
 }

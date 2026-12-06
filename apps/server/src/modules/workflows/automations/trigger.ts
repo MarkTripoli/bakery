@@ -37,8 +37,12 @@ export type AutomationTrigger = ScheduleTrigger | EventTrigger;
 /** A trigger that is not one of the shapes, with the path to the part and why. */
 export class TriggerError extends Error {
   override readonly name = "TriggerError";
-  constructor(readonly path: readonly string[], readonly reason: string) {
+  readonly path: readonly string[];
+  readonly reason: string;
+  constructor(path: readonly string[], reason: string) {
     super(`${path.join(".") || "trigger"}: ${reason}`);
+    this.path = path;
+    this.reason = reason;
   }
 }
 

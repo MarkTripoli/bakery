@@ -1,3 +1,8 @@
+import {
+  type SocketUpgrade,
+  type UpgradeOptions,
+  upgradeWebSocket as nodeUpgradeWebSocket,
+} from "../../platform/http-serve.ts";
 import type { z } from "zod";
 import {
   isUuid,
@@ -195,13 +200,13 @@ export type CollaborationSocketHandlerOptions = {
   limits?: Partial<CollaborationSocketLimits>;
   now?: () => Date;
   /**
-   * Test seam replacing `Deno.upgradeWebSocket`, used to drive the output
+   * Test seam replacing `upgradeWebSocket`, used to drive the output
    * budget (`bufferedAmount`) deterministically. `createApp` never sets it.
    */
   upgradeWebSocket?: (
     request: Request,
-    options: Deno.UpgradeWebSocketOptions,
-  ) => Deno.WebSocketUpgrade;
+    options: UpgradeOptions,
+  ) => SocketUpgrade;
 };
 
 export type CollaborationSocketHandler = (context: {
@@ -458,7 +463,7 @@ export function createCollaborationSocketHandler(
     ...options.limits,
   });
   const now = options.now ?? (() => new Date());
-  const upgradeWebSocket = options.upgradeWebSocket ?? Deno.upgradeWebSocket;
+  const upgradeWebSocket = options.upgradeWebSocket ?? nodeUpgradeWebSocket;
 
   /** Throws unless the session state is live and fully assured. */
   function checkSessionState(

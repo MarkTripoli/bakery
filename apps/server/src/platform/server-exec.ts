@@ -1,35 +1,23 @@
-/**
- * Fixed-argv launchers: the only executables the server's `--allow-run`
- * grant names. A general exec wrapper (git, prlimit, systemd-run, Deno) in
- * that grant would let the server run anything; each launcher accepts one
- * operation with validated operands and execs exactly one command line. The
- * launchers sit beside the server in the repository, so the same paths work
- * on a host checkout and in the image (/workspace).
- */
 const repositoryRoot = new URL("../../../../", import.meta.url);
 
-/** infra/server-exec/git.sh: every git command the server runs. */
 export const SERVER_GIT_LAUNCHER =
-  new URL("infra/server-exec/git.sh", repositoryRoot).pathname;
+  new URL("infra/server-exec/git.mjs", repositoryRoot).pathname;
 
 /** infra/server-exec/dispatch.sh: the dispatcher child of run-dispatch.ts. */
 export const SERVER_DISPATCH_LAUNCHER =
   new URL("infra/server-exec/dispatch.sh", repositoryRoot).pathname;
 
-/** infra/server-exec/draft-systemd.sh: the systemd draft worker unit. */
 export const SERVER_DRAFT_SYSTEMD_LAUNCHER =
-  new URL("infra/server-exec/draft-systemd.sh", repositoryRoot).pathname;
+  new URL("infra/server-exec/draft-systemd.mjs", repositoryRoot).pathname;
 
 export async function makeRepositoryCheckDirectory(): Promise<string> {
-  const directory = await Deno.makeTempDir({
-    prefix: "bakery-repository-check-",
-  });
-  const made = await Deno.lstat(directory);
+  const directory = await mkdtemp(join(tmpdir(), "bakery-repository-check-"));
+  const made = await lstat(directory);
   if (
-    !made.isDirectory || made.uid !== Deno.uid() ||
-    ((made.mode ?? 0o777) & 0o777) !== 0o700
+    !made.isDirectory() || made.uid !== process.getuid?.() ||
+    (made.mode & 0o777) !== 0o700
   ) {
-    await Deno.remove(directory, { recursive: true });
+    await rm(directory, { recursive: true });
     throw new Error("REPOSITORY_CHECK_DIRECTORY_UNSAFE");
   }
   return directory;
@@ -267,3 +255,7 @@ export class UnsupportedSystemdInvocationError extends Error {
     this.name = "UnsupportedSystemdInvocationError";
   }
 }
+import { lstat, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";

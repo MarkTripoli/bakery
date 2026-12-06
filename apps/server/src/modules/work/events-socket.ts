@@ -1,4 +1,9 @@
 import {
+  type SocketUpgrade,
+  type UpgradeOptions,
+  upgradeWebSocket as nodeUpgradeWebSocket,
+} from "../../platform/http-serve.ts";
+import {
   ActionAccess,
   isUuid,
   OrganizationContextPolicy,
@@ -354,13 +359,13 @@ export type EventsSocketHandlerOptions = {
   limits?: Partial<EventsSocketLimits>;
   now?: () => Date;
   /**
-   * Test seam replacing `Deno.upgradeWebSocket`, used to drive the output
+   * Test seam replacing `upgradeWebSocket`, used to drive the output
    * budget (`bufferedAmount`) deterministically. `createApp` never sets it.
    */
   upgradeWebSocket?: (
     request: Request,
-    options: Deno.UpgradeWebSocketOptions,
-  ) => Deno.WebSocketUpgrade;
+    options: UpgradeOptions,
+  ) => SocketUpgrade;
 };
 
 /** Upgrade handler mounted at `/v1/events`; the context is the Hono subset it reads. */
@@ -477,8 +482,11 @@ type ConnectionState = SocketConnection & {
 };
 
 class ScopeRevokedError extends Error {
-  constructor(readonly clock: ClockRow) {
+  readonly clock: ClockRow;
+  constructor(clock: ClockRow) {
     super("EVENTS_SOCKET_SCOPE_REVOKED");
+    this.clock = clock;
+
     this.name = "ScopeRevokedError";
   }
 }
@@ -511,7 +519,7 @@ function utf8Length(text: string): number {
   return bytes;
 }
 
-/** Rejects a non-WebSocket GET before `Deno.upgradeWebSocket` can throw. */
+/** Rejects a non-WebSocket GET before `upgradeWebSocket` can throw. */
 function assertWebSocketHandshake(headers: Headers): void {
   const upgrade = headers.get("upgrade")?.toLowerCase().split(",") ?? [];
   const connection = headers.get("connection")?.toLowerCase().split(",") ?? [];
@@ -681,7 +689,7 @@ export function createEventsSocketHandler(
   const internals = internalsOf(registry);
   const limits = freezeLimits(options.limits);
   const now = options.now ?? (() => new Date());
-  const upgradeWebSocket = options.upgradeWebSocket ?? Deno.upgradeWebSocket;
+  const upgradeWebSocket = options.upgradeWebSocket ?? nodeUpgradeWebSocket;
   const deliveredCapacity = limits.maxEventsPerFrame *
     limits.maxReplayFramesPerTick;
 
@@ -786,6 +794,7 @@ export function createEventsSocketHandler(
       try {
         upgraded = upgradeWebSocket(request, {
           idleTimeout: limits.idleTimeoutSeconds,
+          maxPayload: limits.maxFrameBytes + 1,
           ...desktopSocketUpgrade(request.headers),
         });
       } catch (cause) {

@@ -340,6 +340,23 @@ const ticketsPort = {
 };
 `;
 
+const TSC = new URL("../../node_modules/typescript/bin/tsc", import.meta.url)
+  .pathname;
+const TSC_FLAGS = [
+  "--noEmit",
+  "--strict",
+  "--target",
+  "es2023",
+  "--module",
+  "esnext",
+  "--moduleResolution",
+  "bundler",
+  "--allowImportingTsExtensions",
+  "--skipLibCheck",
+  "--types",
+  "node",
+];
+
 /** Compiles a probe against the real SDK and returns its diagnostics. */
 function typecheckProbe(body: string): { ok: boolean; output: string } {
   const dir = Deno.makeTempDirSync();
@@ -351,17 +368,12 @@ function typecheckProbe(body: string): { ok: boolean; output: string } {
         new URL(
           "../../packages/integration-sdk/provider.ts",
           import.meta.url,
-        ).href,
+        ).pathname,
       )
     };\n${TYPE_PROBE_BASE}\n${body}\n`,
   );
-  // `--no-check` only disables checking of the *test* file itself. The probe's own
-  // `deno check` must run with a private, cold cache: with the shared cache Deno can
-  // reuse a previously compiled module and the probe reports success against source
-  // it never re-read, which makes it unable to catch the regression it exists for.
-  const result = new Deno.Command(Deno.execPath(), {
-    args: ["check", "--no-lock", "--reload", file],
-    env: { DENO_DIR: `${dir}/deno-dir` },
+  const result = new Deno.Command("node", {
+    args: [TSC, ...TSC_FLAGS, file],
     stdout: "piped",
     stderr: "piped",
   }).outputSync();

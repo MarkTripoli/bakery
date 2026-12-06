@@ -1,3 +1,5 @@
+import { Command } from "@bakery/config/process";
+import process from "node:process";
 import {
   judgeProbeOutput,
   PROBE_PROGRAM,
@@ -79,7 +81,7 @@ export type DockerRuntimeOptions = Readonly<{
 type Output = { code: number; stdout: string; stderr: string };
 
 async function docker(bin: string, args: string[]): Promise<Output> {
-  const output = await new Deno.Command(bin, {
+  const output = await new Command(bin, {
     args,
     stdout: "piped",
     stderr: "piped",
@@ -94,7 +96,7 @@ async function docker(bin: string, args: string[]): Promise<Output> {
 export function createDockerRuntime(
   options: DockerRuntimeOptions = {},
 ): ContainmentRuntime {
-  const env = options.env ?? Deno.env.toObject();
+  const env = options.env ?? { ...process.env };
   const bin = options.docker ?? "docker";
   const image = options.image ?? env[IMAGE_ENV] ?? DEFAULT_JOB_IMAGE;
   const harden = options.hardening ?? hardeningArgs;

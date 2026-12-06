@@ -1,3 +1,5 @@
+import { lstatSync } from "node:fs";
+import process from "node:process";
 import { LOCAL_SERVER_HOST, LOCAL_SERVER_PORT } from "./local-server.ts";
 import { z } from "zod";
 import { readSentryConfig, type SentryConfig } from "./sentry.ts";
@@ -245,20 +247,30 @@ export function readSkillFileRootConfig(
   } = {},
 ): SkillFileRootConfig | undefined {
   if (value === undefined || value === "") return undefined;
-  if ((options.platform ?? Deno.build.os) !== "linux") {
+  if ((options.platform ?? process.platform) !== "linux") {
     throw new Error("SKILL_FILE_STORE_UNSUPPORTED");
   }
   const parsed = SkillFileRootConfigSchema.safeParse({ root: value });
   if (!parsed.success) throw new Error("SKILL_FILE_ROOT_INVALID");
-  const lstat = options.lstat ?? ((path: string) => Deno.lstatSync(path));
+  const lstat = options.lstat ?? ((path: string) => {
+    const stat = lstatSync(path);
+    return {
+      isSymlink: stat.isSymbolicLink(),
+      isDirectory: stat.isDirectory(),
+      uid: stat.uid,
+      mode: stat.mode,
+    };
+  });
   let stat: SkillFileRootStat;
   try {
     stat = lstat(parsed.data.root);
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return parsed.data;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return parsed.data;
     throw error;
   }
-  const uid = options.uid === undefined ? Deno.uid() : options.uid;
+  const uid = options.uid === undefined
+    ? process.getuid?.() ?? null
+    : options.uid;
   if (
     stat.isSymlink || !stat.isDirectory || stat.uid === null || uid === null ||
     stat.uid !== uid || stat.mode === null || (stat.mode & 0o777) !== 0o700
@@ -458,7 +470,7 @@ const AGENT_SPAWN_MAX_STEERS = "BAKERY_AGENT_SPAWN_MAX_STEERS";
 
 /** Reads the spawn bounds, falling back to the defaults for what is unset. */
 export function readAgentSpawnConfig(
-  env: Record<string, string | undefined> = Deno.env.toObject(),
+  env: Record<string, string | undefined> = process.env,
 ): AgentSpawnConfig {
   const read = (name: string, fallback: number) => {
     const raw = env[name]?.trim();
@@ -587,7 +599,7 @@ const BUDGET_RUN_DURATION = "BAKERY_BUDGET_MAX_RUN_DURATION_SECONDS";
 const BUDGET_USD = /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?$/;
 
 export function readBudgetRuntimeConfig(
-  env: Record<string, string | undefined> = Deno.env.toObject(),
+  env: Record<string, string | undefined> = process.env,
 ): BudgetRuntimeConfig | undefined {
   const rawLimit = env[BUDGET_INSTALLATION_LIMIT]?.trim();
   const rawTtl = env[BUDGET_RESERVATION_TTL]?.trim();
@@ -735,7 +747,7 @@ type EnvironmentSource = {
 
 export function readEnvironmentSnapshot(
   names: readonly string[],
-  source: EnvironmentSource = Deno.env,
+  source: EnvironmentSource = { get: (name) => process.env[name] },
 ): Record<string, string | undefined> {
   const snapshot: Record<string, string | undefined> = {};
   for (const name of names) snapshot[name] = source.get(name);
@@ -743,7 +755,7 @@ export function readEnvironmentSnapshot(
 }
 
 export function readDatabaseConfig(
-  env: Record<string, string | undefined> = Deno.env.toObject(),
+  env: Record<string, string | undefined> = process.env,
   role: DatabaseRole = "application",
 ): DatabaseConfig {
   const name = role === "owner" ? "DATABASE_URL" : "BAKERY_APP_DATABASE_URL";
@@ -756,7 +768,7 @@ export function readDatabaseConfig(
 }
 
 export function readInngestEventConfig(
-  env: Record<string, string | undefined> = Deno.env.toObject(),
+  env: Record<string, string | undefined> = process.env,
 ): InngestEventConfig {
   const url = env.INNGEST_URL?.trim();
   if (!url) throw new Error("INNGEST_URL_REQUIRED");
@@ -785,7 +797,7 @@ export function readTestDatabaseConfig(
   options?: { requireAdmin?: false },
 ): TestDatabaseConfig;
 export function readTestDatabaseConfig(
-  env: Record<string, string | undefined> = Deno.env.toObject(),
+  env: Record<string, string | undefined> = process.env,
   options: { requireAdmin?: boolean } = {},
 ): TestDatabaseConfig | AdminTestDatabaseConfig {
   if (env.BAKERY_ENV === "production" || env.NODE_ENV === "production") {
@@ -827,7 +839,7 @@ export function readTestDatabaseConfig(
 }
 
 export function readInngestRuntimeConfig(
-  env: Record<string, string | undefined> = Deno.env.toObject(),
+  env: Record<string, string | undefined> = process.env,
 ): InngestRuntimeConfig {
   const signingKey = env.INNGEST_SIGNING_KEY?.trim();
   if (!signingKey) throw new Error("INNGEST_SIGNING_KEY_REQUIRED");
@@ -864,7 +876,7 @@ export function readInngestRuntimeConfig(
 }
 
 export function readTestDatabaseResetOptions(
-  env: Record<string, string | undefined> = Deno.env.toObject(),
+  env: Record<string, string | undefined> = process.env,
 ): TestDatabaseResetOptions {
   const confirmation = env.BAKERY_TEST_DATABASE_RESET_CONFIRMATION?.trim();
   return {
@@ -966,7 +978,7 @@ export function readArtifactPreviewOrigin(
 }
 
 export function readRuntimeConfig(
-  env: Record<string, string | undefined> = Deno.env.toObject(),
+  env: Record<string, string | undefined> = process.env,
   kind: "server" | "worker" = "server",
 ): RuntimeConfig {
   const environmentValue = env.BAKERY_ENV ?? "development";
@@ -1397,7 +1409,7 @@ export type ArtifactStorageConfig = {
 };
 
 export function readArtifactStorageConfig(
-  env: Record<string, string | undefined> = Deno.env.toObject(),
+  env: Record<string, string | undefined> = process.env,
 ): ArtifactStorageConfig {
   const enabled = env.BAKERY_ARTIFACT_COLLECTION_ENABLED ?? "false";
   const warnPercent = Number(env.BAKERY_ARTIFACT_CAPACITY_WARN_PERCENT ?? "75");

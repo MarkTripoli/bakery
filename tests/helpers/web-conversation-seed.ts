@@ -1,3 +1,4 @@
+import process from "node:process";
 import { readDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closePgDatabase,
@@ -19,13 +20,13 @@ import {
  * Usage: `web-conversation-seed.ts <email>` against the stack named by
  * `DATABASE_URL` (the owner URL `compose-up.sh` writes).
  */
-const email = Deno.args[0]?.trim().toLowerCase();
+const email = process.argv[2]?.trim().toLowerCase();
 if (!email) {
   console.error("web-conversation-seed: missing required <email> argument");
-  Deno.exit(2);
+  process.exit(2);
 }
 const database = openPgDatabase(
-  readDatabaseConfig(Deno.env.toObject(), "owner").url,
+  readDatabaseConfig(process.env, "owner").url,
 );
 try {
   const scopes = await database.query<

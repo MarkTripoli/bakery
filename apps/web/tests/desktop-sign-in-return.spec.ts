@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect as baseExpect, test } from "@playwright/test";
 import { submitUntilAccepted } from "./helpers/api-retry.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 /**
  * Real-API proof for #77: a signed-out visitor of the desktop app's browser
@@ -57,16 +57,8 @@ test("signing in from the signed-out desktop question lands back on it", async (
     "one shared admin and shared auth rate-limit buckets: `desktop-shared-admin` only",
   );
   test.setTimeout(laneBudgetMs(120_000));
-  execFileSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-net",
-    "--allow-read",
-    seedScriptPath,
-    ADMIN_EMAIL,
-  ], {
-    encoding: "utf8",
-    env: { ...process.env, WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
+  runScript(seedScriptPath, [ADMIN_EMAIL], {
+    env: { WEB_AUTH_SEED_PASSWORD: ADMIN_PASSWORD },
   });
 
   const started = await page.request.post("/v1/desktop-sign-ins", {

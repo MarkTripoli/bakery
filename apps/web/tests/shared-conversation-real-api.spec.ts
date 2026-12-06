@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { submitUntilAccepted } from "./helpers/api-retry.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 /**
  * Real-API proof of the shared task conversation: two
@@ -61,18 +61,7 @@ function script(conversationId: string, template: string) {
 }
 
 function deno(file: string, args: string[], env: Record<string, string> = {}) {
-  return execFileSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-read",
-    "--allow-net",
-    helper(file),
-    ...args,
-  ], {
-    env: { ...process.env, ...env },
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  return runScript(helper(file), [...args], { env: env });
 }
 
 async function shot(page: Page, name: string) {

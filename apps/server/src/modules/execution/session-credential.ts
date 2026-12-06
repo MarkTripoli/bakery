@@ -85,8 +85,19 @@ const TOKEN_BYTES = 32;
  * and the lease beneath it ended", which are different facts about the world.
  */
 export class SessionOperationError extends Error {
+  readonly code:
+    | "SESSION_CREDENTIAL_INVALID"
+    | "SESSION_CREDENTIAL_EXPIRED"
+    | "SESSION_CREDENTIAL_FENCE_STALE"
+    | "SESSION_SCOPE_DENIED"
+    /**
+     * A claim that cannot name the person it acts for gets no credential.
+     * O50 requires the audit to name that principal, and an unattributable
+     * audit row is worse than a failed claim because it looks like evidence.
+     */
+    | "SESSION_CREDENTIAL_NO_PRINCIPAL";
   constructor(
-    readonly code:
+    code:
       | "SESSION_CREDENTIAL_INVALID"
       | "SESSION_CREDENTIAL_EXPIRED"
       | "SESSION_CREDENTIAL_FENCE_STALE"
@@ -106,6 +117,8 @@ export class SessionOperationError extends Error {
     options?: ErrorOptions,
   ) {
     super(code, options);
+    this.code = code;
+
     this.name = "SessionOperationError";
   }
 }

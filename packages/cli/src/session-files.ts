@@ -59,10 +59,12 @@ const PAGE_GUARD = 1_000;
 export class SessionFileMismatch extends Error {
   override readonly name = "SessionFileMismatch";
 
-  constructor(readonly fileId: string) {
+  readonly fileId: string;
+  constructor(fileId: string) {
     super(
       `The bytes of ${fileId} do not match the digest Bakery recorded for them.`,
     );
+    this.fileId = fileId;
   }
 }
 
@@ -106,10 +108,14 @@ async function sha256Hex(content: Uint8Array): Promise<string> {
 export class SessionListingTruncated extends Error {
   override readonly name = "SessionListingTruncated";
 
-  constructor(readonly operation: string, readonly pages: number) {
+  readonly operation: string;
+  readonly pages: number;
+  constructor(operation: string, pages: number) {
     super(
       `${operation} answered more than ${pages} pages, so the listing was stopped. Nothing was returned: a partial list would look complete. Narrow the command, for example by listing one folder.`,
     );
+    this.operation = operation;
+    this.pages = pages;
   }
 }
 

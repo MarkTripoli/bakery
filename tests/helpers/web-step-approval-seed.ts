@@ -1,3 +1,4 @@
+import process from "node:process";
 import { readDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closePgDatabase,
@@ -6,15 +7,17 @@ import {
 import { requestHumanApproval } from "../../apps/server/src/modules/work/human-approval-store.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
 
-const [runId, stepKey, prompt] = Deno.args.map((value) => value.trim());
+const [runId, stepKey, prompt] = process.argv.slice(2).map((value) =>
+  value.trim()
+);
 if (!runId || !stepKey || !prompt) {
   console.error(
     "web-step-approval-seed: usage: web-step-approval-seed.ts <runId> <stepKey> <prompt>",
   );
-  Deno.exit(2);
+  process.exit(2);
 }
 const database = openPgDatabase(
-  readDatabaseConfig(Deno.env.toObject(), "owner").url,
+  readDatabaseConfig(process.env, "owner").url,
 );
 try {
   const client = database as unknown as PgTransactionClient;

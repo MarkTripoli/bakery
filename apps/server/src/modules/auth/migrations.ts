@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import process from "node:process";
 import type { BetterAuthOptions } from "better-auth";
 import { jwt, organization } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
@@ -94,7 +96,7 @@ export async function compileProviderMigration(
   if (existing.rowCount !== 0) {
     throw new Error("PROVIDER_MIGRATION_GENERATION_REQUIRES_EMPTY_DATABASE");
   }
-  Deno.env.set("FORCE_COLOR", "0");
+  process.env.FORCE_COLOR = "0";
   const { getMigrations } = await import("better-auth/db/migration");
   // This schema is historical Better Auth state. Keep its plugin set pinned
   // here so removing or changing runtime organization options cannot rewrite
@@ -117,7 +119,7 @@ export async function compileProviderMigration(
 export async function writeProviderMigration(
   database: PgDatabase,
 ): Promise<void> {
-  await Deno.writeTextFile(
+  await writeFile(
     providerMigrationFile,
     await compileProviderMigration(database),
   );
@@ -140,7 +142,7 @@ const oauthProviderMigrationFile = new URL(
 export async function compileOAuthProviderMigration(
   database: PgDatabase,
 ): Promise<string> {
-  Deno.env.set("FORCE_COLOR", "0");
+  process.env.FORCE_COLOR = "0";
   const { getMigrations } = await import("better-auth/db/migration");
   const options: BetterAuthOptions = {
     database,
@@ -167,7 +169,7 @@ export async function compileOAuthProviderMigration(
 export async function writeOAuthProviderMigration(
   database: PgDatabase,
 ): Promise<void> {
-  await Deno.writeTextFile(
+  await writeFile(
     oauthProviderMigrationFile,
     await compileOAuthProviderMigration(database),
   );

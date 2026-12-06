@@ -23,6 +23,7 @@
  * so there is no second copy of the naming rule to drift.
  */
 
+import { chmod, lstat, mkdir, open, rm, rmdir } from "node:fs/promises";
 import type { JobAssignment } from "./types.ts";
 import type { WorkerExecutor } from "./executor.ts";
 
@@ -102,31 +103,27 @@ export async function writeSessionCredentialFile(
   if (path === null || typeof credential !== "string") return null;
   const directory = path.slice(0, path.lastIndexOf("/"));
   try {
-    await Deno.mkdir(directory, { recursive: true, mode: 0o700 });
-    await Deno.chmod(directory, 0o700);
-    const existing = await Deno.lstat(path).catch(() => null);
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    await chmod(directory, 0o700);
+    const existing = await lstat(path).catch(() => null);
     if (existing !== null) {
       // A stale file from a previous claim of the same attempt and fence: it
       // cannot be trusted (it may be a symlink someone placed) so it is
       // replaced, not appended to.
-      if (existing.isSymlink) {
+      if (existing.isSymbolicLink()) {
         throw new SessionCredentialFileError(
           "SESSION_CREDENTIAL_PATH_UNSAFE",
         );
       }
-      await Deno.remove(path);
+      await rm(path);
     }
-    const handle = await Deno.open(path, {
-      write: true,
-      createNew: true,
-      mode: 0o600,
-    });
+    const handle = await open(path, "wx", 0o600);
     try {
-      await handle.write(new TextEncoder().encode(credential));
+      await handle.writeFile(credential);
     } finally {
-      handle.close();
+      await handle.close();
     }
-    await Deno.chmod(path, 0o600);
+    await chmod(path, 0o600);
   } catch (error) {
     if (error instanceof SessionCredentialFileError) throw error;
     throw new SessionCredentialFileError("SESSION_CREDENTIAL_WRITE_FAILED");
@@ -138,7 +135,7 @@ export async function writeSessionCredentialFile(
  * Removes a credential file and the empty folders it lived in.
  *
  * Missing is success: the end of an attempt runs once, and an attempt that never
- * got a credential has nothing here. `Deno.remove` on a symlink removes the link
+ * got a credential has nothing here. `rm` on a symlink removes the link
  * and never its target, so one call covers both the file this wrote and a link
  * someone left in its place — which is why the write refuses a link but the
  * removal does not need to tell them apart.
@@ -149,10 +146,10 @@ export async function writeSessionCredentialFile(
  * attempt that failed before writing needs to be safe.
  */
 export async function removeSessionCredentialFile(path: string): Promise<void> {
-  await Deno.remove(path).catch(() => undefined);
+  await rm(path).catch(() => undefined);
   let directory = path.slice(0, path.lastIndexOf("/"));
   for (let level = 0; level < 2; level += 1) {
-    const removed = await Deno.remove(directory)
+    const removed = await rmdir(directory)
       .then(() => true)
       .catch(() => false);
     // Stops at the credentials root, and stops early when another attempt still
@@ -165,14 +162,14 @@ export async function removeSessionCredentialFile(path: string): Promise<void> {
 /** Clears anything a killed worker left behind, before any attempt starts. */
 export async function clearSessionCredentials(stateDir: string): Promise<void> {
   const root = `${stateDir}/${SESSION_CREDENTIAL_DIRECTORY}`;
-  const info = await Deno.lstat(root).catch(() => null);
+  const info = await lstat(root).catch(() => null);
   if (info === null) return;
-  if (info.isSymlink || !info.isDirectory) {
+  if (info.isSymbolicLink() || !info.isDirectory()) {
     // A directory replaced by a link is not ours to recurse into.
-    await Deno.remove(root).catch(() => undefined);
+    await rm(root).catch(() => undefined);
     return;
   }
-  await Deno.remove(root, { recursive: true }).catch(() => undefined);
+  await rm(root, { recursive: true }).catch(() => undefined);
 }
 
 /**

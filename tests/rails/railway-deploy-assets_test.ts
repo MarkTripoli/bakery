@@ -234,13 +234,16 @@ Deno.test("server image bakes the Deno cache and requires the release marker", a
     entrypoint,
     /export BAKERY_RUN_MAIN_INIT=\/tini\n\s+exec bash scripts\/run-main\.sh/,
   );
-  assertMatch(entrypoint, /exec \/tini -s -- deno run .*run-dispatch\.ts/);
+  assertMatch(
+    entrypoint,
+    /exec \/tini -s -- node --permission --allow-child-process "--allow-fs-read=\$root" \\\n\s+--disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts\/run-dispatch\.ts/,
+  );
   const runMain = withoutComments(
     await read("apps/server/scripts/run-main.sh"),
   );
   assertMatch(
     runMain,
-    /exec env -i "\$\{sanitized_environment\[@\]\}" \\\n\s+"\$\{init_wrapper\[@\]\}" deno run/,
+    /exec env -i "\$\{sanitized_environment\[@\]\}" \\\n\s+"\$\{init_wrapper\[@\]\}" node --permission --allow-child-process/,
   );
   assert(
     !runMain.includes("  BAKERY_RUN_MAIN_INIT\n"),

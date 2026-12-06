@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { type Browser, expect, type Page, test } from "@playwright/test";
@@ -11,6 +10,7 @@ import {
   runAction,
   runActionsTrigger,
 } from "./helpers/run-actions.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 /**
  * Real-API proof of the gate and run-control side of the FS26 task loop
@@ -50,18 +50,7 @@ function script(conversationId: string, template: string) {
 }
 
 function deno(file: string, args: string[], env: Record<string, string> = {}) {
-  return execFileSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-read",
-    "--allow-net",
-    helper(file),
-    ...args,
-  ], {
-    env: { ...process.env, ...env },
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  return runScript(helper(file), [...args], { env: env });
 }
 
 async function shot(page: Page, name: string) {

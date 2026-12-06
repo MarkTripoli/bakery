@@ -1,3 +1,4 @@
+import { open, stat } from "node:fs/promises";
 import { type SecretsKeyConfig, SecretsKeyConfigSchema } from "@bakery/config";
 import { StandardError } from "@bakery/contracts/http";
 import { z } from "zod";
@@ -114,18 +115,23 @@ export async function loadSecretKey(
     const parsed = SecretsKeyConfigSchema.safeParse(config);
     if (!parsed.success) throw new Error("UNAVAILABLE");
     // Bounded read also rejects directories and malformed/oversized mounted keys.
-    if (!(await Deno.stat(parsed.data.file)).isFile) {
+    if (!(await stat(parsed.data.file)).isFile()) {
       throw new Error("UNAVAILABLE");
     }
-    const file = await Deno.open(parsed.data.file, { read: true });
+    const file = await open(parsed.data.file, "r");
     try {
-      if (!(await file.stat()).isFile) throw new Error("UNAVAILABLE");
+      if (!(await file.stat()).isFile()) throw new Error("UNAVAILABLE");
       bytes = new Uint8Array(33);
       let read = 0;
       while (read < bytes.length) {
-        const size = await file.read(bytes.subarray(read));
-        if (size === null) break;
-        read += size;
+        const { bytesRead } = await file.read(
+          bytes,
+          read,
+          bytes.length - read,
+          null,
+        );
+        if (bytesRead === 0) break;
+        read += bytesRead;
       }
       if (read !== 32) throw new Error("UNAVAILABLE");
       return await crypto.subtle.importKey(
@@ -136,7 +142,7 @@ export async function loadSecretKey(
         ["encrypt", "decrypt"],
       );
     } finally {
-      file.close();
+      await file.close();
     }
   } catch {
     throw new StandardError({ code: "STATE_CONFLICT" });

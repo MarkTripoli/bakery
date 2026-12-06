@@ -1,3 +1,4 @@
+import process from "node:process";
 import {
   readDatabaseConfig,
   readRuntimeConfig,
@@ -55,22 +56,22 @@ import { normalizeEmail } from "../../apps/server/src/modules/auth/domain/regist
 
 function usageError(message: string): never {
   console.error(`web-auth-seed: ${message}`);
-  Deno.exit(2);
+  process.exit(2);
 }
 
-const flagArg = Deno.args[0] === "--reset-two-factor" ||
-    Deno.args[0] === "--disable-principal" ||
-    Deno.args[0] === "--purge-user"
-  ? Deno.args[0]
+const flagArg = process.argv[2] === "--reset-two-factor" ||
+    process.argv[2] === "--disable-principal" ||
+    process.argv[2] === "--purge-user"
+  ? process.argv[2]
   : null;
 const purgeMode = flagArg === "--purge-user";
 const resetMode = flagArg === "--reset-two-factor";
 const disableMode = flagArg === "--disable-principal";
-const rawEmail = flagArg ? Deno.args[1] : Deno.args[0];
+const rawEmail = flagArg ? process.argv[3] : process.argv[2];
 if (!rawEmail) usageError("missing required <email> argument");
 const email = normalizeEmail(rawEmail);
 
-const env = Deno.env.toObject();
+const env = process.env;
 const databaseConfig = readDatabaseConfig(env, "owner");
 const pgDatabase = openPgDatabase(databaseConfig.url);
 
@@ -100,7 +101,7 @@ if (resetMode) {
   } finally {
     await closePgDatabase(pgDatabase);
   }
-  Deno.exit(0);
+  process.exit(0);
 }
 
 async function disablePrincipal(
@@ -128,7 +129,7 @@ if (disableMode) {
   } finally {
     await closePgDatabase(pgDatabase);
   }
-  Deno.exit(0);
+  process.exit(0);
 }
 
 if (purgeMode) {
@@ -145,10 +146,10 @@ if (purgeMode) {
   } finally {
     await closePgDatabase(pgDatabase);
   }
-  Deno.exit(0);
+  process.exit(0);
 }
 
-const password = Deno.env.get("WEB_AUTH_SEED_PASSWORD");
+const password = process.env.WEB_AUTH_SEED_PASSWORD;
 if (!password) usageError("missing required WEB_AUTH_SEED_PASSWORD env var");
 
 const runtime = readRuntimeConfig(env, "server");
@@ -157,7 +158,7 @@ if (!runtime.auth || configProblems.length > 0) {
   console.error(
     `web-auth-seed: AUTH_CONFIGURATION_INVALID:${configProblems.join(",")}`,
   );
-  Deno.exit(78);
+  process.exit(78);
 }
 const authConfig = runtime.auth;
 
@@ -294,7 +295,7 @@ try {
           "with a different email or password than requested; no writes " +
           "performed",
       );
-      Deno.exit(1);
+      process.exit(1);
     }
     await purgeOtherUsers(pgDatabase, email);
     try {
@@ -312,7 +313,7 @@ try {
           "did not resolve the conflict — the existing admin has different " +
           "credentials than requested",
       );
-      Deno.exit(1);
+      process.exit(1);
     }
   }
 

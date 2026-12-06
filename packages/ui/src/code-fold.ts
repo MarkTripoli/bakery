@@ -21,11 +21,15 @@ export type CodeFold = {
 };
 
 class FoldBar extends WidgetType {
+  private readonly fold: CodeFold;
+  private readonly toggle: () => void;
   constructor(
-    private readonly fold: CodeFold,
-    private readonly toggle: () => void,
+    fold: CodeFold,
+    toggle: () => void,
   ) {
     super();
+    this.fold = fold;
+    this.toggle = toggle;
   }
 
   override eq(other: WidgetType): boolean {

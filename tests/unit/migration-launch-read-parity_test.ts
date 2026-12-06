@@ -1,3 +1,4 @@
+import { normalize } from "node:path/posix";
 import { assert, assertEquals } from "@std/assert";
 import { BAKERY_MIGRATION_SOURCES } from "../../apps/server/src/migration-sources.ts";
 
@@ -53,6 +54,19 @@ function registeredRoots(): string[] {
  * the package script and the compose service spell the same relative paths.
  */
 function allowReadEntries(command: string): string[] {
+  if (/^\s*node\s/.test(command) || /^\s*- node$/m.test(command)) {
+    assert(
+      /\s--permission(\s|$)/.test(command),
+      `node launch without --permission: ${command.slice(0, 120)}`,
+    );
+    const grants = [...command.matchAll(/--allow-fs-read=([^\s"']+)/g)]
+      .map((match) => match[1].replace(/\/$/, ""));
+    assert(
+      grants.length > 0,
+      `no --allow-fs-read= in: ${command.slice(0, 120)}`,
+    );
+    return grants;
+  }
   const match = command.match(/--allow-read=([^\s"']+)/);
   assert(match, `no --allow-read= list in: ${command.slice(0, 120)}`);
   return match[1].split(",").filter(Boolean);
@@ -122,14 +136,9 @@ Deno.test("every launch path may read every registered migration root", async ()
     );
   }
 
-  // The two launches drive the same runner; a root one can read and the other
-  // cannot is the exact drift this test exists to catch. Compare in the space
-  // both were asserted against above, dropping each launch's own prefix.
-  const rootOf = (entry: string) =>
-    entry.replace(/^(?:apps\/server\/)?src\//, "");
   assertEquals(
-    fromCompose.map(rootOf).sort(),
-    fromPackage.map(rootOf).sort(),
+    fromCompose.map((entry) => normalize(entry)).sort(),
+    fromPackage.map((entry) => normalize(`apps/server/${entry}`)).sort(),
     "compose and package.json disagree about which migration directories are readable",
   );
 });

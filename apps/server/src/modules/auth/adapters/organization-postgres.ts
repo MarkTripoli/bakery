@@ -302,10 +302,15 @@ async function page<Row extends KeysetRow, Item>(
 }
 
 export class PostgresOrganizationStore {
+  private readonly secret: string;
+  private readonly now: () => Date;
   constructor(
-    private readonly secret: string,
-    private readonly now: () => Date = () => new Date(),
-  ) {}
+    secret: string,
+    now: () => Date = () => new Date(),
+  ) {
+    this.secret = secret;
+    this.now = now;
+  }
 
   private async lockOrganizationAndCallerAuthority(
     client: PgTransactionClient,

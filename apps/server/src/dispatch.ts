@@ -5,14 +5,14 @@ import {
   readSentryConfig,
   SENTRY_SERVER_ENVIRONMENT_NAMES,
 } from "@bakery/config/sentry";
-import { initializeDenoMonitoring } from "@bakery/config/sentry-deno";
+import { initializeNodeMonitoring } from "@bakery/config/sentry-node";
 
 const environment = readEnvironmentSnapshot([
   ...SENTRY_SERVER_ENVIRONMENT_NAMES,
   "BAKERY_ENV",
   "BAKERY_PUBLIC_BASE_URL",
 ]);
-const monitoring = await initializeDenoMonitoring(
+const monitoring = await initializeNodeMonitoring(
   readSentryConfig(
     environment,
     "server",

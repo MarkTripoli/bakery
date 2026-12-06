@@ -74,8 +74,10 @@ type Token =
   | { readonly type: "end" };
 
 class ExpressionStop extends Error {
-  constructor(readonly code: ExpressionDiagnosticCode) {
+  readonly code: ExpressionDiagnosticCode;
+  constructor(code: ExpressionDiagnosticCode) {
     super(code);
+    this.code = code;
   }
 }
 
@@ -105,7 +107,10 @@ class Parser {
   maxDepth = 0;
   lookahead: Token;
 
-  constructor(private readonly text: string) {
+  private readonly text: string;
+  constructor(text: string) {
+    this.text = text;
+
     this.lookahead = this.lex();
   }
 

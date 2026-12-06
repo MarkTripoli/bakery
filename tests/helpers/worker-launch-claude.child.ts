@@ -1,8 +1,9 @@
+import process from "node:process";
 import { createClaudeJudgeTransport } from "../../apps/worker/src/bounded-judge.ts";
 import { startToolGateway } from "../../apps/worker/src/tool-gateway.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 
-const [stateDir, authSourceDir] = Deno.args;
+const [stateDir, authSourceDir] = process.argv.slice(2);
 
 const gateway = await startToolGateway({
   listTools: () => Promise.resolve([]),

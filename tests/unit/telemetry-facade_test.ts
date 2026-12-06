@@ -545,7 +545,7 @@ function lostMatchesStats(
   }
 }
 
-Deno.test("the loss metric is exact in the same tick as the drop, with nothing to wait for", () => {
+Deno.test("the loss metric is exact in the same tick as the drop, with nothing to wait for", async () => {
   const { telemetry } = make({
     send: () => new Promise(() => {}),
     exporter: {
@@ -561,6 +561,7 @@ Deno.test("the loss metric is exact in the same tick as the drop, with nothing t
   const stats = telemetry.stats();
   assert(stats.dropped.queueFull > 40, "the queue overflowed");
   lostMatchesStats(telemetry.metrics.snapshot(), stats, "same tick");
+  await telemetry.close(20);
 });
 
 Deno.test("reading the metrics again does not count a loss twice", async () => {

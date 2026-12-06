@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
@@ -11,6 +10,7 @@ import {
 import AxeBuilder from "@axe-core/playwright";
 import { submitUntilAccepted } from "./helpers/api-retry.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { runScript } from "./helpers/script-runner.ts";
 
 /**
  * Real-API proof of the FS26 task conversation loop against a
@@ -65,18 +65,7 @@ function script(conversationId: string, template: string) {
 }
 
 function deno(file: string, env: Record<string, string> = {}) {
-  return execFileSync("deno", [
-    "run",
-    "--allow-env",
-    "--allow-read",
-    "--allow-net",
-    helper(file),
-    email,
-  ], {
-    env: { ...process.env, ...env },
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  return runScript(helper(file), [email], { env: env });
 }
 
 async function shot(page: Page, name: string) {

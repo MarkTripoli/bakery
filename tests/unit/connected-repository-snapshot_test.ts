@@ -8,6 +8,7 @@ import {
   packReachedSizeCap,
   SNAPSHOT_PACK_BYTES,
 } from "../../apps/server/src/modules/projects/connected-source.ts";
+import { makeRepositoryCheckDirectory } from "../../apps/server/src/platform/server-exec.ts";
 import { sourceStillTrusted } from "../../apps/server/src/modules/projects/inspection-publication.ts";
 import type { RepositoryInspectionJobInput } from "../../packages/contracts/src/repository-inspection.ts";
 import type { PgTransactionClient } from "../../packages/persistence/src/postgres.ts";
@@ -103,9 +104,8 @@ Deno.test("a snapshot pack stopped at the 256 MiB write cap reads as too large, 
 });
 
 async function fetchReasonWithPackOf(packBytes: number): Promise<unknown> {
-  const makeTempDir = Deno.makeTempDir;
-  Deno.makeTempDir = async (options?: Deno.MakeTempOptions) => {
-    const directory = await makeTempDir(options);
+  const makeCheckDirectory = async () => {
+    const directory = await makeRepositoryCheckDirectory();
     await Deno.mkdir(`${directory}/objects/pack`, { recursive: true });
     const pack = await Deno.open(
       `${directory}/objects/pack/tmp_pack_stopped`,
@@ -115,25 +115,22 @@ async function fetchReasonWithPackOf(packBytes: number): Promise<unknown> {
     pack.close();
     return directory;
   };
-  try {
-    const error = await assertRejects(
-      () =>
-        fetchConnectedRepositorySnapshot(
-          transactionAnswering(() => [row]),
-          {
-            readToken: () => Promise.resolve("token"),
-            gitOrigin: "http://127.0.0.1:1",
-          },
-          scope,
-          new AbortController().signal,
-        ),
-      StandardError,
-    );
-    assertEquals(error.code, "STATE_CONFLICT");
-    return error.params?.reason;
-  } finally {
-    Deno.makeTempDir = makeTempDir;
-  }
+  const error = await assertRejects(
+    () =>
+      fetchConnectedRepositorySnapshot(
+        transactionAnswering(() => [row]),
+        {
+          readToken: () => Promise.resolve("token"),
+          gitOrigin: "http://127.0.0.1:1",
+          makeCheckDirectory,
+        },
+        scope,
+        new AbortController().signal,
+      ),
+    StandardError,
+  );
+  assertEquals(error.code, "STATE_CONFLICT");
+  return error.params?.reason;
 }
 
 Deno.test("a failed snapshot fetch that left a pack at the 256 MiB cap rejects as too large, and one byte under does not", async () => {

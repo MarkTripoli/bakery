@@ -1,3 +1,4 @@
+import process from "node:process";
 import {
   applyDraftEditCandidate,
   createDraftSliceCandidate,
@@ -48,22 +49,21 @@ function decodeFrames(value: Uint8Array): Frame[] {
   return frames;
 }
 
+function writeStdout(bytes: Uint8Array): Promise<void> {
+  return new Promise((resolve, reject) => {
+    process.stdout.write(bytes, (error) => error ? reject(error) : resolve());
+  });
+}
+
 async function readAllBounded(): Promise<Uint8Array> {
-  const reader = Deno.stdin.readable.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
-  try {
-    while (true) {
-      const next = await reader.read();
-      if (next.done) break;
-      total += next.value.length;
-      if (total > MAX_PROTOCOL_BYTES) {
-        throw new Error("PROTOCOL_INPUT_OVERFLOW");
-      }
-      chunks.push(next.value);
+  for await (const chunk of process.stdin as AsyncIterable<Uint8Array>) {
+    total += chunk.length;
+    if (total > MAX_PROTOCOL_BYTES) {
+      throw new Error("PROTOCOL_INPUT_OVERFLOW");
     }
-  } finally {
-    reader.releaseLock();
+    chunks.push(chunk);
   }
   const value = new Uint8Array(total);
   let offset = 0;
@@ -252,8 +252,28 @@ async function execute(frames: readonly Frame[]): Promise<Uint8Array[]> {
   }
 }
 
+const REFUSED_SCOPES = [
+  "fs.write",
+  "child",
+  "worker",
+  "addon",
+  "wasi",
+  "inspector",
+] as const;
+
+function confined(): boolean {
+  const permission = process.permission;
+  if (permission === undefined) return false;
+  return REFUSED_SCOPES.every((scope) => !permission.has(scope));
+}
+
 async function main(): Promise<void> {
-  await Deno.stdout.write(encoder.encode("READY\n"));
+  if (!confined()) {
+    process.stderr.write("WORKER_UNCONFINED\n");
+    process.exitCode = 70;
+    return;
+  }
+  await writeStdout(encoder.encode("READY\n"));
   let output: Uint8Array[];
   try {
     output = await execute(decodeFrames(await readAllBounded()));
@@ -268,7 +288,7 @@ async function main(): Promise<void> {
   if (output[0].length > DRAFT_LIMITS.metadataBytes) {
     throw new Error("PROTOCOL_OUTPUT_METADATA_OVERFLOW");
   }
-  await Deno.stdout.write(encodeFrames(output));
+  await writeStdout(encodeFrames(output));
 }
 
 if (import.meta.main) await main();

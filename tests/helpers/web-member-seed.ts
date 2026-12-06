@@ -1,3 +1,4 @@
+import process from "node:process";
 import { readDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closePgDatabase,
@@ -35,22 +36,22 @@ async function signSessionCookie(
   return `better-auth.session_token=${token}.${btoa(binary)}`;
 }
 
-const [adminEmail, memberEmail, displayName] = Deno.args.map((value) =>
-  value.trim()
-);
+const [adminEmail, memberEmail, displayName] = process.argv.slice(2).map((
+  value,
+) => value.trim());
 if (!adminEmail || !memberEmail || !displayName) {
   console.error(
     "web-member-seed: usage: web-member-seed.ts <adminEmail> <memberEmail> <displayName>",
   );
-  Deno.exit(2);
+  process.exit(2);
 }
-const secret = Deno.env.get("BETTER_AUTH_SECRET");
+const secret = process.env.BETTER_AUTH_SECRET;
 if (!secret) {
   console.error("web-member-seed: BETTER_AUTH_SECRET is required");
-  Deno.exit(2);
+  process.exit(2);
 }
 const database = openPgDatabase(
-  readDatabaseConfig(Deno.env.toObject(), "owner").url,
+  readDatabaseConfig(process.env, "owner").url,
 );
 try {
   const scope = (await database.query<{ organizationId: string }>(

@@ -822,21 +822,40 @@ Deno.test("neither the caller's environment nor the repository's config can run 
 });
 
 Deno.test("the git launcher is an executable file with no caller-chosen command", async () => {
-  const script = await Deno.readTextFile(SERVER_GIT_LAUNCHER);
+  const source = await Deno.readTextFile(SERVER_GIT_LAUNCHER);
   assert(((await Deno.stat(SERVER_GIT_LAUNCHER)).mode! & 0o111) !== 0);
-  // Every exec is env -i with a fixed command; no "$@" reaches git except
-  // through local_git, whose arguments are fixed per operation.
-  const commands = script.split("\n").filter((line) =>
-    !line.trimStart().startsWith("#")
-  ).join("\n");
-  assertEquals(commands.match(/\bexec\b/g)?.length, 2);
+  const launcher = await import(new URL(`file://${SERVER_GIT_LAUNCHER}`).href);
+  assertEquals(source.match(/\bspawn\(/g)?.length, 1);
+  assert(!/shell\s*:|execSync|execFile|eval\(/.test(source));
+  assertEquals(source.match(/"\/usr\/bin\/timeout"/g)?.length, 1);
+  assertEquals(source.match(/"--kill-after=5"/g)?.length, 1);
+  assert(!/--upload-pack|alias\.|sshCommand=/.test(source));
+  const remote = launcher.gitPlan([
+    "ls-remote",
+    "/r.git",
+    "http://127.0.0.1:8080/r.git",
+    "127.0.0.1:8080:127.0.0.1",
+    "main",
+  ]);
+  assertEquals(remote.env, launcher.environment("https:http"));
   assertEquals(
-    commands.match(/exec \/usr\/bin\/env -i \$ENVIRONMENT/g)?.length,
-    2,
+    launcher.gitPlan(["is-bare", "/r.git"]).env,
+    launcher.environment(""),
   );
-  assertEquals(
-    commands.match(/\/usr\/bin\/timeout --kill-after=5 /g)?.length,
-    1,
-  );
-  assert(!/--upload-pack|alias\.|sshCommand=|eval /.test(commands));
+  assertEquals(Object.keys(launcher.environment("https")).sort(), [
+    "GCM_INTERACTIVE",
+    "GIT_ALLOW_PROTOCOL",
+    "GIT_ASKPASS",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_NOSYSTEM",
+    "GIT_NO_LAZY_FETCH",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_PROTOCOL_FROM_USER",
+    "GIT_TERMINAL_PROMPT",
+    "HOME",
+    "LC_ALL",
+    "PATH",
+    "SSH_ASKPASS",
+    "XDG_CONFIG_HOME",
+  ]);
 });

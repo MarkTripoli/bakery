@@ -1,8 +1,9 @@
-// Grows WebAssembly memory (what Loro allocates in) past the page cap; the
-// V8 limit must refuse the growth and the worker must end.
-const ready = new TextEncoder().encode("READY\n");
-await Deno.stdout.write(ready);
-await Deno.stdin.readable.pipeTo(new WritableStream());
+import process from "node:process";
+
+process.stdout.write("READY\n");
+for await (const _ of process.stdin) {
+  continue;
+}
 const memory = new WebAssembly.Memory({ initial: 1, maximum: 65_536 });
 for (;;) {
   memory.grow(256);

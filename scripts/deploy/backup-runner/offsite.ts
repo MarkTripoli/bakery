@@ -34,8 +34,12 @@ export const PART_BYTES = 64 * 1024 * 1024;
 
 /** The off-site step failed; the code is one the server accepts. */
 export class OffsiteError extends Error {
-  constructor(readonly code: FailureCode, readonly detail: string) {
+  readonly code: FailureCode;
+  readonly detail: string;
+  constructor(code: FailureCode, detail: string) {
     super(`BACKUP_RUNNER_OFFSITE ${code}`);
+    this.code = code;
+    this.detail = detail;
   }
 }
 

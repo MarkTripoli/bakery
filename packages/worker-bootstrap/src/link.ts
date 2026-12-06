@@ -198,8 +198,10 @@ function parseInspection(value: unknown): Inspection {
 type Refusal = "not_found" | "expired" | "used" | "declined" | "rate_limited";
 
 class Refused extends Error {
-  constructor(readonly reason: Refusal | "other") {
+  readonly reason: Refusal | "other";
+  constructor(reason: Refusal | "other") {
     super(reason);
+    this.reason = reason;
   }
 }
 

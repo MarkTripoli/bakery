@@ -2,7 +2,7 @@ import { syncAdmissionPause } from "./control-state.ts";
 import {
   disabledMonitoring,
   type RuntimeMonitoring,
-} from "@bakery/config/sentry-deno";
+} from "@bakery/config/sentry-node";
 import type { WorkerConfig } from "./config.ts";
 import { WorkerApiClient, WorkerRequestError } from "./client.ts";
 import { boundedNativeDiagnostic, type WorkerExecutor } from "./executor.ts";
@@ -66,8 +66,11 @@ function hasPendingExecution(state: SupervisorState): boolean {
 }
 
 export class WorkerShutdownQuiescenceError extends Error {
-  constructor(readonly quiescence: Promise<void>) {
+  readonly quiescence: Promise<void>;
+  constructor(quiescence: Promise<void>) {
     super("WORKER_SHUTDOWN_QUIESCENCE_TIMEOUT");
+    this.quiescence = quiescence;
+
     this.name = "WorkerShutdownQuiescenceError";
   }
 }
