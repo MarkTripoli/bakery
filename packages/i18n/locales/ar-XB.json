@@ -9781,5 +9781,10 @@
   "library.editor.seat.loading": "⟪Loading…⟫",
   "library.editor.seat.loadFailed": "⟪Workflows could not be loaded. Close the editor and open it again.⟫",
   "library.editor.seat.source.handoff": "⟪Last seat's handoff⟫",
-  "tasks.run.child.cancelFailed": "⟪The workflow run was not canceled. Nothing changed. Try again.⟫"
+  "tasks.run.child.cancelFailed": "⟪The workflow run was not canceled. Nothing changed. Try again.⟫",
+  "tasks.run.retry.action": "⟪Try again⟫",
+  "tasks.run.retry.busy": "⟪Trying again…⟫",
+  "tasks.run.retry.forStep": "⟪{label}: {step}⟫",
+  "tasks.run.retry.refused": "⟪Bakery can't try this step again. Start a new run instead.⟫",
+  "tasks.run.retry.worked": "⟪{step} worked this time.⟫"
 }

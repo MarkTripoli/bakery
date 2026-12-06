@@ -396,6 +396,7 @@ function fakeApi(
     listRunRequests: rejecting,
     listMyRunRequests: rejecting,
     restartRunStep: rejecting,
+    retryRunStep: rejecting,
     controlRun: rejecting,
     getRun: rejecting,
     getRunControlCapabilities: rejecting,

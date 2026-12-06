@@ -105,6 +105,7 @@ import { RouteWaiting } from "./task-waiting/RouteWaiting.tsx";
 import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
 import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
 import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
+import { RetryStepButton } from "./task-run-retry/RetryStepButton.tsx";
 import { stepRowCopy } from "./task-waiting/model.ts";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
 import { LoadingArea } from "../shell/offline-read.tsx";
@@ -286,6 +287,11 @@ export function TaskRunSection(
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const mayStartRuns = access.data === undefined ||
     access.data.capabilities.includes("run:write");
+  const mayRetrySteps = access.data !== undefined &&
+    access.data.capabilities.includes("run:control");
+  const [retriedStep, setRetriedStep] = useState<
+    { readonly stepKey: string; readonly name: string } | null
+  >(null);
   const fixesSetup = mayStartRuns &&
     access.data?.capabilities.includes("workflow:manage") === true;
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
@@ -958,6 +964,29 @@ export function TaskRunSection(
       ),
     };
   };
+  const withRetry = (row: UI.RunTimelineEvent): UI.RunTimelineEvent => {
+    const step = steps.data?.items.find((item) => item.id === row.id);
+    if (
+      !mayRetrySteps || run.data?.status !== "failed" ||
+      step?.status !== "failed"
+    ) return row;
+    const name = labels.get(row.id)!;
+    return {
+      ...row,
+      description: (
+        <UI.Stack gap="tight">
+          <span>{row.description}</span>
+          <RetryStepButton
+            onRetried={() => setRetriedStep({ stepKey: step.stepKey, name })}
+            runId={runId}
+            stepId={step.id}
+            stepName={name}
+            taskId={taskId}
+          />
+        </UI.Stack>
+      ),
+    };
+  };
   const withGiven = (row: DescribedRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
@@ -1029,7 +1058,7 @@ export function TaskRunSection(
           ).map(withPhaseTitle).map(withReview).map(withSeatMemory).map(
             withChildRun,
           ).map(withGiven)
-            .map(withSteered).map(withTurnBadge),
+            .map(withSteered).map(withTurnBadge).map(withRetry),
           [...handoverEvents, ...activityEvents],
         ),
         ...(receipts.authority === authority ? receipts.events : []),
@@ -1233,6 +1262,19 @@ export function TaskRunSection(
                     : waitingOnModel
                     ? t("tasks.waiting.badge")
                     : t(`tasks.run.status.${run.data.status}`)}
+                  {retriedStep !== null && !steps.isError && !invalidSteps &&
+                      steps.data?.items.some((step) =>
+                        step.stepKey === retriedStep.stepKey &&
+                        step.status === "completed"
+                      )
+                    ? (
+                      <>
+                        . {t("tasks.run.retry.worked", {
+                          step: retriedStep.name,
+                        })}
+                      </>
+                    )
+                    : null}
                   {stepUpdate && !steps.isError && !invalidSteps
                     ? (
                       <>
