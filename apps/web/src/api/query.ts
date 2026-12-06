@@ -5,6 +5,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import type { MembershipPage } from "./access-client.ts";
+import { withStoredOutlineSignOff } from "./stored-outline-sign-off.ts";
 import type {
   AgentDefaultChoicePage,
   AgentDefaults,
@@ -1787,16 +1788,18 @@ export function allRunStepsQueryOptions(
 ) {
   return queryOptions<RunStepListResponse, ApiFailure>({
     queryKey: protectedQueryKey(scope, "runSteps.listAll", { runId }),
-    queryFn: ({ signal }) => {
+    queryFn: async ({ signal }) => {
       const organizationId = requireOrganization(scope);
-      return readAllPages((cursor) =>
-        client.listRunSteps({
-          organizationId,
-          runId,
-          cursor,
-          limit: 100,
-          signal,
-        })
+      return withStoredOutlineSignOff(
+        await readAllPages((cursor) =>
+          client.listRunSteps({
+            organizationId,
+            runId,
+            cursor,
+            limit: 100,
+            signal,
+          })
+        ),
       );
     },
     enabled: Boolean(scope.organizationId),
@@ -1821,7 +1824,7 @@ export function runStepsListQueryOptions(
       if (!scope.organizationId) {
         throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
       }
-      return unwrap(
+      return withStoredOutlineSignOff(unwrap(
         await client.listRunSteps({
           organizationId: scope.organizationId,
           runId,
@@ -1829,7 +1832,7 @@ export function runStepsListQueryOptions(
           limit: input.limit,
           signal,
         }),
-      );
+      ));
     },
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
