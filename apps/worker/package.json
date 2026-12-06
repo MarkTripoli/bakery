@@ -10,7 +10,9 @@
     "build": "deno check src/main.ts src/index.ts"
   },
   "dependencies": {
+    "@bakery/config": "workspace:*",
+    "@bakery/contracts": "workspace:*",
     "@sentry/deno": "11.20.0",
-    "@bakery/config": "workspace:*"
+    "zod": "4.6.7"
   }
 }

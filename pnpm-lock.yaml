@@ -268,9 +268,15 @@ importers:
       '@bakery/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@bakery/integration-linear':
+        specifier: workspace:*
+        version: link:../../packages/integration-linear
       '@bakery/integration-sdk':
         specifier: workspace:*
         version: link:../../packages/integration-sdk
+      '@bakery/integration-slack':
+        specifier: workspace:*
+        version: link:../../packages/integration-slack
       '@bakery/persistence':
         specifier: workspace:*
         version: link:../../packages/persistence
@@ -301,9 +307,15 @@ importers:
       inngest:
         specifier: 4.27.0
         version: 4.27.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(hono@4.13.23)(react@19.3.1)(typescript@7.0.2)(zod@4.6.7)
+      loro-crdt:
+        specifier: 1.19.1
+        version: 1.19.1
       pg:
         specifier: 8.23.1
         version: 8.23.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/pg':
         specifier: 8.23.1
@@ -399,11 +411,21 @@ importers:
       '@bakery/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@bakery/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@sentry/deno':
         specifier: 11.20.0
         version: 11.20.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
-  packages/cli: {}
+  packages/cli:
+    dependencies:
+      '@bakery/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/config:
     dependencies:
@@ -446,6 +468,9 @@ importers:
       '@bakery/integration-sdk':
         specifier: workspace:*
         version: link:../integration-sdk
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/integration-sdk:
     dependencies:
@@ -464,6 +489,9 @@ importers:
       '@bakery/integration-sdk':
         specifier: workspace:*
         version: link:../integration-sdk
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/persistence:
     dependencies:
@@ -528,6 +556,9 @@ importers:
       yaml:
         specifier: 2.9.1
         version: 2.9.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@axe-core/playwright':
         specifier: 4.14.1
@@ -2187,6 +2218,7 @@ packages:
   '@sentry/cli@2.58.6':
     resolution: {integrity: sha512-baBcNPLLfUi9WuL+Tpri9BFaAdvugZIKelC5X0tt0Zdy+K0K+PCVSrnNmwMWU/HyaF/SEv6b6UHnXIdqanBlcg==}
     engines: {node: '>= 10'}
+    deprecated: Use the sentry package instead.
     hasBin: true
 
   '@sentry/conventions@0.16.0':

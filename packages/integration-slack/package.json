@@ -9,6 +9,7 @@
     "./web": "./src/web/mod.ts"
   },
   "dependencies": {
-    "@bakery/integration-sdk": "workspace:*"
+    "@bakery/integration-sdk": "workspace:*",
+    "zod": "4.6.7"
   }
 }
