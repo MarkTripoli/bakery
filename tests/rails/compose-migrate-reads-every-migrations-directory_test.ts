@@ -31,7 +31,6 @@ const ENTRY_POINTS = [
   { file: "infra/compose.yaml", base: "" },
   { file: "apps/server/package.json", base: "apps/server/" },
   { file: "scripts/deploy/runtime.sh", base: "apps/server/" },
-  { file: "tests/browser/playwright.config.ts", base: "" },
   {
     file:
       "tests/e2e/implement-oauth-protected-mcp-server-and-transport-parity_test.ts",

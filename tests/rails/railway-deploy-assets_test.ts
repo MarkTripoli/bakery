@@ -177,8 +177,14 @@ Deno.test("every FROM is pinned by digest and shared pins agree", async () => {
     assertEquals(set.size, 1, `${name} must use one digest across images`);
   }
   const devcontainer = await read(".devcontainer/Dockerfile");
-  const deno = [...digests.get("denoland/deno")!][0];
-  assert(devcontainer.includes(deno), "Deno digest must match .devcontainer");
+  const nodeVersion = /^FROM node:([0-9.]+)-/m.exec(
+    await read("apps/server/Dockerfile"),
+  )?.[1];
+  assert(nodeVersion);
+  assert(
+    devcontainer.includes(`NODE_VERSION=${nodeVersion}`),
+    "the Node version of the images must match .devcontainer",
+  );
   const railwayInngest = await read("infra/railway/inngest.Dockerfile");
   const hostedImage = /^FROM (inngest\/inngest:\S+)$/m.exec(railwayInngest)
     ?.[1];
