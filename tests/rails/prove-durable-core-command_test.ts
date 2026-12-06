@@ -29,6 +29,8 @@ function registerDurableCoreTest(
   Deno.test(name, test);
 }
 
+const REPOSITORY_ROOT = new URL("../..", import.meta.url).pathname;
+
 const NODE_FLAGS = [
   "--no-warnings",
   "--import",
@@ -811,9 +813,10 @@ function spawnLockSmokeChild(
     "};",
     "await runDurableCoreProof({ root, proofDirectory, runner });",
   ].join("\n");
-  return new Deno.Command(Deno.execPath(), {
+  return new Deno.Command("node", {
     args: [...NODE_FLAGS, "--input-type=module", "-e", source],
     cwd: root,
+    env: { BAKERY_ROOT: REPOSITORY_ROOT },
     stdout: "piped",
     stderr: "piped",
   }).spawn();
@@ -934,7 +937,7 @@ async function assertScopedRecoveryTempDirectory(
   try {
     await Deno.writeTextFile(probePath, code);
     const result = await runExternalCommand(
-      Deno.execPath(),
+      "node",
       [
         "--permission",
         `--allow-fs-read=${probePath}`,
