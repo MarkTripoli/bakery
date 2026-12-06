@@ -15,6 +15,7 @@ const REF = {
 
 type Row = {
   sha256: string;
+  publicationStatus: string;
   subjectHeadSha: string | null;
   metadata: Record<string, unknown> | null;
 };
@@ -35,6 +36,7 @@ const request = (conditions: readonly string[]) => ({
 
 const approved: Row = {
   sha256: REF.sha256,
+  publicationStatus: "current",
   subjectHeadSha: HEAD,
   metadata: { documentVerdict: "approve" },
 };
@@ -46,6 +48,16 @@ Deno.test("evidence written against the head with the stated verdict passes the 
       request(["status=approve"]),
     ),
     [],
+  );
+});
+
+Deno.test("a version that is not current is refused, whatever it says", async () => {
+  assertEquals(
+    await publicationEvidenceRefusals(
+      transactionReading({ ...approved, publicationStatus: "refused" }),
+      request(["status=approve"]),
+    ),
+    [`evidence_not_current:${REF.versionId}`],
   );
 });
 

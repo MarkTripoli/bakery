@@ -223,6 +223,45 @@ Deno.test("a delivery.open_pull_request step opens nothing until its evidence is
       subjectHeadSha: JUDGED_HEAD,
       verdict: "changes",
     });
+    const refused = await seedDocument(fixture, seed, runId, {
+      name: "verification-refused",
+      subjectHeadSha: JUDGED_HEAD,
+      verdict: "approve",
+    });
+    await fixture.pgDatabase.query(
+      "update bakery.artifact_versions set publication_status = 'refused' where id = $1",
+      [refused.versionId],
+    );
+    const otherTaskId = crypto.randomUUID();
+    const seededTask = await fixture.pgDatabase.query<
+      { application_id: string; conversation_id: string }
+    >(
+      "select application_id, conversation_id from bakery.tasks where id = $1",
+      [seed.taskId],
+    );
+    await fixture.pgDatabase.query(
+      `insert into bakery.tasks (
+         id, organization_id, application_id, repository_id, conversation_id,
+         title, task_type, created_by
+       ) values ($1, $2, $3, $4, $5, 'Other task', 'feature', $6)`,
+      [
+        otherTaskId,
+        seed.organizationId,
+        seededTask.rows[0]!.application_id,
+        seed.repositoryId,
+        seededTask.rows[0]!.conversation_id,
+        fixture.adminId,
+      ],
+    );
+    const elsewhere = await seedDocument(fixture, seed, runId, {
+      name: "verification-elsewhere",
+      subjectHeadSha: JUDGED_HEAD,
+      verdict: "approve",
+    });
+    await fixture.pgDatabase.query(
+      "update bakery.artifact_versions set task_id = $1 where id = $2",
+      [otherTaskId, elsewhere.versionId],
+    );
     const attempt = (stepKey: string, evidence: unknown[], headSha?: string) =>
       runner.run({
         organizationId: seed!.organizationId,
@@ -286,6 +325,22 @@ Deno.test("a delivery.open_pull_request step opens nothing until its evidence is
         `evidence_unknown:${current.versionId}`,
       ],
     );
+    assertEquals(
+      refusal(await attempt("gate-not-current", [refused], JUDGED_HEAD)),
+      [
+        "failed",
+        "PUBLICATION_GATE_REFUSED",
+        `evidence_not_current:${refused.versionId}`,
+      ],
+    );
+    assertEquals(
+      refusal(await attempt("gate-other-task", [elsewhere], JUDGED_HEAD)),
+      [
+        "failed",
+        "PUBLICATION_GATE_REFUSED",
+        `evidence_unknown:${elsewhere.versionId}`,
+      ],
+    );
     assertEquals(fixture.github.openedPullRequests().length, 0);
 
     const opened = await attempt("gate-current", [current], JUDGED_HEAD);
@@ -294,6 +349,10 @@ Deno.test("a delivery.open_pull_request step opens nothing until its evidence is
   } finally {
     if (seed) {
       await removeRunSeed(fixture, seed.organizationId);
+      await fixture.pgDatabase.query(
+        "delete from bakery.tasks where organization_id = $1 and title = 'Other task'",
+        [seed.organizationId],
+      );
       await removeSeed(fixture, seed);
     }
     await fixture.finish();

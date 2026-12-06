@@ -18,6 +18,7 @@ type Condition = Readonly<{ name: string; value: string }>;
 
 type EvidenceRow = Readonly<{
   sha256: string;
+  publicationStatus: string;
   subjectHeadSha: string | null;
   metadata: Readonly<Record<string, unknown>> | null;
 }>;
@@ -65,6 +66,7 @@ export async function publicationEvidenceRefusals(
   for (const reference of request.evidence) {
     const row = (await transaction.query<EvidenceRow>(
       `select version.sha256,
+              version.publication_status as "publicationStatus",
               version.subject_revision as "subjectHeadSha",
               version.metadata
          from bakery.artifact_versions version
@@ -79,6 +81,10 @@ export async function publicationEvidenceRefusals(
     )).rows[0];
     if (row === undefined || row.sha256 !== reference.sha256) {
       refusals.push(`evidence_unknown:${reference.versionId}`);
+      continue;
+    }
+    if (row.publicationStatus !== "current") {
+      refusals.push(`evidence_not_current:${reference.versionId}`);
       continue;
     }
     if (row.subjectHeadSha !== request.headSha) {
