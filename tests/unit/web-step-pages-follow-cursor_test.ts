@@ -63,7 +63,7 @@ Deno.test("all run steps follows the cursor until it ends", async () => {
       return Promise.resolve({
         ok: true as const,
         data: {
-          items: [{ id: `step-${page}`, runId: "run-a" }],
+          items: [{ id: `step-${page}`, runId: "run-a", stepKey: "brief" }],
           nextCursor: cursorAfter(page, 3),
         },
       } as never);

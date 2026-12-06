@@ -29,6 +29,7 @@ export type Seed = {
   verdict?: "ready" | "waiting" | "rejected" | null;
   checks?: Check[];
   request?: { disposition: string; dispositionReason?: string | null } | null;
+  delivery?: Record<string, unknown>;
   /** Open questions on the task of the issue's running request (the list's "Needs an answer"). */
   openQuestions?: number;
   body?: string;
@@ -96,6 +97,24 @@ export const ticket = (seed: Seed) => {
       }
       : null,
     openQuestionCount: seed.openQuestions ?? 0,
+    delivery: seed.delivery === undefined ? null : {
+      taskId: uuid(8100),
+      runId: uuid(8600),
+      state: "working",
+      stepKey: null,
+      approvalFor: null,
+      environment: null,
+      releaseStatus: null,
+      pullRequestId: null,
+      pullRequestNumber: null,
+      targetBranch: null,
+      stopReason: null,
+      mergedBranch: null,
+      pausedBy: null,
+      pausedByName: null,
+      pausedReason: null,
+      ...seed.delivery,
+    },
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     version: 1,

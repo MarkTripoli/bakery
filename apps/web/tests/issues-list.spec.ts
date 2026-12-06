@@ -137,6 +137,122 @@ for (
         .toBe(true);
     });
 
+    test("a closed issue keeps Closed when its last attempt stopped (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        closed: [
+          {
+            number: 190,
+            title: "Old checkout bug",
+            state: "closed",
+            verdict: null,
+            delivery: { state: "stopped", stopReason: "dispute_upheld" },
+          },
+        ],
+      });
+      await page.goto("/issues");
+      await chooseFilter(page, "Closed");
+      await expect(row(page, 190)).toContainText("Closed");
+      await expect(row(page, 190).getByText("Stopped", { exact: true }))
+        .toHaveCount(0);
+      await expect(row(page, 190).getByTestId("issue-delivery-line"))
+        .toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "issues-list-closed-stopped");
+    });
+
+    test("each issue Bakery works on says where the work is under its status (#429)", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [
+          OPEN[0]!,
+          {
+            ...OPEN[3]!,
+            delivery: { state: "approval_waiting", approvalFor: "plan" },
+          },
+          {
+            number: 206,
+            title: "Tidy the invoice footer",
+            verdict: "ready",
+            checks: ready,
+            request: { disposition: "active" },
+            delivery: { state: "stopped", stopReason: "dispute_upheld" },
+          },
+          {
+            number: 207,
+            title: "Export totals by month",
+            verdict: "ready",
+            checks: ready,
+            request: { disposition: "active" },
+            delivery: {
+              state: "paused",
+              pausedBy: "person",
+              pausedByName: "Dana Reyes",
+            },
+          },
+          {
+            number: 208,
+            title: "Keep the invoice sort order",
+            verdict: "ready",
+            checks: ready,
+            request: { disposition: "suspended" },
+            delivery: {
+              state: "paused",
+              pausedBy: "bakery",
+              pausedReason: "hold_label_added",
+            },
+          },
+          {
+            number: 209,
+            title: "Name the export file",
+            verdict: "ready",
+            checks: ready,
+            request: { disposition: "active" },
+            openQuestions: 1,
+            delivery: { state: "question_open" },
+          },
+        ],
+      });
+      await page.goto("/issues");
+      await chooseFilter(page, "All open");
+      const line = (number: number) =>
+        row(page, number).getByTestId("issue-delivery-line");
+      await expect(line(204)).toHaveText("Waiting for approval of the plan");
+      await expect(line(206)).toHaveText(
+        "The fix and the review disagree about a blocking finding.",
+      );
+      await expect(row(page, 201)).toContainText("Can start");
+      await expect(line(201)).toHaveCount(0);
+      await expect(line(207)).toHaveText("By Dana Reyes");
+      await expect(row(page, 207).getByText("Paused", { exact: true }))
+        .toBeVisible();
+      await expect(row(page, 208)).toContainText("Paused, needs attention");
+      await expect(line(208)).toHaveCount(0);
+      await expect(row(page, 209)).toContainText("Needs an answer");
+      await expect(line(209)).toHaveCount(0);
+      for (const number of [204, 206, 207]) {
+        await expect(row(page, number)).not.toContainText(
+          "Bakery is working on this.",
+        );
+      }
+      await expect(row(page, 206)).not.toContainText("In progress");
+      const status = await row(page, 206).getByText("Stopped", {
+        exact: true,
+      }).boundingBox();
+      const words = await line(206).boundingBox();
+      expect(words!.y).toBeGreaterThanOrEqual(status!.y + status!.height);
+      expect(words!.x + words!.width).toBeLessThanOrEqual(viewport.width);
+      const box = await row(page, 206).boundingBox();
+      expect(status!.y - box!.y).toBeGreaterThanOrEqual(8);
+      expect(box!.y + box!.height - (words!.y + words!.height))
+        .toBeGreaterThanOrEqual(8);
+      await expect(
+        row(page, 204).getByRole("link", {
+          name: /Waiting for approval of the plan/,
+        }),
+      ).toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "issues-list-delivery");
+    });
+
     test("work under way whose task has an open question reads Needs an answer, and stays under In progress", async ({ page }) => {
       await issuesFixture(page, {
         open: [
