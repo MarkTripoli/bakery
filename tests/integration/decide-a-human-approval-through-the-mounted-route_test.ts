@@ -314,3 +314,80 @@ Deno.test("AC6: a step approval under a non-default step key closes its own wait
     await fixture.close();
   }
 });
+
+type ApprovalFixture = Awaited<ReturnType<typeof openApprovalFixture>>;
+
+async function assertTaskReadsAs(
+  fixture: ApprovalFixture,
+  taskId: string,
+  expected: "queued" | "active" | "waiting_input",
+) {
+  const identity = await fixture.as(fixture.fx.admin);
+  const read = await fixture.call(identity, "GET", `/v1/tasks/${taskId}`);
+  assertEquals((await read.json()).status, expected);
+  for (const status of ["queued", "active", "waiting_input"]) {
+    const page = await fixture.call(
+      identity,
+      "GET",
+      `/v1/tasks?status=${status}&limit=100`,
+    );
+    const { items } = await page.json() as {
+      items: { id: string; status: string }[];
+    };
+    assertEquals(
+      items.find((item) => item.id === taskId)?.status,
+      status === expected ? expected : undefined,
+      `status=${status}`,
+    );
+  }
+}
+
+Deno.test("#429: a task waiting for a sign-off lists as needing input until it is decided", async () => {
+  const fixture = await openApprovalFixture();
+  try {
+    const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
+    await assertTaskReadsAs(fixture, asked.task.taskId, "waiting_input");
+    const decided = await fixture.decide(
+      { id: asked.approvalId, version: 1 },
+      "approve",
+      { identity: await fixture.as(fixture.fx.admin) },
+    );
+    assertEquals(decided.status, 200);
+    await assertTaskReadsAs(fixture, asked.task.taskId, "queued");
+  } finally {
+    await fixture.close();
+  }
+});
+
+Deno.test("#429: a lapsed sign-off stops needing input and a running run lists as active", async () => {
+  const fixture = await openApprovalFixture();
+  try {
+    const asked = await seedStepApproval(fixture, fixture.fx.admin.principalId);
+    await fixture.fx.owner`
+      update bakery.questions set expires_at = now() - interval '1 second'
+       where id = ${asked.approvalId}`;
+    await assertTaskReadsAs(fixture, asked.task.taskId, "queued");
+    await fixture.fx.owner`
+      update bakery.workflow_runs set status = 'running', started_at = now()
+       where id = ${asked.runId}`;
+    await assertTaskReadsAs(fixture, asked.task.taskId, "active");
+  } finally {
+    await fixture.close();
+  }
+});
+
+Deno.test("#429: an agent's open question lists the task as needing input", async () => {
+  const fixture = await openApprovalFixture();
+  try {
+    const task = await fixture.newTask();
+    const started = await fixture.startRun(task.taskId);
+    assertEquals(started.status, 201);
+    await fixture.askAgent(task, [{
+      type: "question",
+      prompt: "Which branch should this target?",
+    }]);
+    await assertTaskReadsAs(fixture, task.taskId, "waiting_input");
+  } finally {
+    await fixture.close();
+  }
+});

@@ -20,7 +20,12 @@ export type StageId =
   | "storyboard"
   | "scenes"
   | "cut";
-export type StageWait = "human_approval" | "automatic";
+export type StageWait =
+  | "human_approval"
+  | "needs_approval"
+  | "approved"
+  | "automatic";
+export type StageHold = "approval" | "answer";
 
 const BUILD_STAGES: readonly StageId[] = [
   "discuss",
@@ -130,20 +135,58 @@ export function planPolicy(task: TaskResponse): StageWait {
     : "automatic";
 }
 
-/**
- * What a stage waits on: the plan policy the task stored, and the review
- * policy when the task stored one. Discuss and implement run automatically.
- */
-export function stageWait(task: TaskResponse, stage: StageId): StageWait {
+function choseSignoff(task: TaskResponse): boolean {
+  const policy = task.approvalPolicy;
+  return isRecord(policy) && policy.gates === "plan";
+}
+
+function planWait(
+  task: TaskResponse,
+  run: Pick<RunResponse, "stage" | "planSignoff"> | undefined,
+  revisionApproved: boolean,
+): StageWait {
+  if (run?.planSignoff === "approved") return "approved";
+  if (run?.planSignoff === "needed") return "needs_approval";
+  const applies = planPolicy(task) === "human_approval" ||
+    (run?.stage === undefined && choseSignoff(task));
+  if (!applies) return "automatic";
+  return revisionApproved ? "approved" : "needs_approval";
+}
+
+export function stageWait(
+  task: TaskResponse,
+  stage: StageId,
+  run?: Pick<RunResponse, "stage" | "planSignoff">,
+  revisionApproved = false,
+): StageWait {
   if (isContentTask(task)) {
     return stage === "approve" ? "human_approval" : "automatic";
   }
-  if (stage === "plan") return planPolicy(task);
+  if (stage === "plan") return planWait(task, run, revisionApproved);
   const policy = task.approvalPolicy;
   return stage === "review" && isRecord(policy) &&
       policy.review === "human_approval"
     ? "human_approval"
     : "automatic";
+}
+
+export function stageHold(
+  task: Pick<TaskResponse, "currentRunId">,
+  questions: readonly Pick<
+    QuestionResponse,
+    "kind" | "status" | "runId" | "expiresAt"
+  >[],
+  now: number,
+): StageHold | undefined {
+  const waiting = questions.filter((question) =>
+    question.status === "open" &&
+    (question.runId === null || question.runId === task.currentRunId) &&
+    (!question.expiresAt || Date.parse(question.expiresAt) > now)
+  );
+  if (waiting.some((question) => question.kind === "approval")) {
+    return "approval";
+  }
+  return waiting.length > 0 ? "answer" : undefined;
 }
 
 export type StageEnding = "stopped" | "failed" | "canceled";

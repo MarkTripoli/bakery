@@ -9586,5 +9586,9 @@
   "tasks.signOff.object.technicalDesign": "⟦ŧĥë ŧëçĥñïçàļ ðëšïĝñ ŧëšŧ⟧",
   "tasks.signOff.line.design": "⟦Ŧĥë ðëšïĝñ ñëëðš ÿôûŕ àþþŕôṽàļ ƀëƒôŕë Ɓàķëŕÿ þļàñš ŧĥë ŵôŕķ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.signOff.line.requirements": "⟦Ŧĥë ŕëǫûïŕëɱëñŧš ñëëð ÿôûŕ àþþŕôṽàļ ƀëƒôŕë Ɓàķëŕÿ ŵŕïŧëš ŧĥë ŧëçĥñïçàļ ðëšïĝñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "tasks.signOff.line.technicalDesign": "⟦Ŧĥë ŧëçĥñïçàļ ðëšïĝñ ñëëðš ÿôûŕ àþþŕôṽàļ ƀëƒôŕë Ɓàķëŕÿ þļàñš ŧĥë ŵôŕķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
+  "tasks.signOff.line.technicalDesign": "⟦Ŧĥë ŧëçĥñïçàļ ðëšïĝñ ñëëðš ÿôûŕ àþþŕôṽàļ ƀëƒôŕë Ɓàķëŕÿ þļàñš ŧĥë ŵôŕķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.conversation.stage.needsApproval": "⟦Ñëëðš àþþŕôṽàļ ŧë⟧",
+  "tasks.conversation.stage.waitingApproval": "⟦Ŵàïŧïñĝ ƒôŕ àþþŕôṽàļ ŧëšŧ⟧",
+  "tasks.conversation.stage.waitingAnswer": "⟦Ŵàïŧïñĝ ƒôŕ àñ àñšŵëŕ ŧëšŧŧ⟧",
+  "tasks.conversation.stage.approved": "⟦Àþþŕôṽëð…⟧"
 }
