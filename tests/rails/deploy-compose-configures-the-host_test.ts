@@ -1,0 +1,84 @@
+import { assertEquals } from "@std/assert";
+import { join } from "node:path";
+
+const repository = new URL("../../", import.meta.url).pathname.replace(
+  /\/$/,
+  "",
+);
+
+async function composeArgs(
+  restriction: string | null,
+  env: Record<string, string> = {},
+): Promise<{ args: string[]; uid: string; gid: string }> {
+  const scratch = await Deno.makeTempDir({ prefix: "bakery-compose-" });
+  try {
+    const bin = join(scratch, "bin");
+    await Deno.mkdir(bin);
+    await Deno.writeTextFile(
+      join(bin, "docker"),
+      '#!/bin/sh\nprintf "%s\\n" "$BAKERY_SERVER_UID" "$BAKERY_SERVER_GID" "$@"\n',
+      { mode: 0o755 },
+    );
+    const sysctl = join(scratch, "restrict");
+    if (restriction !== null) await Deno.writeTextFile(sysctl, restriction);
+    const output = await new Deno.Command("/bin/bash", {
+      args: [join(repository, "scripts/deploy/compose.sh"), "-p", "demo", "up"],
+      env: {
+        PATH: `${bin}:/usr/bin:/bin`,
+        BAKERY_USERNS_RESTRICTION_FILE: sysctl,
+        ...env,
+      },
+      clearEnv: true,
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    const stderr = new TextDecoder().decode(output.stderr);
+    if (env.EXPECT_REFUSAL) {
+      assertEquals(output.code, 64, stderr);
+      return { args: [], uid: "", gid: "" };
+    }
+    assertEquals(output.code, 0, stderr);
+    assertEquals(
+      stderr.includes(
+        `sudo apparmor_parser -r ${repository}/infra/exec-boundary/apparmor/bakery-server`,
+      ),
+      restriction?.trim() === "1",
+    );
+    const [uid, gid, ...args] = new TextDecoder().decode(output.stdout).trim()
+      .split("\n");
+    return { args, uid, gid };
+  } finally {
+    await Deno.remove(scratch, { recursive: true });
+  }
+}
+
+const id = async (flag: string) =>
+  new TextDecoder().decode(
+    (await new Deno.Command("id", { args: [flag] }).output()).stdout,
+  ).trim();
+
+Deno.test("the server runs as the invoking host user unless the uid is set", async () => {
+  const unset = await composeArgs(null);
+  assertEquals([unset.uid, unset.gid], [await id("-u"), await id("-g")]);
+  const set = await composeArgs(null, {
+    BAKERY_SERVER_UID: "4242",
+    BAKERY_SERVER_GID: "4343",
+  });
+  assertEquals([set.uid, set.gid], ["4242", "4343"]);
+  const sudo = await composeArgs(null, { SUDO_UID: "4545", SUDO_GID: "4646" });
+  assertEquals([sudo.uid, sudo.gid], ["4545", "4646"]);
+});
+
+Deno.test("the server never defaults to root", async () => {
+  await composeArgs(null, { BAKERY_SERVER_UID: "0", EXPECT_REFUSAL: "1" });
+  await composeArgs(null, { SUDO_UID: "0", EXPECT_REFUSAL: "1" });
+});
+
+Deno.test("the AppArmor overlay is added only on hosts that restrict user namespaces", async () => {
+  const base = ["compose", "-f", `${repository}/infra/compose.yaml`];
+  const overlay = ["-f", `${repository}/infra/compose.apparmor.yaml`];
+  const tail = ["-p", "demo", "up"];
+  assertEquals((await composeArgs("1\n")).args, [...base, ...overlay, ...tail]);
+  assertEquals((await composeArgs("0\n")).args, [...base, ...tail]);
+  assertEquals((await composeArgs(null)).args, [...base, ...tail]);
+});
