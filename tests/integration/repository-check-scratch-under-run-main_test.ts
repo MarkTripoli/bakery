@@ -1,8 +1,6 @@
 import { assertEquals } from "@std/assert";
 
 const root = new URL("../../", import.meta.url);
-const serverExec =
-  new URL("apps/server/src/platform/server-exec.ts", root).href;
 
 async function removedWithin(path: string, milliseconds: number) {
   const deadline = Date.now() + milliseconds;
@@ -36,10 +34,41 @@ async function runMain(layout: string, temporary: string) {
   }).output();
 }
 
+function withoutChildProcessWarning(stderr: string): string {
+  return stderr.split("\n").filter((line) =>
+    !line.includes(
+      "[PERM0002] SecurityWarning: The flag --allow-child-process",
+    ) &&
+    !line.startsWith("(Use `node --trace-warnings ...`")
+  ).join("\n").trim();
+}
+
 async function deadPid(): Promise<number> {
   const child = new Deno.Command("true").spawn();
   await child.status;
   return child.pid;
+}
+
+async function copyServerExec(layout: string) {
+  for (
+    const path of [
+      "apps/server/src/platform/server-exec.ts",
+      "packages/config/src/process.ts",
+    ]
+  ) {
+    await Deno.mkdir(`${layout}/${path.slice(0, path.lastIndexOf("/"))}`, {
+      recursive: true,
+    });
+    await Deno.copyFile(new URL(path, root), `${layout}/${path}`);
+  }
+  await Deno.writeTextFile(
+    `${layout}/package.json`,
+    JSON.stringify({
+      name: "@bakery/config",
+      type: "module",
+      exports: { "./process": "./packages/config/src/process.ts" },
+    }),
+  );
 }
 
 async function copyExecBoundary(layout: string) {
@@ -59,7 +88,7 @@ async function copyExecBoundary(layout: string) {
 
 Deno.test("run-main.sh removes a check folder left by a server that was killed with its watcher, and keeps one whose server still runs", async () => {
   const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
-  const temporary = await Deno.makeTempDir({ prefix: "bakery-run-main-tmp-" });
+  const temporary = await Deno.makeTempDir({ prefix: "brm-" });
   try {
     await Deno.mkdir(`${layout}/apps/server/scripts`, { recursive: true });
     await Deno.mkdir(`${layout}/apps/server/src`, { recursive: true });
@@ -70,7 +99,7 @@ Deno.test("run-main.sh removes a check folder left by a server that was killed w
     await copyExecBoundary(layout);
     await Deno.writeTextFile(
       `${layout}/apps/server/src/main.ts`,
-      'console.log(Deno.env.get("TMPDIR"));\n',
+      'import process from "node:process";\nconsole.log(process.env.TMPDIR);\n',
     );
     const base = `${temporary}/bakery-repository-checks-${Deno.uid()}`;
     await Deno.mkdir(base, { mode: 0o700 });
@@ -110,17 +139,20 @@ Deno.test("the server started by run-main.sh gets a private, unique repository c
       `${layout}/apps/server/scripts/run-main.sh`,
     );
     await copyExecBoundary(layout);
+    await copyServerExec(layout);
     await Deno.writeTextFile(
       `${layout}/apps/server/src/main.ts`,
-      `import { makeRepositoryCheckDirectory } from "${serverExec}";
+      `import { lstat, realpath, rm, writeFile } from "node:fs/promises";
+import process from "node:process";
+import { makeRepositoryCheckDirectory } from "./platform/server-exec.ts";
 const first = await makeRepositoryCheckDirectory();
 const second = await makeRepositoryCheckDirectory();
-const mode = ((await Deno.lstat(first)).mode ?? 0) & 0o777;
-await Deno.writeTextFile(\`\${first}/config\`, "probe");
-await Deno.realPath(first);
-await Deno.remove(first, { recursive: true });
-await Deno.remove(second, { recursive: true });
-console.log(Deno.env.get("TMPDIR"));
+const mode = (await lstat(first)).mode & 0o777;
+await writeFile(\`\${first}/config\`, "probe");
+await realpath(first);
+await rm(first, { recursive: true });
+await rm(second, { recursive: true });
+console.log(process.env.TMPDIR);
 console.log(first !== second && mode === 0o700 ? "private and unique" : "shared or open");
 `,
     );
@@ -140,7 +172,9 @@ console.log(first !== second && mode === 0o700 ? "private and unique" : "shared 
     }).output();
     const [parent, verdict] = new TextDecoder().decode(output.stdout).trim()
       .split("\n");
-    const said = verdict + new TextDecoder().decode(output.stderr).trim();
+    const said = verdict + withoutChildProcessWarning(
+      new TextDecoder().decode(output.stderr),
+    );
     assertEquals([output.code, said], [0, "private and unique"]);
     assertEquals(await removedWithin(parent, 10_000), true);
   } finally {
@@ -150,7 +184,7 @@ console.log(first !== second && mode === 0o700 ? "private and unique" : "shared 
 
 Deno.test("the check folder is removed when every process of the server's group is told to stop, as systemctl stop does", async () => {
   const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
-  const temporary = await Deno.makeTempDir({ prefix: "bakery-run-main-tmp-" });
+  const temporary = await Deno.makeTempDir({ prefix: "brm-" });
   try {
     await Deno.mkdir(`${layout}/apps/server/scripts`, { recursive: true });
     await Deno.mkdir(`${layout}/apps/server/src`, { recursive: true });
@@ -161,7 +195,7 @@ Deno.test("the check folder is removed when every process of the server's group 
     await copyExecBoundary(layout);
     await Deno.writeTextFile(
       `${layout}/apps/server/src/main.ts`,
-      'console.log(Deno.env.get("TMPDIR"));\nawait new Promise(() => setInterval(() => {}, 1000));\n',
+      'import process from "node:process";\nconsole.log(process.env.TMPDIR);\nawait new Promise(() => setInterval(() => {}, 1000));\n',
     );
     const server = new Deno.Command("setsid", {
       args: ["bash", "scripts/run-main.sh"],
