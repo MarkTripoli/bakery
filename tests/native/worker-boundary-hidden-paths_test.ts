@@ -21,7 +21,12 @@ const classes: Record<string, string[]> = {
     "/var/lib/containers",
     "/var/lib/postgresql",
   ],
-  "control sockets": ["/run/docker.sock", "/run/bakery-caddy"],
+  "control sockets": [
+    "/run",
+    "/var/run",
+    "/run/docker.sock",
+    "/run/bakery-caddy",
+  ],
   "scratch left by other runs and mounted media": [
     "/var/tmp",
     "/mnt",
@@ -77,6 +82,7 @@ for (const [name, paths] of Object.entries(classes)) {
         assert(hidden.includes(path), `${path} is not hidden`);
         if (!existsSync(path)) continue;
         const unexplained = visibleInside(argv, path).filter((entry) =>
+          !hidden.includes(entry) &&
           !granted.some((mount) =>
             mount === entry || mount.startsWith(`${entry}/`)
           )

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { serveOuterRelay } from "../../apps/worker/src/egress.ts";
+import { launchPlan } from "../helpers/worker-launch-plan.ts";
 
 const egressLauncher = new URL(
   "../../infra/exec-boundary/egress.sh",
@@ -297,4 +298,55 @@ setTimeout(() => process.exit(1), 4000);`;
       await run(["rmi", "-f", tag]);
     }
   },
+});
+Deno.test("the worker launch plan leaves no host socket and no name resolution inside the egress boundary", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "bakery-egress-plan-"));
+  try {
+    const plan = launchPlan({
+      PATH: process.env.PATH ?? "/usr/bin",
+      HOME: scratch,
+      BAKERY_SERVER_URL: "http://127.0.0.1:8000",
+      BAKERY_WORKER_STATE_DIR: join(scratch, "state"),
+      BAKERY_WORKER_CAPABILITIES: "git",
+    });
+    const separator = plan.argv.indexOf("--");
+    const flags = plan.argv.slice(1, separator);
+    const program = `
+const cp = require("node:child_process");
+const dns = require("node:dns");
+const sockets = cp.spawnSync("/usr/bin/find", ["/run", "/var/run", "-type", "s"], { encoding: "utf8" }).stdout.trim();
+dns.lookup("probe-${randomUUID()}.example.com", (error, address) => {
+  console.log(JSON.stringify({ sockets, resolved: error ? error.code : address }));
+});`;
+    const result = await new Promise<Result>((resolve) => {
+      const child = spawn(egressLauncher, [
+        "--node",
+        process.execPath,
+        "--script",
+        relayScript,
+        "--allow",
+        "127.0.0.1:9",
+        "--",
+        ...flags,
+        "--",
+        process.execPath,
+        "-e",
+        program,
+      ], { env: { PATH: process.env.PATH ?? "/usr/bin" } });
+      let out = "";
+      let err = "";
+      child.stdout.on("data", (chunk) => out += chunk);
+      child.stderr.on("data", (chunk) => err += chunk);
+      child.on("close", (code) => resolve({ code, out, err }));
+    });
+    assertEquals(result.code, 0, result.err);
+    const seen = JSON.parse(result.out.trim().split("\n").at(-1)!);
+    assertEquals(seen.sockets, "");
+    assert(
+      seen.resolved === "EAI_AGAIN" || seen.resolved === "ENOTFOUND",
+      `name resolved inside the boundary: ${seen.resolved}`,
+    );
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 });
