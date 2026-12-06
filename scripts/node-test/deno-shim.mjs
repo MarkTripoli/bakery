@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { spawn, spawnSync } from "node:child_process";
 import { Buffer } from "node:buffer";
+import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import { readdir, stat as statAsync } from "node:fs/promises";
 import * as fsp from "node:fs/promises";
@@ -234,6 +235,12 @@ function nodeCommand(command, options) {
   };
 }
 
+function tempFilePath(options) {
+  const name = (options?.prefix ?? "tmp-") + randomBytes(4).toString("hex") +
+    (options?.suffix ?? "");
+  return join(options?.dir ?? tmpdir(), name);
+}
+
 class Command {
   constructor(command, options = {}) {
     const lowered = nodeCommand(command, options);
@@ -439,19 +446,13 @@ const Deno = {
     fs.mkdtempSync(join(options?.dir ?? tmpdir(), options?.prefix ?? "tmp-"))
   ),
   makeTempFile: guarded(async (options) => {
-    const dir = await fsp.mkdtemp(
-      join(options?.dir ?? tmpdir(), options?.prefix ?? "tmp-"),
-    );
-    const path = join(dir, "file" + (options?.suffix ?? ""));
-    await fsp.writeFile(path, "");
+    const path = tempFilePath(options);
+    await fsp.writeFile(path, "", { flag: "wx" });
     return path;
   }),
   makeTempFileSync: guarded((options) => {
-    const dir = fs.mkdtempSync(
-      join(options?.dir ?? tmpdir(), options?.prefix ?? "tmp-"),
-    );
-    const path = join(dir, "file" + (options?.suffix ?? ""));
-    fs.writeFileSync(path, "");
+    const path = tempFilePath(options);
+    fs.writeFileSync(path, "", { flag: "wx" });
     return path;
   }),
   permissions: {
