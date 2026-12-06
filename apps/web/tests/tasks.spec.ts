@@ -2193,7 +2193,7 @@ test("a canceled run says when on the run line and adds no row of its own", asyn
 
 test("a run a workflow stopped says Stopped, why, and which step did it (#429)", async ({ page }) => {
   const reason =
-    "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.";
+    "The plan has too many phases. Deliver: small change builds one, so start a new run with Deliver: outlined change.";
   const stopping = stepOf("implement", "completed", {
     stepKey: "plan_size.stop_before_building",
     createdAt: "2026-01-01T00:00:04.000Z",
@@ -2244,7 +2244,7 @@ for (const subject of ["plan", "outline"] as const) {
       isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     );
     const reason =
-      `The ${subject} review asked for changes, so nothing was built. Read the review, then start a new run.`;
+      `The ${subject} needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.`;
     const stopping = stepOf("implement", "completed", {
       stepKey: `${subject}_review_verdict.stop_on_${subject}_review`,
       createdAt: "2026-01-01T00:00:04.000Z",
@@ -2279,7 +2279,7 @@ test("a run stopped because a phase did not finish building says so and names th
     isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
   );
   const reason =
-    "A phase didn't finish building, so Bakery didn't check the change. Read the failed step, then start a new run.";
+    "A phase didn't build. Bakery didn't check the change, so read the failed step, then start a new run.";
   const stopping = stepOf("implement", "completed", {
     stepKey: "build_result.stop_on_a_failed_phase",
     createdAt: "2026-01-01T00:00:04.000Z",

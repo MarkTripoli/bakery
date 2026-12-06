@@ -150,13 +150,13 @@ export function deliveryStopEnding(
 }
 
 export const SINGLE_PHASE_STOP_SENTENCE =
-  "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.";
+  "The plan has too many phases. Deliver: small change builds one, so start a new run with Deliver: outlined change.";
 
 export const UNBUILT_PHASE_STOP_SENTENCE =
-  "A phase didn't finish building, so Bakery didn't check the change. Read the failed step, then start a new run.";
+  "A phase didn't build. Bakery didn't check the change, so read the failed step, then start a new run.";
 
 export function reviewStopSentence(subject: "outline" | "plan"): string {
-  return `The ${subject} review asked for changes, so nothing was built. Read the review, then start a new run.`;
+  return `The ${subject} needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.`;
 }
 
 const DELIVER_STOP_SENTENCES: ReadonlySet<string> = new Set([

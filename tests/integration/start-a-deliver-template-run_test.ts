@@ -290,7 +290,7 @@ Deno.test("a Deliver run's plan sign-off lands in the task's approvals, and the 
       assertEquals(read.status, "canceled");
       assertEquals(
         read.workflowStop?.reason,
-        "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.",
+        "The plan has too many phases. Deliver: small change builds one, so start a new run with Deliver: outlined change.",
       );
     } finally {
       await engine.releaseEngineOwner(tooBig.owner);

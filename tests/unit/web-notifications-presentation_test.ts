@@ -191,9 +191,9 @@ Deno.test("the bell's name carries the true count, not the drawn cap", () => {
 Deno.test("a stopped row keeps the first sentence of the stored reason (#429)", () => {
   assertEquals(
     firstSentence(
-      "The plan review asked for changes, so nothing was built. Read the review, then start a new run.",
+      "The plan needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.",
     ),
-    "The plan review asked for changes, so nothing was built.",
+    "The plan needs changes.",
   );
   assertEquals(
     firstSentence("The fix and the review disagree."),

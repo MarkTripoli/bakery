@@ -89,7 +89,7 @@ for (
       await inboxFixture(page, {
         stopped: {
           0: "The fix and the review disagree.",
-          1: "The plan review asked for changes, so nothing was built. Read the review, then start a new run.",
+          1: "The plan needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.",
           2: null,
         },
         unavailable: [2],
@@ -99,7 +99,7 @@ for (
         "Your task stopped: The fix and the review disagree.",
       );
       await expect(page.locator(inboxRowSelector(1))).toContainText(
-        "Your task stopped: The plan review asked for changes, so nothing was built.",
+        "Your task stopped: The plan needs changes.",
       );
       await expect(page.locator(inboxRowSelector(1))).not.toContainText(
         "Read the review",
