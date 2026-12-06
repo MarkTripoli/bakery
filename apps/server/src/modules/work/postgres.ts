@@ -130,8 +130,31 @@ type TaskUpdateInput = {
   planningOnly?: boolean;
 };
 
+export const CURRENT_TASK_STATUS = `case
+  when tasks.status not in ('queued', 'active') then tasks.status
+  when exists (
+    select 1 from bakery.questions as question
+     where question.organization_id = tasks.organization_id
+       and question.task_id = tasks.id
+       and question.status = 'open'
+       and (question.expires_at is null or question.expires_at > now())
+       and (question.run_id is null or question.run_id = tasks.current_run_id)
+  ) then 'waiting_input'
+  else coalesce((
+    select case run.status
+             when 'waiting_input' then 'waiting_input'
+             when 'running' then 'active'
+             when 'canceling' then 'active'
+           end
+      from bakery.workflow_runs as run
+     where run.organization_id = tasks.organization_id
+       and run.id = tasks.current_run_id
+  ), tasks.status)
+end`;
+
 export const TASK_COLUMNS = `id, application_id, repository_id, conversation_id,
-  parent_task_id, title, description, task_type, status, priority, created_by,
+  parent_task_id, title, description, task_type,
+  ${CURRENT_TASK_STATUS} as status, priority, created_by,
   current_run_id, archived_at, created_at, updated_at, version,
   repository_profile_id, repository_profile_revision, repository_profile_digest,
   observation_id, observation_digest, base_revision, approval_policy, planning_only,

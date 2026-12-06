@@ -865,7 +865,7 @@ test("renders the transcript with attribution, plan, question and stage strip", 
     "step",
   );
   await expect(strip.locator('[data-stage="plan"]')).toContainText(
-    "Human approval",
+    "Waiting for an answer",
   );
   await expect(strip.locator('[data-stage="implement"]')).toContainText(
     "Automatic",
@@ -3256,6 +3256,120 @@ test("the stage strip stays on Plan while a run has not started building (#429)"
     "aria-current",
     "step",
   );
+});
+
+for (
+  const { title, status, questions, run, card, phone, warns } of [
+    {
+      title: "an open sign-off reads waiting for approval",
+      status: "waiting_input",
+      questions: [question({ kind: "approval", runId })],
+      run: { stage: "plan", planSignoff: "needed" },
+      card: "Waiting for approval",
+      phone: "Plan · Waiting for approval",
+      warns: true,
+    },
+    {
+      title: "an open question reads waiting for an answer",
+      status: "waiting_input",
+      questions: [question({ runId })],
+      run: { stage: "plan", planSignoff: "needed" },
+      card: "Waiting for an answer",
+      phone: "Plan · Waiting for an answer",
+      warns: true,
+    },
+    {
+      title: "a lapsed sign-off reads needs approval, with no warning",
+      status: "running",
+      questions: [
+        question({ kind: "approval", runId, expiresAt: stamp(1) }),
+      ],
+      run: { stage: "plan", planSignoff: "needed" },
+      card: "Needs approval",
+      phone: "Plan · Needs approval",
+      warns: false,
+    },
+    {
+      title: "a sign-off still ahead reads needs approval",
+      status: "running",
+      questions: [],
+      run: { stage: "plan", planSignoff: "needed" },
+      card: "Needs approval",
+      phone: "Plan · Needs approval",
+      warns: false,
+    },
+    {
+      title: "a given sign-off reads approved once the build runs",
+      status: "running",
+      questions: [],
+      run: { stage: "implement", planSignoff: "approved" },
+      card: "Approved",
+      phone: "Implement · Automatic",
+      warns: false,
+    },
+    {
+      title: "a run with no sign-off reads automatic",
+      status: "running",
+      questions: [],
+      run: { stage: "plan" },
+      card: "Automatic",
+      phone: "Plan · Automatic",
+      warns: false,
+    },
+  ] as const
+) {
+  test(`the stage strip: ${title} (#429)`, async ({ page }) => {
+    await openRun(
+      page,
+      status,
+      {
+        task: {
+          ...baseTask,
+          status: status === "running" ? "active" : status,
+          currentRunId: runId,
+          approvalPolicy: { plan: "automatic" },
+        },
+        questions: [...questions],
+      },
+      [stepFixture],
+      run,
+    );
+    const strip = page.locator('[data-ui-region="stage-strip"]');
+    const plan = strip.locator('[data-stage="plan"]');
+    if ((page.viewportSize()?.width ?? 1280) >= 744) {
+      await expect(plan).toContainText(card);
+    } else {
+      await expect(strip).toContainText(phone);
+    }
+    if (warns) {
+      await expect(plan).toHaveAttribute("data-tone", "warning");
+    } else {
+      await expect(strip.locator('[data-tone="warning"]')).toHaveCount(0);
+    }
+  });
+}
+
+test("the stage strip: a task that chose to approve the plan says so before its run (#429)", async ({ page }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) < 744,
+    "the phone strip names only the current stage",
+  );
+  await open(
+    page,
+    world({
+      task: {
+        ...baseTask,
+        currentRunId: null,
+        approvalPolicy: { plan: "automatic", gates: "plan" },
+      },
+      revisions: [],
+      approvals: [],
+      questions: [],
+    }),
+  );
+  await expect(
+    page.locator('[data-ui-region="stage-strip"] [data-stage="plan"]'),
+  ).toContainText("Needs approval");
 });
 
 test("Current run has one status badge, and the run id sits under Details", async ({ page }) => {

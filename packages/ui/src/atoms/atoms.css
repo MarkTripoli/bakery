@@ -38,6 +38,10 @@
   color: var(--color-destructive);
   font: var(--type-caption);
 }
+.ui-text--warning {
+  color: var(--color-status-warning);
+  font: var(--type-caption);
+}
 .ui-text--field-preview,
 .ui-text--responsive-hint,
 .ui-text--muted {

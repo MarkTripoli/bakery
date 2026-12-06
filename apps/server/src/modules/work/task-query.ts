@@ -8,7 +8,12 @@ import {
   encodeCursor,
 } from "../../platform/cursor.ts";
 import { accessScopeClause } from "../auth/application/bindings.ts";
-import { TASK_COLUMNS, type TaskRow, toTask } from "./postgres.ts";
+import {
+  CURRENT_TASK_STATUS,
+  TASK_COLUMNS,
+  type TaskRow,
+  toTask,
+} from "./postgres.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 import { escapeIlikePattern } from "../../platform/like-pattern.ts";
 
@@ -65,7 +70,9 @@ export function createTaskQueryHandlers(secret: string) {
         values.push(...scoped.values);
         where.push(scoped.sql);
       }
-      if (query.status !== undefined) add("status = ?", query.status);
+      if (query.status !== undefined) {
+        add(`${CURRENT_TASK_STATUS} = ?`, query.status);
+      }
       if (query.repositoryId !== undefined) {
         add("repository_id = ?::uuid", query.repositoryId);
       }

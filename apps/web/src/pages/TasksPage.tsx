@@ -226,6 +226,12 @@ const groupOrder: readonly QueueStage[] = [
   "canceled",
   "completed",
 ];
+const endedStatuses: ReadonlySet<QueueStage> = new Set([
+  "completed",
+  "failed",
+  "stopped",
+  "canceled",
+]);
 const viewStatuses: readonly TaskStatus[] = [
   "waiting_input",
   "active",
@@ -507,7 +513,9 @@ function InboxResults(
         }
         : undefined}
       summary={complete
-        ? t("tasks.queue.summary", { count: rows.length })
+        ? t("tasks.queue.summary", {
+          count: rows.filter((row) => !endedStatuses.has(row.status)).length,
+        })
         : undefined}
       views={[
         {
