@@ -39,7 +39,7 @@ function registration(
 
 Deno.test("workflow registry exposes the exact documented metadata allowlist", () => {
   assertEquals(WORKFLOW_ACTION_NAMES.length, 28);
-  assertEquals(WORKFLOW_ACTION_METADATA["delivery.pushRunBranch"], {
+  assertEquals(WORKFLOW_ACTION_METADATA["delivery.push_run_branch"], {
     input: "PushRunBranchInput",
     output: "PushRunBranchOutput",
     capabilities: ["delivery"],
@@ -51,7 +51,7 @@ Deno.test("workflow registry exposes the exact documented metadata allowlist", (
     },
     effectPolicy: "external_effect_keyed",
   });
-  assertEquals(WORKFLOW_ACTION_METADATA["delivery.openPullRequest"], {
+  assertEquals(WORKFLOW_ACTION_METADATA["delivery.open_pull_request"], {
     input: "OpenPullRequestInput",
     output: "PullRequest",
     capabilities: ["delivery"],

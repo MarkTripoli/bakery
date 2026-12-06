@@ -13,8 +13,8 @@ export const WORKFLOW_ACTION_NAMES = Object.freeze(
     "coordination.split",
     "delivery.candidate_evidence",
     "delivery.prepare",
-    "delivery.openPullRequest",
-    "delivery.pushRunBranch",
+    "delivery.open_pull_request",
+    "delivery.push_run_branch",
     "delivery.merge",
     "delivery.deploy",
     "delivery.health",
@@ -216,7 +216,7 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
       },
       effectPolicy: "external_prepare",
     }),
-    "delivery.openPullRequest": metadata({
+    "delivery.open_pull_request": metadata({
       input: "OpenPullRequestInput",
       output: "PullRequest",
       capabilities: ["delivery"],
@@ -228,7 +228,7 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
       },
       effectPolicy: "external_effect_keyed",
     }),
-    "delivery.pushRunBranch": metadata({
+    "delivery.push_run_branch": metadata({
       input: "PushRunBranchInput",
       output: "PushRunBranchOutput",
       capabilities: ["delivery"],

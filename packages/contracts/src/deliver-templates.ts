@@ -605,8 +605,34 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       CANDIDATE_CHECKOUT,
     ),
     Object.freeze({
-      id: "done",
+      id: "push_run_branch",
+      name: "Push the branch",
+      description:
+        "Puts the run's commits on GitHub as a branch of their own, so a pull request can be opened from it.",
       needs: Object.freeze(["verification"]),
+      uses: "delivery.push_run_branch",
+      with: Object.freeze({
+        repositoryId: "$input.repositoryId",
+        headSha: "$delivery.headSha",
+      }),
+      effectKey: Object.freeze(["push", "$task.id", "$delivery.headSha"]),
+    }),
+    Object.freeze({
+      id: "open_pull_request",
+      name: "Open the pull request",
+      description:
+        "Opens a pull request from the pushed branch, titled and described from the task.",
+      needs: Object.freeze(["push_run_branch"]),
+      uses: "delivery.open_pull_request",
+      with: Object.freeze({
+        repositoryId: "$input.repositoryId",
+        headBranch: "$step.push_run_branch.branch",
+      }),
+      effectKey: Object.freeze(["pr", "$task.id", "$delivery.headSha"]),
+    }),
+    Object.freeze({
+      id: "done",
+      needs: Object.freeze(["open_pull_request"]),
       uses: "workflow.stop",
       with: Object.freeze({ outcome: "done" }),
     }),

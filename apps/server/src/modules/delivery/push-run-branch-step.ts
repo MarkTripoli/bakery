@@ -34,7 +34,11 @@ import {
   type RunBranchPushDependencies,
 } from "./run-branch-push.ts";
 
-export const PUSH_RUN_BRANCH_STEP = "delivery.pushRunBranch";
+export const PUSH_RUN_BRANCH_STEP = "delivery.push_run_branch";
+
+export function runBranchName(runId: string): string {
+  return `bakery/run-${runId}`;
+}
 
 export const RUN_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
 
@@ -104,7 +108,8 @@ async function runPush(
   if (!parsed.success) {
     return failed("STEP_INPUT_INVALID", "The step's input is not valid.");
   }
-  const { branch, headSha } = parsed.data;
+  const { headSha } = parsed.data;
+  const branch = parsed.data.branch ?? runBranchName(request.runId);
   const repositoryId = parsed.data.repositoryId ?? request.repositoryId;
   if (repositoryId === null) {
     return failed(

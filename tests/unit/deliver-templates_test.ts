@@ -84,6 +84,8 @@ Deno.test("the template audit: only public primitives, no private engine path (#
     "quality.check",
     "review.independent",
     "workflow.stop",
+    "delivery.push_run_branch",
+    "delivery.open_pull_request",
   ]);
   for (const id of DELIVER_TEMPLATE_IDS) {
     const definition = deliverTemplateDefinition(id);
@@ -334,6 +336,39 @@ Deno.test("each phase review reads the brief and plan, and a rereview also reads
       ],
       id,
     );
+  }
+});
+
+Deno.test("every Deliver template pushes its run branch and opens the pull request after verification, then ends (#429 G4)", () => {
+  const tailOf = (id: DeliverTemplateId) => {
+    const steps = (deliverTemplateDefinition(id) as unknown as {
+      steps: Record<string, unknown>[];
+    }).steps;
+    return steps.slice(-4);
+  };
+  for (const id of DELIVER_TEMPLATE_IDS) {
+    const [verification, push, open, done] = tailOf(id);
+    assertEquals(verification.id, "verification", id);
+    assertEquals(push.uses, "delivery.push_run_branch", id);
+    assertEquals(push.needs, ["verification"], id);
+    assertEquals(push.with, {
+      repositoryId: "$input.repositoryId",
+      headSha: "$delivery.headSha",
+    }, id);
+    assertEquals(open.uses, "delivery.open_pull_request", id);
+    assertEquals(open.needs, ["push_run_branch"], id);
+    assertEquals(open.with, {
+      repositoryId: "$input.repositoryId",
+      headBranch: "$step.push_run_branch.branch",
+    }, id);
+    for (const step of [push, open]) {
+      assertEquals(
+        (step.effectKey as string[]).slice(1),
+        ["$task.id", "$delivery.headSha"],
+        `${id}: ${step.id} is keyed to the task and the head`,
+      );
+    }
+    assertEquals(done.needs, ["open_pull_request"], id);
   }
 });
 
