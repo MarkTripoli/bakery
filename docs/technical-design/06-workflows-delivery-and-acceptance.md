@@ -638,7 +638,7 @@ EvaluationOutput     = {evaluationId: uuid, status: enum(completed|failed), meas
 Finding              = {fingerprint: sha256 (lowercase), severity: enum(blocker|major|minor|note), blocking: boolean, path: string 1..200, line: integer 1..2147483647|null, detail: string 1..500}
 FailedCheck          = {checkRunId: uuid, checkId: string 1..100, result: enum(pending|failed|unavailable|canceled), reason: CheckObservation.reason except verified, exitCode: integer 0..255|null}
 DeliveryDecision     = {id: uuid, runId: uuid, ordinal: integer min=0, reviewCycleId: uuid|null, decision: enum(proceed|repair|stop), reason: enum(clean|repair_selected|policy_missing|stale_evidence|checks_unavailable|repeated_blocker|repair_cycles_exhausted|repair_time_exhausted|repair_budget_exhausted|reviewer_unavailable|review_failed), headSha: string, baseSha: string|null, policyDigest: string|null, failedChecks: FailedCheck[], blockingFingerprints: sha256[], limits: DeliveryLoopLimits, createdAt, updatedAt, version}
-DeliveryLoopLimits   = {maxRepairCycles: integer 0..8, maxLoopDurationMs: integer 1..86400000, maxFindings: integer 1..25}
+DeliveryLoopLimits   = {maxRepairCycles: integer 0..8, maxLoopDurationMs: integer 1..604800000, maxFindings: integer 1..25}
 BillingConfig         = {provider: string minLength=1, billingAccountId: string minLength=1, model: string minLength=1, billingRoute: enum(api|subscription), maxTokens: integer 1..200000, maxUsdReservation: number 0..1000, pricingMetadataSnapshot: string minLength=1}
 ```
 
@@ -1940,7 +1940,7 @@ reviewer can vary a title to evade the fingerprint rule; the caps still stop it.
 | Limit | Value | Source |
 | --- | --- | --- |
 | `maxRepairCycles` | 2 | `REVIEW_LOOP_LIMITS`; a workflow `limits.maxRepairCycles` may lower or set it within 0..8; frozen into the run snapshot as `reviewLoop` at admission |
-| `maxLoopDurationMs` | 24 h | `REVIEW_LOOP_LIMITS`; measured on the database clock from the first review cycle |
+| `maxLoopDurationMs` | 24 h; a compiled plan freezes its declared `limits.wallClock` (up to 7 d) | `REVIEW_LOOP_LIMITS`; active time on the database clock from the first review cycle, not counting time a run waited for a person |
 | `maxFindings` | 25 | `REVIEW_LOOP_LIMITS`; one report |
 | `resultByteBudget` | 20,000 bytes | `REVIEW_LOOP_LIMITS`; serialized canonical JSON of a report, so the blocking findings plus 32 failed checks fit the 30,000-byte job-input margin even with non-ASCII text |
 | Spend | run budget headroom | The run's unreserved budget against the next repair and review reservations; a step that reports no usage keeps its reservation, so the check is conservative |

@@ -373,8 +373,8 @@ export function registerWorkerRepairCases(): void {
             await gitText(repository.dir, ["status", "--porcelain"]),
             "",
           );
-          // A patch artifact is published for the new commit.
-          assertEquals((result.artifacts as unknown[]).length, 1);
+          const publishedForTheRepair = result.artifacts as unknown[];
+          assertEquals(publishedForTheRepair.length, 2);
 
           // The prompt carries the findings and the facts of the failed check.
           const prompt = await driver.prompt();

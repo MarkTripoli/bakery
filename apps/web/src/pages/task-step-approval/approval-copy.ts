@@ -1,6 +1,5 @@
 import type { Translator } from "@bakery/i18n";
-import { type SignOff, signOffOf } from "../task-timeline.ts";
-import { capitalized } from "./model.ts";
+import { capitalized, type SignOff, signOffOf } from "@bakery/i18n";
 
 export type ApprovalSubject = "build" | "content" | "video";
 

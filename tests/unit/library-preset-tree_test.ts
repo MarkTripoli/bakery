@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
+import { FIX_LOOP_MAX_TRIES } from "../../packages/contracts/src/deliver-templates.ts";
 import {
   groupsOfTree,
   stepsOfTree,
@@ -62,7 +63,7 @@ Deno.test("a Deliver template draws its phase loop by name, and its repair block
     .filter((group) => group.perPhase);
   assertEquals(
     drawn.map((group) => [group.label, group.named, group.max]),
-    [["each", "Build each phase", 12], ["fix", undefined, 3]],
+    [["each", "Build each phase", 12], ["fix", undefined, FIX_LOOP_MAX_TRIES]],
   );
   assertEquals(
     stepsOfTree({ ...treeOf(preset("deliver-lean")), nodes: [drawn[0]] })
@@ -98,12 +99,12 @@ Deno.test("every built-in draws every step it runs: none dropped, none unreadabl
   }
 });
 
-Deno.test("the row counts the cards the diagram draws: the Deliver templates are 13, 16, 19 and 19 (#429)", () => {
+Deno.test("the row counts the cards the diagram draws: the Deliver templates are 16, 19, 22 and 22 (#429)", () => {
   assertEquals(
     ["deliver-oneshot", "deliver-lean", "deliver-full", "deliver-prd"].map(
       (id) => treeOf(preset(id)).stepCount,
     ),
-    [13, 16, 19, 19],
+    [16, 19, 22, 22],
   );
 });
 

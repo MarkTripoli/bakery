@@ -13,6 +13,7 @@ import {
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { workflowPresetById } from "@bakery/contracts/workflow-presets";
 import { still, windowStill } from "./helpers/stills.ts";
 import { expectPanelUsable } from "./helpers/floating-panel.ts";
 
@@ -3536,6 +3537,56 @@ for (
       await page.mouse.move(700, 700);
       await shot(page, "workflow-built-in-fix-block");
     });
+
+    for (
+      const templateId of [
+        "deliver-oneshot",
+        "deliver-lean",
+        "deliver-full",
+        "deliver-prd",
+      ]
+    ) {
+      test(`the built-in page ends ${templateId} with the push, the pull request and the verification stop`, async ({ page }) => {
+        await libraryFixture(page, WORLD);
+        const preset = workflowPresetById(templateId);
+        expect(preset).toBeDefined();
+        await page.route(
+          (url) => url.pathname === "/v1/workflow-presets",
+          (route) =>
+            route.fulfill({
+              json: {
+                items: [{
+                  id: preset!.id,
+                  revision: preset!.revision,
+                  digest: preset!.digest,
+                  nameKey: preset!.nameKey,
+                  steps: [],
+                  acceptsTarget: false,
+                  defaultBudgetLimitUsd: preset!.defaultBudgetLimitUsd,
+                  availability: null,
+                  definition: preset!.spec,
+                }],
+                nextCursor: null,
+              },
+            }),
+        );
+        await page.goto(`/library/built-in/${templateId}`);
+        const steps = page.getByTestId("workflow-steps");
+        await expect(steps).toContainText("Check the result passed");
+        await expect(steps).toContainText("Push the branch");
+        await expect(steps).toContainText("Open the pull request");
+        const names = await steps.locator("[data-card]:not([data-card=start])")
+          .allInnerTexts();
+        const text = names.map((name) => name.split("\n")[0]);
+        expect(text.slice(-3)).toEqual([
+          "Check the result passed",
+          "Push the branch",
+          "Open the pull request",
+        ]);
+        await page.mouse.move(700, 700);
+        await shot(page, `workflow-${templateId}-pull-request`);
+      });
+    }
 
     test("the block's panel is its three numbers, and one card keeps one noun", async ({ page }) => {
       await libraryFixture(page, FIXING);

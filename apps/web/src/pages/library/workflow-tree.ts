@@ -131,7 +131,9 @@ const record = (value: unknown): Record<string, unknown> =>
 
 const text = (value: unknown): string => typeof value === "string" ? value : "";
 
-function withKind(node: Record<string, unknown>): Record<string, unknown> {
+export function withKind(
+  node: Record<string, unknown>,
+): Record<string, unknown> {
   if (text(node.kind) !== "" || typeof node.uses === "string") return node;
   if (node.branch !== undefined) {
     const branch = record(node.branch);
@@ -216,6 +218,7 @@ const SINGLE_STOP_CHECKS: readonly RegExp[] = [
   /^\$step\.[a-z_]+\.fix\.currentCandidate\.decision != "proceed"$/,
   /^\$step\.[a-z_]+\.outputs\.[a-z_]+\.facts\.phaseCount > 1$/,
   /^\$input\.gates == "none" && \$step\.[a-z_]+\.outputs\.review\.facts\.status == "changes"$/,
+  /^\$step\.verification\.outputs\.verification\.facts\.status == "changes"$/,
 ];
 
 function singleCheckStop(

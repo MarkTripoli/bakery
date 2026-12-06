@@ -155,6 +155,9 @@ export const SINGLE_PHASE_STOP_SENTENCE =
 export const UNBUILT_PHASE_STOP_SENTENCE =
   "A phase didn't build. Bakery didn't check the change, so read the failed step, then start a new run.";
 
+export const UNVERIFIED_STOP_SENTENCE =
+  "The final check asked for changes. No pull request was opened, so read the check, then start a new run.";
+
 export function reviewStopSentence(subject: "outline" | "plan"): string {
   return `The ${subject} needs changes. The review asked for them, so nothing was built. Read the review, then start a new run.`;
 }
@@ -164,11 +167,64 @@ const DELIVER_STOP_SENTENCES: ReadonlySet<string> = new Set([
   reviewStopSentence("outline"),
   reviewStopSentence("plan"),
   UNBUILT_PHASE_STOP_SENTENCE,
+  UNVERIFIED_STOP_SENTENCE,
   ...Object.values(DELIVERY_STOP_ENDINGS).map((end) => end.sentence),
 ]);
 
+const TIME_UNITS: readonly (readonly [string, number])[] = [
+  ["day", 86_400_000],
+  ["hour", 3_600_000],
+  ["minute", 60_000],
+  ["second", 1_000],
+];
+
+export function wholeUnitDuration(
+  ms: number,
+  largest: "day" | "hour" = "day",
+): string {
+  const units = largest === "day" ? TIME_UNITS : TIME_UNITS.slice(1);
+  const unit = units.find(([, size]) => ms % size === 0) ??
+    units[units.length - 1];
+  const count = Math.max(1, Math.round(ms / unit[1]));
+  return `${count} ${unit[0]}${count === 1 ? "" : "s"}`;
+}
+
+export function workingTimeStopSentence(limitMs: number): string {
+  return `The run ran out of working time. It had ${
+    wholeUnitDuration(limitMs)
+  }, not counting time spent waiting for a person. Start a new run to carry on.`;
+}
+
+export function stepTimeStopSentence(
+  stepTitle: string,
+  limitMs: number,
+): string {
+  return `A step ran past its time limit. ${stepTitle} had ${
+    wholeUnitDuration(limitMs, "hour")
+  }, so Bakery stopped the run. Read the step, then start a new run.`;
+}
+
+const WORKING_TIME_STOP_PATTERN =
+  /^The run ran out of working time\. It had \d+ (?:day|hour|minute|second)s?, not counting time spent waiting for a person\. Start a new run to carry on\.$/;
+
+const STEP_TIME_STOP_PATTERN =
+  /^A step ran past its time limit\. [^.]+ had \d+ (?:hour|minute|second)s?, so Bakery stopped the run\. Read the step, then start a new run\.$/;
+
+export function timeStopParts(
+  reason: string,
+): Readonly<{ title: string; body: string }> | null {
+  if (
+    !WORKING_TIME_STOP_PATTERN.test(reason) &&
+    !STEP_TIME_STOP_PATTERN.test(reason)
+  ) return null;
+  const end = reason.indexOf(". ");
+  return { title: reason.slice(0, end), body: reason.slice(end + 2) };
+}
+
 export function isDeliverStopSentence(sentence: string): boolean {
-  return DELIVER_STOP_SENTENCES.has(sentence);
+  return DELIVER_STOP_SENTENCES.has(sentence) ||
+    WORKING_TIME_STOP_PATTERN.test(sentence) ||
+    STEP_TIME_STOP_PATTERN.test(sentence);
 }
 
 /** True when `reason` is a legal explanation for `decision`. */
@@ -193,6 +249,7 @@ export const REVIEW_LOOP_LIMITS = Object.freeze({
   maxRepairCycles: 2,
   maxRepairCyclesCeiling: 8,
   maxLoopDurationMs: 24 * 60 * 60 * 1000,
+  maxLoopDurationMsCeiling: 7 * 24 * 60 * 60 * 1000,
   maxFindings: 25,
   resultByteBudget: 20_000,
 });

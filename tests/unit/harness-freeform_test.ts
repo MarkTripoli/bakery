@@ -458,3 +458,44 @@ Deno.test("the note a person left with Request changes reaches the session's pro
     );
   }
 });
+
+const subjectHeadOf = async (input: unknown): Promise<unknown> => {
+  let published: Record<string, unknown> = {};
+  await freeformOutcome({
+    assignment: visit(input),
+    publish: async (request) => {
+      published = request as unknown as Record<string, unknown>;
+      return {
+        artifactId: "22222222-2222-4222-8222-222222222222",
+        versionId: "33333333-3333-4333-8333-333333333333",
+        sha256: await sha256Hex(request.bytes),
+      };
+    },
+    signal: new AbortController().signal,
+    bytes: new TextEncoder().encode("Answer"),
+    answer: "Answer",
+    route: undefined,
+    stop: undefined,
+    limits: { maxTurns: 3, maxCostUsd: 1, timeoutMs: 60_000 },
+    source: "claude-harness",
+  });
+  return published.subjectHeadSha;
+};
+
+Deno.test("a document read from a checkout is stamped with the commit it judged", async () => {
+  const revision = "0123456789abcdef0123456789abcdef01234567";
+  const repositoryId = "44444444-4444-4444-8444-444444444444";
+  assertEquals(
+    await subjectHeadOf({ ...sessionInput, repositoryId, revision }),
+    revision,
+  );
+  assertEquals(await subjectHeadOf(sessionInput), undefined);
+  assertEquals(
+    await subjectHeadOf({ ...sessionInput, revision }),
+    undefined,
+  );
+  assertEquals(
+    await subjectHeadOf({ ...sessionInput, repositoryId, revision: "main" }),
+    undefined,
+  );
+});

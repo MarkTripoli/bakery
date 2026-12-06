@@ -1,13 +1,12 @@
 import { useState } from "react";
 import * as UI from "@bakery/ui";
-import { formatDate, formatNumber } from "@bakery/i18n";
+import { capitalized, formatDate, formatNumber } from "@bakery/i18n";
 import { DOCUMENT_VERDICT_METADATA } from "@bakery/contracts/artifact-kinds";
 import type { StepGivenResponse } from "../../api/client.ts";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { OfflineRead, useOffline } from "../../shell/offline-read.tsx";
 import { fileSize } from "../library/skills-state.ts";
-import { capitalized } from "../task-step-approval/model.ts";
 import { DocumentList } from "./DocumentList.tsx";
 import { GivenFolderRow } from "./GivenFolderRow.tsx";
 import type { StepGivenOffer } from "./use-step-given.ts";

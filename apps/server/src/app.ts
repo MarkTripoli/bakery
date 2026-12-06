@@ -1,6 +1,7 @@
 import type { ExecutionTelemetry } from "./modules/execution/telemetry.ts";
 import { createDeliveryStepRunner } from "./modules/delivery/delivery-steps.ts";
 import { createOpenPullRequestStepRunner } from "./modules/delivery/open-pull-request-step.ts";
+import { createPushRunBranchStepRunner } from "./modules/delivery/push-run-branch-step.ts";
 import { createToolCallStepRunner } from "./modules/tool-call/tool-call-step.ts";
 import {
   DEFAULT_RETURNED_FILE_LIMITS,
@@ -13,6 +14,7 @@ import { httpsMcpTransport } from "./modules/mcp/discovery-transport.ts";
 import { composeEngineStepRunners } from "./modules/workflow-adapter/engine-steps.ts";
 import { createSplitStepRunner } from "./modules/work/coordination-split-step.ts";
 import { createArtifactPublishStepRunner } from "./modules/work/artifact-publish-step.ts";
+import { createMemoryPromoteStepRunner } from "./modules/knowledge/memory-promote-step.ts";
 import { createPeopleTagStepRunner } from "./modules/work/people-tag-step.ts";
 import { createLocalDeliveryTargets } from "./modules/delivery/local-delivery-targets.ts";
 import {
@@ -878,6 +880,12 @@ export function createApp(options: {
             ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
             : {}),
         }),
+        createMemoryPromoteStepRunner({
+          database: options.pgDatabase,
+          ...(skillFileStore
+            ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+            : {}),
+        }),
         createToolCallStepRunner({
           database: options.pgDatabase,
           registry: integrationRegistry,
@@ -904,6 +912,13 @@ export function createApp(options: {
         createOpenPullRequestStepRunner({
           database: options.pgDatabase,
           registration: { database: options.pgDatabase, ...integrations },
+        }),
+        createPushRunBranchStepRunner({
+          database: options.pgDatabase,
+          registration: { database: options.pgDatabase, ...integrations },
+          ...(skillFileStore
+            ? { blobStore: new ScopedOrganizationBlobStore(skillFileStore) }
+            : {}),
         }),
         ...(options.config.deliveryTarget
           ? [createDeliveryStepRunner({

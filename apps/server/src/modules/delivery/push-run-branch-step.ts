@@ -1,0 +1,233 @@
+import {
+  contractSchemas,
+  MAX_ARTIFACT_BYTES,
+} from "@bakery/contracts/contracts";
+import { StandardError } from "@bakery/contracts/http";
+import {
+  type PgDatabase,
+  type PgTransactionClient,
+  withPgTransaction,
+} from "../../platform/database.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { readAppCredentials } from "../integrations/callbacks.ts";
+import {
+  forgetFailedToken,
+  mintInstallationToken,
+} from "../integrations/fact-reads.ts";
+import { isGitBranchName } from "../integrations/github-app.ts";
+import type { ReconcileDependencies } from "../integrations/reconcile.ts";
+import { readStoredVersionBytes } from "../knowledge/reads.ts";
+import type {
+  EngineStepRequest,
+  EngineStepResult,
+  EngineStepRunner,
+} from "../workflow-adapter/engine-steps.ts";
+import {
+  connectionIdFor,
+  defaultBranchOf,
+  readRegistrationAuthority,
+  runActor,
+  tokenAuthorityOf,
+} from "./pull-request-registration.ts";
+import {
+  pushRunBranch,
+  type RunBranchPushDependencies,
+} from "./run-branch-push.ts";
+
+export const PUSH_RUN_BRANCH_STEP = "delivery.push_run_branch";
+
+export function runBranchName(runId: string): string {
+  return `bakery/run-${runId}`;
+}
+
+export const RUN_BUNDLE_MEDIA_TYPE = "application/x-git-bundle";
+
+const PUSH_STEP_DEADLINE_MS = 60_000;
+
+const PUSH_PERMISSIONS = { metadata: "read", contents: "write" } as const;
+
+const RETRYABLE = new Set([
+  "DEPENDENCY_UNAVAILABLE",
+  "DEPENDENCY_TIMEOUT",
+  "PROVIDER_QUOTA_EXCEEDED",
+]);
+
+export type RunBranchRemote = (repositoryFullName: string) => string;
+
+export const githubRunBranchRemote: RunBranchRemote = (repositoryFullName) =>
+  `https://github.com/${repositoryFullName}.git`;
+
+export type PushRunBranchStepDependencies = Readonly<{
+  database: PgDatabase;
+  registration: ReconcileDependencies;
+  blobStore?: OrganizationBlobStore;
+  remoteUrl?: RunBranchRemote;
+  git?: RunBranchPushDependencies;
+}>;
+
+type BundleRow = {
+  content: Buffer | null;
+  blob_id: string | null;
+  sha256: string;
+  size_bytes: number;
+};
+
+function failed(code: string, message: string): EngineStepResult {
+  return { kind: "failed", code, message };
+}
+
+function refusalReason(error: StandardError): string {
+  const params = error.params as { reason?: unknown } | undefined;
+  return typeof params?.reason === "string" ? params.reason : error.code;
+}
+
+async function readRunBundle(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+  headSha: string,
+): Promise<BundleRow | null> {
+  const result = await transaction.query<BundleRow>(
+    `select content, blob_id, sha256, size_bytes
+       from bakery.artifact_versions
+      where organization_id = $1 and run_id = $2 and subject_revision = $3
+        and media_type = $4 and publication_status = 'current'
+        and purged_at is null
+      order by created_at desc, id desc
+      limit 1`,
+    [organizationId, runId, headSha, RUN_BUNDLE_MEDIA_TYPE],
+  );
+  return result.rows[0] ?? null;
+}
+
+async function runPush(
+  deps: PushRunBranchStepDependencies,
+  request: EngineStepRequest,
+): Promise<EngineStepResult> {
+  const parsed = contractSchemas.PushRunBranchInput.safeParse(request.input);
+  if (!parsed.success) {
+    return failed("STEP_INPUT_INVALID", "The step's input is not valid.");
+  }
+  const { headSha } = parsed.data;
+  const branch = parsed.data.branch ?? runBranchName(request.runId);
+  const repositoryId = parsed.data.repositoryId ?? request.repositoryId;
+  if (repositoryId === null) {
+    return failed(
+      "REPOSITORY_REQUIRED",
+      "The step names no repository and its run has none.",
+    );
+  }
+  if (!isGitBranchName(branch)) {
+    return failed("STEP_INPUT_INVALID", "branch_name_invalid");
+  }
+  const signal = AbortSignal.timeout(PUSH_STEP_DEADLINE_MS);
+  const registration = deps.registration;
+  const actor = {
+    organizationId: request.organizationId,
+    principalId: request.requestedBy,
+  };
+  try {
+    const connectionId = await withPgTransaction(
+      deps.database,
+      async (transaction) => {
+        await runActor(transaction, actor);
+        return await connectionIdFor(
+          transaction,
+          request.organizationId,
+          repositoryId,
+        );
+      },
+    );
+    const generation = registration.broker.generation(connectionId);
+    const read = await withPgTransaction(
+      deps.database,
+      async (transaction) => ({
+        authority: await readRegistrationAuthority(
+          transaction,
+          request.organizationId,
+          request.taskId,
+          { repositoryId, runId: request.runId },
+          connectionId,
+          false,
+        ),
+        credentials: await readAppCredentials(transaction),
+        defaultBranch: await defaultBranchOf(
+          transaction,
+          request.organizationId,
+          repositoryId,
+        ),
+        bundle: await readRunBundle(
+          transaction,
+          request.organizationId,
+          request.runId,
+          headSha,
+        ),
+      }),
+    );
+    if (branch === read.defaultBranch) {
+      return failed("RUN_BRANCH_IS_DEFAULT", "branch_is_default_branch");
+    }
+    if (read.bundle === null) {
+      return failed("RUN_BUNDLE_MISSING", "run_bundle_missing");
+    }
+    if (Number(read.bundle.size_bytes) > MAX_ARTIFACT_BYTES) {
+      return failed("RUN_BUNDLE_TOO_LARGE", "run_bundle_too_large");
+    }
+    const bundleBytes = await readStoredVersionBytes(
+      deps.blobStore,
+      request.organizationId,
+      read.bundle,
+    );
+    const token = await mintInstallationToken(
+      registration,
+      tokenAuthorityOf(read.authority, generation, read.credentials),
+      PUSH_PERMISSIONS,
+      signal,
+    );
+    if (token.kind === "refused") {
+      return failed(
+        "DELIVERY_PUSH_AUTHORITY_MISSING",
+        "provider_push_authority_missing",
+      );
+    }
+    const pushed = await pushRunBranch({
+      bundleBytes,
+      headSha,
+      branch,
+      remoteUrl: (deps.remoteUrl ?? githubRunBranchRemote)(
+        read.authority.displayName,
+      ),
+      token: token.token,
+    }, deps.git);
+    if (pushed.kind === "unavailable") {
+      forgetFailedToken(
+        registration,
+        read.authority.connectionId,
+        token.token,
+        new Error("run branch push unavailable"),
+        signal,
+      );
+      return { kind: "pending" };
+    }
+    if (pushed.kind === "refused") {
+      return failed(pushed.code, pushed.code.toLowerCase());
+    }
+    return {
+      kind: "completed",
+      output: { repositoryId, branch, headSha },
+    };
+  } catch (error) {
+    if (!(error instanceof StandardError)) throw error;
+    if (RETRYABLE.has(error.code)) return { kind: "pending" };
+    return failed(error.code, refusalReason(error));
+  }
+}
+
+export function createPushRunBranchStepRunner(
+  deps: PushRunBranchStepDependencies,
+): EngineStepRunner {
+  return {
+    handles: (action) => action === PUSH_RUN_BRANCH_STEP,
+    run: (request) => runPush(deps, request),
+  };
+}

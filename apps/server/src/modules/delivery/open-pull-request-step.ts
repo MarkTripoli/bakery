@@ -1,15 +1,18 @@
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
-import type { PgDatabase } from "../../platform/database.ts";
+import { type PgDatabase, withPgTransaction } from "../../platform/database.ts";
 import type { ReconcileDependencies } from "../integrations/reconcile.ts";
 import type {
   EngineStepRequest,
   EngineStepResult,
   EngineStepRunner,
 } from "../workflow-adapter/engine-steps.ts";
+import { referenceOf } from "../work/artifact-publish-step.ts";
+import { readPullRequestDescription } from "./pull-request-description.ts";
+import { publicationEvidenceRefusals } from "./publication-evidence.ts";
 import { openPullRequestForRun } from "./pull-request-registration.ts";
 
-export const OPEN_PULL_REQUEST_STEP = "delivery.openPullRequest";
+export const OPEN_PULL_REQUEST_STEP = "delivery.open_pull_request";
 
 const OPEN_STEP_DEADLINE_MS = 60_000;
 
@@ -48,6 +51,58 @@ async function runOpen(
       "The step names no repository and its run has none.",
     );
   }
+  const evidence = (parsed.data.evidence ?? []).flatMap((item) =>
+    referenceOf(item) ?? []
+  );
+  const conditions = parsed.data.evidenceFacts ?? [];
+  if (
+    (evidence.length > 0 || conditions.length > 0) &&
+    parsed.data.headSha === undefined
+  ) {
+    return failed(
+      "PUBLICATION_GATE_REFUSED",
+      "The step lists evidence but names no headSha to hold it to.",
+    );
+  }
+  if (parsed.data.headSha !== undefined) {
+    const refusals = await withPgTransaction(
+      database,
+      async (transaction) =>
+        await publicationEvidenceRefusals(transaction, {
+          organizationId: request.organizationId,
+          taskId: request.taskId,
+          headSha: parsed.data.headSha!,
+          evidence,
+          conditions,
+        }),
+    );
+    if (refusals.length > 0) {
+      return failed("PUBLICATION_GATE_REFUSED", refusals.join(", "));
+    }
+  }
+  const descriptionRef = referenceOf(parsed.data.description);
+  if (descriptionRef !== null && parsed.data.body !== undefined) {
+    return failed(
+      "PULL_REQUEST_DESCRIPTION_REFUSED",
+      "description_and_body_both_given",
+    );
+  }
+  let body = parsed.data.body;
+  if (descriptionRef !== null) {
+    const description = await withPgTransaction(
+      database,
+      async (transaction) =>
+        await readPullRequestDescription(transaction, {
+          organizationId: request.organizationId,
+          taskId: request.taskId,
+          reference: descriptionRef,
+        }),
+    );
+    if (description.kind === "refused") {
+      return failed("PULL_REQUEST_DESCRIPTION_REFUSED", description.reason);
+    }
+    body = description.text;
+  }
   try {
     const pullRequest = await openPullRequestForRun(database, dependencies, {
       organizationId: request.organizationId,
@@ -59,14 +114,22 @@ async function runOpen(
       ...(parsed.data.baseBranch === undefined
         ? {}
         : { baseBranch: parsed.data.baseBranch }),
-      title: parsed.data.title,
-      ...(parsed.data.body === undefined ? {} : { body: parsed.data.body }),
+      ...(parsed.data.title === undefined ? {} : { title: parsed.data.title }),
+      ...(body === undefined ? {} : { body }),
+      ...(parsed.data.draft === true ? { draft: true } : {}),
+      ...(descriptionRef === null ? {} : { readBack: true }),
     }, AbortSignal.timeout(OPEN_STEP_DEADLINE_MS));
     return { kind: "completed", output: pullRequest };
   } catch (error) {
     if (!(error instanceof StandardError)) throw error;
     if (RETRYABLE.has(error.code)) return { kind: "pending" };
-    return failed(error.code, refusalReason(error));
+    const reason = refusalReason(error);
+    return failed(
+      reason === "pull_request_body_mismatch"
+        ? "PULL_REQUEST_BODY_MISMATCH"
+        : error.code,
+      reason,
+    );
   }
 }
 

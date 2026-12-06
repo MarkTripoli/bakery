@@ -1870,11 +1870,14 @@ const libraryRoute = createRoute({
 const workflowRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/library/workflows/$workflowId",
-  // `?version=` is the version being viewed.
-  validateSearch: (search: Record<string, unknown>): { version?: string } =>
-    typeof search.version === "string" && isUuid(search.version)
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { version?: string; seat?: string } => ({
+    ...(typeof search.version === "string" && isUuid(search.version)
       ? { version: search.version }
-      : {},
+      : {}),
+    ...(typeof search.seat === "string" ? { seat: search.seat } : {}),
+  }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => (

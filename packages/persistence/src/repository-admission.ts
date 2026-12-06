@@ -892,6 +892,7 @@ export type PlanDispatch = Readonly<{
   inputs?: readonly Readonly<{ slot: string; value: unknown }>[];
   retry: Readonly<{ maxAttempts: number }>;
   limits?: Readonly<Record<string, number>>;
+  timeoutMs?: number;
 }>;
 
 /**
@@ -947,6 +948,9 @@ export function planDispatchFromRow(value: unknown): PlanDispatch {
       ? {}
       : { limits: { ...(record.limits as Record<string, number>) } }),
     retry: { maxAttempts: Number((retry as JsonRecord).maxAttempts) },
+    ...(Number.isSafeInteger(record.timeoutMs)
+      ? { timeoutMs: Number(record.timeoutMs) }
+      : {}),
   };
 }
 

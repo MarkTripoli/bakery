@@ -578,6 +578,8 @@ export const WorkflowImplementedAction = Object.freeze(
     WorkflowVersionsList: "workflowVersions.list",
     WorkflowVersionsGet: "workflowVersions.get",
     WorkflowVersionsSkills: "workflowVersions.skills",
+    SeatMemoryList: "seatMemory.list",
+    SeatMemoryRetire: "seatMemory.retire",
     WorkflowVersionsCreate: "workflowVersions.create",
     WorkflowVersionsUpdate: "workflowVersions.update",
     WorkflowVersionsPublish: "workflowVersions.publish",
@@ -1200,6 +1202,8 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     DeliveryPrepare: "delivery.prepare",
     DeliveryDeploy: "delivery.deploy",
     DeliveryHealth: "delivery.health",
+    DeliveryPushRunBranch: "delivery.push_run_branch",
+    DeliveryOpenPullRequest: "delivery.open_pull_request",
     // A deterministic call of one pinned tool on a connection, run by the server
     // for the person who started the run (docs/technical-design/25-one-engine.md 15.4).
     ToolCall: "tool.call",
@@ -1208,6 +1212,7 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     CoordinationSplit: "coordination.split",
     PeopleTag: "people.tag",
     ArtifactPublish: "artifact.publish",
+    MemoryPromote: "memory.promote",
   } as const satisfies Record<string, WorkflowActionName>,
 );
 
@@ -1225,10 +1230,13 @@ export const ENGINE_SETTLED_STEP_ACTIONS = Object.freeze(
     WorkflowRuntimeImplementedAction.DeliveryPrepare,
     WorkflowRuntimeImplementedAction.DeliveryDeploy,
     WorkflowRuntimeImplementedAction.DeliveryHealth,
+    WorkflowRuntimeImplementedAction.DeliveryPushRunBranch,
+    WorkflowRuntimeImplementedAction.DeliveryOpenPullRequest,
     WorkflowRuntimeImplementedAction.ToolCall,
     WorkflowRuntimeImplementedAction.CoordinationSplit,
     WorkflowRuntimeImplementedAction.PeopleTag,
     WorkflowRuntimeImplementedAction.ArtifactPublish,
+    WorkflowRuntimeImplementedAction.MemoryPromote,
   ] as const,
 );
 

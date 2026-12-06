@@ -4,7 +4,6 @@ import * as UI from "@bakery/ui";
 import { authProblemCode } from "../api/client.ts";
 import { asyncKindForError } from "../app/async-state.ts";
 import {
-  ORGANIZATIONS_PATH,
   RECOVERY_CODE_PATH,
   SIGN_IN_PATH,
   TWO_FACTOR_PATH,
@@ -44,8 +43,28 @@ function RefusalCard(
       action={action}
       data-testid="startup-error"
       description={description}
+      headingLevel={1}
       title={title}
       variant="firstUse"
+    />
+  );
+}
+
+function AccountOffCard({ onSignOut }: { readonly onSignOut: () => void }) {
+  const { translate } = useI18n();
+  const queryScope = useQueryScopeController();
+  useEffect(() => {
+    organizationSelection.handleForbidden(queryScope);
+  }, [queryScope]);
+  return (
+    <RefusalCard
+      action={
+        <UI.Button onClick={onSignOut} type="button">
+          {translate("core.actions.signOut")}
+        </UI.Button>
+      }
+      description={translate("shell.startup.accountOff.body")}
+      title={translate("shell.startup.accountOff.title")}
     />
   );
 }
@@ -143,9 +162,6 @@ export function StartupGate(
   if (failure !== null && failure !== undefined) {
     const offline = asyncKindForError(failure) === "offline" ||
       (typeof navigator !== "undefined" && navigator.onLine === false);
-    // A denial is told as one, with the way on: sign in, verify, or choose
-    // another organization. The page the person wanted is remembered so they
-    // come back to it. Anything else is the connection or the server.
     const code = authProblemCode(failure);
     const forbidden = code === "AUTH_FORBIDDEN";
     const authRequired = code !== null && !forbidden;
@@ -153,18 +169,13 @@ export function StartupGate(
       to:
         | typeof SIGN_IN_PATH
         | typeof TWO_FACTOR_PATH
-        | typeof RECOVERY_CODE_PATH
-        | typeof ORGANIZATIONS_PATH,
+        | typeof RECOVERY_CODE_PATH,
     ) => {
-      // Only for the scope this denial was about.
       if (queryScope.getSnapshot() !== scope) return;
       rememberDestination(location);
-      if (forbidden) organizationSelection.handleForbidden(queryScope);
       void navigate({
         to,
-        ...(forbidden
-          ? { search: { reason: "forbidden" } }
-          : code === "AUTH_EXPIRED" || code === "AUTH_INVALID"
+        ...(code === "AUTH_EXPIRED" || code === "AUTH_INVALID"
           ? { search: { reason: "expired" } }
           : {}),
       });
@@ -180,25 +191,16 @@ export function StartupGate(
         {translate("core.actions.signOut")}
       </UI.Link>
     );
-    // A refusal is not a failure: it is named for what it is, with its one
-    // action, in an information card; only the connection and the server are
-    // an error.
-    if (authRequired || forbidden) {
+    if (forbidden) return <AccountOffCard onSignOut={onSignOut} />;
+    if (authRequired) {
       const factor = code === "AUTH_FACTOR_REQUIRED";
-      const kind = forbidden ? "noAccess" : factor ? "verify" : "signedOut";
+      const kind = factor ? "verify" : "signedOut";
       return (
         <RefusalCard
           action={
             <UI.Inline gap="compact">
               <UI.Button
-                onClick={() =>
-                  recover(
-                    forbidden
-                      ? ORGANIZATIONS_PATH
-                      : factor
-                      ? TWO_FACTOR_PATH
-                      : SIGN_IN_PATH,
-                  )}
+                onClick={() => recover(factor ? TWO_FACTOR_PATH : SIGN_IN_PATH)}
                 type="button"
               >
                 {translate(`shell.startup.${kind}.action` as never)}
@@ -216,7 +218,6 @@ export function StartupGate(
                   </UI.Link>
                 )
                 : null}
-              {forbidden ? signOut : null}
             </UI.Inline>
           }
           description={translate(`shell.startup.${kind}.body` as never)}

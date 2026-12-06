@@ -5,6 +5,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import type { MembershipPage } from "./access-client.ts";
+import { withStoredOutlineSignOff } from "./stored-outline-sign-off.ts";
 import type {
   AgentDefaultChoicePage,
   AgentDefaults,
@@ -149,6 +150,7 @@ import type {
   SandboxProviderList,
   SavedDataPage,
   ScimConnection,
+  SeatMemoryListResponse,
   SkillDraftFileResponse,
   SkillDraftResponse,
   SkillFileBytes,
@@ -1787,16 +1789,18 @@ export function allRunStepsQueryOptions(
 ) {
   return queryOptions<RunStepListResponse, ApiFailure>({
     queryKey: protectedQueryKey(scope, "runSteps.listAll", { runId }),
-    queryFn: ({ signal }) => {
+    queryFn: async ({ signal }) => {
       const organizationId = requireOrganization(scope);
-      return readAllPages((cursor) =>
-        client.listRunSteps({
-          organizationId,
-          runId,
-          cursor,
-          limit: 100,
-          signal,
-        })
+      return withStoredOutlineSignOff(
+        await readAllPages((cursor) =>
+          client.listRunSteps({
+            organizationId,
+            runId,
+            cursor,
+            limit: 100,
+            signal,
+          })
+        ),
       );
     },
     enabled: Boolean(scope.organizationId),
@@ -1821,7 +1825,7 @@ export function runStepsListQueryOptions(
       if (!scope.organizationId) {
         throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
       }
-      return unwrap(
+      return withStoredOutlineSignOff(unwrap(
         await client.listRunSteps({
           organizationId: scope.organizationId,
           runId,
@@ -1829,7 +1833,7 @@ export function runStepsListQueryOptions(
           limit: input.limit,
           signal,
         }),
-      );
+      ));
     },
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
@@ -3358,6 +3362,69 @@ export function applicationQueryOptions(
       }
       return application;
     },
+    retry: retryNetworkOnce,
+  });
+}
+
+export function seatMemoryCountQueryOptions(
+  client: Pick<BakeryApiClient, "listSeatMemory">,
+  scope: ApiScope,
+  workflowId: string,
+  seat: string,
+) {
+  return queryOptions<SeatMemoryListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "seatMemory.list", {
+      workflowId,
+      seat,
+      limit: 1,
+    }),
+    queryFn: async () =>
+      unwrap(
+        await client.listSeatMemory({
+          organizationId: requireOrganization(scope),
+          workflowId,
+          seat,
+          limit: 1,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export const SEAT_MEMORY_PAGE_SIZE = 20;
+
+export function seatMemoryQueryOptions(
+  client: Pick<BakeryApiClient, "listSeatMemory">,
+  scope: ApiScope,
+  workflowId: string,
+  seat: string,
+) {
+  return infiniteQueryOptions<
+    SeatMemoryListResponse,
+    ApiFailure,
+    InfiniteData<SeatMemoryListResponse, string | null>,
+    ReturnType<typeof protectedQueryKey>,
+    string | null
+  >({
+    queryKey: protectedQueryKey(scope, "seatMemory.list", {
+      workflowId,
+      seat,
+      limit: SEAT_MEMORY_PAGE_SIZE,
+    }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await client.listSeatMemory({
+          organizationId: requireOrganization(scope),
+          workflowId,
+          seat,
+          limit: SEAT_MEMORY_PAGE_SIZE,
+          ...(pageParam === null ? {} : { cursor: pageParam }),
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
   });
 }

@@ -135,17 +135,63 @@ export function issueStatus(
   return { status: "unknown", reason: "not_checked" };
 }
 
-/**
- * The word the list's status cell and the row's name use: the issue's status,
- * except that work under way whose task has an open question reads "needs an
- * answer", as the issue page's progress badge does. The count is the server's,
- * for the task of the issue's running request, so the list needs no second read.
- */
 export function listedStatus(
   row: IssueRow,
   repositoryOff: boolean,
-): IssueStatus | "needsAnswer" {
+): ListedStatus {
+  return shownStatus(row, issueStatus(row, repositoryOff).status);
+}
+
+export type ListedStatus =
+  | IssueStatus
+  | "needsAnswer"
+  | "stopped"
+  | "deliveryPaused";
+
+export const BADGE_TONE = {
+  canStart: "success",
+  waiting: "warning",
+  cannotStart: "neutral",
+  inProgress: "information",
+  waitingToStart: "warning",
+  paused: "danger",
+  closed: "neutral",
+  repositoryOff: "neutral",
+  unknown: "neutral",
+  needsAnswer: "warning",
+  stopped: "warning",
+  deliveryPaused: "warning",
+} as const satisfies Record<
+  ListedStatus,
+  "neutral" | "success" | "warning" | "danger" | "information"
+>;
+
+const STATUSES_THE_DELIVERY_YIELDS_TO: ReadonlySet<IssueStatus> = new Set([
+  "paused",
+  "closed",
+  "repositoryOff",
+  "cannotStart",
+  "waiting",
+]);
+
+export function deliveryIsOvertaken(
+  row: IssueRow,
+  repositoryOff: boolean,
+): boolean {
   const { status } = issueStatus(row, repositoryOff);
+  return status !== "paused" && STATUSES_THE_DELIVERY_YIELDS_TO.has(status);
+}
+
+export function shownStatus(row: IssueRow, status: IssueStatus): ListedStatus {
+  if (STATUSES_THE_DELIVERY_YIELDS_TO.has(status)) return status;
+  switch (row.delivery?.state) {
+    case "stopped":
+      return "stopped";
+    case "paused":
+      return "deliveryPaused";
+    case "question_open":
+      return "needsAnswer";
+  }
   return status === "inProgress" && (row.openQuestionCount ?? 0) > 0
     ? "needsAnswer"
     : status;

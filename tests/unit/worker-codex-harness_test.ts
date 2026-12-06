@@ -1,5 +1,11 @@
 import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
 import { createCodexHarnessExecutor } from "../../apps/worker/src/codex-harness.ts";
+import type { ToolGatewayFactory } from "../../apps/worker/src/tool-gateway.ts";
+import {
+  LARGE_INPUT_TOKEN,
+  LARGE_INPUT_URL,
+  largeInputFixture,
+} from "../helpers/large-input-fixture.ts";
 import { workerActionOutputSchema } from "../../packages/contracts/src/contracts.ts";
 import { canonicalJson } from "../../apps/server/src/platform/canonical-json.ts";
 import { parseActionOutput } from "../../apps/worker/src/supervisor-support.ts";
@@ -500,7 +506,11 @@ async function freeformRun(
     },
   extra: {
     assignment?: Record<string, unknown>;
-    options?: { designToolAvailable?: boolean };
+    options?: {
+      designToolAvailable?: boolean;
+      toolGateway?: ToolGatewayFactory;
+    };
+    largeInput?: Awaited<ReturnType<typeof largeInputFixture>>;
     /** Runs against the scratch repository before the step starts. */
     prepare?: (dir: string) => Promise<void>;
     checkout?: boolean;
@@ -511,6 +521,8 @@ async function freeformRun(
   const executable = `${scratch.dir}/fake-codex`;
   const argsPath = `${scratch.dir}/args.txt`;
   const promptPath = `${scratch.dir}/prompt.txt`;
+  const tokenPath = `${scratch.dir}/observed-gateway-token.txt`;
+  const contextPath = `${scratch.dir}/observed-context-listing.txt`;
   await Deno.writeTextFile(
     executable,
     `#!/bin/sh
@@ -522,6 +534,8 @@ for a in "$@"; do
 done
 cat > '${promptPath}'
 printf '%s\\n' "$@" > '${argsPath}'
+printenv BAKERY_TOOL_GATEWAY_TOKEN > '${tokenPath}' || true
+ls "$HOME/../context" > '${contextPath}' 2>/dev/null || true
 ${body}
 `,
   );
@@ -543,7 +557,8 @@ ${body}
   const outcome = await createCodexHarnessExecutor({
     ...extra.options,
     stateDir: extra.checkout ? `${scratch.dir}/worker-state` : undefined,
-    readAttemptContext: brief?.readAttemptContext,
+    readAttemptContext: extra.largeInput?.readAttemptContext ??
+      brief?.readAttemptContext,
     publishFor: () => async (request) => {
       published.push(request.bytes);
       return {
@@ -557,7 +572,8 @@ ${body}
     authSourceDir: syntheticAuthSource("auth.json"),
     timeLimitMs,
   }).execute(
-    brief === undefined ? value : brief.withContext(value),
+    extra.largeInput?.withContext(value) ??
+      (brief === undefined ? value : brief.withContext(value)),
     new AbortController().signal,
   );
   const read = async (path: string) =>
@@ -569,6 +585,8 @@ ${body}
     published: published.map((bytes) => new TextDecoder().decode(bytes)),
     args: await read(argsPath),
     prompt: await read(promptPath),
+    gatewayToken: (await read(tokenPath)).trim(),
+    contextListing: await read(contextPath),
   };
 }
 
@@ -790,6 +808,57 @@ Deno.test({
     assertEquals(freeformResult(run.outcome).status, "completed");
     assert(run.prompt.includes("brief.md"), "the index names the path");
     assert(run.prompt.includes(brief.digest), "the index names the digest");
+  },
+});
+
+Deno.test({
+  name:
+    "Codex freeform reads a large input by range through the gateway, and writes it whole without one",
+  ...RUN_PERMISSIONS,
+  fn: async () => {
+    const body = [item("agent_message"), answer("done"), turnDone()].join("\n");
+    const onDemandFixture = await largeInputFixture();
+    const onDemand = await freeformRun(body, {}, 5_000, undefined, {
+      largeInput: onDemandFixture,
+      options: { toolGateway: onDemandFixture.toolGateway },
+    });
+    assertEquals(freeformResult(onDemand.outcome).status, "completed");
+    assert(onDemand.prompt.includes("## Large inputs, read by range"));
+    assert(onDemand.prompt.includes("bakery_input_read"));
+    assert(onDemand.prompt.includes(onDemandFixture.versionId));
+    assertFalse(
+      onDemand.contextListing.includes("dataset.txt"),
+      "the large input is not written into the session",
+    );
+    assertEquals(onDemandFixture.ranges, []);
+    assert(
+      onDemand.args.includes(
+        `mcp_servers.bakery.url=${JSON.stringify(LARGE_INPUT_URL)}\n`,
+      ),
+    );
+    assert(
+      onDemand.args.includes(
+        'mcp_servers.bakery.bearer_token_env_var="BAKERY_TOOL_GATEWAY_TOKEN"\n',
+      ),
+    );
+    assert(
+      onDemand.args.includes(
+        'mcp_servers.bakery.enabled_tools=["bakery_input_read"]\n',
+      ),
+    );
+    assertEquals(onDemand.gatewayToken, LARGE_INPUT_TOKEN);
+
+    const wholeFixture = await largeInputFixture();
+    const whole = await freeformRun(body, {}, 5_000, undefined, {
+      largeInput: wholeFixture,
+    });
+    assertEquals(freeformResult(whole.outcome).status, "completed");
+    assertFalse(whole.prompt.includes("## Large inputs, read by range"));
+    assert(whole.prompt.includes("dataset.txt"));
+    assert(whole.contextListing.includes("dataset.txt"));
+    assertEquals(wholeFixture.ranges.map((range) => range.offset), [0]);
+    assertFalse(whole.args.includes("mcp_servers"));
+    assertEquals(whole.gatewayToken, "");
   },
 });
 

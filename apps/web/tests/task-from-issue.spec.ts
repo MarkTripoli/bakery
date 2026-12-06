@@ -165,6 +165,7 @@ async function world(page: Page, links: ReturnType<typeof link>[]) {
     runId,
     stepKey,
     iteration: 1,
+    seatMemory: null,
     status,
     input: {},
     output: null,

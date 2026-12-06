@@ -137,6 +137,12 @@ export const artifactVersionReferences = [
     protection: "retained-evidence",
   },
   {
+    kind: "seat-memory-source",
+    table: "seat_memory_entries",
+    constraint: "seat_memory_entries_source_fk",
+    protection: "none",
+  },
+  {
     kind: "connection-ingest",
     table: "storage_connection_ingests",
     constraint: "storage_connection_ingests_artifact_version_fk",
@@ -165,6 +171,7 @@ export const declaredArtifactReferenceKinds = [
   "external-effect-arguments",
   "run-input-pin",
   "memory-source",
+  "seat-memory-source",
   "evaluation-case-input",
   "evaluation-result-output",
   "extract-cache",
