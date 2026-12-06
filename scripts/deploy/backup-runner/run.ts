@@ -114,12 +114,21 @@ class Reporter {
   private chain: Promise<unknown> = Promise.resolve();
   closed = false;
 
+  private readonly api: RunnerApi;
+  private readonly runId: string;
+  private readonly leaseToken: string;
+  private readonly signal: AbortSignal;
   constructor(
-    private readonly api: RunnerApi,
-    private readonly runId: string,
-    private readonly leaseToken: string,
-    private readonly signal: AbortSignal,
-  ) {}
+    api: RunnerApi,
+    runId: string,
+    leaseToken: string,
+    signal: AbortSignal,
+  ) {
+    this.api = api;
+    this.runId = runId;
+    this.leaseToken = leaseToken;
+    this.signal = signal;
+  }
 
   /** Sends one report in its turn; the sequence advances only when it was delivered. */
   send(body: ReportBody): Promise<void> {
