@@ -1,19 +1,21 @@
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import {
   createNativeExecutor,
   type ExecutionOutcome,
 } from "../../apps/worker/src/executor.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 
-const [cgroupRoot, stateDir] = Deno.args;
+const [cgroupRoot, stateDir] = process.argv.slice(2);
 if (!cgroupRoot || !stateDir) {
   throw new Error("NATIVE_CHILD_SMOKE_ARGS_INVALID");
 }
 
 const descendantScript = [
-  "const descendant = new Deno.Command(Deno.execPath(), {",
-  'args: ["eval", "setInterval(() => {}, 1000);"],',
-  'detached: true, stdout: "null", stderr: "null"}).spawn();',
-  "await new Promise(() => {});",
+  'const { spawn } = require("node:child_process");',
+  'spawn(process.execPath, ["-e", "setInterval(() => {}, 1000);"], {',
+  'detached: true, stdio: "ignore"}).unref();',
+  "setInterval(() => {}, 1000);",
 ].join("\n");
 
 const executor = createNativeExecutor({
@@ -21,8 +23,8 @@ const executor = createNativeExecutor({
   stateDir,
   actions: [{
     action: "harness.smoke",
-    executable: Deno.execPath(),
-    args: ["eval", descendantScript],
+    executable: process.execPath,
+    args: ["-e", descendantScript],
   }],
   terminationGraceMs: 2_000,
   probeIntervalMs: 25,
@@ -55,8 +57,8 @@ if (
   const cgroupPath = identity?.cgroupPath;
   const evidence = typeof cgroupPath === "string"
     ? await Promise.all([
-      Deno.readTextFile(`${cgroupPath}/cgroup.events`).catch(() => ""),
-      Deno.readTextFile(`${cgroupPath}/cgroup.procs`).catch(() => ""),
+      readFile(`${cgroupPath}/cgroup.events`, "utf8").catch(() => ""),
+      readFile(`${cgroupPath}/cgroup.procs`, "utf8").catch(() => ""),
     ])
     : ["", ""];
   throw new Error(
@@ -69,9 +71,9 @@ if (
     }`,
   );
 }
-const events = await Deno.readTextFile(`${cgroupRoot}/cgroup.events`);
+const events = await readFile(`${cgroupRoot}/cgroup.events`, "utf8");
 if (!events.split("\n").includes("populated 0")) {
   throw new Error("NATIVE_CHILD_DESCENDANT_REMAINS");
 }
 console.log("NATIVE_CHILD_CLEANUP_CONFIRMED");
-Deno.exit(0);
+process.exit(0);

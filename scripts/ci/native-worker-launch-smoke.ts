@@ -4,16 +4,14 @@ import type {
   WorkerCommand,
 } from "../../apps/worker/src/types.ts";
 import {
-  readWorkerLaunchPermissions,
-  WORKER_RUNTIME_ENVIRONMENT_NAMES,
-  workerRunExecutables,
-} from "../../apps/worker/src/config.ts";
-import {
   type CgroupLease,
   provisionDelegatedCgroupV2,
 } from "../lib/cgroup-v2.ts";
 
 const root = decodeURIComponent(new URL("../..", import.meta.url).pathname);
+const workerPath = `${
+  new URL(".", `file://${Deno.execPath()}`).pathname
+}:/usr/bin:/bin`;
 let lease!: CgroupLease;
 let stateDir!: string;
 let nativeStateDir!: string;
@@ -535,22 +533,11 @@ try {
     BAKERY_WORKER_DRAIN_MS: "5000",
     HOME: stateDir,
   };
-  const permissions = readWorkerLaunchPermissions(environment, root);
-  worker = new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--no-prompt",
-      "--preload=src/cgroup-permission-preload.ts",
-      `--allow-env=${WORKER_RUNTIME_ENVIRONMENT_NAMES.join(",")}`,
-      `--allow-read=${permissions.read.join(",")}`,
-      `--allow-write=${permissions.write.join(",")}`,
-      `--allow-run=${workerRunExecutables(Deno.execPath()).join(",")}`,
-      `--allow-net=${permissions.net.join(",")}`,
-      `--allow-sys=${permissions.sys.join(",")}`,
-      "src/main.ts",
-    ],
+  worker = new Deno.Command("/usr/bin/bash", {
+    args: ["scripts/run-worker.sh"],
     cwd: `${root}apps/worker`,
-    env: environment,
+    clearEnv: true,
+    env: { ...environment, PATH: workerPath },
     stdout: "piped",
     stderr: "piped",
   }).spawn();
@@ -712,29 +699,33 @@ try {
       ...environment,
       BAKERY_WORKER_STATE_DIR: nativeStateDir,
     };
-    const childPermissions = readWorkerLaunchPermissions(
-      childEnvironment,
-      root,
-    );
-    const preload = `${root}apps/worker/src/cgroup-permission-preload.ts`;
     const childScript = `${root}scripts/ci/native-worker-executor-smoke.ts`;
-    const child = new Deno.Command(Deno.execPath(), {
+    const plan = await new Deno.Command("/usr/bin/bash", {
+      args: ["scripts/run-worker.sh", "--print-plan"],
+      cwd: `${root}apps/worker`,
+      clearEnv: true,
+      env: { ...childEnvironment, PATH: workerPath },
+    }).output();
+    if (!plan.success) throw new Error("NATIVE_CHILD_PLAN_FAILED");
+    const [netLine, launcher, ...flags] = new TextDecoder().decode(plan.stdout)
+      .trimEnd().split("\n");
+    const child = new Deno.Command(launcher!, {
       args: [
-        "run",
-        "--no-prompt",
-        `--preload=${preload}`,
-        "--allow-env=BAKERY_WORKER_CGROUP_ROOT,BAKERY_WORKER_STATE_DIR",
-        `--allow-read=${childPermissions.read.join(",")}`,
-        `--allow-write=${childPermissions.write.join(",")}`,
-        `--allow-run=${workerRunExecutables(Deno.execPath()).join(",")}`,
+        "--ro",
+        childScript,
+        ...flags.slice(0, -1),
         childScript,
         lease.root,
         nativeStateDir,
       ],
       cwd: root,
+      clearEnv: true,
       env: {
-        BAKERY_WORKER_CGROUP_ROOT: lease.root,
-        BAKERY_WORKER_STATE_DIR: nativeStateDir,
+        ...childEnvironment,
+        PATH: workerPath,
+        BAKERY_WORKER_NET_ALLOW: netLine!.slice(
+          "BAKERY_WORKER_NET_ALLOW=".length,
+        ),
       },
       stdout: "piped",
       stderr: "piped",

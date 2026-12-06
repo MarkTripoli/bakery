@@ -151,12 +151,17 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     "worker package must not embed a broad write grant",
   );
   const workerLauncher = await read("apps/worker/scripts/run-worker.sh");
-  assert(workerLauncher.includes("deno run --no-prompt --allow-env="));
+  assert(workerLauncher.includes("infra/exec-boundary/launch.sh"));
   assert(workerLauncher.includes("BAKERY_WORKER_OUTPUT_REDACTION_SECRETS"));
   assert(workerLauncher.includes("BAKERY_WORKER_LAUNCH_ID"));
-  assert(workerLauncher.includes("exec deno run \\"));
-  assertEquals((workerLauncher.match(/deno run/g) ?? []).length, 3);
-  assertEquals((workerLauncher.match(/--no-prompt/g) ?? []).length, 3);
+  assert(!workerLauncher.includes("deno"));
+  assert(!workerLauncher.includes("--allow-net"));
+  assert(!workerLauncher.includes("--allow-run"));
+  assertEquals(
+    (workerLauncher.match(/--import \.\/src\/net-guard-bootstrap\.ts/g) ?? [])
+      .length,
+    3,
+  );
   for (
     const script of [workerPackage.scripts.dev, workerPackage.scripts.start]
   ) {
@@ -165,16 +170,9 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
       assert(script.includes(`${variable}="\${${variable}:-}"`), variable);
     }
   }
-  assert(workerLauncher.includes('"--allow-read=${worker_grants[0]}"'));
-  assert(workerLauncher.includes('"--allow-write=${worker_grants[1]}"'));
-  assert(workerLauncher.includes('"--allow-net=${worker_grants[2]}"'));
-  assert(workerLauncher.includes('"--allow-run=${worker_grants[3]}"'));
-  assert(workerLauncher.includes('"--allow-sys=${worker_grants[4]}"'));
-  assert(!workerLauncher.includes("--allow-sys=hostname"));
   assert(workerLauncher.includes("BAKERY_WORKER_NATIVE_SMOKE"));
   assert(workerLauncher.includes("BAKERY_WORKER_NATIVE_OUTPUT_FIXTURE"));
   assert(workerLauncher.includes("PATH"));
-  assert(workerLauncher.includes("DENO_DIR"));
   assert(workerLauncher.includes("TMPDIR"));
   const workerCompose = await read("infra/compose.yaml");
   const workerStart = workerCompose.indexOf("\n  worker:");

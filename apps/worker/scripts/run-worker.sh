@@ -84,4 +84,8 @@ fi
 export BAKERY_WORKER_NET_ALLOW="${worker_grants[2]}"
 
 "${launcher}" "${common[@]}" -- "${node_command}" scripts/install-stdio-programs.ts
+if [[ "${1:-}" == --probe ]]; then
+  exec "${launcher}" "${common[@]}" -- "${node_command}" --import ./src/net-guard-bootstrap.ts scripts/probe-native.ts
+fi
+
 exec "${launcher}" "${common[@]}" -- "${node_command}" --import ./src/net-guard-bootstrap.ts src/main.ts
