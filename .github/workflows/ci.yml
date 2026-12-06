@@ -40,7 +40,6 @@ concurrency:
 
 env:
   PNPM_VERSION: 12.23.0
-  NODE_VERSION: 24.23.0
   CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
   RUN_ID: ${{ github.run_id }}
@@ -124,7 +123,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}" }
+        with: { node-version-file: .tool-versions }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm --dir packages/ui build-storybook
       - run: pnpm test:rails
@@ -309,7 +308,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm lint
       - name: Write format evidence
@@ -350,7 +349,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm typecheck
       - name: Write typecheck evidence
@@ -408,7 +407,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Ensure psql client
         shell: bash
         run: bash scripts/ci/ensure-postgres-client.sh
@@ -511,7 +510,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Ensure psql client
         shell: bash
         run: bash scripts/ci/ensure-postgres-client.sh
@@ -596,7 +595,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Ensure psql client
         shell: bash
         run: bash scripts/ci/ensure-postgres-client.sh
@@ -664,7 +663,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: Select this shard of the unit lane
         id: shard
@@ -713,7 +712,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm test:provider
       - name: Write provider_tests evidence
@@ -754,7 +753,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: Select this shard of the unit lane
         id: shard
@@ -825,7 +824,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -904,7 +903,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -987,7 +986,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -1071,7 +1070,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -1133,7 +1132,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm exec playwright install chromium
       - name: Verify native bubblewrap namespace prerequisite
@@ -1181,7 +1180,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm --dir apps/web build
       - run: pnpm --dir packages/ui build-storybook
@@ -1229,7 +1228,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm ui:tokens:check
       - run: pnpm --dir apps/web check:theme-bootstrap
@@ -1279,7 +1278,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       # One 2400-line Node test file dominates this suite (~8 minutes on a gate
       # runner), so it cannot fit a five-minute pull-request gate: the gate keeps
@@ -1335,7 +1334,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Pick a free Storybook port
         shell: bash
         run: |
@@ -1431,7 +1430,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}" }
+        with: { node-version-file: .tool-versions }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1444,7 +1443,7 @@ jobs:
         run: node scripts/ci/run-browser-checks.mjs web --plan
       - if: ${{ steps.plan.outputs.work == 'true' }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -1585,7 +1584,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}" }
+        with: { node-version-file: .tool-versions }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1598,7 +1597,7 @@ jobs:
         run: node scripts/ci/run-browser-checks.mjs web --plan
       - if: ${{ steps.plan.outputs.work == 'true' }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -1739,7 +1738,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}" }
+        with: { node-version-file: .tool-versions }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1752,7 +1751,7 @@ jobs:
         run: node scripts/ci/run-browser-checks.mjs web --plan
       - if: ${{ steps.plan.outputs.work == 'true' }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -1893,7 +1892,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}" }
+        with: { node-version-file: .tool-versions }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1906,7 +1905,7 @@ jobs:
         run: node scripts/ci/run-browser-checks.mjs web --plan
       - if: ${{ steps.plan.outputs.work == 'true' }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -2048,7 +2047,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Pick free web and API ports
         run: |
           ports="$(node -e 'const net=require("net");const a=net.createServer(),b=net.createServer();a.listen(0,"127.0.0.1",()=>b.listen(0,"127.0.0.1",()=>{console.log(a.address().port,b.address().port);a.close();b.close()}))')"
@@ -2241,7 +2240,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Pick free web and API ports
         run: |
           ports="$(node -e 'const net=require("net");const a=net.createServer(),b=net.createServer();a.listen(0,"127.0.0.1",()=>b.listen(0,"127.0.0.1",()=>{console.log(a.address().port,b.address().port);a.close();b.close()}))')"
@@ -2442,7 +2441,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Pick free web and API ports
         run: |
           ports="$(node -e 'const net=require("net");const a=net.createServer(),b=net.createServer();a.listen(0,"127.0.0.1",()=>b.listen(0,"127.0.0.1",()=>{console.log(a.address().port,b.address().port);a.close();b.close()}))')"
@@ -2628,7 +2627,7 @@ jobs:
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: Verify native bubblewrap namespace prerequisite
         run: |
@@ -2730,7 +2729,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version-file: .tool-versions, cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
