@@ -24,10 +24,12 @@
  * ledger that can quietly over-count stops being a record of the truth.
  *
  * Usage:
- *   deno run --allow-read --allow-write scripts/check-integration-boundaries.ts
- *   deno run --allow-read --allow-write scripts/check-integration-boundaries.ts --report-only
- *   deno run --allow-read --allow-write scripts/check-integration-boundaries.ts --write-baseline
+ *   node scripts/check-integration-boundaries.ts
+ *   node scripts/check-integration-boundaries.ts --report-only
+ *   node scripts/check-integration-boundaries.ts --write-baseline
  */
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import process from "node:process";
 import { extname, join, relative, resolve } from "node:path";
 
 export const BOUNDARY_LEDGER_PATH =
@@ -391,13 +393,13 @@ export function boundaryViolations(
 async function* walk(directory: string): AsyncGenerator<string> {
   let entries;
   try {
-    entries = await Array.fromAsync(Deno.readDir(directory));
+    entries = await readdir(directory, { withFileTypes: true });
   } catch {
     return;
   }
   for (const entry of entries) {
     const path = join(directory, entry.name);
-    if (entry.isDirectory) {
+    if (entry.isDirectory()) {
       if (SKIP_DIRECTORIES.has(entry.name)) continue;
       yield* walk(path);
     } else if (SOURCE_EXTENSIONS.has(extname(entry.name))) {
@@ -412,7 +414,7 @@ export async function collectViolations(): Promise<Violation[]> {
   for (const root of SCAN_ROOTS) {
     for await (const file of walk(join(ROOT, root))) {
       const path = relative(ROOT, file).replaceAll("\\", "/");
-      const source = await Deno.readTextFile(file);
+      const source = await readFile(file, "utf8");
       violations.push(...boundaryViolations(path, source));
     }
   }
@@ -550,9 +552,9 @@ export function ledgerFrom(
 }
 
 async function readLedger(): Promise<Ledger> {
-  const supplied = ledgerFrom(Deno.env);
+  const supplied = ledgerFrom({ get: (name) => process.env[name] });
   if (supplied !== undefined) return supplied;
-  const text = await Deno.readTextFile(join(ROOT, BOUNDARY_LEDGER_PATH))
+  const text = await readFile(join(ROOT, BOUNDARY_LEDGER_PATH), "utf8")
     .catch(() => null);
   if (text === null) {
     return { schemaVersion: 1, description: "", counts: {} };
@@ -561,19 +563,19 @@ async function readLedger(): Promise<Ledger> {
 }
 
 if (import.meta.main) {
-  const args = new Set(Deno.args);
+  const args = new Set(process.argv.slice(2));
   const violations = await collectViolations();
   if (args.has("--write-baseline")) {
     const ledger = buildLedger(violations);
     const path = join(ROOT, BOUNDARY_LEDGER_PATH);
-    await Deno.mkdir(join(path, ".."), { recursive: true });
-    await Deno.writeTextFile(path, `${JSON.stringify(ledger, null, 2)}\n`);
+    await mkdir(join(path, ".."), { recursive: true });
+    await writeFile(path, `${JSON.stringify(ledger, null, 2)}\n`);
     console.log(
       `B1 integration boundaries: wrote ${
         Object.keys(ledger.counts).length
       } ledger row(s)`,
     );
-    Deno.exit(0);
+    process.exit(0);
   }
   const comparison = compareToLedger(violations, await readLedger());
   const failed = comparison.novel.length > 0 ||
@@ -585,6 +587,6 @@ if (import.meta.main) {
   // right, and no exit code ever consumed either, so a stale line could sit
   // there while CI stayed green. `--report-only` exists for a person reading the
   // output by hand, and nothing calls it.
-  if (failed && !args.has("--report-only")) Deno.exit(1);
-  Deno.exit(0);
+  if (failed && !args.has("--report-only")) process.exit(1);
+  process.exit(0);
 }
