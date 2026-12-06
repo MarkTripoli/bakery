@@ -14,7 +14,7 @@
 # ---- shared tooling: Deno base + git + pinned Node/pnpm -------------------
 FROM denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0 AS tooling
 
-ARG NODE_VERSION=22.22.0
+ARG NODE_VERSION=24.23.0
 
 USER root
 COPY .devcontainer/install-pnpm.sh /tmp/install-pnpm.sh
