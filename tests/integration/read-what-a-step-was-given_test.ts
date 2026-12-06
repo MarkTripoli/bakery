@@ -344,6 +344,7 @@ Deno.test(
             reviewedAt: "2026-11-20T09:00:00Z",
             score: "high",
             undeclared: "left out",
+            documentVerdict: "changes",
           }),
         ],
       );
@@ -369,6 +370,7 @@ Deno.test(
 
       const shown = contractSchemas.StepGiven.parse(await read(true));
       assertEquals(shown.documents.map((entry) => entry.facts), [[
+        { name: "documentVerdict", type: "string", value: "changes" },
         { name: "wordCount", type: "integer", value: "1200" },
         { name: "ready", type: "boolean", value: "false" },
         {

@@ -1,5 +1,5 @@
 import { FREEFORM_READ_ONLY_TOOLS } from "./freeform-tools.ts";
-import { MAX_DOCUMENT_PHASES } from "./artifact-kinds.ts";
+import { MAX_DOCUMENT_PHASES, VERDICT_LINE_RULE } from "./artifact-kinds.ts";
 import type { WorkflowPresetDocument } from "./workflow-presets.ts";
 
 type Json = Readonly<Record<string, unknown>>;
@@ -17,13 +17,6 @@ export type DeliverTemplateId = typeof DELIVER_TEMPLATE_IDS[number];
 export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   { construct: string; design: string; stand_in: string }
 >[] = Object.freeze([
-  {
-    construct:
-      "document reviews over the candidate checkout that feed the review decision",
-    design: "A4/A6",
-    stand_in:
-      "plan reviews and the verification step run as reviewer-role freeform steps with no repository, and their documents feed no decision",
-  },
   {
     construct: "run-level decisions record read by later steps",
     design: "A8",
@@ -86,6 +79,7 @@ function writer(
   output: DeliverOutput,
   budget: { maxTurns: number; timeout: string; maxCostUsd: number },
   role: "writer" | "reviewer" = "writer",
+  reads: Json = {},
 ): Json {
   return Object.freeze({
     id,
@@ -95,12 +89,21 @@ function writer(
     inputs: stepInputs(from),
     outputs: stepOutput(output),
     with: Object.freeze({
-      prompt,
+      prompt: role === "reviewer" ? `${prompt} ${VERDICT_LINE_RULE}` : prompt,
+      ...reads,
       ...budget,
       allowedTools: FREEFORM_READ_ONLY_TOOLS,
     }),
   });
 }
+
+const BASE_CHECKOUT: Json = Object.freeze({
+  repositoryId: "$input.repositoryId",
+});
+const CANDIDATE_CHECKOUT: Json = Object.freeze({
+  repositoryId: "$input.repositoryId",
+  revision: "$delivery.headSha",
+});
 
 const BRIEF_REF = "$step.brief.artifact.versionId";
 const artifactOf = (id: string) => `$step.${id}.outputs.${id}`;
@@ -122,6 +125,32 @@ function onePhaseOnly(planStep: string): Json {
             outcome: "needs_human",
             reason:
               "The plan has more than one phase, and Deliver: small change builds one. Start a new run with Deliver: outlined change.",
+          }),
+        }),
+      ]),
+      else: Object.freeze([]),
+    }),
+  });
+}
+
+function reviewVerdict(review: string, subject: "outline" | "plan"): Json {
+  return Object.freeze({
+    id: `${review}_verdict`,
+    needs: Object.freeze([review]),
+    branch: Object.freeze({
+      when:
+        `$input.gates == "none" && $step.${review}.outputs.review.facts.status == "changes"`,
+      then: Object.freeze([
+        Object.freeze({
+          id: `stop_on_${subject}_review`,
+          name: `Check the ${subject} review`,
+          description:
+            `Stops the run before the build when the ${subject} review asks for changes and plan sign-off is off.`,
+          uses: "workflow.stop",
+          with: Object.freeze({
+            outcome: "needs_human",
+            reason:
+              `The ${subject} review asked for changes, so nothing was built. Read the review, then start a new run.`,
           }),
         }),
       ]),
@@ -212,15 +241,17 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "outline_review",
             ["outline"],
-            "Review the outline against the brief. List every blocking finding.",
+            "Review the outline against the brief and the code. List every blocking finding.",
             [["brief", BRIEF_REF], ["outline", artifactOf("outline")]],
             "review",
             REVIEW_BUDGET,
             "reviewer",
+            BASE_CHECKOUT,
           ),
+          reviewVerdict("outline_review", "outline"),
           signoff(
-            "plan_signoff",
-            ["outline_review"],
+            "outline_signoff",
+            ["outline_review_verdict"],
             "Approve the outline before the build starts.",
           ),
         ],
@@ -266,15 +297,17 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan_review",
             ["plan"],
-            "Review the plan against the brief. List every blocking finding.",
+            "Review the plan against the brief and the code. List every blocking finding.",
             [["brief", BRIEF_REF], ["plan", artifactOf("plan")]],
             "review",
             REVIEW_BUDGET,
             "reviewer",
+            BASE_CHECKOUT,
           ),
+          reviewVerdict("plan_review", "plan"),
           signoff(
             "plan_signoff",
-            ["plan_review"],
+            ["plan_review_verdict"],
             "Approve the plan before the build starts.",
           ),
         ],
@@ -328,15 +361,17 @@ function prefix(id: DeliverTemplateId): { steps: Json[]; plan: string } {
           writer(
             "plan_review",
             ["plan"],
-            "Review the plan against the requirements. List every blocking finding.",
+            "Review the plan against the requirements and the code. List every blocking finding.",
             [["prd", artifactOf("prd")], ["plan", artifactOf("plan")]],
             "review",
             REVIEW_BUDGET,
             "reviewer",
+            BASE_CHECKOUT,
           ),
+          reviewVerdict("plan_review", "plan"),
           signoff(
             "plan_signoff",
-            ["plan_review"],
+            ["plan_review_verdict"],
             "Approve the plan before the build starts.",
           ),
         ],
@@ -525,6 +560,7 @@ function tail(planStep: string, afterSignoff: string): Json[] {
       "verification",
       { maxTurns: 50, timeout: "60m", maxCostUsd: 6 },
       "reviewer",
+      CANDIDATE_CHECKOUT,
     ),
     Object.freeze({
       id: "done",
@@ -611,6 +647,7 @@ const VARIANT_WORDS: Readonly<
 
 const SIGNOFF_SUBJECT: Readonly<Record<string, string>> = Object.freeze({
   plan_signoff: "the plan",
+  outline_signoff: "the outline",
   design_signoff: "the design",
   prd_signoff: "the requirements",
   tdd_signoff: "the technical design",
@@ -631,9 +668,7 @@ function present(
     }
     if (step.branch !== undefined) {
       const branch = step.branch as Json;
-      const subject = id === "plan_signoff" && template === "deliver-lean"
-        ? "the outline"
-        : SIGNOFF_SUBJECT[id];
+      const subject = SIGNOFF_SUBJECT[id];
       return Object.freeze({
         ...step,
         branch: Object.freeze({

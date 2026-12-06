@@ -6,10 +6,13 @@ import type {
 } from "../schema.ts";
 import { documentOutputSlot } from "../document-slots.ts";
 import {
+  type ArtifactKindDefinition,
   BUILT_IN_ARTIFACT_KINDS,
+  DOCUMENT_VERDICTS,
   MAX_DOCUMENT_PHASE_TITLE,
   MAX_DOCUMENT_PHASES,
   yieldsDocumentPhases,
+  yieldsDocumentVerdict,
 } from "../../artifact-kinds.ts";
 import { isSecretName } from "../secrets.ts";
 import type { ObjectField, ObjectValueType, ValueType } from "../types.ts";
@@ -98,30 +101,41 @@ const DOCUMENT_PHASE: ValueType = {
   ]),
 };
 
+function documentFacts(
+  definition: ArtifactKindDefinition,
+): [string, ObjectField][] {
+  const facts: [string, ObjectField][] = [];
+  if (yieldsDocumentPhases(definition)) {
+    facts.push(
+      ["phaseCount", field({ kind: "number", integer: true })],
+      [
+        "phases",
+        field({
+          kind: "list",
+          item: DOCUMENT_PHASE,
+          constraints: { maxItems: MAX_DOCUMENT_PHASES },
+        }),
+      ],
+    );
+  }
+  if (yieldsDocumentVerdict(definition)) {
+    facts.push([
+      "status",
+      field({ kind: "string", enum: [...DOCUMENT_VERDICTS] }),
+    ]);
+  }
+  return facts;
+}
+
 function documentReference(kind: string | undefined): ValueType {
   const definition = BUILT_IN_ARTIFACT_KINDS.get(kind ?? "");
-  if (!definition || !yieldsDocumentPhases(definition)) {
-    return ARTIFACT_REFERENCE;
-  }
-  const phases = field({
-    kind: "list",
-    item: DOCUMENT_PHASE,
-    constraints: { maxItems: MAX_DOCUMENT_PHASES },
-  });
+  const facts = definition ? documentFacts(definition) : [];
+  if (facts.length === 0) return ARTIFACT_REFERENCE;
   return {
     kind: "object",
     fields: new Map<string, ObjectField>([
       ...(ARTIFACT_REFERENCE as ObjectValueType).fields,
-      [
-        "facts",
-        field({
-          kind: "object",
-          fields: new Map([
-            ["phaseCount", field({ kind: "number", integer: true })],
-            ["phases", phases],
-          ]),
-        }),
-      ],
+      ["facts", field({ kind: "object", fields: new Map(facts) })],
     ]),
   };
 }

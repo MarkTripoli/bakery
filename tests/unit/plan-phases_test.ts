@@ -3,7 +3,7 @@ import { implementPrompt } from "../../apps/worker/src/implement-prompt.ts";
 import {
   BUILT_IN_ARTIFACT_KINDS,
   documentPhases,
-  withDocumentPhases,
+  withDocumentReadings,
 } from "../../packages/contracts/src/artifact-kinds.ts";
 import { deliverTemplateDefinition } from "../../packages/contracts/src/deliver-templates.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
@@ -76,7 +76,7 @@ Deno.test("published phases come from the document, never from what the publishe
   };
   const content = encoder.encode("## Phase 1: Real");
   assertEquals(
-    withDocumentPhases(
+    withDocumentReadings(
       claimed,
       BUILT_IN_ARTIFACT_KINDS.get("bakery-plan"),
       content,
@@ -86,7 +86,7 @@ Deno.test("published phases come from the document, never from what the publishe
       documentPhases: [{ number: 1, total: 1, title: "Real" }],
     },
   );
-  assertEquals(withDocumentPhases(claimed, undefined, content), {
+  assertEquals(withDocumentReadings(claimed, undefined, content), {
     source: "test",
   });
 });

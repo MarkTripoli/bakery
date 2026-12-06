@@ -1,6 +1,7 @@
 import { useState } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate, formatNumber } from "@bakery/i18n";
+import { DOCUMENT_VERDICT_METADATA } from "@bakery/contracts/artifact-kinds";
 import type { StepGivenResponse } from "../../api/client.ts";
 import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -65,7 +66,14 @@ const factLabel = (name: string) =>
 
 function useFactValue() {
   const { translate: t, locale, timeZone } = useI18n();
-  return ({ type, value }: DocumentFact): string => {
+  return ({ name, type, value }: DocumentFact): string => {
+    if (name === DOCUMENT_VERDICT_METADATA) {
+      return t(
+        value === "approve"
+          ? "tasks.run.given.fact.approve"
+          : "tasks.run.given.fact.changes",
+      );
+    }
     switch (type) {
       case "string":
         return value;
@@ -104,7 +112,9 @@ function Given({ given }: { readonly given: StepGivenResponse }) {
       ].filter((part) => part !== null).join(" · "),
       facts: document.facts?.map((fact) => ({
         key: fact.name,
-        label: factLabel(fact.name),
+        label: fact.name === DOCUMENT_VERDICT_METADATA
+          ? t("tasks.run.given.fact.verdict")
+          : factLabel(fact.name),
         value: factValue(fact),
       })),
     }]

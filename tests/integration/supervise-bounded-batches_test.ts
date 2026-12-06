@@ -1526,6 +1526,27 @@ Deno.test("batches: the batch waits for the oldest open question of this issue's
     }
   }));
 
+Deno.test("batches: a sign-off left open on an ended run is not what the batch waits for (#429)", () =>
+  withBatches(async (fx) => {
+    const { batchId, runId, taskId } = await startedIssue(fx);
+    const waiting = async () =>
+      (await getBatchAs(fx, batchId, fx.adminId)).waitingOn;
+    try {
+      const signOff = await openQuestion(fx, taskId, runId, {
+        subject_type: "run_step",
+        subject_id: crypto.randomUUID(),
+      });
+      assertEquals((await waiting())?.questionId, signOff);
+      await setRunStatus(fx, runId, "canceled" as never);
+      assertEquals(await waiting(), null);
+    } finally {
+      await fx.owner.query(
+        `delete from bakery.questions where organization_id = $1 and prompt = $2`,
+        [fx.organizationId, PROMPT_TEXT],
+      );
+    }
+  }));
+
 Deno.test("batches: an item the viewer may see is found behind more than a page of older private ones", () =>
   withBatches(async (fx) => {
     const { batchId, runId, taskId } = await startedIssue(fx);

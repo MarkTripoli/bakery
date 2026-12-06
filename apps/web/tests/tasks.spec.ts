@@ -620,6 +620,35 @@ async function stillQueue(page: Page, items: unknown[]) {
   await page.goto("/tasks");
 }
 
+test("the Work list files a stopped task under Stopped, ahead of the ones a person canceled (#429)", async ({ page }) => {
+  await stillQueue(page, [
+    {
+      ...stillTasks[0],
+      title: "Dropped by a person",
+      status: "canceled",
+      stopped: false,
+    },
+    {
+      ...stillTasks[1],
+      title: "Ended by its review",
+      status: "canceled",
+      stopped: true,
+    },
+    {
+      ...stillTasks[2],
+      title: "Nobody signed off",
+      status: "failed",
+      stopped: true,
+    },
+  ]);
+  const queue = page.locator('[data-ui-component="taskQueue"]');
+  await expect(queue).toContainText(
+    /Stopped[\s\S]*Ended by its review[\s\S]*Nobody signed off[\s\S]*Canceled[\s\S]*Dropped by a person/,
+  );
+  await expect(queue).not.toContainText("Failed");
+  await still(page, "work-list-stopped");
+});
+
 test("still: the Work list with tasks", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await stillQueue(page, stillTasks);
@@ -2173,11 +2202,52 @@ test("a run a workflow stopped says Stopped, why, and which step did it (#429)",
   await expect(stoppedRow).toHaveCount(1);
   await expect(stoppedRow).toContainText("Check the plan has one phase");
   await expect(stoppedRow).not.toContainText("Completed");
+  const startNew = page.getByRole("button", { name: "Start a new run" });
+  await expect(startNew).toBeEnabled();
+  expect((await startNew.boundingBox())!.y).toBeGreaterThan(
+    (await notice.boundingBox())!.y,
+  );
   await expect(page.getByText("No plan yet")).toHaveCount(0);
   await expect(page.getByText(/^Canceled .+\.$/)).toHaveCount(0);
   await expect(page.getByText("Canceled", { exact: true })).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+
+for (const subject of ["plan", "outline"] as const) {
+  test(`a run stopped by its ${subject} review says nothing was built and names the check (#429)`, async ({ page, isMobile }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    );
+    const reason =
+      `The ${subject} review asked for changes, so nothing was built. Read the review, then start a new run.`;
+    const stopping = stepOf("implement", "completed", {
+      stepKey: `${subject}_review_verdict.stop_on_${subject}_review`,
+      createdAt: "2026-01-01T00:00:04.000Z",
+      finishedAt: "2026-01-01T00:00:05.000Z",
+    });
+    await quietTaskReads(page);
+    await mockSession(page, {
+      runStatus: "canceled",
+      finishedAt: "2026-01-01T00:01:00.000Z",
+      steps: [stepOf("brief", "completed"), stopping],
+      workflowStop: { stepId: stopping.id, reason },
+      stage: "plan",
+    });
+    await page.goto(`/tasks/${id}`);
+    await expect(page.locator('[data-ui-region="run-stopped"]'))
+      .toHaveText(reason);
+    await expect(
+      timeline(page).getByRole("listitem").filter({
+        hasText: "Stopped the run",
+      }),
+    ).toContainText(`Check the ${subject} review`);
+    const startNew = page.getByRole("button", { name: "Start a new run" });
+    await expect(startNew).toBeEnabled();
+    await still(page, `${subject}-review-stop`);
+    await startNew.click();
+    await expect(startNew).toBeDisabled();
+  });
+}
 
 for (
   const [status, stage, words, tone] of [
@@ -2213,6 +2283,25 @@ for (
     await expect(strip.getByText(words)).toHaveCSS("color", ink);
   });
 }
+
+test("a stopped task's failed run reads Stopped on the stage strip (#429)", async ({ page }) => {
+  await mockSession(page, {
+    runStatus: "failed",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed")],
+    stage: "plan",
+  });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) =>
+      route.fulfill({
+        json: { ...task, currentRunId: runId, status: "failed", stopped: true },
+      }),
+  );
+  await page.goto(`/tasks/${id}`);
+  await expect(page.locator('[data-ui-region="stage-strip"]'))
+    .toContainText("Plan · Stopped here");
+});
 
 test("a phase review's row says its round and time, and every reviewer's row says it was reviewed fresh (#429)", async ({ page, isMobile }) => {
   const ago = (seconds: number) =>
@@ -2516,7 +2605,7 @@ for (
     });
     await quietTaskReads(page);
     await page.goto(`/tasks/${id}`);
-    const line = page.locator("#task-run-heading").locator("..");
+    const line = page.locator("#task-run-heading").locator("..").locator("+ *");
     await expect(line).toBeVisible();
     await expect(timeline(page)).toBeVisible();
     const above = (await line.boundingBox())!;
