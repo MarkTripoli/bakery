@@ -5,7 +5,7 @@ import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 
-// One phase of the fixed coding preset journey per invocation. The Deno test
+// One phase of the fixed coding preset journey per invocation. The unit test
 // owns the stack, worker and harness gate; this driver owns the browser and
 // reports one JOURNEY_RESULT line. Every assertion compares the UI with the
 // server's own record, never with a fixture.

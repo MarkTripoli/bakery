@@ -15,7 +15,7 @@ export type ReportedFailure = {
 };
 
 /**
- * Root unit tests cannot name the query library themselves, because Deno
+ * Root unit tests cannot name the query library themselves, because Node
  * resolves a bare specifier against the importing file's own node_modules;
  * this module reads it from inside `apps/web`.
  */
