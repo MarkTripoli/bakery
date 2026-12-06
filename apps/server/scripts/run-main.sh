@@ -162,5 +162,4 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 run_grant="$repo_root/infra/server-exec/git.sh,$repo_root/infra/server-exec/draft-systemd.sh,$repo_root/infra/server-exec/artifact-probe.sh,/usr/bin/stat"
 
 exec env -i "${sanitized_environment[@]}" \
-  "${init_wrapper[@]}" deno run --allow-env --allow-net "--allow-run=$run_grant" --allow-sys=uid,statfs,osRelease \
-  "${read_permissions[@]}" "${write_permissions[@]}" src/main.ts
+  "${init_wrapper[@]}" node src/main.ts
