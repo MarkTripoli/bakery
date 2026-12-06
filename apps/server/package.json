@@ -20,8 +20,8 @@
     "storage-purges": "node --permission --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --allow-fs-read=../../ src/tasks.ts storage-purges",
     "probe-runner": "node --permission --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --allow-fs-read=../../ src/tasks.ts probe-runner",
     "dispatch": "node --permission --allow-child-process --allow-fs-read=../../ --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/run-dispatch.ts",
-    "typecheck": "deno check src/main.ts src/tasks.ts src/dispatch.ts src/modules/effects/index.ts scripts/bootstrap-database.ts",
-    "build": "deno check src/main.ts src/tasks.ts src/dispatch.ts src/modules/effects/index.ts scripts/bootstrap-database.ts"
+    "typecheck": "tsc --noEmit --pretty false -p tsconfig.json",
+    "build": "tsc --noEmit --pretty false -p tsconfig.json"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1179.0",
@@ -38,15 +38,16 @@
     "@better-auth/sso": "1.7.29",
     "@modelcontextprotocol/server": "2.4.0",
     "better-auth": "1.7.29",
-    "typescript": "7.0.2",
     "hono": "4.13.23",
     "inngest": "4.27.0",
     "loro-crdt": "1.19.1",
     "pg": "8.23.1",
+    "typescript": "7.0.2",
     "ws": "8.21.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/pg": "8.23.1"
+    "@types/pg": "8.23.1",
+    "@types/ws": "8.18.2"
   }
 }
