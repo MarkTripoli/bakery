@@ -1,6 +1,9 @@
-const ready = new TextEncoder().encode("READY\n");
-await Deno.stdout.write(ready);
-await Deno.stdin.readable.pipeTo(new WritableStream());
+import process from "node:process";
+
+process.stdout.write("READY\n");
+for await (const _ of process.stdin) {
+  continue;
+}
 const pages: Uint8Array[] = [];
 while (true) {
   const page = new Uint8Array(16 * 1024 * 1024);

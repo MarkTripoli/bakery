@@ -5,6 +5,7 @@ import {
   DraftIsolationError,
 } from "../../apps/server/src/modules/knowledge/draft-isolation.ts";
 import { DRAFT_LIMITS } from "../../apps/server/src/modules/knowledge/drafts.ts";
+import process from "node:process";
 import { readDraftIsolationLauncher } from "../../packages/config/src/env.ts";
 import {
   launcherCopy,
@@ -154,13 +155,13 @@ Deno.test("the launcher execs in place: the worker's parent is the server", asyn
   // Without exec the shell would stay between them, and the kill timer would
   // end the shell while the worker kept running.
   const recorded = await Deno.makeTempDir({ prefix: "bakery-draft-pid-" });
-  const stand = `${recorded}/deno`;
+  const stand = `${recorded}/node`;
   await Deno.writeTextFile(
     stand,
     `#!/bin/sh\nprintf '%s' "$PPID" > '${recorded}/parent'\n`,
   );
   await Deno.chmod(stand, 0o700);
-  const copy = await launcherCopy({ denoPath: stand });
+  const copy = await launcherCopy({ nodePath: stand });
   try {
     const { code } = await new Deno.Command(copy.path, {
       args: [crypto.randomUUID()],
@@ -192,8 +193,6 @@ Deno.test("a process-launched worker has no environment, file, subprocess, netwo
 });
 
 Deno.test("a worker never writes the project lockfile", async () => {
-  // A JSR import, even a denied one, resolves the package manifest; without
-  // --frozen that records a redirect in deno.lock.
   const lock = new URL("../../deno.lock", import.meta.url);
   const before = await Deno.readFile(lock);
   try {
@@ -449,16 +448,14 @@ Deno.test("the server starts the launcher with an empty environment and one UUID
 });
 
 Deno.test("the launcher hands the worker only its fixed variables, whatever it inherits", async () => {
-  // Run the launcher directly with a polluted environment: what reaches
-  // Deno must still be only the launcher's own fixed variables.
   const recorded = await Deno.makeTempDir({ prefix: "bakery-draft-env-" });
-  const stand = `${recorded}/deno`;
+  const stand = `${recorded}/node`;
   await Deno.writeTextFile(
     stand,
     `#!/bin/sh\n${record(`${recorded}/worker-env`)}\n`,
   );
   await Deno.chmod(stand, 0o700);
-  const copy = await launcherCopy({ denoPath: stand });
+  const copy = await launcherCopy({ nodePath: stand });
   try {
     const output = await new Deno.Command(copy.path, {
       args: [crypto.randomUUID()],
@@ -466,6 +463,7 @@ Deno.test("the launcher hands the worker only its fixed variables, whatever it i
         BAKERY_DRAFT_SECRET_CANARY: "inherited-secret",
         DENO_AUTH_TOKENS: "x@example.com",
         DENO_V8_FLAGS: "--max-old-space-size=99999",
+        NODE_OPTIONS: "--max-old-space-size=99999",
       },
       stdout: "null",
       stderr: "null",
@@ -476,7 +474,7 @@ Deno.test("the launcher hands the worker only its fixed variables, whatever it i
     const names = variableNames(environ).filter((name) =>
       !SHELL_OWN.includes(name)
     ).sort();
-    assertEquals(names, ["DENO_DIR", "HOME", "NO_COLOR"]);
+    assertEquals(names, ["HOME", "NO_COLOR"]);
   } finally {
     await copy.cleanup();
     await Deno.remove(recorded, { recursive: true });
@@ -484,7 +482,7 @@ Deno.test("the launcher hands the worker only its fixed variables, whatever it i
 });
 
 Deno.test("the launcher refuses anything but exactly one lower-case UUID", async () => {
-  const copy = await launcherCopy({ denoPath: "/bin/false" });
+  const copy = await launcherCopy({ nodePath: "/bin/false" });
   try {
     const uuid = crypto.randomUUID();
     for (
@@ -510,7 +508,6 @@ Deno.test("the launcher refuses anything but exactly one lower-case UUID", async
       }).output();
       assertEquals(code, 64, JSON.stringify(args));
     }
-    // A valid id gets as far as the (stand-in) Deno, which exits 1.
     const valid = await new Deno.Command(copy.path, {
       args: [uuid],
       clearEnv: true,
@@ -522,16 +519,8 @@ Deno.test("the launcher refuses anything but exactly one lower-case UUID", async
 });
 
 Deno.test("the probe fixture is not blind: with every permission it reports access", async () => {
-  // The fixture must see each capability when it is granted; otherwise exit
-  // 43 above would prove nothing.
-  const output = await new Deno.Command(Deno.execPath(), {
-    args: [
-      "run",
-      "--cached-only",
-      "--no-lock",
-      "-A",
-      fixture("permissions.ts"),
-    ],
+  const output = await new Deno.Command(process.execPath, {
+    args: ["--no-warnings", fixture("permissions.ts")],
     stdin: "null",
     stdout: "null",
     stderr: "piped",
@@ -544,10 +533,12 @@ Deno.test("the probe fixture is not blind: with every permission it reports acce
       "read",
       "write",
       "run",
+      "worker",
+      "ffi",
+      "wasi",
       "sys",
       "net-listen",
       "net-connect",
-      "ffi",
       "import",
     ]
   ) {

@@ -44,15 +44,17 @@ Deno.test("the systemd draft launcher pins the server's unit properties", async 
     ),
     false,
   );
-  // The worker gets the same flags as the server's own systemd arguments.
   assert(
     commands.includes(
-      '"$deno" run --cached-only --no-prompt --deny-import --frozen "$worker"',
+      '"$node" --permission "--allow-fs-read=$worker" \\\n' +
+        '      "--allow-fs-read=$knowledge/drafts.ts" "--allow-fs-read=$loro_link" \\\n' +
+        '      "--allow-fs-read=$loro" "$worker"',
     ),
   );
-  // Caller argv never reaches a tool: "$@" appears only in user_exec, whose
-  // arguments are this script's own fixed command lines.
-  assert(!/--allow-|eval|\$\*/.test(commands), "a permission or eval");
+  assert(
+    !/--allow-(?!fs-read=)|eval|\$\*/.test(commands),
+    "a permission beyond reading the worker's files, or an eval",
+  );
   assertEquals(
     commands.split("\n").filter((line) => line.includes('"$@"')),
     ['    DBUS_SESSION_BUS_ADDRESS="$bus" LC_ALL=C "$@"'],

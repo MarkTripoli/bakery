@@ -1,4 +1,14 @@
+import { open as openFile, realpath, stat } from "node:fs/promises";
+import process from "node:process";
 import type { RuntimeConfig } from "@bakery/config";
+import {
+  Command,
+  type CommandOutput,
+  type CommandStatus,
+  isNotFound,
+  isPermissionDenied,
+  type SpawnedChild,
+} from "@bakery/config/process";
 import {
   SERVER_DRAFT_SYSTEMD_LAUNCHER,
   systemdLauncherArgs,
@@ -241,18 +251,6 @@ export type DraftIsolation = {
 };
 
 type IsolationOptions = {
-  /**
-   * `systemd` (default): a transient systemd unit with cgroup memory, task and
-   * runtime limits and a sandboxed filesystem. `process`: for containers
-   * without systemd, the fixed launcher (DRAFT_WORKER_LAUNCHER) execs Deno on
-   * the fixed worker module with pinned flags; V8 caps its heap and
-   * WebAssembly memory, the wall-clock deadline kills it, and it starts with
-   * an empty environment. The launcher is the server's only run grant and
-   * cannot be repurposed: it takes one UUID and nothing else (Deno itself
-   * would be exec-anything through `deno eval`). In both, the worker runs with
-   * no permission flags and remote imports denied: no network, environment,
-   * file, FFI, import or subprocess access.
-   */
   launcher?: "systemd" | "process";
   /** Concurrent-worker cap; defaults to the process-wide pool (tests inject one). */
   workerLimiter?: DraftWorkerLimiter;
@@ -263,7 +261,7 @@ type IsolationOptions = {
   systemdRunPath?: string;
   systemctlPath?: string;
   journalctlPath?: string;
-  denoPath?: string;
+  nodePath?: string;
   workerPath?: string;
   /** Wall-clock budget from spawn to the worker's READY (no client bytes yet). */
   startupDeadlineMs?: number;
@@ -414,7 +412,7 @@ function startupFailureClass(stderr: Uint8Array): DraftStartupFailureClass {
   return "unknown";
 }
 
-function signalNumber(signal: Deno.Signal | null): number {
+function signalNumber(signal: CommandStatus["signal"]): number {
   if (signal === null) return 0;
   const signals: Readonly<Record<string, number>> = {
     SIGHUP: 1,
@@ -452,7 +450,7 @@ function signalNumber(signal: Deno.Signal | null): number {
 }
 
 type BoundedCommandResult = {
-  status: Deno.CommandStatus;
+  status: CommandStatus;
   stdout: BoundedDiagnostic;
   stderr: BoundedDiagnostic;
   timedOut: boolean;
@@ -463,9 +461,9 @@ async function boundedCommand(
   args: readonly string[],
   outputLimit: number,
 ): Promise<BoundedCommandResult | undefined> {
-  let child: Deno.ChildProcess;
+  let child: SpawnedChild;
   try {
-    child = new Deno.Command(executable, {
+    child = new Command(executable, {
       args: executable === SERVER_DRAFT_SYSTEMD_LAUNCHER
         ? systemdLauncherArgs(args)
         : [...args],
@@ -479,11 +477,7 @@ async function boundedCommand(
   let timedOut = false;
   const timeout = setTimeout(() => {
     timedOut = true;
-    try {
-      child.kill("SIGKILL");
-    } catch {
-      // The bounded diagnostic command may already have exited.
-    }
+    child.kill("SIGKILL");
   }, DIAGNOSTIC_COMMAND_TIMEOUT_MS);
   try {
     const [stdout, stderr, status] = await Promise.all([
@@ -535,24 +529,42 @@ async function readBoundedFile(
   path: NamespacePrerequisitePath,
   limit: number,
 ): Promise<BoundedDiagnostic> {
-  const file = await Deno.open(path, { read: true });
+  const file = await openFile(path, "r");
   try {
     const output = new Uint8Array(limit);
     let retained = 0;
     while (retained < limit) {
-      const count = await file.read(output.subarray(retained));
-      if (count === null) {
+      const { bytesRead } = await file.read(
+        output,
+        retained,
+        limit - retained,
+      );
+      if (bytesRead === 0) {
         return { output: output.slice(0, retained), overflow: false };
       }
-      retained += count;
+      retained += bytesRead;
     }
     const extra = new Uint8Array(1);
     return {
       output,
-      overflow: await file.read(extra) !== null,
+      overflow: (await file.read(extra, 0, 1)).bytesRead !== 0,
     };
   } finally {
-    file.close();
+    await file.close();
+  }
+}
+
+function fileMissing(error: unknown): boolean {
+  return isNotFound(error) ||
+    (error instanceof Error && error.name === "NotFound");
+}
+
+async function executableMissing(path: string): Promise<boolean> {
+  try {
+    await stat(path);
+    return false;
+  } catch (error) {
+    return fileMissing(error);
   }
 }
 
@@ -563,13 +575,8 @@ async function namespaceFileObservation(
   try {
     return numericObservation(await reader(path, NAMESPACE_VALUE_LIMIT));
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) return { status: "missing" };
-    if (
-      error instanceof Deno.errors.PermissionDenied ||
-      error instanceof Deno.errors.NotCapable
-    ) {
-      return { status: "denied" };
-    }
+    if (fileMissing(error)) return { status: "missing" };
+    if (isPermissionDenied(error)) return { status: "denied" };
     return { status: "unavailable" };
   }
 }
@@ -959,7 +966,7 @@ async function collectNamespacePrerequisites(
 
 function startupFailure(
   diagnostic: BoundedDiagnostic,
-  status: Deno.CommandStatus,
+  status: CommandStatus,
   namespacePrerequisites?: DraftNamespacePrerequisites,
 ): DraftIsolationError {
   return new DraftIsolationError(
@@ -1058,9 +1065,9 @@ function hostIsolationUnavailable(): DraftIsolationError {
 async function systemctl(
   executable: string,
   args: readonly string[],
-): Promise<Deno.CommandOutput> {
+): Promise<CommandOutput> {
   try {
-    return await new Deno.Command(executable, {
+    return await new Command(executable, {
       args: executable === SERVER_DRAFT_SYSTEMD_LAUNCHER
         ? systemdLauncherArgs(["--user", ...args])
         : ["--user", ...args],
@@ -1068,29 +1075,20 @@ async function systemctl(
       stderr: "piped",
     }).output();
   } catch (error) {
-    if (error instanceof Deno.errors.NotFound) {
+    if (await executableMissing(executable)) {
       throw hostIsolationUnavailable();
     }
     throw error;
   }
 }
 
-/**
- * Ends a process-launched worker. The launcher execs Deno in place, so the
- * child pid is the worker; it has no run permission and can start nothing,
- * so killing the child ends the whole boundary.
- */
-async function terminateProcess(child: Deno.ChildProcess): Promise<void> {
-  try {
-    child.kill("SIGKILL");
-  } catch {
-    // Already exited.
-  }
+async function terminateProcess(child: SpawnedChild): Promise<void> {
+  child.kill("SIGKILL");
   await child.status.catch(() => undefined);
 }
 
 async function terminateBoundary(
-  child: Deno.ChildProcess,
+  child: SpawnedChild,
   systemctlPath: string,
   unit: string,
 ): Promise<void> {
@@ -1100,11 +1098,7 @@ async function terminateBoundary(
     "--signal=KILL",
     `${unit}.service`,
   ]).catch(() => undefined);
-  try {
-    child.kill("SIGKILL");
-  } catch {
-    // The systemd-run relay may already have exited after killing the cgroup.
-  }
+  child.kill("SIGKILL");
   await child.status.catch(() => undefined);
   await systemctl(systemctlPath, ["stop", `${unit}.service`]).catch(() =>
     undefined
@@ -1174,6 +1168,36 @@ export const SYSTEMD_UNIT_PROPERTIES: readonly string[] = Object.freeze([
 ]);
 
 export const DRAFT_WORKER_LAUNCHER = "/workspace/infra/draft-worker/launch.sh";
+
+const DRAFT_WORKER_MODULE_PATH = new URL(
+  "./draft-import-worker.ts",
+  import.meta.url,
+).pathname;
+const DRAFT_MODULE_PATH = new URL("./drafts.ts", import.meta.url).pathname;
+const LORO_PACKAGE_LINK = new URL(
+  "../../../node_modules/loro-crdt",
+  import.meta.url,
+).pathname;
+
+export const DRAFT_WORKER_NODE_PERMISSION_FLAG = "--permission";
+
+export function draftWorkerNodeArgs(
+  workerPath: string,
+  loroPackagePath: string,
+): string[] {
+  const reads = new Set([
+    workerPath,
+    DRAFT_WORKER_MODULE_PATH,
+    DRAFT_MODULE_PATH,
+    LORO_PACKAGE_LINK,
+    loroPackagePath,
+  ]);
+  return [
+    DRAFT_WORKER_NODE_PERMISSION_FLAG,
+    ...[...reads].map((path) => `--allow-fs-read=${path}`),
+    workerPath,
+  ];
+}
 
 /** Why a worker slot was refused: the whole pool, or the caller's share. */
 export type DraftWorkerRefusal = "pool" | "share";
@@ -1305,12 +1329,8 @@ export function createDraftIsolation(
   const launcher = options.launcher ?? "systemd";
   const workerLauncherPath = options.workerLauncherPath ??
     DRAFT_WORKER_LAUNCHER;
-  // In production every systemd call goes through the fixed launcher, the
-  // only systemd path the server may run. Tests that inject their own
-  // systemd-run, worker or Deno use the tools directly (their lanes grant
-  // --allow-run broadly); the launcher pins the real worker and Deno.
   const systemdLauncher = options.systemdRunPath === undefined &&
-    options.workerPath === undefined && options.denoPath === undefined;
+    options.workerPath === undefined && options.nodePath === undefined;
   const systemdLauncherPath = options.systemdLauncherPath ??
     SERVER_DRAFT_SYSTEMD_LAUNCHER;
   const systemdRunPath = options.systemdRunPath ?? "/usr/bin/systemd-run";
@@ -1318,9 +1338,8 @@ export function createDraftIsolation(
     (systemdLauncher ? SERVER_DRAFT_SYSTEMD_LAUNCHER : "/usr/bin/systemctl");
   const journalctlPath = options.journalctlPath ??
     (systemdLauncher ? SERVER_DRAFT_SYSTEMD_LAUNCHER : "/usr/bin/journalctl");
-  const denoPath = options.denoPath ?? Deno.execPath();
-  const workerPath = options.workerPath ??
-    new URL("./draft-import-worker.ts", import.meta.url).pathname;
+  const nodePath = options.nodePath ?? process.execPath;
+  const workerPath = options.workerPath ?? DRAFT_WORKER_MODULE_PATH;
   // Start-up and work are metered apart. Before READY the worker has read
   // nothing from the client, so its start-up time is the host's (a cold Deno
   // start can exceed a second under load), not something a client controls.
@@ -1381,6 +1400,9 @@ export function createDraftIsolation(
   ): Promise<Uint8Array[]> => {
     const jobId = crypto.randomUUID();
     const unit = `bakery-draft-${jobId}`;
+    const loroPackagePath = await realpath(LORO_PACKAGE_LINK).catch(() =>
+      LORO_PACKAGE_LINK
+    );
     const systemdArgs = [
       "--user",
       "--pipe",
@@ -1391,18 +1413,13 @@ export function createDraftIsolation(
       // property precedes the worker command.
       `--property=RuntimeMaxSec=${runtimeMaxSeconds}s`,
       ...SYSTEMD_UNIT_PROPERTIES,
-      denoPath,
-      "run",
-      "--cached-only",
-      "--no-prompt",
-      "--deny-import",
-      "--frozen",
-      workerPath,
+      nodePath,
+      ...draftWorkerNodeArgs(workerPath, loroPackagePath),
     ];
     const systemd = launcher === "systemd";
-    let child: Deno.ChildProcess;
+    let child: SpawnedChild;
     try {
-      child = new Deno.Command(
+      child = new Command(
         systemd
           ? systemdLauncher ? systemdLauncherPath : systemdRunPath
           : workerLauncherPath,
@@ -1415,15 +1432,14 @@ export function createDraftIsolation(
           stdin: "piped",
           stdout: "piped",
           stderr: "piped",
-          // systemd-run needs the session bus from the environment, and the
-          // transient unit does not inherit it. The launcher gets nothing: it
-          // sets the worker's few variables itself, so no server secret can
-          // reach the worker even if the launcher were changed to pass its own.
           ...(systemd ? {} : { clearEnv: true, env: {} }),
         },
       ).spawn();
-    } catch (error) {
-      if (error instanceof Deno.errors.NotFound) {
+    } catch {
+      const executable = systemd
+        ? systemdLauncher ? systemdLauncherPath : systemdRunPath
+        : workerLauncherPath;
+      if (await executableMissing(executable)) {
         throw hostIsolationUnavailable();
       }
       throw new DraftIsolationError(

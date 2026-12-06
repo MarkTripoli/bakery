@@ -18,15 +18,26 @@ Deno.test("the launcher pins the worker module, cache and limits the server expe
     "/workspace/apps/server/src/modules/knowledge/draft-import-worker.ts",
   );
   await Deno.stat(new URL(worker!.slice("/workspace/".length), root));
-  assertEquals(/^WORKER_DENO_DIR=(.+)$/m.exec(script)?.[1], "/deno-dir");
-  assert(
-    (await read("apps/server/Dockerfile")).includes("ENV DENO_DIR=/deno-dir"),
+  assertEquals(
+    /^WORKER_DRAFTS=(.+)$/m.exec(script)?.[1],
+    "/workspace/apps/server/src/modules/knowledge/drafts.ts",
   );
-  assert(
-    script.includes(
-      `--v8-flags=--max-old-space-size=${DRAFT_LIMITS.processHeapMegabytes},--wasm-max-mem-pages=${DRAFT_LIMITS.processWasmPages}`,
-    ),
+  assertEquals(
+    /^WORKER_LORO=(.+)$/m.exec(script)?.[1],
+    "/workspace/apps/server/node_modules/loro-crdt",
   );
+  assertEquals(
+    /^WORKER_NODE=(.+)$/m.exec(script)?.[1],
+    "/usr/local/bin/node",
+  );
+  for (
+    const flag of [
+      `--max-old-space-size=${DRAFT_LIMITS.processHeapMegabytes}`,
+      `--wasm-max-mem-pages=${DRAFT_LIMITS.processWasmPages}`,
+    ]
+  ) {
+    assert(script.includes(`  ${flag} \\`), flag);
+  }
   assert(
     script.includes(
       `  /usr/bin/prlimit --data=${DRAFT_LIMITS.processDataBytes} --cpu=${DRAFT_LIMITS.processCpuSeconds} --core=0 -- \\`,
@@ -41,20 +52,28 @@ Deno.test("the launcher pins the worker module, cache and limits the server expe
       (DRAFT_LIMITS.workerStartupMs + DRAFT_LIMITS.workerRuntimeMs) / 1_000,
     ) + 1,
   );
+  assert(script.includes("  --permission \\"));
   for (
-    const flag of ["--cached-only", "--no-prompt", "--deny-import", "--frozen"]
+    const grant of [
+      "$WORKER_MODULE",
+      "$WORKER_DRAFTS",
+      "$WORKER_LORO",
+      "$loro",
+    ]
   ) {
-    assert(script.includes(`  ${flag} \\`), flag);
+    assert(script.includes(`  "--allow-fs-read=${grant}" \\`), grant);
   }
-  // Nothing it is given reaches Deno: argv is only validated, the environment
-  // is replaced, and every command is an absolute path.
   assert(script.includes("exec /usr/bin/env -i \\"));
-  assert(script.includes("  /usr/bin/deno run \\"));
+  assert(script.includes('  "$WORKER_NODE" \\'));
   const afterExec = script.slice(script.indexOf("exec /usr/bin/env -i"));
-  assert(!/\$[@*1-9#]|\$\{?[A-Z_]*ARG/.test(afterExec), "argv reaches Deno");
+  assert(!/\$[@*1-9#]|\$\{?[A-Z_]*ARG/.test(afterExec), "argv reaches Node");
   const commands = script.split("\n").filter((line) => !line.startsWith("#"))
     .join("\n");
-  assert(!/--allow-|-A\b|eval/.test(commands), "a permission or eval flag");
+  assert(
+    !/--allow-(?!fs-read=)|--(?:eval|print|require|import)\b|-[epr]\b|NODE_OPTIONS/
+      .test(commands),
+    "a permission beyond reading the worker's files, or an eval flag",
+  );
   assert(
     ((await Deno.stat(new URL("infra/draft-worker/launch.sh", root))).mode! &
       0o111) !== 0,

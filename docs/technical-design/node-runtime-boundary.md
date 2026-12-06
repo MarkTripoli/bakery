@@ -24,6 +24,16 @@ A child starts only when both layers are present. If the host cannot provide the
 
 Every check the security lane makes against the Deno boundary keeps an equivalent check against the new one: file access outside the granted paths, starting a process, reading the environment, network access and module loading. Checks that asserted Deno's own permission error now assert Node's `ERR_ACCESS_DENIED` or the operating system refusal.
 
+## Draft import worker
+
+The draft import worker turns untrusted collaboration bytes into a draft. It runs in its own Node process for every request, and the server talks to it only over stdin and stdout.
+
+- The server starts it through one of two fixed launchers. `infra/server-exec/draft-systemd.sh` (the default) runs it in a transient systemd unit with memory, task, CPU, runtime and network limits. `infra/draft-worker/launch.sh` (containers without systemd) runs it under `prlimit` with V8 heap and WebAssembly page caps.
+- Both launchers start Node with `--permission` and four read grants: the worker module, `drafts.ts`, and the `loro-crdt` package (its link and the folder it resolves to). Nothing else is granted: no writes, child processes, worker threads, addons, WASI or inspector.
+- Both clear the environment. The process launcher passes only `HOME` and `NO_COLOR`.
+- The systemd launcher runs only when its parent is a Node binary, and uses that binary for the worker. The process launcher pins `/usr/local/bin/node`, the image's Node.
+- The worker checks at start-up that the permission model is active and that every scope above is refused. If not, it exits before reading any input, and the server answers with the existing unavailable error (503). A launcher that cannot find the worker or the `loro-crdt` package exits the same way.
+
 ## Launcher scripts
 
 The fixed launchers in `infra/server-exec` pin the runtime by reading the parent's executable. They now accept the Node binary that runs the server instead of the Deno binary, and pass Node's permission flags instead of Deno's.

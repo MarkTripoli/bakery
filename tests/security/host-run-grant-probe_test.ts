@@ -163,7 +163,7 @@ Deno.test("on a host without systemd, bad input is still 64 and only valid calls
   }
 });
 
-Deno.test("dispatch.sh takes no arguments and the systemd launcher only runs under Deno", async () => {
+Deno.test("dispatch.sh takes no arguments and the systemd launcher only runs under Node", async () => {
   const dispatch = SERVER_DRAFT_SYSTEMD_LAUNCHER.replace(
     "draft-systemd.sh",
     "dispatch.sh",
@@ -177,9 +177,6 @@ Deno.test("dispatch.sh takes no arguments and the systemd launcher only runs und
     }).output();
     assertEquals(code, 64, JSON.stringify(args));
   }
-  // Started from a shell (not the server's Deno), `run` must refuse rather
-  // than exec whatever its parent is. `; exit $?` keeps the shell resident,
-  // so the shell, not Deno, is the launcher's parent.
   const { code } = await new Deno.Command("/bin/sh", {
     args: [
       "-c",

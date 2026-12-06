@@ -252,7 +252,27 @@ async function execute(frames: readonly Frame[]): Promise<Uint8Array[]> {
   }
 }
 
+const REFUSED_SCOPES = [
+  "fs.write",
+  "child",
+  "worker",
+  "addon",
+  "wasi",
+  "inspector",
+] as const;
+
+function confined(): boolean {
+  const permission = process.permission;
+  if (permission === undefined) return false;
+  return REFUSED_SCOPES.every((scope) => !permission.has(scope));
+}
+
 async function main(): Promise<void> {
+  if (!confined()) {
+    process.stderr.write("WORKER_UNCONFINED\n");
+    process.exitCode = 70;
+    return;
+  }
   await writeStdout(encoder.encode("READY\n"));
   let output: Uint8Array[];
   try {

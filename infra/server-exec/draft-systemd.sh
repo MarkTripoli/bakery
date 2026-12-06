@@ -6,10 +6,6 @@
 # environment and every other argument, and execs exactly one fixed command
 # against the unit bakery-draft-<id>.service. Exit 64 on anything else.
 #
-# `run` starts the fixed draft worker module with the server's own Deno (the
-# kernel's /proc link of this launcher's parent, which the server cannot
-# choose) and the pinned unit properties below; the unit test
-# tests/unit/server-exec-launchers_test.ts keeps them equal to the server's.
 [ "$#" -ge 1 ] || exit 64
 op=$1
 shift
@@ -49,11 +45,15 @@ case "$op" in
     case "$2" in [1-9] | 1[0-9] | 2[0-9] | 30) ;; *) exit 64 ;; esac
     runtime_seconds=$2
     need_systemd
-    deno=$(/usr/bin/readlink "/proc/$PPID/exe") || exit 70
-    case "$deno" in /*/deno) ;; *) exit 70 ;; esac
-    here=$(cd "$(/usr/bin/dirname "$0")" && pwd -P) || exit 70
-    worker="$here/../../apps/server/src/modules/knowledge/draft-import-worker.ts"
+    node=$(/usr/bin/readlink "/proc/$PPID/exe") || exit 70
+    case "$node" in /*/node) ;; *) exit 70 ;; esac
+    root=$(cd "$(/usr/bin/dirname "$0")/../.." && pwd -P) || exit 70
+    knowledge="$root/apps/server/src/modules/knowledge"
+    worker="$knowledge/draft-import-worker.ts"
     [ -f "$worker" ] || exit 70
+    loro_link="$root/apps/server/node_modules/loro-crdt"
+    loro=$(/usr/bin/readlink -f "$loro_link") || exit 70
+    [ -d "$loro" ] || exit 70
     user_exec /usr/bin/systemd-run \
       --user \
       --pipe \
@@ -80,7 +80,9 @@ case "$op" in
       --property=RemoveIPC=yes \
       --property=TemporaryFileSystem=/tmp:ro \
       --property=InaccessiblePaths=/var/tmp \
-      "$deno" run --cached-only --no-prompt --deny-import --frozen "$worker"
+      "$node" --permission "--allow-fs-read=$worker" \
+      "--allow-fs-read=$knowledge/drafts.ts" "--allow-fs-read=$loro_link" \
+      "--allow-fs-read=$loro" "$worker"
     ;;
   kill)
     [ "$#" -eq 1 ] || exit 64
