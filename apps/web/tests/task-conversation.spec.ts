@@ -6885,7 +6885,11 @@ test.describe("a written content task", () => {
         "ENGINE_STEP_TIMED_OUT",
         "The step didn't finish within its time limit.",
       ],
-      ["expired", "APPROVAL_EXPIRED", "Nobody answered the sign-off in time."],
+      [
+        "expired",
+        "APPROVAL_EXPIRED",
+        "Nobody answered the sign-off in time, so the run stopped.",
+      ],
       [
         "input",
         "STEP_INPUT_UNAVAILABLE",
