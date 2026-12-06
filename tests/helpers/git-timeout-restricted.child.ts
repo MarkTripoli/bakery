@@ -1,3 +1,4 @@
+import process from "node:process";
 import {
   createSkillSourceAdapterForTest,
   SkillSourceAdapterError,
@@ -10,7 +11,7 @@ const adapter = createSkillSourceAdapterForTest({
 try {
   await adapter.fetchPinnedSource({
     sourceType: "git",
-    locator: Deno.args[0]!,
+    locator: process.argv[2]!,
     requestedRevision: "main",
   });
   console.log("fetched");

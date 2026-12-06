@@ -1,3 +1,4 @@
+import process from "node:process";
 import { readDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closePgDatabase,
@@ -38,7 +39,7 @@ export async function seedBrowserArtifact(
 ) {
   const options = { ...BROWSER_BYTES, ...overrides };
   const database = openPgDatabase(
-    readDatabaseConfig(Deno.env.toObject(), "owner").url,
+    readDatabaseConfig(process.env, "owner").url,
   );
   const applicationId = crypto.randomUUID();
   const conversationId = crypto.randomUUID();
@@ -153,10 +154,10 @@ export async function seedBrowserArtifact(
 }
 
 if (import.meta.main) {
-  const email = Deno.args[0];
-  if (!email || Deno.env.get("BAKERY_ENV") !== "test") {
+  const email = process.argv[2];
+  if (!email || process.env.BAKERY_ENV !== "test") {
     throw new Error("ISOLATED_BROWSER_TEST_ENV_REQUIRED");
   }
-  const overrides = JSON.parse(Deno.args[1] ?? "{}") as Partial<SeedOptions>;
+  const overrides = JSON.parse(process.argv[3] ?? "{}") as Partial<SeedOptions>;
   console.log(JSON.stringify(await seedBrowserArtifact(email, overrides)));
 }

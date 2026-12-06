@@ -1,3 +1,4 @@
+import process from "node:process";
 import { readDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closePgDatabase,
@@ -18,13 +19,13 @@ import {
  * Usage: `web-run-attempt-seed.ts <runId> <capabilitiesJson>` against the stack
  * named by `DATABASE_URL` (the owner URL `compose-up.sh` writes).
  */
-const runId = Deno.args[0]?.trim();
-const capabilitiesJson = Deno.args[1]?.trim();
+const runId = process.argv[2]?.trim();
+const capabilitiesJson = process.argv[3]?.trim();
 if (!runId || !capabilitiesJson) {
   console.error(
     "web-run-attempt-seed: usage: web-run-attempt-seed.ts <runId> <capabilitiesJson>",
   );
-  Deno.exit(2);
+  process.exit(2);
 }
 const capabilities: unknown = JSON.parse(capabilitiesJson);
 if (
@@ -32,10 +33,10 @@ if (
   !capabilities.every((item) => typeof item === "string")
 ) {
   console.error("web-run-attempt-seed: capabilities must be a string array");
-  Deno.exit(2);
+  process.exit(2);
 }
 const database = openPgDatabase(
-  readDatabaseConfig(Deno.env.toObject(), "owner").url,
+  readDatabaseConfig(process.env, "owner").url,
 );
 try {
   const found = await database.query<

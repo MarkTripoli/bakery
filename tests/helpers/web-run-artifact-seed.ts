@@ -1,3 +1,4 @@
+import process from "node:process";
 import { readDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closePgDatabase,
@@ -278,7 +279,7 @@ async function outsider(
   ownerEmail: string,
   outsiderEmail: string,
 ) {
-  const secret = Deno.env.get("BETTER_AUTH_SECRET");
+  const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret) throw new Error("RUN_ARTIFACT_SEED_AUTH_SECRET_REQUIRED");
   const owner = await ownerScope(database, ownerEmail);
   const email = outsiderEmail.trim().toLowerCase();
@@ -395,9 +396,9 @@ async function head(
 }
 
 if (import.meta.main) {
-  const [command, ...args] = Deno.args;
+  const [command, ...args] = process.argv.slice(2);
   const database = openPgDatabase(
-    readDatabaseConfig(Deno.env.toObject(), "owner").url,
+    readDatabaseConfig(process.env, "owner").url,
   );
   try {
     const result = command === "seed" && args[0]
@@ -415,7 +416,7 @@ if (import.meta.main) {
       console.error(
         "web-run-artifact-seed: usage: seed <ownerEmail> | outsider <ownerEmail> <outsiderEmail> | digests <ownerEmail> <versionId>... | scope <ownerEmail> | head <ownerEmail> <attemptId>",
       );
-      Deno.exit(2);
+      process.exit(2);
     }
     console.log(JSON.stringify(result));
   } finally {

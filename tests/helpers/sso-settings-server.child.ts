@@ -25,6 +25,7 @@
  *
  * Runs until stdin closes or SIGTERM, then removes what it seeded.
  */
+import process from "node:process";
 import { authTestOrigin } from "./auth.ts";
 import { startTxtDns } from "./dns-txt.ts";
 import { reservePort, startOidcIssuer } from "./sso/oidc-issuer.ts";
@@ -36,6 +37,7 @@ import {
   sessionEmail,
   signInWithSso,
 } from "./sso/sso-fixture.ts";
+import { serveFetch } from "./fetch-server.ts";
 
 const issuer = await startOidcIssuer(reservePort());
 const f = await openSsoFixture([issuer.issuer]);
@@ -145,17 +147,17 @@ async function control(request: Request): Promise<Response> {
   return Response.json({ error: "not found" }, { status: 404 });
 }
 
-const api = Deno.serve(
-  { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+const api = await serveFetch(
+  { hostname: "127.0.0.1", port: 0 },
   (request, info) => f.app.fetch(request, { remoteAddr: info.remoteAddr }),
 );
-const controller = Deno.serve(
-  { hostname: "127.0.0.1", port: 0, onListen: () => {} },
+const controller = await serveFetch(
+  { hostname: "127.0.0.1", port: 0 },
   control,
 );
 console.log(JSON.stringify({
-  apiUrl: `http://127.0.0.1:${api.addr.port}`,
-  controlUrl: `http://127.0.0.1:${controller.addr.port}`,
+  apiUrl: `http://127.0.0.1:${api.port}`,
+  controlUrl: `http://127.0.0.1:${controller.port}`,
   publicOrigin: authTestOrigin,
   adminCookie: f.adminCookie,
   developerCookie: f.developerCookie,
@@ -169,18 +171,13 @@ console.log(JSON.stringify({
   },
 }));
 const stop = Promise.withResolvers<void>();
-Deno.addSignalListener("SIGTERM", () => stop.resolve());
-Deno.addSignalListener("SIGINT", () => stop.resolve());
+process.once("SIGTERM", () => stop.resolve());
+process.once("SIGINT", () => stop.resolve());
+process.stdin.on("end", () => stop.resolve());
+process.stdin.on("close", () => stop.resolve());
+process.stdin.resume();
 try {
-  await Promise.race([
-    (async () => {
-      const buffer = new Uint8Array(1);
-      while (await Deno.stdin.read(buffer) !== null) {
-        // Keep serving until the spec closes stdin.
-      }
-    })(),
-    stop.promise,
-  ]);
+  await stop.promise;
 } finally {
   await api.shutdown();
   await controller.shutdown();
