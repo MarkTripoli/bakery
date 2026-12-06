@@ -12,23 +12,23 @@
       "jsr": 2
     },
     "byStatus": {
-      "allowed": 1418,
+      "allowed": 1437,
       "exception": 1,
       "pendingOwnerDecision": 51,
-      "unresolved": 19
+      "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 693,
+        "allowed": 711,
         "exception": 0,
         "pendingOwnerDecision": 26,
-        "unresolved": 18
+        "unresolved": 0
       },
       "deno-npm": {
-        "allowed": 723,
+        "allowed": 724,
         "exception": 1,
         "pendingOwnerDecision": 25,
-        "unresolved": 1
+        "unresolved": 0
       },
       "jsr": {
         "allowed": 2,
@@ -4883,9 +4883,9 @@
       "ecosystem": "deno-npm",
       "name": "napi-windows-process-start-time",
       "version": "0.1.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "deno-npm",
@@ -8267,129 +8267,129 @@
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.android-arm64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.android-x64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.darwin-arm64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.darwin-x64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.freebsd-x64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.linux-arm64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.linux-arm64-musl",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.linux-loong64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.linux-ppc64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.linux-riscv64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.linux-s390x",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.linux-x64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.linux-x64-musl",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.netbsd-x64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.win32-arm64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
       "name": "@pnpm/exe.win32-x64",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
@@ -10843,9 +10843,9 @@
       "ecosystem": "pnpm",
       "name": "napi-windows-process-start-time",
       "version": "0.1.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
@@ -11099,9 +11099,9 @@
       "ecosystem": "pnpm",
       "name": "pnpm",
       "version": "12.23.0",
-      "licence": "UNKNOWN",
+      "licence": "MIT",
       "resolution": "package.json",
-      "status": "unresolved"
+      "status": "allowed"
     },
     {
       "ecosystem": "pnpm",
