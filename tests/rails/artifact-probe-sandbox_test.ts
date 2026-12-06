@@ -141,7 +141,11 @@ Deno.test("the probe launcher refuses anything but one UUID", async () => {
     "the units are collected when they exit",
   );
   // The worker is pinned by path; no caller chooses what runs.
-  assert(commands.includes('"$deno" run --cached-only --no-prompt'));
+  assert(
+    commands.includes(
+      '"$node" --permission "--allow-fs-read=@REPO_ROOT@" "$permission" \\',
+    ),
+  );
   assert(commands.includes('"$worker"'));
   // Exactly one permission, chosen by the question in the frame, and never a
   // blanket one. Two shipped defects came from the other two answers: no
@@ -155,12 +159,14 @@ Deno.test("the probe launcher refuses anything but one UUID", async () => {
   );
   assertEquals(
     commands.split("\n").filter((line) => line.includes("--allow-")).length,
-    3,
-    "one permission per question: read a path, net to the self-test, write the canary",
+    4,
+    "the code read plus one permission per question: read a path, no network, write the canary",
   );
-  assert(commands.includes('"--allow-net=$self_test_host:$self_test_port"'));
-  assert(commands.includes('"--allow-write=$2/$self_test_canary"'));
-  assert(commands.includes('"--allow-read=$path"'));
+  assert(!commands.includes("--allow-net"), "the unit owns the network");
+  assert(!commands.includes("--allow-child-process"));
+  assert(commands.includes('"--allow-fs-read=$2"'));
+  assert(commands.includes('"--allow-fs-write=$2/$self_test_canary"'));
+  assert(commands.includes('"--allow-fs-read=$path"'));
   // The frame is read by the launcher, because the permission depends on it, and
   // handed to the unit unchanged.
   assert(commands.includes("frame=$(cat)"));

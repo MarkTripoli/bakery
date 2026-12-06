@@ -65,10 +65,10 @@ self_test_canary=".bakery-probe-filesystem-self-test"
 worker_permission() { # worker_permission <frame> <repo root>
   case "$1" in
     *'"selfTest":"network"'*)
-      printf '%s' "--allow-net=$self_test_host:$self_test_port"
+      printf '%s' "--allow-fs-read=$2"
       ;;
     *'"selfTest":"filesystem"'*)
-      printf '%s' "--allow-write=$2/$self_test_canary"
+      printf '%s' "--allow-fs-write=$2/$self_test_canary"
       ;;
     *)
       # The path the server named, and only that path. A quote or a backslash in
@@ -77,7 +77,7 @@ worker_permission() { # worker_permission <frame> <repo root>
       # be granting something nobody asked for.
       path=$(printf '%s' "$1" | sed -n 's/.*"path":"\([^"\\]*\)".*/\1/p')
       [ -n "$path" ] || return 1
-      printf '%s' "--allow-read=$path"
+      printf '%s' "--allow-fs-read=$path"
       ;;
   esac
 }
@@ -106,8 +106,8 @@ bus="unix:path=$bus_path"
 [ -x /usr/bin/systemd-run ] && [ -x /usr/bin/systemctl ] || exit 69
 [ -S "$bus_path" ] || exit 69
 
-deno=$(/usr/bin/readlink "/proc/$PPID/exe") || exit 70
-case "$deno" in /*/deno) ;; *) exit 70 ;; esac
+node=$(/usr/bin/readlink "/proc/$PPID/exe") || exit 70
+case "$node" in /*/node) ;; *) exit 70 ;; esac
 
 here=$(cd "$(/usr/bin/dirname "$0")" && pwd -P) || exit 70
 worker="$here/../../apps/server/src/modules/knowledge/probe-worker.ts"
@@ -167,6 +167,6 @@ permission=$(worker_permission "$frame" "$repo_root") || exit 64
 printf '%s' "$frame" | /usr/bin/env -i XDG_RUNTIME_DIR="$runtime_dir" \
   DBUS_SESSION_BUS_ADDRESS="$bus" LC_ALL=C \
   /usr/bin/systemd-run --collect "$@" \
-  "$deno" run --cached-only --no-prompt --deny-import --frozen \
-  "$permission" "$worker"
+  "$node" --permission "--allow-fs-read=$repo_root" "$permission" \
+  --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$worker"
 exit $?
