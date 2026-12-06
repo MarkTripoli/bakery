@@ -48,7 +48,7 @@ The fixed launchers in `infra/server-exec` pin the runtime by reading the parent
 | --- | --- |
 | `--allow-read` (bundled skills, repository check folder, skill file root, secrets key file, identity fixture file, artifact data folder, trusted repositories) | `--allow-fs-read` for the same paths, plus the repository root, because Node needs read access to load the server's own modules |
 | `--allow-write` (repository check folder, skill file root) | `--allow-fs-write` for the same paths |
-| `--allow-run=$run_grant` (`git.sh`, `draft-systemd.sh`, `artifact-probe.sh`, `/usr/bin/stat`) | `--allow-child-process` in Node, plus the exec boundary: `run-main.sh` starts Node through `infra/exec-boundary/launch.sh` in closed mode, so only listed programs exist for the server. `server_execs` names what the server starts (`git.mjs`, `draft-systemd.mjs`, `artifact-probe.mjs`, `/usr/bin/stat`); `launcher_execs` names what those launchers run themselves (Node, `prlimit`, `timeout`, `git` and its HTTP helper, `systemd-run`, `systemctl`, `journalctl`), bound only when the host has them |
+| `--allow-run=$run_grant` (`git.sh`, `draft-systemd.sh`, `artifact-probe.sh`, `/usr/bin/stat`) | `--allow-child-process` in Node, plus the exec boundary: `run-main.sh` starts Node through `infra/exec-boundary/launch.sh` in closed mode. Inside it the server can start only Node and `/usr/bin/stat` (`api_execs`). The git, draft-systemd and artifact-probe launchers run outside, through the exec broker |
 | `--allow-env` | the script clears the environment with `env -i`, and the boundary passes on only the names in its allowlist |
 | `--allow-net` | no runtime grant; network is left to the container |
 | `--allow-sys=uid,statfs,osRelease` | no Node equivalent, so Node always allows these. They covered reading the user id (checks that a scratch folder belongs to the server), file system usage (artifact capacity warnings and pauses), and the kernel release, which no server code reads after the port |
@@ -59,4 +59,17 @@ The artifact probe launcher grants its worker read access to the repository root
 
 The boundary binds read-only every path Node may read and writable every path it may write, plus the host's name-resolution and certificate files. It gives the server its own process list. If `bwrap` is missing, a listed path is missing or the boundary fails a trial run, the script exits 70 before the server starts. There is no fallback to starting without it.
 
-The tests read the two exec lists from `run-main.sh` and run a probe inside the same boundary. A shell, another runtime and an unlisted binary are not there to start, a listed wrapper cannot reach a shell, and the server-exec launchers still refuse every call outside their fixed forms.
+Inside the boundary the server finds only Node and `/usr/bin/stat`. Git, `prlimit`, `timeout`, `env`, `systemd-run`, `systemctl`, `journalctl`, the user bus, shells and the launcher files themselves are not there.
+
+### Exec broker
+
+The server still needs git, the draft systemd launcher and the artifact probe. `run-main.sh` starts `infra/server-exec/broker.mjs` with Node before the boundary, outside it, and binds only its socket into the boundary (`BAKERY_SERVER_EXEC_BROKER`). The socket is mode 600 in the private check folder.
+
+- A request is one JSON line, `{"launcher": ..., "args": [...]}`, and nothing else. The launcher must be `git`, `draft-systemd` or `artifact-probe`.
+- Each launcher has a fixed argument schema: git takes one of its named operations, an absolute directory and the operands that operation takes (object ids, object types, a remote and ref); draft-systemd takes `run <uuid> <1-30>`, `manager-version`, or one unit operation with a uuid; artifact-probe takes a uuid and an optional absolute `--spool-dir`.
+- Anything else is refused with `BROKER_LAUNCHER_UNKNOWN`, `BROKER_ARGUMENTS_INVALID` or `BROKER_REQUEST_INVALID`, and nothing runs. The server reads a refusal as exit 64.
+- An accepted request runs `<node> <launcher>.mjs <args>` with no shell, cwd `/` and a fixed environment (`PATH`, `LC_ALL`, `HOME`, `XDG_RUNTIME_DIR`). Stdin is passed through; stdout, stderr and the exit come back as frames. Closing the connection kills the launcher's process group.
+- Fail closed: if the broker does not come up within 5 seconds, `run-main.sh` exits 70. If the socket is missing at call time the server reports the launcher unavailable; a lost connection reads as exit 70.
+- The broker stops when `run-main.sh`'s process is gone.
+
+The tests run a probe inside the same boundary: shells, git, systemd tools, the wrappers, an unlisted binary and the launcher files are all refused, and the broker answers a shell request and a wrong argument with its refusal codes.
