@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBakeryApi } from "../../api/context.tsx";
-import { withStoredOutlineSignOff } from "../../api/stored-outline-sign-off.ts";
 import {
   approvalsQueryOptions,
   conversationParticipantsQueryOptions,
@@ -10,6 +9,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { runQueryOptions } from "../../api/query.ts";
 import { rereadRequests } from "../task-requests/reread.ts";
 import { approvalStep, latestStepApproval, openStepApproval } from "./model.ts";
+import { stepsUntilWaiting } from "./steps-until-waiting.ts";
 
 export function useStepApproval(taskId: string, runId: string | null) {
   const api = useBakeryApi();
@@ -29,21 +29,15 @@ export function useStepApproval(taskId: string, runId: string | null) {
   });
   const steps = useQuery({
     ...firstSteps,
-    queryFn: async (context) => {
-      let page = await firstSteps.queryFn!(context);
-      let items = page.items;
-      while (
-        !items.some((item) => item.status === "waiting") &&
-        page.nextCursor !== null
-      ) {
-        page = await runStepsListQueryOptions(api, scope, runId ?? "", {
-          cursor: page.nextCursor,
-          limit: 25,
-        }).queryFn!(context);
-        items = [...items, ...page.items];
-      }
-      return withStoredOutlineSignOff({ ...page, items });
-    },
+    queryFn: (context) =>
+      stepsUntilWaiting(async (cursor) =>
+        cursor === undefined
+          ? await firstSteps.queryFn!(context)
+          : await runStepsListQueryOptions(api, scope, runId ?? "", {
+            cursor,
+            limit: 25,
+          }).queryFn!(context)
+      ),
     enabled: scoped && latest !== null,
   });
   const step = approvalStep(steps.data?.items ?? []);

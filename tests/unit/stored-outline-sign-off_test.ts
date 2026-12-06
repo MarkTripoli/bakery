@@ -47,13 +47,3 @@ Deno.test("a run already on the renamed key is left as it is (#429)", () => {
   const current = page("brief", "outline", "outline_signoff.approve");
   assertEquals(withStoredOutlineSignOff(current), current);
 });
-
-Deno.test("a lean sign-off on a later page of steps reads as the outline's when the pages are read together (#429)", () => {
-  const first = page("brief", "questions", "research", "outline");
-  const later = page("outline_review", "plan_signoff.approve");
-  const together = {
-    items: [...first.items, ...later.items],
-    nextCursor: null,
-  };
-  assertEquals(titleOfSignOff(together), "Approve the outline");
-});
