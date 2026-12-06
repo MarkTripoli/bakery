@@ -13,6 +13,7 @@ import {
 import type { AuthPersistence } from "../../apps/server/src/modules/auth/adapters/postgres.ts";
 import { createAuthV1Routes } from "../../apps/server/src/modules/auth/transport/http/v1/routes.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
+import { authEnvironmentNames } from "../../apps/server/src/platform/auth-task-config.ts";
 import {
   authRequest,
   authTestOrigin,
@@ -299,15 +300,16 @@ Deno.test("createsuperuser rejects piped secrets before reading them", async () 
     await Deno.readTextFile("apps/server/package.json"),
   );
   const command = serverPackage.scripts.createsuperuser as string;
-  assert(command.includes("--allow-env=DATABASE_URL,"));
-  assert(command.includes("--allow-net"));
+  assert(command.includes("node --permission "));
+  assert(authEnvironmentNames.includes("DATABASE_URL"));
   assert(
     command.includes(
-      "--allow-read=src/platform/migrations,src/modules/auth/migrations",
+      "--allow-fs-read=src/platform/migrations --allow-fs-read=src/modules/auth/migrations ",
     ),
   );
   assert(!command.includes("--allow-all"));
-  assert(!command.includes("--allow-run"));
+  assert(!command.includes("--allow-child-process"));
+  assert(!command.includes("--allow-fs-write"));
 });
 
 Deno.test("browser session middleware returns bounded distinct failures", async () => {
