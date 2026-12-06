@@ -28,12 +28,6 @@ export const DELIVER_TEMPLATE_AUDIT_GAPS: readonly Readonly<
   { construct: string; design: string; stand_in: string }
 >[] = Object.freeze([
   {
-    construct: "a pull-request step",
-    design: "G4",
-    stand_in:
-      "the template ends at a verified, reviewed candidate with outcome done",
-  },
-  {
     construct: "call of a shared workflow",
     design: "G14",
     stand_in: "the shared build and finish steps are inlined into each variant",
