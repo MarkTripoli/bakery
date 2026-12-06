@@ -1,15 +1,17 @@
 /**
  * Builds the one file `npx <origin>/v1/worker/link.tgz` runs (#70): the
  * worker bootstrap (packages/worker-bootstrap, node: APIs only) bundled by
- * `deno bundle` into one ES module that runs under Node, written as a string
+ * esbuild into one ES module that runs under Node, written as a string
  * the server packs into an npm tarball. The source digest lets a unit test
  * see a stale bundle without running the bundler.
  *
- *   deno run --allow-read --allow-write --allow-run=deno scripts/generate-worker-link-bundle.ts [--check]
+ *   node scripts/generate-worker-link-bundle.ts [--check]
  */
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import process from "node:process";
+import { build } from "esbuild";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const SOURCE = join(ROOT, "packages/worker-bootstrap/src");
@@ -34,14 +36,18 @@ export async function workerBootstrapSourceDigest(
 }
 
 async function bundle(): Promise<string> {
-  const output = await new Deno.Command("deno", {
-    args: ["bundle", "--quiet", join(SOURCE, "bin.ts")],
-    cwd: ROOT,
-    stdout: "piped",
-    stderr: "inherit",
-  }).output();
-  if (!output.success) throw new Error("deno bundle failed");
-  return new TextDecoder().decode(output.stdout);
+  const result = await build({
+    absWorkingDir: ROOT,
+    entryPoints: [join(SOURCE, "bin.ts")],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node22",
+    legalComments: "none",
+    write: false,
+    logLevel: "warning",
+  });
+  return result.outputFiles[0].text;
 }
 
 if (import.meta.main) {
@@ -57,13 +63,13 @@ if (import.meta.main) {
     };`,
     "",
   ].join("\n");
-  if (Deno.args.includes("--check")) {
+  if (process.argv.includes("--check")) {
     const current = await readFile(OUTPUT, "utf8").catch(() => "");
     if (current !== text) {
       console.error(
         "worker link bundle is stale: run pnpm worker-link:generate",
       );
-      Deno.exit(1);
+      process.exit(1);
     }
   } else {
     await writeFile(OUTPUT, text);
