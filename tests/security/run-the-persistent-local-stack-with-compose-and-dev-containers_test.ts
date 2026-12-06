@@ -50,7 +50,7 @@ Deno.test("dispatcher child environment excludes unrelated credentials", () => {
   assertEquals(launch.env, environment);
 });
 
-Deno.test("dispatcher child keeps the Deno cache and private Inngest suffix without leaking secrets", () => {
+Deno.test("dispatcher child keeps the private Inngest suffix without leaking secrets or DENO_DIR", () => {
   const inherited = {
     PATH: "/usr/bin",
     DENO_DIR: "/deno-dir",
@@ -64,7 +64,6 @@ Deno.test("dispatcher child keeps the Deno cache and private Inngest suffix with
     BAKERY_SECRETS_KEY_B64: "excluded-secrets-key",
   };
   const environment = dispatchEnvironment(inherited);
-  assertEquals(environment.DENO_DIR, "/deno-dir");
   assertEquals(
     environment.BAKERY_INNGEST_PRIVATE_HOST_SUFFIX,
     ".railway.internal",
@@ -72,6 +71,7 @@ Deno.test("dispatcher child keeps the Deno cache and private Inngest suffix with
   for (
     const excluded of [
       "HOME",
+      "DENO_DIR",
       "DATABASE_URL",
       "BETTER_AUTH_SECRET",
       "BAKERY_SECRETS_KEY_B64",
@@ -79,14 +79,7 @@ Deno.test("dispatcher child keeps the Deno cache and private Inngest suffix with
   ) {
     assertEquals(environment[excluded], undefined, `${excluded} leaked`);
   }
-  assertEquals(
-    dispatchEnvironment({ PATH: "/usr/bin" }).DENO_DIR,
-    undefined,
-  );
-  assertEquals(
-    createDispatchLaunch(inherited).env.DENO_DIR,
-    "/deno-dir",
-  );
+  assertEquals(createDispatchLaunch(inherited).env, environment);
 });
 
 const readCompose = async (

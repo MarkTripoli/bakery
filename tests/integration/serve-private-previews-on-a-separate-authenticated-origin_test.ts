@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import { signSessionCookie } from "../helpers/auth.ts";
+import { serveApp } from "../helpers/serve-app.ts";
 import {
   claimAssignment,
   type RegisteredWorker,
@@ -1609,11 +1610,7 @@ function withSocketFixture(
   const port = freePort();
   const previewOriginHere = `http://localhost:${port}`;
   return withWorkerFixture(async (fixture) => {
-    const front = Deno.serve({
-      hostname: "127.0.0.1",
-      port,
-      onListen() {},
-    }, (request) => fixture.app.fetch(request));
+    const front = await serveApp(fixture.app, port);
     try {
       await run(
         fixture,

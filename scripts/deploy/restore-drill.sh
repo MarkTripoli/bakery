@@ -1,16 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Restore drill (issue #64 slice D): restores a completed backup set into
-# isolated, throwaway stores (no network, nothing mounted from production),
-# checks it there, measures the backup's age (RPO) and the restore time (RTO),
-# and reports the result to the server with the backup runner's credential. It
-# never writes to a production store and it is not a restore in place.
-#
-#   sudo bash /opt/bakery/deploy/restore-drill.sh <set> <age identity> [--no-report]
-#
-# BAKERY_BACKUP_SANDBOX is for tests only (it roots the paths and skips the root
-# check); it is refused unless BAKERY_ENV=test, before anything is touched. The
-# systemd units and operators never set it.
 if [[ -n "${BAKERY_BACKUP_SANDBOX:-}" ]]; then
   if [[ "${BAKERY_ENV:-}" != test ]]; then
     echo "BAKERY_BACKUP_SANDBOX is only honoured when BAKERY_ENV=test; refusing to run" >&2
@@ -56,7 +45,8 @@ args=("$snapshot" --identity "$identity" --release-root "$root/background" --scr
 # The runner's own credential reports the result. With --no-report, or with no
 # runner credential on this host, the result is printed and not reported.
 env_file="$etc/backup-runner.env"
-drill_run=(node --permission --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --allow-child-process "--allow-fs-read=*" "--allow-fs-write=$scratch/")
+permissions=(--permission --allow-child-process "--allow-fs-read=*" "--allow-fs-write=$scratch" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON)
+passed_names='^(BAKERY_ENV|NODE_V8_COVERAGE|PATH|HOME|LANG|TMPDIR|DOCKER_HOST|DOCKER_CONFIG|DOCKER_CONTEXT|XDG_RUNTIME_DIR|AWS_.*|SMITHY_.*|_X_AMZN_TRACE_ID|USERPROFILE|HOMEPATH|HOMEDRIVE'
 if [[ "$report" == --no-report ]]; then
   args+=(--no-report)
 else
@@ -68,5 +58,11 @@ else
   # shellcheck disable=SC1090
   source "$env_file"
   set +a
+  passed_names+='|BAKERY_API_URL|BAKERY_BACKUP_RUNNER_TOKEN'
 fi
-exec "${drill_run[@]}" "$drill" "${args[@]}"
+passed_names+=')$'
+passed_environment=()
+while IFS= read -r name; do
+  [[ "$name" =~ $passed_names ]] && passed_environment+=("$name=${!name}")
+done < <(compgen -e)
+exec env -i "${passed_environment[@]}" node "${permissions[@]}" "$drill" "${args[@]}"

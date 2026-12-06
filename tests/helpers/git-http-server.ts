@@ -6,6 +6,8 @@ export type ServedGitRepositories = Readonly<{
   close(): Promise<void>;
 }>;
 
+function ignore(): void {}
+
 async function backendResponse(
   root: string,
   request: Request,
@@ -29,9 +31,10 @@ async function backendResponse(
     stdout: "piped",
     stderr: "null",
   }).spawn();
+  const requestBody = new Uint8Array(await request.arrayBuffer());
   const writer = child.stdin.getWriter();
-  await writer.write(new Uint8Array(await request.arrayBuffer()));
-  await writer.close();
+  if (requestBody.byteLength > 0) await writer.write(requestBody).catch(ignore);
+  await writer.close().catch(ignore);
   const output = await child.output();
   if (!output.success) return new Response(null, { status: 500 });
   const text = new TextDecoder("latin1").decode(output.stdout);

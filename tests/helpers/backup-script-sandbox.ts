@@ -1,6 +1,5 @@
 import { join } from "node:path";
 import {
-  installDenoWrapper,
   installNodeWrapper,
   installReleaseManifestShim,
 } from "./backup-sandbox-release.ts";
@@ -127,8 +126,7 @@ export async function withSandbox(
     for (const [name, body] of [["docker", DOCKER], ["age", AGE]]) {
       await Deno.writeTextFile(join(bin, name), body, { mode: 0o755 });
     }
-    await installDenoWrapper(bin);
-    await installNodeWrapper(bin, REPO);
+    await installNodeWrapper(bin);
     const sandbox: Sandbox = {
       dir,
       bin,

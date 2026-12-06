@@ -41,6 +41,7 @@ const OUT = args.get("--out") ?? "stills/437-slice3";
 const EMAIL = args.get("--email") ?? "evidence@example.test";
 const PASSWORD = args.get("--password") ?? "Evidence-Pass-1";
 const SEED = new URL("./seed.ts", import.meta.url).pathname;
+const NODE_FLAG = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
 // `--only artifact` re-shoots just that group into the same folder, so a single
 // failing state does not cost the whole matrix a second sign-in.
 const ONLY = args.get("--only") ?? "all";
@@ -272,7 +273,7 @@ const STATES = [
 
 /** Runs the seed and returns the file ids it wrote, keyed by name. */
 function seed() {
-  const result = spawnSync("deno", ["run", "-A", SEED], {
+  const result = spawnSync(process.execPath, [NODE_FLAG, SEED], {
     stdio: ["ignore", "pipe", "inherit"],
     encoding: "utf8",
   });

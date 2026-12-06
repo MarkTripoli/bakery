@@ -183,7 +183,6 @@ keep_incomplete_set() {
 if ! command -v node > /dev/null 2>&1 || [[ ! -f "${manifest[0]}" ]]; then
   keep_incomplete_set
 fi
-release_read=$(realpath "$root/background")/
 
 # The key file is the only file outside the set the builder may read.
 key_read=()
@@ -195,13 +194,14 @@ cutoff_args=()
 if [[ -n "${BAKERY_BACKUP_CUTOFF:-}" ]]; then
   cutoff_args=(--cutoff-json "$BAKERY_BACKUP_CUTOFF")
 fi
-build_run=(node --permission --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "--allow-fs-read=$release_read" "--allow-fs-read=$attempt/" ${key_read[@]+"${key_read[@]}"} "--allow-fs-write=$attempt/")
-verify_run=(node --permission --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "--allow-fs-read=$release_read" "--allow-fs-read=$attempt/" "--allow-fs-write=$attempt/")
-"${build_run[@]}" "${manifest[@]}" build "$attempt" --started "$started" \
+release=$(realpath "$root/background")
+build_run=(node --permission "--allow-fs-read=$attempt" ${key_read[@]+"${key_read[@]}"} "--allow-fs-read=$release" "--allow-fs-write=$attempt" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON)
+verify_run=(node --permission "--allow-fs-read=$attempt" "--allow-fs-read=$release" "--allow-fs-write=$attempt" --disable-warning=MODULE_TYPELESS_PACKAGE_JSON)
+"${build_run[@]}" "$release/scripts/deploy/backup-manifest.ts" build "$attempt" --started "$started" \
   "${key_args[@]}" --skill-files "$skill_files" --blobs "$blobs" \
   ${cutoff_args[@]+"${cutoff_args[@]}"} \
   ${failed[@]+"${failed[@]}"}
-"${verify_run[@]}" "${manifest[@]}" verify "$attempt" > /dev/null
+"${verify_run[@]}" "$release/scripts/deploy/backup-manifest.ts" verify "$attempt" > /dev/null
 
 sync -f "$attempt"
 completed="$directory/$(date -u +%Y%m%dT%H%M%SZ)-$(cat /proc/sys/kernel/random/uuid)"

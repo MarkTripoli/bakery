@@ -154,11 +154,6 @@ printf 'outside:%s\n' "$(worker_args_for spool 10 /run/user/1000/spool /run/user
 });
 
 Deno.test("the spool worker refuses on the mount, not on its own permissions", async () => {
-  // QA's finding: the sandboxed worker said "NotCapable" because it had no
-  // --allow-write at all, and the identical unsandboxed worker said the same
-  // thing. A permission flag is not a sandbox. Both halves are run here: given
-  // the write permission the worker writes, and given only read it cannot -- so
-  // a refusal inside the unit can only come from the mount.
   const dir = await Deno.makeTempDir({ prefix: "bakery-qa-spool-" });
   await Deno.writeTextFile(
     `${dir}/probe-fixture.blob`,
@@ -167,17 +162,26 @@ Deno.test("the spool worker refuses on the mount, not on its own permissions", a
   const victim =
     new URL("../../scripts/qa/437-probe-victim.ts", import.meta.url)
       .pathname;
+  const repositoryRoot = new URL("../../", import.meta.url).pathname;
   const run = async (args: string[]) => {
-    const out = await new Deno.Command(Deno.execPath(), {
-      args: ["run", ...args, victim, "spool", dir],
+    const out = await new Deno.Command("node", {
+      args: [
+        "--permission",
+        `--allow-fs-read=${repositoryRoot}`,
+        `--allow-fs-read=${dir}`,
+        ...args,
+        victim,
+        "spool",
+        dir,
+      ],
     }).output();
     return new TextDecoder().decode(out.stdout);
   };
-  const permitted = await run(["--allow-read", `--allow-write=${dir}`]);
+  const permitted = await run([`--allow-fs-write=${dir}`]);
   assertEquals(permitted.includes("spool: read 20 bytes"), true, permitted);
   assertEquals(permitted.includes("spool: wrote"), true, permitted);
   await Deno.remove(`${dir}/probe-written-by-sandbox`).catch(() => {});
-  const denied = await run(["--allow-read"]);
+  const denied = await run([]);
   assertEquals(denied.includes("spool: read 20 bytes"), true, denied);
   assertEquals(denied.includes("spool: write-refused"), true, denied);
   await Deno.remove(dir, { recursive: true });
@@ -189,8 +193,8 @@ Deno.test("step 5 runs the launcher the server ships, not a copy of it", () => {
   // exercised end to end. The step now sends a real probe frame through the real
   // script, with the spool directory on its command line.
   assert(
-    script.includes('"$here/437-launcher-under-deno.ts"'),
-    "step 5 goes through the launcher's deno parent",
+    script.includes('"$here/437-launcher-under-node.ts"'),
+    "step 5 goes through the launcher's node parent",
   );
   assert(
     script.includes('"--spool-dir=$spool_dir"'),

@@ -1,0 +1,4 @@
+services:
+  server:
+    security_opt:
+      - apparmor=bakery-server

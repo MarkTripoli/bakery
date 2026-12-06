@@ -11,7 +11,7 @@ APP="$(realpath "$HERE/..")"
 CACHE="${SPIKE_CACHE:-$HOME/Development/bakery-wt/_spike-77-cache}"
 IMAGE="${DESKTOP_IMAGE:-bakery-spike77-linux}"
 mkdir -p "$OUT" "$CACHE/target-update"
-(cd "$APP/../.." && deno run --allow-read --allow-write apps/desktop/scripts/sync-foundations.ts) || exit 1
+(cd "$APP/../.." && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON apps/desktop/scripts/sync-foundations.ts) || exit 1
 docker run --rm -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e CARGO_TARGET_DIR=/cache/target-update \
   -v "$APP:/app" -v "$OUT:/out" -v "$CACHE/target-update:/cache/target-update" \
   -v "$CACHE/registry:/opt/rust/cargo/registry" -v "$CACHE/git:/opt/rust/cargo/git" \

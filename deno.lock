@@ -5094,6 +5094,7 @@
             "npm:@better-auth/sso@1.7.29",
             "npm:@modelcontextprotocol/server@2.4.0",
             "npm:@types/pg@8.23.1",
+            "npm:@types/ws@8.18.2",
             "npm:better-auth@1.7.29",
             "npm:hono@4.13.23",
             "npm:inngest@4.27.0",

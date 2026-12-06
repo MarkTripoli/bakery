@@ -409,6 +409,7 @@ Deno.test("AC2: oversized bodies from a hostile tenant are refused at the cap wh
           method: "POST",
           headers,
           body,
+          ...{ duplex: "half" },
         }),
       );
     };

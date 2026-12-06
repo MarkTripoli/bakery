@@ -262,7 +262,7 @@ Deno.test(
     const origin = serve((request) =>
       new URL(request.url).pathname.endsWith("manifest.json")
         ? new Response(signed("1.2.3", SCRIPT))
-        : new Response(endless(counter))
+        : new Response(endless(counter, 64 * 1024, 5))
     );
     const root = await tempRoot();
     try {
@@ -291,7 +291,7 @@ Deno.test(
   sanitize,
   async () => {
     const counter = { bytes: 0 };
-    const origin = serve(() => new Response(endless(counter)));
+    const origin = serve(() => new Response(endless(counter, 64 * 1024, 5)));
     const root = await tempRoot();
     try {
       assertEquals(

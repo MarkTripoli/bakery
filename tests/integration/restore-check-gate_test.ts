@@ -81,7 +81,7 @@ async function withCheck(
     await Deno.mkdir(opt, { recursive: true });
     await Deno.mkdir(join(dir, "var/lib/bakery"), { recursive: true });
     await installReleaseManifestShim(opt, REPO);
-    await installNodeWrapper(bin, REPO);
+    await installNodeWrapper(bin);
     const mark = join(dir, "docker-calls");
     await Deno.writeTextFile(
       join(bin, "docker"),

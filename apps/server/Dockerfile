@@ -25,7 +25,8 @@ RUN set -eu; \
   rm -rf /var/lib/apt/lists/*; \
   ln -s /usr/bin/tini /tini; \
   install -d -o 1000 -g 1000 -m 0700 /home/node/.bakery; \
-  install -d -o 1000 -g 1000 -m 0755 /var/lib/bakery /var/lib/bakery/skills; \
+  install -d -o 1000 -g 1000 -m 0755 /var/lib/bakery; \
+  install -d -o 1000 -g 1000 -m 0700 /var/lib/bakery/skills; \
   sh /tmp/install-pnpm.sh /usr/local; \
   rm -f /tmp/install-pnpm.sh; \
   test -x /usr/local/bin/node && test -x /usr/bin/bwrap && test -x /usr/bin/ldd \

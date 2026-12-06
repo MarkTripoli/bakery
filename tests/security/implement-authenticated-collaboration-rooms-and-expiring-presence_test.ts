@@ -7,11 +7,12 @@ import {
   seedCollaborationWorld,
   untilFrame,
 } from "../helpers/collaboration-world.ts";
+import { serveApp, type ServedApp } from "../helpers/serve-app.ts";
 import type { WsClient } from "../helpers/ws-client.ts";
 
 type Harness = {
   fixture: Awaited<ReturnType<typeof openAuthFixture>>;
-  server: Deno.HttpServer;
+  server: ServedApp;
   base: string;
   worlds: CollaborationWorld[];
   clients: WsClient[];
@@ -19,17 +20,11 @@ type Harness = {
 
 async function openHarness(): Promise<Harness> {
   const fixture = await openAuthFixture();
-  let resolvePort: (port: number) => void = () => {};
-  const listening = new Promise<number>((resolve) => resolvePort = resolve);
-  const server = Deno.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    onListen: ({ port }) => resolvePort(port),
-  }, (request) => fixture.app.fetch(request));
+  const server = await serveApp(fixture.app);
   return {
     fixture,
     server,
-    base: `http://127.0.0.1:${await listening}`,
+    base: `http://127.0.0.1:${server.port}`,
     worlds: [],
     clients: [],
   };

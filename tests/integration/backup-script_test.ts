@@ -1,9 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { join } from "node:path";
-import {
-  nodeExecutable,
-  toolsWithoutNode,
-} from "../helpers/backup-sandbox-release.ts";
+import { toolsWithoutNode } from "../helpers/backup-sandbox-release.ts";
 import {
   entries,
   KEY_MATERIAL,
@@ -240,12 +237,11 @@ Deno.test("the verify command accepts a finished set and refuses a tampered one"
     const name = /BACKUP_COMPLETED (\S+)/.exec(done.stdout)![1];
     const set = join(box.backups, name);
     const verify = (...extra: string[]) =>
-      new Deno.Command(nodeExecutable(), {
+      new Deno.Command(Deno.execPath(), {
         args: [
-          "--permission",
-          "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
-          `--allow-fs-read=${REPO}/`,
-          `--allow-fs-read=${set}/`,
+          "run",
+          "--no-prompt",
+          `--allow-read=${set}`,
           join(REPO, "scripts/deploy/backup-manifest.ts"),
           "verify",
           set,
@@ -409,13 +405,11 @@ Deno.test("the verify command can check a key file against the recorded fingerpr
     const set = join(box.backups, name);
     const keyFile = join(box.dir, "etc/bakery/secrets.key");
     const verify = async (file: string) => {
-      const output = await new Deno.Command(nodeExecutable(), {
+      const output = await new Deno.Command(Deno.execPath(), {
         args: [
-          "--permission",
-          "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
-          `--allow-fs-read=${REPO}/`,
-          `--allow-fs-read=${set}/`,
-          `--allow-fs-read=${file}`,
+          "run",
+          "--no-prompt",
+          `--allow-read=${set},${file}`,
           join(REPO, "scripts/deploy/backup-manifest.ts"),
           "verify",
           set,

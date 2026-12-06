@@ -35,6 +35,31 @@ services:
       - infra
     restart: "no"
 
+  skill-root:
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    user: "0:0"
+    cap_drop: ["ALL"]
+    cap_add: ["CHOWN", "FOWNER", "DAC_OVERRIDE"]
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    command:
+      - sh
+      - -eu
+      - -c
+      - |
+          mkdir -p /var/lib/bakery/skills
+          chown "$$BAKERY_SERVER_UID:$$BAKERY_SERVER_GID" /var/lib/bakery
+          chown -R "$$BAKERY_SERVER_UID:$$BAKERY_SERVER_GID" /var/lib/bakery/skills
+          chmod 0755 /var/lib/bakery
+          chmod 0700 /var/lib/bakery/skills
+    environment:
+      BAKERY_SERVER_UID: ${BAKERY_SERVER_UID:-1000}
+      BAKERY_SERVER_GID: ${BAKERY_SERVER_GID:-1000}
+    volumes:
+      - skill-files:/var/lib/bakery
+    restart: "no"
+
   postgres:
     image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     # Local and test stacks only (production Postgres is configured elsewhere):
@@ -168,6 +193,7 @@ services:
       retries: 30
 
   migrate:
+    pull_policy: build
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
@@ -215,6 +241,7 @@ services:
   # facts are the point, and a file uploaded a minute ago should have them. Runs
   # as the owner because it writes probe answers and clears requests.
   probe-runner:
+    pull_policy: build
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
@@ -240,6 +267,7 @@ services:
     restart: unless-stopped
 
   agent-releases:
+    pull_policy: build
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
@@ -265,6 +293,7 @@ services:
     restart: unless-stopped
 
   storage-purges:
+    pull_policy: build
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
@@ -290,11 +319,12 @@ services:
     restart: unless-stopped
 
   server:
+    pull_policy: build
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
       target: tooling
-    user: "1000:1000"
+    user: "${BAKERY_SERVER_UID:-1000}:${BAKERY_SERVER_GID:-1000}"
     cap_drop: ["ALL"]
     security_opt:
       - seccomp=./exec-boundary/seccomp.json
@@ -359,6 +389,8 @@ services:
       - ..:/workspace:ro
       - skill-files:/var/lib/bakery
     depends_on:
+      skill-root:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       migrate:

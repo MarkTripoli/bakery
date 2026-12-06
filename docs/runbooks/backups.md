@@ -88,7 +88,7 @@ first 16 hex characters of
 key, but enough for a restore to check it has the right one:
 
 ```sh
-deno run --no-prompt --allow-read=<set>,<key file> \
+node --permission --allow-fs-read=<set> --allow-fs-read=<key file> --allow-fs-read=/opt/bakery/background \
   /opt/bakery/background/scripts/deploy/backup-manifest.ts verify <set> --key-file <key file>
 ```
 
@@ -126,11 +126,11 @@ before starting any container if it does not. Then it verifies the checksums,
 decrypts, restores both databases into a throwaway container with no network,
 and checks the release journal.
 
-The verification needs **Deno on the `PATH` and the release checkout at
+The verification needs **Node.js 24 on the `PATH` and the release checkout at
 `/opt/bakery/background`**, the same two things `backup.sh` needs for the
 manifest. A fresh disaster-recovery host may have neither. There,
 `restore-check.sh` stops before anything is restored, exits 70 and says which of
-the two is missing: install Deno, and install or enable a release so
+the two is missing: install Node.js 24, and install or enable a release so
 `/opt/bakery/background` exists, then run it again.
 
 A set taken **before manifests existed** has no manifest, so `restore-check.sh`
@@ -410,11 +410,11 @@ and reports the result so the administrator can see it.
 sudo bash /opt/bakery/deploy/restore-drill.sh /var/lib/bakery/backups/<set> /path/to/identity
 ```
 
-It needs Deno, the release checkout in `/opt/bakery/background`, `age`, Docker,
-the secrets key file named in `infra.env`, and the runner's credential in
-`/etc/bakery/backup-runner.env` to report. Without Deno or the checkout it stops
-with exit 70 and says which is missing. Pass `--no-report` to run it without the
-credential: the result is printed and not recorded.
+It needs Node.js 24, the release checkout in `/opt/bakery/background`, `age`,
+Docker, the secrets key file named in `infra.env`, and the runner's credential
+in `/etc/bakery/backup-runner.env` to report. Without Node or the checkout it
+stops with exit 70 and says which is missing. Pass `--no-report` to run it
+without the credential: the result is printed and not recorded.
 
 **It is isolated.** Every container runs with **no network**, nothing is mounted
 from production, and nothing restored is sent anywhere. The restored data is
@@ -522,7 +522,7 @@ changes nothing.
 | 65   | `RESTORE_CONFIRMATION_REQUIRED` | the typed name is not the set's name                                                                                                            |
 | 66   | `RESTORE_REFUSED_DRILL_FAILED`  | `restore-drill.sh` of this set did not pass just now (the drill runs here and reports nothing, because the API may be the thing being replaced) |
 | 67   | `RESTORE_REFUSED_NO_PRE_BACKUP` | a backup of the installation as it is could not be taken first, so the restore could not be undone                                              |
-| 70   |                                 | Deno or the release checkout is missing                                                                                                         |
+| 70   |                                 | Node or the release checkout is missing                                                                                                         |
 | 77   |                                 | not run as root                                                                                                                                 |
 
 **What it does, in order.**
@@ -645,7 +645,7 @@ a restore" above).
 | 67   | the pre-restore backup could not be taken; nothing changed                                                                                                                        |
 | 68   | the minute is not a UTC instant, or is before the set finished; nothing changed                                                                                                   |
 | 69   | the WAL ends before the minute: the old database is put back and services stay stopped; fetch the missing segments and run it again                                               |
-| 70   | the host lacks Deno or the release checkout; nothing changed                                                                                                                      |
+| 70   | the host lacks Node or the release checkout; nothing changed                                                                                                                      |
 | 71   | the restore drill of the set did not pass; nothing changed                                                                                                                        |
 | 72   | Postgres stopped for another reason during the replay, or never finished it: the old database is put back, services stay stopped, and the message shows Postgres's last log lines |
 | 77   | not run as root; nothing changed                                                                                                                                                  |
@@ -683,9 +683,9 @@ missing or invalid.
 
 ## When the manifest cannot be built (`manifest_builder_missing`)
 
-`backup.sh` never stops taking backups. The manifest is built by Deno from the
+`backup.sh` never stops taking backups. The manifest is built by Node from the
 release checkout (`/opt/bakery/background/scripts/deploy/backup-manifest.ts`);
-if Deno or that checkout is missing, the dumps are still taken and encrypted
+if Node or that checkout is missing, the dumps are still taken and encrypted
 exactly as always, so the bytes exist. The set is then **kept** (under its
 normal `<UTC time>-<uuid>` name, not deleted) with an `INCOMPLETE.json` marker
 that says `complete: false`, the cause `manifest_builder_missing` and which
@@ -703,7 +703,7 @@ backup**:
 - it is not copied off-site.
 
 **Fix:** install or enable a release so `/opt/bakery/background` exists (and
-Deno is on the host's `PATH`), then take another backup. The older
+Node is on the host's `PATH`), then take another backup. The older
 `bakery-backup.timer` needs the same: on a host that has never had a release,
 its backups are kept as incomplete sets until the first release is installed.
 
