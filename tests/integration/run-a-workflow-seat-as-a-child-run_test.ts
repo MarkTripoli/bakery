@@ -1,5 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { reserveToolCallCost } from "../../apps/server/src/modules/work/budget.ts";
+import { stopRun } from "../../apps/server/src/modules/work/human-approval-store.ts";
+import { WALL_CLOCK_EXHAUSTED_OUTCOME } from "../../apps/server/src/modules/work/working-time-stop.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
@@ -141,6 +143,48 @@ async function cancelRun(fixture: WorkerFixture, runId: string) {
   });
 }
 
+async function stopParent(fixture: WorkerFixture, runId: string) {
+  const parent = await fixture.pgDatabase.query<{
+    taskId: string;
+    stepId: string;
+    applicationId: string;
+    repositoryId: string | null;
+    conversationId: string;
+  }>(
+    `select run.task_id as "taskId", step.id as "stepId",
+            task.application_id as "applicationId",
+            task.repository_id as "repositoryId",
+            task.conversation_id as "conversationId"
+       from bakery.workflow_runs run
+       join bakery.tasks task
+         on task.organization_id = run.organization_id
+        and task.id = run.task_id
+       join bakery.run_steps step
+         on step.organization_id = run.organization_id
+        and step.run_id = run.id
+      where run.id = $1`,
+    [runId],
+  );
+  const row = parent.rows[0]!;
+  await withPgTransaction(
+    fixture.pgDatabase,
+    (transaction) =>
+      stopRun(transaction, {
+        organizationId: fixture.organizationId,
+        runId,
+        taskId: row.taskId,
+        outcome: WALL_CLOCK_EXHAUSTED_OUTCOME,
+        reason: "The run used up its working time.",
+        runStepId: row.stepId,
+        decidedBy: fixture.principalId,
+        traceId: crypto.randomUUID().replaceAll("-", ""),
+        applicationId: row.applicationId,
+        repositoryId: row.repositoryId,
+        conversationId: row.conversationId,
+      }),
+  );
+}
+
 async function parentWakes(
   fixture: WorkerFixture,
   parentRunId: string,
@@ -212,6 +256,38 @@ Deno.test({
       assert(canceled.status < 300, String(canceled.status));
       assertEquals((await childOf(fixture, team.runId)).status, "canceled");
       assertEquals(child.spawnedBy, team.runId);
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name: "stopping the parent run cancels its open child run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeamWithWorkflowSeat(fixture);
+      await visitSeat(team);
+      await team.engine.releaseEngineOwner(team.owner);
+      await stopParent(fixture, team.runId);
+      assertEquals((await childOf(fixture, team.runId)).status, "canceled");
+    }, { env: presetBudgetEnv }),
+});
+
+Deno.test({
+  name: "a parent plan run that fails cancels its open child run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  fn: () =>
+    withWorkerFixture(async (fixture) => {
+      const team = await startTeamWithWorkflowSeat(fixture);
+      await visitSeat(team);
+      await team.engine.finishPlanRun(team.runId, "failed", team.owner);
+      const parent = await fixture.pgDatabase.query<{ status: string }>(
+        "select status from bakery.workflow_runs where id = $1",
+        [team.runId],
+      );
+      assertEquals(parent.rows[0]!.status, "failed");
+      assertEquals((await childOf(fixture, team.runId)).status, "canceled");
     }, { env: presetBudgetEnv }),
 });
 
