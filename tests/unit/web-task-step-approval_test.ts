@@ -1,7 +1,7 @@
 import { assertEquals } from "@std/assert";
+import { capitalized, stepName } from "@bakery/i18n";
 import {
   approvalStep,
-  capitalized,
   decisionOf,
   handoverChoices,
   handoverProblems,
@@ -9,7 +9,6 @@ import {
   openStepApproval,
   refusalOf,
   runOutcome,
-  stepName,
   visitStepId,
 } from "../../apps/web/src/pages/task-step-approval/model.ts";
 

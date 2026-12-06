@@ -32,13 +32,9 @@ export function planReviewLoopLimits(
     Math.max(...repeats),
     REVIEW_LOOP_LIMITS.maxRepairCyclesCeiling,
   );
-  const declared = document.limits.wallClockMs;
   return {
     maxRepairCycles,
-    maxLoopDurationMs: Math.min(
-      declared,
-      REVIEW_LOOP_LIMITS.maxLoopDurationMs,
-    ),
+    maxLoopDurationMs: document.limits.wallClockMs,
     maxFindings: REVIEW_LOOP_LIMITS.maxFindings,
   };
 }

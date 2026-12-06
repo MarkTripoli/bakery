@@ -12,6 +12,15 @@ export type {
   Translator,
 } from "./format.ts";
 export { messageKeys } from "./keys.ts";
+export {
+  capitalized,
+  loopedStep,
+  signOffOf,
+  stepName,
+  timelineStepName,
+  unplacedStepTitle,
+} from "./step-title.ts";
+export type { SignOff } from "./step-title.ts";
 export type { MessageKey } from "./keys.ts";
 export {
   directionForLocale,

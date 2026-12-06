@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "c4be6c65fd5cb3b6133ee827e27c3f2d8361a7f7"
+    "b0d8fdfd71f503ab422750709a7f84696ac456ca"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:a74300a2d37703e31390731f6d48c3a7cb0d7a3c54d3e2dc2f9daa0d8004699f",
-  "reason": "Seat memory (#423): a seat memory page says totalCurrent and maxCurrent, each entry names its source (work item, artifact name, version number) and the run and step that made it, and RunStep.seatMemory says how many entries a step was given and left out, onto main c4be6c65. The earlier approval for 5db1a5d1 is displaced.",
+  "targetCompatibilityDigest": "sha256:57306bbcee7318b9ee910dd148e38204d92b1d6c20b5b804daa3ae857e3f6f43",
+  "reason": "A plan run may keep its declared clock of up to seven days, so DeliveryLoopLimits.maxLoopDurationMs allows 604800000 (#429), onto main b0d8fdfd. The earlier approval for c4be6c65 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "c4be6c65fd5cb3b6133ee827e27c3f2d8361a7f7"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:a74300a2d37703e31390731f6d48c3a7cb0d7a3c54d3e2dc2f9daa0d8004699f",
+      "reason": "Seat memory (#423): a seat memory page says totalCurrent and maxCurrent, each entry names its source (work item, artifact name, version number) and the run and step that made it, and RunStep.seatMemory says how many entries a step was given and left out, onto main c4be6c65. The earlier approval for 5db1a5d1 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

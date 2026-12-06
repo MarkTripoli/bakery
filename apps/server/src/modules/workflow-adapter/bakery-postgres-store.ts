@@ -65,7 +65,24 @@ import {
   captureStepWorkspace,
   workspaceRefusalError,
 } from "../work/files-workspaces.ts";
-import { requestHumanApproval, stopRun } from "../work/human-approval-store.ts";
+import {
+  stepTimeStopSentence,
+  workingTimeStopSentence,
+} from "@bakery/contracts/review-evidence";
+import { createTranslator, timelineStepName } from "@bakery/i18n";
+import { WALL_CLOCK_EXHAUSTED_OUTCOME } from "../work/working-time-stop.ts";
+import {
+  cancelStepAttempts,
+  raceStepTimeLimit,
+  STEP_TIME_EXHAUSTED_OUTCOME,
+} from "../work/step-time-stop.ts";
+import {
+  activeRunElapsedMs,
+  activeStepAttemptElapsedMs,
+  requestHumanApproval,
+  stopRun,
+  withoutRunWaits,
+} from "../work/human-approval-store.ts";
 import { personSeatStepInput } from "../work/person-seat.ts";
 import {
   budgetContentDigest,
@@ -133,6 +150,9 @@ const MAX_WORKFLOW_STEPS = 32;
 const STEP_OPERATION_BUDGET = 900;
 /** The reason `stateFromRow` gives for a job a cancel was requested on. */
 const CANCEL_REQUESTED = "cancel_requested_at";
+const englishTranslator = createTranslator({ locale: "en", surface: "server" });
+
+const MIN_STEP_TIME_RECHECK_MS = 5_000;
 const MAX_RECONCILIATION_WAITS = 8;
 /**
  * How often the engine re-reads a human.approval wait for a decision. A decision
@@ -429,6 +449,10 @@ export type BakeryPostgresWorkflowRepository = Readonly<{
     reason: string,
     owner?: EngineOwner,
   ): Promise<void>;
+  stepTimeLeftMs(
+    key: LogicalInvocationKey,
+    owner?: EngineOwner,
+  ): Promise<number | null>;
   markEngineFailure(
     runId: string,
     reason: string,
@@ -1063,6 +1087,118 @@ async function askPlan(
   });
 }
 
+async function stopWhenWorkingTimeRanOut(
+  transaction: PgTransactionClient,
+  context: RunEndRow,
+  owner: EngineOwner | undefined,
+): Promise<boolean> {
+  const { document } = await planRuntimeFromSnapshot(context.runSnapshot);
+  const active = await activeRunElapsedMs(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+  });
+  if (active === null || active < document.limits.wallClockMs) return false;
+  const last = await transaction.query<{ id: string }>(
+    `select id from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and finished_at is not null
+      order by finished_at desc, id desc
+      limit 1`,
+    [context.organizationId, context.runId],
+  );
+  const stepId = last.rows[0]?.id;
+  if (stepId === undefined) return false;
+  await requireEngineOwner(transaction, context.runId, owner);
+  await settleRunToolCallCosts(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+  });
+  await stopRun(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+    taskId: context.taskId,
+    outcome: WALL_CLOCK_EXHAUSTED_OUTCOME,
+    reason: workingTimeStopSentence(document.limits.wallClockMs),
+    runStepId: stepId,
+    decidedBy: context.requestedBy,
+    traceId: originalTraceId(context),
+    applicationId: context.applicationId,
+    repositoryId: context.repositoryId,
+    conversationId: context.conversationId,
+  });
+  return true;
+}
+
+async function stopRunForStepTime(
+  transaction: PgTransactionClient,
+  context: RunEndRow,
+  owner: EngineOwner | undefined,
+  step: Readonly<{
+    stepId: string;
+    stepKey: string;
+    limitMs: number;
+    attemptIds: readonly string[];
+  }>,
+): Promise<void> {
+  const reason = stepTimeStopSentence(
+    timelineStepName(englishTranslator, step.stepKey),
+    step.limitMs,
+  );
+  const traceId = originalTraceId(context);
+  await requireEngineOwner(transaction, context.runId, owner);
+  await settleRunToolCallCosts(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+  });
+  await stopRun(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+    taskId: context.taskId,
+    outcome: STEP_TIME_EXHAUSTED_OUTCOME,
+    reason,
+    runStepId: step.stepId,
+    decidedBy: context.requestedBy,
+    traceId,
+    applicationId: context.applicationId,
+    repositoryId: context.repositoryId,
+    conversationId: context.conversationId,
+  });
+  await cancelStepAttempts(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+    stepId: step.stepId,
+    attemptIds: step.attemptIds,
+    reason,
+    traceId,
+  });
+}
+
+async function stopWhenStepRanOut(
+  transaction: PgTransactionClient,
+  context: RunEndRow,
+  owner: EngineOwner,
+  asked: readonly (ActionDispatch | WaitDispatch)[],
+): Promise<boolean> {
+  for (const planned of asked) {
+    if (planned.kind !== "action" || planned.action === "human.approval") {
+      continue;
+    }
+    const running = await activeStepAttemptElapsedMs(transaction, {
+      organizationId: context.organizationId,
+      runId: context.runId,
+      stepKey: planned.key,
+    });
+    if (running === null || running.elapsedMs < planned.timeoutMs) continue;
+    await stopRunForStepTime(transaction, context, owner, {
+      stepId: running.stepId,
+      stepKey: planned.key,
+      limitMs: planned.timeoutMs,
+      attemptIds: running.attemptIds,
+    });
+    return true;
+  }
+  return false;
+}
+
 async function findNextPlanKeys(
   transaction: PgTransactionClient,
   runId: string,
@@ -1086,6 +1222,9 @@ async function findNextPlanKeys(
     : await planHost(transaction, context);
   if (host.halt !== undefined && !host.haltYieldsToDecisionStop) {
     await endPlanRunFailed(transaction, context, activeOwner, host.halt);
+    return undefined;
+  }
+  if (await stopWhenWorkingTimeRanOut(transaction, context, activeOwner)) {
     return undefined;
   }
   let answer;
@@ -1141,6 +1280,9 @@ async function findNextPlanKeys(
     return undefined;
   }
   const asked = answer.kind === "dispatch" ? [answer.step] : answer.steps;
+  if (await stopWhenStepRanOut(transaction, context, activeOwner, asked)) {
+    return undefined;
+  }
   const { admitted: steps, waiting } = await admitSeatVisits(
     transaction,
     context,
@@ -1837,6 +1979,7 @@ async function admitEngineStep(
       action,
       input,
       limits: dispatch.limits,
+      timeoutMs: dispatch.timeoutMs,
       declaredOutput,
       eligible: eligible === true,
     };
@@ -1935,21 +2078,39 @@ async function admitEngineStep(
     }
   });
   if (costReservation === false) return { key, terminal: true };
-  const result = await runner.run({
-    organizationId: due.row.organizationId,
-    runId: due.row.runId,
-    taskId: due.row.taskId,
-    repositoryId: due.row.runRepositoryId,
-    requestedBy,
-    traceId: originalTraceId(due.row),
-    stepKey: due.row.stepKey,
-    iteration: due.row.iteration,
-    action: due.action,
-    input: due.input,
-    ...(due.declaredOutput === undefined
-      ? {}
-      : { declaredOutput: due.declaredOutput }),
-  });
+  const raced = await raceStepTimeLimit(
+    runner.run({
+      organizationId: due.row.organizationId,
+      runId: due.row.runId,
+      taskId: due.row.taskId,
+      repositoryId: due.row.runRepositoryId,
+      requestedBy,
+      traceId: originalTraceId(due.row),
+      stepKey: due.row.stepKey,
+      iteration: due.row.iteration,
+      action: due.action,
+      input: due.input,
+      ...(due.declaredOutput === undefined
+        ? {}
+        : { declaredOutput: due.declaredOutput }),
+    }),
+    due.timeoutMs,
+  );
+  const ranOver = raced.kind === "overran" && due.timeoutMs !== undefined &&
+    await withPgTransaction(
+      database,
+      async (transaction) =>
+        await withoutRunWaits(transaction, {
+          organizationId: due.row.organizationId,
+          runId: due.row.runId,
+          wallElapsedMs: raced.elapsedMs,
+        }) >= due.timeoutMs!,
+    );
+  const result = raced.kind === "finished"
+    ? raced.value
+    : ranOver
+    ? undefined
+    : await raced.finished;
   return await withPgTransaction(database, async (transaction) => {
     await requireEngineOwner(transaction, key.runId, owner);
     const row = await loadLogical(transaction, key, true) as AdmissionStepRow;
@@ -1961,6 +2122,18 @@ async function admitEngineStep(
         await settleToolCallCost(transaction, {
           organizationId: row.organizationId,
           intentId: costReservation.intentId,
+        });
+      }
+      return { key, terminal: true };
+    }
+    if (result === undefined) {
+      const context = await loadRunEndContext(transaction, row.runId);
+      if (context !== undefined) {
+        await stopRunForStepTime(transaction, context, owner, {
+          stepId: row.runStepId,
+          stepKey: row.stepKey,
+          limitMs: due.timeoutMs!,
+          attemptIds: [],
         });
       }
       return { key, terminal: true };
@@ -2322,6 +2495,36 @@ export function createBakeryPostgresWorkflowRepository(options: {
           await this.admit(decision.key, owner);
         }
       }
+    },
+    async stepTimeLeftMs(key, owner) {
+      assertLogicalKey(key);
+      return await withPgTransaction(options.database, async (transaction) => {
+        await requireEngineOwner(transaction, key.runId, owner);
+        const left = await transaction.query<{ left_ms: string | null }>(
+          `select greatest(${MIN_STEP_TIME_RECHECK_MS}, ceil(
+                    (step.dispatch ->> 'timeoutMs')::bigint - extract(epoch from (
+                      clock_timestamp() - coalesce(attempt.started_at, attempt.created_at)
+                    )) * 1000
+                  ))::bigint::text as left_ms
+             from bakery.run_steps step
+             join bakery.workflow_runs run
+               on run.organization_id = step.organization_id
+              and run.id = step.run_id
+             join bakery.jobs job
+               on job.organization_id = step.organization_id
+              and job.run_step_id = step.id
+             join bakery.job_attempts attempt
+               on attempt.organization_id = job.organization_id
+              and attempt.job_id = job.id
+            where run.id = $1 and step.step_key = $2 and step.iteration = $3
+              and step.dispatch ? 'timeoutMs'
+              and attempt.status in ('leased', 'running', 'canceling')
+              and job.current_fence = attempt.fence`,
+          [key.runId, key.stepKey, key.iteration],
+        );
+        const value = left.rows[0]?.left_ms;
+        return value === null || value === undefined ? null : Number(value);
+      });
     },
     async readWait(key, owner) {
       assertLogicalKey(key);
@@ -3572,6 +3775,13 @@ export function createBakeryFixedWorkflow(options: {
                   throw new Error("WORKFLOW_JOB_ID_MISSING");
                 }
                 jobIds.push(decision.admission.jobId);
+                {
+                  const timeLeftMs = await repository.stepTimeLeftMs(
+                    key,
+                    owner,
+                  );
+                  if (timeLeftMs !== null) soonest(timeLeftMs);
+                }
                 break;
               case "stalled": {
                 const reason = decision.reason;

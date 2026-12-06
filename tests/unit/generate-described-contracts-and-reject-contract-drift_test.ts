@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "c4be6c65fd5cb3b6133ee827e27c3f2d8361a7f7",
+    "b0d8fdfd71f503ab422750709a7f84696ac456ca",
   ];
+  const seatMemoryOnC4beBase = "c4be6c65fd5cb3b6133ee827e27c3f2d8361a7f7";
+  const seatMemoryOnC4beDigest =
+    "sha256:a74300a2d37703e31390731f6d48c3a7cb0d7a3c54d3e2dc2f9daa0d8004699f";
   const seatMemoryOn5db1Base = "5db1a5d15a66cb8689e4726ddda28d0919b67253";
   const seatMemoryOn5db1Digest =
     "sha256:fc2452047737c8b8fa581d2488c711f5119a6dbf6bcc9a62b3d358123979b8f3";
@@ -1067,7 +1070,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:a74300a2d37703e31390731f6d48c3a7cb0d7a3c54d3e2dc2f9daa0d8004699f";
+    "sha256:57306bbcee7318b9ee910dd148e38204d92b1d6c20b5b804daa3ae857e3f6f43";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1515,6 +1518,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    seatMemoryOnC4be,
     seatMemoryOn5db1,
     seatMemoryOn866c,
     seatMemoryOn956e,
@@ -1580,6 +1584,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      seatMemoryOnC4be,
       seatMemoryOn5db1,
       seatMemoryOn866c,
       seatMemoryOn956e,
@@ -1648,6 +1653,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[seatMemoryOnC4beBase], seatMemoryOnC4beDigest],
       [[seatMemoryOn5db1Base], seatMemoryOn5db1Digest],
       [[seatMemoryOn866cBase], seatMemoryOn866cDigest],
       [[seatMemoryOn956eBase], seatMemoryOn956eDigest],

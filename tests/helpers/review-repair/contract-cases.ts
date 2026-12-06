@@ -186,6 +186,7 @@ function registerVocabularyCases(): void {
       maxRepairCycles: 2,
       maxRepairCyclesCeiling: 8,
       maxLoopDurationMs: 86_400_000,
+      maxLoopDurationMsCeiling: 604_800_000,
       maxFindings: 25,
       resultByteBudget: 20_000,
     });
@@ -254,7 +255,7 @@ function registerVocabularyCases(): void {
     );
     assertEquals(
       limits.maxLoopDurationMs.max,
-      REVIEW_LOOP_LIMITS.maxLoopDurationMs,
+      REVIEW_LOOP_LIMITS.maxLoopDurationMsCeiling,
     );
     assertEquals(limits.maxFindings.max, REVIEW_LOOP_LIMITS.maxFindings);
     for (const name of ["ReviewCycle", "DeliveryDecision"]) {

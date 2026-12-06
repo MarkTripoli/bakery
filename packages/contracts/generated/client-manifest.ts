@@ -61937,8 +61937,8 @@ export const clientManifest = {
                   "maxLoopDurationMs": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 86400000,
-                    "description": "Longest time in milliseconds from the first review cycle to the latest decision; the loop stops with repair_time_exhausted once it is reached. DeliveryLoopLimits.maxLoopDurationMs must be at least 1. DeliveryLoopLimits.maxLoopDurationMs must be at most 86400000."
+                    "maximum": 604800000,
+                    "description": "Longest time in milliseconds from the first review cycle to the latest decision; the loop stops with repair_time_exhausted once it is reached. DeliveryLoopLimits.maxLoopDurationMs must be at least 1. DeliveryLoopLimits.maxLoopDurationMs must be at most 604800000."
                   },
                   "maxFindings": {
                     "type": "integer",

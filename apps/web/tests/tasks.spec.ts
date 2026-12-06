@@ -2311,6 +2311,75 @@ test("a run stopped because a phase did not finish building says so and names th
   await still(page, "phase-failed-stop");
 });
 
+test("a run that ran out of working time says so in a title and names the limit (#429)", async ({ page, isMobile }) => {
+  await page.setViewportSize(
+    isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
+  const reason =
+    "The run ran out of working time. It had 4 days, not counting time spent waiting for a person. Start a new run to carry on.";
+  const stopping = stepOf("implement", "completed", {
+    stepKey: "build_result.build",
+    createdAt: "2026-01-01T00:00:04.000Z",
+    finishedAt: "2026-01-01T00:00:05.000Z",
+  });
+  await quietTaskReads(page);
+  await mockSession(page, {
+    runStatus: "canceled",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed"), stopping],
+    workflowStop: { stepId: stopping.id, reason },
+    stage: "implement",
+  });
+  await page.goto(`/tasks/${id}`);
+  const notice = page.locator('[data-ui-region="run-stopped"]');
+  await expect(notice.getByText("The run ran out of working time", {
+    exact: true,
+  })).toBeVisible();
+  await expect(notice).toContainText(
+    "It had 4 days, not counting time spent waiting for a person. Start a new run to carry on.",
+  );
+  await expect(page.getByText("Stopped", { exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeEnabled();
+  await still(page, "working-time-stop");
+});
+
+test("a step that ran past its time limit says so, and its row keeps only its badge (#429)", async ({ page, isMobile }) => {
+  await page.setViewportSize(
+    isMobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+  );
+  const reason =
+    "A step ran past its time limit. Build had 2 hours, so Bakery stopped the run. Read the step, then start a new run.";
+  const stopping = stepOf("implement", "running", {
+    stepKey: "build_result.build",
+    createdAt: "2026-01-01T00:00:04.000Z",
+  });
+  await quietTaskReads(page);
+  await mockSession(page, {
+    runStatus: "canceled",
+    finishedAt: "2026-01-01T00:01:00.000Z",
+    steps: [stepOf("brief", "completed"), stopping],
+    workflowStop: { stepId: stopping.id, reason },
+    stage: "implement",
+  });
+  await page.goto(`/tasks/${id}`);
+  const notice = page.locator('[data-ui-region="run-stopped"]');
+  await expect(notice.getByText("A step ran past its time limit", {
+    exact: true,
+  })).toBeVisible();
+  await expect(notice).toContainText(
+    "Build had 2 hours, so Bakery stopped the run. Read the step, then start a new run.",
+  );
+  const stepRow = timeline(page).getByRole("listitem").filter({
+    hasText: "Build",
+  });
+  await expect(stepRow).toHaveCount(1);
+  await expect(stepRow).not.toContainText("Stopped the run");
+  await expect(page.getByRole("button", { name: "Start a new run" }))
+    .toBeEnabled();
+  await still(page, "step-time-stop");
+});
+
 for (
   const [status, stage, words, tone] of [
     ["failed", "implement", "Implement · Failed here", "danger"],
