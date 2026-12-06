@@ -28,9 +28,9 @@ download() {
 download https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip deno.zip d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905
 unzip -q "$temporary/deno.zip" -d "$temporary/deno"
 install -m 0755 "$temporary/deno/deno" /usr/bin/deno
-download https://nodejs.org/download/release/v22.22.0/node-v22.22.0-linux-arm64.tar.xz node.tar.xz 1bf1eb9ee63ffc4e5d324c0b9b62cf4a289f44332dfef9607cea1a0d9596ba6f
+download https://nodejs.org/download/release/v24.23.0/node-v24.23.0-linux-arm64.tar.xz node.tar.xz 2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b
 tar -xf "$temporary/node.tar.xz" -C "$temporary"
-install -m 0755 "$temporary/node-v22.22.0-linux-arm64/bin/node" /usr/bin/node
+install -m 0755 "$temporary/node-v24.23.0-linux-arm64/bin/node" /usr/bin/node
 download https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_arm64.tar.gz caddy.tar.gz d8fc6d179a5d283028a472a5618564f6ad8a86fed513e64f032b3b0b7cc45e42
 tar -xzf "$temporary/caddy.tar.gz" -C "$temporary" caddy
 install -m 0755 "$temporary/caddy" /usr/bin/caddy
